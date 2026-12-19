@@ -2,13 +2,16 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Threading.Tasks;
 using Amazon.Runtime;
 using Amazon.S3;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
+using Nx.Domain.Storage;
 using Nx.Sidecar.Storage;
 using Xunit;
 
@@ -54,14 +57,131 @@ public sealed class AwsS3ObjectUrlPresignerS3CompatTests : IAsyncLifetime
         byte[] payload = Encoding.UTF8.GetBytes("hello presign");
         using HttpClient http = new();
 
-        string putUrl = presigner.CreatePresignedUrl("PUT", "org/obj.bin", DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+        string putUrl = presigner.CreatePresignedUrl(Ticket("PUT", "org/obj.bin", "application/octet-stream", payload.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
         using ByteArrayContent content = new(payload);
+        content.Headers.ContentType = MediaTypeHeaderValue.Parse("application/octet-stream");
         using HttpResponseMessage put = await http.PutAsync(putUrl, content).ConfigureAwait(true);
         Assert.True(put.IsSuccessStatusCode, $"PUT failed: {(int)put.StatusCode}");
 
-        string getUrl = presigner.CreatePresignedUrl("GET", "org/obj.bin", DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+        string getUrl = presigner.CreatePresignedUrl(Ticket("GET", "org/obj.bin", "application/octet-stream", payload.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
         byte[] downloaded = await http.GetByteArrayAsync(getUrl).ConfigureAwait(true);
         Assert.Equal(payload, downloaded);
+    }
+
+    private static StoragePresignTicket Ticket(string method, string key, string contentType, long size)
+        => AwsS3ObjectUrlPresignerTests.Ticket(method, key, contentType, size);
+
+    private async Task<(AwsS3ObjectUrlPresigner Presigner, string Endpoint)> StartAsync()
+    {
+        string endpoint = $"http://{_s3.Hostname}:{_s3.GetMappedPublicPort(8333)}";
+        using AmazonS3Client admin = new(
+            new BasicAWSCredentials(AccessKey, SecretKey),
+            new AmazonS3Config { ServiceURL = endpoint, ForcePathStyle = true, AuthenticationRegion = "us-east-1" });
+        await CreateBucketWithRetryAsync(admin, "nx-test").ConfigureAwait(false);
+        return (new AwsS3ObjectUrlPresigner(endpoint, "nx-test", "us-east-1", AccessKey, SecretKey, forcePathStyle: true), endpoint);
+    }
+
+    private static async Task<HttpResponseMessage> PutAsync(HttpClient http, string url, byte[] bytes, string contentType)
+    {
+        using ByteArrayContent content = new(bytes);
+        content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
+        return await http.PutAsync(url, content).ConfigureAwait(false);
+    }
+
+    [Fact]
+    public async Task PutPresign_SignsContentTypeAndLength()
+    {
+        (AwsS3ObjectUrlPresigner presigner, _) = await this.StartAsync().ConfigureAwait(true);
+        using (presigner)
+        {
+            string url = presigner.CreatePresignedUrl(Ticket("PUT", "org/signed.bin", "text/plain", 5), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+            string[] signed = (System.Web.HttpUtility.ParseQueryString(new Uri(url).Query)["X-Amz-SignedHeaders"] ?? string.Empty).Split(';');
+
+            Assert.Contains("content-type", signed);
+        }
+    }
+
+    [Fact]
+    public async Task PutWithDifferentContentType_IsRejected()
+    {
+        (AwsS3ObjectUrlPresigner presigner, _) = await this.StartAsync().ConfigureAwait(true);
+        using (presigner)
+        using (HttpClient http = new())
+        {
+            string url = presigner.CreatePresignedUrl(Ticket("PUT", "org/type.bin", "text/plain", 5), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+
+            using HttpResponseMessage wrong = await PutAsync(http, url, "hello"u8.ToArray(), "text/html").ConfigureAwait(true);
+            Assert.Equal(HttpStatusCode.Forbidden, wrong.StatusCode);
+
+            using HttpResponseMessage right = await PutAsync(http, url, "hello"u8.ToArray(), "text/plain").ConfigureAwait(true);
+            Assert.True(right.IsSuccessStatusCode, $"PUT failed: {(int)right.StatusCode}");
+        }
+    }
+
+    [Fact]
+    public async Task PutWithDifferentLength_IsRejected()
+    {
+        (AwsS3ObjectUrlPresigner presigner, _) = await this.StartAsync().ConfigureAwait(true);
+        using (presigner)
+        using (HttpClient http = new())
+        {
+            string url = presigner.CreatePresignedUrl(Ticket("PUT", "org/length.bin", "text/plain", 5), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+
+            using HttpResponseMessage wrong = await PutAsync(http, url, "0123456789"u8.ToArray(), "text/plain").ConfigureAwait(true);
+            Assert.Equal(HttpStatusCode.Forbidden, wrong.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task PresignedGet_ReturnsAttachmentDispositionAndRecordedContentType()
+    {
+        (AwsS3ObjectUrlPresigner presigner, _) = await this.StartAsync().ConfigureAwait(true);
+        using (presigner)
+        using (HttpClient http = new())
+        {
+            byte[] bytes = "<html></html>"u8.ToArray();
+            string put = presigner.CreatePresignedUrl(Ticket("PUT", "org/page.html", "text/html", bytes.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+            using HttpResponseMessage up = await PutAsync(http, put, bytes, "text/html").ConfigureAwait(true);
+            Assert.True(up.IsSuccessStatusCode, $"PUT failed: {(int)up.StatusCode}");
+
+            string get = presigner.CreatePresignedUrl(Ticket("GET", "org/page.html", "text/html", bytes.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+            using HttpResponseMessage down = await http.GetAsync(get).ConfigureAwait(true);
+
+            Assert.True(down.IsSuccessStatusCode);
+            Assert.Equal("attachment", down.Content.Headers.ContentDisposition?.DispositionType);
+            Assert.Equal("text/html", down.Content.Headers.ContentType?.MediaType);
+        }
+    }
+
+    [Fact]
+    public async Task PresignedHeadThenDelete_RoundTrips()
+    {
+        (AwsS3ObjectUrlPresigner presigner, _) = await this.StartAsync().ConfigureAwait(true);
+        using (presigner)
+        using (HttpClient http = new())
+        {
+            byte[] bytes = "hello"u8.ToArray();
+            string put = presigner.CreatePresignedUrl(Ticket("PUT", "org/head.txt", "text/plain", bytes.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+            using HttpResponseMessage up = await PutAsync(http, put, bytes, "text/plain").ConfigureAwait(true);
+            Assert.True(up.IsSuccessStatusCode, $"PUT failed: {(int)up.StatusCode}");
+
+            string head = presigner.CreatePresignedUrl(Ticket("HEAD", "org/head.txt", "application/octet-stream", 0), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+            using HttpRequestMessage headRequest = new(HttpMethod.Head, head);
+            using HttpResponseMessage headResponse = await http.SendAsync(headRequest).ConfigureAwait(true);
+            Assert.True(headResponse.IsSuccessStatusCode, $"HEAD failed: {(int)headResponse.StatusCode}");
+            Assert.Equal(bytes.Length, headResponse.Content.Headers.ContentLength);
+            Assert.Equal("text/plain", headResponse.Content.Headers.ContentType?.MediaType);
+
+            string delete = presigner.CreatePresignedUrl(Ticket("DELETE", "org/head.txt", "application/octet-stream", 0), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+            using HttpRequestMessage deleteRequest = new(HttpMethod.Delete, delete);
+            using HttpResponseMessage deleteResponse = await http.SendAsync(deleteRequest).ConfigureAwait(true);
+            Assert.True(deleteResponse.IsSuccessStatusCode, $"DELETE failed: {(int)deleteResponse.StatusCode}");
+
+            string head2 = presigner.CreatePresignedUrl(Ticket("HEAD", "org/head.txt", "application/octet-stream", 0), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+            using HttpRequestMessage headAgain = new(HttpMethod.Head, head2);
+            using HttpResponseMessage gone = await http.SendAsync(headAgain).ConfigureAwait(true);
+            Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+        }
     }
 
     private static async Task CreateBucketWithRetryAsync(AmazonS3Client client, string bucket)

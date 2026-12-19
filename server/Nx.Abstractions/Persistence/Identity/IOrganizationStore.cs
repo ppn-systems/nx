@@ -21,4 +21,14 @@ public interface IOrganizationStore
 
     /// <summary>Creates or updates an organization tenant record.</summary>
     Task UpsertOrganizationAsync(OrganizationRecord organization, CancellationToken ct = default);
+
+    /// <summary>
+    /// Reads the device session, its organization, its member and the member's role assignments and catalog in one
+    /// tenant-scoped read-only transaction. Returns <see langword="null"/> when the session row does not exist inside
+    /// <paramref name="organizationId"/> (fail-closed: a session id of another organization yields <see langword="null"/>).
+    /// </summary>
+    Task<SessionResumeSnapshot?> LoadSessionResumeSnapshotAsync(
+        OrganizationId organizationId,
+        DeviceSessionId sessionId,
+        CancellationToken ct = default);
 }
