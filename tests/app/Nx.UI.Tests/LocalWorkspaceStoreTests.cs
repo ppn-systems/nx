@@ -78,7 +78,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
 
         using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadOnly;Pooling=False");
         await raw.OpenAsync().ConfigureAwait(true);
-        Assert.Equal(1L, Scalar(raw, "PRAGMA user_version"));
+        Assert.Equal(LocalStoreSchema.CurrentVersion, Scalar(raw, "PRAGMA user_version"));
         List<string> tables = [];
         using (SqliteCommand cmd = raw.CreateCommand())
         {
