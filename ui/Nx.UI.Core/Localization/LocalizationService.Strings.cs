@@ -1406,4 +1406,37 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>RateLimitedNotice</c>.</summary>
     public string RateLimitedNotice => this.Get(nameof(this.RateLimitedNotice));
+
+    /// <summary>Localized privacy notice title.</summary>
+    public string PrivacyNoticeTitle => this.Get(nameof(this.PrivacyNoticeTitle));
+
+    /// <summary>Localized privacy notice version line format.</summary>
+    public string PrivacyNoticeVersion => this.Get(nameof(this.PrivacyNoticeVersion));
+
+    /// <summary>Localized privacy notice body.</summary>
+    public string PrivacyNoticeBody => this.Get(nameof(this.PrivacyNoticeBody));
+
+    /// <summary>Localized privacy notice accept checkbox label.</summary>
+    public string PrivacyNoticeAccept => this.Get(nameof(this.PrivacyNoticeAccept));
+
+    /// <summary>Localized privacy notice continue button label.</summary>
+    public string PrivacyNoticeContinue => this.Get(nameof(this.PrivacyNoticeContinue));
+
+    /// <summary>Localized privacy notice acknowledgement error.</summary>
+    public string PrivacyNoticeError => this.Get(nameof(this.PrivacyNoticeError));
+
+    /// <summary>Localized privacy notice checking text.</summary>
+    public string PrivacyNoticeChecking => this.Get(nameof(this.PrivacyNoticeChecking));
+
+    /// <summary>Localized privacy notice retry button label.</summary>
+    public string PrivacyNoticeRetry => this.Get(nameof(this.PrivacyNoticeRetry));
+
+    /// <summary>Localized privacy notice status unavailable text.</summary>
+    public string PrivacyNoticeUnavailable => this.Get(nameof(this.PrivacyNoticeUnavailable));
+
+    /// <summary>Localized privacy notice update required text.</summary>
+    public string PrivacyNoticeUpdateRequired => this.Get(nameof(this.PrivacyNoticeUpdateRequired));
+
+    /// <summary>Localized privacy notice sign out button label.</summary>
+    public string PrivacyNoticeSignOut => this.Get(nameof(this.PrivacyNoticeSignOut));
 }
