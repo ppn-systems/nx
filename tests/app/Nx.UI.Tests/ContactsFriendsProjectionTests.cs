@@ -1,0 +1,267 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests;
+
+/// <summary>
+/// Characterization and behaviour tests for the Contacts Friends projection (grouping, order, search).
+/// </summary>
+public sealed class ContactsFriendsProjectionTests
+{
+    private const string DangVanAn = "Đặng Văn An";
+    private const string An = "Ân";
+    private const string Bao = "Bảo";
+    private const string Binh = "bình";
+    private const string Minh123 = "123 Minh";
+    private const string Zoe = "Zoe";
+    private const string Bracket = "[Bracket]";
+
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
+    private readonly LocalizationService _loc = new();
+
+    [Fact]
+    public async Task Friends_Ascending_GroupsAndOrder_AreStable()
+    {
+        ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
+
+        Assert.Equal(["#", "A", "B", "D", "Z", "#"], [.. vm.FriendGroups.Select(g => g.Letter)]);
+        Assert.Equal([Minh123], Names(vm.FriendGroups[0]));
+        Assert.Equal([An], Names(vm.FriendGroups[1]));
+        Assert.Equal([Bao, Binh], Names(vm.FriendGroups[2]));
+        Assert.Equal([DangVanAn], Names(vm.FriendGroups[3]));
+        Assert.Equal([Zoe], Names(vm.FriendGroups[4]));
+        Assert.Equal([Bracket], Names(vm.FriendGroups[5]));
+        Assert.Equal([.. vm.FriendGroups.Select(g => g.Letter)], [.. vm.AlphabetIndexLetters]);
+        Assert.False(vm.HasNoFilteredFriends);
+    }
+
+    [Fact]
+    public async Task Friends_Descending_ReversesOrder()
+    {
+        ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
+
+        vm.ToggleFriendsSortCommand.Execute(null);
+
+        Assert.Equal(["#", "Z", "D", "B", "A", "#"], [.. vm.FriendGroups.Select(g => g.Letter)]);
+        Assert.Equal([Bracket], Names(vm.FriendGroups[0]));
+        Assert.Equal([Zoe], Names(vm.FriendGroups[1]));
+        Assert.Equal([DangVanAn], Names(vm.FriendGroups[2]));
+        Assert.Equal([Binh, Bao], Names(vm.FriendGroups[3]));
+        Assert.Equal([An], Names(vm.FriendGroups[4]));
+        Assert.Equal([Minh123], Names(vm.FriendGroups[5]));
+        Assert.Equal([.. vm.FriendGroups.Select(g => g.Letter)], [.. vm.AlphabetIndexLetters]);
+    }
+
+    [Theory]
+    [InlineData("dang", new[] { DangVanAn })]
+    [InlineData("DANG", new[] { DangVanAn })]
+    [InlineData("đặng", new[] { DangVanAn })]
+    [InlineData("Dang Van", new[] { DangVanAn })]
+    [InlineData("an", new[] { An, DangVanAn })]
+    [InlineData("example", new[] { Minh123, An, Bao, Binh, DangVanAn, Zoe, Bracket })]
+    [InlineData("zoe@", new[] { Zoe })]
+    [InlineData("   ", new[] { Minh123, An, Bao, Binh, DangVanAn, Zoe, Bracket })]
+    [InlineData("khong co ai", new string[0])]
+    public async Task Search_Unaccented_AccentedAndCase_MatchSameFriends(string query, string[] expected)
+    {
+        ContactsViewModel vm = await this.CreateAsync(MixedFriends(emailFor: (name, i) => $"{(i == 5 ? "zoe" : "u" + i)}@example.test")).ConfigureAwait(true);
+
+        await this.ApplyQueryAsync(vm, query).ConfigureAwait(true);
+
+        ArgumentNullException.ThrowIfNull(expected);
+        string[] actual = [.. vm.FriendGroups.SelectMany(g => g.Items).Select(i => i.DisplayName).OrderBy(n => n, StringComparer.Ordinal)];
+        string[] want = [.. expected.OrderBy(n => n, StringComparer.Ordinal)];
+        Assert.Equal(want, actual);
+        Assert.Equal(expected.Length == 0, vm.HasNoFilteredFriends);
+        if (expected.Length == 0)
+        {
+            Assert.Empty(vm.FriendGroups);
+            Assert.Empty(vm.AlphabetIndexLetters);
+        }
+    }
+
+    [Fact]
+    public async Task Search_SeparatorNames_MatchSpaceQuery()
+    {
+        ContactsViewModel vm = await this.CreateAsync(
+        [
+            Friend(1, "Anh-Tuan_Le"),
+            Friend(2, "Binh Minh"),
+        ]).ConfigureAwait(true);
+
+        await this.ApplyQueryAsync(vm, "anh tuan le").ConfigureAwait(true);
+        Assert.Equal(["Anh-Tuan_Le"], [.. vm.FriendGroups.SelectMany(g => g.Items).Select(i => i.DisplayName)]);
+
+        await this.ApplyQueryAsync(vm, "-").ConfigureAwait(true);
+        Assert.Equal(2, vm.FriendGroups.SelectMany(g => g.Items).Count());
+    }
+
+    [Theory]
+    [InlineData("Đặng Văn An", "dang", "u@example.test")]
+    [InlineData("Đặng Văn An", "ĐẶNG VĂN", "u@example.test")]
+    [InlineData("Anh-Tuan_Le", "anh tuan", "u@example.test")]
+    [InlineData("Anh-Tuan_Le", "-", "u@example.test")]
+    [InlineData("Anh Tuan", "   ", "u@example.test")]
+    [InlineData("Anh Tuan", "", "u@example.test")]
+    [InlineData("", "anh", "anh@example.test")]
+    [InlineData("   ", "anh", "anh@example.test")]
+    [InlineData("   ", "zzz", "anh@example.test")]
+    [InlineData("Anh Tuan", "example", "anh@example.test")]
+    [InlineData("Anh Tuan", "ANH@", "anh@example.test")]
+    [InlineData("Anh Tuan", "zzz", "")]
+    [InlineData("", "zzz", "")]
+    [InlineData("", "", "")]
+    [InlineData("Lê Đình", "dinh", "")]
+    [InlineData("Lê Đình", "dình", "")]
+    public async Task Search_Matcher_ParityTable(string name, string needle, string email)
+    {
+        ContactsViewModel vm = await this.CreateAsync(
+        [
+            new FriendContactItem { MemberId = Id(1), DisplayName = name, Email = email },
+        ]).ConfigureAwait(true);
+
+        await this.ApplyQueryAsync(vm, needle).ConfigureAwait(true);
+
+        bool expected = VietnameseTextFolder.ContainsFolded(name, needle) || VietnameseTextFolder.ContainsFolded(email, needle);
+        int count = vm.FriendGroups.SelectMany(g => g.Items).Count();
+        Assert.Equal(expected ? 1 : 0, count);
+        Assert.Equal(!expected, vm.HasNoFilteredFriends);
+    }
+
+    [Fact]
+    public async Task LabelFilter_RestrictsToFriendsWithDirectRoomInLabel()
+    {
+        Guid labelId = Id(900);
+        Guid roomId = Id(901);
+        List<FriendContactItem> friends = MixedFriends();
+        Guid peer = friends[2].MemberId;
+        ConversationRoomItem room = new()
+        {
+            RoomId = roomId,
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.Direct,
+            Title = "Direct",
+            PeerMemberId = peer,
+        };
+        ConversationLabelItem label = new() { LabelId = labelId, Name = "Team", RoomIds = [roomId] };
+        ContactsViewModel vm = await this.CreateAsync(friends, rooms: [room], labels: [label]).ConfigureAwait(true);
+
+        vm.SelectFriendsLabelFilterCommand.Execute(labelId);
+        FriendContactItemViewModel only = Assert.Single(vm.FriendGroups.SelectMany(g => g.Items));
+        Assert.Equal(peer, only.MemberId);
+
+        vm.SelectFriendsLabelFilterCommand.Execute(null);
+        Assert.Equal(friends.Count, vm.FriendGroups.SelectMany(g => g.Items).Count());
+    }
+
+    [Fact]
+    public async Task RefreshAsync_SetsCountsAndRaisesSnapshotApplied()
+    {
+        List<FriendContactItem> friends = MixedFriends();
+        Guid incoming = Id(700);
+        Guid outgoing = Id(701);
+        ContactsSnapshot snapshot = new()
+        {
+            Friends = friends,
+            IncomingRequests = [new FriendRequestItem { RequestId = Id(710), PeerMemberId = incoming, PeerDisplayName = "In" }],
+            OutgoingRequests = [new FriendRequestItem { RequestId = Id(711), PeerMemberId = outgoing, PeerDisplayName = "Out" }],
+        };
+        int applied = 0;
+        ContactsViewModel vm = this.CreateViewModel(snapshot, () => applied++, null, null, [], []);
+
+        await vm.RefreshAsync().ConfigureAwait(true);
+
+        Assert.Equal(1, applied);
+        Assert.Equal(friends.Count, vm.TotalFriendsCount);
+        Assert.Equal(1, vm.IncomingRequestsCount);
+        Assert.Equal(1, vm.OutgoingRequestsCount);
+        Assert.True(vm.IsFriend(friends[0].MemberId));
+        Assert.False(vm.IsFriend(incoming));
+        Assert.Equal(ContactRelationshipKind.Friend, vm.GetRelationship(friends[0].MemberId).Kind);
+        Assert.Equal(ContactRelationshipKind.PendingIncoming, vm.GetRelationship(incoming).Kind);
+        Assert.Equal(Id(710), vm.GetRelationship(incoming).RequestId);
+        Assert.Equal(ContactRelationshipKind.PendingOutgoing, vm.GetRelationship(outgoing).Kind);
+        Assert.Equal(ContactRelationshipKind.None, vm.GetRelationship(Id(799)).Kind);
+    }
+
+    // ---- helpers ----------------------------------------------------------------------------
+
+    private static Guid Id(int n) => new($"00000000-0000-0000-0000-{n:D12}");
+
+    private static string[] Names(ContactAlphaGroupViewModel g) => [.. g.Items.Select(i => i.DisplayName)];
+
+    private static FriendContactItem Friend(int n, string name, string? email = null)
+        => new() { MemberId = Id(n), DisplayName = name, Email = email ?? $"u{n}@example.test" };
+
+    private static List<FriendContactItem> MixedFriends(Func<string, int, string>? emailFor = null)
+    {
+        string[] names = [DangVanAn, An, Bao, Binh, Minh123, Zoe, Bracket];
+        List<FriendContactItem> list = [];
+        for (int i = 0; i < names.Length; i++)
+        {
+            list.Add(Friend(i + 1, names[i], emailFor?.Invoke(names[i], i)));
+        }
+
+        return list;
+    }
+
+    private Task<ContactsViewModel> CreateAsync(
+        IReadOnlyList<FriendContactItem> friends,
+        IReadOnlyList<ConversationRoomItem>? rooms = null,
+        IReadOnlyList<ConversationLabelItem>? labels = null)
+        => this.CreateCoreAsync(new ContactsSnapshot { Friends = friends }, rooms ?? [], labels ?? []);
+
+    private async Task<ContactsViewModel> CreateCoreAsync(
+        ContactsSnapshot snapshot,
+        IReadOnlyList<ConversationRoomItem> rooms,
+        IReadOnlyList<ConversationLabelItem> labels)
+    {
+        ContactsViewModel vm = this.CreateViewModel(snapshot, () => { }, null, null, rooms, labels);
+        await vm.RefreshAsync().ConfigureAwait(true);
+        return vm;
+    }
+
+    private ContactsViewModel CreateViewModel(
+        ContactsSnapshot snapshot,
+        Action onSnapshotApplied,
+        Action<Guid, Action<byte[]>>? requestAvatar,
+        Func<Guid, byte[]?>? tryGetAvatar,
+        IReadOnlyList<ConversationRoomItem> rooms,
+        IReadOnlyList<ConversationLabelItem> labels)
+    {
+        IContactWorkspaceSession session = Substitute.For<IContactWorkspaceSession>();
+        _ = session.LoadContactsAsync(Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult(snapshot));
+        return new ContactsViewModel(
+            session,
+            _loc,
+            _time,
+            () => rooms,
+            () => labels,
+            _ => Task.CompletedTask,
+            _ => Task.CompletedTask,
+            _ => Task.CompletedTask,
+            _ => Task.CompletedTask,
+            onSnapshotApplied,
+            requestAvatar,
+            tryGetAvatar);
+    }
+
+    private Task ApplyQueryAsync(ContactsViewModel vm, string query)
+    {
+        vm.FriendsSearchQuery = query;
+        return Task.CompletedTask;
+    }
+}
