@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using Nx.Client.Sessions;
@@ -306,12 +307,208 @@ public sealed class FileSessionTokenVaultTests : IDisposable
         byte[] before = await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true);
         FileSessionTokenVault vault = new(
             this.FilePath,
-            unprotect: static _ => throw new System.Security.Cryptography.CryptographicException("different user"));
+            unprotect: static _ => throw new System.Security.Cryptography.CryptographicException("different user"),
+            retryDelay: static _ => { });
 
         Assert.Null(await vault.ReadMostRecentAsync().ConfigureAwait(true));
 
         string quarantined = Assert.Single(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
         Assert.Equal(before, await File.ReadAllBytesAsync(quarantined).ConfigureAwait(true));
+    }
+
+    private static readonly TimeSpan s_decryptDelay1 = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan s_decryptDelay2 = TimeSpan.FromMilliseconds(250);
+
+    [Fact]
+    public async Task Unprotect_ArgumentException_NoBackup_QuarantinesWithoutRetry()
+    {
+        (byte[] before, ScriptedHook hook) = await this.WriteSingleAsync(static _ => new ArgumentException("bad")).ConfigureAwait(true);
+
+        Assert.Null(await new FileSessionTokenVault(this.FilePath, Xor, hook.Unprotect, hook.Delay).ReadMostRecentAsync().ConfigureAwait(true));
+
+        Assert.Equal(before, await File.ReadAllBytesAsync(Assert.Single(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"))).ConfigureAwait(true));
+        Assert.Equal(1, hook.Calls);
+        Assert.Empty(hook.Delays);
+    }
+
+    [Fact]
+    public async Task Unprotect_NotSupportedException_NoBackup_QuarantinesWithoutRetry()
+    {
+        (byte[] before, ScriptedHook hook) = await this.WriteSingleAsync(static _ => new NotSupportedException("bad")).ConfigureAwait(true);
+
+        Assert.Null(await new FileSessionTokenVault(this.FilePath, Xor, hook.Unprotect, hook.Delay).ReadMostRecentAsync().ConfigureAwait(true));
+
+        Assert.Equal(before, await File.ReadAllBytesAsync(Assert.Single(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"))).ConfigureAwait(true));
+        Assert.Equal(1, hook.Calls);
+        Assert.Empty(hook.Delays);
+    }
+
+    [Fact]
+    public async Task Unprotect_CryptographicException_WithValidBackup_RestoresFromBackup()
+    {
+        SessionVaultEntry a = Entry("a", "t1", 5);
+        FileSessionTokenVault writer = new(this.FilePath, Xor, Xor);
+        await writer.WriteAsync(a).ConfigureAwait(true);
+        await writer.WriteAsync(Entry("b", "t2", 6)).ConfigureAwait(true);
+        byte[] primary = await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true);
+        ScriptedHook hook = new(this.FilePath, primary, static _ => new CryptographicException("transient"));
+
+        Assert.Equal(a, await new FileSessionTokenVault(this.FilePath, Xor, hook.Unprotect, hook.Delay).ReadAsync(a.Key).ConfigureAwait(true));
+
+        Assert.Empty(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
+        Assert.Equal(primary, await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Json_NotJson_NoRetry()
+    {
+        _ = Directory.CreateDirectory(_dir);
+        await File.WriteAllBytesAsync(this.FilePath, Encoding.UTF8.GetBytes("{ not json")).ConfigureAwait(true);
+        ScriptedHook hook = new(this.FilePath, null, static _ => null);
+
+        Assert.Null(await new FileSessionTokenVault(this.FilePath, unprotect: static d => d, retryDelay: hook.Delay).ReadMostRecentAsync().ConfigureAwait(true));
+
+        Assert.Empty(hook.Delays);
+    }
+
+    [Fact]
+    public async Task Unprotect_TransientCryptographicException_RetriesThenReads()
+    {
+        SessionVaultEntry a = Entry("a", "t1", 5);
+        await new FileSessionTokenVault(this.FilePath, Xor, Xor).WriteAsync(a).ConfigureAwait(true);
+        byte[] before = await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true);
+        ScriptedHook hook = new(this.FilePath, before, static n => n <= 2 ? new CryptographicException("transient") : null);
+
+        Assert.Equal(a, await new FileSessionTokenVault(this.FilePath, Xor, hook.Unprotect, hook.Delay).ReadAsync(a.Key).ConfigureAwait(true));
+
+        Assert.Equal(3, hook.Calls);
+        Assert.Equal([s_decryptDelay1, s_decryptDelay2], hook.Delays);
+        Assert.Empty(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
+        Assert.True(hook.FileUntouched);
+        Assert.Equal(before, await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Unprotect_TransientCryptographicException_Write_KeepsOtherAccounts()
+    {
+        SessionVaultEntry a = Entry("a", "t1", 5);
+        SessionVaultEntry b = Entry("b", "t2", 6);
+        SessionVaultEntry c = Entry("c", "t3", 7);
+        FileSessionTokenVault writer = new(this.FilePath, Xor, Xor);
+        Guid deviceId = await writer.GetOrCreateDeviceIdAsync().ConfigureAwait(true);
+        await writer.WriteAsync(a).ConfigureAwait(true);
+        await writer.WriteAsync(b).ConfigureAwait(true);
+        byte[] before = await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true);
+        ScriptedHook hook = new(this.FilePath, before, static n => n <= 1 ? new CryptographicException("transient") : null);
+
+        await new FileSessionTokenVault(this.FilePath, Xor, hook.Unprotect, hook.Delay).WriteAsync(c).ConfigureAwait(true);
+
+        FileSessionTokenVault healthy = new(this.FilePath, Xor, Xor);
+        Assert.Equal(a, await healthy.ReadAsync(a.Key).ConfigureAwait(true));
+        Assert.Equal(b, await healthy.ReadAsync(b.Key).ConfigureAwait(true));
+        Assert.Equal(c, await healthy.ReadAsync(c.Key).ConfigureAwait(true));
+        Assert.Equal(deviceId, await healthy.GetOrCreateDeviceIdAsync().ConfigureAwait(true));
+        Assert.Empty(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
+    }
+
+    [Fact]
+    public async Task Unprotect_PersistentCryptographicException_NoBackup_QuarantinesAfterBoundedRetries()
+    {
+        (byte[] before, ScriptedHook hook) = await this.WriteSingleAsync(static _ => new CryptographicException("persistent")).ConfigureAwait(true);
+        FileSessionTokenVault vault = new(this.FilePath, Xor, hook.Unprotect, hook.Delay);
+
+        Assert.Null(await vault.ReadMostRecentAsync().ConfigureAwait(true));
+
+        Assert.Equal(3, hook.Calls);
+        Assert.Equal([s_decryptDelay1, s_decryptDelay2], hook.Delays);
+        Assert.Equal(before, await File.ReadAllBytesAsync(Assert.Single(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"))).ConfigureAwait(true));
+        Assert.False(File.Exists(this.FilePath));
+        FileSessionTokenVault fresh = new(this.FilePath, Xor, Xor);
+        Assert.Null(await fresh.ReadMostRecentAsync().ConfigureAwait(true));
+        Assert.NotEqual(Guid.Empty, await fresh.GetOrCreateDeviceIdAsync().ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Unprotect_PersistentCryptographicException_WithBackup_RetriesPrimaryOnlyThenFallsBack()
+    {
+        SessionVaultEntry a = Entry("a", "t1", 5);
+        FileSessionTokenVault writer = new(this.FilePath, Xor, Xor);
+        await writer.WriteAsync(a).ConfigureAwait(true);
+        await writer.WriteAsync(Entry("b", "t2", 6)).ConfigureAwait(true);
+        byte[] primary = await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true);
+        ScriptedHook hook = new(this.FilePath, primary, static _ => new CryptographicException("persistent"));
+
+        Assert.Equal(a, await new FileSessionTokenVault(this.FilePath, Xor, hook.Unprotect, hook.Delay).ReadAsync(a.Key).ConfigureAwait(true));
+
+        Assert.Equal(3, hook.Calls);
+        Assert.Equal(1, hook.OtherCalls);
+        Assert.Equal([s_decryptDelay1, s_decryptDelay2], hook.Delays);
+        Assert.Empty(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
+        Assert.Equal(primary, await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Unprotect_CryptographicThenIoFailures_UseIndependentBudgets()
+    {
+        SessionVaultEntry a = Entry("a", "t1", 5);
+        await new FileSessionTokenVault(this.FilePath, Xor, Xor).WriteAsync(a).ConfigureAwait(true);
+        ScriptedHook hook = new(
+            this.FilePath,
+            null,
+            static n => n switch
+            {
+                1 => new IOException("transient"),
+                2 => new CryptographicException("transient"),
+                _ => null,
+            });
+
+        Assert.Equal(a, await new FileSessionTokenVault(this.FilePath, Xor, hook.Unprotect, hook.Delay).ReadAsync(a.Key).ConfigureAwait(true));
+
+        Assert.Equal(3, hook.Calls);
+        Assert.Equal([TimeSpan.FromMilliseconds(25), s_decryptDelay1], hook.Delays);
+        Assert.Empty(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
+    }
+
+    // Writes one entry (Xor-protected) and returns the file bytes plus a hook that fails every call with the exception.
+    private async Task<(byte[] Before, ScriptedHook Hook)> WriteSingleAsync(Func<int, Exception?> fail)
+    {
+        await new FileSessionTokenVault(this.FilePath, Xor, Xor).WriteAsync(Entry("a", "t1", 5)).ConfigureAwait(true);
+        byte[] before = await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true);
+        return (before, new ScriptedHook(this.FilePath, before, fail));
+    }
+
+    // Unprotect hook: `decide(n)` returns the exception for the n-th call on `matches` bytes (null = succeed); other bytes always succeed.
+    private sealed class ScriptedHook(string filePath, byte[]? matches, Func<int, Exception?> decide)
+    {
+        private readonly byte[]? _original = matches is null ? null : [.. matches];
+
+        public int Calls { get; private set; }
+
+        public int OtherCalls { get; private set; }
+
+        public bool FileUntouched { get; private set; } = true;
+
+        public List<TimeSpan> Delays { get; } = [];
+
+        public byte[] Unprotect(byte[] data)
+        {
+            if (this._original is not null && !data.AsSpan().SequenceEqual(this._original))
+            {
+                this.OtherCalls++;
+                return Xor(data);
+            }
+
+            this.Calls++;
+            if (this._original is not null && !File.ReadAllBytes(filePath).AsSpan().SequenceEqual(this._original))
+            {
+                this.FileUntouched = false;
+            }
+
+            Exception? failure = decide(this.Calls);
+            return failure is null ? Xor(data) : throw failure;
+        }
+
+        public void Delay(TimeSpan delay) => this.Delays.Add(delay);
     }
 
     [Fact]
