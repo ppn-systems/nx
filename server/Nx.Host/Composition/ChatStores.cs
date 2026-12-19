@@ -29,6 +29,9 @@ internal sealed record ChatStores
     /// <summary>Gets the message edit/recall store.</summary>
     public required IMessageMutationStore Mutations { get; init; }
 
+    /// <summary>Gets the message reaction store.</summary>
+    public required IMessageReactionStore Reactions { get; init; }
+
     /// <summary>Gets the message search store.</summary>
     public required IMessageSearchStore Search { get; init; }
 

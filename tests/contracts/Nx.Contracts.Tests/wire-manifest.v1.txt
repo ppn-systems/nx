@@ -101,6 +101,8 @@
 0x2071 Nx.Contracts.Chat.S2C.ListOverseeRoomsReply | 0:Status:OpStatus | 1:HasMore:Boolean | 2:Rooms:OverseeRoomWire[]
 0x2072 Nx.Contracts.Chat.C2S.ReadOverseeRoomHistory | 0:RoomId:Guid | 1:BeforeRoomSeq:Int64 | 2:Limit:Int32
 0x2073 Nx.Contracts.Chat.S2C.ReadOverseeRoomHistoryReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:HasMore:Boolean | 3:Messages:MessageWire[]
+0x2074 Nx.Contracts.Chat.C2S.SetReaction | 0:RoomId:Guid | 1:MessageId:Guid | 2:Emoji:String
+0x2076 Nx.Contracts.Chat.C2S.RemoveReaction | 0:RoomId:Guid | 1:MessageId:Guid
 0x2080 Nx.Contracts.Chat.C2S.SetTyping | 0:RoomId:Guid | 1:IsTyping:Boolean
 0x2082 Nx.Contracts.Chat.C2S.GetRoomReadStates | 0:RoomId:Guid
 0x2083 Nx.Contracts.Chat.S2C.GetRoomReadStatesReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:ReceiptsEnabled:Boolean | 3:IsAggregate:Boolean | 4:MemberIds:Guid[] | 5:ReadSeqs:Int64[]

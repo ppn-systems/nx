@@ -81,4 +81,7 @@ public sealed record MessageRecord
 
     /// <summary>Attachment image pixel height.</summary>
     public int AttachmentHeight { get; init; }
+
+    /// <summary>Aggregated reactions, one chip per distinct emoji; empty for recalled messages.</summary>
+    public IReadOnlyList<MessageReactionSummary> Reactions { get; init; } = [];
 }

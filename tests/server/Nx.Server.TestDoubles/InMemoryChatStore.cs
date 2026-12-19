@@ -25,6 +25,7 @@ public sealed partial class InMemoryChatStore :
     IRoomPreferenceStore,
     IMessagePinStore,
     IMessageMutationStore,
+    IMessageReactionStore,
     IMessageSearchStore,
     IRoomBoardStore,
     IDirectMessagePolicyStore,
@@ -664,7 +665,7 @@ public sealed partial class InMemoryChatStore :
                 ? [.. all.OrderByDescending(static m => m.RoomSeq).Take(limit).Reverse()]
                 : delta;
 
-            return Task.FromResult((headSeq, limited, result));
+            return Task.FromResult((headSeq, limited, this.AttachReactions(organizationId, roomId, memberId, result)));
         }
     }
 
@@ -696,7 +697,7 @@ public sealed partial class InMemoryChatStore :
             }
 
             page.Reverse();
-            return Task.FromResult<(bool HasMore, IReadOnlyList<MessageRecord> Messages)>((hasMore, page));
+            return Task.FromResult<(bool HasMore, IReadOnlyList<MessageRecord> Messages)>((hasMore, this.AttachReactions(organizationId, roomId, memberId, page)));
         }
     }
 

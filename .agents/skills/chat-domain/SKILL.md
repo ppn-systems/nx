@@ -39,7 +39,7 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
   `mod_seq = n` on the affected row(s). The room event stream is therefore **gapless**
   (rollback also rolls back the counter), which is what makes gap detection exact.
 - **Per-verb C2S write packets and typed replies.** Every write is an individual per-verb
-  C2S packet (`SendMessage`, `EditMessage`, `RecallMessage`, `ToggleReaction`,
+  C2S packet (`SendMessage`, `EditMessage`, `RecallMessage`, `SetReaction`/`RemoveReaction`,
   `MarkRoomRead`, etc.) — never a multiplexed `ChatCommand`. Status-only writes return
   minimal `MutationResult` (`Status`, `RequestOpCode`); writes returning created `Guid`
   IDs or `long RoomSeq` return dedicated `*Reply` packets (`SendMessageReply`,
@@ -87,7 +87,7 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
 | One counter per room (`room.last_seq`) serialized by the room row lock | Gapless per-room stream; commit order == seq order; chat write rates per room are low. |
 | Inline quote-replies (`reply_to_message_id` / `ReplyToMessageId`) in the main timeline | Zalo/Telegram style; one timeline and one cursor per room with no child thread rooms or separate thread sync/unread state. |
 | `Guid` (`Guid.CreateVersion7()`) PK on all entities + per-room monotonic `long RoomSeq` (1, 2, 3...) | Time-ordered, globally unique PKs safe to expose; `(room_id, seq)` unique index serves hot-path range scans. |
-| Individual per-verb C2S write packets (`SendMessage`, `EditMessage`, `RecallMessage`, `ToggleReaction`, `MarkRoomRead`, etc.) | Explicit typed contracts and opcode routing; never a multiplexed `ChatCommand`. |
+| Individual per-verb C2S write packets (`SendMessage`, `EditMessage`, `RecallMessage`, `SetReaction`/`RemoveReaction`, `MarkRoomRead`, etc.) | Explicit typed contracts and opcode routing; never a multiplexed `ChatCommand`. |
 | `MutationResult` (`Status`, `RequestOpCode`) vs dedicated `*Reply` packets | Minimal `MutationResult` for status-only writes; dedicated `SendMessageReply` / `OpenRoomReply` when returning created `Guid` IDs or `long RoomSeq`. |
 | DM = room with `(dm_low, dm_high)` + partial unique index | Exactly one DM per pair; create = insert-on-conflict then select. |
 | "Group chat" = private channel | One model. Auto-groups = **managed channels** (membership synced from directory, users cannot leave). |

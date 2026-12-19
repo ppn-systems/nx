@@ -172,7 +172,37 @@ internal static class ChatWireMapper
             AttachmentWidth = record.RecalledAt is not null ? 0 : record.AttachmentWidth,
             AttachmentHeight = record.RecalledAt is not null ? 0 : record.AttachmentHeight,
             ExpiresAtUnixMs = record.ExpiresAt?.ToUnixTimeMilliseconds() ?? 0L,
+            Reactions = record.RecalledAt is not null ? [] : ToWireReactions(record.Reactions),
         };
+    }
+
+    private static ReactionWire[] ToWireReactions(IReadOnlyList<MessageReactionSummary> reactions)
+    {
+        if (reactions.Count == 0)
+        {
+            return [];
+        }
+
+        ReactionWire[] wires = new ReactionWire[reactions.Count];
+        for (int i = 0; i < reactions.Count; i++)
+        {
+            MessageReactionSummary chip = reactions[i];
+            Guid[] reactorIds = chip.ReactorIds.Count == 0 ? [] : new Guid[chip.ReactorIds.Count];
+            for (int j = 0; j < reactorIds.Length; j++)
+            {
+                reactorIds[j] = chip.ReactorIds[j].Value;
+            }
+
+            wires[i] = new ReactionWire
+            {
+                Emoji = chip.Emoji,
+                Count = chip.Count,
+                ReactedByMe = chip.ReactedByMe,
+                ReactorIds = reactorIds,
+            };
+        }
+
+        return wires;
     }
 
     public static MessageWire[] ToWireMessages(IReadOnlyList<MessageRecord> messages)

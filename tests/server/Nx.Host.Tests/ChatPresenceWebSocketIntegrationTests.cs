@@ -144,6 +144,7 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
                     Invitations = _chatStore,
                     Oversee = _chatStore,
                     Mutations = _chatStore,
+                    Reactions = _chatStore,
                 },
                 _identityStore,
                 realtime,

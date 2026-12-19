@@ -177,6 +177,12 @@ public static class ChatOpCode
     /// <summary>Server reply carrying a page of oversee room history.</summary>
     public const ushort ReadOverseeRoomHistoryReply = 0x2073;
 
+    /// <summary>Client request setting (or replacing) the caller's single reaction on a message.</summary>
+    public const ushort SetReaction = 0x2074;
+
+    /// <summary>Client request removing the caller's reaction from a message.</summary>
+    public const ushort RemoveReaction = 0x2076;
+
     /// <summary>Client request announcing that the caller started or stopped typing in a room. Replies with <c>MutationResult</c>.</summary>
     public const ushort SetTyping = 0x2080;
 
