@@ -116,6 +116,9 @@ public static class Permissions
     /// <summary>Export organization compliance archives.</summary>
     public const string ComplianceExport = "compliance.export";
 
+    /// <summary>Irreversibly erase a member's or customer contact's personal data (never granted implicitly by wildcard).</summary>
+    public const string ComplianceErase = "compliance.erase";
+
     private static readonly FrozenSet<string> s_allNodes = FrozenSet.ToFrozenSet(
         [
             SessionManageOwn,
@@ -152,6 +155,7 @@ public static class Permissions
             ComplianceOverseeRead,
             ComplianceAuditRead,
             ComplianceExport,
+            ComplianceErase,
         ],
         StringComparer.OrdinalIgnoreCase);
 
@@ -163,7 +167,8 @@ public static class Permissions
     /// (never implied by <c>*</c> or prefix wildcards).
     /// </summary>
     public static bool IsSensitiveExplicitOnly(string node)
-        => string.Equals(node, ComplianceOverseeRead, StringComparison.OrdinalIgnoreCase);
+        => string.Equals(node, ComplianceOverseeRead, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(node, ComplianceErase, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Validates whether a role permission entry is a known node, valid prefix wildcard, or <c>*</c>.</summary>
     public static bool IsValidGrantEntry(string? entry)

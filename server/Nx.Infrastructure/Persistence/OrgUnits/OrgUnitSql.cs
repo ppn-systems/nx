@@ -71,7 +71,7 @@ internal static class OrgUnitSql
 
     /// <summary>
     /// Counts and locks (<c>FOR SHARE</c>, ordered by id) the desired members that are acceptable: Invited or Active,
-    /// or already assigned to this unit ($3). A concurrent status UPDATE conflicts with the share lock.
+    /// or already assigned to this unit ($3), and never erased. A concurrent status UPDATE conflicts with the share lock.
     /// </summary>
     internal const string CountAcceptableMembers = $"""
         SELECT count(*)::integer
@@ -80,6 +80,7 @@ internal static class OrgUnitSql
             FROM member m
             WHERE m.organization_id = $1
               AND m.id = ANY($2::uuid[])
+              AND m.erased_at IS NULL
               AND (m.status = {SqlEnumValues.MemberStatusInvited}
                    OR m.status = {SqlEnumValues.MemberStatusActive}
                    OR EXISTS (
@@ -136,5 +137,12 @@ internal static class OrgUnitSql
     internal const string DeleteUnit = """
         DELETE FROM org_unit
         WHERE organization_id = $1 AND id = $2;
+        """;
+
+    /// <summary>Removes up to <c>$3</c> organization unit assignments of an erased member (room memberships are not touched).</summary>
+    internal const string DeleteMemberOrganizationUnitAssignmentsBatch = """
+        DELETE FROM org_unit_member
+        WHERE organization_id = $1
+          AND ctid IN (SELECT ctid FROM org_unit_member WHERE organization_id = $1 AND member_id = $2 LIMIT $3);
         """;
 }

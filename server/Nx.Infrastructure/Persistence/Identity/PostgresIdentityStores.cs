@@ -3,6 +3,7 @@
 
 using System;
 using Npgsql;
+using Nx.Infrastructure.Persistence.DataSubjects;
 
 namespace Nx.Infrastructure.Persistence.Identity;
 
@@ -41,6 +42,9 @@ public sealed class PostgresIdentityStores
     /// <summary>Gets the privacy-notice acknowledgement store.</summary>
     public PostgresPrivacyNoticeStore PrivacyNotices { get; }
 
+    /// <summary>Gets the data-subject request store.</summary>
+    public PostgresDataSubjectStore DataSubjects { get; }
+
     /// <summary>Initializes a new <see cref="PostgresIdentityStores"/>.</summary>
     public PostgresIdentityStores(NpgsqlDataSource dataSource)
     {
@@ -55,5 +59,6 @@ public sealed class PostgresIdentityStores
         this.Audit = new PostgresIdentityAuditReader(dataSource);
         this.AuditWriter = new PostgresIdentityAuditWriter(dataSource);
         this.PrivacyNotices = new PostgresPrivacyNoticeStore(dataSource);
+        this.DataSubjects = new PostgresDataSubjectStore(dataSource);
     }
 }

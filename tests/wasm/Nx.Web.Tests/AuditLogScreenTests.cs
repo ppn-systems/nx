@@ -48,6 +48,26 @@ public sealed class AuditLogScreenTests
     }
 
     [Fact]
+    public void KnownActions_IncludeDataSubjectActions()
+    {
+        AuditAction[] actions =
+        [
+            AuditAction.DataSubjectExportRequested,
+            AuditAction.DataSubjectExportGenerated,
+            AuditAction.DataSubjectExportDownloaded,
+            AuditAction.MemberErased,
+            AuditAction.ContactErased,
+            AuditAction.DataSubjectRequestBlocked,
+            AuditAction.DataSubjectErasureRequested,
+        ];
+        foreach (AuditAction action in actions)
+        {
+            Assert.Contains(action, AuditText.KnownActions);
+            Assert.True(AuditText.IsKnown(action));
+        }
+    }
+
+    [Fact]
     public void Dropdown_NewActions_HaveNameAndSentenceKeysInBothResx()
     {
         foreach (string file in new[] { "Resources/Strings.resx", "Resources/Strings.en.resx" })
