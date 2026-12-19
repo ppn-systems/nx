@@ -414,6 +414,7 @@ internal static class RoomManagementPassThroughCases
         "LeaveRoomAsync",
         "DeleteRoomAsync",
         "SetRoomPreferenceAsync",
+        "SetRoomNotifyLevelAsync",
         "ClearRoomHistoryAsync",
         "SetMessagePinnedAsync",
         "DeleteRoomBoardItemAsync",
@@ -469,6 +470,11 @@ internal static class RoomManagementPassThroughCases
                 _ = socket.SetRoomPreferenceAsync(room, true, 99L, true, ct).Returns(expected);
                 actual = target.SetRoomPreferenceAsync(room, true, 99L, true, ct);
                 _ = socket.Received(1).SetRoomPreferenceAsync(room, true, 99L, true, ct);
+                break;
+            case "SetRoomNotifyLevelAsync":
+                _ = socket.SetRoomNotifyLevelAsync(room, NotifyLevel.Mentions, ct).Returns(expected);
+                actual = target.SetRoomNotifyLevelAsync(room, NotifyLevel.Mentions, ct);
+                _ = socket.Received(1).SetRoomNotifyLevelAsync(room, NotifyLevel.Mentions, ct);
                 break;
             case "ClearRoomHistoryAsync":
                 _ = socket.ClearRoomHistoryAsync(room, 42L, ct).Returns(expected);

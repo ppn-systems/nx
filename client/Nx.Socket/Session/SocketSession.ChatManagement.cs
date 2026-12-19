@@ -147,6 +147,16 @@ public sealed partial class SocketSession
             },
             ct);
 
+    /// <summary>Updates the caller's personal notification level for a conversation.</summary>
+    public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
+        => this.SendMutationAsync<SetRoomNotifyLevel>(packet => PopulateSetRoomNotifyLevel(packet, roomId, level), ct);
+
+    internal static void PopulateSetRoomNotifyLevel(SetRoomNotifyLevel packet, Guid roomId, NotifyLevel level)
+    {
+        packet.RoomId = roomId;
+        packet.Level = level;
+    }
+
     /// <summary>Clears the caller's own visible history up to <paramref name="upToRoomSeq"/>.</summary>
     public Task<OpStatus> ClearRoomHistoryAsync(
         Guid roomId,

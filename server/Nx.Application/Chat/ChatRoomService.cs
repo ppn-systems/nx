@@ -246,6 +246,14 @@ public sealed class ChatRoomService : IChatRoomService
         => _preferences.SetRoomPreferenceAsync(context, roomId, isPinned, mutedUntilUnixMs, isHidden, ct);
 
     /// <inheritdoc />
+    public Task<OpStatus> SetRoomNotifyLevelAsync(
+        RequestContext context,
+        RoomId roomId,
+        NotifyLevel level,
+        CancellationToken ct = default)
+        => _preferences.SetRoomNotifyLevelAsync(context, roomId, level, ct);
+
+    /// <inheritdoc />
     public Task<OpStatus> ClearRoomHistoryAsync(
         RequestContext context,
         RoomId roomId,

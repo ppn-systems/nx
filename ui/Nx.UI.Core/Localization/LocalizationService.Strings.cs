@@ -1492,6 +1492,27 @@ public sealed partial class LocalizationService
     /// <summary>Localized seen-by count label for large rooms.</summary>
     public string SeenByCount => this.Get(nameof(this.SeenByCount));
 
+    /// <summary>Localized QuickActionNotifyLabel text.</summary>
+    public string QuickActionNotifyLabel => this.Get(nameof(this.QuickActionNotifyLabel));
+
+    /// <summary>Localized NotifyLevelModalTitle text.</summary>
+    public string NotifyLevelModalTitle => this.Get(nameof(this.NotifyLevelModalTitle));
+
+    /// <summary>Localized NotifyLevelModalPrompt text.</summary>
+    public string NotifyLevelModalPrompt => this.Get(nameof(this.NotifyLevelModalPrompt));
+
+    /// <summary>Localized NotifyLevelOptionDefault text.</summary>
+    public string NotifyLevelOptionDefault => this.Get(nameof(this.NotifyLevelOptionDefault));
+
+    /// <summary>Localized NotifyLevelOptionAll text.</summary>
+    public string NotifyLevelOptionAll => this.Get(nameof(this.NotifyLevelOptionAll));
+
+    /// <summary>Localized NotifyLevelOptionMentions text.</summary>
+    public string NotifyLevelOptionMentions => this.Get(nameof(this.NotifyLevelOptionMentions));
+
+    /// <summary>Localized NotifyLevelOptionNone text.</summary>
+    public string NotifyLevelOptionNone => this.Get(nameof(this.NotifyLevelOptionNone));
+
     /// <summary>Localized string <c>MessageActionEdit</c>.</summary>
     public string MessageActionEdit => this.Get(nameof(this.MessageActionEdit));
 

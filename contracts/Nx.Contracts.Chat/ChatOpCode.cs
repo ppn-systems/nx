@@ -186,6 +186,9 @@ public static class ChatOpCode
     /// <summary>Server reply carrying the other members' read positions for a room.</summary>
     public const ushort GetRoomReadStatesReply = 0x2083;
 
+    /// <summary>Client request updating the caller's per-room notification level.</summary>
+    public const ushort SetRoomNotifyLevel = 0x2090;
+
     /// <summary>Unsolicited server push delivering a committed room timeline change.</summary>
     public const ushort RoomTimelineEvent = 0x2800;
 
