@@ -3,9 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Reflection;
-using System.Text;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Omnichannel;
@@ -72,10 +69,6 @@ public sealed class QuickReplyStoreIntegrationTests : IAsyncLifetime
 
         await _postgres.DisposeAsync().ConfigureAwait(false);
     }
-
-    [Fact]
-    public async Task Migration0006_AppliesTwice_Idempotent_WithForcedRls()
-        => await this.Apply0006TwiceAndAssertForcedRlsAsync("omni_quick_reply_topic", "omni_quick_reply").ConfigureAwait(true);
 
     [Fact]
     public async Task QuickReply_CrudRoundTrip_NormalizesNothingAndStoresAttachments()
@@ -192,15 +185,6 @@ public sealed class QuickReplyStoreIntegrationTests : IAsyncLifetime
 
     private static DateTimeOffset At(int minutes) => new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero).AddMinutes(minutes);
 
-    private static string ReadMigration0006()
-    {
-        Assembly infra = typeof(SqlMigrationRunner).Assembly;
-        using Stream stream = infra.GetManifestResourceStream("Nx.Infrastructure.Migrations.Scripts.0006_omnichannel_tags_quick_replies.sql")
-            ?? throw new InvalidOperationException("Missing 0006 migration resource.");
-        using StreamReader reader = new(stream, Encoding.UTF8);
-        return reader.ReadToEnd();
-    }
-
     private async Task<OrganizationId> SeedOrgAsync(string slug)
     {
         OrganizationId org = OrganizationId.NewVersion7();
@@ -231,17 +215,4 @@ public sealed class QuickReplyStoreIntegrationTests : IAsyncLifetime
         }
     }
 
-    private async Task Apply0006TwiceAndAssertForcedRlsAsync(params string[] tables)
-    {
-        string sql = ReadMigration0006();
-        for (int i = 0; i < 2; i++)
-        {
-            await this.ExecAsync(sql).ConfigureAwait(false);
-        }
-
-        foreach (string table in tables)
-        {
-            Assert.True(await this.ScalarAsync<bool>($"SELECT relforcerowsecurity FROM pg_class WHERE relname = '{table}';").ConfigureAwait(false), table);
-        }
-    }
 }

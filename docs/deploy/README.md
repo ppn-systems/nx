@@ -34,12 +34,21 @@ SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt 
 
 ## Vai trò cơ sở dữ liệu
 
-- Owner `nx` (superuser, mật khẩu `POSTGRES_PASSWORD`) chỉ được dùng bởi `postgres`, `postgres-roles-init` và `migrate-init`. Migration phải chạy bằng owner vì có DML trên các bảng `FORCE ROW LEVEL SECURITY`.
+- Owner `nx` (superuser, mật khẩu `POSTGRES_PASSWORD`) chỉ được dùng bởi `postgres`, `postgres-roles-init` và `migrate-init`. Migration phải chạy bằng owner vì baseline tạo extension, role `nx_app` và bảng (`CREATE EXTENSION`/`CREATE ROLE` cần quyền cao); migration không được chứa DML trên bảng `FORCE ROW LEVEL SECURITY`.
 - Role `nx_runtime` (không superuser, không `BYPASSRLS`, mật khẩu `NX_DB_RUNTIME_PASSWORD`) được dùng bởi `host`, `connector-zalo` và `fcm`; row-level security chỉ có hiệu lực với role này.
 - Tạo secret: `openssl rand -base64 32 | tr -d '/+=\n'` (không chứa `;`, `=` hoặc dấu nháy vì được ghép vào connection string).
 - Thứ tự khởi động: `postgres` → `postgres-roles-init` → `migrate-init` → `host` / satellites.
 - Nếu `NX_ENVIRONMENT` khác `Development` và role là superuser/`BYPASSRLS`, `host`, `connector-zalo` và `fcm` từ chối chạy (mã thoát 78, log `Critical` chỉ chứa tên role). Development (`docker-compose.dev.yml`) vẫn dùng superuser `nx` và chỉ cảnh báo.
 - Kiểm tra thủ công: `docker compose exec postgres psql -U nx -d nx -c "select rolname, rolsuper, rolbypassrls from pg_roles where rolname in ('nx','nx_runtime')"`.
+
+## Gộp migration thành một baseline
+
+- Các script `0001`–`0013` đã được gộp thành `0001_baseline.sql`; migration kế tiếp là `0002_<tên>.sql`. Baseline và mọi script đã ghi nhận không bao giờ được sửa (runner so checksum Keccak-256 và từ chối script đã đổi).
+- **Cơ sở dữ liệu đã chạy các script cũ bị từ chối**: `migrate-init` thoát mã `1` và log `Critical` "Migration failed (LegacyMigrationHistoryException); exiting." vì `schema_migrations` có các phiên bản cũ mà không có `0001_baseline.sql`. Không có dữ liệu nào bị thay đổi.
+- Bước vận hành (mất dữ liệu, chỉ dùng khi chưa có dữ liệu thật):
+  - Dev: `docker compose -f deploy/docker-compose.dev.yml down`, rồi `docker volume rm nx_nx_postgres_data nx_nx_seaweedfs_data`, rồi `docker compose -f deploy/docker-compose.dev.yml up -d` (xóa luôn đối tượng S3 vì chúng chỉ được tham chiếu từ các dòng DB đã mất).
+  - Staging/khác: dừng `host` và các satellite, xóa volume PostgreSQL (hoặc `DROP DATABASE` rồi `CREATE DATABASE`) và dọn bucket, rồi chạy lại `migrate-init`.
+- Giả định: sản phẩm chưa từng triển khai production.
 
 ## Khóa định danh của host
 
