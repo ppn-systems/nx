@@ -66,7 +66,7 @@ Rules for everything that happens to a message after send, plus per-member state
 
 - Reply = message in the same room's main timeline with `reply_to_message_id` /
   `ReplyToMessageId` set (Zalo/Telegram style) — no child thread rooms.
-- Target message must exist in the same `(org_id, room_id)`; quoting a recalled message
+- Target message must exist in the same `(organization_id, room_id)`; quoting a recalled message
   is allowed (quote preview renders "message recalled" and never leaks recalled content).
 - Quote-replies are regular timeline messages: they consume `room_seq`, increment room
   unread, and require no separate thread-follow or thread-unread state.
@@ -92,7 +92,7 @@ Rules for everything that happens to a message after send, plus per-member state
 - Defaults (TBD): DM/private ≤ threshold → `all`; public and large channels → `mentions`.
 - Push only when the member has no foreground-active connection (presence ≠ active) or
   per device policy; desktop shows OS notification from the live connection instead.
-- Payload: `{org_id, room_id, seq, reason}` + badge count. Never text, sender-authored
+- Payload: `{organization_id, room_id, seq, reason}` + badge count. Never text, sender-authored
   names, file names. Client fetches and renders locally (notification service extension
   on iOS / data message on Android) — details in the push skill.
 

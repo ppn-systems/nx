@@ -18,7 +18,7 @@ Root namespace `Nx`. Actual layout: contracts in `contracts/Nx.Contracts.Omnicha
 
 ## Non-negotiables
 
-- **Org isolation is absolute.** Every row (channel account, contact, conversation, message, tag, note, quick reply, staged event) carries `org_id`; every query filters on it. A channel account belongs to exactly one org; a provider identity (Zalo uid / Facebook PSID) is resolved only inside its channel account's org. Never merge or look up contacts across orgs.
+- **Org isolation is absolute.** Every row (channel account, contact, conversation, message, tag, note, quick reply, staged event) carries `organization_id`; every query filters on it. A channel account belongs to exactly one org; a provider identity (Zalo uid / Facebook PSID) is resolved only inside its channel account's org. Never merge or look up contacts across orgs.
 - **One interface per channel kind, nothing provider-specific above it.** Domain code talks to `IChannelAdapter` + normalized records only. See `reference/channel-adapter-contract.md`.
 - **Inbound is at-least-once; storage is exactly-once.** Dedupe on `(channel_account_id, provider_message_id)` with a unique index + `INSERT … ON CONFLICT DO NOTHING`. Every derived effect (contact upsert, conversation reopen, routing, push, unread counters) runs only when the insert actually created the row. Zalo.Net replays recent history on every reconnect and every `HistorySyncInterval` (30 s default); Facebook retries webhooks.
 - **Stage before acknowledge.** The sidecar verifies `X-Hub-Signature-256` over the raw body, durably writes the event to the org's staging table, then returns 200. No business logic in the sidecar; no 200 before the commit.

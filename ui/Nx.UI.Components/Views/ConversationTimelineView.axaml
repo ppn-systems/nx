@@ -622,7 +622,7 @@
                                                     <Button Classes="hover-actions"
                                                             Command="{Binding QuickReactCommand}"
                                                             CommandParameter="👍"
-                                                            IsVisible="{Binding !IsRecalled}"
+                                                            IsVisible="{Binding ShowQuickReact}"
                                                             AutomationProperties.Name="{Binding QuickReactAccessibleName}"
                                                             Width="24"
                                                             Height="24"
@@ -634,6 +634,49 @@
                                                             Background="{DynamicResource Nx.SurfaceRaised}"
                                                             BorderBrush="{DynamicResource Nx.BorderStrong}"
                                                             BorderThickness="1">
+                                                        <PathIcon Data="{DynamicResource Nx.Icon.ThumbUp}"
+                                                                  Width="11"
+                                                                  Height="11"
+                                                                  Foreground="{DynamicResource Nx.TextSecondary}" />
+                                                    </Button>
+
+                                                    <!-- Zalo reaction picker (six reactions) -->
+                                                    <Button Classes="hover-actions"
+                                                            IsVisible="{Binding HasReactionPicker}"
+                                                            IsEnabled="{Binding IsReactionPickerEnabled}"
+                                                            AutomationProperties.Name="{Binding ReactionPickerAccessibleName}"
+                                                            Width="24"
+                                                            Height="24"
+                                                            Padding="0"
+                                                            CornerRadius="999"
+                                                            HorizontalAlignment="Right"
+                                                            VerticalAlignment="Bottom"
+                                                            Margin="0,0,6,-9"
+                                                            Background="{DynamicResource Nx.SurfaceRaised}"
+                                                            BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                            BorderThickness="1">
+                                                        <Button.Flyout>
+                                                            <MenuFlyout Placement="TopEdgeAlignedRight">
+                                                            <MenuItem Header="{Binding ReactionChoices[0].Emoji}"
+                                                                      Command="{Binding ReactionChoices[0].Command}"
+                                                                      AutomationProperties.Name="{Binding ReactionChoices[0].AccessibleName}" />
+                                                            <MenuItem Header="{Binding ReactionChoices[1].Emoji}"
+                                                                      Command="{Binding ReactionChoices[1].Command}"
+                                                                      AutomationProperties.Name="{Binding ReactionChoices[1].AccessibleName}" />
+                                                            <MenuItem Header="{Binding ReactionChoices[2].Emoji}"
+                                                                      Command="{Binding ReactionChoices[2].Command}"
+                                                                      AutomationProperties.Name="{Binding ReactionChoices[2].AccessibleName}" />
+                                                            <MenuItem Header="{Binding ReactionChoices[3].Emoji}"
+                                                                      Command="{Binding ReactionChoices[3].Command}"
+                                                                      AutomationProperties.Name="{Binding ReactionChoices[3].AccessibleName}" />
+                                                            <MenuItem Header="{Binding ReactionChoices[4].Emoji}"
+                                                                      Command="{Binding ReactionChoices[4].Command}"
+                                                                      AutomationProperties.Name="{Binding ReactionChoices[4].AccessibleName}" />
+                                                            <MenuItem Header="{Binding ReactionChoices[5].Emoji}"
+                                                                      Command="{Binding ReactionChoices[5].Command}"
+                                                                      AutomationProperties.Name="{Binding ReactionChoices[5].AccessibleName}" />
+                                                            </MenuFlyout>
+                                                        </Button.Flyout>
                                                         <PathIcon Data="{DynamicResource Nx.Icon.ThumbUp}"
                                                                   Width="11"
                                                                   Height="11"
@@ -952,7 +995,7 @@
                                                 <Button Classes="hover-actions"
                                                         Command="{Binding QuickReactCommand}"
                                                         CommandParameter="👍"
-                                                        IsVisible="{Binding !IsRecalled}"
+                                                        IsVisible="{Binding ShowQuickReact}"
                                                         AutomationProperties.Name="{Binding QuickReactAccessibleName}"
                                                         Width="24"
                                                         Height="24"
@@ -964,6 +1007,49 @@
                                                         Background="{DynamicResource Nx.SurfaceRaised}"
                                                         BorderBrush="{DynamicResource Nx.BorderStrong}"
                                                         BorderThickness="1">
+                                                    <PathIcon Data="{DynamicResource Nx.Icon.ThumbUp}"
+                                                              Width="11"
+                                                              Height="11"
+                                                              Foreground="{DynamicResource Nx.TextSecondary}" />
+                                                </Button>
+
+                                                <!-- Zalo reaction picker (six reactions) -->
+                                                <Button Classes="hover-actions"
+                                                        IsVisible="{Binding HasReactionPicker}"
+                                                        IsEnabled="{Binding IsReactionPickerEnabled}"
+                                                        AutomationProperties.Name="{Binding ReactionPickerAccessibleName}"
+                                                        Width="24"
+                                                        Height="24"
+                                                        Padding="0"
+                                                        CornerRadius="999"
+                                                        HorizontalAlignment="Right"
+                                                        VerticalAlignment="Bottom"
+                                                        Margin="0,0,6,-9"
+                                                        Background="{DynamicResource Nx.SurfaceRaised}"
+                                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                        BorderThickness="1">
+                                                    <Button.Flyout>
+                                                        <MenuFlyout Placement="TopEdgeAlignedRight">
+                                                        <MenuItem Header="{Binding ReactionChoices[0].Emoji}"
+                                                                  Command="{Binding ReactionChoices[0].Command}"
+                                                                  AutomationProperties.Name="{Binding ReactionChoices[0].AccessibleName}" />
+                                                        <MenuItem Header="{Binding ReactionChoices[1].Emoji}"
+                                                                  Command="{Binding ReactionChoices[1].Command}"
+                                                                  AutomationProperties.Name="{Binding ReactionChoices[1].AccessibleName}" />
+                                                        <MenuItem Header="{Binding ReactionChoices[2].Emoji}"
+                                                                  Command="{Binding ReactionChoices[2].Command}"
+                                                                  AutomationProperties.Name="{Binding ReactionChoices[2].AccessibleName}" />
+                                                        <MenuItem Header="{Binding ReactionChoices[3].Emoji}"
+                                                                  Command="{Binding ReactionChoices[3].Command}"
+                                                                  AutomationProperties.Name="{Binding ReactionChoices[3].AccessibleName}" />
+                                                        <MenuItem Header="{Binding ReactionChoices[4].Emoji}"
+                                                                  Command="{Binding ReactionChoices[4].Command}"
+                                                                  AutomationProperties.Name="{Binding ReactionChoices[4].AccessibleName}" />
+                                                        <MenuItem Header="{Binding ReactionChoices[5].Emoji}"
+                                                                  Command="{Binding ReactionChoices[5].Command}"
+                                                                  AutomationProperties.Name="{Binding ReactionChoices[5].AccessibleName}" />
+                                                        </MenuFlyout>
+                                                    </Button.Flyout>
                                                     <PathIcon Data="{DynamicResource Nx.Icon.ThumbUp}"
                                                               Width="11"
                                                               Height="11"

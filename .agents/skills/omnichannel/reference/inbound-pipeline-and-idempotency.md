@@ -6,7 +6,7 @@
 -- intended shape; final DDL owned by the data-access skill
 create table omni_inbound_event (
   id                 bigint generated always as identity primary key,
-  org_id             uuid        not null,
+  organization_id             uuid        not null,
   channel_account_id uuid        not null,
   provider_event_key text        not null,          -- mid, or synthetic key for receipts
   received_at        timestamptz not null default now(),
@@ -20,7 +20,7 @@ create table omni_inbound_event (
 create index on omni_inbound_event (status, next_attempt_at) where status in (0, 2);
 ```
 
-- `satellites/Nx.Sidecar` (Facebook) and `satellites/Nx.Connector.Zalo` (Zalo): `insert … on conflict do nothing` per item, then `NOTIFY omni_inbound, '<org_id>'` in the same transaction, commit (`Nx.Sidecar` returns 200 to Meta after commit).
+- `satellites/Nx.Sidecar` (Facebook) and `satellites/Nx.Connector.Zalo` (Zalo): `insert … on conflict do nothing` per item, then `NOTIFY omni_inbound, '<organization_id>'` in the same transaction, commit (`Nx.Sidecar` returns 200 to Meta after commit).
 - `Nx.Host` worker (per node, only for orgs hosted on that node): `LISTEN omni_inbound` + periodic sweep every N seconds (missed notifications, restarts). Claim with `select … where status in (0,2) and next_attempt_at <= now() order by id for update skip locked limit 100`.
 - Failure: increment `attempts`, exponential `next_attempt_at`, after max attempts → `dead` + admin-visible alert. Never drop silently.
 - Retention: delete `done` rows after a short window (TBD, e.g. 7 days) — payload is personal data.
@@ -28,18 +28,18 @@ create index on omni_inbound_event (status, next_attempt_at) where status in (0,
 
 ## Zalo realtime path (`satellites/Nx.Connector.Zalo`)
 
-- `satellites/Nx.Connector.Zalo` runs as an isolated satellite process. `MessageReceived` handler must be non-blocking: copy the event into a bounded per-account `Channel<ZaloMessageEvent>`; a single consumer per account normalizes and persists events to `omni_inbound_event` (`provider_event_key = MsgId`) + `NOTIFY omni_inbound, '<org_id>'` in one transaction, which `Nx.Host` consumes (`LISTEN/NOTIFY` + periodic sweep). The WebSocket cannot be back-pressured, so size the queue generously; on overflow, drop, record a gap marker, and trigger `BackfillAsync` (dedupe makes it safe).
+- `satellites/Nx.Connector.Zalo` runs as an isolated satellite process. `MessageReceived` handler must be non-blocking: copy the event into a bounded per-account `Channel<ZaloMessageEvent>`; a single consumer per account normalizes and persists events to `omni_inbound_event` (`provider_event_key = MsgId`) + `NOTIFY omni_inbound, '<organization_id>'` in one transaction, which `Nx.Host` consumes (`LISTEN/NOTIFY` + periodic sweep). The WebSocket cannot be back-pressured, so size the queue generously; on overflow, drop, record a gap marker, and trigger `BackfillAsync` (dedupe makes it safe).
 - Persisting raw events to `omni_inbound_event` first gives crash durability between WS receipt and `Nx.Host` pipeline processing — Zalo has no provider-side retry for the WS push other than history sync.
 
 ## Outbound outbox (`Nx.Host` → satellites)
 
-- `Nx.Host` persists outbound send/recall/typing/connect-command jobs into the PostgreSQL outbox table + `NOTIFY omni_outbound, '<org_id>'` in one transaction.
+- `Nx.Host` persists outbound send/recall/typing/connect-command jobs into the PostgreSQL outbox table + `NOTIFY omni_outbound, '<organization_id>'` in one transaction.
 - `satellites/Nx.Connector.Zalo` and `satellites/Nx.Connector.Messenger` listen on `omni_outbound` + periodic sweep, claim rows (`FOR UPDATE SKIP LOCKED`), execute against the provider, and write status/provider ids back.
 
 ## The idempotent pipeline (single transaction per event)
 
 ```text
-1. insert omni_message (org_id, channel_account_id, provider_message_id, …) on conflict do nothing returning id
+1. insert omni_message (organization_id, channel_account_id, provider_message_id, …) on conflict do nothing returning id
    └─ no row returned → duplicate → optionally merge late fields (e.g., media ready) → stop
 2. upsert channel identity (channel_account_id, provider_user_id) → contact_id (create contact if new)
 3. find conversation by (channel_account_id, provider_thread_id); if none → create (open);
@@ -53,7 +53,7 @@ create index on omni_inbound_event (status, next_attempt_at) where status in (0,
 - Side effects after commit only (push, routing execution). If the process dies after commit but before push, clients reconcile on next sync — pushes are hints, not the source of truth.
 - Unique keys:
   - `omni_message (channel_account_id, provider_message_id)` — inbound and echoes.
-  - `omni_message (org_id, client_message_id)` — Nx outbound sends.
+  - `omni_message (organization_id, client_message_id)` — Nx outbound sends.
   - `omni_channel_identity (channel_account_id, provider_user_id)`.
   - `omni_conversation (channel_account_id, provider_thread_id)`.
 - Receipts (`DeliveryUpdate`/`ReadUpdate`): `update omni_message set status = greatest(status, :new) where conversation_id = :c and direction = 'out' and provider_sent_at <= :watermark` — monotonic, naturally idempotent.
