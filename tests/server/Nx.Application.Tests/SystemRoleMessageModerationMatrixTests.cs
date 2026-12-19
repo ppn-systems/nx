@@ -35,9 +35,8 @@ public sealed class SystemRoleMessageModerationMatrixTests
             }
         }
 
-        // Owner (wildcard), Administrator ("chat.*") and Supervisor ("chat.*") hold it; Member, Guest, Read Only, Omnichannel Agent and Auditor do not.
-        // Prompt 171 listed only Owner and Administrator; the Supervisor role's "chat.*" grant covers it too (reported in the PR).
-        Assert.Equal(new HashSet<string> { SystemRoleCatalog.OwnerSlug, SystemRoleCatalog.AdminSlug, SystemRoleCatalog.SupervisorSlug }, holders);
+        // Supervisor intentionally excluded: moderation of others' messages is an Organization Admin power (prompt 185).
+        Assert.Equal(new HashSet<string> { SystemRoleCatalog.OwnerSlug, SystemRoleCatalog.AdminSlug }, holders);
         Assert.DoesNotContain(SystemRoleCatalog.MemberSlug, holders);
     }
 
