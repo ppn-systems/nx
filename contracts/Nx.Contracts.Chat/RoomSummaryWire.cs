@@ -112,4 +112,8 @@ public sealed partial class RoomSummaryWire
     /// <summary>Organization unit kind when the room is managed from an organization unit, otherwise <see cref="OrgUnitKind.None"/>. Server-populated only.</summary>
     [SerializeOrder(23)]
     public OrgUnitKind ManagedUnitKind { get; set; } = OrgUnitKind.None;
+
+    /// <summary>The caller's stored notification level for the room.</summary>
+    [SerializeOrder(24)]
+    public NotifyLevel NotifyLevel { get; set; } = NotifyLevel.Default;
 }

@@ -1,14 +1,14 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Domain.Chat;
+namespace Nx.Contracts.Chat;
 
 /// <summary>
 /// Per-room notification preference for a room member.
 /// </summary>
-public enum NotifyLevel : short
+public enum NotifyLevel : byte
 {
-    /// <summary>Use the room kind default (All for DM/small private; Mentions for public/large channels).</summary>
+    /// <summary>Use the room kind default (All for DM and private channels; Mentions for public channels).</summary>
     Default = 0,
 
     /// <summary>Notify for every user message in the room.</summary>
@@ -17,6 +17,6 @@ public enum NotifyLevel : short
     /// <summary>Notify only on direct mentions, <c>@all</c>, or inline quote-replies.</summary>
     Mentions = 2,
 
-    /// <summary>Suppress push notifications for this room.</summary>
+    /// <summary>Suppress notifications for this room except direct mentions.</summary>
     None = 3,
 }

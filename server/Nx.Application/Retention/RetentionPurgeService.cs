@@ -52,6 +52,12 @@ public sealed class RetentionPurgeService
     /// <summary>Cleared-history rooms handled per organization per pass.</summary>
     public const int RoomsPerPass = 20;
 
+    /// <summary>
+    /// How long after a recall the attachment object is promoted to the delete queue. Recall has no undo, so the grace only covers the last
+    /// presigned download URL a client may still hold (<c>StorageDomainPolicy.TicketLifetime</c>, 5 minutes).
+    /// </summary>
+    public static readonly TimeSpan RecalledAttachmentGrace = TimeSpan.FromHours(1);
+
     private static readonly TimeSpan s_maxObjectBackoff = TimeSpan.FromHours(6);
 
     private readonly IRetentionStore _retention;
@@ -174,7 +180,19 @@ public sealed class RetentionPurgeService
             }
         }
 
-        // 4. Stored objects of tombstoned messages.
+        // 3b. Recalled attachments whose grace has passed join the delete queue.
+        DateTimeOffset recalledBefore = now - RecalledAttachmentGrace;
+        for (int batch = 0; batch < _maxBatches; batch++)
+        {
+            int promoted = await _retention.QueueRecalledAttachmentsAsync(organizationId, recalledBefore, now, _batchSize, ct).ConfigureAwait(false);
+            queued += promoted;
+            if (promoted < _batchSize)
+            {
+                break;
+            }
+        }
+
+        // 4. Stored objects of tombstoned and recalled messages.
         (int objectsDeleted, int objectsDeferred) = await this.DeleteQueuedObjectsAsync(organizationId, now, ct).ConfigureAwait(false);
 
         RetentionPassResult pass = new(tombstoned, queued, objectsDeleted, objectsDeferred, auditDeleted, sessionsDeleted);

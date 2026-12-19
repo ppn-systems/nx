@@ -41,10 +41,14 @@ Rules for everything that happens to a message after send, plus per-member state
   Room moderators/owners and org admins holding `chat.message.delete_any` may remove any
   message of a non-Direct room at any time; that path writes an audit row
   (`ChatMessageRemovedByModerator`, ids and `moderator_remove` only, never message text).
+  `chat.message.delete_any` is held by the Owner, Administrator and Supervisor system roles only (Owner via the wildcard, the
+  other two via `chat.*`); a room Moderator with the Member system role cannot remove others' messages unless the organization
+  assigns a custom role holding the permission (system-role rows of existing organizations are never rewritten).
 - Effect, in one transaction: `body = NULL`, `recalled_at/by`, clear pin, unbind the
   attachment and retire its `storage_object` (`status = Recalled` = 4, so downloads are denied;
-  the physical purge is a separate sweep), delete mention rows and pending notifications,
-  decrement mention counters. No `message_revision` in v1: the body is erased, not retained.
+  and `purge_requested_at` records the recall time), delete mention rows and pending notifications,
+  recompute `mention_count` for the members whose mention rows were deleted (same transaction). The purge job promotes the
+  object to the delete queue 1 hour after the recall and deletes the blob. No `message_revision` in v1: the body is erased, not retained.
   The row stays as a tombstone so the seq stream and quote-reply references stay intact.
 - The push is `RoomTimelineEventKind.MessageRecalled` with a snapshot whose body and
   attachment are blank; clients drop local copies and render "message recalled".
@@ -100,7 +104,8 @@ Rules for everything that happens to a message after send, plus per-member state
 | `@all` | push | push | — | badge only |
 | Quote-reply to your message | push | push | badge only (TBD) | badge only |
 
-- Defaults (TBD): DM/private ≤ threshold → `all`; public and large channels → `mentions`.
+- Defaults: `Default` (stored as `0`) resolves to `all` for DM and private channels and to `mentions` for public
+  channels; a member changes it per room with `SetRoomNotifyLevel` (`0x2090`).
 - Push only when the member has no foreground-active connection (presence ≠ active) or
   per device policy; desktop shows OS notification from the live connection instead.
 - Payload: `{organization_id, room_id, seq, reason}` + badge count. Never text, sender-authored

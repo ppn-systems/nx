@@ -133,6 +133,7 @@ internal static class ChatWireMapper
                 PinnedMessageId = r.PinnedMessageId?.Value ?? Guid.Empty,
                 PinnedMessagePreview = r.PinnedMessagePreview,
                 ManagedUnitKind = r.ManagedUnitKind,
+                NotifyLevel = r.NotifyLevel,
             };
         }
 

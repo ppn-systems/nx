@@ -193,6 +193,7 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 _ = retire.Parameters.AddWithValue(organizationId.Value);
                 _ = retire.Parameters.AddWithValue(roomId.Value);
                 _ = retire.Parameters.AddWithValue(attachmentObjectId);
+                _ = retire.Parameters.AddWithValue(nowUtc);
                 _ = await retire.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -215,19 +216,46 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 {
                     while (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        mentioned.Add(await reader.GetFieldValueAsync<Guid>(0, ct).ConfigureAwait(false));
+                        // Column 0 is the room id, which is always the recalled message's room; column 1 is the mentioned member.
+                        mentioned.Add(await reader.GetFieldValueAsync<Guid>(1, ct).ConfigureAwait(false));
                     }
                 }
             }
 
             if (mentioned.Count > 0)
             {
-                using NpgsqlCommand dec = new(ChatSql.DecrementMentionCountsForRecall, session.Connection, session.Transaction);
-                _ = dec.Parameters.AddWithValue(organizationId.Value);
-                _ = dec.Parameters.AddWithValue(roomId.Value);
-                _ = dec.Parameters.AddWithValue(mentioned.ToArray());
-                _ = dec.Parameters.AddWithValue(locked.Seq);
-                _ = await dec.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                // Recompute (not decrement) so a message already excluded by an earlier MarkRoomRead recompute is never subtracted twice.
+                Guid[] roomIds = new Guid[mentioned.Count];
+                Array.Fill(roomIds, roomId.Value);
+                Guid[] memberIds = [.. mentioned];
+
+                List<Guid> lockedRooms = [];
+                List<Guid> lockedMembers = [];
+                using (NpgsqlCommand lockTargets = new(ChatSql.LockMentionTargets, session.Connection, session.Transaction))
+                {
+                    _ = lockTargets.Parameters.AddWithValue(organizationId.Value);
+                    _ = lockTargets.Parameters.AddWithValue(roomIds);
+                    _ = lockTargets.Parameters.AddWithValue(memberIds);
+                    NpgsqlDataReader lockReader = await lockTargets.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                    await using (lockReader.ConfigureAwait(false))
+                    {
+                        while (await lockReader.ReadAsync(ct).ConfigureAwait(false))
+                        {
+                            lockedRooms.Add(await lockReader.GetFieldValueAsync<Guid>(0, ct).ConfigureAwait(false));
+                            lockedMembers.Add(await lockReader.GetFieldValueAsync<Guid>(1, ct).ConfigureAwait(false));
+                        }
+                    }
+                }
+
+                if (lockedMembers.Count > 0)
+                {
+                    using NpgsqlCommand recompute = new(ChatSql.RecomputeMentionCounts, session.Connection, session.Transaction);
+                    _ = recompute.Parameters.AddWithValue(organizationId.Value);
+                    _ = recompute.Parameters.AddWithValue(lockedRooms.ToArray());
+                    _ = recompute.Parameters.AddWithValue(lockedMembers.ToArray());
+                    _ = recompute.Parameters.AddWithValue(nowUtc);
+                    _ = await recompute.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
             }
 
             using (NpgsqlCommand delOutbox = new(ChatSql.DeletePendingNotificationsForMessage, session.Connection, session.Transaction))

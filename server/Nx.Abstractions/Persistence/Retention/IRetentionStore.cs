@@ -39,6 +39,17 @@ public interface IRetentionStore
         int limit,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Promotes up to <paramref name="limit"/> due <c>Recalled</c> chat-attachment objects (recalled at or before <paramref name="recalledBefore"/>,
+    /// not under legal hold, no longer referenced) to the delete queue at <paramref name="now"/>; returns the number promoted.
+    /// </summary>
+    Task<int> QueueRecalledAttachmentsAsync(
+        OrganizationId organizationId,
+        DateTimeOffset recalledBefore,
+        DateTimeOffset now,
+        int limit,
+        CancellationToken ct = default);
+
     /// <summary>Lists up to <paramref name="limit"/> rooms whose minimum member watermark is above the purge watermark.</summary>
     Task<IReadOnlyList<ClearedHistoryRoom>> ListClearedHistoryRoomsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default);
 

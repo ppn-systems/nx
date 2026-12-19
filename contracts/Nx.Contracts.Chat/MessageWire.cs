@@ -105,6 +105,6 @@ public sealed partial class MessageWire
     public long ExpiresAtUnixMs { get; set; }
 
     /// <summary>Aggregated reactions, one chip per distinct emoji.</summary>
-    [SerializeOrder(22)]
+    [SerializeOrder(23)]
     public ReactionWire[] Reactions { get; set; } = [];
 }

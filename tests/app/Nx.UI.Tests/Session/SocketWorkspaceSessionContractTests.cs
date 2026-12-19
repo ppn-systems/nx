@@ -4,8 +4,11 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
 using Nx.Shell.Services;
 using Nx.UI.Core.Abstractions;
 using Xunit;
@@ -79,5 +82,21 @@ public sealed class SocketWorkspaceSessionContractTests
         await h.DisposeAsync().ConfigureAwait(true);
         Assert.Equal(logBefore, h.Log.Count);
         Assert.Equal(callsBefore, h.Socket.ReceivedCalls().Count());
+    }
+
+    [Fact]
+    public async Task SetRoomNotifyLevelAsync_ForwardsToTheSocketOnce()
+    {
+        SessionHarness h = new([]);
+        await using (h.ConfigureAwait(true))
+        {
+            using CancellationTokenSource cts = new();
+            _ = h.Socket.SetRoomNotifyLevelAsync(SessionHarness.Room, NotifyLevel.Mentions, cts.Token).Returns(OpStatus.Forbidden);
+
+            OpStatus actual = await h.Session.SetRoomNotifyLevelAsync(SessionHarness.Room, NotifyLevel.Mentions, cts.Token).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Forbidden, actual);
+            _ = h.Socket.Received(1).SetRoomNotifyLevelAsync(SessionHarness.Room, NotifyLevel.Mentions, cts.Token);
+        }
     }
 }

@@ -183,6 +183,9 @@ public static class ChatOpCode
     /// <summary>Client request removing the caller's reaction from a message.</summary>
     public const ushort RemoveReaction = 0x2076;
 
+    /// <summary>Client request updating the caller's per-room notification level.</summary>
+    public const ushort SetRoomNotifyLevel = 0x2090;
+
     /// <summary>Unsolicited server push delivering a committed room timeline change.</summary>
     public const ushort RoomTimelineEvent = 0x2800;
 

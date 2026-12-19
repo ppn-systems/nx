@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Services;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -231,7 +232,7 @@ internal sealed class RoomStateCache
         return true;
     }
 
-    public (bool IsNewMessage, string RoomTitle, bool IsRoomMuted) AppendOrReplaceMessage(
+    public (bool IsNewMessage, string RoomTitle, bool IsNotificationSuppressed) AppendOrReplaceMessage(
         Guid roomId,
         ChatMessageItem message,
         Guid activeRoomId,
@@ -277,12 +278,14 @@ internal sealed class RoomStateCache
         }
 
         string roomTitle = string.Empty;
-        bool isRoomMuted = false;
+        bool isSuppressed = false;
         if (roomIdx >= 0)
         {
             ConversationRoomItem room = _rooms[roomIdx];
             roomTitle = room.Title;
-            isRoomMuted = room.IsMuted;
+            bool repliesToMyMessage = message.QuoteReply is { } quote
+                && list.Exists(m => m.IsMine && m.MessageId == quote.TargetMessageId);
+            isSuppressed = !IncomingNotificationPolicy.ShouldNotify(room, message, repliesToMyMessage);
             bool incrementUnread = isGenuinelyNew && !message.IsMine && (activeRoomId != roomId || !isAtBottom);
 
             // Pushes can arrive out of RoomSeq order: an older message must not regress the preview.
@@ -305,7 +308,7 @@ internal sealed class RoomStateCache
                 : updated;
         }
 
-        return (isGenuinelyNew, roomTitle, isRoomMuted);
+        return (isGenuinelyNew, roomTitle, isSuppressed);
     }
 
     // A chip with more reactors than the server lists cannot prove "mine" from its ids; keep the flag the previous snapshot carried.
