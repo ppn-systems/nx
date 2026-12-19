@@ -37,11 +37,9 @@ internal static class OmnichannelComposition
             Conversations = new PostgresConversationStore(dataSource),
             Messages = new PostgresMessageStore(dataSource),
             OutboundMessages = new PostgresOutboundMessageStore(dataSource),
-            OutboundJobs = new PostgresOutboundJobStore(dataSource),
             MessageActions = new PostgresMessageActionStore(dataSource),
             MessageStates = new PostgresMessageStateStore(dataSource),
             Media = new PostgresMediaObjectStore(dataSource),
-            ContactAvatars = new PostgresContactAvatarStore(dataSource),
         };
     }
 

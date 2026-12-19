@@ -38,9 +38,6 @@ public sealed class QuickReplyEntryViewModel
     /// </summary>
     public bool CanModify { get; }
 
-    /// <summary>Whether this reply is shared with the whole organization.</summary>
-    public bool IsShared => this.Template.Scope == Nx.Contracts.Omnichannel.QuickReplyScope.Organization;
-
     /// <summary>Trigger shortcut (for example <c>/chaomung</c>).</summary>
     public string Shortcut => this.Template.Shortcut;
 

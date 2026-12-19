@@ -321,19 +321,6 @@ public sealed partial class WorkspaceViewModel
             .Replace("`", string.Empty, StringComparison.Ordinal);
     }
 
-    [RelayCommand]
-    private void TriggerQuickReplyPopup()
-    {
-        if (!this.IsComposerVisible)
-        {
-            return;
-        }
-
-        this.ComposerText = "/";
-        this.UpdateSuggestions("/", forceQuickReplies: true);
-        this.FocusComposerRequested?.Invoke();
-    }
-
     [RelayCommand(AllowConcurrentExecutions = false)]
     private Task CapturePreferredScreenAsync()
         => _captureScreenRequested is null ? Task.CompletedTask : _captureScreenRequested(this.PreferScreenshotWithWindow);
@@ -438,7 +425,6 @@ public sealed partial class WorkspaceViewModel
     }
 
     /// <summary>Inserts a quick-reply template from the omnichannel drawer into the composer for review.</summary>
-    [RelayCommand]
     private void InsertQuickReply(QuickReplyTemplate? template)
     {
         if (template is null || !this.IsComposerVisible)
@@ -526,12 +512,12 @@ public sealed partial class WorkspaceViewModel
         }
     }
 
-    private void UpdateSuggestions(string? text, bool forceQuickReplies = false)
+    private void UpdateSuggestions(string? text)
     {
         List<ComposerSuggestionItemViewModel> matches = ComposerAutocompleteEngine.BuildSuggestions(
             text,
-            this.IsOmnichannelRoom || forceQuickReplies,
-            _prefs.EnableQuickReplySuggestions || forceQuickReplies,
+            this.IsOmnichannelRoom,
+            _prefs.EnableQuickReplySuggestions,
             _prefs.EnableMentionSuggestions,
             _cache.QuickReplies,
             _cache.ActiveMembers);
