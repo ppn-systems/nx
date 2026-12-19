@@ -29,4 +29,22 @@ internal static class StorageSql
         WHERE organization_id = $1 AND id = $2 AND uploader_id = $3 AND status = {StorageObjectStatusPending}
         RETURNING id;
         """;
+
+    internal const string ListExpiredPendingObjects = $"""
+        SELECT id, object_key
+        FROM storage_object
+        WHERE organization_id = $1::uuid AND status = {StorageObjectStatusPending} AND created_at < $2::timestamptz
+        ORDER BY created_at
+        LIMIT $3::integer;
+        """;
+
+    internal const string DeletePendingObject = $"""
+        DELETE FROM storage_object
+        WHERE organization_id = $1::uuid AND id = $2::uuid AND status = {StorageObjectStatusPending}
+        RETURNING id;
+        """;
+
+    internal const string ListOrganizationIds = """
+        SELECT id FROM organization ORDER BY id;
+        """;
 }

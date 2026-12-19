@@ -34,4 +34,22 @@ internal static partial class Logging
         Guid senderId,
         Guid messageId,
         long roomSeq);
+
+    [LoggerMessage(
+        EventId = 2201,
+        Level = LogLevel.Information,
+        Message = "Storage pending sweep removed {Count} abandoned upload(s) for organization {OrganizationId}.")]
+    public static partial void StoragePendingSwept(this ILogger logger, Guid organizationId, int count);
+
+    [LoggerMessage(
+        EventId = 2202,
+        Level = LogLevel.Warning,
+        Message = "Storage pending sweep kept {Count} upload(s) for organization {OrganizationId} because the object delete failed; retrying next pass.")]
+    public static partial void StoragePendingSweepDeferred(this ILogger logger, Guid organizationId, int count);
+
+    [LoggerMessage(
+        EventId = 2203,
+        Level = LogLevel.Error,
+        Message = "Storage pending sweep failed (scope {Scope}).")]
+    public static partial void StoragePendingSweepFailed(this ILogger logger, Exception exception, string scope);
 }

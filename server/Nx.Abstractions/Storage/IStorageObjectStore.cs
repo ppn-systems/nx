@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
@@ -31,5 +32,21 @@ public interface IStorageObjectStore
         StorageObjectId objectId,
         MemberId uploaderId,
         System.DateTimeOffset committedAtUtc,
+        CancellationToken ct = default);
+
+    /// <summary>Lists every organization identifier (global registry read; used only by the pending-object sweep).</summary>
+    Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default);
+
+    /// <summary>Lists pending objects of <paramref name="organizationId"/> created before <paramref name="createdBeforeUtc"/>.</summary>
+    Task<IReadOnlyList<PendingObjectRef>> ListExpiredPendingObjectsAsync(
+        OrganizationId organizationId,
+        System.DateTimeOffset createdBeforeUtc,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Deletes a still-pending object row inside <paramref name="organizationId"/>; committed rows are never deleted.</summary>
+    Task<bool> DeletePendingObjectAsync(
+        OrganizationId organizationId,
+        StorageObjectId objectId,
         CancellationToken ct = default);
 }

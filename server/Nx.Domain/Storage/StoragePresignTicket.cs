@@ -10,7 +10,7 @@ namespace Nx.Domain.Storage;
 /// </summary>
 public sealed record StoragePresignTicket
 {
-    /// <summary>HTTP verb (<c>PUT</c> or <c>GET</c>).</summary>
+    /// <summary><c>PUT</c> or <c>GET</c> for clients; <c>HEAD</c> or <c>DELETE</c> are signed only by the Host for its own verification and sweep calls and are never returned to a client.</summary>
     public required string Method { get; init; }
 
     /// <summary>Owning organization identifier.</summary>
