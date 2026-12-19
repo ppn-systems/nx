@@ -116,4 +116,33 @@ public sealed class SocketSessionIdentityTests
 
         _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => session.SignOutSessionAsync()).ConfigureAwait(true);
     }
+
+    [Fact]
+    public void SignInWithPassword_TrimsSlugAndEmailButNotPassword_SoWhitespaceCannotExceedExactBounds()
+    {
+        string slug = new('s', SignInWithPassword.MaxOrganizationSlug);
+        string email = new('e', SignInWithPassword.MaxEmail);
+
+        using SignInWithPassword request = new();
+        SocketSession.PopulateSignInWithPassword(request, "  " + slug + "  ", "\t" + email + " ", " pw ", Guid.NewGuid(), "dev");
+
+        Assert.Equal(slug, request.OrganizationSlug);
+        Assert.Equal(email, request.Email);
+        Assert.Equal(" pw ", request.Password);
+        Assert.True(request.Validate(out string? reason), reason);
+    }
+
+    [Fact]
+    public void AuthenticateSession_TrimsToken_AndNullBecomesEmpty()
+    {
+        string token = new('t', AuthenticateSession.MaxSessionToken);
+
+        using AuthenticateSession request = new();
+        SocketSession.PopulateAuthenticateSession(request, " " + token + "\n", Guid.NewGuid());
+        Assert.Equal(token, request.SessionToken);
+        Assert.True(request.Validate(out string? reason), reason);
+
+        SocketSession.PopulateAuthenticateSession(request, null, Guid.NewGuid());
+        Assert.Equal(string.Empty, request.SessionToken);
+    }
 }
