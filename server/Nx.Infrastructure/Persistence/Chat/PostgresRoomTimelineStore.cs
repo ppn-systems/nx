@@ -33,9 +33,12 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
 
     /// <inheritdoc />
     /// <remarks>
-    /// Statements: (1) idempotency lookup before the lock; (2) room row lock, then (2a) the sender membership read under the lock;
-    /// (2b) reply target lookup when replying; (3) sequence allocation and message insert in one statement;
-    /// (4) member listing; (5) one fan-out statement for mentions and notification outbox rows, skipped when empty.
+    /// Statements: (1) idempotency lookup before the lock; (2) batch 1, one pipelined round trip that takes the room row lock and then,
+    /// as separate statements (each with its own READ COMMITTED snapshot, so the sender role read still sees a membership change
+    /// committed while the lock was awaited), reads the sender role, the reply target when replying, and the member list;
+    /// (3) batch 2, one pipelined round trip with sequence allocation plus message insert and, when there is anything to write,
+    /// the single fan-out statement for mentions and notification outbox rows. The sequence is known to be <c>last_seq + 1</c>
+    /// because the locked row cannot change until commit. The lock is held across batch 2 and the commit only.
     /// </remarks>
     public async Task<ChatStoreAppendResult> AppendMessageAsync(
         OrganizationId organizationId,
@@ -69,117 +72,46 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                     }
                 }
 
-                RoomKind roomKind;
-                RoomPostPolicy postPolicy;
-                DateTimeOffset? archivedAt;
-                RoomMemberPermissions memberPermissions;
-                int disappearingSeconds;
-                RoomMemberRole? senderRole;
-
-                using (NpgsqlCommand lockCmd = new(ChatSql.LockRoomRowForSend, session.Connection, session.Transaction))
+                LockedSnapshot snapshot = await ReadLockedSnapshotAsync(session, organizationId, request, ct).ConfigureAwait(false);
+                if (!snapshot.RoomFound)
                 {
-                    _ = lockCmd.Parameters.AddWithValue(organizationId.Value);
-                    _ = lockCmd.Parameters.AddWithValue(request.RoomId.Value);
-
-                    NpgsqlDataReader reader = await lockCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                    await using (reader.ConfigureAwait(false))
-                    {
-                        if (!await reader.ReadAsync(ct).ConfigureAwait(false))
-                        {
-                            return new ChatStoreAppendResult { Status = ChatStoreAppendStatus.RoomNotFound };
-                        }
-
-                        roomKind = (RoomKind)reader.GetInt16(0);
-                        postPolicy = (RoomPostPolicy)reader.GetInt16(2);
-                        archivedAt = await reader.IsDBNullAsync(3, ct).ConfigureAwait(false)
-                            ? null
-                            : await reader.GetFieldValueAsync<DateTimeOffset>(3, ct).ConfigureAwait(false);
-                        memberPermissions = (RoomMemberPermissions)reader.GetInt32(4);
-                        disappearingSeconds = reader.GetInt32(5);
-                    }
+                    return new ChatStoreAppendResult { Status = ChatStoreAppendStatus.RoomNotFound };
                 }
 
-                if (archivedAt is not null)
+                if (snapshot.ArchivedAt is not null)
                 {
                     return new ChatStoreAppendResult { Status = ChatStoreAppendStatus.RoomArchived };
                 }
 
-                using (NpgsqlCommand roleCmd = new(ChatSql.GetSenderRoleForSend, session.Connection, session.Transaction))
-                {
-                    _ = roleCmd.Parameters.AddWithValue(organizationId.Value);
-                    _ = roleCmd.Parameters.AddWithValue(request.RoomId.Value);
-                    _ = roleCmd.Parameters.AddWithValue(request.SenderId.Value);
-                    object? roleScalar = await roleCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-                    senderRole = roleScalar is short roleValue ? (RoomMemberRole)roleValue : null;
-                }
-
-                if (senderRole is not { } role)
+                if (snapshot.SenderRole is not { } role)
                 {
                     return new ChatStoreAppendResult { Status = ChatStoreAppendStatus.NotMember };
                 }
 
+                RoomKind roomKind = snapshot.Kind;
                 if (request.Kind == MessageKind.User
-                    && !RoomAuthorizer.CanPostUnderRoomPolicy(roomKind, postPolicy, memberPermissions, role))
+                    && !RoomAuthorizer.CanPostUnderRoomPolicy(roomKind, snapshot.PostPolicy, snapshot.MemberPermissions, role))
                 {
                     return new ChatStoreAppendResult { Status = ChatStoreAppendStatus.PostForbidden };
                 }
 
                 DateTimeOffset? expiresAtUtc = request.ExpiresAtUtc
                     ?? (request.Kind == MessageKind.User
-                        ? ChatDomainPolicy.ComputeExpiresAt(disappearingSeconds, request.NowUtc)
+                        ? ChatDomainPolicy.ComputeExpiresAt(snapshot.DisappearingSeconds, request.NowUtc)
                         : null);
 
                 MemberId? replyTargetSenderId = null;
-                if (request.ReplyToMessageId is { } replyToId)
+                if (request.ReplyToMessageId is not null)
                 {
-                    using NpgsqlCommand replyCmd = new(ChatSql.GetMessageSenderForReply, session.Connection, session.Transaction);
-                    _ = replyCmd.Parameters.AddWithValue(organizationId.Value);
-                    _ = replyCmd.Parameters.AddWithValue(request.RoomId.Value);
-                    _ = replyCmd.Parameters.AddWithValue(replyToId.Value);
-
-                    object? scalar = await replyCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-                    if (scalar is not Guid targetSenderGuid)
+                    if (snapshot.ReplyTargetSenderId is not { } targetSender)
                     {
                         return new ChatStoreAppendResult { Status = ChatStoreAppendStatus.InvalidReplyTarget };
                     }
 
-                    replyTargetSenderId = new MemberId(targetSenderGuid);
+                    replyTargetSenderId = targetSender;
                 }
 
-                long assignedSeq;
-                using (NpgsqlCommand insertCmd = new(ChatSql.AllocateSeqAndInsertMessage, session.Connection, session.Transaction))
-                {
-                    _ = insertCmd.Parameters.AddWithValue(organizationId.Value);
-                    _ = insertCmd.Parameters.AddWithValue(request.CandidateMessageId.Value);
-                    _ = insertCmd.Parameters.AddWithValue(request.RoomId.Value);
-                    _ = insertCmd.Parameters.AddWithValue(request.SenderId.Value);
-                    _ = insertCmd.Parameters.AddWithValue((object?)request.ClientMessageId ?? DBNull.Value);
-                    _ = insertCmd.Parameters.AddWithValue((short)request.Kind);
-                    _ = insertCmd.Parameters.AddWithValue(
-                        request.ReplyToMessageId is { } rId ? rId.Value : DBNull.Value);
-                    _ = insertCmd.Parameters.AddWithValue(request.Body);
-                    _ = insertCmd.Parameters.AddWithValue(request.MentionAll);
-                    _ = insertCmd.Parameters.AddWithValue(request.NowUtc);
-                    _ = insertCmd.Parameters.AddWithValue((object?)expiresAtUtc ?? DBNull.Value);
-                    _ = insertCmd.Parameters.AddWithValue(
-                        request.AttachmentObjectId is { } attId ? attId.Value : DBNull.Value);
-                    _ = insertCmd.Parameters.AddWithValue(request.AttachmentFileName);
-                    _ = insertCmd.Parameters.AddWithValue(request.AttachmentContentType);
-                    _ = insertCmd.Parameters.AddWithValue(request.AttachmentSizeBytes);
-                    _ = insertCmd.Parameters.AddWithValue(request.AttachmentWidth);
-                    _ = insertCmd.Parameters.AddWithValue(request.AttachmentHeight);
-
-                    object? scalar = await insertCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-                    assignedSeq = scalar is long seqValue
-                        ? seqValue
-                        : throw new InvalidOperationException("Failed to allocate room sequence.");
-                }
-
-                IReadOnlyList<RoomMemberRecord> members = await ChatSessionQueries.ListRoomMembersCoreAsync(
-                    session,
-                    organizationId,
-                    request.RoomId,
-                    ct).ConfigureAwait(false);
+                List<RoomMemberRecord> members = snapshot.Members;
 
                 Dictionary<MemberId, RoomMemberRecord> memberMap = new(members.Count);
                 for (int i = 0; i < members.Count; i++)
@@ -238,24 +170,69 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                     outboxReasons.Add((short)reason.Value);
                 }
 
-                if (appliedMentions.Count > 0 || outboxIds.Count > 0)
+                long assignedSeq = snapshot.LastSeq + 1;
+                NpgsqlBatch writeBatch = new(session.Connection) { Transaction = session.Transaction };
+                await using (writeBatch.ConfigureAwait(false))
                 {
-                    Guid[] mentionedIds = new Guid[appliedMentions.Count];
-                    for (int i = 0; i < mentionedIds.Length; i++)
+                    NpgsqlBatchCommand insertCmd = new(ChatSql.AllocateSeqAndInsertMessage);
+                    _ = insertCmd.Parameters.AddWithValue(organizationId.Value);
+                    _ = insertCmd.Parameters.AddWithValue(request.CandidateMessageId.Value);
+                    _ = insertCmd.Parameters.AddWithValue(request.RoomId.Value);
+                    _ = insertCmd.Parameters.AddWithValue(request.SenderId.Value);
+                    _ = insertCmd.Parameters.AddWithValue((object?)request.ClientMessageId ?? DBNull.Value);
+                    _ = insertCmd.Parameters.AddWithValue((short)request.Kind);
+                    _ = insertCmd.Parameters.AddWithValue(
+                        request.ReplyToMessageId is { } rId ? rId.Value : DBNull.Value);
+                    _ = insertCmd.Parameters.AddWithValue(request.Body);
+                    _ = insertCmd.Parameters.AddWithValue(request.MentionAll);
+                    _ = insertCmd.Parameters.AddWithValue(request.NowUtc);
+                    _ = insertCmd.Parameters.AddWithValue((object?)expiresAtUtc ?? DBNull.Value);
+                    _ = insertCmd.Parameters.AddWithValue(
+                        request.AttachmentObjectId is { } attId ? attId.Value : DBNull.Value);
+                    _ = insertCmd.Parameters.AddWithValue(request.AttachmentFileName);
+                    _ = insertCmd.Parameters.AddWithValue(request.AttachmentContentType);
+                    _ = insertCmd.Parameters.AddWithValue(request.AttachmentSizeBytes);
+                    _ = insertCmd.Parameters.AddWithValue(request.AttachmentWidth);
+                    _ = insertCmd.Parameters.AddWithValue(request.AttachmentHeight);
+                    writeBatch.BatchCommands.Add(insertCmd);
+
+                    if (appliedMentions.Count > 0 || outboxIds.Count > 0)
                     {
-                        mentionedIds[i] = appliedMentions[i].Value;
+                        Guid[] mentionedIds = new Guid[appliedMentions.Count];
+                        for (int i = 0; i < mentionedIds.Length; i++)
+                        {
+                            mentionedIds[i] = appliedMentions[i].Value;
+                        }
+
+                        NpgsqlBatchCommand fanOutCmd = new(ChatSql.FanOutMessage);
+                        _ = fanOutCmd.Parameters.AddWithValue(organizationId.Value);
+                        _ = fanOutCmd.Parameters.AddWithValue(request.RoomId.Value);
+                        _ = fanOutCmd.Parameters.AddWithValue(assignedSeq);
+                        _ = fanOutCmd.Parameters.AddWithValue(request.NowUtc);
+                        _ = fanOutCmd.Parameters.Add(new NpgsqlParameter { Value = mentionedIds, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
+                        _ = fanOutCmd.Parameters.Add(new NpgsqlParameter { Value = outboxIds.ToArray(), NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
+                        _ = fanOutCmd.Parameters.Add(new NpgsqlParameter { Value = outboxMembers.ToArray(), NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
+                        _ = fanOutCmd.Parameters.Add(new NpgsqlParameter { Value = outboxReasons.ToArray(), NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint });
+                        writeBatch.BatchCommands.Add(fanOutCmd);
                     }
 
-                    using NpgsqlCommand fanOutCmd = new(ChatSql.FanOutMessage, session.Connection, session.Transaction);
-                    _ = fanOutCmd.Parameters.AddWithValue(organizationId.Value);
-                    _ = fanOutCmd.Parameters.AddWithValue(request.RoomId.Value);
-                    _ = fanOutCmd.Parameters.AddWithValue(assignedSeq);
-                    _ = fanOutCmd.Parameters.AddWithValue(request.NowUtc);
-                    _ = fanOutCmd.Parameters.Add(new NpgsqlParameter { Value = mentionedIds, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
-                    _ = fanOutCmd.Parameters.Add(new NpgsqlParameter { Value = outboxIds.ToArray(), NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
-                    _ = fanOutCmd.Parameters.Add(new NpgsqlParameter { Value = outboxMembers.ToArray(), NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
-                    _ = fanOutCmd.Parameters.Add(new NpgsqlParameter { Value = outboxReasons.ToArray(), NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint });
-                    _ = await fanOutCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                    NpgsqlDataReader writeReader = await writeBatch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                    await using (writeReader.ConfigureAwait(false))
+                    {
+                        // The row lock makes last_seq + 1 the value the insert statement assigns; anything else is a broken invariant
+                        // and the transaction is disposed without commit, so nothing is persisted.
+                        long allocatedSeq = await writeReader.ReadAsync(ct).ConfigureAwait(false) && writeReader.GetValue(0) is long seqValue
+                            ? seqValue
+                            : throw new InvalidOperationException("Failed to allocate room sequence.");
+                        if (allocatedSeq != assignedSeq)
+                        {
+                            throw new InvalidOperationException("Allocated room sequence differs from the locked sequence.");
+                        }
+
+                        while (await writeReader.NextResultAsync(ct).ConfigureAwait(false))
+                        {
+                        }
+                    }
                 }
 
                 await session.CommitAsync(ct).ConfigureAwait(false);
@@ -318,6 +295,115 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
             throw;
         }
     }
+
+    private static async Task<LockedSnapshot> ReadLockedSnapshotAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        ChatStoreAppendRequest request,
+        CancellationToken ct)
+    {
+        NpgsqlBatch batch = new(session.Connection) { Transaction = session.Transaction };
+        await using (batch.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand lockCmd = new(ChatSql.LockRoomRowForSend);
+            _ = lockCmd.Parameters.AddWithValue(organizationId.Value);
+            _ = lockCmd.Parameters.AddWithValue(request.RoomId.Value);
+            batch.BatchCommands.Add(lockCmd);
+
+            // Its own statement after the lock, so READ COMMITTED gives it a snapshot taken after any lock wait.
+            NpgsqlBatchCommand roleCmd = new(ChatSql.GetSenderRoleForSend);
+            _ = roleCmd.Parameters.AddWithValue(organizationId.Value);
+            _ = roleCmd.Parameters.AddWithValue(request.RoomId.Value);
+            _ = roleCmd.Parameters.AddWithValue(request.SenderId.Value);
+            batch.BatchCommands.Add(roleCmd);
+
+            if (request.ReplyToMessageId is { } replyToId)
+            {
+                NpgsqlBatchCommand replyCmd = new(ChatSql.GetMessageSenderForReply);
+                _ = replyCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = replyCmd.Parameters.AddWithValue(request.RoomId.Value);
+                _ = replyCmd.Parameters.AddWithValue(replyToId.Value);
+                batch.BatchCommands.Add(replyCmd);
+            }
+
+            NpgsqlBatchCommand membersCmd = new(ChatSql.ListRoomMembers);
+            _ = membersCmd.Parameters.AddWithValue(organizationId.Value);
+            _ = membersCmd.Parameters.AddWithValue(request.RoomId.Value);
+            batch.BatchCommands.Add(membersCmd);
+
+            NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                bool roomFound = false;
+                RoomKind kind = default;
+                long lastSeq = 0;
+                RoomPostPolicy postPolicy = default;
+                DateTimeOffset? archivedAt = null;
+                RoomMemberPermissions memberPermissions = default;
+                int disappearingSeconds = 0;
+                if (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    roomFound = true;
+                    kind = (RoomKind)reader.GetInt16(0);
+                    lastSeq = reader.GetInt64(1);
+                    postPolicy = (RoomPostPolicy)reader.GetInt16(2);
+                    archivedAt = await reader.IsDBNullAsync(3, ct).ConfigureAwait(false)
+                        ? null
+                        : await reader.GetFieldValueAsync<DateTimeOffset>(3, ct).ConfigureAwait(false);
+                    memberPermissions = (RoomMemberPermissions)reader.GetInt32(4);
+                    disappearingSeconds = reader.GetInt32(5);
+                }
+
+                _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                RoomMemberRole? senderRole = null;
+                if (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    senderRole = (RoomMemberRole)reader.GetInt16(0);
+                }
+
+                MemberId? replyTargetSenderId = null;
+                if (request.ReplyToMessageId is not null)
+                {
+                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                    if (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        replyTargetSenderId = new MemberId(reader.GetGuid(0));
+                    }
+                }
+
+                _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                List<RoomMemberRecord> members = [];
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    members.Add(await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false));
+                }
+
+                return new LockedSnapshot(
+                    roomFound,
+                    kind,
+                    lastSeq,
+                    postPolicy,
+                    archivedAt,
+                    memberPermissions,
+                    disappearingSeconds,
+                    senderRole,
+                    replyTargetSenderId,
+                    members);
+            }
+        }
+    }
+
+    private readonly record struct LockedSnapshot(
+        bool RoomFound,
+        RoomKind Kind,
+        long LastSeq,
+        RoomPostPolicy PostPolicy,
+        DateTimeOffset? ArchivedAt,
+        RoomMemberPermissions MemberPermissions,
+        int DisappearingSeconds,
+        RoomMemberRole? SenderRole,
+        MemberId? ReplyTargetSenderId,
+        List<RoomMemberRecord> Members);
 
     /// <inheritdoc />
     public async Task<(long LastReadSeq, int MentionCount)?> MarkRoomReadAsync(
