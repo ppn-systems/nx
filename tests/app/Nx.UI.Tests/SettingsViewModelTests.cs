@@ -49,11 +49,11 @@ public sealed class SettingsViewModelTests
             shell.OpenSettingsSectionCommand.Execute(SettingsSection.Storage);
             Assert.True(shell.Settings.IsOpen);
             Assert.True(shell.Settings.IsStorageSection);
-            Assert.True(shell.Settings.HasClearableCache);
+            Assert.True(shell.Settings.Storage.HasClearableCache);
 
-            await shell.Settings.ClearCacheCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.False(shell.Settings.HasClearableCache);
-            Assert.Equal("0 B", shell.Settings.CacheSizeFormatted);
+            await shell.Settings.Storage.ClearCacheCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.False(shell.Settings.Storage.HasClearableCache);
+            Assert.Equal("0 B", shell.Settings.Storage.CacheSizeFormatted);
 
             // 2. Switch Theme via Settings cards -> propagates to AppShellViewModel.ThemePreference.
             shell.Settings.SelectLightThemeCommand.Execute(null);
@@ -296,33 +296,33 @@ public sealed class SettingsViewModelTests
                 Assert.False(shell.IsWorkspaceLocked);
 
                 // 2b. Account & Security: Password validation & ChangeOwnPasswordAsync wiring.
-                shell.Settings.CurrentPasswordInput = "initial-secret";
-                shell.Settings.NewPasswordInput = "short";
-                shell.Settings.ConfirmNewPasswordInput = "short";
-                await shell.Settings.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(shell.Settings.IsPasswordChangeSucceeded);
-                Assert.True(shell.Settings.HasPasswordChangeFeedback);
+                shell.Settings.Password.CurrentPasswordInput = "initial-secret";
+                shell.Settings.Password.NewPasswordInput = "short";
+                shell.Settings.Password.ConfirmNewPasswordInput = "short";
+                await shell.Settings.Password.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(shell.Settings.Password.IsPasswordChangeSucceeded);
+                Assert.True(shell.Settings.Password.HasPasswordChangeFeedback);
 
-                shell.Settings.NewPasswordInput = "NewStrongPass123!";
-                shell.Settings.ConfirmNewPasswordInput = "Mismatch123!";
-                await shell.Settings.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(shell.Settings.IsPasswordChangeSucceeded);
+                shell.Settings.Password.NewPasswordInput = "NewStrongPass123!";
+                shell.Settings.Password.ConfirmNewPasswordInput = "Mismatch123!";
+                await shell.Settings.Password.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(shell.Settings.Password.IsPasswordChangeSucceeded);
 
-                shell.Settings.ConfirmNewPasswordInput = "NewStrongPass123!";
-                shell.Settings.RevokeOtherSessionsOnPasswordChange = true;
-                await shell.Settings.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(shell.Settings.IsPasswordChangeSucceeded);
-                Assert.Equal(string.Empty, shell.Settings.CurrentPasswordInput);
-                Assert.Equal(string.Empty, shell.Settings.NewPasswordInput);
-                Assert.Equal(string.Empty, shell.Settings.ConfirmNewPasswordInput);
+                shell.Settings.Password.ConfirmNewPasswordInput = "NewStrongPass123!";
+                shell.Settings.Password.RevokeOtherSessionsOnPasswordChange = true;
+                await shell.Settings.Password.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(shell.Settings.Password.IsPasswordChangeSucceeded);
+                Assert.Equal(string.Empty, shell.Settings.Password.CurrentPasswordInput);
+                Assert.Equal(string.Empty, shell.Settings.Password.NewPasswordInput);
+                Assert.Equal(string.Empty, shell.Settings.Password.ConfirmNewPasswordInput);
                 Assert.True(activeSession.LastPasswordChangeRevokedOthers);
 
                 // Old password is now rejected.
-                shell.Settings.CurrentPasswordInput = "initial-secret";
-                shell.Settings.NewPasswordInput = "AnotherStrongPass123!";
-                shell.Settings.ConfirmNewPasswordInput = "AnotherStrongPass123!";
-                await shell.Settings.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(shell.Settings.IsPasswordChangeSucceeded);
+                shell.Settings.Password.CurrentPasswordInput = "initial-secret";
+                shell.Settings.Password.NewPasswordInput = "AnotherStrongPass123!";
+                shell.Settings.Password.ConfirmNewPasswordInput = "AnotherStrongPass123!";
+                await shell.Settings.Password.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(shell.Settings.Password.IsPasswordChangeSucceeded);
 
                 // 3. Privacy: ShowOnlineStatus, SendTypingIndicator.
                 Assert.True(shell.ShowSelfOnlineStatus);

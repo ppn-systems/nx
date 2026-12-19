@@ -72,7 +72,7 @@ public sealed class MobileZaloLayoutTests
                         await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
                         Dispatcher.UIThread.RunJobs();
                         Assert.True(workspace.IsContactsSection);
-                        Assert.True(workspace.Contacts.AlphabetIndexLetters.Count > 0);
+                        Assert.True(workspace.Contacts.Friends.AlphabetIndexLetters.Count > 0);
                         Assert.True(bottomTabBar.IsVisible);
 
                         await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);

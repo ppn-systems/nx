@@ -11,7 +11,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Settings;
 
@@ -23,19 +22,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly LocalizationService _loc;
     private readonly IUserPreferencesStore _preferencesStore;
-    private readonly IStorageUsageService _storageService;
     private readonly IStartupRegistrationService _startupService;
     private readonly TimeProvider _time;
-    private readonly Func<int> _getOtherAccountCount;
     private readonly Func<Task> _onSyncNowRequested;
     private readonly Action? _onLockNowRequested;
     private readonly Action? _onTestNotificationRequested;
-    private readonly Func<string, string, bool, Task<OpStatus>>? _onChangePasswordRequested;
     private readonly Action? _onSwitchAccountRequested;
     private readonly Func<Task>? _onSignOutRequested;
 
     private bool _isApplyingSnapshot;
-    private StorageUsageSnapshot? _lastStorageSnapshot;
     private DateTimeOffset? _lastSyncedAtUtc;
     private string _lastServerHost = string.Empty;
     private string _lastOrganizationSlug = string.Empty;
@@ -66,14 +61,13 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         _loc = localization;
         _preferencesStore = preferencesStore;
-        _storageService = storageService;
         _startupService = startupService;
         _time = time;
-        _getOtherAccountCount = getOtherAccountCount;
         _onSyncNowRequested = onSyncNowRequested;
+        this.Storage = new SettingsStorageViewModel(localization, storageService, getOtherAccountCount);
+        this.Password = new PasswordChangeViewModel(localization, onChangePasswordRequested);
         _onLockNowRequested = onLockNowRequested;
         _onTestNotificationRequested = onTestNotificationRequested;
-        _onChangePasswordRequested = onChangePasswordRequested;
         _onSwitchAccountRequested = onSwitchAccountRequested;
         _onSignOutRequested = onSignOutRequested;
 
@@ -87,6 +81,12 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
+
+    /// <summary>Storage Management section state and commands.</summary>
+    public SettingsStorageViewModel Storage { get; }
+
+    /// <summary>Change Password card state and command.</summary>
+    public PasswordChangeViewModel Password { get; }
 
     /// <summary>True when the Settings modal overlay is visible.</summary>
     [ObservableProperty]
@@ -143,34 +143,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Deterministic avatar color index (<c>0..5</c>) for the active signed-in user.</summary>
     [ObservableProperty]
     public partial int AccountColorIndex { get; set; }
-
-    /// <summary>Current password input in the Change Password card.</summary>
-    [ObservableProperty]
-    public partial string CurrentPasswordInput { get; set; } = string.Empty;
-
-    /// <summary>New password input in the Change Password card.</summary>
-    [ObservableProperty]
-    public partial string NewPasswordInput { get; set; } = string.Empty;
-
-    /// <summary>Confirmation password input in the Change Password card.</summary>
-    [ObservableProperty]
-    public partial string ConfirmNewPasswordInput { get; set; } = string.Empty;
-
-    /// <summary>Whether changing the password should also revoke other active device sessions.</summary>
-    [ObservableProperty]
-    public partial bool RevokeOtherSessionsOnPasswordChange { get; set; } = true;
-
-    /// <summary>Localized validation or server feedback message for password changes.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPasswordChangeFeedback))]
-    public partial string PasswordChangeFeedback { get; set; } = string.Empty;
-
-    /// <summary>True when the most recent password change succeeded.</summary>
-    [ObservableProperty]
-    public partial bool IsPasswordChangeSucceeded { get; set; }
-
-    /// <summary>True when <see cref="PasswordChangeFeedback"/> has text to display.</summary>
-    public bool HasPasswordChangeFeedback => !string.IsNullOrEmpty(this.PasswordChangeFeedback);
 
     /// <summary>Selected language index (<c>0</c> = Vietnamese, <c>1</c> = English).</summary>
     [ObservableProperty]
@@ -296,54 +268,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool EnableEmojiShortcuts { get; set; } = true;
 
-    /// <summary>Formatted total local app storage.</summary>
-    [ObservableProperty]
-    public partial string AppTotalFormatted { get; set; } = "0 B";
-
-    /// <summary>Drive display label.</summary>
-    [ObservableProperty]
-    public partial string DriveLabel { get; set; } = "Local Disk";
-
-    /// <summary>Formatted media and files storage size.</summary>
-    [ObservableProperty]
-    public partial string MediaSizeFormatted { get; set; } = "0 B";
-
-    /// <summary>Formatted temporary cache size.</summary>
-    [ObservableProperty]
-    public partial string CacheSizeFormatted { get; set; } = "0 B";
-
-    /// <summary>True when cache has bytes that can be cleared.</summary>
-    [ObservableProperty]
-    public partial bool HasClearableCache { get; set; }
-
-    /// <summary>Formatted system data storage size.</summary>
-    [ObservableProperty]
-    public partial string SystemDataSizeFormatted { get; set; } = "0 B";
-
-    /// <summary>Formatted other accounts storage size.</summary>
-    [ObservableProperty]
-    public partial string OtherAccountsSizeFormatted { get; set; } = "0 B";
-
-    /// <summary>Formatted free space text on host drive.</summary>
-    [ObservableProperty]
-    public partial string DriveFreeFormatted { get; set; } = string.Empty;
-
-    /// <summary>Formatted storage measurement timestamp text.</summary>
-    [ObservableProperty]
-    public partial string LastUpdatedText { get; set; } = string.Empty;
-
-    /// <summary>Proportional width for the app storage bar segment.</summary>
-    [ObservableProperty]
-    public partial double AppBarWidth { get; set; } = 12.0;
-
-    /// <summary>Proportional width for the other-apps storage bar segment.</summary>
-    [ObservableProperty]
-    public partial double OtherAppsBarWidth { get; set; } = 320.0;
-
-    /// <summary>Proportional width for the free-space bar segment.</summary>
-    [ObservableProperty]
-    public partial double FreeBarWidth { get; set; } = 128.0;
-
     /// <summary>True when General section is selected.</summary>
     public bool IsGeneralSection => this.ActiveSection == SettingsSection.General;
 
@@ -420,19 +344,19 @@ public sealed partial class SettingsViewModel : ObservableObject
             await _startupService.SetRegisteredAsync(loaded.StartOnSystemStartup).ConfigureAwait(true);
         }
 
-        await this.RefreshStorageAsync().ConfigureAwait(true);
+        await this.Storage.RefreshAsync().ConfigureAwait(true);
     }
 
     /// <summary>Opens the Settings modal on <paramref name="section"/>.</summary>
     public void OpenAt(SettingsSection section)
     {
-        this.ResetPasswordForm();
+        this.Password.Reset();
         this.ActiveSection = section;
         this.IsMobileSectionDetailOpen = true;
         this.IsOpen = true;
         if (section == SettingsSection.Storage)
         {
-            _ = this.RefreshStorageAsync();
+            _ = this.Storage.RefreshAsync();
         }
     }
 
@@ -444,7 +368,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         this.IsMobileSectionDetailOpen = true;
         if (section == SettingsSection.Storage)
         {
-            _ = this.RefreshStorageAsync();
+            _ = this.Storage.RefreshAsync();
         }
     }
 
@@ -475,7 +399,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     public void Close()
     {
-        this.ResetPasswordForm();
+        this.Password.Reset();
         this.IsMobileSectionDetailOpen = false;
         this.IsOpen = false;
     }
@@ -509,26 +433,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         this.OnPropertyChanged(nameof(this.LastSyncedText));
     }
 
-    /// <summary>Re-measures local storage usage.</summary>
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task RefreshStorageAsync()
-    {
-        StorageUsageSnapshot snapshot = await _storageService
-            .MeasureAsync(_getOtherAccountCount())
-            .ConfigureAwait(true);
-        this.ApplyStorageSnapshot(snapshot);
-    }
-
-    /// <summary>Clears temporary cache and updates storage metrics.</summary>
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task ClearCacheAsync()
-    {
-        StorageUsageSnapshot snapshot = await _storageService
-            .ClearCacheAsync(_getOtherAccountCount())
-            .ConfigureAwait(true);
-        this.ApplyStorageSnapshot(snapshot);
-    }
-
     /// <summary>Locks the active workspace immediately.</summary>
     [RelayCommand]
     private void LockNow() => _onLockNowRequested?.Invoke();
@@ -536,70 +440,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Triggers a sample notification banner and sound preview when notifications are enabled.</summary>
     [RelayCommand]
     private void TestNotification() => _onTestNotificationRequested?.Invoke();
-
-    /// <summary>Validates and submits a self-service password change for the active account.</summary>
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task ChangePasswordAsync()
-    {
-        if (string.IsNullOrWhiteSpace(this.CurrentPasswordInput)
-            || string.IsNullOrWhiteSpace(this.NewPasswordInput)
-            || string.IsNullOrWhiteSpace(this.ConfirmNewPasswordInput))
-        {
-            this.IsPasswordChangeSucceeded = false;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordRequiredError");
-            return;
-        }
-
-        if (this.NewPasswordInput.Length < 8)
-        {
-            this.IsPasswordChangeSucceeded = false;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordMinLengthError");
-            return;
-        }
-
-        if (!string.Equals(this.NewPasswordInput, this.ConfirmNewPasswordInput, StringComparison.Ordinal))
-        {
-            this.IsPasswordChangeSucceeded = false;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordMismatchError");
-            return;
-        }
-
-        if (_onChangePasswordRequested is null)
-        {
-            this.IsPasswordChangeSucceeded = false;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordChangeFailedError");
-            return;
-        }
-
-        OpStatus status = await _onChangePasswordRequested(
-            this.CurrentPasswordInput,
-            this.NewPasswordInput,
-            this.RevokeOtherSessionsOnPasswordChange).ConfigureAwait(true);
-
-        if (status == OpStatus.Ok)
-        {
-            this.CurrentPasswordInput = string.Empty;
-            this.NewPasswordInput = string.Empty;
-            this.ConfirmNewPasswordInput = string.Empty;
-            this.IsPasswordChangeSucceeded = true;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordChangeSuccess");
-        }
-        else if (status == OpStatus.Forbidden)
-        {
-            this.IsPasswordChangeSucceeded = false;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordWrongCurrentError");
-        }
-        else if (status == OpStatus.Invalid)
-        {
-            this.IsPasswordChangeSucceeded = false;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordMinLengthError");
-        }
-        else
-        {
-            this.IsPasswordChangeSucceeded = false;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordChangeFailedError");
-        }
-    }
 
     /// <summary>Records the most recent sign-in host, organization, and email when remembered sign-in is enabled.</summary>
     public void RecordLastSignIn(string serverHost, string organizationSlug, string email)
@@ -632,16 +472,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         this.AccountInitials = string.IsNullOrWhiteSpace(initials) ? "NX" : initials;
         this.ConnectedServerHost = serverHost;
         this.AccountColorIndex = colorIndex;
-        this.ResetPasswordForm();
-    }
-
-    private void ResetPasswordForm()
-    {
-        this.CurrentPasswordInput = string.Empty;
-        this.NewPasswordInput = string.Empty;
-        this.ConfirmNewPasswordInput = string.Empty;
-        this.PasswordChangeFeedback = string.Empty;
-        this.IsPasswordChangeSucceeded = false;
+        this.Password.Reset();
     }
 
     /// <summary>Builds a <see cref="UserPreferences"/> snapshot from the current property values.</summary>
@@ -741,28 +572,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         this.PreferencesChanged?.Invoke(prefs);
     }
 
-    private void ApplyStorageSnapshot(StorageUsageSnapshot snapshot)
-    {
-        _lastStorageSnapshot = snapshot;
-        this.DriveLabel = snapshot.DriveLabel;
-        this.AppTotalFormatted = StorageSizeFormatter.FormatBytes(snapshot.AppTotalBytes);
-        this.MediaSizeFormatted = StorageSizeFormatter.FormatBytes(snapshot.MediaBytes);
-        this.CacheSizeFormatted = StorageSizeFormatter.FormatBytes(snapshot.CacheBytes);
-        this.HasClearableCache = snapshot.CacheBytes > 0;
-        this.SystemDataSizeFormatted = StorageSizeFormatter.FormatBytes(snapshot.SystemDataBytes);
-        this.OtherAccountsSizeFormatted = StorageSizeFormatter.FormatBytes(snapshot.OtherAccountsBytes);
-        this.DriveFreeFormatted = _loc.Format("SettingsStorageFreeFormat", StorageSizeFormatter.FormatBytes(snapshot.DriveFreeBytes));
-
-        string formattedTime = snapshot.MeasuredAtUtc.ToLocalTime().ToString("HH:mm - dd/MM/yyyy", CultureInfo.InvariantCulture);
-        this.LastUpdatedText = _loc.Format("SettingsStorageUpdatedFormat", formattedTime);
-
-        (double appWidth, double otherWidth, double freeWidth) = StorageBarLayoutCalculator.Compute(snapshot);
-
-        this.AppBarWidth = appWidth;
-        this.OtherAppsBarWidth = otherWidth;
-        this.FreeBarWidth = freeWidth;
-    }
-
     internal void Detach() => _loc.LocaleChanged -= this.OnLocaleChanged;
 
     private void OnLocaleChanged()
@@ -777,11 +586,69 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         this.OnPropertyChanged(nameof(this.LastSyncedText));
         this.OnPropertyChanged(nameof(this.ActiveSectionTitle));
-        if (_lastStorageSnapshot is not null)
-        {
-            this.ApplyStorageSnapshot(_lastStorageSnapshot);
-        }
+        this.Storage.ReapplyLocalizedText();
     }
+
+    partial void OnSelectedLanguageIndexChanged(int value)
+    {
+        if (_isApplyingSnapshot)
+        {
+            return;
+        }
+
+        AppLocale target = value == 1 ? AppLocale.English : AppLocale.Vietnamese;
+        _loc.Locale = target;
+        this.NotifyAndSave();
+    }
+
+    partial void OnStartOnSystemStartupChanged(bool value)
+    {
+        if (!_isApplyingSnapshot)
+        {
+            _ = _startupService.SetRegisteredAsync(value);
+        }
+
+        this.NotifyAndSave();
+    }
+
+    partial void OnRememberLastSignInChanged(bool value)
+    {
+        if (!value && !_isApplyingSnapshot)
+        {
+            _lastServerHost = string.Empty;
+            _lastOrganizationSlug = string.Empty;
+            _lastEmail = string.Empty;
+        }
+
+        this.NotifyAndSave();
+    }
+
+    partial void OnLockOnIdleChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnShowOnlineStatusChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnSendTypingIndicatorChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnAllowStrangerMessagesChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnAutoPreloadMediaOnSyncChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnThemeChanged(ThemePreference value) { _ = value; this.NotifyAndSave(); }
+    partial void OnUseConversationTintBackgroundChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnEnableNotificationsChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnEnableNotificationSoundChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnSendOnEnterChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnAutoRestoreDraftsChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnQuickSearchCtrlChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnQuickSearchAltChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnQuickSearchShiftChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnQuickSearchKeyChanged(string value) { _ = value; this.NotifyAndSave(); }
+    partial void OnCaptureWindowCtrlChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnCaptureWindowAltChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnCaptureWindowShiftChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnCaptureWindowKeyChanged(string value) { _ = value; this.NotifyAndSave(); }
+    partial void OnCaptureCleanCtrlChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnCaptureCleanAltChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnCaptureCleanShiftChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnCaptureCleanKeyChanged(string value) { _ = value; this.NotifyAndSave(); }
+    partial void OnSuggestClipboardLinksChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnEnableMentionSuggestionsChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnEnableQuickReplySuggestionsChanged(bool value) { _ = value; this.NotifyAndSave(); }
 
     private void NotifyAndSave()
     {
