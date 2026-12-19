@@ -52,9 +52,6 @@ public sealed record DataSubjectRequest
     /// <summary>Gets the lease expiry while running.</summary>
     public DateTimeOffset? LockedUntil { get; init; }
 
-    /// <summary>Gets the first claim time.</summary>
-    public DateTimeOffset? StartedAt { get; init; }
-
     /// <summary>Gets the completion time.</summary>
     public DateTimeOffset? CompletedAt { get; init; }
 

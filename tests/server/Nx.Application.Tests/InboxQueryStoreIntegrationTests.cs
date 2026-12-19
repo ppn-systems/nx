@@ -219,9 +219,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         ContactProfile viaStale = (await _query!.GetContactAsync(f.Organization, stale).ConfigureAwait(true))!;
         Assert.Equal(survivor, viaStale.Id);
         Assert.Equal(f.C3, Assert.Single(viaStale.ConversationIds));
-        ContactIdentity identity = Assert.Single(viaStale.Identities);
-        Assert.Equal(f.AccountB, identity.ChannelAccountId);
-        Assert.Equal(ChannelKind.ZaloPersonal, identity.Channel);
+        Assert.Equal(1, await this.CountAsync($"SELECT count(*) FROM omni_channel_identity AS i JOIN omni_channel_account AS a ON a.organization_id = i.organization_id AND a.id = i.channel_account_id WHERE i.organization_id = '{f.Organization.Value}' AND i.contact_id = '{survivor}' AND i.channel_account_id = '{f.AccountB}' AND a.channel_kind = {(short)ChannelKind.ZaloPersonal}").ConfigureAwait(true));
 
         ContactProfile? updated = await _query.UpdateContactAsync(f.Organization, stale, "Đã gộp", null, At(9)).ConfigureAwait(true);
         Assert.Equal(survivor, updated!.Id);
@@ -299,7 +297,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(survivor, await this.MergedIntoAsync(organization, merged).ConfigureAwait(true));
         Assert.Null(await this.MergedIntoAsync(organization, survivor).ConfigureAwait(true));
         Assert.Equal(survivor, (await _query.GetContactAsync(organization, merged).ConfigureAwait(true))!.Id);
-        Assert.Equal(2, (await _query.GetContactAsync(organization, merged).ConfigureAwait(true))!.Identities.Count);
+        Assert.Equal(2, await this.CountAsync($"SELECT count(*) FROM omni_channel_identity WHERE organization_id = '{organization.Value}' AND contact_id = '{survivor}'").ConfigureAwait(true));
     }
 
     [Fact]
@@ -317,7 +315,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, outcome.Status);
         ContactProfile profile = (await _query.GetContactAsync(organization, b).ConfigureAwait(true))!;
         Assert.Equal(a, profile.Id);
-        Assert.Equal(2, profile.Identities.Count);
+        Assert.Equal(2, await this.CountAsync($"SELECT count(*) FROM omni_channel_identity WHERE organization_id = '{organization.Value}' AND contact_id = '{a}'").ConfigureAwait(true));
         Assert.Equal(new HashSet<Guid> { c1, c2 }, [.. profile.ConversationIds]);
     }
 

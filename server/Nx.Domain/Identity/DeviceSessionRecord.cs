@@ -48,12 +48,6 @@ public sealed record DeviceSessionRecord
     /// <summary>Overlap expiration timestamp (UTC) for <see cref="PrevTokenHash"/>.</summary>
     public DateTimeOffset? PrevValidUntil { get; init; }
 
-    /// <summary>Most recently retired token hash retained for theft/reuse detection.</summary>
-    public byte[]? RetiredHash1 { get; init; }
-
-    /// <summary>Second most recently retired token hash retained for theft/reuse detection.</summary>
-    public byte[]? RetiredHash2 { get; init; }
-
     /// <summary>Third most recently retired token hash retained for theft/reuse detection.</summary>
     public byte[]? RetiredHash3 { get; init; }
 

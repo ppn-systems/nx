@@ -227,7 +227,6 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
                 Status = DataSubjectRequestStatus.Running,
                 LockedUntil = leaseUntil,
                 Attempts = (short)(due.Attempts + 1),
-                StartedAt = due.StartedAt ?? nowUtc,
             };
             _requests[_requests.IndexOf(due)] = claimed;
             return Task.FromResult<DataSubjectRequest?>(claimed);

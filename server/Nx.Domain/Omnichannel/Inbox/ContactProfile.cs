@@ -3,16 +3,8 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Contracts.Omnichannel;
 
 namespace Nx.Domain.Omnichannel.Inbox;
-
-/// <summary>A channel identity of a contact (provider name and first/last seen times).</summary>
-/// <param name="ChannelAccountId">The channel account the identity belongs to.</param>
-/// <param name="Channel">The channel kind of that account.</param>
-/// <param name="ProviderDisplayName">The display name reported by the provider.</param>
-/// <param name="FirstSeenAt">UTC time the identity was first seen.</param>
-public sealed record ContactIdentity(Guid ChannelAccountId, ChannelKind Channel, string ProviderDisplayName, DateTimeOffset FirstSeenAt);
 
 /// <summary>
 /// A contact as shown to agents. The phone is personal data: it is returned to readers but must never be logged,
@@ -37,9 +29,6 @@ public sealed record ContactProfile
 
     /// <summary>Gets the avatar storage object, when present.</summary>
     public Guid? AvatarObjectId { get; init; }
-
-    /// <summary>Gets the channel identities.</summary>
-    public IReadOnlyList<ContactIdentity> Identities { get; init; } = [];
 
     /// <summary>Gets the ids of the contact's conversations.</summary>
     public IReadOnlyList<Guid> ConversationIds { get; init; } = [];
