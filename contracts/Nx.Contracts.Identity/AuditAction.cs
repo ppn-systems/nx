@@ -75,14 +75,14 @@ public enum AuditAction : byte
     SignInLockedOut = 24,
 
     /// <summary>An administrator created an organization unit and its managed room.</summary>
-    OrgUnitCreated = 25,
+    OrgUnitCreated = 31,
 
     /// <summary>An administrator renamed an organization unit.</summary>
-    OrgUnitUpdated = 26,
+    OrgUnitUpdated = 32,
 
     /// <summary>An administrator deleted an organization unit (its room is archived).</summary>
-    OrgUnitDeleted = 27,
+    OrgUnitDeleted = 33,
 
     /// <summary>An administrator changed the assigned members of an organization unit.</summary>
-    OrgUnitMembersChanged = 28,
+    OrgUnitMembersChanged = 34,
 }

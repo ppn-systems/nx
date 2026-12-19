@@ -237,7 +237,8 @@ internal static partial class ChatSql
                      AND (pm.expires_at IS NULL OR pm.expires_at > now())
                    ORDER BY pm.pinned_at DESC, pm.seq DESC
                    LIMIT 1
-               ), '') AS pinned_message_preview
+               ), '') AS pinned_message_preview,
+               coalesce(r.managed_source, '') AS managed_source
         FROM room_member rm
         JOIN room r ON r.organization_id = rm.organization_id AND r.id = rm.room_id
         WHERE rm.organization_id = $1 AND rm.member_id = $2 AND r.archived_at IS NULL

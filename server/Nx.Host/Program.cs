@@ -262,6 +262,11 @@ public static class Program
                     realtime,
                     TimeProvider.System,
                     pushStore),
+                orgUnitFactory: realtime => IdentityComposition.CreateOrgUnitService(
+                    IdentityComposition.CreateOrgUnitStore(dataSource),
+                    realtime,
+                    TimeProvider.System,
+                    logger),
                 omniInboxFactory: notifier => OmnichannelComposition.CreateInboxService(
                     omniInboxQueryStore,
                     store,

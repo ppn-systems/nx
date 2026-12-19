@@ -22,5 +22,5 @@ public enum AuditTargetKind : byte
     ChannelAccount = 4,
 
     /// <summary>Organization unit.</summary>
-    OrgUnit = 5,
+    OrgUnit = 7,
 }

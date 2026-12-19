@@ -3,14 +3,11 @@
 
 using System;
 using Microsoft.Extensions.Logging;
-using Nalix.Hosting;
 using Npgsql;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.OrgUnits;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
-using Nx.Handlers.Identity;
-using Nx.Handlers.Session;
 using Nx.Infrastructure.Persistence.OrgUnits;
 
 namespace Nx.Host.Composition;
@@ -30,12 +27,5 @@ internal static class IdentityComposition
     {
         ArgumentNullException.ThrowIfNull(realtime);
         return new OrgUnitService(store, realtime, realtime, time, logger);
-    }
-
-    /// <summary>Maps the organization-unit packet handlers onto <paramref name="builder"/>.</summary>
-    internal static void MapOrgUnitHandlers(INetworkApplicationBuilder builder, IOrgUnitService service, ConnectionRegistry registry)
-    {
-        ArgumentNullException.ThrowIfNull(builder);
-        _ = builder.MapHandlers(() => new OrgUnitHandlers(service, registry));
     }
 }

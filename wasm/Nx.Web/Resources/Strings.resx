@@ -379,12 +379,12 @@
   <data name="UnitMembers_Saved" xml:space="preserve"><value>Đã lưu: thêm {0}, bỏ {1}.</value></data>
   <data name="Toast_UnitDeleted" xml:space="preserve"><value>Đã xóa nhóm.</value></data>
   <data name="Toast_UnitMembersSaved" xml:space="preserve"><value>Đã lưu thành viên nhóm.</value></data>
-  <data name="Audit_Name_25" xml:space="preserve"><value>Đã tạo nhóm tổ chức</value></data>
-  <data name="Audit_Name_26" xml:space="preserve"><value>Đã đổi tên nhóm tổ chức</value></data>
-  <data name="Audit_Name_27" xml:space="preserve"><value>Đã xóa nhóm tổ chức</value></data>
-  <data name="Audit_Name_28" xml:space="preserve"><value>Đã đổi thành viên nhóm tổ chức</value></data>
-  <data name="Audit_Sentence_25" xml:space="preserve"><value>đã tạo nhóm {0}</value></data>
-  <data name="Audit_Sentence_26" xml:space="preserve"><value>đã đổi tên nhóm {0}</value></data>
-  <data name="Audit_Sentence_27" xml:space="preserve"><value>đã xóa nhóm {0}</value></data>
-  <data name="Audit_Sentence_28" xml:space="preserve"><value>đã đổi thành viên nhóm {0}</value></data>
+  <data name="Audit_Name_31" xml:space="preserve"><value>Đã tạo nhóm tổ chức</value></data>
+  <data name="Audit_Name_32" xml:space="preserve"><value>Đã đổi tên nhóm tổ chức</value></data>
+  <data name="Audit_Name_33" xml:space="preserve"><value>Đã xóa nhóm tổ chức</value></data>
+  <data name="Audit_Name_34" xml:space="preserve"><value>Đã đổi thành viên nhóm tổ chức</value></data>
+  <data name="Audit_Sentence_31" xml:space="preserve"><value>đã tạo nhóm {0}</value></data>
+  <data name="Audit_Sentence_32" xml:space="preserve"><value>đã đổi tên nhóm {0}</value></data>
+  <data name="Audit_Sentence_33" xml:space="preserve"><value>đã xóa nhóm {0}</value></data>
+  <data name="Audit_Sentence_34" xml:space="preserve"><value>đã đổi thành viên nhóm {0}</value></data>
 </root>

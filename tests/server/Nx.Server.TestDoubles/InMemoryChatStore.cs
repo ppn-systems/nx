@@ -12,6 +12,7 @@ using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 
 namespace Nx.Server.TestDoubles;
 
@@ -593,6 +594,7 @@ public sealed partial class InMemoryChatStore :
                     DisappearingSeconds = room.DisappearingSeconds,
                     PinnedMessageId = latestPinned?.Id,
                     PinnedMessagePreview = latestPinned?.Body ?? string.Empty,
+                    ManagedUnitKind = OrgUnitRules.KindFromManagedSource(room.ManagedSource),
                 });
             }
 
