@@ -88,4 +88,11 @@ public sealed class PostgresOrganizationStore : IOrganizationStore
             _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
     }
+
+    /// <inheritdoc />
+    public Task<SessionResumeSnapshot?> LoadSessionResumeSnapshotAsync(
+        OrganizationId organizationId,
+        DeviceSessionId sessionId,
+        CancellationToken ct = default)
+        => SessionResumeSnapshotQuery.ReadAsync(_dataSource, organizationId, sessionId, ct);
 }

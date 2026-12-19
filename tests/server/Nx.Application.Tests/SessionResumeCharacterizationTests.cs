@@ -640,6 +640,25 @@ public sealed class SessionResumeCharacterizationTests
                 : inner.GetOrganizationAsync(organizationId, ct);
         }
 
+        public async Task<SessionResumeSnapshot?> LoadSessionResumeSnapshotAsync(OrganizationId organizationId, DeviceSessionId sessionId, CancellationToken ct = default)
+        {
+            log.Add(nameof(this.LoadSessionResumeSnapshotAsync));
+            SessionResumeSnapshot? snapshot = await inner.LoadSessionResumeSnapshotAsync(organizationId, sessionId, ct).ConfigureAwait(false);
+            if (snapshot is null)
+            {
+                return null;
+            }
+
+            if (harness.HideOrganizationRow)
+            {
+                snapshot = snapshot with { Organization = null };
+            }
+
+            return harness.HideMemberRow
+                ? snapshot with { Member = null, Permissions = new MemberPermissionInputs { Assignments = [], Catalog = [] } }
+                : snapshot;
+        }
+
         public Task<OrganizationRecord?> GetOrganizationBySlugAsync(string slug, CancellationToken ct = default)
         {
             log.Add(nameof(this.GetOrganizationBySlugAsync));
@@ -758,6 +777,12 @@ public sealed class SessionResumeCharacterizationTests
         {
             log.Add(nameof(this.ListOrganizationRolesAsync));
             return inner.ListOrganizationRolesAsync(organizationId, ct);
+        }
+
+        public Task<MemberPermissionInputs> LoadMemberPermissionInputsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        {
+            log.Add(nameof(this.LoadMemberPermissionInputsAsync));
+            return inner.LoadMemberPermissionInputsAsync(organizationId, memberId, ct);
         }
 
         public Task<IReadOnlyList<MemberAssignedRole>> ListMemberRoleAssignmentsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
