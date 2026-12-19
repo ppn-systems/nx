@@ -55,7 +55,7 @@ internal static partial class Logging
     public static partial void PendingJobsFailed(this ILogger logger, Guid channelAccountId, int count);
 
     [LoggerMessage(EventId = 5434, Level = LogLevel.Warning, Message = "Messenger media download failed (kind {Kind}, failure {Failure}).")]
-    public static partial void MediaDownloadFailed(this ILogger logger, string kind, Nx.Connector.Messenger.Media.MediaDownloadFailure failure);
+    public static partial void MediaDownloadFailed(this ILogger logger, string kind, Nx.Satellites.Http.MediaDownloadFailure failure);
 
     [LoggerMessage(EventId = 5435, Level = LogLevel.Warning, Message = "Messenger media upload failed (kind {Kind}).")]
     public static partial void MediaUploadFailed(this ILogger logger, string kind);
@@ -64,7 +64,7 @@ internal static partial class Logging
     public static partial void MediaRehosted(this ILogger logger, string kind, string contentType, long sizeBytes);
 
     [LoggerMessage(EventId = 5437, Level = LogLevel.Warning, Message = "Messenger attachment given up; the placeholder message is delivered (kind {Kind}, failure {Failure}).")]
-    public static partial void MediaDeadLettered(this ILogger logger, string kind, Nx.Connector.Messenger.Media.MediaDownloadFailure failure);
+    public static partial void MediaDeadLettered(this ILogger logger, string kind, Nx.Satellites.Http.MediaDownloadFailure failure);
 
     [LoggerMessage(EventId = 5438, Level = LogLevel.Warning, Message = "NX_S3_BUCKET is not set; Messenger attachments are not re-hosted and customers' media is delivered as placeholders.")]
     public static partial void MediaNotConfigured(this ILogger logger);
