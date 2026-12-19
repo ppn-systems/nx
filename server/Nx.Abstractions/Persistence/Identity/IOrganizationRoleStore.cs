@@ -76,4 +76,13 @@ public interface IOrganizationRoleStore
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Reads <paramref name="memberId"/>'s role assignments and, only when there is at least one, the whole role catalog,
+    /// in one tenant-scoped read-only transaction.
+    /// </summary>
+    Task<MemberPermissionInputs> LoadMemberPermissionInputsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct = default);
 }

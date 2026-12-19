@@ -53,20 +53,29 @@ public sealed class MemberPermissionResolver : IMemberPermissionResolver
     {
         ArgumentNullException.ThrowIfNull(member);
 
-        IReadOnlyList<MemberAssignedRole> assignments = await _roleStore
-            .ListMemberRoleAssignmentsAsync(member.OrganizationId, member.Id, ct)
+        MemberPermissionInputs inputs = await _roleStore
+            .LoadMemberPermissionInputsAsync(member.OrganizationId, member.Id, ct)
             .ConfigureAwait(false);
 
-        if (assignments.Count > 0)
-        {
-            IReadOnlyList<OrganizationRoleDefinition> catalog = await _roleStore
-                .ListOrganizationRolesAsync(member.OrganizationId, ct)
-                .ConfigureAwait(false);
+        return ComposeEffectivePermissions(member, inputs, _timeProvider.GetUtcNow());
+    }
 
-            return EffectivePermissionSet.FromAssignedRoles(assignments, catalog, _timeProvider.GetUtcNow());
-        }
+    /// <summary>
+    /// Pure, synchronous composition of <paramref name="member"/>'s effective permissions from already-read
+    /// <paramref name="inputs"/>: compiled assigned roles when there is at least one assignment, otherwise the member's
+    /// stored role summary fallback. Shared by <see cref="ResolveEffectivePermissionsAsync"/> and session resume.
+    /// </summary>
+    public static EffectivePermissionSet ComposeEffectivePermissions(
+        MemberRecord member,
+        MemberPermissionInputs inputs,
+        DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(inputs);
 
-        return SystemRoleCatalog.CompileFallback(member.OrganizationId, member.Role, member.Capabilities);
+        return inputs.Assignments.Count > 0
+            ? EffectivePermissionSet.FromAssignedRoles(inputs.Assignments, inputs.Catalog, nowUtc)
+            : SystemRoleCatalog.CompileFallback(member.OrganizationId, member.Role, member.Capabilities);
     }
 
     /// <inheritdoc />
