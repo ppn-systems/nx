@@ -20,9 +20,16 @@ internal sealed class RoomDispatcherRegistry
 {
     private readonly ConcurrentDictionary<(OrganizationId OrganizationId, RoomId RoomId), RoomSerialDispatcher> _dispatchers = new();
     private readonly Func<RoomTimelineWorkItem, Task> _worker;
+    private readonly Func<Func<RoomTimelineWorkItem, Task>, Action<RoomSerialDispatcher>, RoomSerialDispatcher>? _dispatcherFactory;
     private volatile bool _disposed;
 
-    public RoomDispatcherRegistry(Func<RoomTimelineWorkItem, Task> worker) => _worker = worker;
+    public RoomDispatcherRegistry(
+        Func<RoomTimelineWorkItem, Task> worker,
+        Func<Func<RoomTimelineWorkItem, Task>, Action<RoomSerialDispatcher>, RoomSerialDispatcher>? dispatcherFactory = null)
+    {
+        _worker = worker;
+        _dispatcherFactory = dispatcherFactory;
+    }
 
     public int ActiveCount => _dispatchers.Count;
 
@@ -63,7 +70,9 @@ internal sealed class RoomDispatcherRegistry
     }
 
     private RoomSerialDispatcher Create((OrganizationId OrganizationId, RoomId RoomId) key)
-        => new(_worker, retired => this.Remove(key, retired));
+        => _dispatcherFactory is null
+            ? new(_worker, retired => this.Remove(key, retired))
+            : _dispatcherFactory(_worker, retired => this.Remove(key, retired));
 
     // Value-conditional: a retiring dispatcher can never evict its successor.
     private void Remove((OrganizationId OrganizationId, RoomId RoomId) key, RoomSerialDispatcher dispatcher)
