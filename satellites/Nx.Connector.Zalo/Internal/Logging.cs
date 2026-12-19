@@ -100,4 +100,16 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5227, Level = LogLevel.Information, Message = "Expired {Count} stale Zalo connector commands of an organization.")]
     public static partial void CommandsExpired(this ILogger logger, int count);
+
+    [LoggerMessage(EventId = 5232, Level = LogLevel.Warning, Message = "Notification listener failed ({ErrorType}); it reconnects with backoff.")]
+    public static partial void ListenerFailed(this ILogger logger, string errorType);
+
+    [LoggerMessage(EventId = 5233, Level = LogLevel.Warning, Message = "Provider call for outbound job {JobId} timed out; the outcome is unknown and the job is not retried.")]
+    public static partial void OutboundSendTimedOut(this ILogger logger, Guid jobId);
+
+    [LoggerMessage(EventId = 5234, Level = LogLevel.Warning, Message = "Outbound delivery pass for account {ChannelAccountId} failed ({ErrorType}); later signals still run.")]
+    public static partial void OutboundPumpFailed(this ILogger logger, Guid channelAccountId, string errorType);
+
+    [LoggerMessage(EventId = 5235, Level = LogLevel.Warning, Message = "Sweep step {Stage} failed ({ErrorType}); the rest of the sweep continues.")]
+    public static partial void SweepItemFailed(this ILogger logger, string stage, string errorType);
 }

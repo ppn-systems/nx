@@ -30,8 +30,11 @@ namespace Nx.Connector.Zalo.Outbound;
 /// </summary>
 internal sealed class ZaloOutboundSender
 {
-    private const int ClaimLimit = 20;
+    internal const int ClaimLimit = 20;
     private const int MaxAttempts = 4;
+
+    /// <summary>Default deadline of one provider call; below Zalo.Net's 100 s HttpClient default so its host failover cannot re-send.</summary>
+    internal static readonly TimeSpan DefaultCallTimeout = TimeSpan.FromSeconds(30);
 
     private static readonly TimeSpan s_claimLease = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan s_sendLease = TimeSpan.FromMinutes(10);
@@ -47,6 +50,7 @@ internal sealed class ZaloOutboundSender
     private readonly IZaloSessionApi _api;
     private readonly TimeProvider _time;
     private readonly TimeSpan _minInterval;
+    private readonly TimeSpan _callTimeout;
     private readonly ILogger _logger;
     private readonly IMediaBlobStore? _blobs;
     private readonly long _maxMediaBytes;
@@ -65,7 +69,8 @@ internal sealed class ZaloOutboundSender
         TimeSpan minInterval,
         ILogger logger,
         IMediaBlobStore? blobs = null,
-        long maxMediaBytes = ZaloMediaOptions.DefaultMaxBytes)
+        long maxMediaBytes = ZaloMediaOptions.DefaultMaxBytes,
+        TimeSpan? callTimeout = null)
     {
         ArgumentNullException.ThrowIfNull(jobs);
         ArgumentNullException.ThrowIfNull(actions);
@@ -88,7 +93,11 @@ internal sealed class ZaloOutboundSender
         _logger = logger;
         _blobs = blobs;
         _maxMediaBytes = maxMediaBytes;
+        _callTimeout = callTimeout ?? DefaultCallTimeout;
     }
+
+    /// <summary>The claim lease after which never-started jobs of a still-held batch would be requeued.</summary>
+    internal static TimeSpan ClaimLease => s_claimLease;
 
     /// <summary>Claims and delivers due jobs of one account.</summary>
     public async Task ProcessAccountAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
@@ -203,6 +212,11 @@ internal sealed class ZaloOutboundSender
         }
     }
 
+    // Raised only when this sender's own deadline cancelled the provider call; HttpClient's own timeout keeps its old path.
+    private sealed class ProviderCallTimedOutException : Exception
+    {
+    }
+
     private sealed class DeliveryProgress
     {
         public bool SendStarted { get; set; }
@@ -302,22 +316,24 @@ internal sealed class ZaloOutboundSender
             ZaloSendResult result;
             if (quote is not null)
             {
-                result = await _api.SendQuoteAsync(session, dispatch.ProviderThreadId, dispatch.Body, quote, ct).ConfigureAwait(false);
+                result = await this.CallProviderAsync(token => _api.SendQuoteAsync(session, dispatch.ProviderThreadId, dispatch.Body, quote, token), ct).ConfigureAwait(false);
             }
             else if (attachment is null)
             {
-                result = await _api.SendTextAsync(session, dispatch.ProviderThreadId, dispatch.Body, ct).ConfigureAwait(false);
+                result = await this.CallProviderAsync(token => _api.SendTextAsync(session, dispatch.ProviderThreadId, dispatch.Body, token), ct).ConfigureAwait(false);
             }
             else
             {
                 byte[] bytes = await _blobs!.GetAsync(attachment.ObjectKey, _maxMediaBytes, ct).ConfigureAwait(false);
-                result = await _api
-                    .SendImageAsync(
-                        session,
-                        dispatch.ProviderThreadId,
-                        bytes,
-                        attachment.FileName,
-                        string.IsNullOrWhiteSpace(dispatch.Body) ? null : dispatch.Body,
+                result = await this
+                    .CallProviderAsync(
+                        token => _api.SendImageAsync(
+                            session,
+                            dispatch.ProviderThreadId,
+                            bytes,
+                            attachment.FileName,
+                            string.IsNullOrWhiteSpace(dispatch.Body) ? null : dispatch.Body,
+                            token),
                         ct)
                     .ConfigureAwait(false);
             }
@@ -325,6 +341,14 @@ internal sealed class ZaloOutboundSender
             _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
             await _jobs.CompleteOutboundJobAsync(organizationId, job.Id, result.MsgId, result.CliMsgId ?? string.Empty, ct).ConfigureAwait(false);
             _logger.OutboundFinished(job.Id, "sent");
+        }
+        catch (ProviderCallTimedOutException)
+        {
+            // Our per-call deadline fired while the outer token is live (never shutdown).
+            // The request may have reached Zalo: the outcome is unknown and the job is never retried (at-most-once).
+            _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+            _logger.OutboundSendTimedOut(job.Id);
+            await this.FailAsync(organizationId, job, "send_outcome_unknown", false, ct).ConfigureAwait(false);
         }
         catch (ZaloApiException)
         {
@@ -366,20 +390,28 @@ internal sealed class ZaloOutboundSender
         {
             if (action.Kind == OutboundJobKind.Recall)
             {
-                await _api.UndoMessageAsync(session, action.ProviderThreadId, action.ProviderMessageId, action.ProviderCliMessageId, ct).ConfigureAwait(false);
+                await this.CallProviderAsync(token => _api.UndoMessageAsync(session, action.ProviderThreadId, action.ProviderMessageId, action.ProviderCliMessageId, token), ct).ConfigureAwait(false);
                 _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
                 await _actions.CompleteActionJobAsync(organizationId, job.Id, ct).ConfigureAwait(false);
                 _ = await _states.MarkRecalledAsync(organizationId, action.MessageId, _time.GetUtcNow(), ct).ConfigureAwait(false);
             }
             else
             {
-                await _api.AddReactionAsync(session, action.ProviderThreadId, action.ProviderMessageId, action.ProviderCliMessageId, mapped!.Value, ct).ConfigureAwait(false);
+                await this.CallProviderAsync(token => _api.AddReactionAsync(session, action.ProviderThreadId, action.ProviderMessageId, action.ProviderCliMessageId, mapped!.Value, token), ct).ConfigureAwait(false);
                 _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
                 await _actions.CompleteActionJobAsync(organizationId, job.Id, ct).ConfigureAwait(false);
                 _ = await _states.SetReactionAsync(organizationId, action.MessageId, action.Reaction, false, ct).ConfigureAwait(false);
             }
 
             _logger.OutboundFinished(job.Id, action.Kind == OutboundJobKind.Recall ? "recalled" : "reacted");
+        }
+        catch (ProviderCallTimedOutException)
+        {
+            // Our per-call deadline fired while the outer token is live (never shutdown).
+            // The request may have reached Zalo: the outcome is unknown and the job is never retried (at-most-once).
+            _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+            _logger.OutboundSendTimedOut(job.Id);
+            await this.FailAsync(organizationId, job, "send_outcome_unknown", false, ct).ConfigureAwait(false);
         }
         catch (ZaloApiException)
         {
@@ -390,6 +422,35 @@ internal sealed class ZaloOutboundSender
         {
             _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
             await this.FailAsync(organizationId, job, "transport_error", true, ct).ConfigureAwait(false);
+        }
+    }
+
+    // Bounds one provider call only: created after any blob read and never handed to a database call.
+    private async Task<T> CallProviderAsync<T>(Func<CancellationToken, Task<T>> call, CancellationToken ct)
+    {
+        using CancellationTokenSource deadline = new(_callTimeout, _time);
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
+        try
+        {
+            return await call(linked.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            throw new ProviderCallTimedOutException();
+        }
+    }
+
+    private async Task CallProviderAsync(Func<CancellationToken, Task> call, CancellationToken ct)
+    {
+        using CancellationTokenSource deadline = new(_callTimeout, _time);
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
+        try
+        {
+            await call(linked.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            throw new ProviderCallTimedOutException();
         }
     }
 
