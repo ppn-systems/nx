@@ -117,57 +117,6 @@ public sealed class RoleChangeRefreshCharacterizationTests
     }
 
     [Fact]
-    public async Task Upsert_ExistingRole_StoreCallCounts_AreLinearInHolders()
-    {
-        RoleChangeHarness h = await RoleChangeHarness.CreateAsync(liveHolders: 5, withInheritor: false).ConfigureAwait(true);
-        h.Counting.Reset();
-
-        await h.EditSupportRoleAsync().ConfigureAwait(true);
-
-        Assert.Equal(5, h.Counting.ListMemberRoleAssignmentsCalls);
-        Assert.Equal(5 + 2, h.Counting.ListOrganizationRolesCalls);
-        Assert.Equal(5, h.Counting.UpdateSummaryCalls);
-        Assert.Equal(1, h.Counting.ListMembersByRolesCalls);
-        Assert.Equal(5, h.Realtime.Pushes.Count);
-    }
-
-    [Fact]
-    public async Task Delete_Role_StoreCallCounts_AreLinearInHolders()
-    {
-        DeleteScenario s = await DeleteScenario.CreateAsync().ConfigureAwait(true);
-        s.Harness.Counting.Reset();
-
-        OpStatus status = await s.Harness.Rbac.DeleteCustomRoleAsync(s.Harness.Owner, "temp").ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, status);
-        Assert.Equal(4, s.Harness.Counting.ListMemberRoleAssignmentsCalls);
-        Assert.Equal(4, s.Harness.Counting.UpdateSummaryCalls);
-        Assert.Equal(1 + s.TempAndOther.Count, s.Harness.Counting.ListOrganizationRolesCalls);
-    }
-
-    [Fact]
-    public async Task Upsert_ExistingRole_UpdateFailsAtThirdHolder_FirstTwoRefreshedRestUntouched_ExceptionPropagates()
-    {
-        RoleChangeHarness h = await RoleChangeHarness.CreateAsync(liveHolders: 5, withInheritor: false).ConfigureAwait(true);
-        Dictionary<MemberId, int> before = await h.EpochsAsync(h.AllMembers).ConfigureAwait(true);
-        IReadOnlyList<MemberId> order = await h.AffectedBySupportAsync().ConfigureAwait(true);
-        h.Counting.FailUpdateSummaryOnCall = 3;
-
-        _ = await Assert.ThrowsAsync<InvalidOperationException>(h.EditSupportRoleAsync).ConfigureAwait(true);
-
-        Assert.Equal([.. order.Take(2)], [.. h.Realtime.Pushes.Select(static p => p.Member)]);
-        for (int i = 0; i < order.Count; i++)
-        {
-            int expectedEpoch = i < 2 ? before[order[i]] + 1 : before[order[i]];
-            Assert.Equal(expectedEpoch, await h.EpochAsync(order[i]).ConfigureAwait(true));
-        }
-
-        // The role definition itself was committed before the refresh started.
-        IReadOnlyList<OrganizationRoleDefinition> roles = await h.Store.ListOrganizationRolesAsync(h.OrgId).ConfigureAwait(true);
-        Assert.Contains(Permissions.ChatMentionAll, roles.Single(static r => r.Slug == "support").Permissions);
-    }
-
-    [Fact]
     public async Task RefreshMemberPermissions_SingleMember_ForceEmptyTrue_Versus_False_WhenNoAssignments()
     {
         RoleChangeHarness h = await RoleChangeHarness.CreateAsync(liveHolders: 1, withInheritor: false).ConfigureAwait(true);

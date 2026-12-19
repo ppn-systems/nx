@@ -105,6 +105,21 @@ public sealed class EffectivePermissionSet
         ArgumentNullException.ThrowIfNull(assignments);
         ArgumentNullException.ThrowIfNull(organizationCatalog);
 
+        return FromAssignedRoles(assignments, RoleHierarchyCompiler.CompileCatalog(organizationCatalog), nowUtc);
+    }
+
+    /// <summary>
+    /// Same as <see cref="FromAssignedRoles(IReadOnlyList{MemberAssignedRole}, IReadOnlyList{OrganizationRoleDefinition}, DateTimeOffset)"/>
+    /// but against an already compiled catalog, so a batch of members compiles the catalog once.
+    /// </summary>
+    public static EffectivePermissionSet FromAssignedRoles(
+        IReadOnlyList<MemberAssignedRole> assignments,
+        Dictionary<string, CompiledRole> compiledCatalog,
+        DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(assignments);
+        ArgumentNullException.ThrowIfNull(compiledCatalog);
+
         List<MemberAssignedRole> live = [];
         DateTimeOffset? earliestExpiry = null;
 
@@ -129,7 +144,6 @@ public sealed class EffectivePermissionSet
             return Empty;
         }
 
-        Dictionary<string, CompiledRole> compiledCatalog = RoleHierarchyCompiler.CompileCatalog(organizationCatalog);
         List<string> slugs = new(live.Count);
         short maxPriority = 0;
         PermissionLevel maxTier = PermissionLevel.GUEST;
