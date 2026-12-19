@@ -14,16 +14,16 @@ namespace Nx.Contracts.Omnichannel;
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class QuickReplyWire
 {
-    /// <summary>Wire-level bound for <see cref="Shortcut"/>; must equal <c>QuickReplyTemplateRenderer.ShortcutMaxLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    /// <summary>Wire-level bound for <see cref="Shortcut"/>; must equal <c>QuickReplyRules.ShortcutMaxLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
     public const int MaxShortcut = 32 + WireBounds.TextSlack;
 
     /// <summary>Wire-level bound for <see cref="Title"/>; must equal <c>QuickReplyService.TitleMaxLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
     public const int MaxTitle = 80 + WireBounds.TextSlack;
 
-    /// <summary>Wire-level bound for <see cref="Body"/>; must equal <c>QuickReplyTemplateRenderer.BodyMaxLength</c>.</summary>
+    /// <summary>Wire-level bound for <see cref="Body"/>; must equal <c>QuickReplyRules.BodyMaxLength</c>.</summary>
     public const int MaxBody = 4000;
 
-    /// <summary>Wire-level bound for <see cref="AttachmentObjectIds"/>; must equal <c>QuickReplyTemplateRenderer.MaxAttachments</c>.</summary>
+    /// <summary>Wire-level bound for <see cref="AttachmentObjectIds"/>; must equal <c>QuickReplyRules.MaxAttachments</c>.</summary>
     public const int MaxAttachmentObjectIds = 5;
 
     /// <summary>Factory method required by Nalix <c>LiteSerializer.Fill</c>.</summary>
@@ -41,36 +41,32 @@ public sealed partial class QuickReplyWire
     [SerializeOrder(2)]
     public Guid OwnerMemberId { get; set; }
 
-    /// <summary>Topic, or <see cref="Guid.Empty"/>.</summary>
-    [SerializeOrder(3)]
-    public Guid TopicId { get; set; }
-
     /// <summary>Slash shortcut without the slash.</summary>
-    [SerializeOrder(4)]
+    [SerializeOrder(3)]
     public string Shortcut { get; set; } = string.Empty;
 
     /// <summary>Display title.</summary>
-    [SerializeOrder(5)]
+    [SerializeOrder(4)]
     public string Title { get; set; } = string.Empty;
 
     /// <summary>Template body with optional variables.</summary>
-    [SerializeOrder(6)]
+    [SerializeOrder(5)]
     public string Body { get; set; } = string.Empty;
 
     /// <summary>Attachment storage objects.</summary>
-    [SerializeOrder(7)]
+    [SerializeOrder(6)]
     public Guid[] AttachmentObjectIds { get; set; } = [];
 
     /// <summary>Send without editing when chosen.</summary>
-    [SerializeOrder(8)]
+    [SerializeOrder(7)]
     public bool SendImmediately { get; set; }
 
     /// <summary>Display order.</summary>
-    [SerializeOrder(9)]
+    [SerializeOrder(8)]
     public int SortOrder { get; set; }
 
     /// <summary>Last update time in Unix milliseconds.</summary>
-    [SerializeOrder(10)]
+    [SerializeOrder(9)]
     public long UpdatedAtUnixMs { get; set; }
 
     /// <summary>Returns <see langword="true"/> when every bounded member is within its wire bound.</summary>

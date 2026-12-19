@@ -84,9 +84,9 @@ public sealed class QuickReplyBehaviourTests
             _ = h.Socket.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(
                 OpStatus.Ok,
                 [
-                    new QuickReplySnapshot(personal, QuickReplyScope.Personal, SessionHarness.Other, Guid.Empty, "/a", "A", "a", false, 0, 0, []),
-                    new QuickReplySnapshot(mine, QuickReplyScope.Organization, SessionHarness.Me, Guid.Empty, "/b", "B", "b", false, 0, 0, []),
-                    new QuickReplySnapshot(theirs, QuickReplyScope.Organization, SessionHarness.Other, Guid.Empty, "/c", "C", "c", false, 0, 0, []),
+                    new QuickReplySnapshot(personal, QuickReplyScope.Personal, SessionHarness.Other, "/a", "A", "a", false, 0, 0, []),
+                    new QuickReplySnapshot(mine, QuickReplyScope.Organization, SessionHarness.Me, "/b", "B", "b", false, 0, 0, []),
+                    new QuickReplySnapshot(theirs, QuickReplyScope.Organization, SessionHarness.Other, "/c", "C", "c", false, 0, 0, []),
                 ]));
 
             LoadQuickRepliesResult result = await h.Session.LoadQuickRepliesAsync().ConfigureAwait(true);

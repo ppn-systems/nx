@@ -66,7 +66,7 @@ public sealed class ChannelContactSessionServiceTests
 
         f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a);
         _ = f.Socket.GetChannelContactAsync(ChannelSnapshots.Contact, Arg.Any<CancellationToken>()).Returns(
-            new GetChannelContactOutcome(OpStatus.Ok, new ChannelContactSnapshot(ChannelSnapshots.Contact, "Lan", "Lan", "0901", Guid.Empty, [], 0)));
+            new GetChannelContactOutcome(OpStatus.Ok, new ChannelContactSnapshot(ChannelSnapshots.Contact, "Lan", "0901", Guid.Empty, [], 0)));
         (OpStatus ok, string phone) = await f.Service.LoadOmnichannelContactAsync(s_a).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, ok);
         Assert.Equal("0901", phone);
@@ -86,7 +86,7 @@ public sealed class ChannelContactSessionServiceTests
         List<ConversationRoomItem> raised = [];
         f.Rooms.RoomChanged += raised.Add;
 
-        f.Service.OnPush(new ChannelContactSnapshot(ChannelSnapshots.Contact, "  ", "x", "0902", Guid.Empty, [], 0));
+        f.Service.OnPush(new ChannelContactSnapshot(ChannelSnapshots.Contact, "  ", "0902", Guid.Empty, [], 0));
 
         ConversationRoomItem room = Assert.Single(raised);
         Assert.Equal("Khách", room.Title);

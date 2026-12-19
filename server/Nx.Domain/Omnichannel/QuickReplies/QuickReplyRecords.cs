@@ -7,22 +7,6 @@ using Nx.Contracts.Omnichannel;
 
 namespace Nx.Domain.Omnichannel.QuickReplies;
 
-/// <summary>A colored quick-reply topic.</summary>
-public sealed record QuickReplyTopicRecord
-{
-    /// <summary>Topic identifier.</summary>
-    public required Guid Id { get; init; }
-
-    /// <summary>Topic name.</summary>
-    public required string Name { get; init; }
-
-    /// <summary>ARGB color.</summary>
-    public uint ColorArgb { get; init; }
-
-    /// <summary>Display order.</summary>
-    public int SortOrder { get; init; }
-}
-
 /// <summary>A quick reply template.</summary>
 public sealed record QuickReplyRecord
 {
@@ -34,9 +18,6 @@ public sealed record QuickReplyRecord
 
     /// <summary>Owner for personal replies, otherwise <see langword="null"/>.</summary>
     public Guid? OwnerMemberId { get; init; }
-
-    /// <summary>Topic, or <see langword="null"/>.</summary>
-    public Guid? TopicId { get; init; }
 
     /// <summary>Normalized shortcut (no slash, lower-case).</summary>
     public required string Shortcut { get; init; }
@@ -60,7 +41,7 @@ public sealed record QuickReplyRecord
     public DateTimeOffset UpdatedAt { get; init; }
 }
 
-/// <summary>Outcome of a quick reply or topic write in the store.</summary>
+/// <summary>Outcome of a quick reply write in the store.</summary>
 public enum QuickReplyWriteStatus
 {
     /// <summary>The write was applied.</summary>

@@ -63,14 +63,12 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("SignInWithPassword.Password", SignInWithPassword.MaxPassword, IdentityValidationPolicy.MaxPasswordLength, false);
         rows.Add("UpsertOrganizationRole.Permissions", UpsertOrganizationRole.MaxPermissions, RoleAuthorizationPolicy.MaxCustomRolePermissions, false);
         rows.Add("UpsertOrganizationRole.Inherits", UpsertOrganizationRole.MaxInherits, RoleAuthorizationPolicy.MaxCustomRoleInherits, false);
-        rows.Add("BulkMarkConversationsRead.ConversationIds", BulkMarkConversationsRead.MaxConversationIds, InboxService.MaxBulkConversations, false);
         rows.Add("BulkTagConversations.ConversationIds", BulkTagConversations.MaxConversationIds, TagService.MaxBulkConversations, false);
         rows.Add("BulkTagConversations.AddTagIds", BulkTagConversations.MaxAddTagIds, TagService.MaxBulkTags, false);
         rows.Add("BulkTagConversations.RemoveTagIds", BulkTagConversations.MaxRemoveTagIds, TagService.MaxBulkTags, false);
         rows.Add("ConnectFacebookPage.PageId", ConnectFacebookPage.MaxPageId, FacebookPageCredentials.MaxPageIdLength, false);
         rows.Add("ConnectFacebookPage.PageAccessToken", ConnectFacebookPage.MaxPageAccessToken, FacebookPageCredentials.MaxTokenLength, false);
         rows.Add("MergeContacts.SourceContactIds", MergeContacts.MaxSourceContactIds, InboxService.MaxMergeSources, false);
-        rows.Add("ReorderTags.TagIds", ReorderTags.MaxTagIds, 2 * TagService.MaxActiveTags, false);
         rows.Add("SetConversationAssignees.AssigneeMemberIds", SetConversationAssignees.MaxAssigneeMemberIds, Private(typeof(ConversationWorkflowService), "MaxAssignees"), false);
         rows.Add("SetConversationTags.TagIds", SetConversationTags.MaxTagIds, TagService.MaxTagsPerConversation, false);
         rows.Add("RoutingSettingsWire.Agents", RoutingSettingsWire.MaxAgents, Private(typeof(RoutingSettingsService), "MaxAgents"), false);
@@ -111,7 +109,6 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("UpsertTag.Name", UpsertTag.MaxName, TagRules.NameMaxLength, true);
         rows.Add("QuickReplyWire.Shortcut", QuickReplyWire.MaxShortcut, QuickReplyRules.ShortcutMaxLength, true);
         rows.Add("QuickReplyWire.Title", QuickReplyWire.MaxTitle, QuickReplyService.TitleMaxLength, true);
-        rows.Add("QuickReplyTopicWire.Name", QuickReplyTopicWire.MaxName, QuickReplyService.TopicNameMaxLength, true);
         rows.Add("RequestObjectUpload.OriginalFileName", RequestObjectUpload.MaxOriginalFileName, StorageDomainPolicy.MaxFileNameLength, true);
 
         return rows;

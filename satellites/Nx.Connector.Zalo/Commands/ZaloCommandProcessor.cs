@@ -147,13 +147,12 @@ internal sealed class ZaloCommandProcessor
             ConnectorCommandKind.CancelQrLogin => this.CancelQrLoginAsync(command),
             ConnectorCommandKind.DisconnectAccount => this.DisconnectAsync(command, ct),
             ConnectorCommandKind.ReconnectAccount => this.ReconnectAsync(command, ct),
-            ConnectorCommandKind.Typing => this.EphemeralAsync(command, false, ct),
-            ConnectorCommandKind.Seen => this.EphemeralAsync(command, true, ct),
+            ConnectorCommandKind.Seen => this.SeenAsync(command, ct),
             _ => this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "unsupported_command")),
         };
 
-    // Typing and seen are best-effort: an expired command makes no provider call and a failure is never retried.
-    private async Task EphemeralAsync(ConnectorCommandRecord command, bool seen, CancellationToken ct)
+    // Seen is best-effort: an expired command makes no provider call and a failure is never retried.
+    private async Task SeenAsync(ConnectorCommandRecord command, CancellationToken ct)
     {
         if (command.ExpiresAt <= _time.GetUtcNow())
         {
@@ -163,7 +162,7 @@ internal sealed class ZaloCommandProcessor
 
         ThreadActionRequest? request = ParseRequest(command.ResultJson);
         ZaloSession? session = command.ChannelAccountId is { } accountId ? _sessions?.GetSession(accountId) : null;
-        if (request is null || string.IsNullOrEmpty(request.ThreadId) || (seen && string.IsNullOrEmpty(request.MsgId)))
+        if (request is null || string.IsNullOrEmpty(request.ThreadId) || string.IsNullOrEmpty(request.MsgId))
         {
             await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "invalid_request")).ConfigureAwait(false);
             return;
@@ -177,16 +176,8 @@ internal sealed class ZaloCommandProcessor
 
         try
         {
-            if (seen)
-            {
-                await _api.SendSeenAsync(session, request.ThreadId, request.MsgId!, ct).ConfigureAwait(false);
-            }
-            else
-            {
-                await _api.SendTypingAsync(session, request.ThreadId, ct).ConfigureAwait(false);
-            }
-
-            await this.FinishAsync(command, ConnectorCommandState.Succeeded, new ConnectorCommandResultPayload(seen ? "seen" : "typing", null, 0, null, null, null)).ConfigureAwait(false);
+            await _api.SendSeenAsync(session, request.ThreadId, request.MsgId, ct).ConfigureAwait(false);
+            await this.FinishAsync(command, ConnectorCommandState.Succeeded, new ConnectorCommandResultPayload("seen", null, 0, null, null, null)).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException)
         {

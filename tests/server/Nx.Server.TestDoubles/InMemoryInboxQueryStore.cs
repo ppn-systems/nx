@@ -256,32 +256,4 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
 
         return new MergeContactsOutcome(OpStatus.Ok, target, moved, [.. roots]);
     }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<Guid>> BulkMarkReadAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        IReadOnlyList<Guid> conversationIds,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(conversationIds);
-        List<Guid> changed = [];
-        for (int i = 0; i < conversationIds.Count; i++)
-        {
-            ConversationSummary? before = await _conversations
-                .GetConversationSummaryAsync(organizationId, memberId, conversationIds[i], ct)
-                .ConfigureAwait(false);
-            if (before is null || before.LastReadSeq >= before.Conversation.LastSeq)
-            {
-                continue;
-            }
-
-            _ = await _conversations
-                .MarkConversationReadAsync(organizationId, conversationIds[i], memberId, before.Conversation.LastSeq, ct)
-                .ConfigureAwait(false);
-            changed.Add(conversationIds[i]);
-        }
-
-        return changed;
-    }
 }

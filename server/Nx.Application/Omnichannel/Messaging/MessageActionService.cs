@@ -16,17 +16,11 @@ using Nx.Domain.Omnichannel;
 namespace Nx.Application.Omnichannel.Messaging;
 
 /// <summary>
-/// Provider-visible omnichannel message actions (recall, reaction, typing, seen). Permissions are re-checked for every
-/// operation. Typing and seen throttle state lives in this instance, so exactly one instance must exist per process.
+/// Provider-visible omnichannel message actions (reaction, seen). Permissions are re-checked for every
+/// operation. Seen throttle state lives in this instance, so exactly one instance must exist per process.
 /// </summary>
 public sealed class MessageActionService : IMessageActionService
 {
-    /// <summary>Nx's conservative recall window; the exact provider window is unknown.</summary>
-    public static readonly TimeSpan RecallWindow = TimeSpan.FromHours(24);
-
-    /// <summary>Minimum spacing of typing signals per (conversation, member).</summary>
-    public static readonly TimeSpan TypingThrottle = TimeSpan.FromSeconds(3);
-
     /// <summary>Minimum spacing of seen commands per conversation.</summary>
     public static readonly TimeSpan SeenThrottle = TimeSpan.FromSeconds(5);
 
@@ -41,7 +35,6 @@ public sealed class MessageActionService : IMessageActionService
     private readonly CallerAccessGuard _guard;
     private readonly TimeProvider _time;
 
-    private readonly ConcurrentDictionary<(Guid ConversationId, Guid MemberId), DateTimeOffset> _typingSent = new();
     private readonly ConcurrentDictionary<Guid, DateTimeOffset> _seenSent = new();
 
     /// <summary>Initializes a new <see cref="MessageActionService"/>.</summary>
@@ -69,71 +62,6 @@ public sealed class MessageActionService : IMessageActionService
         _commands = commands;
         _guard = guard;
         _time = time;
-    }
-
-    /// <inheritdoc />
-    public async Task<OpStatus> RecallMessageAsync(RequestContext context, Guid conversationId, Guid messageId, CancellationToken ct = default)
-    {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
-        if (gate != OpStatus.Ok)
-        {
-            return gate;
-        }
-
-        if (conversationId == Guid.Empty || messageId == Guid.Empty)
-        {
-            return OpStatus.Invalid;
-        }
-
-        ConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
-        if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
-        {
-            return OpStatus.NotFound;
-        }
-
-        ChannelMessageRecord? message = await _messages.GetMessageAsync(context.OrganizationId, messageId, ct).ConfigureAwait(false);
-        if (message is null || message.ConversationId != conversationId)
-        {
-            return OpStatus.NotFound;
-        }
-
-        // Only messages an agent sent from Nx can be recalled (notes, customer messages and phone-sent messages cannot).
-        if (message.Direction != MessageDirection.Outbound || message.SenderMemberId is null)
-        {
-            return OpStatus.Invalid;
-        }
-
-        if (message.RecalledAt is not null)
-        {
-            return OpStatus.Ok;
-        }
-
-        if (message.SenderMemberId != context.MemberId.Value && !CallerAccessGuard.HasAssign(context))
-        {
-            return OpStatus.Forbidden;
-        }
-
-        if (message.DeliveryState != DeliveryState.Sent || !HasProviderIds(message))
-        {
-            return OpStatus.Conflict;
-        }
-
-        DateTimeOffset now = _time.GetUtcNow();
-        if (now - message.CreatedAt > RecallWindow)
-        {
-            return OpStatus.Invalid;
-        }
-
-        OpStatus account = await this.RequireActiveAccountAsync(context, conversation, ct).ConfigureAwait(false);
-        if (account != OpStatus.Ok)
-        {
-            return account;
-        }
-
-        EnqueueActionResult? queued = await _actions
-            .EnqueueRecallAsync(context.OrganizationId, conversationId, messageId, context.MemberId, now, ct)
-            .ConfigureAwait(false);
-        return queued is null ? OpStatus.NotFound : OpStatus.Ok;
     }
 
     /// <inheritdoc />
@@ -188,66 +116,6 @@ public sealed class MessageActionService : IMessageActionService
             .EnqueueReactionAsync(context.OrganizationId, conversationId, messageId, context.MemberId, reaction, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
         return queued is null ? OpStatus.NotFound : OpStatus.Ok;
-    }
-
-    /// <inheritdoc />
-    public async Task<OpStatus> SendTypingAsync(RequestContext context, Guid conversationId, CancellationToken ct = default)
-    {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
-        if (gate != OpStatus.Ok)
-        {
-            return gate;
-        }
-
-        if (conversationId == Guid.Empty)
-        {
-            return OpStatus.Invalid;
-        }
-
-        ConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
-        if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
-        {
-            return OpStatus.NotFound;
-        }
-
-        if (!CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context))
-        {
-            return OpStatus.Forbidden;
-        }
-
-        DateTimeOffset now = _time.GetUtcNow();
-        if (!TryAcquire(_typingSent, (conversationId, context.MemberId.Value), now, TypingThrottle))
-        {
-            // Throttled: dropped silently, typing is best-effort.
-            return OpStatus.Ok;
-        }
-
-        ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
-        if (account is null)
-        {
-            return OpStatus.NotFound;
-        }
-
-        if (account.State != ChannelAccountState.Active)
-        {
-            return OpStatus.Unavailable;
-        }
-
-        _ = await _commands.CreateConnectorCommandAsync(
-            new ConnectorCommandRecord
-            {
-                OrganizationId = context.OrganizationId,
-                Id = Guid.CreateVersion7(),
-                ChannelKind = account.Kind,
-                ChannelAccountId = account.Id,
-                Kind = ConnectorCommandKind.Typing,
-                State = ConnectorCommandState.Pending,
-                RequestedByMemberId = context.MemberId,
-                ResultJson = BuildThreadPayload(conversation.ProviderThreadId, null),
-                ExpiresAt = now.Add(s_ephemeralLifetime),
-            },
-            ct).ConfigureAwait(false);
-        return OpStatus.Ok;
     }
 
     /// <inheritdoc />

@@ -171,9 +171,7 @@ internal static class OmnichannelComposition
             engine,
             guard,
             events);
-        ConversationTakeService take = new(stores.Conversations, routing.Settings, routing.AutoAssign, guard, events);
-
-        return new RoutingService(settings, availability, take, engine);
+        return new RoutingService(settings, availability, engine);
     }
 
     /// <summary>Creates the tag service.</summary>

@@ -18,7 +18,7 @@ namespace Nx.Contracts.Omnichannel.C2S;
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class UpsertTag : PacketBase<UpsertTag>, IPacketStaticOpcode, IPacketValidatable
 {
-    /// <summary>Wire-level bound for <see cref="Name"/>; must equal <c>QuickReplyTemplateRenderer.TagNameMaxLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    /// <summary>Wire-level bound for <see cref="Name"/>; must equal <c>TagRules.NameMaxLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
     public const int MaxName = 40 + WireBounds.TextSlack;
 
     /// <inheritdoc />

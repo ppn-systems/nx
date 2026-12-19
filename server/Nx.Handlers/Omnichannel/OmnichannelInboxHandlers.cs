@@ -114,40 +114,4 @@ public sealed class OmnichannelInboxHandlers
             (_service, targetContactId, sourceContactIds),
             static (rc, state, ct) => state._service.MergeContactsAsync(rc, state.targetContactId, state.sourceContactIds, ct));
     }
-
-    /// <summary>Opcode <c>0x4056</c>. Marks many conversations read; invisible ids are skipped.</summary>
-    [PacketOpcode(OmnichannelOpCode.BulkMarkConversationsRead)]
-    [PacketPermission(PermissionLevel.GUEST)]
-    [PacketEncryption(true)]
-    [PacketRateLimit(20, 10)]
-    [PacketTimeout(10_000)]
-    public async ValueTask HandleBulkMarkConversationsReadAsync(IPacketContext<BulkMarkConversationsRead> context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.ReplyAsync<BulkMarkConversationsReadReply, OpStatus>(
-                sender,
-                OpStatus.Unauthorized,
-                static (reply, status) => reply.Status = status,
-                ct).ConfigureAwait(false);
-            return;
-        }
-
-        BulkReadOutcome outcome = await _service
-            .BulkMarkReadAsync(rc, context.Packet.ConversationIds ?? [], ct)
-            .ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<BulkMarkConversationsReadReply, BulkReadOutcome>(
-            sender,
-            outcome,
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.Updated = state.Updated;
-            },
-            ct).ConfigureAwait(false);
-    }
 }

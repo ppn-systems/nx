@@ -15,7 +15,7 @@ using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Omnichannel;
 
-/// <summary>Handlers for recalling messages, reacting to messages and signalling typing on omnichannel conversations.</summary>
+/// <summary>Handlers for reacting to messages on omnichannel conversations.</summary>
 [PacketHandler("Nx.OmnichannelMessageActions")]
 public sealed class OmnichannelMessageActionHandlers
 {
@@ -28,25 +28,6 @@ public sealed class OmnichannelMessageActionHandlers
         ArgumentNullException.ThrowIfNull(registry);
         _service = service;
         _registry = registry;
-    }
-
-    /// <summary>Opcode <c>0x4062</c>. Recalls an outbound message sent from Nx.</summary>
-    [PacketOpcode(OmnichannelOpCode.RecallMessage)]
-    [PacketPermission(PermissionLevel.GUEST)]
-    [PacketEncryption(true)]
-    [PacketRateLimit(20, 10)]
-    [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.OmnichannelConversationHandle)]
-    public ValueTask HandleRecallMessageAsync(IPacketContext<RecallMessage> context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        Guid conversationId = context.Packet.ConversationId;
-        Guid messageId = context.Packet.MessageId;
-        return PacketReplies.ExecuteAuthenticatedMutationAsync(
-            context,
-            _registry,
-            (_service, conversationId, messageId),
-            static (rc, state, ct) => state._service.RecallMessageAsync(rc, state.conversationId, state.messageId, ct));
     }
 
     /// <summary>Opcode <c>0x4064</c>. Reacts to a message.</summary>
@@ -67,23 +48,5 @@ public sealed class OmnichannelMessageActionHandlers
             _registry,
             (_service, conversationId, messageId, reaction),
             static (rc, state, ct) => state._service.ReactMessageAsync(rc, state.conversationId, state.messageId, state.reaction, ct));
-    }
-
-    /// <summary>Opcode <c>0x4066</c>. Signals that the agent is typing.</summary>
-    [PacketOpcode(OmnichannelOpCode.SendTyping)]
-    [PacketPermission(PermissionLevel.GUEST)]
-    [PacketEncryption(true)]
-    [PacketRateLimit(60, 10)]
-    [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.OmnichannelConversationHandle)]
-    public ValueTask HandleSendTypingAsync(IPacketContext<SendTyping> context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        Guid conversationId = context.Packet.ConversationId;
-        return PacketReplies.ExecuteAuthenticatedMutationAsync(
-            context,
-            _registry,
-            (_service, conversationId),
-            static (rc, state, ct) => state._service.SendTypingAsync(rc, state.conversationId, ct));
     }
 }

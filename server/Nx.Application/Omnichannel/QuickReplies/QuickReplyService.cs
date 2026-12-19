@@ -25,7 +25,7 @@ using Nx.Domain.Storage;
 namespace Nx.Application.Omnichannel.QuickReplies;
 
 /// <summary>
-/// Quick replies and topics. Organization scope needs <c>omnichannel.quick_reply.manage</c>; personal scope needs
+/// Quick replies. Organization scope needs <c>omnichannel.quick_reply.manage</c>; personal scope needs
 /// <c>omnichannel.conversation.handle</c> and is always owned by the caller (the wire owner is ignored).
 /// Attachments of a new quick reply must be the caller's own committed roomless image uploads; ids already stored on the reply may be resubmitted.
 /// <c>SendImmediately</c> is only a client hint: the server never auto-sends a quick reply. Logs carry ids only.
@@ -40,9 +40,6 @@ public sealed class QuickReplyService : IQuickReplyService
 
     /// <summary>Maximum title length.</summary>
     public const int TitleMaxLength = 80;
-
-    /// <summary>Maximum topic name length.</summary>
-    public const int TopicNameMaxLength = 40;
 
     private readonly IQuickReplyStore _quickReplies;
     private readonly IStorageObjectStore _storage;
@@ -81,14 +78,13 @@ public sealed class QuickReplyService : IQuickReplyService
         OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
-            return new QuickReplyListResult(gate, [], []);
+            return new QuickReplyListResult(gate, []);
         }
 
-        IReadOnlyList<QuickReplyTopicRecord> topics = await _quickReplies.ListTopicsAsync(context.OrganizationId, ct).ConfigureAwait(false);
         IReadOnlyList<QuickReplyRecord> replies = await _quickReplies
             .ListVisibleAsync(context.OrganizationId, context.MemberId, ct)
             .ConfigureAwait(false);
-        return new QuickReplyListResult(OpStatus.Ok, topics, replies);
+        return new QuickReplyListResult(OpStatus.Ok, replies);
     }
 
     /// <inheritdoc />
@@ -146,7 +142,6 @@ public sealed class QuickReplyService : IQuickReplyService
             Id = id,
             Scope = command.Scope,
             OwnerMemberId = personal ? context.MemberId.Value : null,
-            TopicId = command.TopicId == Guid.Empty ? null : command.TopicId,
             Shortcut = QuickReplyRules.FoldShortcut(command.Shortcut),
             Title = command.Title.Trim(),
             Body = command.Body,
@@ -216,62 +211,6 @@ public sealed class QuickReplyService : IQuickReplyService
         return OpStatus.Ok;
     }
 
-    /// <inheritdoc />
-    public async Task<QuickReplyTopicUpsertOutcome> UpsertTopicAsync(
-        RequestContext context,
-        Guid topicId,
-        string name,
-        uint colorArgb,
-        int sortOrder,
-        CancellationToken ct = default)
-    {
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelQuickReplyManage, ct).ConfigureAwait(false);
-        if (gate != OpStatus.Ok)
-        {
-            return new QuickReplyTopicUpsertOutcome(gate, Guid.Empty);
-        }
-
-        string trimmed = (name ?? string.Empty).Trim();
-        if (trimmed.Length is < 1 or > TopicNameMaxLength)
-        {
-            return new QuickReplyTopicUpsertOutcome(OpStatus.Invalid, Guid.Empty);
-        }
-
-        if (topicId != Guid.Empty
-            && await _quickReplies.GetTopicAsync(context.OrganizationId, topicId, ct).ConfigureAwait(false) is null)
-        {
-            return new QuickReplyTopicUpsertOutcome(OpStatus.NotFound, Guid.Empty);
-        }
-
-        QuickReplyTopicRecord stored = await _quickReplies
-            .UpsertTopicAsync(
-                context.OrganizationId,
-                new QuickReplyTopicRecord { Id = topicId, Name = trimmed, ColorArgb = colorArgb, SortOrder = sortOrder },
-                _time.GetUtcNow(),
-                ct)
-            .ConfigureAwait(false);
-        await this.PublishAsync(context, QuickReplyScope.Organization, ct).ConfigureAwait(false);
-        return new QuickReplyTopicUpsertOutcome(OpStatus.Ok, stored.Id);
-    }
-
-    /// <inheritdoc />
-    public async Task<OpStatus> DeleteTopicAsync(RequestContext context, Guid topicId, CancellationToken ct = default)
-    {
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelQuickReplyManage, ct).ConfigureAwait(false);
-        if (gate != OpStatus.Ok)
-        {
-            return gate;
-        }
-
-        if (!await _quickReplies.DeleteTopicAsync(context.OrganizationId, topicId, ct).ConfigureAwait(false))
-        {
-            return OpStatus.NotFound;
-        }
-
-        await this.PublishAsync(context, QuickReplyScope.Organization, ct).ConfigureAwait(false);
-        return OpStatus.Ok;
-    }
-
     private static bool IsAccessible(RequestContext context, QuickReplyRecord reply)
         => reply.Scope == QuickReplyScope.Organization || reply.OwnerMemberId == context.MemberId.Value;
 
@@ -319,12 +258,6 @@ public sealed class QuickReplyService : IQuickReplyService
             {
                 return OpStatus.Invalid;
             }
-        }
-
-        if (command.TopicId != Guid.Empty
-            && await _quickReplies.GetTopicAsync(context.OrganizationId, command.TopicId, ct).ConfigureAwait(false) is null)
-        {
-            return OpStatus.Invalid;
         }
 
         return OpStatus.Ok;

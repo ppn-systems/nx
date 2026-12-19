@@ -26,7 +26,6 @@ namespace Nx.Application.Tests;
 public sealed class InboxServiceVisibilityBatchTests
 {
     private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
-    private static readonly OrganizationId s_otherOrganization = new(Guid.Parse("01930000-0000-7000-8000-00000000f002"));
     private static readonly MemberId s_admin = new(Guid.Parse("01930000-0000-7000-8000-00000000f100"));
     private static readonly MemberId s_a1 = new(Guid.Parse("01930000-0000-7000-8000-00000000f101"));
     private static readonly MemberId s_a2 = new(Guid.Parse("01930000-0000-7000-8000-00000000f102"));
@@ -50,152 +49,6 @@ public sealed class InboxServiceVisibilityBatchTests
     private static RequestContext AdminCtx => Ctx(s_admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationAssign);
 
     private static RequestContext AgentCtx(MemberId member) => Ctx(member, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle);
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task BulkMarkRead_ModeAll_NonAssigner_MarksAssignedToOthersUnassignedAndOwn(bool explicitRow)
-    {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
-        if (explicitRow)
-        {
-            await this.SetModeAsync(VisibilityMode.All).ConfigureAwait(true);
-        }
-
-        Guid[] ids = this.SeedThree();
-
-        BulkReadOutcome outcome = await service.BulkMarkReadAsync(AgentCtx(s_a1), ids).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, outcome.Status);
-        Assert.Equal(3, outcome.Updated);
-    }
-
-    [Fact]
-    public async Task BulkMarkRead_ModeAssignedAndUnassigned_NonAssigner_SkipsOnlyConversationsAssignedToOthers()
-    {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.SetModeAsync(VisibilityMode.AssignedAndUnassigned).ConfigureAwait(true);
-        Guid[] ids = this.SeedThree();
-
-        BulkReadOutcome outcome = await service.BulkMarkReadAsync(AgentCtx(s_a1), ids).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, outcome.Status);
-        Assert.Equal(2, outcome.Updated);
-        Assert.Equal(0, (await _store.GetConversationSummaryAsync(s_organization, s_a2, ids[0]).ConfigureAwait(true))!.LastReadSeq);
-    }
-
-    [Fact]
-    public async Task BulkMarkRead_ModeAssignedOnly_NonAssigner_MarksOnlyOwn()
-    {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.SetModeAsync(VisibilityMode.AssignedOnly).ConfigureAwait(true);
-        Guid[] ids = this.SeedThree();
-
-        BulkReadOutcome outcome = await service.BulkMarkReadAsync(AgentCtx(s_a1), ids).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, outcome.Status);
-        Assert.Equal(1, outcome.Updated);
-        Assert.Equal(0, (await _store.GetConversationSummaryAsync(s_organization, s_a1, ids[1]).ConfigureAwait(true))!.LastReadSeq);
-    }
-
-    [Fact]
-    public async Task BulkMarkRead_Assigner_UnderAssignedOnly_MarksEverything_WithoutAnyVisibilityQuery()
-    {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.SetModeAsync(VisibilityMode.AssignedOnly).ConfigureAwait(true);
-        Guid[] ids = this.SeedThree();
-
-        BulkReadOutcome outcome = await service.BulkMarkReadAsync(AdminCtx, ids).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, outcome.Status);
-        Assert.Equal(3, outcome.Updated);
-        Assert.Equal(0, _inbox.VisibleConversationQueries);
-    }
-
-    [Fact]
-    public async Task BulkMarkRead_AccountManagerWithoutAssign_GainsNoVisibility()
-    {
-        InboxService service = await this.CreateAsync(managerMemberId: s_a1).ConfigureAwait(true);
-        await this.SetModeAsync(VisibilityMode.AssignedOnly).ConfigureAwait(true);
-        (Guid others, _) = this.Seed([s_a2.Value]);
-        _ = this.AddInbound(others);
-
-        BulkReadOutcome outcome = await service.BulkMarkReadAsync(AgentCtx(s_a1), [others]).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, outcome.Status);
-        Assert.Equal(0, outcome.Updated);
-    }
-
-    [Fact]
-    public async Task BulkMarkRead_UnknownAndOtherOrganizationIds_AreSkipped_AndStatusStaysOk()
-    {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
-        (Guid mine, _) = this.Seed([s_a1.Value]);
-        _ = this.AddInbound(mine);
-        Guid foreign = Guid.CreateVersion7();
-        _store.SeedConversation(
-            new ConversationRecord
-            {
-                OrganizationId = s_otherOrganization,
-                Id = foreign,
-                ChannelAccountId = Guid.CreateVersion7(),
-                ContactId = Guid.CreateVersion7(),
-                ProviderThreadId = "foreign",
-                State = ConversationState.Open,
-                AssigneeMemberIds = [s_a1.Value],
-                CreatedAt = _time.GetUtcNow(),
-                UpdatedAt = _time.GetUtcNow(),
-            },
-            "Other");
-
-        BulkReadOutcome outcome = await service
-            .BulkMarkReadAsync(AgentCtx(s_a1), [mine, Guid.CreateVersion7(), foreign])
-            .ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, outcome.Status);
-        Assert.Equal(1, outcome.Updated);
-    }
-
-    [Fact]
-    public async Task BulkMarkRead_AllIdsInvisible_ReturnsOkWithZeroUpdated()
-    {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.SetModeAsync(VisibilityMode.AssignedOnly).ConfigureAwait(true);
-        (Guid a, _) = this.Seed([s_a2.Value]);
-        (Guid b, _) = this.Seed([]);
-        _ = this.AddInbound(a);
-        _ = this.AddInbound(b);
-
-        BulkReadOutcome outcome = await service.BulkMarkReadAsync(AgentCtx(s_a1), [a, b]).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, outcome.Status);
-        Assert.Equal(0, outcome.Updated);
-    }
-
-    [Fact]
-    public async Task BulkMarkRead_MaxHundredIds_UsesExactlyOneVisibilityQuery()
-    {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
-        List<Guid> ids = [];
-        for (int i = 0; i < 100; i++)
-        {
-            (Guid id, _) = this.Seed([s_a1.Value]);
-            ids.Add(id);
-        }
-
-        BulkReadOutcome outcome = await service.BulkMarkReadAsync(AgentCtx(s_a1), [.. ids, ids[0]]).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, outcome.Status);
-        Assert.Equal(1, _inbox.VisibleConversationQueries);
-        Assert.Equal(100, _inbox.LastVisibleProbeIds!.Count);
-
-        BulkReadOutcome tooMany = await service
-            .BulkMarkReadAsync(AgentCtx(s_a1), [.. ids, Guid.CreateVersion7()])
-            .ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Invalid, tooMany.Status);
-        Assert.Equal(1, _inbox.VisibleConversationQueries);
-    }
 
     [Fact]
     public async Task GetContact_NonAssigner_VisibleViaAnyOfTheContactsConversations_UsesOneQuery()
@@ -287,18 +140,6 @@ public sealed class InboxServiceVisibilityBatchTests
     private Task SetModeAsync(VisibilityMode mode)
         => _routing.SaveSettingsAsync(s_organization, new RoutingSettings { ChannelAccountId = s_account, Visibility = mode }, [], false, s_admin);
 
-    // Returns [assignedToOther(a2), unassigned, assignedToCaller(a1)], each with one inbound message.
-    private Guid[] SeedThree()
-    {
-        (Guid other, _) = this.Seed([s_a2.Value]);
-        (Guid none, _) = this.Seed([]);
-        (Guid own, _) = this.Seed([s_a1.Value]);
-        _ = this.AddInbound(other);
-        _ = this.AddInbound(none);
-        _ = this.AddInbound(own);
-        return [other, none, own];
-    }
-
     private (Guid ConversationId, Guid ContactId) Seed(IReadOnlyList<Guid> assignees, Guid? contactId = null)
     {
         Guid id = Guid.CreateVersion7();
@@ -328,9 +169,6 @@ public sealed class InboxServiceVisibilityBatchTests
             });
         return (id, contact);
     }
-
-    private ChannelMessageRecord AddInbound(Guid conversationId)
-        => _store.SeedInboundMessage(s_organization, conversationId, "xin chào", _time.GetUtcNow());
 
     private async Task<InboxService> CreateAsync(MemberId? managerMemberId = null)
     {

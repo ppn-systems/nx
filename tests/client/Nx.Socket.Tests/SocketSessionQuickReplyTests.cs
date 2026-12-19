@@ -22,7 +22,6 @@ public sealed class SocketSessionQuickReplyTests
 
         Guid id = Guid.CreateVersion7();
         Guid owner = Guid.CreateVersion7();
-        Guid topic = Guid.CreateVersion7();
         Guid att = Guid.CreateVersion7();
         using ListQuickRepliesReply reply = new()
         {
@@ -34,7 +33,6 @@ public sealed class SocketSessionQuickReplyTests
                     QuickReplyId = id,
                     Scope = QuickReplyScope.Personal,
                     OwnerMemberId = owner,
-                    TopicId = topic,
                     Shortcut = "/chao",
                     Title = "Chào",
                     Body = "Xin chào",
@@ -50,7 +48,6 @@ public sealed class SocketSessionQuickReplyTests
         Assert.Equal(id, row.Id);
         Assert.Equal(QuickReplyScope.Personal, row.Scope);
         Assert.Equal(owner, row.OwnerMemberId);
-        Assert.Equal(topic, row.TopicId);
         Assert.Equal("/chao", row.Shortcut);
         Assert.Equal("Chào", row.Title);
         Assert.Equal("Xin chào", row.Body);
@@ -70,9 +67,8 @@ public sealed class SocketSessionQuickReplyTests
 
         Guid id = Guid.CreateVersion7();
         Guid owner = Guid.CreateVersion7();
-        Guid topic = Guid.CreateVersion7();
         Guid att = Guid.CreateVersion7();
-        QuickReplySnapshot draft = new(id, QuickReplyScope.Organization, owner, topic, "/gia", "Giá", "Bảng giá", true, 5, 7, [att]);
+        QuickReplySnapshot draft = new(id, QuickReplyScope.Organization, owner, "/gia", "Giá", "Bảng giá", true, 5, 7, [att]);
         using UpsertQuickReplyTemplate req = new();
         SocketSession.PopulateUpsertQuickReplyTemplate(req, draft);
         using UpsertQuickReplyTemplate copy = UpsertQuickReplyTemplate.Deserialize(req.Serialize());
@@ -80,7 +76,6 @@ public sealed class SocketSessionQuickReplyTests
         Assert.Equal(id, w.QuickReplyId);
         Assert.Equal(QuickReplyScope.Organization, w.Scope);
         Assert.Equal(owner, w.OwnerMemberId);
-        Assert.Equal(topic, w.TopicId);
         Assert.Equal("/gia", w.Shortcut);
         Assert.Equal("Giá", w.Title);
         Assert.Equal("Bảng giá", w.Body);

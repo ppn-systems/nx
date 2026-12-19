@@ -43,7 +43,6 @@ public sealed partial class OmnichannelApplicationStructureTests
         "ConversationEventPublisher.cs",
         "Routing/RoutingSettingsService.cs",
         "Routing/AgentAvailabilityService.cs",
-        "Routing/ConversationTakeService.cs",
         "Routing/RoutingEngine.cs",
         "Routing/RoutingAccessGuard.cs",
         "Routing/RoutingEventPublisher.cs",
@@ -53,7 +52,6 @@ public sealed partial class OmnichannelApplicationStructureTests
     [
         "IRoutingSettingsService",
         "IAgentAvailabilityService",
-        "IConversationTakeService",
         "IRoutingEngine",
     ];
 
@@ -131,7 +129,7 @@ public sealed partial class OmnichannelApplicationStructureTests
     public void RoutingCollaboratorInterfaces_StaySegregated()
     {
         Assembly abstractions = RepositoryLayout.Assemblies.Single(pair => pair.Project.AssemblyName == "Nx.Abstractions").Assembly;
-        int[] expected = [3, 2, 1, 3];
+        int[] expected = [3, 2, 3];
         int total = 0;
 
         for (int i = 0; i < s_routingCollaboratorInterfaces.Length; i++)

@@ -8,12 +8,11 @@ using Nx.Contracts.Omnichannel;
 
 namespace Nx.Socket.Omnichannel;
 
-/// <summary>Immutable copy of one quick reply. Topic and attachment ids are carried so an edit can echo them back unchanged.</summary>
+/// <summary>Immutable copy of one quick reply. Attachment ids are carried so an edit can echo them back unchanged.</summary>
 public sealed record QuickReplySnapshot(
     Guid Id,
     QuickReplyScope Scope,
     Guid OwnerMemberId,
-    Guid TopicId,
     string Shortcut,
     string Title,
     string Body,

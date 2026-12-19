@@ -54,7 +54,7 @@ public static class OmnichannelOpCode
     public const ushort SendChannelMessage = 0x4014;
 
     /// <summary>Reply to <c>SendChannelMessage</c> and <c>AddInternalNote</c>.</summary>
-    public const ushort PostMessageReply = 0x4015;
+    public const ushort SendChannelMessageReply = 0x4015;
 
     /// <summary>Client request adding an internal note (never sent to the customer).</summary>
     public const ushort AddInternalNote = 0x4016;
@@ -83,9 +83,6 @@ public static class OmnichannelOpCode
     /// <summary>Client request setting an agent receive status. Replies with <c>MutationResult</c>.</summary>
     public const ushort SetAgentAvailability = 0x4026;
 
-    /// <summary>Client request claiming an unassigned conversation. Replies with <c>MutationResult</c>.</summary>
-    public const ushort TakeConversation = 0x4028;
-
     /// <summary>Client request restarting the distribution cycle. Replies with <c>MutationResult</c>.</summary>
     public const ushort ResetRoutingCycle = 0x402A;
 
@@ -113,10 +110,7 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>BulkTagConversations</c>.</summary>
     public const ushort BulkTagConversationsReply = 0x4039;
 
-    /// <summary>Client request reordering tags. Replies with <c>MutationResult</c>.</summary>
-    public const ushort ReorderTags = 0x403A;
-
-    /// <summary>Client request listing quick replies and topics.</summary>
+    /// <summary>Client request listing quick replies.</summary>
     public const ushort ListQuickReplies = 0x4040;
 
     /// <summary>Reply to <c>ListQuickReplies</c>.</summary>
@@ -131,15 +125,6 @@ public static class OmnichannelOpCode
     /// <summary>Client request deleting a quick reply template. Replies with <c>MutationResult</c>.</summary>
     public const ushort DeleteQuickReplyTemplate = 0x4044;
 
-    /// <summary>Client request creating or updating a quick-reply topic.</summary>
-    public const ushort UpsertQuickReplyTopic = 0x4046;
-
-    /// <summary>Reply to <c>UpsertQuickReplyTopic</c>.</summary>
-    public const ushort UpsertQuickReplyTopicReply = 0x4047;
-
-    /// <summary>Client request deleting a quick-reply topic. Replies with <c>MutationResult</c>.</summary>
-    public const ushort DeleteQuickReplyTopic = 0x4048;
-
     /// <summary>Client request reading a contact profile.</summary>
     public const ushort GetContact = 0x4052;
 
@@ -149,23 +134,11 @@ public static class OmnichannelOpCode
     /// <summary>Client request editing a contact name and phone. Replies with <c>MutationResult</c>.</summary>
     public const ushort UpdateContact = 0x4054;
 
-    /// <summary>Client request marking many conversations read.</summary>
-    public const ushort BulkMarkConversationsRead = 0x4056;
-
-    /// <summary>Reply to <c>BulkMarkConversationsRead</c>.</summary>
-    public const ushort BulkMarkConversationsReadReply = 0x4057;
-
     /// <summary>Client request folding other contacts into a surviving contact. Replies with <c>MutationResult</c>.</summary>
     public const ushort MergeContacts = 0x4058;
 
-    /// <summary>Client request recalling an outbound message. Replies with <c>MutationResult</c>.</summary>
-    public const ushort RecallMessage = 0x4062;
-
     /// <summary>Client request reacting to a message. Replies with <c>MutationResult</c>.</summary>
     public const ushort ReactMessage = 0x4064;
-
-    /// <summary>Client request signalling typing. Replies with <c>MutationResult</c>.</summary>
-    public const ushort SendTyping = 0x4066;
 
     /// <summary>Unsolicited server push reporting Zalo QR login progress.</summary>
     public const ushort ZaloQrLoginUpdatedEvent = 0x4800;

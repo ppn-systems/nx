@@ -44,76 +44,9 @@ public sealed class OmnichannelMessageActionServiceTests
         ChannelMessageRecord sent = this.SeedSent(s_agent);
         RequestContext none = Ctx(s_agent);
 
-        Assert.Equal(OpStatus.Forbidden, await service.RecallMessageAsync(none, s_conversationId, sent.Id).ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, await service.ReactMessageAsync(none, s_conversationId, sent.Id, Reaction.Heart).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Forbidden, await service.SendTypingAsync(none, s_conversationId).ConfigureAwait(true));
         Assert.Empty(_store.OutboundJobs);
         Assert.Empty(_store.Commands);
-    }
-
-    [Fact]
-    public async Task Recall_ByOriginalSender_QueuesRecallJobForTarget_AndIsIdempotent()
-    {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-        ChannelMessageRecord sent = this.SeedSent(s_agent);
-
-        Assert.Equal(OpStatus.Ok, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, sent.Id).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Ok, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, sent.Id).ConfigureAwait(true));
-
-        OutboundJobRecord job = Assert.Single(_store.OutboundJobs);
-        Assert.Equal(OutboundJobKind.Recall, job.Kind);
-        Assert.Equal(sent.Id, job.MessageId);
-    }
-
-    [Fact]
-    public async Task Recall_ByNonSenderWithoutAssign_IsForbidden_AndWithAssign_IsAllowed()
-    {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-        ChannelMessageRecord sent = this.SeedSent(s_agent);
-
-        Assert.Equal(OpStatus.Forbidden, await service.RecallMessageAsync(Handle(s_otherAgent), s_conversationId, sent.Id).ConfigureAwait(true));
-        Assert.Empty(_store.OutboundJobs);
-
-        RequestContext lead = Ctx(s_otherAgent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationAssign);
-        Assert.Equal(OpStatus.Ok, await service.RecallMessageAsync(lead, s_conversationId, sent.Id).ConfigureAwait(true));
-        _ = Assert.Single(_store.OutboundJobs);
-    }
-
-    [Fact]
-    public async Task Recall_After24Hours_IsRefused()
-    {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-        ChannelMessageRecord sent = this.SeedSent(s_agent);
-
-        _time.Advance(MessageActionService.RecallWindow + TimeSpan.FromMinutes(1));
-
-        Assert.Equal(OpStatus.Invalid, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, sent.Id).ConfigureAwait(true));
-        Assert.Empty(_store.OutboundJobs);
-    }
-
-    [Fact]
-    public async Task Recall_OfUndeliveredInboundNoteOrUnknownMessage_IsRefused()
-    {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-        ChannelMessageRecord pending = this.SeedSent(s_agent, DeliveryState.Pending);
-        ChannelMessageRecord note = this.SeedMessage(MessageDirection.InternalNote, s_agent, DeliveryState.None, providerIds: false);
-        ChannelMessageRecord inbound = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
-
-        Assert.Equal(OpStatus.Conflict, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, pending.Id).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, note.Id).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, inbound.Id).ConfigureAwait(true));
-        Assert.Equal(OpStatus.NotFound, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, Guid.CreateVersion7()).ConfigureAwait(true));
-        Assert.Empty(_store.OutboundJobs);
-    }
-
-    [Fact]
-    public async Task Recall_OfAlreadyRecalledMessage_IsOk_WithoutNewJob()
-    {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-        ChannelMessageRecord recalled = _store.SeedMessage(this.Message(MessageDirection.Outbound, s_agent, DeliveryState.Sent) with { RecalledAt = _time.GetUtcNow() });
-
-        Assert.Equal(OpStatus.Ok, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, recalled.Id).ConfigureAwait(true));
-        Assert.Empty(_store.OutboundJobs);
     }
 
     [Fact]
@@ -203,38 +136,6 @@ public sealed class OmnichannelMessageActionServiceTests
         ChannelMessageRecord stored = (await _store.GetMessageAsync(s_organization, result.MessageId).ConfigureAwait(true))!;
         Assert.Equal(inbound.Id, stored.QuotedMessageId);
         _ = Assert.Single(_store.OutboundJobs);
-    }
-
-    [Fact]
-    public async Task Typing_IsThrottledPerConversationAndMember_AndDroppedSilently()
-    {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, await service.SendTypingAsync(Handle(s_agent), s_conversationId).ConfigureAwait(true));
-        _time.Advance(TimeSpan.FromSeconds(1));
-        Assert.Equal(OpStatus.Ok, await service.SendTypingAsync(Handle(s_agent), s_conversationId).ConfigureAwait(true));
-        _ = Assert.Single(_store.Commands);
-
-        _time.Advance(MessageActionService.TypingThrottle);
-        Assert.Equal(OpStatus.Ok, await service.SendTypingAsync(Handle(s_agent), s_conversationId).ConfigureAwait(true));
-        Assert.Equal(2, _store.Commands.Count);
-        Assert.All(_store.Commands, c =>
-        {
-            Assert.Equal(ConnectorCommandKind.Typing, c.Kind);
-            Assert.True(c.ExpiresAt - _time.GetUtcNow() <= TimeSpan.FromSeconds(10));
-        });
-    }
-
-    [Fact]
-    public async Task Typing_ByNonHandler_IsForbidden_AndOnInactiveAccount_IsUnavailable()
-    {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Forbidden, await service.SendTypingAsync(Handle(s_otherAgent), s_conversationId).ConfigureAwait(true));
-
-        _store.SeedAccount(this.Account() with { State = ChannelAccountState.NeedsRelogin });
-        Assert.Equal(OpStatus.Unavailable, await service.SendTypingAsync(Handle(s_agent), s_conversationId).ConfigureAwait(true));
-        Assert.Empty(_store.Commands);
     }
 
     [Fact]

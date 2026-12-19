@@ -16,13 +16,8 @@ namespace Nx.Abstractions.Omnichannel;
 /// <param name="Contact">The profile, or <see langword="null"/> unless <paramref name="Status"/> is <see cref="OpStatus.Ok"/>.</param>
 public readonly record struct ContactResult(OpStatus Status, ContactProfile? Contact);
 
-/// <summary>Result of marking many conversations read.</summary>
-/// <param name="Status">Outcome.</param>
-/// <param name="Updated">Number of conversations whose read position moved.</param>
-public readonly record struct BulkReadOutcome(OpStatus Status, int Updated);
-
 /// <summary>
-/// The contact profile and bulk read marking. Every operation re-checks permissions and conversation
+/// The contact profile and contact merge. Every operation re-checks permissions and conversation
 /// visibility server-side and never logs search text or phone numbers.
 /// </summary>
 public interface IInboxService
@@ -40,7 +35,4 @@ public interface IInboxService
     /// Unknown ids and ids of other organizations are <see cref="OpStatus.NotFound"/>; nothing is written unless the result is <see cref="OpStatus.Ok"/>.
     /// </summary>
     Task<OpStatus> MergeContactsAsync(RequestContext context, Guid targetContactId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default);
-
-    /// <summary>Marks up to 100 conversations read; invisible or unknown ids are skipped, not an error.</summary>
-    Task<BulkReadOutcome> BulkMarkReadAsync(RequestContext context, IReadOnlyList<Guid> conversationIds, CancellationToken ct = default);
 }

@@ -15,26 +15,12 @@ namespace Nx.Server.TestDoubles;
 
 /// <summary>
 /// In-memory <see cref="IQuickReplyStore"/>: organization-isolated, personal rows visible only to their owner,
-/// unique shortcut per scope, topic delete nulls <c>TopicId</c> like the PostgreSQL store.
+/// unique shortcut per scope.
 /// </summary>
 public sealed class InMemoryQuickReplyStore : IQuickReplyStore
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), QuickReplyRecord> _replies = [];
-    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), QuickReplyTopicRecord> _topics = [];
-
-    public Task<IReadOnlyList<QuickReplyTopicRecord>> ListTopicsAsync(OrganizationId organizationId, CancellationToken ct = default)
-    {
-        lock (_gate)
-        {
-            IReadOnlyList<QuickReplyTopicRecord> result = [.. _topics
-                .Where(p => p.Key.OrganizationId == organizationId)
-                .Select(static p => p.Value)
-                .OrderBy(static t => t.SortOrder)
-                .ThenBy(static t => t.Name, StringComparer.Ordinal)];
-            return Task.FromResult(result);
-        }
-    }
 
     public Task<IReadOnlyList<QuickReplyRecord>> ListVisibleAsync(OrganizationId organizationId, MemberId caller, CancellationToken ct = default)
     {
@@ -107,42 +93,6 @@ public sealed class InMemoryQuickReplyStore : IQuickReplyStore
         lock (_gate)
         {
             return Task.FromResult(_replies.Remove((organizationId, quickReplyId)));
-        }
-    }
-
-    public Task<QuickReplyTopicRecord?> GetTopicAsync(OrganizationId organizationId, Guid topicId, CancellationToken ct = default)
-    {
-        lock (_gate)
-        {
-            return Task.FromResult(_topics.GetValueOrDefault((organizationId, topicId)));
-        }
-    }
-
-    public Task<QuickReplyTopicRecord> UpsertTopicAsync(
-        OrganizationId organizationId,
-        QuickReplyTopicRecord topic,
-        DateTimeOffset now,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(topic);
-        lock (_gate)
-        {
-            QuickReplyTopicRecord stored = topic with { Id = topic.Id == Guid.Empty ? Guid.CreateVersion7() : topic.Id };
-            _topics[(organizationId, stored.Id)] = stored;
-            return Task.FromResult(stored);
-        }
-    }
-
-    public Task<bool> DeleteTopicAsync(OrganizationId organizationId, Guid topicId, CancellationToken ct = default)
-    {
-        lock (_gate)
-        {
-            foreach (KeyValuePair<(OrganizationId OrganizationId, Guid Id), QuickReplyRecord> pair in _replies.Where(p => p.Key.OrganizationId == organizationId && p.Value.TopicId == topicId).ToList())
-            {
-                _replies[pair.Key] = pair.Value with { TopicId = null };
-            }
-
-            return Task.FromResult(_topics.Remove((organizationId, topicId)));
         }
     }
 }

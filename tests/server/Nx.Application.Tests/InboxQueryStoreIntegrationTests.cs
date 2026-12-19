@@ -25,7 +25,6 @@ namespace Nx.Application.Tests;
 public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
 {
     private static readonly MemberId s_m1 = MemberId.NewVersion7();
-    private static readonly MemberId s_m2 = MemberId.NewVersion7();
 
     private readonly PostgresTestDatabase _postgres = new();
 
@@ -95,7 +94,6 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Guid contactA = (await _stores!.Conversations.GetConversationAsync(f.Organization, f.C1).ConfigureAwait(true))!.ContactId;
         Assert.Null(await _query!.GetContactAsync(organizationB, contactA).ConfigureAwait(true));
         Assert.Null(await _query.UpdateContactAsync(organizationB, contactA, "Hijack", "0912345678", At(9)).ConfigureAwait(true));
-        Assert.Empty(await _query.BulkMarkReadAsync(organizationB, s_m2, [f.C1, f.C2, f.C3]).ConfigureAwait(true));
         Assert.Empty(await _query.GetRowsAsync(organizationB, MemberId.Empty, [f.C1]).ConfigureAwait(true));
 
         ContactProfile untouched = (await _query.GetContactAsync(f.Organization, contactA).ConfigureAwait(true))!;
@@ -229,19 +227,6 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(survivor, updated!.Id);
         Assert.Equal("Đã gộp", (await _query.GetContactAsync(f.Organization, survivor).ConfigureAwait(true))!.DisplayName);
         Assert.Null(await _query.GetContactAsync(f.Organization, Guid.CreateVersion7()).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task BulkMarkRead_AdvancesToHead_ReturnsOnlyChangedIds_AndIsIdempotent()
-    {
-        Fixture f = await this.SeedFixtureAsync("bulk").ConfigureAwait(true);
-
-        IReadOnlyList<Guid> first = await _query!.BulkMarkReadAsync(f.Organization, s_m2, [f.C1, f.C2, f.C5, Guid.CreateVersion7()]).ConfigureAwait(true);
-        Assert.Equal(Set(f.C1, f.C2, f.C5), [.. first]);
-        Assert.Empty(await _query.BulkMarkReadAsync(f.Organization, s_m2, [f.C1, f.C2, f.C5]).ConfigureAwait(true));
-
-        IReadOnlyList<ConversationSummary> rows = await _query.GetRowsAsync(f.Organization, s_m2, [f.C1, f.C2, f.C3, f.C4, f.C5]).ConfigureAwait(true);
-        Assert.Equal(Set(f.C3, f.C4), [.. rows.Where(static r => r.UnreadCount > 0).Select(static r => r.Conversation.Id)]);
     }
 
     [Fact]
@@ -587,8 +572,6 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(e.CreatedAt, a.CreatedAt);
         Assert.Equal(e.UpdatedAt, a.UpdatedAt);
     }
-
-    private static HashSet<Guid> Set(params Guid[] ids) => [.. ids];
 
     private static DateTimeOffset At(int minutes) => new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero).AddMinutes(minutes);
 

@@ -148,30 +148,6 @@ public sealed class PostgresTagStore : ITagStore
     }
 
     /// <inheritdoc />
-    public async Task<bool> ReorderAsync(OrganizationId organizationId, IReadOnlyList<Guid> orderedTagIds, DateTimeOffset now, CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(orderedTagIds);
-
-        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            Guid[] ids = [.. orderedTagIds];
-            NpgsqlBatchCommand first = session.CreateFirstCommand(TagSql.Reorder);
-            Add(first, organizationId.Value);
-            Add(first, ids);
-            Add(first, now);
-            int updated = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
-            if (updated != ids.Length)
-            {
-                return false;
-            }
-
-            await session.CommitAsync(ct).ConfigureAwait(false);
-            return true;
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>> GetConversationTagIdsAsync(
         OrganizationId organizationId,
         IReadOnlyList<Guid> conversationIds,

@@ -122,11 +122,7 @@ internal static class OmnichannelWireMapper
             LastMessageAtUnixMs = c.LastMessageAt?.ToUnixTimeMilliseconds() ?? 0,
             LastMessagePreview = summary.LastMessagePreview,
             AssigneeMemberIds = assignees,
-            LastInboundAtUnixMs = c.LastInboundAt?.ToUnixTimeMilliseconds() ?? 0,
             TagIds = tagIds,
-            WaitingSinceUnixMs = c.WaitingSince?.ToUnixTimeMilliseconds() ?? 0,
-            HasPhone = summary.HasPhone,
-            LastOutboundAtUnixMs = summary.LastOutboundAt?.ToUnixTimeMilliseconds() ?? 0,
         };
     }
 
@@ -146,19 +142,6 @@ internal static class OmnichannelWireMapper
     public static ContactWire ToWire(ContactProfile contact)
     {
         ArgumentNullException.ThrowIfNull(contact);
-        ContactIdentityWire[] identities = new ContactIdentityWire[contact.Identities.Count];
-        for (int i = 0; i < identities.Length; i++)
-        {
-            ContactIdentity identity = contact.Identities[i];
-            identities[i] = new ContactIdentityWire
-            {
-                ChannelAccountId = identity.ChannelAccountId,
-                Channel = identity.Channel,
-                ProviderDisplayName = identity.ProviderDisplayName,
-                FirstSeenAtUnixMs = identity.FirstSeenAt.ToUnixTimeMilliseconds(),
-            };
-        }
-
         Guid[] conversationIds = new Guid[contact.ConversationIds.Count];
         for (int i = 0; i < conversationIds.Length; i++)
         {
@@ -169,10 +152,8 @@ internal static class OmnichannelWireMapper
         {
             ContactId = contact.Id,
             DisplayName = contact.DisplayName,
-            ProviderDisplayName = contact.ProviderDisplayName,
             Phone = contact.Phone,
             AvatarObjectId = contact.AvatarObjectId ?? Guid.Empty,
-            Identities = identities,
             ConversationIds = conversationIds,
             UpdatedAtUnixMs = contact.UpdatedAt.ToUnixTimeMilliseconds(),
         };
@@ -319,30 +300,6 @@ internal static class OmnichannelWireMapper
         return result;
     }
 
-    public static QuickReplyTopicWire ToWire(QuickReplyTopicRecord topic)
-    {
-        ArgumentNullException.ThrowIfNull(topic);
-        return new QuickReplyTopicWire
-        {
-            TopicId = topic.Id,
-            Name = topic.Name,
-            ColorArgb = topic.ColorArgb,
-            SortOrder = topic.SortOrder,
-        };
-    }
-
-    public static QuickReplyTopicWire[] ToWire(IReadOnlyList<QuickReplyTopicRecord> topics)
-    {
-        ArgumentNullException.ThrowIfNull(topics);
-        QuickReplyTopicWire[] result = new QuickReplyTopicWire[topics.Count];
-        for (int i = 0; i < result.Length; i++)
-        {
-            result[i] = ToWire(topics[i]);
-        }
-
-        return result;
-    }
-
     public static QuickReplyWire ToWire(QuickReplyRecord reply)
     {
         ArgumentNullException.ThrowIfNull(reply);
@@ -357,7 +314,6 @@ internal static class OmnichannelWireMapper
             QuickReplyId = reply.Id,
             Scope = reply.Scope,
             OwnerMemberId = reply.OwnerMemberId ?? Guid.Empty,
-            TopicId = reply.TopicId ?? Guid.Empty,
             Shortcut = reply.Shortcut,
             Title = reply.Title,
             Body = reply.Body,
@@ -388,7 +344,6 @@ internal static class OmnichannelWireMapper
         {
             QuickReplyId = wire.QuickReplyId,
             Scope = wire.Scope,
-            TopicId = wire.TopicId,
             Shortcut = wire.Shortcut ?? string.Empty,
             Title = wire.Title ?? string.Empty,
             Body = wire.Body ?? string.Empty,

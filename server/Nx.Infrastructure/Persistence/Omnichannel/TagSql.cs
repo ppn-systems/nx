@@ -55,13 +55,6 @@ internal static class TagSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
-    internal const string Reorder = """
-        UPDATE omni_tag AS t
-        SET sort_order = o.ordinality::integer - 1, updated_at = $3
-        FROM unnest($2::uuid[]) WITH ORDINALITY AS o(id, ordinality)
-        WHERE t.organization_id = $1 AND t.id = o.id;
-        """;
-
     internal const string CountTags = """
         SELECT count(*)
         FROM omni_tag

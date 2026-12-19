@@ -77,7 +77,6 @@ public sealed class ComposerLimitsTests
         Assert.Equal(100, ComposerLimits.MaxBulkConversations);
         Assert.True(ComposerLimits.SelectionFits(100, BulkTagConversations.MaxConversationIds));
         Assert.False(ComposerLimits.SelectionFits(101, BulkTagConversations.MaxConversationIds));
-        Assert.False(ComposerLimits.SelectionFits(101, BulkMarkConversationsRead.MaxConversationIds));
         Assert.True(ComposerLimits.SelectionFits(ComposerLimits.MaxMergeSources, MergeContacts.MaxSourceContactIds));
         Assert.False(ComposerLimits.SelectionFits(ComposerLimits.MaxMergeSources + 1, MergeContacts.MaxSourceContactIds));
         Assert.True(ComposerLimits.SelectionFits(ComposerLimits.MaxAssignees, SetConversationAssignees.MaxAssigneeMemberIds));

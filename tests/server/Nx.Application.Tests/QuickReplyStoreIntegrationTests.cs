@@ -130,41 +130,16 @@ public sealed class QuickReplyStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DeletingATopic_NullsTopicIdOnItsReplies_AndKeepsTheReplies()
-    {
-        OrganizationId organization = await this.SeedOrganizationAsync("topics").ConfigureAwait(true);
-        MemberId by = MemberId.NewVersion7();
-
-        QuickReplyTopicRecord topic = await _replies!.UpsertTopicAsync(organization, new QuickReplyTopicRecord { Id = Guid.Empty, Name = "Chào hỏi", ColorArgb = 0xFF112233, SortOrder = 2 }, At(0)).ConfigureAwait(true);
-        QuickReplyTopicRecord renamed = await _replies.UpsertTopicAsync(organization, topic with { Name = "Chào", SortOrder = 1 }, At(1)).ConfigureAwait(true);
-        Assert.Equal(topic.Id, renamed.Id);
-        Assert.Equal("Chào", Assert.Single(await _replies.ListTopicsAsync(organization).ConfigureAwait(true)).Name);
-
-        QuickReplyRecord reply = (await _replies.UpsertAsync(organization, Reply(QuickReplyScope.Organization, "x", null) with { TopicId = topic.Id }, by, 500, 200, At(2)).ConfigureAwait(true)).QuickReply!;
-        Assert.Equal(topic.Id, reply.TopicId);
-
-        Assert.True(await _replies.DeleteTopicAsync(organization, topic.Id).ConfigureAwait(true));
-        Assert.False(await _replies.DeleteTopicAsync(organization, topic.Id).ConfigureAwait(true));
-        QuickReplyRecord after = (await _replies.GetAsync(organization, reply.Id).ConfigureAwait(true))!;
-        Assert.Null(after.TopicId);
-        Assert.Empty(await _replies.ListTopicsAsync(organization).ConfigureAwait(true));
-    }
-
-    [Fact]
     public async Task Organizations_CannotSeeOrTouchEachOthersQuickReplies()
     {
         OrganizationId organizationA = await this.SeedOrganizationAsync("qr-a").ConfigureAwait(true);
         OrganizationId organizationB = await this.SeedOrganizationAsync("qr-b").ConfigureAwait(true);
         MemberId owner = MemberId.NewVersion7();
         QuickReplyRecord reply = (await _replies!.UpsertAsync(organizationA, Reply(QuickReplyScope.Personal, "mine", owner.Value), owner, 500, 200, At(0)).ConfigureAwait(true)).QuickReply!;
-        QuickReplyTopicRecord topic = await _replies.UpsertTopicAsync(organizationA, new QuickReplyTopicRecord { Id = Guid.Empty, Name = "T", ColorArgb = 0, SortOrder = 0 }, At(0)).ConfigureAwait(true);
 
         Assert.Empty(await _replies.ListVisibleAsync(organizationB, owner).ConfigureAwait(true));
-        Assert.Empty(await _replies.ListTopicsAsync(organizationB).ConfigureAwait(true));
         Assert.Null(await _replies.GetAsync(organizationB, reply.Id).ConfigureAwait(true));
-        Assert.Null(await _replies.GetTopicAsync(organizationB, topic.Id).ConfigureAwait(true));
         Assert.False(await _replies.DeleteAsync(organizationB, reply.Id).ConfigureAwait(true));
-        Assert.False(await _replies.DeleteTopicAsync(organizationB, topic.Id).ConfigureAwait(true));
         Assert.Equal(QuickReplyWriteStatus.NotFound, (await _replies.UpsertAsync(organizationB, reply with { Title = "x" }, owner, 500, 200, At(1)).ConfigureAwait(true)).Status);
         Assert.NotNull(await _replies.GetAsync(organizationA, reply.Id).ConfigureAwait(true));
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_quick_reply WHERE organization_id = '{organizationA.Value}';").ConfigureAwait(true));

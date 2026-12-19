@@ -23,8 +23,4 @@ public sealed record ConversationSnapshot(
     long LastMessageAtUnixMs,
     string LastMessagePreview,
     IReadOnlyList<Guid> AssigneeMemberIds,
-    long LastInboundAtUnixMs,
-    IReadOnlyList<Guid> TagIds,
-    bool HasPhone,
-    long WaitingSinceUnixMs,
-    long LastOutboundAtUnixMs);
+    IReadOnlyList<Guid> TagIds);

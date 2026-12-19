@@ -38,7 +38,6 @@ public sealed partial class SocketSession
             static reply => new SyncConversationOutcome(
                 reply.Status,
                 reply.ConversationId,
-                reply.HeadSeq,
                 reply.HasMore,
                 CopyChannelMessages(reply.Messages)),
             ct);
@@ -50,7 +49,7 @@ public sealed partial class SocketSession
         string body,
         Guid? attachmentObjectId = null,
         CancellationToken ct = default)
-        => this.RequestPooledAsync<SendChannelMessage, PostMessageReply, SendChannelMessageOutcome>(
+        => this.RequestPooledAsync<SendChannelMessage, SendChannelMessageReply, SendChannelMessageOutcome>(
             req => PopulateSendChannelMessage(req, conversationId, clientMessageId, body, attachmentObjectId),
             static reply => new SendChannelMessageOutcome(reply.Status, reply.MessageId, reply.Seq, reply.CreatedAtUnixMs),
             ct);
@@ -61,7 +60,7 @@ public sealed partial class SocketSession
         Guid clientMessageId,
         string body,
         CancellationToken ct = default)
-        => this.RequestPooledAsync<AddInternalNote, PostMessageReply, SendChannelMessageOutcome>(
+        => this.RequestPooledAsync<AddInternalNote, SendChannelMessageReply, SendChannelMessageOutcome>(
             req =>
             {
                 req.ConversationId = conversationId;
@@ -209,11 +208,7 @@ public sealed partial class SocketSession
             w.LastMessageAtUnixMs,
             w.LastMessagePreview ?? string.Empty,
             [.. w.AssigneeMemberIds ?? []],
-            w.LastInboundAtUnixMs,
-            [.. w.TagIds ?? []],
-            w.HasPhone,
-            w.WaitingSinceUnixMs,
-            w.LastOutboundAtUnixMs);
+            [.. w.TagIds ?? []]);
 
     private static ChannelMessageSnapshot[] CopyChannelMessages(ChannelMessageWire[]? wire)
     {

@@ -180,41 +180,6 @@ public sealed class InboxService : IInboxService
         return OpStatus.Ok;
     }
 
-    /// <inheritdoc />
-    public async Task<BulkReadOutcome> BulkMarkReadAsync(
-        RequestContext context,
-        IReadOnlyList<Guid> conversationIds,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(conversationIds);
-
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
-        if (gate != OpStatus.Ok)
-        {
-            return new BulkReadOutcome(gate, 0);
-        }
-
-        Guid[] ids = [.. conversationIds.Distinct()];
-        if (ids.Length == 0 || ids.Length > MaxBulkConversations || ids.Contains(Guid.Empty))
-        {
-            return new BulkReadOutcome(OpStatus.Invalid, 0);
-        }
-
-        // Invisible or unknown ids are skipped silently so a stale selection never fails the whole request. Assigners see
-        // everything and rely on the organization-scoped BulkMarkRead statement to ignore unknown ids.
-        IReadOnlyList<Guid> visible = HasAssign(context)
-            ? ids
-            : await _inbox
-                .ListVisibleConversationIdsAsync(context.OrganizationId, context.MemberId, applyVisibility: true, ids, ct)
-                .ConfigureAwait(false);
-
-        IReadOnlyList<Guid> changed = await _inbox
-            .BulkMarkReadAsync(context.OrganizationId, context.MemberId, visible, ct)
-            .ConfigureAwait(false);
-        _logger.ConversationsMarkedRead(context.OrganizationId.Value, changed.Count);
-        return new BulkReadOutcome(OpStatus.Ok, changed.Count);
-    }
-
     private static bool HasAssign(RequestContext context)
         => context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign);
 

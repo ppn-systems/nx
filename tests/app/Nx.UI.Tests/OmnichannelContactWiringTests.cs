@@ -95,7 +95,7 @@ public sealed class OmnichannelContactWiringTests
             f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
             _ = f.Socket.GetChannelContactAsync(ChannelSessionFixture.ContactA, Arg.Any<CancellationToken>()).Returns(new GetChannelContactOutcome(
                 OpStatus.Ok,
-                new ChannelContactSnapshot(ChannelSessionFixture.ContactA, "Lan", "Lan Zalo", "+84901234567", Guid.Empty, [], 1)));
+                new ChannelContactSnapshot(ChannelSessionFixture.ContactA, "Lan", "+84901234567", Guid.Empty, [], 1)));
 
             (OpStatus status, string phone) = await f.Session.LoadOmnichannelContactAsync(ChannelSessionFixture.RoomA).ConfigureAwait(true);
 
@@ -133,7 +133,7 @@ public sealed class OmnichannelContactWiringTests
             List<ConversationRoomItem> raised = [];
             f.Session.OmnichannelConversationChanged += raised.Add;
 
-            f.PushContact(new ChannelContactSnapshot(ChannelSessionFixture.ContactA, "Lan Anh", "Lan", "0987654321", Guid.Empty, [], 2));
+            f.PushContact(new ChannelContactSnapshot(ChannelSessionFixture.ContactA, "Lan Anh", "0987654321", Guid.Empty, [], 2));
 
             ConversationRoomItem room = Assert.Single(raised);
             Assert.Equal(ChannelSessionFixture.RoomA, room.RoomId);
