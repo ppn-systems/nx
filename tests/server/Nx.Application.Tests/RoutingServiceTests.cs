@@ -213,6 +213,64 @@ public sealed class RoutingServiceTests
     }
 
     [Fact]
+    public async Task LoadBalanced_IgnoresAnsweredConversations()
+    {
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.LoadBalanced, [(s_a1, 1), (s_a2, 1), (s_a3, 1)]).ConfigureAwait(true);
+        _ = this.SeedAnswered(s_a1);
+        _ = this.SeedAnswered(s_a1);
+        _ = this.SeedAnswered(s_a1);
+        _ = this.SeedAssigned(s_a2);
+
+        // a1 (answered only) and a3 tie at zero unreplied; pool order picks a1, then a3 is the one never assigned. a2 is never picked.
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a3, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task LoadBalanced_AgentLoadDropsWhenAnswered()
+    {
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.LoadBalanced, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
+        Guid unanswered = this.SeedAssigned(s_a1);
+
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+
+        _ = await _store.AppendOutboundMessageAsync(s_org, unanswered, Guid.CreateVersion7(), s_a1, "reply", null).ConfigureAwait(true);
+
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ListAvailability_ReportsUnrepliedWithoutAnsweredConversations()
+    {
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.LoadBalanced, [(s_a1, 1)]).ConfigureAwait(true);
+        _ = this.SeedAnswered(s_a1);
+        _ = this.SeedAssigned(s_a1);
+
+        AgentAvailabilityResult list = await service.ListAvailabilityAsync(AdminCtx).ConfigureAwait(true);
+
+        AgentAvailabilityRow row = Assert.Single(list.Agents, r => r.MemberId == s_a1.Value);
+        Assert.Equal(1, row.Unreplied);
+        Assert.Equal(2, row.OpenAssigned);
+    }
+
+    [Fact]
+    public async Task RoundRobin_IgnoresAnswerState_ForOrdering()
+    {
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1), (s_a3, 1)]).ConfigureAwait(true);
+        _ = this.SeedAssigned(s_a1);
+        _ = this.SeedAssigned(s_a1);
+        _ = this.SeedAssigned(s_a2);
+
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a3, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task MaxUnreplied_SkipsFullAgents_ButAReturningCustomerStaysWithTheirAgent()
     {
         RoutingService service = await this.CreateAsync().ConfigureAwait(true);
@@ -593,7 +651,10 @@ public sealed class RoutingServiceTests
     private Guid SeedAssigned(MemberId member, DateTimeOffset? waitingSince = null)
         => this.Seed([member.Value], [], waitingSince ?? _time.GetUtcNow());
 
-    private Guid Seed(IReadOnlyList<Guid> assignees, IReadOnlyList<Guid> previous, DateTimeOffset waitingSince)
+    private Guid SeedAnswered(MemberId member)
+        => this.Seed([member.Value], [], null);
+
+    private Guid Seed(IReadOnlyList<Guid> assignees, IReadOnlyList<Guid> previous, DateTimeOffset? waitingSince)
     {
         Guid id = Guid.CreateVersion7();
         _store.SeedConversation(
@@ -612,7 +673,7 @@ public sealed class RoutingServiceTests
                 UpdatedAt = _time.GetUtcNow(),
             },
             "Khách");
-        _ = _store.SeedInboundMessage(s_org, id, "hello", waitingSince);
+        _ = _store.SeedInboundMessage(s_org, id, "hello", waitingSince ?? _time.GetUtcNow());
         return id;
     }
 

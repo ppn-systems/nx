@@ -37,7 +37,7 @@ Root namespace `Nx`. Actual layout: contracts in `contracts/Nx.Contracts.Omnicha
 | `satellites/Nx.Connector.Zalo` runs as an isolated satellite process (one `ZaloWebClient` + listener per channel account), communicating with `Nx.Host` via PostgreSQL inbox/outbox tables + `LISTEN/NOTIFY` (+ periodic sweep) | Isolates `Zalo.Net` WebSocket/session runtime from `Nx.Host`; Zalo has no webhook, and Postgres inbox/outbox is durable without adding a broker. |
 | Facebook webhooks land on `satellites/Nx.Sidecar`, staged in Postgres, consumed by `Nx.Host` via `LISTEN/NOTIFY` + periodic sweep; outbound Meta Graph API runs in `satellites/Nx.Connector.Messenger` | Meta needs public HTTPS + fast 200 on `Nx.Sidecar`; isolating Graph API outbound in `Nx.Connector.Messenger` keeps provider HTTP clients out of `Nx.Host`. |
 | Conversation = (channel account, provider thread); a new conversation is not created per "session" — resolved ones reopen | Keeps one continuous history per customer thread; matches Chatwoot's reopen-on-reply. |
-| States: `open`, `pending`, `resolved` (+ `snoozed`, TBD whether in v1) | `pending` = awaiting customer, excluded from agent load; `snoozed` would add a wake-at timer. |
+| States: `open`, `pending`, `resolved` (+ `snoozed`, TBD whether in v1) | `pending` = awaiting customer; agent load counts only conversations whose customer message is unanswered (`waiting_since` set), whatever the state; `snoozed` would add a wake-at timer. |
 | Contact is org-scoped; channel identities hang off it; merge is explicit (agent/admin) or rule-based on verified phone | Auto-merging by display name is wrong too often; merges must be reversible-by-audit. |
 | Routing modes per inbox: `manual`, `round_robin`, `load_balanced` | Covers Rocket.Chat Load Rotation/Load Balancing and Chatwoot round-robin + capacity. |
 | Only human agents send on Zalo personal in v1 (no bots/auto-replies) | Minimises ban risk and ToS exposure. TBD: allow opt-in greeting auto-reply later. |
@@ -66,7 +66,7 @@ States: `connecting` → `active` ↔ `degraded` (transient disconnect/backoff) 
 - Letting the composer send to Messenger outside the window "and seeing what Meta says" — repeated policy errors can restrict the Page.
 - Putting customer message text, contact names, or phone numbers in FCM/APNs payloads or logs.
 - Storing Zalo session material or Page tokens in plaintext, in client state, or in config files.
-- Assigning to agents who are offline/away or at capacity; counting `pending`/`snoozed` toward load.
+- Assigning to agents who are offline/away or at capacity; counting answered conversations (`waiting_since` null) toward load.
 - Reusing internal-chat message tables/permissions for customer conversations without the omnichannel ACL (agents see only inboxes they are members of; supervisors see all in org).
 - Reflection-based JSON for Meta payloads — use `System.Text.Json` source-generated contexts (Native AOT).
 
