@@ -105,6 +105,14 @@ public sealed class MentionTimelineTests
         Assert.True(other.MentionsMe);
         Assert.Empty(recalled.MentionedMemberIds);
         Assert.False(recalled.MentionAll);
+        Assert.False(recalled.MentionsMe);
+        Assert.False(recalled.MentionsMeDirectly);
+        Assert.True(live.MentionsMeDirectly);
+        Assert.False(other.MentionsMeDirectly);
+        foreach (ChatMessageItem item in new[] { live, other, recalled })
+        {
+            Assert.Equal(item.MentionsMeDirectly || item.MentionAll, item.MentionsMe);
+        }
     }
 
     private static async Task<MessageEntryViewModel> ProjectAsync(ChatMessageItem message)

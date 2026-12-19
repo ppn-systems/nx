@@ -43,7 +43,7 @@ public sealed partial class WorkspaceViewModel
         Guid clientMsgId = Guid.CreateVersion7();
         QuoteReplyPreview? quote = this.ActiveQuoteReply;
         bool isNote = this.IsInternalNoteMode;
-        ComposerMentionTracker.MentionResolution mentions = _mentions.Resolve(normalizedBody, _cache.ActiveMembers, this.Account.MemberId, allowAll: room.Kind != ConversationKind.Direct && !this.IsOmnichannelRoom);
+        ComposerMentionTracker.MentionResolution mentions = _mentions.Resolve(normalizedBody, _cache.ActiveMembers, this.Account.MemberId, allowAll: this.IsGroupOrChannel && !this.IsOmnichannelRoom);
 
         this.ComposerText = string.Empty;
         this.PendingAttachments.Clear();

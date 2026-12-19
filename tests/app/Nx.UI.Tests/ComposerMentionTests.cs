@@ -57,6 +57,39 @@ public sealed class ComposerMentionTests
     }
 
     [Fact]
+    public async Task StalePickedShortToken_DoesNotMatchAsPrefixOfLongerMembersToken()
+    {
+        ConversationMemberItem shortName = Member(1, "Anh");
+        ConversationMemberItem longName = Member(2, "Anh Tuấn");
+        MentionHarness h = await MentionHarness.CreateAsync(members: [shortName, longName]).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.Vm.ComposerText = "@Anh";
+            h.Vm.ApplySuggestionCommand.Execute(h.Vm.Suggestions.Single(s => s.TargetMemberId == shortName.MemberId));
+            h.Vm.ComposerText = "@A";
+            h.Vm.ApplySuggestionCommand.Execute(h.Vm.Suggestions.Single(s => s.TargetMemberId == longName.MemberId));
+            Assert.Equal("@Anh Tuấn ", h.Vm.ComposerText);
+            await h.SendAsync().ConfigureAwait(true);
+
+            Assert.Equal([longName.MemberId], h.Sent.Single().MentionIds);
+        }
+    }
+
+    [Fact]
+    public async Task DecomposedVietnameseText_StillResolvesTheNfcDisplayName()
+    {
+        ConversationMemberItem a = Member(1, "Nguyễn Văn A");
+        MentionHarness h = await MentionHarness.CreateAsync(members: [a]).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.Vm.ComposerText = "@Nguyễn Văn A".Normalize(System.Text.NormalizationForm.FormD);
+            await h.SendAsync().ConfigureAwait(true);
+
+            Assert.Equal([a.MemberId], h.Sent.Single().MentionIds);
+        }
+    }
+
+    [Fact]
     public async Task TypedFullNameWithoutPicking_ResolvesWhenUnique()
     {
         ConversationMemberItem a = Member(1, "Nguyễn Văn A");

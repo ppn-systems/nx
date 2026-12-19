@@ -99,14 +99,14 @@ internal static class ComposerAutocompleteEngine
             ? a.Rank.CompareTo(b.Rank)
             : string.CompareOrdinal(a.Folded, b.Folded));
 
-        List<ComposerSuggestionItemViewModel> result = new(MaxMentionSuggestions + 1);
+        List<ComposerSuggestionItemViewModel> result = new(MaxMentionSuggestions);
         if (allowMentionAll && "all".StartsWith(foldedQuery, StringComparison.Ordinal))
         {
             result.Add(new ComposerSuggestionItemViewModel(
                 ComposerSuggestionKind.MentionAll, "@", "@all", mentionAllHint, "@all", null));
         }
 
-        for (int i = 0; i < hits.Count && i < MaxMentionSuggestions; i++)
+        for (int i = 0; i < hits.Count && result.Count < MaxMentionSuggestions; i++)
         {
             ConversationMemberItem m = hits[i].Member;
             result.Add(new ComposerSuggestionItemViewModel(

@@ -3,6 +3,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Timeline;
 
@@ -34,7 +36,10 @@ internal sealed class ComposerMentionTracker
     /// <summary>Forgets every pick.</summary>
     public void Clear() => _picked.Clear();
 
-    /// <summary>Resolves the ids and <c>@all</c> flag for <paramref name="body"/>.</summary>
+    /// <summary>
+    /// Resolves the ids and <c>@all</c> flag for <paramref name="body"/>. Every boundary-valid <c>@</c> consumes the
+    /// longest candidate (picked token or typed display name), so a shorter stale pick never matches as a prefix.
+    /// </summary>
     public MentionResolution Resolve(
         string body,
         IReadOnlyList<ConversationMemberItem> members,
@@ -47,62 +52,93 @@ internal sealed class ComposerMentionTracker
             return new MentionResolution(ids, false);
         }
 
-        // (a) picked ids whose exact token is still in the body.
+        body = body.Normalize(NormalizationForm.FormC);
+        List<(string Name, Guid[] Ids)> candidates = new(members.Count + _picked.Count);
         for (int p = 0; p < _picked.Count; p++)
         {
-            (Guid memberId, string token) = _picked[p];
-            if (memberId != selfId && !ids.Contains(memberId) && ContainsToken(body, token))
-            {
-                ids.Add(memberId);
-            }
+            candidates.Add((_picked[p].Token.TrimStart('@').Normalize(NormalizationForm.FormC), [_picked[p].MemberId]));
         }
 
-        // (b) typed full display names that identify exactly one member.
-        List<string> names = new(members.Count);
         for (int m = 0; m < members.Count; m++)
         {
-            if (members[m].MemberId != Guid.Empty && !string.IsNullOrWhiteSpace(members[m].DisplayName))
+            ConversationMemberItem member = members[m];
+            if (member.MemberId == Guid.Empty || string.IsNullOrWhiteSpace(member.DisplayName))
             {
-                names.Add(members[m].DisplayName.Trim());
+                continue;
             }
+
+            string name = member.DisplayName.Trim().Normalize(NormalizationForm.FormC);
+            candidates.Add((name, [member.MemberId]));
         }
 
         bool mentionAll = false;
-        for (int i = 0; i < body.Length; i++)
+        int i = 0;
+        while (i < body.Length)
         {
-            if (body[i] != '@')
+            if (body[i] != '@' || !MentionSpanResolver.IsBoundaryBefore(body, i))
             {
+                i++;
                 continue;
             }
 
-            if (allowAll && MentionSpanResolver.IsAllToken(body, i))
+            int best = 0;
+            bool bestPicked = false;
+            List<Guid> bestIds = [];
+            for (int c = 0; c < candidates.Count; c++)
             {
-                mentionAll = true;
-            }
-
-            int len = MentionSpanResolver.MatchNameLength(body, i, names);
-            if (len == 0)
-            {
-                continue;
-            }
-
-            Guid only = Guid.Empty;
-            int matches = 0;
-            for (int m = 0; m < members.Count; m++)
-            {
-                ConversationMemberItem member = members[m];
-                if (member.MemberId != Guid.Empty
-                    && string.Equals(member.DisplayName?.Trim(), body[(i + 1)..(i + 1 + len)], StringComparison.OrdinalIgnoreCase))
+                string name = candidates[c].Name;
+                bool picked = c < _picked.Count;
+                if (name.Length == 0 || name.Length < best || body.Length - (i + 1) < name.Length)
                 {
-                    only = member.MemberId;
-                    matches++;
+                    continue;
+                }
+
+                if (!body.AsSpan(i + 1, name.Length).Equals(name, StringComparison.OrdinalIgnoreCase)
+                    || !MentionSpanResolver.IsBoundaryAfter(body, i + 1 + name.Length))
+                {
+                    continue;
+                }
+
+                if (name.Length > best || (picked && !bestPicked))
+                {
+                    best = name.Length;
+                    bestPicked = picked;
+                    bestIds = [];
+                }
+
+                if (name.Length == best && picked == bestPicked)
+                {
+                    bestIds.AddRange(candidates[c].Ids);
                 }
             }
 
-            if (matches == 1 && only != selfId && !ids.Contains(only))
+            if (best == 0)
             {
-                ids.Add(only);
+                if (allowAll && MentionSpanResolver.IsAllToken(body, i))
+                {
+                    mentionAll = true;
+                    i += 4;
+                    continue;
+                }
+
+                i++;
+                continue;
             }
+
+            // A picked token names its member; a typed name counts only when exactly one member carries it.
+            IEnumerable<Guid> distinct = bestIds.Distinct();
+            if (bestPicked || distinct.Count() == 1)
+            {
+                foreach (Guid id in distinct)
+                {
+                    if (id != selfId && !ids.Contains(id))
+                    {
+                        ids.Add(id);
+                    }
+                }
+            }
+
+            i += 1 + best;
         }
 
         if (ids.Count > MaxMentionsPerMessage)
@@ -111,27 +147,5 @@ internal sealed class ComposerMentionTracker
         }
 
         return new MentionResolution(ids, mentionAll);
-    }
-
-    private static bool ContainsToken(string body, string token)
-    {
-        int from = 0;
-        while (from <= body.Length - token.Length)
-        {
-            int idx = body.IndexOf(token, from, StringComparison.OrdinalIgnoreCase);
-            if (idx < 0)
-            {
-                return false;
-            }
-
-            if (MentionSpanResolver.IsBoundaryBefore(body, idx) && MentionSpanResolver.IsBoundaryAfter(body, idx + token.Length))
-            {
-                return true;
-            }
-
-            from = idx + 1;
-        }
-
-        return false;
     }
 }
