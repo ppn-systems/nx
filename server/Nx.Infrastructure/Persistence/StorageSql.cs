@@ -47,4 +47,27 @@ internal static class StorageSql
     internal const string ListOrganizationIds = """
         SELECT id FROM organization ORDER BY id;
         """;
+
+    internal const string ListObjectsPendingDeletion = $"""
+        SELECT s.id, s.object_key, s.purge_attempts
+        FROM storage_object s
+        WHERE s.organization_id = $1::uuid
+          AND s.status = {StorageObjectStatusPendingDelete}
+          AND s.purge_next_attempt_at <= $2::timestamptz
+          AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = s.organization_id AND o.legal_hold)
+        ORDER BY s.purge_requested_at, s.id
+        LIMIT $3::integer;
+        """;
+
+    internal const string CompleteObjectDeletion = $"""
+        DELETE FROM storage_object
+        WHERE organization_id = $1::uuid AND id = $2::uuid AND status = {StorageObjectStatusPendingDelete}
+        RETURNING id;
+        """;
+
+    internal const string RecordObjectDeletionFailure = $"""
+        UPDATE storage_object
+        SET purge_attempts = purge_attempts + 1, purge_next_attempt_at = $3::timestamptz
+        WHERE organization_id = $1::uuid AND id = $2::uuid AND status = {StorageObjectStatusPendingDelete};
+        """;
 }
