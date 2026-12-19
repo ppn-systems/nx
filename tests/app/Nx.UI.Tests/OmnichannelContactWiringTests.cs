@@ -4,6 +4,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Resources;
 using System.Threading;
 using System.Linq;
 using System.Threading.Tasks;
@@ -13,6 +15,7 @@ using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
@@ -253,5 +256,149 @@ public sealed class OmnichannelContactWiringTests
             Assert.Equal("Lan Anh", vm.ActiveRoomTitle);
             Assert.Equal("0987654321", vm.DetailsCustomerHandle);
         }
+    }
+
+    [Theory]
+    [InlineData("vi-VN")]
+    [InlineData("en")]
+    public void MergeStrings_ExistAndAreNonEmpty_InBothResxFiles(string culture)
+    {
+        string[] keys =
+        [
+            nameof(LocalizationService.OmnichannelMergeCustomerButton),
+            nameof(LocalizationService.OmnichannelMergePickerTitle),
+            nameof(LocalizationService.OmnichannelMergeSearchPlaceholder),
+            nameof(LocalizationService.OmnichannelMergeConversationCount),
+            nameof(LocalizationService.OmnichannelMergeSameAccountWarning),
+            nameof(LocalizationService.OmnichannelMergeConfirmText),
+            nameof(LocalizationService.OmnichannelMergeConfirmButton),
+            nameof(LocalizationService.OmnichannelMergeErrorForbidden),
+            nameof(LocalizationService.OmnichannelMergeErrorNotFound),
+            nameof(LocalizationService.OmnichannelMergeErrorInvalid),
+        ];
+        ResourceManager rm = new("Nx.UI.Core.Resources.Strings", typeof(LocalizationService).Assembly);
+        CultureInfo info = CultureInfo.GetCultureInfo(culture);
+
+        foreach (string key in keys)
+        {
+            string? value = rm.GetString(key, info);
+            Assert.False(string.IsNullOrWhiteSpace(value), $"{culture} resource '{key}' is missing or empty.");
+        }
+
+        Assert.Equal(culture == "en" ? "Merge customers" : "Gộp khách hàng", rm.GetString(nameof(LocalizationService.OmnichannelMergeCustomerButton), info));
+    }
+
+    [Fact]
+    public async Task MergeCustomers_Confirm_SendsMergeContactsWithCurrentAsTarget()
+    {
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+        await using (f.ConfigureAwait(true))
+        {
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
+            Guid other = Guid.CreateVersion7();
+            _ = f.Socket.MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+
+            Assert.Equal(OpStatus.Ok, await f.Session.MergeOmnichannelCustomersAsync(ChannelSessionFixture.RoomA, [other]).ConfigureAwait(true));
+            _ = await f.Socket.Received(1).MergeChannelContactsAsync(
+                ChannelSessionFixture.ContactA,
+                Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 1 && ids[0] == other),
+                Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Invalid, await f.Session.MergeOmnichannelCustomersAsync(ChannelSessionFixture.RoomA, []).ConfigureAwait(true));
+            Assert.Equal(OpStatus.NotFound, await f.Session.MergeOmnichannelCustomersAsync(Guid.CreateVersion7(), [other]).ConfigureAwait(true));
+        }
+
+        // The view model flow: pick, continue to the confirm step, confirm.
+        MergeFlow flow = new(OpStatus.Ok, 3);
+        flow.Vm.OpenMergeCustomerCommand.Execute(null);
+        flow.Vm.ToggleMergeCandidateCommand.Execute(flow.Vm.MergeCandidates[0]);
+        await flow.Vm.ConfirmMergeCustomersCommand.ExecuteAsync(null).ConfigureAwait(true);
+        Assert.True(flow.Vm.IsConfirming);
+        await flow.Vm.ConfirmMergeCustomersCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = await flow.Session.Received(1).MergeOmnichannelCustomersAsync(
+            MergeFlow.CurrentRoom,
+            Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 1 && ids[0] == MergeFlow.Candidate(0)),
+            Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.False(flow.Vm.IsOpen);
+    }
+
+    [Fact]
+    public void MergeCustomers_CandidatesExcludeCurrentContact_AndCapAtTen()
+    {
+        MergeFlow flow = new(OpStatus.Ok, 12);
+        flow.Vm.OpenMergeCustomerCommand.Execute(null);
+
+        Assert.Equal(12, flow.Vm.MergeCandidates.Count);
+        Assert.DoesNotContain(flow.Vm.MergeCandidates, c => c.ContactId == MergeFlow.CurrentContact);
+        foreach (OmnichannelMergeCandidateViewModel candidate in flow.Vm.MergeCandidates)
+        {
+            flow.Vm.ToggleMergeCandidateCommand.Execute(candidate);
+        }
+
+        Assert.Equal(10, flow.Vm.SelectedCount);
+        Assert.True(flow.Vm.CanConfirmMerge);
+        flow.Vm.MergeSearchText = "khach 03";
+        _ = Assert.Single(flow.Vm.MergeCandidates);
+    }
+
+    [Fact]
+    public async Task MergeCustomers_Forbidden_ShowsLocalizedError()
+    {
+        MergeFlow flow = new(OpStatus.Forbidden, 2);
+        flow.Vm.OpenMergeCustomerCommand.Execute(null);
+        flow.Vm.ToggleMergeCandidateCommand.Execute(flow.Vm.MergeCandidates[0]);
+        await flow.Vm.ConfirmMergeCustomersCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await flow.Vm.ConfirmMergeCustomersCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.True(flow.Vm.IsOpen);
+        Assert.True(flow.Vm.HasError);
+        Assert.Equal(flow.Loc.OmnichannelMergeErrorForbidden, flow.Vm.ErrorText);
+    }
+
+    private sealed class MergeFlow
+    {
+        public static readonly Guid CurrentRoom = Guid.Parse("01930000-0000-7000-8000-00000000a001");
+        public static readonly Guid CurrentContact = Guid.Parse("01930000-0000-7000-8000-00000000a002");
+        public static readonly Guid Account = Guid.Parse("01930000-0000-7000-8000-00000000a003");
+
+        public MergeFlow(OpStatus result, int others)
+        {
+            this.Loc = new LocalizationService();
+            this.Session = Substitute.For<IOmnichannelWorkspaceSession>();
+            _ = this.Session.MergeOmnichannelCustomersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(result);
+            List<ConversationRoomItem> rooms = [Room(CurrentRoom, CurrentContact, "Khach hien tai")];
+            for (int i = 0; i < others; i++)
+            {
+                rooms.Add(Room(Guid.CreateVersion7(), Candidate(i), $"Khách {i:00}"));
+            }
+
+            rooms.Add(Room(Guid.CreateVersion7(), Candidate(0), "Khách 00"));
+            IActiveRoomContext context = Substitute.For<IActiveRoomContext>();
+            _ = context.ActiveRoomId.Returns(CurrentRoom);
+            _ = context.ActiveRoom.Returns(rooms[0]);
+            this.Vm = new OmnichannelMergeViewModel(this.Session, this.Loc, context, () => true, () => rooms);
+        }
+
+        public LocalizationService Loc { get; }
+
+        public IOmnichannelWorkspaceSession Session { get; }
+
+        public OmnichannelMergeViewModel Vm { get; }
+
+        public static Guid Candidate(int index) => Guid.Parse($"01930000-0000-7000-8000-0000000b{index:0000}");
+
+        private static ConversationRoomItem Room(Guid room, Guid contact, string title)
+            => new()
+            {
+                RoomId = room,
+                Section = WorkspaceSection.Omnichannel,
+                Kind = ConversationKind.ExternalCustomer,
+                ExternalChannel = ExternalChannelKind.ZaloPersonal,
+                Title = title,
+                ChannelContactId = contact,
+                ChannelAccountId = Account,
+                LastSeq = 1,
+            };
     }
 }

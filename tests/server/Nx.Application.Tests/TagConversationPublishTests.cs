@@ -443,6 +443,9 @@ public sealed class TagConversationPublishTests
         public Task<ContactProfile?> UpdateContactAsync(OrganizationId organizationId, Guid contactId, string? displayNameOverride, string? phone, DateTimeOffset now, CancellationToken ct = default)
             => inner.UpdateContactAsync(organizationId, contactId, displayNameOverride, phone, now, ct);
 
+        public Task<MergeContactsOutcome> MergeContactsAsync(OrganizationId organizationId, MemberId actorMemberId, Guid targetContactId, IReadOnlyList<Guid> sourceContactIds, DateTimeOffset now, CancellationToken ct = default)
+            => inner.MergeContactsAsync(organizationId, actorMemberId, targetContactId, sourceContactIds, now, ct);
+
         public Task<IReadOnlyList<Guid>> BulkMarkReadAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<Guid> conversationIds, CancellationToken ct = default)
             => inner.BulkMarkReadAsync(organizationId, memberId, conversationIds, ct);
     }
