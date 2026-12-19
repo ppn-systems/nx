@@ -34,10 +34,10 @@ public sealed class ContactsFriendsListViewTests
         await RunAsync(async (vm, view, window) =>
         {
             ListBox list = GetList(view);
-            Assert.Same(vm.Contacts.FriendRows, list.ItemsSource);
+            Assert.Same(vm.Contacts.Friends.FriendRows, list.ItemsSource);
             _ = Assert.IsType<VirtualizingStackPanel>(list.ItemsPanelRoot);
-            Assert.Equal(vm.Contacts.FriendRows.Count, list.ItemCount);
-            Assert.Equal(6, vm.Contacts.FriendRows.OfType<FriendContactItemViewModel>().Count());
+            Assert.Equal(vm.Contacts.Friends.FriendRows.Count, list.ItemCount);
+            Assert.Equal(6, vm.Contacts.Friends.FriendRows.OfType<FriendContactItemViewModel>().Count());
 
             int realized = RealizedItems(list).Count;
             Assert.InRange(realized, 1, list.ItemCount - 1);
@@ -52,11 +52,11 @@ public sealed class ContactsFriendsListViewTests
         await RunAsync(async (vm, view, window) =>
         {
             ListBox list = GetList(view);
-            string letter = vm.Contacts.AlphabetIndexLetters[^1];
-            ContactAlphaHeaderRowViewModel header = vm.Contacts.FriendRows.OfType<ContactAlphaHeaderRowViewModel>().First(h => h.Letter == letter);
+            string letter = vm.Contacts.Friends.AlphabetIndexLetters[^1];
+            ContactAlphaHeaderRowViewModel header = vm.Contacts.Friends.FriendRows.OfType<ContactAlphaHeaderRowViewModel>().First(h => h.Letter == letter);
             Assert.DoesNotContain(RealizedItems(list), c => ReferenceEquals(c.DataContext, header));
 
-            vm.Contacts.JumpToAlphaLetterCommand.Execute(letter);
+            vm.Contacts.Friends.JumpToAlphaLetterCommand.Execute(letter);
 
             for (int i = 0; i < MaxTicks; i++)
             {
@@ -81,7 +81,7 @@ public sealed class ContactsFriendsListViewTests
         {
             ListBox list = GetList(view);
             HashSet<object?> initial = [.. RealizedItems(list).Select(c => c.DataContext)];
-            FriendContactItemViewModel firstFriend = vm.Contacts.FriendRows.OfType<FriendContactItemViewModel>().First();
+            FriendContactItemViewModel firstFriend = vm.Contacts.Friends.FriendRows.OfType<FriendContactItemViewModel>().First();
             ListBoxItem firstContainer = RealizedItems(list).First(c => ReferenceEquals(c.DataContext, firstFriend));
 
             // Tab alone cannot leave the realized rows (an unrealized row is not in the visual tree), so the

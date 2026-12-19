@@ -37,15 +37,15 @@ public sealed class ContactsFriendsProjectionTests
     {
         ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
 
-        Assert.Equal(["#", "A", "B", "D", "Z", "#"], [.. vm.FriendGroups.Select(g => g.Letter)]);
-        Assert.Equal([Minh123], Names(vm.FriendGroups[0]));
-        Assert.Equal([An], Names(vm.FriendGroups[1]));
-        Assert.Equal([Bao, Binh], Names(vm.FriendGroups[2]));
-        Assert.Equal([DangVanAn], Names(vm.FriendGroups[3]));
-        Assert.Equal([Zoe], Names(vm.FriendGroups[4]));
-        Assert.Equal([Bracket], Names(vm.FriendGroups[5]));
-        Assert.Equal([.. vm.FriendGroups.Select(g => g.Letter)], [.. vm.AlphabetIndexLetters]);
-        Assert.False(vm.HasNoFilteredFriends);
+        Assert.Equal(["#", "A", "B", "D", "Z", "#"], [.. vm.Friends.FriendGroups.Select(g => g.Letter)]);
+        Assert.Equal([Minh123], Names(vm.Friends.FriendGroups[0]));
+        Assert.Equal([An], Names(vm.Friends.FriendGroups[1]));
+        Assert.Equal([Bao, Binh], Names(vm.Friends.FriendGroups[2]));
+        Assert.Equal([DangVanAn], Names(vm.Friends.FriendGroups[3]));
+        Assert.Equal([Zoe], Names(vm.Friends.FriendGroups[4]));
+        Assert.Equal([Bracket], Names(vm.Friends.FriendGroups[5]));
+        Assert.Equal([.. vm.Friends.FriendGroups.Select(g => g.Letter)], [.. vm.Friends.AlphabetIndexLetters]);
+        Assert.False(vm.Friends.HasNoFilteredFriends);
     }
 
     [Fact]
@@ -53,16 +53,16 @@ public sealed class ContactsFriendsProjectionTests
     {
         ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
 
-        vm.ToggleFriendsSortCommand.Execute(null);
+        vm.Friends.ToggleFriendsSortCommand.Execute(null);
 
-        Assert.Equal(["#", "Z", "D", "B", "A", "#"], [.. vm.FriendGroups.Select(g => g.Letter)]);
-        Assert.Equal([Bracket], Names(vm.FriendGroups[0]));
-        Assert.Equal([Zoe], Names(vm.FriendGroups[1]));
-        Assert.Equal([DangVanAn], Names(vm.FriendGroups[2]));
-        Assert.Equal([Binh, Bao], Names(vm.FriendGroups[3]));
-        Assert.Equal([An], Names(vm.FriendGroups[4]));
-        Assert.Equal([Minh123], Names(vm.FriendGroups[5]));
-        Assert.Equal([.. vm.FriendGroups.Select(g => g.Letter)], [.. vm.AlphabetIndexLetters]);
+        Assert.Equal(["#", "Z", "D", "B", "A", "#"], [.. vm.Friends.FriendGroups.Select(g => g.Letter)]);
+        Assert.Equal([Bracket], Names(vm.Friends.FriendGroups[0]));
+        Assert.Equal([Zoe], Names(vm.Friends.FriendGroups[1]));
+        Assert.Equal([DangVanAn], Names(vm.Friends.FriendGroups[2]));
+        Assert.Equal([Binh, Bao], Names(vm.Friends.FriendGroups[3]));
+        Assert.Equal([An], Names(vm.Friends.FriendGroups[4]));
+        Assert.Equal([Minh123], Names(vm.Friends.FriendGroups[5]));
+        Assert.Equal([.. vm.Friends.FriendGroups.Select(g => g.Letter)], [.. vm.Friends.AlphabetIndexLetters]);
     }
 
     [Theory]
@@ -82,14 +82,14 @@ public sealed class ContactsFriendsProjectionTests
         await this.ApplyQueryAsync(vm, query).ConfigureAwait(true);
 
         ArgumentNullException.ThrowIfNull(expected);
-        string[] actual = [.. vm.FriendGroups.SelectMany(g => g.Items).Select(i => i.DisplayName).OrderBy(n => n, StringComparer.Ordinal)];
+        string[] actual = [.. vm.Friends.FriendGroups.SelectMany(g => g.Items).Select(i => i.DisplayName).OrderBy(n => n, StringComparer.Ordinal)];
         string[] want = [.. expected.OrderBy(n => n, StringComparer.Ordinal)];
         Assert.Equal(want, actual);
-        Assert.Equal(expected.Length == 0, vm.HasNoFilteredFriends);
+        Assert.Equal(expected.Length == 0, vm.Friends.HasNoFilteredFriends);
         if (expected.Length == 0)
         {
-            Assert.Empty(vm.FriendGroups);
-            Assert.Empty(vm.AlphabetIndexLetters);
+            Assert.Empty(vm.Friends.FriendGroups);
+            Assert.Empty(vm.Friends.AlphabetIndexLetters);
         }
     }
 
@@ -103,10 +103,10 @@ public sealed class ContactsFriendsProjectionTests
         ]).ConfigureAwait(true);
 
         await this.ApplyQueryAsync(vm, "anh tuan le").ConfigureAwait(true);
-        Assert.Equal(["Anh-Tuan_Le"], [.. vm.FriendGroups.SelectMany(g => g.Items).Select(i => i.DisplayName)]);
+        Assert.Equal(["Anh-Tuan_Le"], [.. vm.Friends.FriendGroups.SelectMany(g => g.Items).Select(i => i.DisplayName)]);
 
         await this.ApplyQueryAsync(vm, "-").ConfigureAwait(true);
-        Assert.Equal(2, vm.FriendGroups.SelectMany(g => g.Items).Count());
+        Assert.Equal(2, vm.Friends.FriendGroups.SelectMany(g => g.Items).Count());
     }
 
     [Theory]
@@ -136,9 +136,9 @@ public sealed class ContactsFriendsProjectionTests
         await this.ApplyQueryAsync(vm, needle).ConfigureAwait(true);
 
         bool expected = VietnameseTextFolder.ContainsFolded(name, needle) || VietnameseTextFolder.ContainsFolded(email, needle);
-        int count = vm.FriendGroups.SelectMany(g => g.Items).Count();
+        int count = vm.Friends.FriendGroups.SelectMany(g => g.Items).Count();
         Assert.Equal(expected ? 1 : 0, count);
-        Assert.Equal(!expected, vm.HasNoFilteredFriends);
+        Assert.Equal(!expected, vm.Friends.HasNoFilteredFriends);
     }
 
     [Fact]
@@ -159,12 +159,56 @@ public sealed class ContactsFriendsProjectionTests
         ConversationLabelItem label = new() { LabelId = labelId, Name = "Team", RoomIds = [roomId] };
         ContactsViewModel vm = await this.CreateAsync(friends, rooms: [room], labels: [label]).ConfigureAwait(true);
 
-        vm.SelectFriendsLabelFilterCommand.Execute(labelId);
-        FriendContactItemViewModel only = Assert.Single(vm.FriendGroups.SelectMany(g => g.Items));
+        vm.Friends.SelectFriendsLabelFilterCommand.Execute(labelId);
+        FriendContactItemViewModel only = Assert.Single(vm.Friends.FriendGroups.SelectMany(g => g.Items));
         Assert.Equal(peer, only.MemberId);
 
-        vm.SelectFriendsLabelFilterCommand.Execute(null);
-        Assert.Equal(friends.Count, vm.FriendGroups.SelectMany(g => g.Items).Count());
+        vm.Friends.SelectFriendsLabelFilterCommand.Execute(null);
+        Assert.Equal(friends.Count, vm.Friends.FriendGroups.SelectMany(g => g.Items).Count());
+    }
+
+    [Fact]
+    public async Task Groups_SearchQuery_MatchesUnaccentedVietnameseTitle()
+    {
+        ConversationRoomItem match = new()
+        {
+            RoomId = Id(910),
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.PublicChannel,
+            Title = "Đội kế hoạch",
+        };
+        ConversationRoomItem other = new()
+        {
+            RoomId = Id(911),
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.PrivateChannel,
+            Title = "Marketing",
+        };
+        ContactsViewModel vm = await this.CreateAsync(MixedFriends(), rooms: [match, other]).ConfigureAwait(true);
+
+        vm.Groups.GroupsSearchQuery = "doi ke hoach";
+
+        JoinedGroupContactItemViewModel only = Assert.Single(vm.Groups.JoinedGroups);
+        Assert.Equal(match.RoomId, only.RoomId);
+        Assert.Equal(2, vm.Groups.TotalGroupsCount);
+    }
+
+    [Fact]
+    public async Task Relationship_FriendWinsOverPendingRequestFromSamePeer()
+    {
+        List<FriendContactItem> friends = MixedFriends();
+        Guid peer = friends[0].MemberId;
+        ContactsSnapshot snapshot = new()
+        {
+            Friends = friends,
+            IncomingRequests = [new FriendRequestItem { RequestId = Id(720), PeerMemberId = peer, PeerDisplayName = "Dup" }],
+        };
+        ContactsViewModel vm = await this.CreateCoreAsync(snapshot, [], []).ConfigureAwait(true);
+
+        (ContactRelationshipKind kind, Guid? requestId) = vm.GetRelationship(peer);
+
+        Assert.Equal(ContactRelationshipKind.Friend, kind);
+        Assert.Null(requestId);
     }
 
     [Fact]
@@ -185,9 +229,9 @@ public sealed class ContactsFriendsProjectionTests
         await vm.RefreshAsync().ConfigureAwait(true);
 
         Assert.Equal(1, applied);
-        Assert.Equal(friends.Count, vm.TotalFriendsCount);
-        Assert.Equal(1, vm.IncomingRequestsCount);
-        Assert.Equal(1, vm.OutgoingRequestsCount);
+        Assert.Equal(friends.Count, vm.Friends.TotalFriendsCount);
+        Assert.Equal(1, vm.Requests.IncomingRequestsCount);
+        Assert.Equal(1, vm.Requests.OutgoingRequestsCount);
         Assert.True(vm.IsFriend(friends[0].MemberId));
         Assert.False(vm.IsFriend(incoming));
         Assert.Equal(ContactRelationshipKind.Friend, vm.GetRelationship(friends[0].MemberId).Kind);
@@ -202,21 +246,21 @@ public sealed class ContactsFriendsProjectionTests
     {
         ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
         int changes = 0;
-        vm.FriendRows.CollectionChanged += (_, _) => changes++;
-        int before = vm.FriendRows.Count;
+        vm.Friends.FriendRows.CollectionChanged += (_, _) => changes++;
+        int before = vm.Friends.FriendRows.Count;
 
-        Assert.Equal(TimeSpan.FromMilliseconds(150), ContactsViewModel.FriendsSearchDebounce);
-        vm.FriendsSearchQuery = "bao";
+        Assert.Equal(TimeSpan.FromMilliseconds(150), FriendsListViewModel.FriendsSearchDebounce);
+        vm.Friends.FriendsSearchQuery = "bao";
         _time.Advance(TimeSpan.FromMilliseconds(149));
 
         Assert.Equal(0, changes);
-        Assert.Equal(before, vm.FriendRows.Count);
+        Assert.Equal(before, vm.Friends.FriendRows.Count);
 
         _time.Advance(TimeSpan.FromMilliseconds(1));
-        await vm.FriendsSearchSettled.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        await vm.Friends.FriendsSearchSettled.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         Assert.Equal(1, changes);
-        Assert.Equal([Bao], [.. vm.FriendRows.OfType<FriendContactItemViewModel>().Select(f => f.DisplayName)]);
+        Assert.Equal([Bao], [.. vm.Friends.FriendRows.OfType<FriendContactItemViewModel>().Select(f => f.DisplayName)]);
     }
 
     [Fact]
@@ -224,18 +268,18 @@ public sealed class ContactsFriendsProjectionTests
     {
         ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
         int resets = 0;
-        vm.FriendRows.CollectionChanged += (_, _) => resets++;
+        vm.Friends.FriendRows.CollectionChanged += (_, _) => resets++;
 
-        vm.FriendsSearchQuery = "b";
+        vm.Friends.FriendsSearchQuery = "b";
         _time.Advance(TimeSpan.FromMilliseconds(100));
-        vm.FriendsSearchQuery = "ba";
+        vm.Friends.FriendsSearchQuery = "ba";
         _time.Advance(TimeSpan.FromMilliseconds(100));
-        vm.FriendsSearchQuery = "bao";
+        vm.Friends.FriendsSearchQuery = "bao";
         _time.Advance(TimeSpan.FromMilliseconds(150));
-        await vm.FriendsSearchSettled.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        await vm.Friends.FriendsSearchSettled.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         Assert.Equal(1, resets);
-        Assert.Equal([Bao], [.. vm.FriendRows.OfType<FriendContactItemViewModel>().Select(f => f.DisplayName)]);
+        Assert.Equal([Bao], [.. vm.Friends.FriendRows.OfType<FriendContactItemViewModel>().Select(f => f.DisplayName)]);
     }
 
     [Fact]
@@ -243,27 +287,27 @@ public sealed class ContactsFriendsProjectionTests
     {
         ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
         await this.ApplyQueryAsync(vm, "bao").ConfigureAwait(true);
-        _ = Assert.Single(vm.FriendRows.OfType<FriendContactItemViewModel>());
+        _ = Assert.Single(vm.Friends.FriendRows.OfType<FriendContactItemViewModel>());
 
-        vm.FriendsSearchQuery = string.Empty;
+        vm.Friends.FriendsSearchQuery = string.Empty;
 
-        Assert.Equal(MixedFriends().Count, vm.FriendRows.OfType<FriendContactItemViewModel>().Count());
-        Assert.True(vm.FriendsSearchSettled.IsCompleted);
+        Assert.Equal(MixedFriends().Count, vm.Friends.FriendRows.OfType<FriendContactItemViewModel>().Count());
+        Assert.True(vm.Friends.FriendsSearchSettled.IsCompleted);
     }
 
     [Fact]
     public async Task Search_PendingDebounce_FlushedByRebuildViews()
     {
         ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
-        vm.FriendsSearchQuery = "bao";
+        vm.Friends.FriendsSearchQuery = "bao";
 
         vm.RebuildViews();
 
-        Assert.Equal([Bao], [.. vm.FriendRows.OfType<FriendContactItemViewModel>().Select(f => f.DisplayName)]);
+        Assert.Equal([Bao], [.. vm.Friends.FriendRows.OfType<FriendContactItemViewModel>().Select(f => f.DisplayName)]);
         int changes = 0;
-        vm.FriendRows.CollectionChanged += (_, _) => changes++;
+        vm.Friends.FriendRows.CollectionChanged += (_, _) => changes++;
         _time.Advance(TimeSpan.FromMilliseconds(150));
-        await vm.FriendsSearchSettled.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        await vm.Friends.FriendsSearchSettled.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
         Assert.Equal(0, changes);
     }
 
@@ -310,9 +354,9 @@ public sealed class ContactsFriendsProjectionTests
     {
         ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
         int changes = 0;
-        vm.FriendRows.CollectionChanged += (_, _) => changes++;
-        vm.FriendGroups.CollectionChanged += (_, _) => changes++;
-        vm.AlphabetIndexLetters.CollectionChanged += (_, _) => changes++;
+        vm.Friends.FriendRows.CollectionChanged += (_, _) => changes++;
+        vm.Friends.FriendGroups.CollectionChanged += (_, _) => changes++;
+        vm.Friends.AlphabetIndexLetters.CollectionChanged += (_, _) => changes++;
 
         vm.RebuildViews();
 
@@ -353,7 +397,7 @@ public sealed class ContactsFriendsProjectionTests
         await this.ApplyQueryAsync(vm, "friend 00").ConfigureAwait(true);
         Assert.Equal(500, requests);
 
-        vm.FriendsSearchQuery = string.Empty;
+        vm.Friends.FriendsSearchQuery = string.Empty;
         Assert.Equal(500, requests);
 
         // A refresh is the retry trigger for rows that still have no avatar.
@@ -376,11 +420,11 @@ public sealed class ContactsFriendsProjectionTests
             Friend(2, "bao"),
         ]).ConfigureAwait(true);
 
-        Assert.Equal([Id(1), Id(2), Id(3)], [.. vm.FriendRows.OfType<FriendContactItemViewModel>().Select(f => f.MemberId)]);
+        Assert.Equal([Id(1), Id(2), Id(3)], [.. vm.Friends.FriendRows.OfType<FriendContactItemViewModel>().Select(f => f.MemberId)]);
 
-        vm.ToggleFriendsSortCommand.Execute(null);
+        vm.Friends.ToggleFriendsSortCommand.Execute(null);
 
-        Assert.Equal([Id(1), Id(2), Id(3)], [.. vm.FriendRows.OfType<FriendContactItemViewModel>().Select(f => f.MemberId)]);
+        Assert.Equal([Id(1), Id(2), Id(3)], [.. vm.Friends.FriendRows.OfType<FriendContactItemViewModel>().Select(f => f.MemberId)]);
     }
 
     [Fact]
@@ -388,7 +432,7 @@ public sealed class ContactsFriendsProjectionTests
     {
         ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
 
-        string[] shape = [.. vm.FriendRows.Select(r => r is ContactAlphaHeaderRowViewModel h ? "H:" + h.Letter : "F:" + ((FriendContactItemViewModel)r).DisplayName)];
+        string[] shape = [.. vm.Friends.FriendRows.Select(r => r is ContactAlphaHeaderRowViewModel h ? "H:" + h.Letter : "F:" + ((FriendContactItemViewModel)r).DisplayName)];
 
         Assert.Equal(
             ["H:#", "F:" + Minh123, "H:A", "F:" + An, "H:B", "F:" + Bao, "F:" + Binh, "H:D", "F:" + DangVanAn, "H:Z", "F:" + Zoe, "H:#", "F:" + Bracket],
@@ -396,7 +440,7 @@ public sealed class ContactsFriendsProjectionTests
     }
 
     private static Dictionary<Guid, FriendContactItemViewModel> Snapshot(ContactsViewModel vm)
-        => vm.FriendRows.OfType<FriendContactItemViewModel>().ToDictionary(f => f.MemberId);
+        => vm.Friends.FriendRows.OfType<FriendContactItemViewModel>().ToDictionary(f => f.MemberId);
 
     private sealed class FriendsHolder(List<FriendContactItem> friends)
     {
@@ -492,8 +536,8 @@ public sealed class ContactsFriendsProjectionTests
 
     private async Task ApplyQueryAsync(ContactsViewModel vm, string query)
     {
-        vm.FriendsSearchQuery = query;
-        _time.Advance(ContactsViewModel.FriendsSearchDebounce);
-        await vm.FriendsSearchSettled.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        vm.Friends.FriendsSearchQuery = query;
+        _time.Advance(FriendsListViewModel.FriendsSearchDebounce);
+        await vm.Friends.FriendsSearchSettled.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
     }
 }

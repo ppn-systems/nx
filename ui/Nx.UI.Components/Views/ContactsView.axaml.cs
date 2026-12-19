@@ -48,10 +48,10 @@ public sealed partial class ContactsView : UserControl
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
-        _attachedVm?.Contacts.ScrollToAlphaGroupRequested -= this.OnScrollToAlphaGroupRequested;
+        _attachedVm?.Contacts.Friends.ScrollToAlphaGroupRequested -= this.OnScrollToAlphaGroupRequested;
 
         _attachedVm = this.DataContext as WorkspaceViewModel;
-        _attachedVm?.Contacts.ScrollToAlphaGroupRequested += this.OnScrollToAlphaGroupRequested;
+        _attachedVm?.Contacts.Friends.ScrollToAlphaGroupRequested += this.OnScrollToAlphaGroupRequested;
     }
 
     private void OnScrollToAlphaGroupRequested(ContactAlphaGroupViewModel group)
@@ -62,7 +62,7 @@ public sealed partial class ContactsView : UserControl
                 return;
             }
 
-            ObservableRangeList<ContactListRowViewModel> rows = _attachedVm.Contacts.FriendRows;
+            ObservableRangeList<ContactListRowViewModel> rows = _attachedVm.Contacts.Friends.FriendRows;
             for (int i = 0; i < rows.Count; i++)
             {
                 if (rows[i] is ContactAlphaHeaderRowViewModel header

@@ -32,7 +32,7 @@
                                       Foreground="{DynamicResource Nx.TextMuted}" />
                             <TextBox x:Name="ContactsSidebarSearchInput"
                                      Grid.Column="1"
-                                     Text="{Binding Contacts.FriendsSearchQuery, Mode=TwoWay}"
+                                     Text="{Binding Contacts.Friends.FriendsSearchQuery, Mode=TwoWay}"
                                      PlaceholderText="{Binding L.SearchPlaceholder}"
                                      Background="Transparent"
                                      BorderThickness="0"
@@ -142,14 +142,14 @@
                             <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.UserPlus}" Width="18" Height="18" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
                             <TextBlock Grid.Column="2" Text="{Binding L.ContactsNavFriendRequests}" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center" />
                             <Border Grid.Column="3"
-                                    IsVisible="{Binding Contacts.HasPendingFriendRequests}"
+                                    IsVisible="{Binding Contacts.Requests.HasPendingFriendRequests}"
                                     Background="{DynamicResource Nx.UnreadBadge}"
                                     CornerRadius="999"
                                     MinWidth="18"
                                     Height="18"
                                     Padding="5,0"
                                     VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Contacts.IncomingRequestsCount}"
+                                <TextBlock Text="{Binding Contacts.Requests.IncomingRequestsCount}"
                                            FontSize="10.5"
                                            FontWeight="Bold"
                                            HorizontalAlignment="Center"
@@ -180,14 +180,14 @@
                             <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.GroupPlus}" Width="18" Height="18" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
                             <TextBlock Grid.Column="2" Text="{Binding L.ContactsNavGroupInvitations}" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center" />
                             <Border Grid.Column="3"
-                                    IsVisible="{Binding Contacts.HasPendingGroupInvitations}"
+                                    IsVisible="{Binding Contacts.Requests.HasPendingGroupInvitations}"
                                     Background="{DynamicResource Nx.UnreadBadge}"
                                     CornerRadius="999"
                                     MinWidth="18"
                                     Height="18"
                                     Padding="5,0"
                                     VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Contacts.GroupInvitationsCount}"
+                                <TextBlock Text="{Binding Contacts.Requests.GroupInvitationsCount}"
                                            FontSize="10.5"
                                            FontWeight="Bold"
                                            HorizontalAlignment="Center"
@@ -258,7 +258,7 @@
                                       VerticalAlignment="Center"
                                       Foreground="{DynamicResource Nx.TextMuted}" />
                             <TextBox Grid.Column="1"
-                                     Text="{Binding Contacts.FriendsSearchQuery, Mode=TwoWay}"
+                                     Text="{Binding Contacts.Friends.FriendsSearchQuery, Mode=TwoWay}"
                                      PlaceholderText="{Binding L.SearchPlaceholder}"
                                      Background="Transparent"
                                      BorderThickness="0"
@@ -360,14 +360,14 @@
                             </Button.Styles>
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <TextBlock Text="{Binding L.ContactsNavFriendRequests}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <Border IsVisible="{Binding Contacts.HasPendingFriendRequests}"
+                                <Border IsVisible="{Binding Contacts.Requests.HasPendingFriendRequests}"
                                         Background="{DynamicResource Nx.UnreadBadge}"
                                         CornerRadius="999"
                                         MinWidth="16"
                                         Height="16"
                                         Padding="4,0"
                                         VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Contacts.IncomingRequestsCount}" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                    <TextBlock Text="{Binding Contacts.Requests.IncomingRequestsCount}" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextOnAccent}" />
                                 </Border>
                             </StackPanel>
                         </Button>
@@ -393,14 +393,14 @@
                             </Button.Styles>
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <TextBlock Text="{Binding L.ContactsNavGroupInvitations}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <Border IsVisible="{Binding Contacts.HasPendingGroupInvitations}"
+                                <Border IsVisible="{Binding Contacts.Requests.HasPendingGroupInvitations}"
                                         Background="{DynamicResource Nx.UnreadBadge}"
                                         CornerRadius="999"
                                         MinWidth="16"
                                         Height="16"
                                         Padding="4,0"
                                         VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Contacts.GroupInvitationsCount}" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                    <TextBlock Text="{Binding Contacts.Requests.GroupInvitationsCount}" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextOnAccent}" />
                                 </Border>
                             </StackPanel>
                         </Button>
@@ -416,7 +416,7 @@
                       RowDefinitions="Auto,Auto,*"
                       Margin="20,16,20,0">
                     <TextBlock Grid.Row="0"
-                               Text="{Binding Contacts.FriendsHeaderText}"
+                               Text="{Binding Contacts.Friends.FriendsHeaderText}"
                                FontSize="13.5"
                                FontWeight="SemiBold"
                                Margin="0,0,0,14"
@@ -435,7 +435,7 @@
                             <Grid ColumnDefinitions="Auto,*">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                                 <TextBox Grid.Column="1"
-                                         Text="{Binding Contacts.FriendsSearchQuery, Mode=TwoWay}"
+                                         Text="{Binding Contacts.Friends.FriendsSearchQuery, Mode=TwoWay}"
                                          PlaceholderText="{Binding L.ContactsSearchFriendsPlaceholder}"
                                          Background="Transparent"
                                          BorderThickness="0"
@@ -446,7 +446,7 @@
                         </Border>
 
                         <Button Grid.Column="2"
-                                Command="{Binding Contacts.ToggleFriendsSortCommand}"
+                                Command="{Binding Contacts.Friends.ToggleFriendsSortCommand}"
                                 Background="{DynamicResource Nx.SidebarBg}"
                                 BorderBrush="{DynamicResource Nx.Border}"
                                 BorderThickness="1"
@@ -456,7 +456,7 @@
                                 HorizontalContentAlignment="Stretch">
                             <Grid ColumnDefinitions="Auto,8,*,Auto">
                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.SortArrows}" Width="14" Height="14" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
-                                <TextBlock Grid.Column="2" Text="{Binding Contacts.FriendsSortLabel}" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="2" Text="{Binding Contacts.Friends.FriendsSortLabel}" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronDown}" Width="11" Height="11" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Grid>
                         </Button>
@@ -473,7 +473,7 @@
                                 HorizontalContentAlignment="Stretch">
                             <Grid ColumnDefinitions="Auto,8,*,Auto">
                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.FilterFunnel}" Width="14" Height="14" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
-                                <TextBlock Grid.Column="2" Text="{Binding Contacts.FriendsFilterLabel}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="2" Text="{Binding Contacts.Friends.FriendsFilterLabel}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronDown}" Width="11" Height="11" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Grid>
                             <Button.Flyout>
@@ -488,7 +488,7 @@
                                             CornerRadius="8"
                                             Padding="6">
                                         <StackPanel Spacing="2">
-                                            <Button Command="{Binding Contacts.SelectFriendsLabelFilterCommand}"
+                                            <Button Command="{Binding Contacts.Friends.SelectFriendsLabelFilterCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left"
                                                     Padding="10,7"
@@ -500,7 +500,7 @@
                                             <ItemsControl ItemsSource="{Binding Contacts.AvailableLabels}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="core:ConversationLabelItem">
-                                                        <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Contacts.SelectFriendsLabelFilterCommand}"
+                                                        <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Contacts.Friends.SelectFriendsLabelFilterCommand}"
                                                                 CommandParameter="{Binding LabelId}"
                                                                 HorizontalAlignment="Stretch"
                                                                 HorizontalContentAlignment="Left"
@@ -525,7 +525,7 @@
                     <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
                         <Grid Grid.Column="0">
                             <TextBlock Text="{Binding L.ContactsFriendsEmptyText}"
-                                       IsVisible="{Binding Contacts.HasNoFilteredFriends}"
+                                       IsVisible="{Binding Contacts.Friends.HasNoFilteredFriends}"
                                        FontSize="13"
                                        Margin="0,24"
                                        VerticalAlignment="Top"
@@ -533,7 +533,7 @@
                                        Foreground="{DynamicResource Nx.TextMuted}" />
 
                             <ListBox x:Name="FriendsListBox"
-                                     ItemsSource="{Binding Contacts.FriendRows}"
+                                     ItemsSource="{Binding Contacts.Friends.FriendRows}"
                                      SelectionMode="Single"
                                      Background="Transparent"
                                      BorderThickness="0"
@@ -649,10 +649,10 @@
                                 Margin="2,0,2,0"
                                 Padding="2,4"
                                 CornerRadius="8">
-                            <ItemsControl ItemsSource="{Binding Contacts.AlphabetIndexLetters}">
+                            <ItemsControl ItemsSource="{Binding Contacts.Friends.AlphabetIndexLetters}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="x:String">
-                                        <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Contacts.JumpToAlphaLetterCommand}"
+                                        <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Contacts.Friends.JumpToAlphaLetterCommand}"
                                                 CommandParameter="{Binding}"
                                                 Padding="4,1"
                                                 Background="Transparent"
@@ -671,7 +671,7 @@
                       RowDefinitions="Auto,Auto,*"
                       Margin="20,16,20,0">
                     <TextBlock Grid.Row="0"
-                               Text="{Binding Contacts.GroupsHeaderText}"
+                               Text="{Binding Contacts.Groups.GroupsHeaderText}"
                                FontSize="13.5"
                                FontWeight="SemiBold"
                                Margin="0,0,0,14"
@@ -687,7 +687,7 @@
                             <Grid ColumnDefinitions="Auto,*">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                                 <TextBox Grid.Column="1"
-                                         Text="{Binding Contacts.GroupsSearchQuery, Mode=TwoWay}"
+                                         Text="{Binding Contacts.Groups.GroupsSearchQuery, Mode=TwoWay}"
                                          PlaceholderText="{Binding L.ContactsSearchGroupsPlaceholder}"
                                          Background="Transparent"
                                          BorderThickness="0"
@@ -700,7 +700,7 @@
                         <Button Grid.Column="1"
                                 IsVisible="{Binding !IsCompactLayout}"
                                 Width="220"
-                                Command="{Binding Contacts.ToggleGroupsSortCommand}"
+                                Command="{Binding Contacts.Groups.ToggleGroupsSortCommand}"
                                 Background="{DynamicResource Nx.SidebarBg}"
                                 BorderBrush="{DynamicResource Nx.Border}"
                                 BorderThickness="1"
@@ -710,7 +710,7 @@
                                 HorizontalContentAlignment="Stretch">
                             <Grid ColumnDefinitions="Auto,8,*,Auto">
                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.SortArrows}" Width="14" Height="14" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
-                                <TextBlock Grid.Column="2" Text="{Binding Contacts.GroupsSortLabel}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="2" Text="{Binding Contacts.Groups.GroupsSortLabel}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronDown}" Width="11" Height="11" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Grid>
                         </Button>
@@ -727,7 +727,7 @@
                                 HorizontalContentAlignment="Stretch">
                             <Grid ColumnDefinitions="Auto,8,*,Auto">
                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.FilterFunnel}" Width="14" Height="14" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
-                                <TextBlock Grid.Column="2" Text="{Binding Contacts.GroupsFilterLabel}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="2" Text="{Binding Contacts.Groups.GroupsFilterLabel}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronDown}" Width="11" Height="11" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Grid>
                             <Button.Flyout>
@@ -742,7 +742,7 @@
                                             CornerRadius="8"
                                             Padding="6">
                                         <StackPanel Spacing="2">
-                                            <Button Command="{Binding Contacts.SelectGroupsLabelFilterCommand}"
+                                            <Button Command="{Binding Contacts.Groups.SelectGroupsLabelFilterCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left"
                                                     Padding="10,7"
@@ -754,7 +754,7 @@
                                             <ItemsControl ItemsSource="{Binding Contacts.AvailableLabels}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="core:ConversationLabelItem">
-                                                        <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Contacts.SelectGroupsLabelFilterCommand}"
+                                                        <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Contacts.Groups.SelectGroupsLabelFilterCommand}"
                                                                 CommandParameter="{Binding LabelId}"
                                                                 HorizontalAlignment="Stretch"
                                                                 HorizontalContentAlignment="Left"
@@ -779,13 +779,13 @@
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <StackPanel Spacing="4" Margin="0,0,0,20">
                             <TextBlock Text="{Binding L.ContactsGroupsEmptyText}"
-                                       IsVisible="{Binding Contacts.HasNoFilteredGroups}"
+                                       IsVisible="{Binding Contacts.Groups.HasNoFilteredGroups}"
                                        FontSize="13"
                                        Margin="0,24"
                                        HorizontalAlignment="Center"
                                        Foreground="{DynamicResource Nx.TextMuted}" />
 
-                            <ItemsControl ItemsSource="{Binding Contacts.JoinedGroups}">
+                            <ItemsControl ItemsSource="{Binding Contacts.Groups.JoinedGroups}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:JoinedGroupContactItemViewModel">
                                         <Border CornerRadius="8" Padding="8,9" Background="Transparent">
@@ -870,17 +870,17 @@
                 <ScrollViewer IsVisible="{Binding Contacts.IsFriendRequestsTab}"
                               VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="18" Margin="20,16,20,24">
-                        <TextBlock Text="{Binding Contacts.RequestsReceivedHeaderText}"
+                        <TextBlock Text="{Binding Contacts.Requests.RequestsReceivedHeaderText}"
                                    FontSize="13.5"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
 
                         <TextBlock Text="{Binding L.ContactsRequestsReceivedEmpty}"
-                                   IsVisible="{Binding Contacts.HasNoIncomingRequests}"
+                                   IsVisible="{Binding Contacts.Requests.HasNoIncomingRequests}"
                                    FontSize="13"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
 
-                        <ItemsControl ItemsSource="{Binding Contacts.IncomingRequests}">
+                        <ItemsControl ItemsSource="{Binding Contacts.Requests.IncomingRequests}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <WrapPanel Orientation="Horizontal" />
@@ -971,18 +971,18 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <TextBlock Text="{Binding Contacts.RequestsSentHeaderText}"
+                        <TextBlock Text="{Binding Contacts.Requests.RequestsSentHeaderText}"
                                    FontSize="13.5"
                                    FontWeight="SemiBold"
                                    Margin="0,6,0,0"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
 
                         <TextBlock Text="{Binding L.ContactsRequestsSentEmpty}"
-                                   IsVisible="{Binding Contacts.HasNoOutgoingRequests}"
+                                   IsVisible="{Binding Contacts.Requests.HasNoOutgoingRequests}"
                                    FontSize="13"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
 
-                        <ItemsControl ItemsSource="{Binding Contacts.OutgoingRequests}">
+                        <ItemsControl ItemsSource="{Binding Contacts.Requests.OutgoingRequests}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <WrapPanel Orientation="Horizontal" />
@@ -1049,18 +1049,18 @@
                 <ScrollViewer IsVisible="{Binding Contacts.IsGroupInvitationsTab}"
                               VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="16" Margin="20,16,20,24">
-                        <TextBlock Text="{Binding Contacts.GroupInvitationsHeaderText}"
+                        <TextBlock Text="{Binding Contacts.Requests.GroupInvitationsHeaderText}"
                                    FontSize="13.5"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
 
                         <TextBlock Text="{Binding L.ContactsGroupInvitesEmpty}"
-                                   IsVisible="{Binding Contacts.HasNoGroupInvitations}"
+                                   IsVisible="{Binding Contacts.Requests.HasNoGroupInvitations}"
                                    FontSize="13"
                                    Margin="0,16"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
 
-                        <ItemsControl ItemsSource="{Binding Contacts.GroupInvitations}">
+                        <ItemsControl ItemsSource="{Binding Contacts.Requests.GroupInvitations}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <WrapPanel Orientation="Horizontal" />
