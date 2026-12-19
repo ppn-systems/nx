@@ -21,7 +21,7 @@
 
 ## Assignment & auto-distribution
 
-UX reference: Pancake-style auto distribution (per channel account). Settings live in `omni_routing_settings` / `omni_routing_agent` / `omni_routing_cycle` / `omni_agent_status` (migration `0005`), all `organization_id`-first with forced RLS. Wire: opcodes `0x4020`–`0x402A` (Get/Set settings, List/Set agent availability, Take, Reset cycle); server code in `Nx.Application/Omnichannel/Routing`, store `PostgresOmniRoutingStore`.
+UX reference: Pancake-style auto distribution (per channel account). Settings live in `omni_routing_settings` / `omni_routing_agent` / `omni_routing_cycle` / `omni_agent_status` (baseline schema), all `organization_id`-first with forced RLS. Wire: opcodes `0x4020`–`0x402A` (Get/Set settings, List/Set agent availability, Take, Reset cycle); server code in `Nx.Application/Omnichannel/Routing`, store `PostgresOmniRoutingStore`.
 
 - **Modes** (`RoutingMode`): `Manual` (queue; supervisors assign), `SelfClaim` (agents `Take`; optional `AutoAssignFirstReplier` claims on first reply), `RoundRobin` (weighted, persisted cycle), `LoadBalanced` (lowest open load, tie → oldest `last_assigned_at`).
 - **Weighted cycle:** each pool agent has `Weight` 1–100; the cycle expands to `weight` slots (optionally shuffled per refill with `Random.Shared`, never `System.Security.Cryptography` in `server/`), is consumed one slot per assignment and persisted so it survives restarts. Saving settings keeps the remaining cycle unless `ApplyNewWeightsNow` / Reset is requested.

@@ -40,7 +40,6 @@ public sealed partial class FriendRequestItemViewModel : ObservableObject
         this.DisplayName = displayName;
         this.DateAndSourceText = dateAndSourceText;
         this.GreetingText = greetingText;
-        this.HasGreeting = !string.IsNullOrWhiteSpace(greetingText);
         this.IsIncoming = isIncoming;
         this.Initials = VietnameseTextFolder.ExtractInitials(displayName);
         this.ColorIndex = colorIndex;
@@ -67,9 +66,6 @@ public sealed partial class FriendRequestItemViewModel : ObservableObject
 
     /// <summary>Optional greeting message.</summary>
     public string GreetingText { get; }
-
-    /// <summary>True when a greeting message is present.</summary>
-    public bool HasGreeting { get; }
 
     /// <summary>True for incoming requests; false for outgoing sent requests.</summary>
     public bool IsIncoming { get; }

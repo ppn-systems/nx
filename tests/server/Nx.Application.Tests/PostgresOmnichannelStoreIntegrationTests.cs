@@ -3,10 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Reflection;
-using System.Text;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Omnichannel;
@@ -91,28 +88,6 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         }
 
         await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
-
-    [Fact]
-    public async Task Migration0002_AppliesTwice_Idempotent()
-    {
-        string sql = ReadMigration0002();
-        for (int i = 0; i < 2; i++)
-        {
-            NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
-            await using (conn.ConfigureAwait(true))
-            {
-                using NpgsqlCommand cmd = new(sql, conn);
-                _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(true);
-            }
-        }
-
-        foreach (string table in s_tenantTables)
-        {
-            Assert.True(await this.ScalarAsync<bool>($"SELECT relforcerowsecurity FROM pg_class WHERE relname = '{table}';").ConfigureAwait(true), table);
-        }
-
-        Assert.False(await this.ScalarAsync<bool>("SELECT relrowsecurity FROM pg_class WHERE relname = 'omni_channel_account_registry';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -436,25 +411,6 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Migration0004_ForcesRlsOnReadTable_AndReappliesIdempotently()
-    {
-        Assembly infra = typeof(SqlMigrationRunner).Assembly;
-        using Stream stream = infra.GetManifestResourceStream("Nx.Infrastructure.Migrations.Scripts.0004_omnichannel_realtime.sql")
-            ?? throw new InvalidOperationException("Missing 0004 migration resource.");
-        using StreamReader reader = new(stream, Encoding.UTF8);
-        string sql = await reader.ReadToEndAsync().ConfigureAwait(true);
-
-        for (int i = 0; i < 2; i++)
-        {
-            await this.ExecAsync(sql).ConfigureAwait(true);
-        }
-
-        Assert.True(await this.ScalarAsync<bool>("SELECT relforcerowsecurity FROM pg_class WHERE relname = 'omni_conversation_read';").ConfigureAwait(true));
-        Assert.Equal(1, await this.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_omni_channel_account_notify';").ConfigureAwait(true));
-        Assert.Equal(1, await this.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_omni_message_delivery_notify';").ConfigureAwait(true));
-    }
-
-    [Fact]
     public async Task ListConversationsForMember_ReportsUnreadPreviewAndPerMemberReadPosition()
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("inbox-a").ConfigureAwait(true);
@@ -736,22 +692,6 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         Assert.Empty(await _stores.Media.ListMediaReferencesAsync(otherOrg, photo.Value).ConfigureAwait(true));
     }
 
-    [Fact]
-    public async Task Migration0008_ReappliesIdempotently_AndAddsTheAvatarHashColumn()
-    {
-        Assembly infra = typeof(SqlMigrationRunner).Assembly;
-        using Stream stream = infra.GetManifestResourceStream("Nx.Infrastructure.Migrations.Scripts.0008_omnichannel_media.sql")
-            ?? throw new InvalidOperationException("Missing 0008 migration resource.");
-        using StreamReader reader = new(stream, Encoding.UTF8);
-        string sql = await reader.ReadToEndAsync().ConfigureAwait(true);
-
-        await this.ExecAsync(sql).ConfigureAwait(true);
-        await this.ExecAsync(sql).ConfigureAwait(true);
-
-        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_name = 'omni_contact' AND column_name = 'avatar_source_hash';").ConfigureAwait(true));
-        Assert.Equal("YES", await this.ScalarAsync<string>("SELECT is_nullable FROM information_schema.columns WHERE table_name = 'storage_object' AND column_name = 'uploader_id';").ConfigureAwait(true));
-    }
-
     private static StorageObjectRecord NewMedia(OrganizationId org, StorageObjectId id, StorageObjectPurpose purpose, string contentType)
         => new()
         {
@@ -780,15 +720,6 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
             Body = body,
             SentAt = new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero),
         };
-
-    private static string ReadMigration0002()
-    {
-        Assembly infra = typeof(SqlMigrationRunner).Assembly;
-        using Stream stream = infra.GetManifestResourceStream("Nx.Infrastructure.Migrations.Scripts.0002_omnichannel.sql")
-            ?? throw new InvalidOperationException("Missing 0002 migration resource.");
-        using StreamReader reader = new(stream, Encoding.UTF8);
-        return reader.ReadToEnd();
-    }
 
     private async Task<(OrganizationId Org, Guid AccountId)> SeedAccountAsync(string slug)
     {

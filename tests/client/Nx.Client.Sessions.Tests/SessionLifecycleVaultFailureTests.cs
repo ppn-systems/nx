@@ -30,7 +30,7 @@ public sealed class SessionLifecycleVaultFailureTests
         Assert.NotNull(await r.Vault.InnerReadAsync(TestData.Key()).ConfigureAwait(true));
 
         r.Vault.ThrowOnRead = false;
-        r.Time.Advance(TimeSpan.FromSeconds(1));
+        r.Time.Advance(ReconnectBackoff.DelayFor(0, 0.5));
         await Spin.UntilAsync(() => r.AuthenticatedCount == 1, "authenticated after the vault recovered").ConfigureAwait(true);
 
         Assert.Equal(SessionState.Connected, r.Lifecycle.State);
@@ -54,7 +54,7 @@ public sealed class SessionLifecycleVaultFailureTests
         Assert.NotNull(await r.Vault.InnerReadAsync(TestData.Key()).ConfigureAwait(true));
 
         r.Vault.ThrowOnDeviceId = false;
-        r.Time.Advance(TimeSpan.FromSeconds(1));
+        r.Time.Advance(ReconnectBackoff.DelayFor(0, 0.5));
         await Spin.UntilAsync(() => r.AuthenticatedCount == 1, "authenticated after the vault recovered").ConfigureAwait(true);
 
         Assert.Equal(SessionState.Connected, r.Lifecycle.State);
