@@ -49,7 +49,7 @@ services:
     tmpfs: [/tmp]
     mem_limit: 128m
 
-  # One-shot (owner): applies schema migrations as the owner role (migrations run DML on FORCE-RLS tables), then exits.
+  # One-shot (owner): applies schema migrations as the owner role (the baseline creates extensions, the nx_app role and tables, which needs owner rights; migrations carry no DML on FORCE-RLS tables), then exits.
   migrate-init:
     image: ghcr.io/ppn-systems/nx-host:${NX_IMAGE_TAG:?}
     restart: "no"

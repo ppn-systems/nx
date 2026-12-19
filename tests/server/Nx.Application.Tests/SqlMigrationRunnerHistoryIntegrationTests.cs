@@ -1,0 +1,115 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Npgsql;
+using Nx.Infrastructure.Migrations;
+using Nx.Infrastructure.Persistence;
+using Testcontainers.PostgreSql;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary>History handling of <see cref="SqlMigrationRunner"/>: legacy histories are refused, the baseline is recorded once.</summary>
+[Trait("Category", "Integration")]
+public sealed class SqlMigrationRunnerHistoryIntegrationTests : IAsyncLifetime
+{
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
+        .WithImage("postgres:17-alpine")
+        .Build();
+
+    private NpgsqlDataSource? _dataSource;
+
+    public async Task InitializeAsync()
+    {
+        await _postgres.StartAsync().ConfigureAwait(false);
+        _dataSource = PostgresDataSourceFactory.Create(_postgres.GetConnectionString());
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_dataSource is not null)
+        {
+            await _dataSource.DisposeAsync().ConfigureAwait(false);
+        }
+
+        await _postgres.DisposeAsync().ConfigureAwait(false);
+    }
+
+    [Fact]
+    public async Task Migrate_LegacyHistoryWithoutBaseline_ThrowsAndAppliesNothing()
+    {
+        await this.ExecAsync(
+            """
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version         text PRIMARY KEY,
+                checksum        bytea NOT NULL,
+                applied_at      timestamptz NOT NULL DEFAULT now()
+            );
+            INSERT INTO schema_migrations (version, checksum) VALUES ('0013_omni_inbound_event_backoff.sql', '\x00');
+            """).ConfigureAwait(true);
+
+        // Twice: the second call proves the advisory lock was released by the first refusal.
+        _ = await Assert.ThrowsAsync<LegacyMigrationHistoryException>(() => SqlMigrationRunner.MigrateAsync(_dataSource!)).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<LegacyMigrationHistoryException>(() => SqlMigrationRunner.MigrateAsync(_dataSource!)).ConfigureAwait(true);
+
+        Assert.Equal(1L, await this.ScalarAsync("SELECT count(*) FROM schema_migrations").ConfigureAwait(true));
+        Assert.Equal(
+            0L,
+            await this.ScalarAsync("SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'schema_migrations'").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Migrate_EmptyDatabase_RecordsOnlyTheBaseline()
+    {
+        await SqlMigrationRunner.MigrateAsync(_dataSource!).ConfigureAwait(true);
+        await SqlMigrationRunner.MigrateAsync(_dataSource!).ConfigureAwait(true);
+
+        Assert.Equal(["0001_baseline.sql"], await this.VersionsAsync().ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Migrate_BaselineRecordedWithUnknownLaterVersion_Succeeds()
+    {
+        await SqlMigrationRunner.MigrateAsync(_dataSource!).ConfigureAwait(true);
+        await this.ExecAsync("INSERT INTO schema_migrations (version, checksum) VALUES ('9999_future.sql', '\\x00');").ConfigureAwait(true);
+
+        await SqlMigrationRunner.MigrateAsync(_dataSource!).ConfigureAwait(true);
+
+        Assert.Contains("9999_future.sql", await this.VersionsAsync().ConfigureAwait(true));
+    }
+
+    private async Task ExecAsync(string sql)
+    {
+        using NpgsqlCommand cmd = _dataSource!.CreateCommand(sql);
+        _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+    }
+
+    private async Task<long> ScalarAsync(string sql)
+    {
+        using NpgsqlCommand cmd = _dataSource!.CreateCommand(sql);
+        object? value = await cmd.ExecuteScalarAsync().ConfigureAwait(false);
+        return value is long count ? count : -1L;
+    }
+
+    private async Task<string[]> VersionsAsync()
+    {
+        List<string> versions = [];
+        NpgsqlConnection conn = await _dataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (conn.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new("SELECT version FROM schema_migrations ORDER BY version", conn);
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync().ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync().ConfigureAwait(false))
+                {
+                    versions.Add(reader.GetString(0));
+                }
+            }
+        }
+
+        return [.. versions];
+    }
+}

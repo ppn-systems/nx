@@ -17,7 +17,7 @@ Execution prompts are often run unattended by a smaller model (`prompt-orchestra
 1. **Investigate before writing.** Read the code, skills (`.agents/skills/`), and ADRs involved. Cite every verified fact as `path:line` and keep **verified** facts strictly separate from **suspected** ones. Check `git log --oneline origin/master -- <paths>` and `docs/execution/` (if present) for earlier prompts touching the same area.
 2. **Scope one concern, one slice.** Cross-cutting shared files get their own dedicated prompt (or explicit `Depends on` sequencing):
    - Wire contracts & golden manifest: `contracts/Nx.Contracts.*`, `tests/contracts/Nx.Contracts.Tests/wire-manifest.v1.txt`
-   - PostgreSQL migrations: `server/Nx.Infrastructure/Migrations/Scripts/*.sql`
+   - PostgreSQL migrations: `server/Nx.Infrastructure/Migrations/Scripts/*.sql`; the baseline is `0001_baseline.sql`, the next free script is `0002_*.sql`
    - Host composition roots: `server/Nx.Host/Startup.cs`, `server/Nx.Host/Program.cs`, `app/Nx.Shell/ShellApplication.cs`
    - Shared localization resources: `ui/Nx.UI.Core/Resources/Strings*.resx`, `ui/Nx.UI.Core/Localization/LocalizationService.Strings.cs`
    - Build/package configuration: `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, `Nx.sln`, `**/*.slnx`
