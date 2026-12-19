@@ -194,4 +194,14 @@ public sealed class OrganizationSettingsScreenTests
         Assert.DoesNotContain("{0}", map["Audit_Sentence_42"], StringComparison.Ordinal);
         Assert.DoesNotContain("{0}", map["Audit_Sentence_43"], StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void SettingsPage_RecreatesTheCheckboxAfterAFailedSave()
+    {
+        string razor = PortalAssets.ReadSource("Pages/Settings.razor");
+
+        Assert.Contains("@key=\"_renderVersion\"", razor, StringComparison.Ordinal);
+        int failure = razor.IndexOf("else", razor.IndexOf("Toast_SettingsSaved", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.True(failure > 0 && razor.IndexOf("_renderVersion++", failure, StringComparison.Ordinal) > failure, "A failed save must bump the key.");
+    }
 }
