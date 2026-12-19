@@ -20,8 +20,13 @@
         try { return store ? store.getItem(key) : null; } catch (e) { return null; }
     }
 
+    // True only when the value was stored and reads back (a silently dropped write reports false).
     function set(store, key, value) {
-        try { if (store) { store.setItem(key, value); } } catch (e) { /* storage blocked or full */ }
+        try {
+            if (!store) { return false; }
+            store.setItem(key, value);
+            return store.getItem(key) === value;
+        } catch (e) { return false; /* storage blocked or full */ }
     }
 
     function remove(store, key) {
@@ -38,13 +43,10 @@
         },
 
         write: function (json, persistent) {
-            if (persistent) {
-                set(local(), ENTRY_KEY, json);
-                remove(session(), ENTRY_KEY);
-            } else {
-                set(session(), ENTRY_KEY, json);
-                remove(local(), ENTRY_KEY);
-            }
+            var stored = persistent ? set(local(), ENTRY_KEY, json) : set(session(), ENTRY_KEY, json);
+            if (!stored) { return false; }
+            remove(persistent ? session() : local(), ENTRY_KEY);
+            return true;
         },
 
         clear: function () {

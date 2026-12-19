@@ -27,6 +27,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
     private readonly List<(OrganizationId OrganizationId, AgentAvailabilityRow Agent)> _availability = [];
     private readonly List<(OrganizationId OrganizationId, IReadOnlyList<TagRecord> Tags)> _tagCatalogs = [];
     private readonly List<(OrganizationId OrganizationId, Guid ConversationId, IReadOnlyList<Guid> TagIds)> _taggedConversations = [];
+    private readonly List<(OrganizationId OrganizationId, ConversationSummary Summary, IReadOnlyList<Guid> TagIds)> _taggedSummaries = [];
     private readonly List<(OrganizationId OrganizationId, QuickReplyScope Scope, MemberId? Owner)> _quickReplyChanges = [];
     private readonly List<(OrganizationId OrganizationId, ContactProfile Contact, IReadOnlyList<ConversationSummary> Conversations)> _contactChanges = [];
 
@@ -153,6 +154,9 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
     public IReadOnlyList<(OrganizationId OrganizationId, Guid ConversationId, IReadOnlyList<Guid> TagIds)> TaggedConversations
         => this.Snapshot(_taggedConversations);
 
+    public IReadOnlyList<(OrganizationId OrganizationId, ConversationSummary Summary, IReadOnlyList<Guid> TagIds)> TaggedSummaries
+        => this.Snapshot(_taggedSummaries);
+
     public IReadOnlyList<(OrganizationId OrganizationId, QuickReplyScope Scope, MemberId? Owner)> QuickReplyChanges
         => this.Snapshot(_quickReplyChanges);
 
@@ -177,6 +181,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
         lock (_gate)
         {
             _taggedConversations.Add((organizationId, conversation.Conversation.Id, tagIds));
+            _taggedSummaries.Add((organizationId, conversation, tagIds));
         }
 
         this.SignalChange();

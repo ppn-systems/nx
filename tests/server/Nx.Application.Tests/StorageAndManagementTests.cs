@@ -508,6 +508,9 @@ public sealed class StorageAndManagementTests
         public Task<IReadOnlyList<RoutingAgent>> GetAgentsAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
             => _inner.GetAgentsAsync(organizationId, channelAccountId, ct);
 
+        public Task<IReadOnlyList<Guid>> ListPoolMemberIdsAsync(OrganizationId organizationId, IReadOnlyList<Guid> channelAccountIds, CancellationToken ct = default)
+            => _inner.ListPoolMemberIdsAsync(organizationId, channelAccountIds, ct);
+
         public Task<RoutingSettings?> SaveSettingsAsync(
             OrganizationId organizationId,
             RoutingSettings settings,

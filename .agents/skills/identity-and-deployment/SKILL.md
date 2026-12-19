@@ -51,7 +51,7 @@ Client connects directly to WebSocket (`wss://host/ws/` or loopback `ws://`)
 ## Non-negotiables — Deployment
 
 - One org lives entirely on one node. SaaS keeps an org→node map; clients learn their home node after sign-in (redirect with handoff ticket) and cache it. Keep a backplane seam (interface), do not build it.
-- Self-host = one docker compose: `Nx.Host` (`server/Nx.Host`, Native AOT), `Nx.Sidecar` (`satellites/Nx.Sidecar`), `Nx.Connector.Zalo`, `Nx.Connector.Messenger`, PostgreSQL, SeaweedFS (or local disk), plus a TLS reverse proxy.
+- Self-host = one docker compose: `Nx.Host` (`server/Nx.Host`, Native AOT), `Nx.Sidecar` (`satellites/Nx.Sidecar`), `Nx.Connector.Zalo`, `Nx.Connector.Messenger`, `Nx.FCM` (optional, profile `push`), PostgreSQL, SeaweedFS (or local disk), plus a `cloudflared` tunnel for ingress (`deploy/docker-compose.yml`).
 - HTTP sidecar (`Nx.Sidecar`) serves only: Facebook webhooks, file presign/upload/download, `/healthz`. Any other HTTP endpoint is a violation.
 - Server X25519 identity key is a crown jewel: persisted volume (`nx_host_identity`, `docs/deploy/README.md:46-49`), included (encrypted) in backups.
 - `C2S/WireHello` → `S2C/WireHelloReply` rejects mismatches (`WireHelloStatus.VersionMismatch` + `RequiredVersion` + disconnect) and clients show "update required". Wire changes are additive (new opcodes), never field reorders.

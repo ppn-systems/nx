@@ -118,7 +118,7 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                OrganizationRbacService rbac = new(_identityStore, _identityStore, new MemberPermissionResolver(_identityStore, _identityStore, realtime, _time), realtime, _time);
+                OrganizationRbacService rbac = new(_identityStore, _identityStore, new MemberPermissionResolver(_identityStore, _identityStore, _identityStore, realtime, _time), realtime, _time);
                 IdentitySessionService service = new(
                     _identityStore,
                     _identityStore,
@@ -146,7 +146,6 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
                 }),
             omniTagFactory: notifier => new TagService(
                 tagStore,
-                _omniStore,
                 new InMemoryInboxQueryStore(_omniStore),
                 _identityStore,
                 notifier,

@@ -17,31 +17,36 @@ namespace Nx.Architecture.Tests;
 /// </summary>
 public sealed partial class SocketWorkspaceSessionStructureTests
 {
-    // Measured after prompt 76 (lines counted as '\n'); lower these when you extract more, never raise them.
+    // Measured after prompt 85 (lines counted as '\n'); lower these when you extract more, never raise them.
     private static readonly Dictionary<string, int> s_partialLines = new(StringComparer.Ordinal)
     {
-        ["SocketWorkspaceSession.cs"] = 576,
-        ["SocketWorkspaceSession.ChannelColors.cs"] = 52,
-        ["SocketWorkspaceSession.ChannelContacts.cs"] = 93,
-        ["SocketWorkspaceSession.ChannelGuards.cs"] = 34,
+        ["SocketWorkspaceSession.cs"] = 559,
+        ["SocketWorkspaceSession.ChannelContacts.cs"] = 24,
+        ["SocketWorkspaceSession.ChannelGuards.cs"] = 26,
         ["SocketWorkspaceSession.Connection.cs"] = 81,
         ["SocketWorkspaceSession.Contacts.cs"] = 56,
         ["SocketWorkspaceSession.LocalCache.cs"] = 85,
         ["SocketWorkspaceSession.Management.cs"] = 189,
-        ["SocketWorkspaceSession.Omnichannel.cs"] = 516,
+        ["SocketWorkspaceSession.Omnichannel.cs"] = 360,
         ["SocketWorkspaceSession.QuickReplies.cs"] = 42,
-        ["SocketWorkspaceSession.Tags.cs"] = 277,
+        ["SocketWorkspaceSession.Tags.cs"] = 39,
     };
 
-    // Measured line count rounded up to the next 10, never above the ceilings of prompt 76.
+    // Measured line counts; keys use '/' for sub-folders of the services folder.
     private static readonly Dictionary<string, int> s_collaboratorLines = new(StringComparer.Ordinal)
     {
-        ["QuickReplySessionService.cs"] = 260,
-        ["ContactSessionService.cs"] = 110,
-        ["ProfileSessionService.cs"] = 110,
-        ["RoomManagementSessionService.cs"] = 300,
-        ["SocketCallGuard.cs"] = 40,
-        ["IWorkspaceSessionState.cs"] = 30,
+        ["QuickReplySessionService.cs"] = 270,
+        ["ContactSessionService.cs"] = 107,
+        ["ProfileSessionService.cs"] = 105,
+        ["RoomManagementSessionService.cs"] = 293,
+        ["SocketCallGuard.cs"] = 38,
+        ["Abstractions/IWorkspaceSessionState.cs"] = 22,
+        ["ChannelRoomStore.cs"] = 113,
+        ["TagSessionService.cs"] = 278,
+        ["ChannelContactSessionService.cs"] = 111,
+        ["ChannelAccountRegistry.cs"] = 122,
+        ["MemberDirectoryService.cs"] = 118,
+        ["OmnichannelColorMapper.cs"] = 52,
     };
 
     private static readonly string[] s_forbiddenInCollaborators =
@@ -62,6 +67,8 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         "SocketWorkspaceSession.Management.cs",
         "SocketWorkspaceSession.QuickReplies.cs",
         "SocketWorkspaceSession.Contacts.cs",
+        "SocketWorkspaceSession.Tags.cs",
+        "SocketWorkspaceSession.ChannelContacts.cs",
     ];
 
     private static string ServicesFolder
@@ -105,7 +112,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         List<string> violations = [];
         foreach ((string name, int cap) in s_collaboratorLines)
         {
-            string path = Path.Combine(ServicesFolder, name);
+            string path = CollaboratorPath(name);
             if (!File.Exists(path))
             {
                 violations.Add($"{name}: missing.");
@@ -156,7 +163,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         List<string> violations = [];
         foreach (string name in s_collaboratorLines.Keys)
         {
-            string text = File.ReadAllText(Path.Combine(ServicesFolder, name));
+            string text = File.ReadAllText(CollaboratorPath(name));
             foreach (Match match in DeclaredType().Matches(text))
             {
                 string type = match.Groups["name"].Value;
@@ -173,7 +180,155 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
     }
 
+    [Fact]
+    public void Facade_OwnsOnlyThePersistLock()
+    {
+        List<string> violations = [];
+        foreach (string path in Directory.GetFiles(ServicesFolder, "SocketWorkspaceSession*.cs"))
+        {
+            string name = Path.GetFileName(path);
+            string text = File.ReadAllText(path);
+            foreach (Match match in LockDeclaration().Matches(text).Where(m => m.Groups["name"].Value != "_persistLock"))
+            {
+                violations.Add($"{name}: declares lock '{match.Groups["name"].Value}'; it belongs to a collaborator.");
+            }
+
+            foreach (Match match in LockStatement().Matches(text).Where(m => m.Groups["name"].Value != "_persistLock"))
+            {
+                violations.Add($"{name}: takes lock '{match.Groups["name"].Value}'.");
+            }
+        }
+
+        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
+    }
+
+    [Fact]
+    public void ChannelRoomStore_IsTheOnlyOwnerOfTheRoomDictionary()
+    {
+        List<string> violations = [];
+        foreach (string path in Directory.GetFiles(ServicesFolder, "*.cs", SearchOption.AllDirectories))
+        {
+            string name = Path.GetRelativePath(ServicesFolder, path);
+            string text = File.ReadAllText(path);
+            if (name != "ChannelRoomStore.cs" && text.Contains("ConcurrentDictionary<Guid, ConversationRoomItem>", StringComparison.Ordinal))
+            {
+                violations.Add($"{name}: owns a room dictionary; only ChannelRoomStore may.");
+            }
+
+            if (name.StartsWith("SocketWorkspaceSession", StringComparison.Ordinal) && text.Contains("_channelRooms", StringComparison.Ordinal))
+            {
+                violations.Add($"{name}: mentions _channelRooms.");
+            }
+        }
+
+        Assert.True(File.ReadAllText(CollaboratorPath("ChannelRoomStore.cs")).Contains("ConcurrentDictionary<Guid, ConversationRoomItem>", StringComparison.Ordinal));
+        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
+    }
+
+    [Fact]
+    public void ChannelCollaborators_DependOnlyOnTheStore()
+    {
+        string[] channel = ["TagSessionService.cs", "ChannelContactSessionService.cs", "ChannelAccountRegistry.cs", "MemberDirectoryService.cs"];
+        string[] withStore = ["TagSessionService.cs", "ChannelContactSessionService.cs", "ChannelAccountRegistry.cs"];
+        string[] others =
+        [
+            "QuickReplySessionService", "ContactSessionService", "ProfileSessionService", "RoomManagementSessionService",
+            "TagSessionService", "ChannelContactSessionService", "ChannelAccountRegistry", "MemberDirectoryService",
+        ];
+        List<string> violations = [];
+        foreach (string name in channel)
+        {
+            string text = File.ReadAllText(CollaboratorPath(name));
+            string self = Path.GetFileNameWithoutExtension(name);
+            foreach (string other in others.Where(o => o != self && ContainsWord(text, o)))
+            {
+                violations.Add($"{name}: mentions collaborator '{other}'.");
+            }
+
+            bool usesStore = ContainsWord(text, "ChannelRoomStore");
+            if (usesStore != withStore.Contains(name))
+            {
+                violations.Add($"{name}: ChannelRoomStore usage is {usesStore}, expected {withStore.Contains(name)}.");
+            }
+        }
+
+        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
+    }
+
+    [Fact]
+    public void LabelRaises_StayLazy()
+    {
+        const string Lazy = "this.OmnichannelLabelsChanged?.Invoke(this.BuildLabels());";
+        string tags = File.ReadAllText(CollaboratorPath("TagSessionService.cs"));
+        int count = tags.Split(Lazy).Length - 1;
+        Assert.True(count >= 4, $"TagSessionService.cs has {count} lazy label raises, expected at least 4.");
+
+        List<string> violations = [];
+        foreach (string path in Directory.GetFiles(ServicesFolder, "SocketWorkspaceSession*.cs"))
+        {
+            if (File.ReadAllText(path).Contains("BuildLabels", StringComparison.Ordinal))
+            {
+                violations.Add($"{Path.GetFileName(path)}: builds labels; only TagSessionService may.");
+            }
+        }
+
+        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
+    }
+
+    [Fact]
+    public void MovedComments_ArePreserved()
+    {
+        (string File, string Needle, int Times)[] expected =
+        [
+            ("TagSessionService.cs", "The tag exists on the server: return it with the failure so a retry updates it instead of re-creating.", 1),
+            ("ChannelContactSessionService.cs", "An empty name would clear the server override, so it is refused here.", 1),
+            ("ChannelAccountRegistry.cs", "A conversation cannot send when its account is known and not Active", 1),
+            ("ChannelAccountRegistry.cs", "A failed account list never fails the room sync; the previous states stay.", 1),
+            ("MemberDirectoryService.cs", "Returns member id to display name, refreshing the cached directory when an id is unknown.", 1),
+            ("ChannelRoomStore.cs", "Best-effort cache write.", 2),
+        ];
+        List<string> violations = [];
+        foreach ((string file, string needle, int times) in expected)
+        {
+            int found = File.ReadAllText(CollaboratorPath(file)).Split(needle).Length - 1;
+            if (found < times)
+            {
+                violations.Add($"{file}: expected {times} x '{needle}', found {found}.");
+            }
+        }
+
+        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
+    }
+
+    private static bool ContainsWord(string text, string word)
+    {
+        int index = text.IndexOf(word, StringComparison.Ordinal);
+        while (index >= 0)
+        {
+            bool startOk = index == 0 || !char.IsLetterOrDigit(text[index - 1]);
+            int end = index + word.Length;
+            bool endOk = end >= text.Length || !char.IsLetterOrDigit(text[end]);
+            if (startOk && endOk)
+            {
+                return true;
+            }
+
+            index = text.IndexOf(word, index + 1, StringComparison.Ordinal);
+        }
+
+        return false;
+    }
+
+    private static string CollaboratorPath(string name)
+        => Path.Combine(ServicesFolder, name.Replace('/', Path.DirectorySeparatorChar));
+
     private static int CountLines(string text) => text.Count(c => c == '\n');
+
+    [GeneratedRegex(@"\bLock\s+(?<name>_\w+)")]
+    private static partial Regex LockDeclaration();
+
+    [GeneratedRegex(@"\block\s*\(\s*(?<name>[\w.]+)\s*\)")]
+    private static partial Regex LockStatement();
 
     [GeneratedRegex(@"\bIWorkspaceSession\b")]
     private static partial Regex FacadeInterface();

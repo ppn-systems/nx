@@ -30,6 +30,8 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
     });
 
     private const int SqliteNotADb = 26; // SQLITE_NOTADB
+    private const int PurgeBatchSize = 5000;
+    private static readonly TimeSpan s_purgeInterval = TimeSpan.FromMinutes(15);
 
     private readonly SqliteConnection _connection;
     private readonly TimeProvider _time;
@@ -41,8 +43,12 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
     private bool _disposed;
     private int _workerThreadId;
 
-    private SqliteLocalWorkspaceStore(string scopeKey, SqliteConnection connection, TimeProvider time)
+    /// <remarks>Read and written only on the worker thread.</remarks>
+    private long _nextPurgeAtUnixMs;
+
+    private SqliteLocalWorkspaceStore(string scopeKey, SqliteConnection connection, TimeProvider time, long nextPurgeAtUnixMs)
     {
+        this._nextPurgeAtUnixMs = nextPurgeAtUnixMs; // the open path just purged one batch
         this.ScopeKey = scopeKey;
         _connection = connection;
         _time = time;
@@ -155,6 +161,9 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
     /// <param name="time">Optional clock used for message expiry.</param>
     /// <param name="databaseKey">Optional raw 32-byte key; when given the file is encrypted (plaintext files are encrypted in place, unreadable ones moved aside).</param>
     /// <param name="ct">Cancellation token.</param>
+    /// <exception cref="LocalStoreSchemaTooNewException">The file was written by a newer app version; it is left untouched.</exception>
+    /// <exception cref="SqliteException">The database could not be opened or migrated.</exception>
+    /// <exception cref="System.IO.IOException">The database file or directory could not be accessed.</exception>
     public static async Task<SqliteLocalWorkspaceStore> OpenAsync(
         string scopeKey,
         string? databasePath = null,
@@ -186,7 +195,15 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             }
 
             await ExecuteAsync(connection, "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;", ct).ConfigureAwait(false);
-            await MigrateAsync(connection, ct).ConfigureAwait(false);
+            await LocalStoreMigrator.MigrateAsync(connection, ct).ConfigureAwait(false);
+            try
+            {
+                _ = await PurgeExpiredAsync(connection, (time ?? TimeProvider.System).GetUtcNow().ToUnixTimeMilliseconds(), ct).ConfigureAwait(false);
+            }
+            catch (SqliteException)
+            {
+                // A failed purge must not block opening; the next write or call retries.
+            }
         }
         catch
         {
@@ -194,7 +211,8 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             throw;
         }
 
-        return new SqliteLocalWorkspaceStore(scopeKey, connection, time ?? TimeProvider.System);
+        TimeProvider clock = time ?? TimeProvider.System;
+        return new SqliteLocalWorkspaceStore(scopeKey, connection, clock, clock.GetUtcNow().ToUnixTimeMilliseconds() + (long)s_purgeInterval.TotalMilliseconds);
     }
 
     private static async Task<SqliteConnection> OpenRawAsync(string path, byte[]? key, CancellationToken ct)
@@ -435,6 +453,7 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
             await this.UpsertMessagesCoreAsync(roomId, messages, tx, workerCt).ConfigureAwait(false);
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
+            await this.PurgeIfDueAsync(workerCt).ConfigureAwait(false);
         }, ct);
     }
 
@@ -454,6 +473,7 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
 
             await this.UpsertMessagesCoreAsync(roomId, messages, tx, workerCt).ConfigureAwait(false);
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
+            await this.PurgeIfDueAsync(workerCt).ConfigureAwait(false);
         }, ct);
     }
 
@@ -695,40 +715,66 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
         _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
-    private static async Task MigrateAsync(SqliteConnection connection, CancellationToken ct)
+    /// <summary>
+    /// Deletes one batch (at most 5000) of expired messages and their <c>saved_attachments</c> rows.
+    /// The predicate is identical to the one <see cref="LoadMessagesAsync"/> hides rows with. It never deletes files
+    /// and never changes <c>room_sync_state</c>.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The number of messages deleted.</returns>
+    public Task<int> PurgeExpiredAsync(CancellationToken ct = default)
+        => this.RunAsync(async workerCt =>
+        {
+            long now = this._time.GetUtcNow().ToUnixTimeMilliseconds();
+            int deleted = await PurgeExpiredAsync(this._connection, now, workerCt).ConfigureAwait(false);
+            this._nextPurgeAtUnixMs = deleted >= PurgeBatchSize ? now : now + (long)s_purgeInterval.TotalMilliseconds;
+            return deleted;
+        }, ct);
+
+    internal static async Task<int> PurgeExpiredAsync(SqliteConnection connection, long nowUnixMs, CancellationToken ct)
     {
-        long version;
-        using (SqliteCommand read = connection.CreateCommand())
-        {
-            read.CommandText = "PRAGMA user_version";
-            object? value = await read.ExecuteScalarAsync(ct).ConfigureAwait(false);
-            version = value is long l ? l : 0L;
-        }
+        SqliteTransaction tx = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+        await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
 
-        if (version > LocalStoreSchema.CurrentVersion)
+        async Task<int> RunAsync(string sql, bool bind)
         {
-            throw new InvalidOperationException("The local workspace database was created by a newer app version.");
-        }
-
-        if (version == 0)
-        {
-            SqliteTransaction tx = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
-            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
-            using (SqliteCommand ddl = connection.CreateCommand())
+            using SqliteCommand cmd = connection.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = sql;
+            if (bind)
             {
-                ddl.Transaction = tx;
-                ddl.CommandText = LocalStoreSchema.V1;
-                _ = await ddl.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                _ = cmd.Parameters.AddWithValue("$now", nowUnixMs);
+                _ = cmd.Parameters.AddWithValue("$limit", PurgeBatchSize);
             }
 
-            using (SqliteCommand stamp = connection.CreateCommand())
-            {
-                stamp.Transaction = tx;
-                stamp.CommandText = string.Create(CultureInfo.InvariantCulture, $"PRAGMA user_version = {LocalStoreSchema.CurrentVersion}");
-                _ = await stamp.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
+            return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
 
-            await tx.CommitAsync(ct).ConfigureAwait(false);
+        _ = await RunAsync("CREATE TEMP TABLE IF NOT EXISTS purge_ids(message_id TEXT PRIMARY KEY) WITHOUT ROWID", false).ConfigureAwait(false);
+        _ = await RunAsync("DELETE FROM purge_ids", false).ConfigureAwait(false);
+        _ = await RunAsync("INSERT INTO purge_ids SELECT message_id FROM messages WHERE expires_at_unix_ms > 0 AND expires_at_unix_ms <= $now LIMIT $limit", true).ConfigureAwait(false);
+        _ = await RunAsync("DELETE FROM saved_attachments WHERE message_id IN (SELECT message_id FROM purge_ids)", false).ConfigureAwait(false);
+        int deleted = await RunAsync("DELETE FROM messages WHERE message_id IN (SELECT message_id FROM purge_ids)", false).ConfigureAwait(false);
+        await tx.CommitAsync(ct).ConfigureAwait(false);
+        return deleted;
+    }
+
+    private async Task PurgeIfDueAsync(CancellationToken ct)
+    {
+        long now = this._time.GetUtcNow().ToUnixTimeMilliseconds();
+        if (now < this._nextPurgeAtUnixMs)
+        {
+            return;
+        }
+
+        try
+        {
+            int deleted = await PurgeExpiredAsync(this._connection, now, ct).ConfigureAwait(false);
+            this._nextPurgeAtUnixMs = deleted >= PurgeBatchSize ? now : now + (long)s_purgeInterval.TotalMilliseconds;
+        }
+        catch (SqliteException)
+        {
+            // A failed purge never fails the caller's committed write.
         }
     }
 

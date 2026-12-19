@@ -36,6 +36,14 @@ public sealed class ChannelAccountsScreen : IDisposable
     private IDisposable? _subscription;
     private ITimer? _pollTimer;
 
+    // Latest-wins bookkeeping (single-threaded WebAssembly: no locks).
+    private bool _loading;
+    private bool _rerun;
+    private TaskCompletionSource? _followUp;
+    private long _revision;
+    private readonly Dictionary<Guid, long> _pushedAt = [];
+    private int _generation;
+
     /// <summary>Initializes the screen.</summary>
     /// <param name="client">Accessor of the live omnichannel client.</param>
     /// <param name="can">Permission check of the signed-in member.</param>
@@ -148,6 +156,7 @@ public sealed class ChannelAccountsScreen : IDisposable
                 this.NeedsReloginCount = 0;
                 this.IsForbidden = false;
                 this.ErrorKey = null;
+                this.IsLoading = false;
                 this.RaiseChanged();
             }
 
@@ -161,14 +170,15 @@ public sealed class ChannelAccountsScreen : IDisposable
 
         this.Detach();
         _attached = client;
+        _generation++;
         _subscription = client.SubscribeChannelAccountStatusChanges(this.OnStatusChanged);
         _pollTimer = _time.CreateTimer(this.OnPoll, null, s_poll, s_poll);
         this.ZaloLogin.OnConnectionReplaced();
-        await this.LoadCoreAsync(showSkeleton: true, CancellationToken.None).ConfigureAwait(false);
+        await this.LoadCoreAsync(showSkeleton: true, CancellationToken.None, explicitLoad: true).ConfigureAwait(false);
     }
 
     /// <summary>Loads the account list.</summary>
-    public Task LoadAsync(CancellationToken ct = default) => this.LoadCoreAsync(this.Rows.Count == 0, ct);
+    public Task LoadAsync(CancellationToken ct = default) => this.LoadCoreAsync(this.Rows.Count == 0, ct, explicitLoad: true);
 
     /// <summary>Disconnects <paramref name="row"/>; the new state arrives from the server.</summary>
     public Task<bool> DisconnectAsync(ChannelAccountSnapshot row)
@@ -226,7 +236,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         }
 
         string? failure = this.ErrorKey;
-        await this.LoadCoreAsync(showSkeleton: false, CancellationToken.None).ConfigureAwait(false);
+        await this.LoadCoreAsync(showSkeleton: false, CancellationToken.None, explicitLoad: true).ConfigureAwait(false);
         if (failure is not null)
         {
             this.ErrorKey = failure;
@@ -236,7 +246,65 @@ public sealed class ChannelAccountsScreen : IDisposable
         return ok;
     }
 
-    private async Task LoadCoreAsync(bool showSkeleton, CancellationToken ct)
+    // At most one list request runs at a time. A poll never queues behind a running load; an explicit load
+    // (sync, command reload, picker or Zalo callback) arriving meanwhile is answered by exactly one follow-up
+    // load, so a command's reload is never lost.
+    private Task LoadCoreAsync(bool showSkeleton, CancellationToken ct, bool explicitLoad)
+    {
+        if (_loading)
+        {
+            if (!explicitLoad)
+            {
+                return Task.CompletedTask;
+            }
+
+            _rerun = true;
+            _followUp ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            return _followUp.Task;
+        }
+
+        _loading = true;
+        return this.RunLoadsAsync(showSkeleton, ct);
+    }
+
+    private async Task RunLoadsAsync(bool showSkeleton, CancellationToken ct)
+    {
+        try
+        {
+            TaskCompletionSource? waiting = null;
+            bool skeleton = showSkeleton;
+            while (true)
+            {
+                _rerun = false;
+                try
+                {
+                    await this.LoadOnceAsync(skeleton, ct).ConfigureAwait(false);
+                }
+                finally
+                {
+                    _ = waiting?.TrySetResult();
+                }
+
+                if (!_rerun)
+                {
+                    break;
+                }
+
+                waiting = _followUp;
+                _followUp = null;
+                skeleton = false;
+            }
+        }
+        finally
+        {
+            _loading = false;
+            _rerun = false;
+            _ = _followUp?.TrySetResult();
+            _followUp = null;
+        }
+    }
+
+    private async Task LoadOnceAsync(bool showSkeleton, CancellationToken ct)
     {
         IOmnichannelSocketClient? client = _client();
         if (client is null)
@@ -244,16 +312,27 @@ public sealed class ChannelAccountsScreen : IDisposable
             return;
         }
 
+        int generation = _generation;
+        long started = _revision;
         this.IsLoading = showSkeleton && this.Rows.Count == 0;
         this.ErrorKey = null;
         this.IsForbidden = false;
         this.RaiseChanged();
+        bool discarded = false;
         try
         {
             ListChannelAccountsOutcome outcome = await client.ListChannelAccountsAsync(ct).ConfigureAwait(false);
+            if (generation != _generation || !ReferenceEquals(client, _client()))
+            {
+                // The connection was replaced while the request ran: the new connection's own load owns the state.
+                discarded = true;
+                return;
+            }
+
             if (outcome.IsOk)
             {
-                this.SetRows(outcome.Accounts);
+                this.SetRows(this.MergeWithPushes(outcome.Accounts, started));
+                this.PrunePushes(started);
             }
             else
             {
@@ -263,20 +342,94 @@ public sealed class ChannelAccountsScreen : IDisposable
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex))
         {
+            if (generation != _generation)
+            {
+                discarded = true;
+                return;
+            }
+
             this.ErrorKey = ScreenErrors.Network;
         }
         finally
         {
-            this.IsLoading = false;
+            if (!discarded && generation == _generation)
+            {
+                this.IsLoading = false;
+            }
         }
 
         this.RaiseChanged();
     }
 
-    private void OnPoll(object? state) => _ = this.LoadCoreAsync(showSkeleton: false, CancellationToken.None);
+    // A response only reflects the server before the request was sent: a row pushed after that point is newer.
+    private List<ChannelAccountSnapshot> MergeWithPushes(IReadOnlyList<ChannelAccountSnapshot> response, long started)
+    {
+        Dictionary<Guid, ChannelAccountSnapshot> local = [];
+        foreach (ChannelAccountSnapshot row in this.Rows)
+        {
+            local[row.ChannelAccountId] = row;
+        }
+
+        List<ChannelAccountSnapshot> merged = new(response.Count);
+        HashSet<Guid> seen = [];
+        foreach (ChannelAccountSnapshot account in response)
+        {
+            _ = seen.Add(account.ChannelAccountId);
+            bool newerLocally = _pushedAt.TryGetValue(account.ChannelAccountId, out long at) && at > started;
+            merged.Add(newerLocally && local.TryGetValue(account.ChannelAccountId, out ChannelAccountSnapshot? current)
+                ? current
+                : account);
+        }
+
+        foreach (KeyValuePair<Guid, ChannelAccountSnapshot> pair in local)
+        {
+            // Absent from the response: kept only when pushed after the request (a just-created account); otherwise deleted.
+            if (!seen.Contains(pair.Key) && _pushedAt.TryGetValue(pair.Key, out long at) && at > started)
+            {
+                merged.Add(pair.Value);
+            }
+        }
+
+        return merged;
+    }
+
+    private void PrunePushes(long started)
+    {
+        List<Guid> stale = [];
+        foreach (KeyValuePair<Guid, long> pair in _pushedAt)
+        {
+            if (pair.Value <= started)
+            {
+                stale.Add(pair.Key);
+            }
+        }
+
+        foreach (Guid id in stale)
+        {
+            _ = _pushedAt.Remove(id);
+        }
+    }
+
+    private void OnPoll(object? state) => _ = this.RunPollAsync();
+
+    private async Task RunPollAsync()
+    {
+        try
+        {
+            await this.LoadCoreAsync(showSkeleton: false, CancellationToken.None, explicitLoad: false).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex) || ex is OperationCanceledException)
+        {
+            // The poll has no caller token, so a cancellation is a client-side time-out: show the network error, keep the rows.
+            this.ErrorKey = ScreenErrors.Network;
+            this.IsLoading = false;
+            this.RaiseChanged();
+        }
+    }
 
     private void OnStatusChanged(ChannelAccountSnapshot account)
     {
+        _pushedAt[account.ChannelAccountId] = ++_revision;
         List<ChannelAccountSnapshot> rows = [.. this.Rows];
         int index = rows.FindIndex(r => r.ChannelAccountId == account.ChannelAccountId);
         if (index >= 0)
@@ -307,6 +460,8 @@ public sealed class ChannelAccountsScreen : IDisposable
         _pollTimer?.Dispose();
         _pollTimer = null;
         _attached = null;
+        _generation++;
+        _pushedAt.Clear();
     }
 
     private void RaiseChanged() => this.Changed?.Invoke();

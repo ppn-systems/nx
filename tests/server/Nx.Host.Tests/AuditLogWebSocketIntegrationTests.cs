@@ -68,7 +68,7 @@ public sealed class AuditLogWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
-                OrganizationRbacService rbac = new(_store, _store, new MemberPermissionResolver(_store, _store, realtime, _time), realtime, _time);
+                OrganizationRbacService rbac = new(_store, _store, new MemberPermissionResolver(_store, _store, _store, realtime, _time), realtime, _time);
                 IdentitySessionService service = new(
                     _store,
                     _store,

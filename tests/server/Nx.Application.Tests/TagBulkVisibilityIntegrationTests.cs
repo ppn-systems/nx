@@ -81,7 +81,6 @@ public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
         _routing = new PostgresRoutingSettingsStore(_runtimeDataSource);
         _service = new TagService(
             _tags,
-            _stores.Conversations,
             new PostgresInboxQueryStore(_runtimeDataSource),
             _identity,
             _realtime,

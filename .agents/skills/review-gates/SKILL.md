@@ -21,7 +21,7 @@ Invoke this skill after the implementation skills. Every gate either passes, or 
 | Docs, `.agents/skills/*`, ADRs only | none | none |
 | One production project | `dotnet build <project>.csproj -c Release` (warnings = errors) | matching test project under `tests/` (`Nx.Architecture.Tests`, `Nx.Contracts.Tests`, `Nx.Application.Tests`, `Nx.Host.Tests`, `Nx.Sidecar.Tests`, `Nx.Connector.Zalo.Tests`, `Nx.FCM.Tests`, `Nx.Socket.Tests`, `Nx.Client.Sessions.Tests`, `Nx.UI.Tests`, `Nx.Web.Tests`; plus the CI matrix), plus integration tests for touched SQL or handlers |
 | `Nx.Contracts.*` (packets, `*OpCode` bands) | consuming `.csproj` files (`Nx.Host`, `Nx.Sidecar`, `Nx.Connector.*`, `Nx.Socket`, etc. — no root `.slnx`) | `Nx.Contracts.Tests` (golden + opcode uniqueness) plus `Nx.Host.Tests` and `Nx.Socket.Tests` |
-| `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, `global.json` | all `.csproj` targets in `Release` (no root `.slnx`) | the whole test suite |
+| `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig` | all `.csproj` targets in `Release` (no root `.slnx`) | the whole test suite |
 | SQL migration | `Nx.Infrastructure` | integration suite against a fresh PG from zero, plus an upgrade from the previous release schema |
 
 - Zero errors, zero warnings, and `dotnet format --verify-no-changes` on touched projects.

@@ -101,7 +101,7 @@ public sealed class AuditLogDetailTests
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
         NoopRealtimeControl realtimeControl = new();
-        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, realtimeControl, time), realtimeControl, time);
+        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, store, realtimeControl, time), realtimeControl, time);
         (OrganizationId orgId, MemberId ownerId) = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(
             new BootstrapOrganizationCommand
             {

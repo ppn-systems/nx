@@ -2,14 +2,12 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Client.Sessions;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
 using Nx.Shell.Push;
 using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;
@@ -51,9 +49,11 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly IDisposable _channelContactSub;
     private readonly IDisposable _permissionsSub;
     private readonly IDisposable _channelAccountsSub;
-    private readonly ConcurrentDictionary<Guid, (ChannelKind Kind, string DisplayName, ChannelAccountState State, Guid ManagerMemberId)> _channelAccounts = new();
-    private volatile bool _callerCanManageChannelAccounts;
-    private readonly ConcurrentDictionary<Guid, ConversationRoomItem> _channelRooms = new();
+    private readonly ChannelRoomStore _channelRoomStore;
+    private readonly TagSessionService _tags;
+    private readonly ChannelContactSessionService _channelContacts;
+    private readonly ChannelAccountRegistry _channelAccounts;
+    private readonly MemberDirectoryService _memberDirectory;
     private readonly PushRegistrationCoordinator? _push;
     private bool _disposed;
 
@@ -82,6 +82,11 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _contacts = new ContactSessionService(socket);
         _profile = new ProfileSessionService(socket, _objectTransfer, this);
         _roomManagement = new RoomManagementSessionService(socket, _objectTransfer, _loc, _time, this);
+        _channelRoomStore = new ChannelRoomStore(_store);
+        _tags = new TagSessionService(socket, this, _channelRoomStore);
+        _channelContacts = new ChannelContactSessionService(socket, this, _channelRoomStore);
+        _channelAccounts = new ChannelAccountRegistry(socket, this, _channelRoomStore);
+        _memberDirectory = new MemberDirectoryService(socket, this);
 
         _timelineSub = _socket.SubscribeRoomTimeline(this.OnTimelinePush);
         _listSub = _socket.SubscribeRoomListChanges(this.OnListPush);
@@ -89,10 +94,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _contactsSub = _socket.SubscribeContactsChanged(_contacts.OnPush);
         _channelMessagesSub = _socket.SubscribeChannelMessages(this.OnChannelMessagePush);
         _channelConversationsSub = _socket.SubscribeConversationChanges(this.OnConversationPush);
-        _channelAccountsSub = _socket.SubscribeChannelAccountStatusChanges(this.OnChannelAccountPush);
-        _channelTagsSub = _socket.SubscribeTagsChanged(this.OnTagsPush);
+        _channelAccountsSub = _socket.SubscribeChannelAccountStatusChanges(_channelAccounts.OnPush);
+        _channelTagsSub = _socket.SubscribeTagsChanged(_tags.OnPush);
         _channelQuickRepliesSub = _socket.SubscribeQuickRepliesChanged(_quickReplies.OnChangedHint);
-        _channelContactSub = _socket.SubscribeChannelContactChanged(this.OnChannelContactPush);
+        _channelContactSub = _socket.SubscribeChannelContactChanged(_channelContacts.OnPush);
         _permissionsSub = _socket.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush);
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
 
@@ -172,7 +177,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         {
             if (cached[i].Section == WorkspaceSection.Omnichannel)
             {
-                _channelRooms[cached[i].RoomId] = cached[i];
+                _channelRoomStore[cached[i].RoomId] = cached[i];
             }
         }
 
@@ -190,7 +195,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
     {
-        if (_channelRooms.ContainsKey(roomId))
+        if (_channelRoomStore.Contains(roomId))
         {
             return await this.LoadOmnichannelMessagesAsync(roomId, ct).ConfigureAwait(false);
         }
@@ -285,7 +290,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         IReadOnlyList<Guid> mentionIds,
         CancellationToken ct = default)
     {
-        if (_channelRooms.ContainsKey(roomId))
+        if (_channelRoomStore.Contains(roomId))
         {
             return await this.SendOmnichannelMessageAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, ct)
                 .ConfigureAwait(false);
@@ -358,7 +363,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public async Task MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
     {
-        if (_channelRooms.ContainsKey(roomId))
+        if (_channelRoomStore.Contains(roomId))
         {
             await this.MarkOmnichannelReadAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
             return;
@@ -404,30 +409,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ConversationMemberItem>> LoadOrganizationDirectoryAsync(CancellationToken ct = default)
-    {
-        (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await _socket
-            .ListOrganizationMembersAsync(ct)
-            .ConfigureAwait(false);
-        if (status != OpStatus.Ok || members.Count == 0)
-        {
-            return [];
-        }
-
-        List<ConversationMemberItem> result = new(members.Count);
-        for (int i = 0; i < members.Count; i++)
-        {
-            OrganizationMemberSnapshot member = members[i];
-            if (member.MemberId == this.Account.MemberId)
-            {
-                continue;
-            }
-
-            result.Add(WorkspaceModelMapper.MapDirectoryMember(member));
-        }
-
-        return result;
-    }
+    public Task<IReadOnlyList<ConversationMemberItem>> LoadOrganizationDirectoryAsync(CancellationToken ct = default)
+        => _memberDirectory.LoadOrganizationDirectoryAsync(ct);
 
     /// <inheritdoc />
     public async Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default)

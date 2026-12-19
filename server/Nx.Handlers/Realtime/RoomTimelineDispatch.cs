@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
@@ -23,7 +22,7 @@ internal sealed class RoomTimelineDispatch : IAsyncDisposable
     private readonly IConnectionBroadcaster _broadcaster;
     private readonly IConnectionGroupRegistry _groups;
     private readonly RealtimeFailureLog _failures;
-    private readonly ConcurrentDictionary<(OrganizationId OrganizationId, RoomId RoomId), RoomSerialDispatcher> _roomDispatchers = new();
+    private readonly RoomDispatcherRegistry _rooms;
 
     public RoomTimelineDispatch(IConnectionHub hub, IConnectionBroadcaster broadcaster, IConnectionGroupRegistry groups, RealtimeFailureLog? failures = null)
     {
@@ -31,30 +30,19 @@ internal sealed class RoomTimelineDispatch : IAsyncDisposable
         _broadcaster = broadcaster;
         _groups = groups;
         _failures = failures ?? RealtimeFailureLog.Disabled;
+        _rooms = new RoomDispatcherRegistry(this.DispatchRoomTimelineAsync);
     }
+
+    internal int ActiveRoomCount => _rooms.ActiveCount;
 
     public Task EnqueueAsync(
         OrganizationId organizationId,
         MessageRecord message,
         ulong? excludeConnectionKey,
         CancellationToken ct)
-    {
-        RoomSerialDispatcher dispatcher = _roomDispatchers.GetOrAdd(
-            (organizationId, message.RoomId),
-            _ => new RoomSerialDispatcher(this.DispatchRoomTimelineAsync));
+        => _rooms.EnqueueAsync(organizationId, message, excludeConnectionKey, ct);
 
-        return dispatcher.EnqueueAsync(organizationId, message, excludeConnectionKey, ct);
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        foreach (RoomSerialDispatcher dispatcher in _roomDispatchers.Values)
-        {
-            await dispatcher.DisposeAsync().ConfigureAwait(false);
-        }
-
-        _roomDispatchers.Clear();
-    }
+    public ValueTask DisposeAsync() => _rooms.DisposeAsync();
 
     [SuppressMessage(
         "Design",

@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -41,6 +42,25 @@ public sealed partial class ContactsViewModel : ObservableObject
     private readonly List<FriendRequestItem> _allOutgoing = [];
     private readonly List<RoomInvitationItem> _allInvitations = [];
     private readonly HashSet<Guid> _friendIdSet = [];
+    private readonly Dictionary<Guid, FriendKeys> _friendKeys = [];
+    private readonly Dictionary<Guid, FriendRow> _friendRows = [];
+    private readonly Dictionary<string, ContactAlphaHeaderRowViewModel> _headerRows = new(StringComparer.Ordinal);
+    private CancellationTokenSource? _friendsSearchCts;
+    private int _refreshEpoch;
+
+    /// <summary>Debounce window applied to non-empty Friends search queries.</summary>
+    public static readonly TimeSpan FriendsSearchDebounce = TimeSpan.FromMilliseconds(150);
+
+    private readonly record struct FriendKeys(string Name, string Email, string Letter);
+
+    private sealed class FriendRow(FriendContactItem source, FriendContactItemViewModel item, int requestedEpoch)
+    {
+        public FriendContactItem Source { get; } = source;
+
+        public FriendContactItemViewModel Item { get; } = item;
+
+        public int RequestedEpoch { get; set; } = requestedEpoch;
+    }
 
     /// <summary>Initializes a new <see cref="ContactsViewModel"/>.</summary>
     public ContactsViewModel(
@@ -87,6 +107,14 @@ public sealed partial class ContactsViewModel : ObservableObject
 
     /// <summary>Alphabetical friend groups.</summary>
     public ObservableRangeList<ContactAlphaGroupViewModel> FriendGroups { get; } = [];
+
+    /// <summary>Flat virtualized rows: an alphabet header row, then that letter's friend rows, repeated.</summary>
+    public ObservableRangeList<ContactListRowViewModel> FriendRows { get; } = [];
+
+    /// <summary>
+    /// Completes when the last scheduled Friends search rebuild has run or been superseded (test hook).
+    /// </summary>
+    public Task FriendsSearchSettled { get; private set; } = Task.CompletedTask;
 
     /// <summary>Quick-jump alphabet letters present in <see cref="FriendGroups"/> for mobile Contacts.</summary>
     public ObservableRangeList<string> AlphabetIndexLetters { get; } = [];
@@ -267,10 +295,33 @@ public sealed partial class ContactsViewModel : ObservableObject
         _allFriends.AddRange(snapshot.Friends);
 
         _friendIdSet.Clear();
+        _friendKeys.Clear();
         for (int i = 0; i < _allFriends.Count; i++)
         {
-            _ = _friendIdSet.Add(_allFriends[i].MemberId);
+            FriendContactItem friend = _allFriends[i];
+            _ = _friendIdSet.Add(friend.MemberId);
+            string name = VietnameseTextFolder.Fold(friend.DisplayName);
+            _friendKeys[friend.MemberId] = new FriendKeys(name, VietnameseTextFolder.Fold(friend.Email), ExtractSortLetter(name));
         }
+
+        List<Guid>? stale = null;
+        foreach (Guid id in _friendRows.Keys)
+        {
+            if (!_friendIdSet.Contains(id))
+            {
+                (stale ??= []).Add(id);
+            }
+        }
+
+        if (stale is not null)
+        {
+            for (int i = 0; i < stale.Count; i++)
+            {
+                _ = _friendRows.Remove(stale[i]);
+            }
+        }
+
+        _refreshEpoch++;
 
         _allIncoming.Clear();
         _allIncoming.AddRange(snapshot.IncomingRequests);
@@ -294,6 +345,7 @@ public sealed partial class ContactsViewModel : ObservableObject
     /// <summary>Rebuilds filtered projections when rooms, labels, or locale change.</summary>
     public void RebuildViews()
     {
+        this.CancelFriendsSearchDebounce();
         this.AvailableLabels.ReplaceAll(_labelsProvider());
         this.RebuildFriendGroups();
         this.RebuildJoinedGroups();
@@ -350,8 +402,46 @@ public sealed partial class ContactsViewModel : ObservableObject
 
     partial void OnFriendsSearchQueryChanged(string value)
     {
-        _ = value;
-        this.RebuildFriendGroups();
+        this.CancelFriendsSearchDebounce();
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            this.RebuildFriendGroups();
+            this.FriendsSearchSettled = Task.CompletedTask;
+            return;
+        }
+
+        CancellationTokenSource cts = new();
+        _friendsSearchCts = cts;
+        this.FriendsSearchSettled = this.RunFriendsSearchAsync(cts.Token);
+    }
+
+    private async Task RunFriendsSearchAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(FriendsSearchDebounce, _time, ct).ConfigureAwait(true);
+            if (!ct.IsCancellationRequested)
+            {
+                this.RebuildFriendGroups();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer query or an immediate rebuild.
+        }
+    }
+
+    private void CancelFriendsSearchDebounce()
+    {
+        CancellationTokenSource? cts = _friendsSearchCts;
+        if (cts is null)
+        {
+            return;
+        }
+
+        _friendsSearchCts = null;
+        cts.Cancel();
+        cts.Dispose();
     }
 
     partial void OnGroupsSearchQueryChanged(string value)
@@ -366,6 +456,7 @@ public sealed partial class ContactsViewModel : ObservableObject
     [RelayCommand]
     private void ToggleFriendsSort()
     {
+        this.CancelFriendsSearchDebounce();
         this.IsFriendsSortDescending = !this.IsFriendsSortDescending;
         this.RebuildFriendGroups();
     }
@@ -373,6 +464,7 @@ public sealed partial class ContactsViewModel : ObservableObject
     [RelayCommand]
     private void SelectFriendsLabelFilter(Guid? labelId)
     {
+        this.CancelFriendsSearchDebounce();
         this.SelectedFriendsLabelFilterId = labelId;
         this.RebuildFriendGroups();
     }
@@ -430,7 +522,9 @@ public sealed partial class ContactsViewModel : ObservableObject
     private void RebuildFriendGroups()
     {
         HashSet<Guid>? labelPeerIds = this.ResolveFriendIdsForLabel(this.SelectedFriendsLabelFilterId);
-        List<FriendContactItem> filtered = [];
+        bool needleBlank = string.IsNullOrWhiteSpace(this.FriendsSearchQuery);
+        string needle = needleBlank ? string.Empty : VietnameseTextFolder.Fold(this.FriendsSearchQuery);
+        List<(FriendContactItem Friend, FriendKeys Keys)> filtered = new(_allFriends.Count);
         for (int i = 0; i < _allFriends.Count; i++)
         {
             FriendContactItem f = _allFriends[i];
@@ -439,32 +533,35 @@ public sealed partial class ContactsViewModel : ObservableObject
                 continue;
             }
 
-            if (!VietnameseTextFolder.ContainsFolded(f.DisplayName, this.FriendsSearchQuery)
-                && !VietnameseTextFolder.ContainsFolded(f.Email, this.FriendsSearchQuery))
+            FriendKeys keys = _friendKeys[f.MemberId];
+            if (!needleBlank
+                && !(!string.IsNullOrWhiteSpace(f.DisplayName) && keys.Name.Contains(needle, StringComparison.Ordinal))
+                && !(!string.IsNullOrWhiteSpace(f.Email) && keys.Email.Contains(needle, StringComparison.Ordinal)))
             {
                 continue;
             }
 
-            filtered.Add(f);
+            filtered.Add((f, keys));
         }
 
+        bool descending = this.IsFriendsSortDescending;
         filtered.Sort((a, b) =>
         {
-            int cmp = string.Compare(
-                VietnameseTextFolder.Fold(a.DisplayName),
-                VietnameseTextFolder.Fold(b.DisplayName),
-                StringComparison.OrdinalIgnoreCase);
-            return this.IsFriendsSortDescending ? -cmp : cmp;
+            int cmp = string.Compare(a.Keys.Name, b.Keys.Name, StringComparison.OrdinalIgnoreCase);
+            return cmp == 0
+                ? a.Friend.MemberId.CompareTo(b.Friend.MemberId)
+                : (descending ? -cmp : cmp);
         });
 
         List<ContactAlphaGroupViewModel> groups = [];
+        List<ContactListRowViewModel> rows = new(filtered.Count + 8);
+        List<string> letters = [];
         string? currentLetter = null;
         List<FriendContactItemViewModel>? currentBucket = null;
 
         for (int i = 0; i < filtered.Count; i++)
         {
-            FriendContactItem f = filtered[i];
-            string letter = ExtractSortLetter(f.DisplayName);
+            string letter = filtered[i].Keys.Letter;
             if (!string.Equals(letter, currentLetter, StringComparison.Ordinal))
             {
                 if (currentLetter is not null && currentBucket is not null)
@@ -474,24 +571,13 @@ public sealed partial class ContactsViewModel : ObservableObject
 
                 currentLetter = letter;
                 currentBucket = [];
+                letters.Add(letter);
+                rows.Add(this.GetHeaderRow(letter));
             }
 
-            FriendContactItemViewModel friendItem = new(
-                f.MemberId,
-                f.DisplayName,
-                f.Email,
-                f.AvatarColorIndex,
-                f.AvatarBytes ?? this.TryGetCachedAvatar(f.AvatarObjectId),
-                _loc,
-                _onOpenDirectChat,
-                _onOpenMemberProfile,
-                this.RemoveFriendCoreAsync);
-            if (friendItem.AvatarBytes is null)
-            {
-                this.RequestAvatarInto(f.AvatarObjectId, b => friendItem.AvatarBytes = b);
-            }
-
+            FriendContactItemViewModel friendItem = this.GetOrCreateFriendItem(filtered[i].Friend);
             currentBucket!.Add(friendItem);
+            rows.Add(friendItem);
         }
 
         if (currentLetter is not null && currentBucket is not null)
@@ -499,15 +585,123 @@ public sealed partial class ContactsViewModel : ObservableObject
             groups.Add(new ContactAlphaGroupViewModel(currentLetter, currentBucket));
         }
 
-        this.FriendGroups.ReplaceAll(groups);
-        List<string> letters = new(groups.Count);
-        for (int i = 0; i < groups.Count; i++)
+        if (!RowsEqual(rows, this.FriendRows))
         {
-            letters.Add(groups[i].Letter);
+            this.FriendRows.ReplaceAll(rows);
         }
 
-        this.AlphabetIndexLetters.ReplaceAll(letters);
+        if (!GroupsEqual(groups, this.FriendGroups))
+        {
+            this.FriendGroups.ReplaceAll(groups);
+        }
+
+        if (!letters.SequenceEqual(this.AlphabetIndexLetters, StringComparer.Ordinal))
+        {
+            this.AlphabetIndexLetters.ReplaceAll(letters);
+        }
+
         this.OnPropertyChanged(nameof(this.HasNoFilteredFriends));
+    }
+
+    private ContactAlphaHeaderRowViewModel GetHeaderRow(string letter)
+    {
+        if (!_headerRows.TryGetValue(letter, out ContactAlphaHeaderRowViewModel? header))
+        {
+            header = new ContactAlphaHeaderRowViewModel(letter);
+            _headerRows[letter] = header;
+        }
+
+        return header;
+    }
+
+    private FriendContactItemViewModel GetOrCreateFriendItem(FriendContactItem f)
+    {
+        if (_friendRows.TryGetValue(f.MemberId, out FriendRow? row)
+            && string.Equals(row.Source.DisplayName, f.DisplayName, StringComparison.Ordinal)
+            && string.Equals(row.Source.Email, f.Email, StringComparison.Ordinal)
+            && row.Source.AvatarColorIndex == f.AvatarColorIndex
+            && row.Source.AvatarObjectId == f.AvatarObjectId)
+        {
+            FriendContactItemViewModel existing = row.Item;
+            if (existing.AvatarBytes is null)
+            {
+                byte[]? cached = f.AvatarBytes ?? this.TryGetCachedAvatar(f.AvatarObjectId);
+                if (cached is not null)
+                {
+                    existing.AvatarBytes = cached;
+                }
+                else if (row.RequestedEpoch != _refreshEpoch)
+                {
+                    row.RequestedEpoch = _refreshEpoch;
+                    this.RequestAvatarInto(f.AvatarObjectId, b => existing.AvatarBytes = b);
+                }
+            }
+
+            return existing;
+        }
+
+        FriendContactItemViewModel created = new(
+            f.MemberId,
+            f.DisplayName,
+            f.Email,
+            f.AvatarColorIndex,
+            f.AvatarBytes ?? this.TryGetCachedAvatar(f.AvatarObjectId),
+            _loc,
+            _onOpenDirectChat,
+            _onOpenMemberProfile,
+            this.RemoveFriendCoreAsync);
+        _friendRows[f.MemberId] = new FriendRow(f, created, _refreshEpoch);
+        if (created.AvatarBytes is null)
+        {
+            this.RequestAvatarInto(f.AvatarObjectId, b => created.AvatarBytes = b);
+        }
+
+        return created;
+    }
+
+    private static bool RowsEqual(List<ContactListRowViewModel> next, ObservableRangeList<ContactListRowViewModel> current)
+    {
+        if (next.Count != current.Count)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < next.Count; i++)
+        {
+            if (!ReferenceEquals(next[i], current[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool GroupsEqual(List<ContactAlphaGroupViewModel> next, ObservableRangeList<ContactAlphaGroupViewModel> current)
+    {
+        if (next.Count != current.Count)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < next.Count; i++)
+        {
+            if (!string.Equals(next[i].Letter, current[i].Letter, StringComparison.Ordinal)
+                || next[i].Items.Count != current[i].Items.Count)
+            {
+                return false;
+            }
+
+            for (int j = 0; j < next[i].Items.Count; j++)
+            {
+                if (!ReferenceEquals(next[i].Items[j], current[i].Items[j]))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Jumps to the contact group starting with <paramref name="letter"/> on mobile Contacts.</summary>
@@ -759,9 +953,8 @@ public sealed partial class ContactsViewModel : ObservableObject
             : string.Create(CultureInfo.InvariantCulture, $"{dateText} - {sourceText}");
     }
 
-    private static string ExtractSortLetter(string displayName)
+    private static string ExtractSortLetter(string folded)
     {
-        string folded = VietnameseTextFolder.Fold(displayName).Trim();
         if (string.IsNullOrEmpty(folded))
         {
             return "#";

@@ -347,4 +347,14 @@ public sealed partial class WorkspaceViewModel
                 this.UpdateRoomReadStateLocal(roomId, lastReadSeq, mentionCount);
             }
         });
+
+    private void ApplyPhotoReactions(Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)
+    {
+        _cache.UpdateMessageReactions(this.ActiveRoomId, messageId, updated);
+        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        if (room is not null)
+        {
+            this.RebuildTimeline(room);
+        }
+    }
 }

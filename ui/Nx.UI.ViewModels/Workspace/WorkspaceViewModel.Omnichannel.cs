@@ -43,14 +43,6 @@ public sealed partial class WorkspaceViewModel
     [ObservableProperty]
     public partial string EditCustomerHandleInput { get; set; } = string.Empty;
 
-    /// <summary>True when the omnichannel Merged Profile overview card is expanded.</summary>
-    [ObservableProperty]
-    public partial bool IsMergedProfileSectionExpanded { get; set; } = true;
-
-    /// <summary>True when the omnichannel Assigned Staff overview card is expanded.</summary>
-    [ObservableProperty]
-    public partial bool IsAssigneeSectionExpanded { get; set; } = true;
-
     /// <summary>Neutral localized error of the last failed omnichannel action; empty when there is none.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasOmnichannelError))]
@@ -102,14 +94,6 @@ public sealed partial class WorkspaceViewModel
         this.SaveCustomerInfoCommand.NotifyCanExecuteChanged();
     }
 
-    [RelayCommand]
-    private void ToggleMergedProfileSection()
-        => this.IsMergedProfileSectionExpanded = !this.IsMergedProfileSectionExpanded;
-
-    [RelayCommand]
-    private void ToggleAssigneeSection()
-        => this.IsAssigneeSectionExpanded = !this.IsAssigneeSectionExpanded;
-
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task CopyCustomerHandleAsync()
     {
@@ -132,7 +116,7 @@ public sealed partial class WorkspaceViewModel
         }
 
         this.IsDetailsPaneOpen = true;
-        this.ActiveDetailsSubPane = DetailsSubPane.Overview;
+        this.DetailsDrawer.SubPane = DetailsSubPane.Overview;
         this.EditCustomerNameInput = room.Title;
         this.EditCustomerHandleInput = room.CustomerHandle;
         this.OmnichannelErrorText = string.Empty;
