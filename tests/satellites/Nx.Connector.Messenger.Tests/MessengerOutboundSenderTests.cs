@@ -17,6 +17,7 @@ using Nx.Connector.Messenger.Outbound;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Infrastructure.Security;
 using Xunit;
 
 namespace Nx.Connector.Messenger.Tests;
@@ -31,13 +32,15 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     private readonly HttpClient _http;
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
     private readonly Nx.Connector.Messenger.Configuration.MessengerConnectorOptions _options = TestData.Options();
+    private readonly ChaChaPageTokenProtector _protector = TestData.Protector();
     private readonly MessengerOutboundSender _sender;
 
     public MessengerOutboundSenderTests()
     {
         _http = TestData.Http(_handler);
         MessengerGraphClient graph = new(_http, "v21.0", NullLogger.Instance);
-        _sender = new MessengerOutboundSender(_jobs, _accounts, graph, _options, _time, NullLogger.Instance);
+        _sender = new MessengerOutboundSender(_jobs, _accounts, graph, _options, _time, NullLogger.Instance, _protector);
+        TestData.SeedToken(_accounts, _protector, _org, _account);
         _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account));
         _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
     }
@@ -46,6 +49,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     {
         _http.Dispose();
         _handler.Dispose();
+        _protector.Dispose();
     }
 
     [Fact]
@@ -63,6 +67,33 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         Assert.Equal("456", doc.RootElement.GetProperty("recipient").GetProperty("id").GetString());
         Assert.Equal("xin chào", doc.RootElement.GetProperty("message").GetProperty("text").GetString());
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_org, job.Id, "m_1", Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task NoStoredToken_FailsPageTokenMissing_AndDoesNotCallGraph()
+    {
+        _ = _accounts.GetSessionMaterialAsync(_org, _account, Arg.Any<CancellationToken>()).Returns((byte[]?)null);
+        OutboundJobRecord job = this.Queue(1);
+
+        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        Assert.Empty(_handler.Requests);
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "page_token_missing", null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task NoProtector_FailsPageTokenUnreadable_AndNeverReadsTheStore()
+    {
+        MessengerGraphClient graph = new(_http, "v21.0", NullLogger.Instance);
+        MessengerOutboundSender sender = new(_jobs, _accounts, graph, _options, _time, NullLogger.Instance);
+        _accounts.ClearReceivedCalls();
+        OutboundJobRecord job = this.Queue(1);
+
+        await sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        Assert.Empty(_handler.Requests);
+        _ = _accounts.DidNotReceiveWithAnyArgs().GetSessionMaterialAsync(default, default, default);
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "page_token_unreadable", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -183,6 +214,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     {
         OutboundJobRecord job = this.Queue(1);
         _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account, uid: "999"));
+        _ = _accounts.GetSessionMaterialAsync(_org, _account, Arg.Any<CancellationToken>()).Returns((byte[]?)null);
 
         await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
 

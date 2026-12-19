@@ -58,6 +58,14 @@ internal static class OmnichannelHostLogging
         new EventId(3109, nameof(InboundEventDropped)),
         "Omnichannel inbound event dropped for a disabled channel account EventId={EventId}, ChannelAccountId={ChannelAccountId}.");
 
+    private static readonly Action<ILogger, Guid, int, Exception?> s_inboundPayloadsRedacted = LoggerMessage.Define<Guid, int>(
+        LogLevel.Information,
+        new EventId(3110, nameof(InboundPayloadsRedacted)),
+        "Redacted processed inbound event payloads: organization {OrganizationId}, count {Count}.");
+
+    public static void InboundPayloadsRedacted(this ILogger logger, Guid organizationId, int count)
+        => s_inboundPayloadsRedacted(logger, organizationId, count, null);
+
     public static void InboundEventDropped(this ILogger logger, Guid eventId, Guid channelAccountId)
         => s_inboundEventDropped(logger, eventId, channelAccountId, null);
 

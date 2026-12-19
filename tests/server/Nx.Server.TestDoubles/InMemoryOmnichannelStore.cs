@@ -50,7 +50,12 @@ public sealed class InMemoryOmnichannelStore :
     private readonly List<RecordedAudit> _audits = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), StorageObjectRecord> _mediaObjects = [];
     private readonly List<OutboundJobRecord> _jobs = [];
-    private readonly List<(InboundEventRecord Event, bool Processed)> _inboundEvents = [];
+    private readonly List<(InboundEventRecord Event, DateTimeOffset? ProcessedAt)> _inboundEvents = [];
+    private readonly TimeProvider _time;
+
+    /// <summary>Initializes a new instance of the <see cref="InMemoryOmnichannelStore"/> class.</summary>
+    /// <param name="time">Clock used for processed and outbound timestamps; the system clock when <see langword="null"/>.</param>
+    public InMemoryOmnichannelStore(TimeProvider? time = null) => _time = time ?? TimeProvider.System;
 
     /// <summary>Gets or sets the in-memory routing store used to evaluate inbox visibility modes in list queries.</summary>
     public InMemoryRoutingStore? Routing { get; set; }
@@ -397,7 +402,7 @@ public sealed class InMemoryOmnichannelStore :
                     ProviderEventKey = providerEventKey,
                     PayloadJson = payloadJson,
                 },
-                false));
+                null));
             return Task.FromResult(true);
         }
     }
@@ -410,7 +415,7 @@ public sealed class InMemoryOmnichannelStore :
             IReadOnlyList<InboundEventRecord> claimed =
             [
                 .. _inboundEvents
-                    .Where(e => !e.Processed && e.Event.OrganizationId == organizationId)
+                    .Where(e => e.ProcessedAt is null && e.Event.OrganizationId == organizationId)
                     .Select(e => _accounts.TryGetValue((organizationId, e.Event.ChannelAccountId), out ChannelAccountRecord? account)
                         ? e.Event with { ChannelKind = account.Kind, AccountState = account.State }
                         : e.Event)
@@ -429,12 +434,53 @@ public sealed class InMemoryOmnichannelStore :
             {
                 if (_inboundEvents[i].Event.OrganizationId == organizationId && _inboundEvents[i].Event.Id == eventId)
                 {
-                    _inboundEvents[i] = (_inboundEvents[i].Event, true);
+                    _inboundEvents[i] = (_inboundEvents[i].Event, _time.GetUtcNow());
                 }
             }
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task<int> RedactProcessedInboundPayloadsAsync(OrganizationId organizationId, DateTimeOffset processedBefore, int limit, CancellationToken ct = default)
+    {
+        _ = ct;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        lock (_gate)
+        {
+            int redacted = 0;
+            for (int i = 0; i < _inboundEvents.Count && redacted < limit; i++)
+            {
+                (InboundEventRecord record, DateTimeOffset? processedAt) = _inboundEvents[i];
+                if (record.OrganizationId == organizationId
+                    && processedAt is { } at
+                    && at < processedBefore
+                    && !string.Equals(record.PayloadJson, "{}", StringComparison.Ordinal))
+                {
+                    _inboundEvents[i] = (record with { PayloadJson = "{}" }, processedAt);
+                    redacted++;
+                }
+            }
+
+            return Task.FromResult(redacted);
+        }
+    }
+
+    /// <summary>Returns the stored payload of an inbound event for assertions, or <see langword="null"/> when absent.</summary>
+    public string? PeekInboundPayload(OrganizationId organizationId, string providerEventKey)
+    {
+        lock (_gate)
+        {
+            foreach ((InboundEventRecord record, _) in _inboundEvents)
+            {
+                if (record.OrganizationId == organizationId && string.Equals(record.ProviderEventKey, providerEventKey, StringComparison.Ordinal))
+                {
+                    return record.PayloadJson;
+                }
+            }
+
+            return null;
+        }
     }
 
     public Task ReleaseInboundEventAsync(OrganizationId organizationId, Guid eventId, string errorCode, TimeSpan retryDelay, CancellationToken ct = default)
@@ -1087,7 +1133,7 @@ public sealed class InMemoryOmnichannelStore :
             }
 
             long seq = conversation.LastSeq + 1;
-            DateTimeOffset now = DateTimeOffset.UtcNow;
+            DateTimeOffset now = _time.GetUtcNow();
             ChannelMessageRecord message = new()
             {
                 OrganizationId = organizationId,

@@ -23,7 +23,7 @@ create index on omni_inbound_event (status, next_attempt_at) where status in (0,
 - `satellites/Nx.Sidecar` (Facebook) and `satellites/Nx.Connector.Zalo` (Zalo): `insert … on conflict do nothing` per item, then `NOTIFY omni_inbound, '<organization_id>'` in the same transaction, commit (`Nx.Sidecar` returns 200 to Meta after commit).
 - `Nx.Host` worker (per node, only for orgs hosted on that node): `LISTEN omni_inbound` + periodic sweep every N seconds (missed notifications, restarts). Claim with `select … where status in (0,2) and next_attempt_at <= now() order by id for update skip locked limit 100`.
 - Failure: increment `attempts`, exponential `next_attempt_at`, after max attempts → `dead` + admin-visible alert. Never drop silently.
-- Retention: delete `done` rows after a short window (TBD, e.g. 7 days) — payload is personal data.
+- Retention: processed `omni_inbound_event` payloads are redacted to `{}` 24 h after `processed_at` by the Host sweep (`InboundPayloadRedactor`, at most every 10 minutes per organization, batches of 500). `provider_event_key` and `processed_at` stay so webhook retries and backfills keep deduping; dead-lettered rows keep their payload for diagnosis; row deletion is not implemented.
 - Routing in SaaS: the sidecar must write into the database of the shard hosting the Page's org (Page id → org → shard lookup, cached). TBD topology (see SKILL.md).
 
 ## Zalo realtime path (`satellites/Nx.Connector.Zalo`)

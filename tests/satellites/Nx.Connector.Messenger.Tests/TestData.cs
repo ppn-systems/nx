@@ -5,10 +5,13 @@ using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using Microsoft.Extensions.Logging;
+using NSubstitute;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Configuration;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Infrastructure.Security;
 
 namespace Nx.Connector.Messenger.Tests;
 
@@ -23,7 +26,6 @@ internal static class TestData
         Dictionary<string, string> values = new()
         {
             ["NX_POSTGRES_CONNECTION_STRING"] = "Host=unused",
-            ["NX_MESSENGER_PAGE_TOKEN_" + PageId] = Token,
         };
         if (extra is not null)
         {
@@ -35,6 +37,22 @@ internal static class TestData
 
         return MessengerConnectorOptions.Load(name => values.TryGetValue(name, out string? v) ? v : null);
     }
+
+    internal static ChaChaPageTokenProtector Protector(byte seed = 1)
+    {
+        byte[] key = new byte[32];
+        for (int i = 0; i < key.Length; i++)
+        {
+            key[i] = (byte)(seed + i);
+        }
+
+        return ChaChaPageTokenProtector.TryCreate(Convert.ToBase64String(key), out ChaChaPageTokenProtector? protector)
+            ? protector!
+            : throw new InvalidOperationException("Test Page token key was rejected.");
+    }
+
+    internal static void SeedToken(IChannelAccountStore accounts, ChaChaPageTokenProtector protector, OrganizationId org, Guid account, string token = Token)
+        => _ = accounts.GetSessionMaterialAsync(org, account, Arg.Any<System.Threading.CancellationToken>()).Returns(protector.Protect(org, account, token));
 
     public static HttpClient Http(FakeGraphHandler handler)
         => new(handler) { BaseAddress = new Uri("https://graph.facebook.com/"), Timeout = System.Threading.Timeout.InfiniteTimeSpan };

@@ -20,25 +20,17 @@ internal sealed class MessengerConfigurationException : Exception
 internal sealed partial class MessengerConnectorOptions
 {
     public const string PostgresVariable = "NX_POSTGRES_CONNECTION_STRING";
-    public const string PageTokenVariablePrefix = "NX_MESSENGER_PAGE_TOKEN_";
     public const string PageTokenKeyVariable = "NX_PAGE_TOKEN_KEY";
 
     private const int MaxCallTimeoutSeconds = 40;
-    private const int MaxPageIdLength = 32;
 
-    private readonly Func<string, string?> _lookup;
-
-    private MessengerConnectorOptions(Func<string, string?> lookup, string connectionString)
-    {
-        _lookup = lookup;
-        this.ConnectionString = connectionString;
-    }
+    private MessengerConnectorOptions(string connectionString) => this.ConnectionString = connectionString;
 
     public string ConnectionString { get; }
 
     public string Environment { get; private init; } = "production";
 
-    /// <summary>Base64 master key of the Page token store; <see langword="null"/> means environment-token-only mode. Never printed.</summary>
+    /// <summary>Base64 master key of the Page token store; <see langword="null"/> means stored Page tokens cannot be read. Never printed.</summary>
     public string? PageTokenKey { get; private init; }
 
     public TimeSpan SweepInterval { get; private init; } = TimeSpan.FromSeconds(30);
@@ -98,7 +90,7 @@ internal sealed partial class MessengerConnectorOptions
             baseUrl += "/";
         }
 
-        return new MessengerConnectorOptions(lookup, connectionString)
+        return new MessengerConnectorOptions(connectionString)
         {
             Environment = environment,
             SweepInterval = TimeSpan.FromSeconds(ReadInt(lookup, "NX_MESSENGER_SWEEP_SECONDS", 30, 1)),
@@ -109,40 +101,7 @@ internal sealed partial class MessengerConnectorOptions
         };
     }
 
-    /// <summary>
-    /// Development/test fallback: reads the Page access token of one Page from <c>NX_MESSENGER_PAGE_TOKEN_&lt;pageId&gt;</c>
-    /// (deployment does not forward it; stored tokens are the real source). The value is never stored, printed or logged by this type.
-    /// Returns <see langword="null"/> for a malformed page id or an unset variable.
-    /// </summary>
-    public string? PageAccessToken(string pageId)
-    {
-        if (!IsPageId(pageId))
-        {
-            return null;
-        }
-
-        return _lookup(PageTokenVariablePrefix + pageId) is { Length: > 0 } token ? token : null;
-    }
-
     public override string ToString() => nameof(MessengerConnectorOptions);
-
-    private static bool IsPageId(string? pageId)
-    {
-        if (pageId is not { Length: > 0 and <= MaxPageIdLength })
-        {
-            return false;
-        }
-
-        foreach (char c in pageId)
-        {
-            if (c is < '0' or > '9')
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
 
     private static int ReadInt(Func<string, string?> lookup, string name, int fallback, int minimum)
     {

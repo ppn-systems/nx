@@ -66,7 +66,7 @@ internal sealed class MessengerOutboundSender
         _accounts = accounts;
         _graph = graph;
         _options = options;
-        _tokens = new MessengerPageTokenResolver(accounts, options, pageTokens, logger);
+        _tokens = new MessengerPageTokenResolver(accounts, pageTokens, logger);
         _time = time;
         _logger = logger;
     }
@@ -228,7 +228,7 @@ internal sealed class MessengerOutboundSender
         }
 
         string pageId = account.ExternalAccountUid;
-        pass.Token ??= await _tokens.ResolveAsync(organizationId, account.Id, pageId, ct).ConfigureAwait(false);
+        pass.Token ??= await _tokens.ResolveAsync(organizationId, account.Id, ct).ConfigureAwait(false);
         string? token = pass.Token.Value.Token;
         if (token is null)
         {

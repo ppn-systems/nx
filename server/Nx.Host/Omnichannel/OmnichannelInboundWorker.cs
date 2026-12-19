@@ -17,10 +17,7 @@ using Nx.Domain.Omnichannel;
 
 namespace Nx.Host.Omnichannel;
 
-/// <summary>
-/// Turns <c>omni_inbound_event</c> rows into conversations and messages and pushes them to agents.
-/// Wakes on <c>nx_omni_inbound</c> notifications and a periodic fallback sweep; post-commit effects live in the fan-out.
-/// </summary>
+/// <summary>Turns <c>omni_inbound_event</c> rows into conversations and messages and pushes them to agents; wakes on <c>nx_omni_inbound</c> and a periodic sweep.</summary>
 internal sealed class OmnichannelInboundWorker : IDisposable
 {
     /// <summary>The PostgreSQL notification channel written by the inbound-event insert trigger.</summary>
@@ -33,6 +30,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     private readonly IChannelRegistryStore _registry;
     private readonly IInboundEventStore _inboundEvents;
     private readonly InboundDeadLetterReporter _deadLetters;
+    private readonly InboundPayloadRedactor _redactor;
     private readonly IPostgresNotificationListener _listener;
     private readonly InboundEventProcessor _processor;
     private readonly TimeProvider _time;
@@ -67,6 +65,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         _registry = registry;
         _inboundEvents = inboundEvents;
         _deadLetters = new InboundDeadLetterReporter(inboundEvents, time, logger);
+        _redactor = new InboundPayloadRedactor(inboundEvents, time, logger);
         _listener = listener;
         _time = time;
         _sweepInterval = sweepInterval;
@@ -143,6 +142,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         {
             await this.DrainScheduledAsync(organizationId, token).ConfigureAwait(false);
             await _deadLetters.ReportIfDueAsync(organizationId, token).ConfigureAwait(false);
+            await _redactor.RedactIfDueAsync(organizationId, token).ConfigureAwait(false);
             return 0;
         }, ct);
 

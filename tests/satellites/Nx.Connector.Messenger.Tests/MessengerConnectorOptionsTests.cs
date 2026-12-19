@@ -68,44 +68,16 @@ public sealed class MessengerConnectorOptionsTests
     }
 
     [Fact]
-    public void PageAccessToken_ReadsPerPageVariableOnly()
-    {
-        Dictionary<string, string> values = Valid();
-        values["NX_MESSENGER_PAGE_TOKEN_123"] = "tok";
-        values["NX_MESSENGER_PAGE_TOKEN_12a"] = "bad";
-        MessengerConnectorOptions options = Load(values);
-
-        Assert.Equal("tok", options.PageAccessToken("123"));
-        Assert.Null(options.PageAccessToken("12a"));
-        Assert.Null(options.PageAccessToken(string.Empty));
-        Assert.Null(options.PageAccessToken(new string('1', 33)));
-        Assert.Null(options.PageAccessToken("999"));
-    }
-
-    [Fact]
-    public void ToString_NeverContainsToken()
-    {
-        Dictionary<string, string> values = Valid();
-        values["NX_MESSENGER_PAGE_TOKEN_123"] = "SECRET-TOKEN-VALUE";
-        MessengerConnectorOptions options = Load(values);
-
-        _ = options.PageAccessToken("123");
-
-        Assert.DoesNotContain("SECRET-TOKEN-VALUE", options.ToString(), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void Load_IgnoresLegacyPageTokensListVariable()
     {
         Dictionary<string, string> values = Valid();
 
         values["NX_MESSENGER_PAGE_TOKENS"] = "123=SECRET-TOKEN-VALUE";
         MessengerConnectorOptions options = Load(values);
-        Assert.Null(options.PageAccessToken("123"));
         Assert.DoesNotContain("SECRET-TOKEN-VALUE", options.ToString(), StringComparison.Ordinal);
 
         values["NX_MESSENGER_PAGE_TOKENS"] = "not-a-list";
-        Assert.Null(Load(values).PageAccessToken("123"));
+        _ = Load(values);
     }
 
     [Fact]

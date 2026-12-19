@@ -342,5 +342,8 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
 
         public Task<int> CountDeadLetteredInboundEventsAsync(OrganizationId organizationId, CancellationToken ct = default)
             => inner.CountDeadLetteredInboundEventsAsync(organizationId, ct);
+
+        public Task<int> RedactProcessedInboundPayloadsAsync(OrganizationId organizationId, DateTimeOffset processedBefore, int limit, CancellationToken ct = default)
+            => inner.RedactProcessedInboundPayloadsAsync(organizationId, processedBefore, limit, ct);
     }
 }

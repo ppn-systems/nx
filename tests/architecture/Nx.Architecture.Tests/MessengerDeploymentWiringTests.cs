@@ -124,6 +124,25 @@ public sealed partial class MessengerDeploymentWiringTests
     }
 
     [Fact]
+    public void PageTokenFallbackVariable_IsGoneFromTheConnector()
+    {
+        string connector = Path.Combine(RepositoryLayout.Root, "satellites", "Nx.Connector.Messenger");
+        foreach (string file in Directory.EnumerateFiles(connector, "*.cs", SearchOption.AllDirectories))
+        {
+            Assert.DoesNotContain("NX_MESSENGER_PAGE_TOKEN_", File.ReadAllText(file), StringComparison.Ordinal);
+        }
+
+        foreach (string file in new[]
+        {
+            ".github/workflows/deploy.yml", "deploy/docker-compose.yml", "deploy/.env.example",
+            "docs/deploy/messenger-webhook.md",
+        })
+        {
+            Assert.DoesNotContain("NX_MESSENGER_PAGE_TOKEN_", Read(file), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void LegacyPageTokensList_IsGoneEverywhere()
     {
         foreach (string file in new[]

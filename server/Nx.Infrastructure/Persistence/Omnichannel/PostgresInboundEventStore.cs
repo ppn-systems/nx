@@ -111,6 +111,30 @@ public sealed class PostgresInboundEventStore : IInboundEventStore
     }
 
     /// <inheritdoc />
+    public async Task<int> RedactProcessedInboundPayloadsAsync(
+        OrganizationId organizationId,
+        DateTimeOffset processedBefore,
+        int limit,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.RedactProcessedInboundEventPayloads);
+            Add(first, organizationId.Value);
+            Add(first, processedBefore.ToUniversalTime());
+            Add(first, limit);
+            int redacted = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return redacted;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task ReleaseInboundEventAsync(
         OrganizationId organizationId,
         Guid eventId,

@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Connector.Messenger.Configuration;
 using Nx.Connector.Messenger.Internal;
 using Nx.Domain.Identifiers;
 
@@ -20,45 +19,43 @@ internal readonly record struct PageTokenLookup(string? Token, string? FailureRe
 }
 
 /// <summary>
-/// Resolves the Page access token of one account: the encrypted database token first, the environment variables only when
-/// the account has no stored material. Unreadable material never falls back to a possibly stale environment token.
+/// Resolves the Page access token of one account: the encrypted database token is the only source. Missing material is
+/// <c>page_token_missing</c>; unreadable material (wrong key, tampered blob, key unset) is <c>page_token_unreadable</c>.
 /// </summary>
 internal sealed class MessengerPageTokenResolver
 {
     private readonly IChannelAccountStore _accounts;
-    private readonly MessengerConnectorOptions _options;
     private readonly IPageTokenProtector? _protector;
     private readonly ILogger _logger;
 
-    public MessengerPageTokenResolver(IChannelAccountStore accounts, MessengerConnectorOptions options, IPageTokenProtector? protector, ILogger logger)
+    public MessengerPageTokenResolver(IChannelAccountStore accounts, IPageTokenProtector? protector, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(accounts);
-        ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
         _accounts = accounts;
-        _options = options;
         _protector = protector;
         _logger = logger;
     }
 
-    public async Task<PageTokenLookup> ResolveAsync(OrganizationId organizationId, Guid channelAccountId, string pageId, CancellationToken ct)
+    public async Task<PageTokenLookup> ResolveAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
     {
-        if (_protector is not null)
+        if (_protector is null)
         {
-            byte[]? blob = await _accounts.GetSessionMaterialAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
-            if (blob is { Length: > 0 })
-            {
-                if (_protector.TryUnprotect(organizationId, channelAccountId, blob, out string? stored) && !string.IsNullOrEmpty(stored))
-                {
-                    return new PageTokenLookup(stored, null);
-                }
-
-                _logger.PageTokenUnreadable(channelAccountId);
-                return new PageTokenLookup(null, "page_token_unreadable");
-            }
+            return new PageTokenLookup(null, "page_token_unreadable");
         }
 
-        string? env = _options.PageAccessToken(pageId);
-        return env is null ? new PageTokenLookup(null, "page_token_missing") : new PageTokenLookup(env, null);
+        byte[]? blob = await _accounts.GetSessionMaterialAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
+        if (blob is not { Length: > 0 })
+        {
+            return new PageTokenLookup(null, "page_token_missing");
+        }
+
+        if (_protector.TryUnprotect(organizationId, channelAccountId, blob, out string? stored) && !string.IsNullOrEmpty(stored))
+        {
+            return new PageTokenLookup(stored, null);
+        }
+
+        _logger.PageTokenUnreadable(channelAccountId);
+        return new PageTokenLookup(null, "page_token_unreadable");
     }
 }

@@ -160,6 +160,22 @@ internal static class OmnichannelSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
+    internal const string RedactProcessedInboundEventPayloads = """
+        UPDATE omni_inbound_event AS e
+        SET payload = '{}'::jsonb
+        WHERE e.organization_id = $1
+          AND e.id IN (
+              SELECT c.id
+              FROM omni_inbound_event AS c
+              WHERE c.organization_id = $1
+                AND c.processed_at IS NOT NULL
+                AND c.processed_at < $2
+                AND c.payload <> '{}'::jsonb
+              ORDER BY c.processed_at, c.id
+              LIMIT $3
+              FOR UPDATE SKIP LOCKED);
+        """;
+
     internal const string ReleaseInboundEvent = """
         UPDATE omni_inbound_event
         SET claimed_at = NULL, last_error = $3, next_attempt_at = now() + make_interval(secs => $4)

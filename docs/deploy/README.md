@@ -47,7 +47,7 @@ SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt 
 
 ## Gộp migration thành một baseline
 
-- Các script `0001`–`0013` đã được gộp thành `0001_baseline.sql`; migration kế tiếp là `0002_<tên>.sql`. Baseline và mọi script đã ghi nhận không bao giờ được sửa (runner so checksum Keccak-256 và từ chối script đã đổi).
+- Các script `0001`–`0013` đã được gộp thành `0001_baseline.sql`; migration kế tiếp là `0003_<tên>.sql`. Baseline và mọi script đã ghi nhận không bao giờ được sửa (runner so checksum Keccak-256 và từ chối script đã đổi).
 - **Cơ sở dữ liệu đã chạy các script cũ bị từ chối**: `migrate-init` thoát mã `1` và log `Critical` "Migration failed (LegacyMigrationHistoryException); exiting." vì `schema_migrations` có các phiên bản cũ mà không có `0001_baseline.sql`. Không có dữ liệu nào bị thay đổi.
 - Bước vận hành (mất dữ liệu, chỉ dùng khi chưa có dữ liệu thật):
   - Dev: `docker compose -f deploy/docker-compose.dev.yml down`, rồi `docker volume rm nx_nx_postgres_data nx_nx_seaweedfs_data`, rồi `docker compose -f deploy/docker-compose.dev.yml up -d` (xóa luôn đối tượng S3 vì chúng chỉ được tham chiếu từ các dòng DB đã mất).

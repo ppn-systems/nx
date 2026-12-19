@@ -1086,6 +1086,7 @@ index | CREATE INDEX ix_omni_conversation_waiting ON public.omni_conversation US
 index | CREATE INDEX ix_omni_conversation_waiting_keyset ON public.omni_conversation USING btree (organization_id, waiting_since, id) WHERE (waiting_since IS NOT NULL)
 index | CREATE INDEX ix_omni_inbound_event_claimable ON public.omni_inbound_event USING btree (organization_id, received_at, id) WHERE ((processed_at IS NULL) AND (dead_lettered_at IS NULL))
 index | CREATE INDEX ix_omni_inbound_event_dead ON public.omni_inbound_event USING btree (organization_id) WHERE ((dead_lettered_at IS NOT NULL) AND (processed_at IS NULL))
+index | CREATE INDEX ix_omni_inbound_event_unredacted ON public.omni_inbound_event USING btree (organization_id, processed_at, id) WHERE ((processed_at IS NOT NULL) AND (payload <> '{}'::jsonb))
 index | CREATE INDEX ix_omni_message_attachment_object ON public.omni_message USING btree (organization_id, attachment_object_id) WHERE (attachment_object_id IS NOT NULL)
 index | CREATE INDEX ix_omni_message_body_trgm ON public.omni_message USING gin (body_folded gin_trgm_ops)
 index | CREATE INDEX ix_omni_outbound_job_claimed ON public.omni_outbound_job USING btree (organization_id, channel_account_id, claimed_at) WHERE (state = 2)
