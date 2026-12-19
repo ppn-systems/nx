@@ -61,6 +61,16 @@ public sealed class RoomNotifyLevelViewModelTests
     }
 
     [Fact]
+    public void Open_DirectRoomStoredMentions_ShowsAllSelected()
+    {
+        Harness h = new(kind: ConversationKind.Direct, stored: NotifyLevel.Mentions);
+
+        h.Vm.OpenCommand.Execute(null);
+
+        Assert.Equal(NotifyLevel.All, h.Vm.SelectedLevel);
+    }
+
+    [Fact]
     public void Open_NoActiveRoom_StaysClosed()
     {
         Harness h = new();

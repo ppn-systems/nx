@@ -71,7 +71,10 @@ public sealed partial class RoomNotifyLevelViewModel : ObservableObject
             return;
         }
 
-        this.SelectedLevel = room.NotifyLevel;
+        // A DM treats Mentions like All and hides that option, so show All as selected.
+        this.SelectedLevel = room.Kind == ConversationKind.Direct && room.NotifyLevel == NotifyLevel.Mentions
+            ? NotifyLevel.All
+            : room.NotifyLevel;
         this.OnPropertyChanged(nameof(this.IsMentionsOptionVisible));
         this.IsOpen = true;
     }
