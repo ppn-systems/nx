@@ -395,6 +395,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
     private async Task RunLoopAsync(SessionVaultKey key, CancellationToken ct)
     {
         int attempt = 0;
+        long upSince = _time.GetTimestamp();
         try
         {
             while (!ct.IsCancellationRequested)
@@ -410,12 +411,23 @@ public sealed class SessionLifecycle : IAsyncDisposable
                     continue;
                 }
 
+                if (_state == SessionState.Connected)
+                {
+                    if (_time.GetElapsedTime(upSince) >= ReconnectBackoff.StableUptime)
+                    {
+                        attempt = 0;
+                    }
+
+                    await this.MarkReconnectingAsync(ct).ConfigureAwait(false);
+                    await Task.Delay(ReconnectBackoff.DelayFor(attempt++, _jitter()), _time, ct).ConfigureAwait(false);
+                }
+
                 (AttemptKind kind, SessionPrincipal? principal) = await this.AttemptAsync(key, ct).ConfigureAwait(false);
                 this.PublishState();
                 switch (kind)
                 {
                     case AttemptKind.Restored:
-                        attempt = 0;
+                        upSince = _time.GetTimestamp();
                         this.Authenticated?.Invoke(principal!);
                         break;
                     case AttemptKind.Unreachable:
@@ -438,6 +450,24 @@ public sealed class SessionLifecycle : IAsyncDisposable
         {
             // Background work never lets an exception escape.
         }
+    }
+
+    private async Task MarkReconnectingAsync(CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_state == SessionState.Connected)
+            {
+                _state = SessionState.Reconnecting;
+            }
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+
+        this.PublishState();
     }
 
     private async Task RetryPendingAsync(CancellationToken ct)

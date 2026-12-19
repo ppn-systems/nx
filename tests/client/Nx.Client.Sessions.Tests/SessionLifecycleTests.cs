@@ -42,6 +42,8 @@ public sealed class SessionLifecycleTests
 
         h.Transport.IsConnectedValue = false;
         h.Time.Advance(s_monitor);
+        await Spin.UntilAsync(() => h.Time.TimersCreated >= 2, "reconnect delay").ConfigureAwait(true);
+        h.Time.Advance(ReconnectBackoff.DelayFor(0, 0.5));
         await Spin.UntilAsync(() => h.Transport.AuthCalls == 1, "restore authenticate").ConfigureAwait(true);
 
         Assert.Equal(deviceId, Assert.Single(h.Transport.AuthDeviceIds));
@@ -182,6 +184,8 @@ public sealed class SessionLifecycleTests
         h.Transport.IsConnectedValue = false;
         await Spin.UntilAsync(() => h.Time.TimersCreated >= 2, "next monitor timer").ConfigureAwait(true);
         h.Time.Advance(s_monitor);
+        await Spin.UntilAsync(() => h.Time.TimersCreated >= 3, "reconnect delay").ConfigureAwait(true);
+        h.Time.Advance(ReconnectBackoff.DelayFor(0, 0.5));
         await Spin.UntilAsync(() => h.AuthenticatedCount == 2, "reconnected").ConfigureAwait(true);
         Assert.Equal(["old", "rotated-1"], [.. h.Transport.AuthTokens]);
     }
@@ -198,6 +202,8 @@ public sealed class SessionLifecycleTests
         await Spin.UntilAsync(() => h.AuthenticatedCount == 1 && h.Time.TimersCreated >= 1, "restored").ConfigureAwait(true);
         h.Transport.IsConnectedValue = false;
         h.Time.Advance(s_monitor);
+        await Spin.UntilAsync(() => h.Time.TimersCreated >= 2, "reconnect delay").ConfigureAwait(true);
+        h.Time.Advance(ReconnectBackoff.DelayFor(0, 0.5));
         await Spin.UntilAsync(() => h.AuthenticatedCount == 2, "reconnected").ConfigureAwait(true);
 
         Assert.Equal(["old", "rotated-1"], [.. h.Transport.AuthTokens]);
@@ -273,7 +279,7 @@ public sealed class SessionLifecycleTests
     }
 
     [Fact]
-    public async Task Reconnect_BackoffSchedule_Is1_2_4_8_16_30_30Seconds()
+    public async Task Reconnect_BackoffSchedule_FollowsCeilings_4_8_16_32_60_60()
     {
         using Harness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
@@ -285,11 +291,12 @@ public sealed class SessionLifecycleTests
         h.Lifecycle.Resume(TestData.Entry("stored"));
         await Spin.UntilAsync(() => h.Transport.ConnectCalls == 1 && h.Time.TimersCreated == 1, "attempt 1").ConfigureAwait(true);
 
-        int[] seconds = [1, 2, 4, 8, 16, 30, 30];
-        for (int step = 0; step < seconds.Length; step++)
+        int[] ceilings = [4, 8, 16, 32, 60, 60, 60];
+        for (int step = 0; step < ceilings.Length; step++)
         {
-            TimeSpan delay = TimeSpan.FromSeconds(seconds[step]);
-            Assert.Equal(delay, ReconnectBackoff.DelayFor(step, 0.5));
+            Assert.Equal(TimeSpan.FromSeconds(ceilings[step]), ReconnectBackoff.CeilingFor(step));
+            TimeSpan delay = ReconnectBackoff.DelayFor(step, 0.5);
+            Assert.Equal(TimeSpan.FromSeconds(1 + ((ceilings[step] - 1) * 0.5)), delay);
 
             h.Time.Advance(delay - TimeSpan.FromMilliseconds(1));
             await Spin.YieldManyAsync().ConfigureAwait(true);
@@ -312,6 +319,8 @@ public sealed class SessionLifecycleTests
 
         h.Transport.IsConnectedValue = false;
         h.Time.Advance(s_monitor);
+        await Spin.UntilAsync(() => h.Time.TimersCreated >= 2, "reconnect delay").ConfigureAwait(true);
+        h.Time.Advance(ReconnectBackoff.DelayFor(0, 0.5));
         await Spin.UntilAsync(() => h.AuthenticatedCount == 2, "authenticated again").ConfigureAwait(true);
 
         Assert.Equal([SessionState.Connected, SessionState.Reconnecting, SessionState.Connected], [.. h.States]);
@@ -321,7 +330,7 @@ public sealed class SessionLifecycleTests
     }
 
     [Fact]
-    public async Task Reconnect_Success_ResetsBackoff()
+    public async Task Reconnect_Success_DoesNotResetBackoff_UntilTheSessionStayedUpForStableUptime()
     {
         using Harness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
@@ -330,18 +339,24 @@ public sealed class SessionLifecycleTests
 
         h.Lifecycle.Resume(TestData.Entry("stored"));
         await Spin.UntilAsync(() => h.Transport.ConnectCalls == 1 && h.Time.TimersCreated == 1, "attempt 1").ConfigureAwait(true);
-        h.Time.Advance(TimeSpan.FromSeconds(1));
+        h.Time.Advance(ReconnectBackoff.DelayFor(0, 0.5));
         await Spin.UntilAsync(() => h.Transport.ConnectCalls == 2 && h.Time.TimersCreated == 2, "attempt 2").ConfigureAwait(true);
-        h.Time.Advance(TimeSpan.FromSeconds(2));
+        h.Time.Advance(ReconnectBackoff.DelayFor(1, 0.5));
         await Spin.UntilAsync(() => h.AuthenticatedCount == 1 && h.Time.TimersCreated == 3, "restored").ConfigureAwait(true);
 
-        // Drop again and fail once: the first retry waits 1 s, not the 4 s that followed the earlier failures.
+        // Drop again right away and fail once: the counter was not reset, so the wait after the drop is step 2.
         h.Transport.EnqueueConnect(TransportConnectStatus.Unreachable);
         h.Transport.IsConnectedValue = false;
         h.Time.Advance(s_monitor);
-        await Spin.UntilAsync(() => h.Transport.ConnectCalls == 4 && h.Time.TimersCreated == 4, "attempt after drop").ConfigureAwait(true);
-        h.Time.Advance(TimeSpan.FromSeconds(1));
+        await Spin.UntilAsync(() => h.Time.TimersCreated == 4, "delay after drop").ConfigureAwait(true);
+        TimeSpan escalated = ReconnectBackoff.DelayFor(2, 0.5);
+        h.Time.Advance(escalated - TimeSpan.FromMilliseconds(1));
+        await Spin.YieldManyAsync().ConfigureAwait(true);
+        Assert.Equal(3, h.Transport.ConnectCalls);
+        h.Time.Advance(TimeSpan.FromMilliseconds(1));
+        await Spin.UntilAsync(() => h.Transport.ConnectCalls == 4 && h.Time.TimersCreated == 5, "failed attempt after drop").ConfigureAwait(true);
 
+        h.Time.Advance(ReconnectBackoff.DelayFor(3, 0.5));
         await Spin.UntilAsync(() => h.AuthenticatedCount == 2, "restored again").ConfigureAwait(true);
         Assert.Equal(5, h.Transport.ConnectCalls);
     }

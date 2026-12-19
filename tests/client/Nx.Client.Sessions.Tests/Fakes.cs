@@ -272,12 +272,12 @@ internal sealed class Harness : IDisposable
     private int _authenticated;
     private int _endedCount;
 
-    public Harness()
+    public Harness(Func<double>? jitter = null)
     {
         this.Transport = new FakeSessionTransport();
         this.Vault = new RecordingVault(this.Transport);
         this.Time = new TrackingTimeProvider();
-        this.Lifecycle = new SessionLifecycle(this.Transport, this.Vault, TestData.Server, this.Time, () => 0.5);
+        this.Lifecycle = new SessionLifecycle(this.Transport, this.Vault, TestData.Server, this.Time, jitter ?? (() => 0.5));
         this.Lifecycle.StateChanged += this.States.Enqueue;
         this.Lifecycle.Authenticated += _ => Interlocked.Increment(ref _authenticated);
         this.Lifecycle.Ended += reason =>
