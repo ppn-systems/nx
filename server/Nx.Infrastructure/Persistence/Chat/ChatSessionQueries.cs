@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -53,6 +54,82 @@ internal static class ChatSessionQueries
 
         object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
         return scalar is not null;
+    }
+
+    /// <summary>
+    /// Inserts every record of <paramref name="members"/> in one statement (already-members are skipped) and returns
+    /// the records that were actually inserted, in input order.
+    /// </summary>
+    internal static async Task<List<MemberId>> InsertRoomMembersCoreAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        RoomId roomId,
+        IReadOnlyList<RoomMemberRecord> members,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(members);
+
+        if (members.Count == 0)
+        {
+            return [];
+        }
+
+        Guid[] memberIds = new Guid[members.Count];
+        short[] roles = new short[members.Count];
+        DateTimeOffset[] joinedAt = new DateTimeOffset[members.Count];
+        long[] joinedSeq = new long[members.Count];
+        long[] lastReadSeq = new long[members.Count];
+        short[] notifyLevels = new short[members.Count];
+        for (int i = 0; i < members.Count; i++)
+        {
+            RoomMemberRecord member = members[i];
+            if (member.OrganizationId != organizationId || member.RoomId != roomId)
+            {
+                throw new ArgumentException("Every member record must belong to the target organization and room.", nameof(members));
+            }
+
+            memberIds[i] = member.MemberId.Value;
+            roles[i] = (short)member.Role;
+            joinedAt[i] = member.JoinedAt;
+            joinedSeq[i] = member.JoinedSeq;
+            lastReadSeq[i] = member.LastReadSeq;
+            notifyLevels[i] = (short)member.NotifyLevel;
+        }
+
+        HashSet<Guid> inserted = [];
+        using (NpgsqlCommand cmd = new(ChatSql.InsertRoomMembersOnConflictDoNothing, session.Connection, session.Transaction))
+        {
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(roomId.Value);
+            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = memberIds, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
+            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = roles, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint });
+            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = joinedAt, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.TimestampTz });
+            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = joinedSeq, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint });
+            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = lastReadSeq, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint });
+            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = notifyLevels, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint });
+
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    _ = inserted.Add(reader.GetGuid(0));
+                }
+            }
+        }
+
+        // RETURNING order is not guaranteed: restore the caller's input order.
+        List<MemberId> result = new(inserted.Count);
+        for (int i = 0; i < members.Count; i++)
+        {
+            if (inserted.Contains(members[i].MemberId.Value))
+            {
+                result.Add(members[i].MemberId);
+            }
+        }
+
+        return result;
     }
 
     internal static async Task<RoomMemberRecord?> GetRoomMemberCoreAsync(
