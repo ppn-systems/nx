@@ -15,9 +15,6 @@ namespace Nx.Abstractions.Persistence.Omnichannel;
 /// </summary>
 public interface IMessageStateStore
 {
-    /// <summary>Marks a message recalled; returns <see langword="false"/> when it is missing, a note, or already recalled.</summary>
-    Task<bool> MarkRecalledAsync(OrganizationId organizationId, Guid messageId, DateTimeOffset at, CancellationToken ct = default);
-
     /// <summary>Sets the customer's or the agents' reaction; returns <see langword="false"/> when nothing changed.</summary>
     Task<bool> SetReactionAsync(
         OrganizationId organizationId,

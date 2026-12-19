@@ -13,13 +13,11 @@ using Nx.Domain.Omnichannel;
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
-/// PostgreSQL implementation of <see cref="IMessageActionStore"/> for queued recall and reaction actions, using hand-written AOT-safe Npgsql commands
+/// PostgreSQL implementation of <see cref="IMessageActionStore"/> for queued reaction actions, using hand-written AOT-safe Npgsql commands
 /// and transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
 /// </summary>
 public sealed class PostgresMessageActionStore : IMessageActionStore
 {
-    private const string MessageInConversationSql = "SELECT 1 FROM omni_message WHERE organization_id = $1 AND conversation_id = $2 AND id = $3";
-
     private readonly NpgsqlDataSource _dataSource;
 
     /// <summary>Initializes a new <see cref="PostgresMessageActionStore"/>.</summary>
@@ -27,43 +25,6 @@ public sealed class PostgresMessageActionStore : IMessageActionStore
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;
-    }
-
-    /// <inheritdoc />
-    public async Task<EnqueueActionResult?> EnqueueRecallAsync(
-        OrganizationId organizationId,
-        Guid conversationId,
-        Guid messageId,
-        MemberId requestedByMemberId,
-        DateTimeOffset now,
-        CancellationToken ct = default)
-    {
-        OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
-            .ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            if (!await MessageInConversationAsync(session, organizationId, conversationId, messageId, ct).ConfigureAwait(false))
-            {
-                return null;
-            }
-
-            Guid jobId = Guid.CreateVersion7();
-            object? inserted;
-            using (NpgsqlCommand cmd = new(OmnichannelSql.InsertRecallJob, session.Connection, session.Transaction))
-            {
-                Add(cmd, organizationId.Value);
-                Add(cmd, conversationId);
-                Add(cmd, jobId);
-                Add(cmd, now.ToUniversalTime());
-                Add(cmd, requestedByMemberId.Value);
-                Add(cmd, messageId);
-                inserted = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-            }
-
-            await session.CommitAsync(ct).ConfigureAwait(false);
-            return inserted is Guid ? new EnqueueActionResult(true, jobId) : new EnqueueActionResult(false, Guid.Empty);
-        }
     }
 
     /// <inheritdoc />
@@ -133,22 +94,6 @@ public sealed class PostgresMessageActionStore : IMessageActionStore
     /// <inheritdoc />
     public async Task CompleteActionJobAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
         => _ = await OmnichannelSessionQueries.ExecuteFlagAsync(_dataSource, OmnichannelSql.CompleteActionJob, organizationId, ct, jobId).ConfigureAwait(false);
-
-    private static async Task<bool> MessageInConversationAsync(
-        OrganizationDbSession session,
-        OrganizationId organizationId,
-        Guid conversationId,
-        Guid messageId,
-        CancellationToken ct)
-    {
-        using NpgsqlCommand cmd = new(MessageInConversationSql, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, conversationId);
-        Add(cmd, messageId);
-        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
-    }
-    private static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 
     private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);

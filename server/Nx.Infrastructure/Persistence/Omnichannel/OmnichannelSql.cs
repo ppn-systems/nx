@@ -622,21 +622,7 @@ internal static class OmnichannelSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
-    // ---- Message actions: quote, recall, reaction ----
-
-    // Recall is idempotent through ux_omni_outbound_job_recall; the target must be an outbound message of the conversation.
-    internal const string InsertRecallJob = $"""
-        INSERT INTO omni_outbound_job (
-            organization_id, id, channel_account_id, conversation_id, message_id, state, due_at, created_at, updated_at,
-            kind, reaction, requested_by_member_id)
-        SELECT m.organization_id, $3, c.channel_account_id, c.id, m.id, {OutboundJobStatePending}, $4, $4, $4, {OutboundJobKindRecall}, {ReactionNone}, $5
-        FROM omni_message AS m
-        JOIN omni_conversation AS c
-          ON c.organization_id = m.organization_id AND c.id = m.conversation_id
-        WHERE m.organization_id = $1 AND m.conversation_id = $2 AND m.id = $6 AND m.recalled_at IS NULL
-        ON CONFLICT (organization_id, message_id) WHERE kind = {OutboundJobKindRecall} AND state IN ({OutboundJobStatePending}, {OutboundJobStateSending}, {OutboundJobStateSent}) DO NOTHING
-        RETURNING id;
-        """;
+    // ---- Message actions: quote, reaction ----
 
     internal const string InsertReactionJob = $"""
         INSERT INTO omni_outbound_job (
@@ -685,13 +671,6 @@ internal static class OmnichannelSql
         UPDATE omni_outbound_job
         SET state = {OutboundJobStateSent}, last_error = '', updated_at = now()
         WHERE organization_id = $1 AND id = $2 AND kind IN ({OutboundJobKindRecall}, {OutboundJobKindReact})
-        RETURNING id;
-        """;
-
-    internal const string MarkRecalled = $"""
-        UPDATE omni_message
-        SET recalled_at = $3
-        WHERE organization_id = $1 AND id = $2 AND direction <> {MessageDirectionInternalNote} AND recalled_at IS NULL
         RETURNING id;
         """;
 

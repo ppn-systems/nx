@@ -9,7 +9,6 @@ using System.Text;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
-using Nx.Infrastructure.Persistence.Omnichannel;
 
 namespace Nx.Application.Tests;
 
@@ -17,7 +16,7 @@ namespace Nx.Application.Tests;
 internal readonly record struct SqlEntry(string Name, string Sql, bool IsFragment);
 
 /// <summary>
-/// DB-free catalog of every hand-written SQL constant (the <c>*Sql</c> classes plus the four inline constants)
+/// DB-free catalog of every hand-written SQL constant (the <c>*Sql</c> classes plus the three inline constants)
 /// and the small lexical helpers the smoke runner needs.
 /// </summary>
 internal static class SqlSmokeCatalog
@@ -29,7 +28,6 @@ internal static class SqlSmokeCatalog
         (typeof(PostgresAdvisoryLockSession), "TryLockStatement"),
         (typeof(PostgresAdvisoryLockSession), "UnlockStatement"),
         (typeof(PostgresRuntimeRoleGuard), "InspectSql"),
-        (typeof(PostgresMessageActionStore), "MessageInConversationSql"),
     ];
 
     /// <summary>Statements that are deliberately not prepared. Key <c>Type.Field</c>, value a mandatory reason. Starts empty.</summary>

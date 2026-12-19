@@ -56,12 +56,11 @@ public sealed class SqlSmokeCatalogTests
         int statements = all.Count(static e => !e.IsFragment);
         int fragments = all.Count(static e => e.IsFragment);
         int inline = all.Count(static e => e.Name.StartsWith("PostgresAdvisoryLockSession.", StringComparison.Ordinal)
-            || e.Name.StartsWith("PostgresRuntimeRoleGuard.", StringComparison.Ordinal)
-            || e.Name.StartsWith("PostgresMessageActionStore.", StringComparison.Ordinal));
+            || e.Name.StartsWith("PostgresRuntimeRoleGuard.", StringComparison.Ordinal));
 
         Assert.True(statements >= 250, $"statements={statements}");
         Assert.True(fragments >= 10, $"fragments={fragments}");
-        Assert.Equal(4, inline);
+        Assert.Equal(3, inline);
     }
 
     [Fact]

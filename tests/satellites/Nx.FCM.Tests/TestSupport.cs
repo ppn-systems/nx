@@ -133,6 +133,9 @@ internal sealed class FakePushStore : IPushDeliveryStore
 
     public int ExpireResult { get; set; }
 
+    /// <summary>Invoked after each recorded no-device mark or claim, so tests wait on a signal instead of polling.</summary>
+    public Action? OnChanged { get; set; }
+
     public Task<IReadOnlyList<PushJob>> ClaimPushJobsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
     {
         lock (this.ClaimedOrganizations)
@@ -140,6 +143,8 @@ internal sealed class FakePushStore : IPushDeliveryStore
             this.ClaimedOrganizations.Add(organizationId.Value);
             this.Calls.Add("claim");
         }
+
+        this.OnChanged?.Invoke();
 
         Exception? fault = this.ClaimFault?.Invoke(organizationId);
         if (fault is not null)
@@ -170,6 +175,7 @@ internal sealed class FakePushStore : IPushDeliveryStore
     public Task MarkPushJobNoDeviceAsync(OrganizationId organizationId, Guid outboxId, string failureCode, CancellationToken ct = default)
     {
         this.NoDevice.Add((outboxId, failureCode));
+        this.OnChanged?.Invoke();
         return Task.CompletedTask;
     }
 

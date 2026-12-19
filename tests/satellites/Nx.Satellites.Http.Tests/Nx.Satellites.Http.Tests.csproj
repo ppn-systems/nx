@@ -11,6 +11,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\Nx.Satellites.TestDoubles\Nx.Satellites.TestDoubles.csproj" />
         <ProjectReference Include="..\..\..\satellites\Nx.Satellites.Http\Nx.Satellites.Http.csproj" />
     </ItemGroup>
 

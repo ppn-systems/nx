@@ -14,6 +14,7 @@ using Nx.Connector.Zalo.Media;
 using Nx.Domain.Identifiers;
 using Nx.Satellites.Http;
 using Nx.Satellites.Media;
+using Nx.Satellites.TestDoubles;
 using Xunit;
 
 namespace Nx.Connector.Zalo.Tests;

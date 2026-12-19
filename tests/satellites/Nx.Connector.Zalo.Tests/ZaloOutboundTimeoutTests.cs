@@ -19,6 +19,7 @@ using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Endpoints;

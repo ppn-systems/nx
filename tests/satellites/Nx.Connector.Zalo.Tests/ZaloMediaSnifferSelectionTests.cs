@@ -15,6 +15,7 @@ using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Http;
 using Nx.Satellites.Media;
+using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
 

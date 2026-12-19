@@ -17,6 +17,7 @@ using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Nx.Satellites.Media;
+using Nx.Satellites.TestDoubles;
 using Xunit;
 
 namespace Nx.Connector.Messenger.Tests;

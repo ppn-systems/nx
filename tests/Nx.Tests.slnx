@@ -61,6 +61,7 @@
     <Project Path="satellites/Nx.Satellites.Http.Tests/Nx.Satellites.Http.Tests.csproj" />
     <Project Path="satellites/Nx.Satellites.Media.Tests/Nx.Satellites.Media.Tests.csproj" />
     <Project Path="satellites/Nx.Satellites.Runtime.Tests/Nx.Satellites.Runtime.Tests.csproj" />
+    <Project Path="satellites/Nx.Satellites.TestDoubles/Nx.Satellites.TestDoubles.csproj" />
   </Folder>
   <Folder Name="/tests/client/">
     <Project Path="client/Nx.Socket.Tests/Nx.Socket.Tests.csproj" />
