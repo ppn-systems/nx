@@ -5,7 +5,7 @@ namespace Nx.Contracts.Identity;
 
 /// <summary>
 /// Wire opcodes for the Nx identity and device-session module (<c>0x1000–0x13FF</c>).
-/// Values are frozen once shipped; append only and never reuse retired opcodes.
+/// Development phase: values may change with their handlers, clients, tests and manifest in one PR; retired values are not reused in the same cycle.
 /// </summary>
 public static class IdentityOpCode
 {
