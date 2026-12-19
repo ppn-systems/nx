@@ -80,18 +80,34 @@ internal static class WorkspaceModelMapper
         };
     }
 
+    public static ConversationRoomItem MapMutualGroup(MutualGroupSnapshot g, DateTimeOffset nowUtc)
+        => new()
+        {
+            RoomId = g.RoomId,
+            Section = WorkspaceSection.InternalChat,
+            Kind = MapRoomKind(g.Kind),
+            ExternalChannel = ExternalChannelKind.None,
+            Title = g.Name,
+            AvatarObjectId = g.AvatarObjectId,
+            AvatarColorIndex = AvatarPalette.FromId(g.RoomId),
+            MemberCount = g.MemberCount,
+            LastActivityAtUtc = nowUtc,
+        };
+
+    private static ConversationKind MapRoomKind(RoomKind kind) => kind switch
+    {
+        RoomKind.Direct => ConversationKind.Direct,
+        RoomKind.PublicChannel => ConversationKind.PublicChannel,
+        RoomKind.PrivateChannel => ConversationKind.PrivateChannel,
+        _ => ConversationKind.Direct,
+    };
+
     public static ConversationRoomItem MapRoomSummary(
         ChatRoomSummarySnapshot s,
         LocalizationService loc,
         DateTimeOffset nowUtc)
     {
-        ConversationKind kind = s.Kind switch
-        {
-            RoomKind.Direct => ConversationKind.Direct,
-            RoomKind.PublicChannel => ConversationKind.PublicChannel,
-            RoomKind.PrivateChannel => ConversationKind.PrivateChannel,
-            _ => ConversationKind.Direct,
-        };
+        ConversationKind kind = MapRoomKind(s.Kind);
 
         string title = s.Kind == RoomKind.Direct && string.IsNullOrWhiteSpace(s.Name)
             ? loc.Format("FallbackMemberNameFormat", s.PeerMemberId.ToString("N")[..6])

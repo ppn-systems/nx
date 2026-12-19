@@ -145,11 +145,33 @@ public sealed class RoomManagementSessionServiceTests
         using (transfer)
         {
             _ = socket.ListMutualGroupsAsync(SessionHarness.Other, Arg.Any<CancellationToken>()).Returns(
-                (OpStatus.Ok, []),
-                (OpStatus.Fault, []));
+                (OpStatus.Ok, (IReadOnlyList<MutualGroupSnapshot>)[]),
+                (OpStatus.Fault, (IReadOnlyList<MutualGroupSnapshot>)[]));
 
             Assert.Empty(await service.LoadMutualGroupsAsync(SessionHarness.Other).ConfigureAwait(true));
             Assert.Empty(await service.LoadMutualGroupsAsync(SessionHarness.Other).ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
+    public async Task LoadMutualGroups_Ok_MapsNameKindAndMemberCount()
+    {
+        ISocketSession socket = Substitute.For<ISocketSession>();
+        using HttpClient http = new(new FakeSidecarHandler());
+        RoomManagementSessionService service = Create(socket, http, out WorkspaceObjectTransferService transfer);
+        using (transfer)
+        {
+            Guid roomId = Guid.NewGuid();
+            IReadOnlyList<MutualGroupSnapshot> groups = [new MutualGroupSnapshot(roomId, RoomKind.PrivateChannel, "Team", Guid.Empty, 3)];
+            _ = socket.ListMutualGroupsAsync(SessionHarness.Other, Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, groups));
+
+            IReadOnlyList<ConversationRoomItem> items = await service.LoadMutualGroupsAsync(SessionHarness.Other).ConfigureAwait(true);
+
+            ConversationRoomItem item = Assert.Single(items);
+            Assert.Equal(roomId, item.RoomId);
+            Assert.Equal("Team", item.Title);
+            Assert.Equal(ConversationKind.PrivateChannel, item.Kind);
+            Assert.Equal(3, item.MemberCount);
         }
     }
 

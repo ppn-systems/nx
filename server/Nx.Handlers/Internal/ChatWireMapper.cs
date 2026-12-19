@@ -72,6 +72,30 @@ internal static class ChatWireMapper
         return result;
     }
 
+    public static MutualGroupWire[] ToWireMutualGroups(IReadOnlyList<RoomSummaryRecord> rooms)
+    {
+        if (rooms.Count == 0)
+        {
+            return [];
+        }
+
+        MutualGroupWire[] wires = new MutualGroupWire[rooms.Count];
+        for (int i = 0; i < rooms.Count; i++)
+        {
+            RoomSummaryRecord r = rooms[i];
+            wires[i] = new MutualGroupWire
+            {
+                RoomId = r.RoomId.Value,
+                Kind = r.Kind,
+                Name = r.Name,
+                AvatarObjectId = r.AvatarObjectId?.Value ?? Guid.Empty,
+                MemberCount = r.MemberCount,
+            };
+        }
+
+        return wires;
+    }
+
     public static RoomSummaryWire[] ToWireRoomSummaries(IReadOnlyList<RoomSummaryRecord> rooms)
     {
         if (rooms.Count == 0)
@@ -128,7 +152,7 @@ internal static class ChatWireMapper
             RoomId = record.RoomId.Value,
             RoomSeq = record.RoomSeq,
             ModSeq = record.ModSeq,
-            SenderId = record.SenderId.Value,
+            SenderMemberId = record.SenderId.Value,
             ClientMessageId = record.ClientMessageId ?? Guid.Empty,
             Kind = record.Kind == MessageKind.System ? MessageKind.System : MessageKind.User,
             ReplyToMessageId = record.ReplyToMessageId?.Value ?? Guid.Empty,
@@ -228,7 +252,7 @@ internal static class ChatWireMapper
         {
             ItemId = item.Id.Value,
             RoomId = item.RoomId.Value,
-            AuthorId = item.AuthorId.Value,
+            AuthorMemberId = item.AuthorId.Value,
             AuthorName = item.AuthorName,
             Kind = item.Kind,
             Title = item.Title,
@@ -297,7 +321,7 @@ internal static class ChatWireMapper
                 PeerEmail = r.PeerEmail,
                 PeerAvatarObjectId = r.PeerAvatarObjectId?.Value ?? Guid.Empty,
                 Greeting = r.Greeting,
-                Source = r.Source,
+                Source = FriendRequestSourceNames.Parse(r.Source),
                 CreatedAtUnixMs = r.CreatedAt.ToUnixTimeMilliseconds(),
             };
         }

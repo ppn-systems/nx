@@ -156,7 +156,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         Guid peerMemberId,
         CancellationToken ct = default)
     {
-        (OpStatus status, IReadOnlyList<ChatRoomSummarySnapshot> rooms) = await _socket
+        (OpStatus status, IReadOnlyList<MutualGroupSnapshot> rooms) = await _socket
             .ListMutualGroupsAsync(peerMemberId, ct)
             .ConfigureAwait(false);
 
@@ -169,7 +169,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         List<ConversationRoomItem> items = new(rooms.Count);
         for (int i = 0; i < rooms.Count; i++)
         {
-            items.Add(WorkspaceModelMapper.MapRoomSummary(rooms[i], _loc, nowUtc));
+            items.Add(WorkspaceModelMapper.MapMutualGroup(rooms[i], nowUtc));
         }
 
         return items;

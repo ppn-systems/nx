@@ -51,7 +51,7 @@ public sealed partial class SocketSession
         using PacketScope<SendFriendRequest> lease = PacketFactory<SendFriendRequest>.Acquire();
         lease.Value.TargetMemberId = targetMemberId;
         lease.Value.Greeting = greeting ?? string.Empty;
-        lease.Value.Source = source ?? string.Empty;
+        lease.Value.Source = FriendRequestSourceNames.Parse(source);
 
         using SendFriendRequestReply reply = await this
             .RequestAsync<SendFriendRequestReply>(lease.Value, DefaultRequestTimeoutMs, ct)
@@ -150,7 +150,7 @@ public sealed partial class SocketSession
                 w.PeerEmail ?? string.Empty,
                 w.PeerAvatarObjectId,
                 w.Greeting ?? string.Empty,
-                w.Source ?? string.Empty,
+                FriendRequestSourceNames.ToName(w.Source),
                 w.CreatedAtUnixMs);
         }
 

@@ -289,7 +289,7 @@ public sealed partial class ChatHandlers
                 reply.Status = state.Result.Status;
                 reply.RoomId = state.RoomGuid;
                 reply.HeadSeq = state.Result.HeadSeq;
-                reply.Limited = state.Result.Limited;
+                reply.HasMore = state.Result.HasMore;
                 reply.Messages = state.Result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(state.Result.Messages) : [];
             },
             ct).ConfigureAwait(false);
@@ -409,7 +409,7 @@ public sealed partial class ChatHandlers
                 reply.Status = state.Status;
                 reply.RoomId = state.RoomId;
                 reply.HeadSeq = 0;
-                reply.Limited = false;
+                reply.HasMore = false;
                 reply.Messages = [];
             },
             ct);

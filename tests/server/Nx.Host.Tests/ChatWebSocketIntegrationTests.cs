@@ -400,7 +400,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
 
                 SyncRoomOutcome delta = await bob2.SyncRoomAsync(channelId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
                 Assert.True(delta.IsOk);
-                Assert.False(delta.Limited);
+                Assert.False(delta.HasMore);
                 Assert.Equal(3L, delta.HeadSeq);
                 Assert.Equal(3, delta.Messages.Count);
                 Assert.Equal(1L, delta.Messages[0].RoomSeq);
@@ -664,6 +664,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         Assert.True(bobContacts.IsOk);
         FriendRequestSnapshot incoming = Assert.Single(bobContacts.IncomingRequests);
         Assert.Equal("Xin chào Bob", incoming.Greeting);
+        Assert.Equal("chat", incoming.Source);
 
         Assert.Equal(OpStatus.Ok, await bob.RespondFriendRequestAsync(incoming.RequestId, true).ConfigureAwait(true));
 
@@ -671,6 +672,132 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             .SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "Chào bạn Bob!")
             .ConfigureAwait(true);
         Assert.True(allowed.IsOk);
+    }
+
+    [Fact]
+    public async Task SyncRoom_MoreChangesThanLimit_ReturnsNewestPageAndFlag()
+    {
+        await using SocketSession alice = this.CreateClient();
+        _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+
+        // A direct room avoids the per-endpoint CreateChannel rate limit shared by every test in this class.
+        OpenRoomOutcome channel = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+        Assert.True(channel.IsOk);
+
+        for (int i = 1; i <= 3; i++)
+        {
+            SendMessageOutcome sent = await alice
+                .SendMessageAsync(channel.RoomId, Guid.CreateVersion7(), $"Msg {i}")
+                .ConfigureAwait(true);
+            Assert.True(sent.IsOk);
+        }
+
+        SyncRoomOutcome limited = await alice.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 2).ConfigureAwait(true);
+        Assert.True(limited.IsOk);
+        Assert.True(limited.HasMore);
+        Assert.Equal(2, limited.Messages.Count);
+        Assert.Equal(2L, limited.Messages[0].RoomSeq);
+        Assert.Equal(3L, limited.Messages[1].RoomSeq);
+
+        SyncRoomOutcome full = await alice.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
+        Assert.True(full.IsOk);
+        Assert.False(full.HasMore);
+        Assert.Equal(3, full.Messages.Count);
+    }
+
+    [Fact]
+    public async Task ChatMessage_FromSyncRoom_CarriesTheSendersMemberId()
+    {
+        await using SocketSession alice = this.CreateClient();
+        _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+
+        OpenRoomOutcome channel = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+        Assert.True(channel.IsOk);
+        Assert.True((await alice.SendMessageAsync(channel.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true)).IsOk);
+
+        SyncRoomOutcome synced = await alice.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
+        Assert.True(synced.IsOk);
+        ChatMessageSnapshot message = Assert.Single(synced.Messages);
+        Assert.Equal(_aliceId.Value, message.SenderId);
+    }
+
+    [Fact]
+    public async Task RoomBoardItem_FromList_CarriesTheAuthorsMemberId()
+    {
+        await using SocketSession alice = this.CreateClient();
+        _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+
+        OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "board-author").ConfigureAwait(true);
+        Assert.True(room.IsOk);
+        (OpStatus upsertStatus, _) = await alice
+            .UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, RoomBoardItemKind.Note, "t", "c")
+            .ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, upsertStatus);
+
+        (OpStatus listStatus, IReadOnlyList<RoomBoardItemSnapshot> items) = await alice.ListRoomBoardItemsAsync(room.RoomId).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, listStatus);
+        RoomBoardItemSnapshot item = Assert.Single(items);
+        Assert.Equal(_aliceId.Value, item.AuthorId);
+    }
+
+    [Fact]
+    public async Task ListMutualGroups_ReturnsOnlySharedNonDirectRooms()
+    {
+        await using SocketSession alice = this.CreateClient();
+        _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+
+        OpenRoomOutcome roomA = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "mutual-a").ConfigureAwait(true);
+        OpenRoomOutcome roomB = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "mutual-b").ConfigureAwait(true);
+        Assert.True(roomA.IsOk);
+        Assert.True(roomB.IsOk);
+        Assert.Equal(OpStatus.Ok, await alice.AddRoomMembersAsync(roomA.RoomId, [_bobId.Value]).ConfigureAwait(true));
+        OpenRoomOutcome dm = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+        Assert.True(dm.IsOk);
+
+        (OpStatus status, IReadOnlyList<MutualGroupSnapshot> groups) = await alice.ListMutualGroupsAsync(_bobId.Value).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, status);
+        MutualGroupSnapshot group = Assert.Single(groups);
+        Assert.Equal(roomA.RoomId, group.RoomId);
+        Assert.Equal("mutual-a", group.Name);
+        Assert.Equal(2, group.MemberCount);
+        Assert.Equal(RoomKind.PrivateChannel, group.Kind);
+        Assert.Equal(Guid.Empty, group.AvatarObjectId);
+    }
+
+    [Fact]
+    public async Task SendFriendRequest_ProfileSource_RoundTripsToTheRecipient()
+    {
+        string? source = await this.SendRequestWithSourceAsync("profile").ConfigureAwait(true);
+        Assert.Equal("profile", source);
+    }
+
+    [Fact]
+    public async Task SendFriendRequest_UnknownSourceLabel_IsStoredAsEmpty()
+    {
+        string? source = await this.SendRequestWithSourceAsync("src").ConfigureAwait(true);
+        Assert.Equal(string.Empty, source);
+    }
+
+    private async Task<string?> SendRequestWithSourceAsync(string label)
+    {
+        SocketSession alice = this.CreateClient();
+        SocketSession bob = this.CreateClient();
+        try
+        {
+            _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+            _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
+
+            SendFriendRequestOutcome sent = await alice.SendFriendRequestAsync(_bobId.Value, "hi", label).ConfigureAwait(true);
+            Assert.True(sent.IsOk);
+            SyncContactsOutcome contacts = await bob.SyncContactsAsync().ConfigureAwait(true);
+            Assert.True(contacts.IsOk);
+            return Assert.Single(contacts.IncomingRequests).Source;
+        }
+        finally
+        {
+            await alice.DisposeAsync().ConfigureAwait(true);
+            await bob.DisposeAsync().ConfigureAwait(true);
+        }
     }
 
     private async Task<string> SignInAsync(

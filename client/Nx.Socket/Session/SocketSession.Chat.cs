@@ -220,7 +220,7 @@ public sealed partial class SocketSession
             reply.Status,
             reply.RoomId,
             reply.HeadSeq,
-            reply.Limited,
+            reply.HasMore,
             CopyMessages(reply.Messages));
     }
 
@@ -422,7 +422,7 @@ public sealed partial class SocketSession
             wire.RoomId,
             wire.RoomSeq,
             wire.ModSeq,
-            wire.SenderId,
+            wire.SenderMemberId,
             wire.ClientMessageId,
             wire.Kind,
             wire.ReplyToMessageId,

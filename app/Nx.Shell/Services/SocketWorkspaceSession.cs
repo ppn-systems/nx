@@ -229,7 +229,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
                 }
             }
 
-            if (outcome.Limited)
+            if (outcome.HasMore)
             {
                 // More changes than one page: the server returned the newest page, so the local copy is replaced.
                 await _store.ReplaceRoomMessagesAsync(roomId, stored, ct).ConfigureAwait(false);

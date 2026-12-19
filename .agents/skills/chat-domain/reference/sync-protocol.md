@@ -56,7 +56,7 @@ Live ──push n <= cursor────▶ drop (duplicate)
 Live ──push n > cursor+1───▶ Buffering (hold pushes, start 1.5 s timer — TBD value)
 Buffering ──missing n arrives & contiguous──▶ apply run, back to Live
 Buffering ──timer──▶ Syncing: SyncRoom(since=cursor) ; apply ; drain buffer where n > cursor
-Syncing ──limited=true──▶ mark gap (cursor ... prev_edge) for lazy backfill; cursor = head
+Syncing ──hasMore=true──▶ mark gap (cursor ... prev_edge) for lazy backfill; cursor = head
 ```
 
 `SendAck` with `seq == cursor+1` advances the cursor like a push; with `seq > cursor+1`
@@ -66,10 +66,10 @@ it is buffered like a push (the ack can outrun earlier pushes from other senders
 
 - Server returns rows with `mod_seq > since` ordered by `mod_seq`, up to `limit`
   (default 200, max 500 — TBD), plus `head` (= `room.last_seq` at read time) and
-  `limited`.
-- Not limited: client upserts rows by `(room_id, seq)`, sets `cursor = head`.
+  `hasMore`.
+- Not limited (`hasMore=false`): client upserts rows by `(room_id, seq)`, sets `cursor = head`.
 - Limited (more than `limit` changes): server returns the **newest** page of top-level
-  messages (`seq` desc) plus `limited=true`; client discards nothing it has, records a
+  messages (`seq` desc) plus `hasMore=true`; client discards nothing it has, records a
   gap marker between its old data and the returned page, sets `cursor = head`, and
   backfills the gap via `History` only when the user scrolls into it (Matrix `/sync`
   `limited` + `prev_batch` lesson). Edits/reactions to old messages inside the gap are
@@ -79,6 +79,7 @@ it is buffered like a push (the ack can outrun earlier pushes from other senders
 - Rows are full current state (state-based sync): a recalled message arrives as a
   tombstone (`recalled_at`, no body, no attachments), never as a "delete" without row.
 - Reaction aggregates are recomputed per returned row; client replaces, not merges.
+- `hasMore` has three meanings by packet: `SyncRoomReply.HasMore` = more than `limit` changes existed, `Messages` is the newest page and the client replaces its local copy; `SyncConversationReply.HasMore` (Omnichannel) = more messages remain after this page, ask again from the last `Seq`; `GetRoomHistoryReply.HasMore` = older messages exist.
 
 ## Reconnect / app start
 
