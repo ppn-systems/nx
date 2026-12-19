@@ -107,4 +107,8 @@ public sealed partial class MessageWire
     /// <summary>Aggregated reactions, one chip per distinct emoji.</summary>
     [SerializeOrder(22)]
     public ReactionWire[] Reactions { get; set; } = [];
+
+    /// <summary>True when the sender's personal data was erased; clients show a localized "deleted user" label.</summary>
+    [SerializeOrder(23)]
+    public bool SenderErased { get; set; }
 }

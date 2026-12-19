@@ -22,4 +22,7 @@ public enum StorageObjectPurpose : byte
 
     /// <summary>Provider media (inbound attachment or contact avatar) re-hosted by a satellite; never uploaded by a client.</summary>
     OmniMedia = 5,
+
+    /// <summary>Generated member data export zip; never uploaded or downloaded through the generic storage opcodes.</summary>
+    DataExport = 6,
 }
