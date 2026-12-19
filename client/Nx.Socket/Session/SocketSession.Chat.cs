@@ -144,7 +144,7 @@ public sealed partial class SocketSession
         packet.AttachmentObjectId = attachmentObjectId ?? Guid.Empty;
 
         using SendMessageReply reply = await this
-            .RequestAsync<SendMessageReply>(packet, DefaultRequestTimeoutMs, ct)
+            .RequestIdempotentAsync<SendMessageReply>(packet, DefaultRequestTimeoutMs, ct)
             .ConfigureAwait(false);
 
         return new SendMessageOutcome(
@@ -180,7 +180,8 @@ public sealed partial class SocketSession
         => this.RequestPooledAsync<SyncRooms, SyncRoomsReply, SyncRoomsOutcome>(
             static _ => { },
             static reply => new SyncRoomsOutcome(reply.Status, CopyRoomSummaries(reply.Rooms)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     private static ChatRoomSummarySnapshot[] CopyRoomSummaries(RoomSummaryWire[]? wireRooms)
     {
@@ -213,7 +214,7 @@ public sealed partial class SocketSession
         lease.Value.Limit = limit;
 
         using SyncRoomReply reply = await this
-            .RequestAsync<SyncRoomReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+            .RequestIdempotentAsync<SyncRoomReply>(lease.Value, DefaultRequestTimeoutMs, ct)
             .ConfigureAwait(false);
 
         return new SyncRoomOutcome(
@@ -239,7 +240,7 @@ public sealed partial class SocketSession
         lease.Value.Limit = limit;
 
         using GetRoomHistoryReply reply = await this
-            .RequestAsync<GetRoomHistoryReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+            .RequestIdempotentAsync<GetRoomHistoryReply>(lease.Value, DefaultRequestTimeoutMs, ct)
             .ConfigureAwait(false);
 
         return new RoomHistoryOutcome(

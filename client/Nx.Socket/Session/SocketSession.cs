@@ -6,6 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
+using Nalix.Abstractions.Networking.Protocols;
 using Nalix.Abstractions.Primitives;
 using Nalix.Codec.DataFrames;
 using Nalix.Codec.Pooling;
@@ -24,7 +25,7 @@ namespace Nx.Socket.Session;
 /// with strict X25519 key pinning (<c>AllowTofu = false</c>) or temporary SSH-style TOFU probing,
 /// plus <see cref="WireHello"/> negotiation.
 /// </summary>
-public sealed partial class SocketSession : ISocketSession
+public sealed partial class SocketSession : ISocketSession, IRateLimitSignal
 {
     private const int DefaultHelloTimeoutMs = 5_000;
     private const int DefaultRequestTimeoutMs = 10_000;
@@ -135,7 +136,8 @@ public sealed partial class SocketSession : ISocketSession
 
             RequestOptions reqOptions = RequestOptions.Default
                 .WithTimeout(DefaultHelloTimeoutMs)
-                .WithEncrypt(true);
+                .WithEncrypt(true)
+                .WithFailOnDirective();
 
             using WireHelloReply reply = await _session
                 .RequestAsync<WireHelloReply>(hello, reqOptions, predicate: null, ct)
@@ -156,21 +158,74 @@ public sealed partial class SocketSession : ISocketSession
         }
     }
 
-    /// <summary>Sends a typed request packet and awaits its correlated response.</summary>
+    /// <inheritdoc />
+    public event Action? RateLimitRejected;
+
+    /// <summary>Sends a typed request packet and awaits its correlated response (fail-fast, never retried).</summary>
     public ValueTask<TResponse> RequestAsync<TResponse>(
         IPacket request,
         int timeoutMs = 10_000,
         CancellationToken ct = default)
         where TResponse : class, IPacket, IPacketStaticOpcode
+        => this.SendAsync<TResponse>(request, timeoutMs, RequestRetryMode.None, ct);
+
+    /// <summary>Sends an idempotent request; the SDK retries rate-limit rejections within a bounded budget.</summary>
+    internal ValueTask<TResponse> RequestIdempotentAsync<TResponse>(
+        IPacket request,
+        int timeoutMs,
+        CancellationToken ct)
+        where TResponse : class, IPacket, IPacketStaticOpcode
+        => this.SendAsync<TResponse>(request, timeoutMs, RequestRetryMode.Idempotent, ct);
+
+    /// <summary>Builds the standard Nalix request options for a call.</summary>
+    internal static RequestOptions BuildRequestOptions(int timeoutMs, RequestRetryMode retry)
+    {
+        RequestOptions options = RequestOptions.Default
+            .WithTimeout(timeoutMs)
+            .WithEncrypt(true)
+            .WithFailOnDirective();
+
+        if (retry == RequestRetryMode.Idempotent)
+        {
+            // 2 retries (3 attempts) cover one typical rate-limit window without stacking user-visible latency.
+            // RetryAfter is capped at 5 s (SDK default 30 s) so the UI never parks on a hostile or misconfigured hint.
+            // DeadlineMs bounds the total including the 10 s per-attempt timeout (at most two timed-out attempts),
+            // because WithRetry also retries timeouts, which is only safe for idempotent calls.
+            options = options
+                .WithRetryOnRejection()
+                .WithRetry(2)
+                .WithRetryDelay(300)
+                .WithDeadline(20_000);
+            options = options with { MaxRetryAfterMs = 5_000 };
+        }
+
+        return options;
+    }
+
+    private async ValueTask<TResponse> SendAsync<TResponse>(
+        IPacket request,
+        int timeoutMs,
+        RequestRetryMode retry,
+        CancellationToken ct)
+        where TResponse : class, IPacket, IPacketStaticOpcode
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(request);
 
-        RequestOptions reqOptions = RequestOptions.Default
-            .WithTimeout(timeoutMs)
-            .WithEncrypt(true);
+        RequestOptions reqOptions = BuildRequestOptions(timeoutMs, retry);
+        _options.RequestOptionsObserver?.Invoke(reqOptions);
 
-        return _session.RequestAsync<TResponse>(request, reqOptions, predicate: null, ct);
+        try
+        {
+            return await _session
+                .RequestAsync<TResponse>(request, reqOptions, predicate: null, ct)
+                .ConfigureAwait(false);
+        }
+        catch (RequestRejectedException ex) when (ex.Reason == ProtocolReason.RATE_LIMITED)
+        {
+            this.RateLimitRejected?.Invoke();
+            throw;
+        }
     }
 
     /// <summary>Subscribes to unsolicited server push packets of type <typeparamref name="TPacket"/>.</summary>
@@ -230,7 +285,8 @@ public sealed partial class SocketSession : ISocketSession
         TResult>(
         Action<TRequest> populate,
         Func<TReply, TResult> map,
-        CancellationToken ct)
+        CancellationToken ct,
+        RequestRetryMode retry = RequestRetryMode.None)
         where TRequest : PacketBase<TRequest>, IPacketStaticOpcode, new()
         where TReply : class, IPacket, IPacketStaticOpcode, IDisposable
     {
@@ -240,7 +296,7 @@ public sealed partial class SocketSession : ISocketSession
         populate(lease.Value);
 
         using TReply reply = await this
-            .RequestAsync<TReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+            .SendAsync<TReply>(lease.Value, DefaultRequestTimeoutMs, retry, ct)
             .ConfigureAwait(false);
 
         return map(reply);
@@ -292,4 +348,14 @@ public sealed partial class SocketSession : ISocketSession
             return false;
         }
     }
+}
+
+/// <summary>Retry policy applied to a request by <see cref="SocketSession"/>.</summary>
+internal enum RequestRetryMode
+{
+    /// <summary>Fail fast on rejection; never retry.</summary>
+    None,
+
+    /// <summary>Idempotent call: SDK retries retryable rejections within a bounded budget.</summary>
+    Idempotent,
 }

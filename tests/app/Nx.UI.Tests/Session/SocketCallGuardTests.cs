@@ -4,6 +4,8 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
+using Nalix.Abstractions.Networking.Protocols;
+using Nalix.SDK.Options;
 using Nx.Contracts.Common;
 using Nx.Shell.Services;
 using Xunit;
@@ -54,5 +56,38 @@ public sealed class SocketCallGuardTests
         string outcome = await SocketCallGuard.OutcomeAsync(() => Task.FromResult("ok"), "fault").ConfigureAwait(true);
 
         Assert.Equal("ok", outcome);
+    }
+
+    private static RequestRejectedException Rejection(ProtocolReason reason)
+        => new(reason, ProtocolAdvice.RETRY, 0x2010, 7, TimeSpan.FromSeconds(1), 3);
+
+    [Fact]
+    public async Task StatusAsync_RateLimitedRejection_ReturnsOpStatusRateLimited()
+    {
+        OpStatus status = await SocketCallGuard
+            .StatusAsync(() => throw Rejection(ProtocolReason.RATE_LIMITED))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.RateLimited, status);
+    }
+
+    [Fact]
+    public async Task StatusAsync_NonRateLimitRejection_ReturnsMappedStatus()
+    {
+        OpStatus status = await SocketCallGuard
+            .StatusAsync(() => throw Rejection(ProtocolReason.SERVICE_UNAVAILABLE))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Unavailable, status);
+    }
+
+    [Fact]
+    public async Task OutcomeAsync_RateLimitedRejection_ReturnsSuppliedFault()
+    {
+        int result = await SocketCallGuard
+            .OutcomeAsync<int>(() => throw Rejection(ProtocolReason.RATE_LIMITED), -1)
+            .ConfigureAwait(true);
+
+        Assert.Equal(-1, result);
     }
 }

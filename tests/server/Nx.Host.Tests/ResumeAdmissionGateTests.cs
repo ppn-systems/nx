@@ -2,15 +2,18 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Handlers.Session;
 using Xunit;
 
 namespace Nx.Host.Tests;
 
-public sealed class ResumeAdmissionGateTests
+public sealed partial class ResumeAdmissionGateTests
 {
     private static readonly TimeSpan s_hangGuard = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(2);
@@ -176,5 +179,72 @@ public sealed class ResumeAdmissionGateTests
         Assert.All(results, Assert.True);
         Assert.Equal(Max, Volatile.Read(ref maxInFlight));
         Assert.Equal(Max, gate.Available);
+    }
+
+    [Fact]
+    public async Task Counters_TrackAdmittedDeniedAndPeak()
+    {
+        FakeTimeProvider time = new();
+        ResumeAdmissionGate gate = new(2, TimeSpan.Zero, time);
+
+        Assert.True(await gate.TryEnterAsync(CancellationToken.None).ConfigureAwait(true));
+        Assert.True(await gate.TryEnterAsync(CancellationToken.None).ConfigureAwait(true));
+        Assert.False(await gate.TryEnterAsync(CancellationToken.None).ConfigureAwait(true));
+
+        Assert.Equal(2, gate.Admitted);
+        Assert.Equal(1, gate.Denied);
+        Assert.Equal(2, gate.PeakInFlight);
+
+        gate.Release();
+        gate.Release();
+        Assert.Equal(2, gate.PeakInFlight);
+    }
+
+    [Fact]
+    public async Task DenialLog_IsTimeGated_AndCarriesNoIdentifiers()
+    {
+        FakeTimeProvider time = new();
+        CapturingLogger logger = new();
+        ResumeAdmissionGate gate = new(1, TimeSpan.Zero, time, logger);
+        Assert.True(await gate.TryEnterAsync(CancellationToken.None).ConfigureAwait(true));
+
+        for (int i = 0; i < 5; i++)
+        {
+            Assert.False(await gate.TryEnterAsync(CancellationToken.None).ConfigureAwait(true));
+        }
+
+        _ = Assert.Single(logger.Entries);
+        Assert.Equal(1202, logger.Entries[0].Id);
+
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.False(await gate.TryEnterAsync(CancellationToken.None).ConfigureAwait(true));
+
+        Assert.Equal(2, logger.Entries.Count);
+        Assert.Contains("SuppressedSinceLast=4", logger.Entries[1].Message, StringComparison.Ordinal);
+        foreach ((int _, string message) in logger.Entries)
+        {
+            Assert.DoesNotMatch(GuidPattern(), message);
+            Assert.DoesNotContain("nxs_", message, StringComparison.Ordinal);
+            Assert.DoesNotMatch(IpPattern(), message);
+        }
+    }
+
+    [GeneratedRegex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")]
+    private static partial Regex GuidPattern();
+
+    [GeneratedRegex(@"\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}")]
+    private static partial Regex IpPattern();
+
+    private sealed class CapturingLogger : ILogger
+    {
+        public List<(int Id, string Message)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => this.Entries.Add((eventId.Id, formatter(state, exception)));
     }
 }
