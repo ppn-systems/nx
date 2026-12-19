@@ -134,15 +134,14 @@ public sealed partial class WorkspaceViewModel
 
     private void StagePickedFile(PickedMediaFile file, bool isImage)
     {
-        ChatAttachmentPreview preview = ChatAttachmentPreview.Create(
-            Guid.Empty,
-            file.FileName,
-            file.ContentType,
-            file.Data.LongLength,
-            isImage ? file.Data : null,
-            file.ImageWidth,
-            file.ImageHeight);
-        this.PendingAttachments.Add(new PendingAttachmentItemViewModel(preview, file, this.RemovePendingAttachment));
+        ExternalChannelKind channel = _cache.FindRoom(this.ActiveRoomId)?.ExternalChannel ?? ExternalChannelKind.None;
+        if (this.IsOmnichannelRoom && ComposerAttachmentPolicy.RefusalKey(channel, this.IsInternalNoteMode, file) is string refusal)
+        {
+            this.OmnichannelErrorText = _loc.Get(refusal);
+            return;
+        }
+
+        this.PendingAttachments.Add(new PendingAttachmentItemViewModel(ComposerAttachmentPolicy.CreatePreview(file, isImage), file, this.RemovePendingAttachment));
         this.NotifyPendingAttachmentsChanged();
     }
 

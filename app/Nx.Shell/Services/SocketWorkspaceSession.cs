@@ -80,8 +80,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _quickReplies = new QuickReplySessionService(socket, this);
         _contacts = new ContactSessionService(socket);
         _profile = new ProfileSessionService(socket, _objectTransfer, this);
-        _roomManagement = new RoomManagementSessionService(socket, _objectTransfer, _loc, _time, this);
         _channelRoomStore = new ChannelRoomStore(_store);
+        _roomManagement = new RoomManagementSessionService(socket, _objectTransfer, _loc, _time, this, _channelRoomStore, _store);
         _tags = new TagSessionService(socket, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket, this, _channelRoomStore);
         _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket, _channelRoomStore, _store, CachedMessageLimit), new ChatReactionSessionService(socket, _store, CachedMessageLimit), _channelRoomStore);
