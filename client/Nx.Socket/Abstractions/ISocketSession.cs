@@ -15,6 +15,7 @@ public interface ISocketSession :
     IRoomManagementSocketClient,
     IConversationLabelSocketClient,
     IContactSocketClient,
-    IStorageSocketClient
+    IStorageSocketClient,
+    IOrgUnitSocketClient
 {
 }
