@@ -32,9 +32,9 @@ public sealed class WorkspaceRateLimitNoticeTests
         WorkspaceViewModel vm = this.Create(session);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.False(vm.IsRateLimited);
+            Assert.False(vm.RateLimit.IsVisible);
             ((IRateLimitWorkspaceSession)session).RateLimited += Raise.Event<Action>();
-            Assert.True(vm.IsRateLimited);
+            Assert.True(vm.RateLimit.IsVisible);
         }
     }
 
@@ -47,7 +47,7 @@ public sealed class WorkspaceRateLimitNoticeTests
         {
             ((IRateLimitWorkspaceSession)session).RateLimited += Raise.Event<Action>();
             _time.Advance(TimeSpan.FromSeconds(5));
-            Assert.False(vm.IsRateLimited);
+            Assert.False(vm.RateLimit.IsVisible);
         }
     }
 
@@ -63,9 +63,9 @@ public sealed class WorkspaceRateLimitNoticeTests
             _time.Advance(TimeSpan.FromSeconds(4));
             rl.RateLimited += Raise.Event<Action>();
             _time.Advance(TimeSpan.FromSeconds(4));
-            Assert.True(vm.IsRateLimited);
+            Assert.True(vm.RateLimit.IsVisible);
             _time.Advance(TimeSpan.FromSeconds(1));
-            Assert.False(vm.IsRateLimited);
+            Assert.False(vm.RateLimit.IsVisible);
         }
     }
 
@@ -77,7 +77,7 @@ public sealed class WorkspaceRateLimitNoticeTests
         await vm.DisposeAsync().ConfigureAwait(true);
 
         ((IRateLimitWorkspaceSession)session).RateLimited += Raise.Event<Action>();
-        Assert.False(vm.IsRateLimited);
+        Assert.False(vm.RateLimit.IsVisible);
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class WorkspaceRateLimitNoticeTests
         WorkspaceViewModel vm = this.Create(session);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.False(vm.IsRateLimited);
+            Assert.False(vm.RateLimit.IsVisible);
         }
     }
 

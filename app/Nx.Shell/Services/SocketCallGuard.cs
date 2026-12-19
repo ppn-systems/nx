@@ -4,7 +4,6 @@
 using System;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Socket.Session;
 
 namespace Nx.Shell.Services;
 
@@ -18,13 +17,9 @@ internal static class SocketCallGuard
         {
             return await call().ConfigureAwait(false);
         }
-        catch (Exception ex) when (RequestRejectionMapper.TryMap(ex, out OpStatus mapped))
-        {
-            return mapped;
-        }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
-            return OpStatus.Fault;
+            return Nx.Socket.Session.RequestRejectionMapper.ToStatus(ex);
         }
     }
 

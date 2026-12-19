@@ -44,4 +44,8 @@ public static class RequestRejectionMapper
 
         return true;
     }
+
+    /// <summary>Maps any failure to its <see cref="OpStatus"/>: the rejection's status, otherwise <see cref="OpStatus.Fault"/>.</summary>
+    public static OpStatus ToStatus(Exception exception)
+        => TryMap(exception, out OpStatus status) ? status : OpStatus.Fault;
 }

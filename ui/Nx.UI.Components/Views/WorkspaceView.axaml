@@ -1246,7 +1246,7 @@
 
         <!-- Neutral notice shown briefly after a call was finally rejected as rate limited. -->
         <Border x:Name="RateLimitedBanner"
-                IsVisible="{Binding ActiveWorkspace.IsRateLimited, FallbackValue=False}"
+                IsVisible="{Binding ActiveWorkspace.RateLimit.IsVisible, FallbackValue=False}"
                 IsHitTestVisible="False"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
