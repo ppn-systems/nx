@@ -220,6 +220,28 @@ public static class RoomAuthorizer
         return room.MemberPermissions.HasFlag(RoomMemberPermissions.PinMessagesAndNotes);
     }
 
+    /// <summary>
+    /// Returns true if the caller can recall messages written by other members of <paramref name="room"/>:
+    /// room membership, <see cref="Permissions.ChatMessageDeleteAny"/>, and room moderator/owner or organization admin/owner.
+    /// A direct room never grants removal of the peer's message.
+    /// </summary>
+    public static bool CanRemoveOthersMessages(
+        EffectivePermissionSet permissions,
+        OrganizationRole callerRole,
+        RoomRecord room,
+        RoomMemberRecord? membership)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+        ArgumentNullException.ThrowIfNull(room);
+        if (membership is null || room.Kind == RoomKind.Direct || !permissions.HasPermission(Permissions.ChatMessageDeleteAny))
+        {
+            return false;
+        }
+
+        return membership.Role is RoomMemberRole.Moderator or RoomMemberRole.Owner
+            || callerRole is OrganizationRole.Admin or OrganizationRole.Owner;
+    }
+
     /// <summary>Returns true if the caller can create or edit notes/reminders on the room board.</summary>
     public static bool CanManageBoardItems(
         OrganizationRole callerRole,
