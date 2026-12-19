@@ -10,4 +10,5 @@ namespace Nx.Sidecar.Serialization;
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(PresignRequest))]
 [JsonSerializable(typeof(PresignResponse))]
+[JsonSerializable(typeof(MessengerWebhookEnvelope))]
 internal sealed partial class SidecarJsonContext : JsonSerializerContext;

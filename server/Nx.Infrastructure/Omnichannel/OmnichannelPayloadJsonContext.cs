@@ -10,6 +10,7 @@ namespace Nx.Infrastructure.Omnichannel;
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault)]
 [JsonSerializable(typeof(ZaloInboundPayload))]
+[JsonSerializable(typeof(MessengerInboundPayload))]
 [JsonSerializable(typeof(ConnectorCommandResultPayload))]
 [JsonSerializable(typeof(ThreadActionRequest))]
 public sealed partial class OmnichannelPayloadJsonContext : JsonSerializerContext

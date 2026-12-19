@@ -1,0 +1,17 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Infrastructure.Persistence.Omnichannel;
+
+/// <summary>
+/// SQL for <see cref="PostgresExternalChannelAccountResolver"/>. The registry has no row-level security; this is a global
+/// read that returns ids only, like the registry listings in <c>OmnichannelSql</c>.
+/// </summary>
+internal static class ExternalChannelAccountSql
+{
+    internal const string FindByExternalUid = """
+        SELECT channel_account_id, organization_id
+        FROM omni_channel_account_registry
+        WHERE channel_kind = $1::smallint AND external_account_uid = $2::text;
+        """;
+}

@@ -30,6 +30,14 @@ internal sealed class SidecarOptions
 
     public bool S3ForcePathStyle { get; init; } = true;
 
+    public string? FacebookAppSecret { get; init; }
+
+    public string? FacebookAppSecretPrevious { get; init; }
+
+    public string? FacebookVerifyToken { get; init; }
+
+    public string? PostgresConnectionString { get; init; }
+
     public string LocalStorageDir { get; init; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Nx",
@@ -42,6 +50,11 @@ internal sealed class SidecarOptions
         && !string.IsNullOrWhiteSpace(this.S3Bucket)
         && !string.IsNullOrWhiteSpace(this.S3AccessKey)
         && !string.IsNullOrWhiteSpace(this.S3SecretKey);
+
+    public bool HasMessengerWebhookConfigured =>
+        !string.IsNullOrWhiteSpace(this.FacebookAppSecret)
+        && !string.IsNullOrWhiteSpace(this.FacebookVerifyToken)
+        && !string.IsNullOrWhiteSpace(this.PostgresConnectionString);
 
     public static SidecarOptions FromEnvironment()
     {
@@ -68,6 +81,10 @@ internal sealed class SidecarOptions
             S3AccessKey = ReadOptional("NX_S3_ACCESS_KEY"),
             S3SecretKey = ReadOptional("NX_S3_SECRET_KEY"),
             S3ForcePathStyle = forcePathStyle,
+            FacebookAppSecret = ReadOptional("FACEBOOK_APP_SECRET"),
+            FacebookAppSecretPrevious = ReadOptional("FACEBOOK_APP_SECRET_PREVIOUS"),
+            FacebookVerifyToken = ReadOptional("FACEBOOK_VERIFY_TOKEN"),
+            PostgresConnectionString = ReadOptional("NX_POSTGRES_CONNECTION_STRING"),
             LocalStorageDir = ReadOptional("NX_LOCAL_STORAGE_DIR")
                 ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Nx", "SidecarStorage"),
         };

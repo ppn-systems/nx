@@ -146,6 +146,7 @@ column | omni_channel_account.updated_at timestamp with time zone notnull=true g
 column | omni_channel_account_registry.channel_account_id uuid notnull=true gen= ident= default= collation=-
 column | omni_channel_account_registry.channel_kind smallint notnull=true gen= ident= default= collation=-
 column | omni_channel_account_registry.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
+column | omni_channel_account_registry.external_account_uid text notnull=false gen= ident= default= collation="default"
 column | omni_channel_account_registry.organization_id uuid notnull=true gen= ident= default= collation=-
 column | omni_channel_identity.avatar_url text notnull=false gen= ident= default= collation="default"
 column | omni_channel_identity.channel_account_id uuid notnull=true gen= ident= default= collation=-
@@ -555,6 +556,7 @@ function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_delivery() RETURNS t
 function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_inbound() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify('nx_omni_inbound', NEW.organization_id::text || ':' || NEW.id::text); RETURN NULL; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_outbound() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify( 'nx_omni_outbound', NEW.organization_id::text || ':' || NEW.id::text || ':' || NEW.channel_account_id::text); RETURN NULL; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_outbound_job_guard() RETURNS trigger LANGUAGE plpgsql AS $function$ DECLARE v_direction smallint; BEGIN SELECT direction INTO v_direction FROM omni_message WHERE organization_id = NEW.organization_id AND id = NEW.message_id; IF v_direction = 3 THEN RAISE EXCEPTION 'internal notes cannot be queued for outbound delivery' USING ERRCODE = 'check_violation'; END IF; IF NEW.kind = 2 AND v_direction IS DISTINCT FROM 2 THEN RAISE EXCEPTION 'only outbound messages can be recalled' USING ERRCODE = 'check_violation'; END IF; IF NEW.kind = 3 AND v_direction NOT IN (1, 2) THEN RAISE EXCEPTION 'only inbound or outbound messages can be reacted to' USING ERRCODE = 'check_violation'; END IF; RETURN NEW; END $function$ 
+function | CREATE OR REPLACE FUNCTION public.nx_omni_registry_sync_external_uid() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $function$ BEGIN UPDATE omni_channel_account_registry SET external_account_uid = NEW.external_account_uid WHERE organization_id = NEW.organization_id AND channel_account_id = NEW.id; RETURN NULL; END; $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_unaccent(text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT RETURN unaccent('unaccent'::regdictionary, $1) 
 function-attrs | nx_notify_push() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_clear_manager_on_member_disabled() secdef=false volatile=v parallel=u strict=false
@@ -565,6 +567,7 @@ function-attrs | nx_omni_notify_delivery() secdef=false volatile=v parallel=u st
 function-attrs | nx_omni_notify_inbound() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_notify_outbound() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_outbound_job_guard() secdef=false volatile=v parallel=u strict=false
+function-attrs | nx_omni_registry_sync_external_uid() secdef=true volatile=v parallel=u strict=false
 function-attrs | nx_unaccent(text) secdef=false volatile=i parallel=s strict=true
 grant-function | nx_notify_push() <owner> EXECUTE
 grant-function | nx_notify_push() PUBLIC EXECUTE
@@ -584,6 +587,7 @@ grant-function | nx_omni_notify_outbound() <owner> EXECUTE
 grant-function | nx_omni_notify_outbound() PUBLIC EXECUTE
 grant-function | nx_omni_outbound_job_guard() <owner> EXECUTE
 grant-function | nx_omni_outbound_job_guard() PUBLIC EXECUTE
+grant-function | nx_omni_registry_sync_external_uid() <owner> EXECUTE
 grant-function | nx_unaccent(text) <owner> EXECUTE
 grant-function | nx_unaccent(text) PUBLIC EXECUTE
 grant-function | nx_unaccent(text) nx_app EXECUTE
@@ -1153,6 +1157,7 @@ index | CREATE UNIQUE INDEX ux_omni_message_provider ON public.omni_message USIN
 index | CREATE UNIQUE INDEX ux_omni_outbound_job_recall ON public.omni_outbound_job USING btree (organization_id, message_id) WHERE ((kind = 2) AND (state = ANY (ARRAY[1, 2, 3])))
 index | CREATE UNIQUE INDEX ux_omni_quick_reply_org_shortcut ON public.omni_quick_reply USING btree (organization_id, shortcut_folded) WHERE (scope = 1)
 index | CREATE UNIQUE INDEX ux_omni_quick_reply_personal_shortcut ON public.omni_quick_reply USING btree (organization_id, owner_member_id, shortcut_folded) WHERE (scope = 2)
+index | CREATE UNIQUE INDEX ux_omni_registry_facebook_page ON public.omni_channel_account_registry USING btree (external_account_uid) WHERE ((channel_kind = 2) AND (external_account_uid IS NOT NULL))
 index | CREATE UNIQUE INDEX ux_omni_tag_name_active ON public.omni_tag USING btree (organization_id, name_folded) WHERE (NOT archived)
 index | CREATE UNIQUE INDEX ux_push_device_token ON public.push_device USING btree (organization_id, provider, token)
 index | CREATE UNIQUE INDEX ux_room_dm ON public.room USING btree (organization_id, dm_low, dm_high) WHERE (kind = 1)
@@ -1235,6 +1240,7 @@ table | storage_object kind=r rls=true force=true opts= owner=<owner>
 trigger | CREATE TRIGGER trg_member_disabled_clear_account_manager AFTER UPDATE OF status ON public.member FOR EACH ROW WHEN (((new.status = 3) AND (old.status IS DISTINCT FROM 3))) EXECUTE FUNCTION nx_omni_clear_manager_on_member_disabled() enabled=O
 trigger | CREATE TRIGGER trg_notification_outbox_notify AFTER INSERT ON public.notification_outbox FOR EACH ROW EXECUTE FUNCTION nx_notify_push() enabled=O
 trigger | CREATE TRIGGER trg_omni_channel_account_notify AFTER UPDATE OF state, state_reason, display_name, manager_member_id ON public.omni_channel_account FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_account() enabled=O
+trigger | CREATE TRIGGER trg_omni_channel_account_registry_uid AFTER INSERT OR UPDATE OF external_account_uid ON public.omni_channel_account FOR EACH ROW EXECUTE FUNCTION nx_omni_registry_sync_external_uid() enabled=O
 trigger | CREATE TRIGGER trg_omni_connector_command_notify AFTER INSERT ON public.omni_connector_command FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_command() enabled=O
 trigger | CREATE TRIGGER trg_omni_connector_command_result_notify AFTER UPDATE OF state, result ON public.omni_connector_command FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_command_result() enabled=O
 trigger | CREATE TRIGGER trg_omni_inbound_event_notify AFTER INSERT ON public.omni_inbound_event FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_inbound() enabled=O
