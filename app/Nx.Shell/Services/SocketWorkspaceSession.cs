@@ -265,7 +265,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         }
 
         _disposed = true;
-        for (int i = 0; i < _subscriptions.Count; i++)
+        for (int i = _subscriptions.Count - 1; i >= 0; i--)
         {
             _subscriptions[i].Dispose();
         }

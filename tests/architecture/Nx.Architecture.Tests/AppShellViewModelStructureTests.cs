@@ -16,8 +16,8 @@ namespace Nx.Architecture.Tests;
 /// </summary>
 public sealed partial class AppShellViewModelStructureTests
 {
-    // Measured after prompt 189 (lines counted as '\n'); lower these when you extract more, never raise them.
-    private const int FacadeLines = 783;
+    // Measured after prompt 196 (lines counted as '\n'); lower these when you extract more, never raise them.
+    private const int FacadeLines = 747;
     private const int FacadeRelayCommands = 12;
     private const int FacadeObservableProperties = 7;
 
@@ -27,6 +27,8 @@ public sealed partial class AppShellViewModelStructureTests
         ["NotificationToastViewModel.cs"] = 97,
         ["ScreenshotAttachmentFactory.cs"] = 62,
         ["WorkspaceScopeRegistry.cs"] = 181,
+        ["ShellPreferencesApplier.cs"] = 88,
+        ["ProfileModalFactory.cs"] = 31,
     };
 
     private static readonly string[] s_forbiddenInCollaborators =

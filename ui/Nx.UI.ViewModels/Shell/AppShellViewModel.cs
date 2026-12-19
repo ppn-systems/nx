@@ -36,6 +36,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private readonly ScreenshotAttachmentFactory _screenshotFactory;
     private readonly WorkspaceScopeRegistry _scopes;
     private readonly PrivacyGateCoordinator _privacyGate;
+    private readonly ShellPreferencesApplier _preferences;
     private readonly IClipboardService _clipboardService;
     private readonly IServerConnectionGateway _gateway;
     private bool _disposed;
@@ -131,6 +132,15 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             roomId => this.ActiveWorkspace is { } ws ? ws.SelectRoomAsync(roomId) : Task.CompletedTask,
             () => this.Settings.IsOpen = false);
 
+        _preferences = new ShellPreferencesApplier(
+            this.ChooseServer,
+            this.Toast,
+            _scopes,
+            () => this.ActiveWorkspace,
+            () => this.ThemePreference,
+            theme => this.ThemePreference = theme,
+            () => this.OnPropertyChanged(nameof(this.ShowSelfOnlineStatus)));
+
         this.Profile = new ProfileModalViewModel(
             _loc,
             _filePickerService,
@@ -139,17 +149,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.OnOwnProfileUpdated,
             this.StartDirectChatFromProfileAsync,
             id => this.ActiveWorkspace?.Contacts.GetRelationship(id).Kind ?? ContactRelationshipKind.Friend,
-            async id =>
-            {
-                if (this.ActiveWorkspace is { } ws)
-                {
-                    string greeting = _loc.Format("ContactsDefaultGreetingFormat", ws.Account.DisplayName);
-                    if (await ws.Session.SendFriendRequestAsync(id, greeting, "profile").ConfigureAwait(true) is (OpStatus.Ok, _, _))
-                    {
-                        await ws.Contacts.RefreshAsync().ConfigureAwait(true);
-                    }
-                }
-            });
+            id => ProfileModalFactory.AddFriendAsync(this.ActiveWorkspace, _loc, id));
     }
 
     /// <summary>Localized resource accessor.</summary>
@@ -628,43 +628,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         return true;
     }
 
-    private void OnPreferencesChanged(UserPreferences prefs)
-    {
-        if (this.ThemePreference != prefs.Theme)
-        {
-            this.ThemePreference = prefs.Theme;
-        }
-
-        if (!prefs.EnableNotifications)
-        {
-            this.Toast.IsVisible = false;
-        }
-
-        this.OnPropertyChanged(nameof(this.ShowSelfOnlineStatus));
-
-        if (prefs.RememberLastSignIn)
-        {
-            if (!string.IsNullOrWhiteSpace(prefs.LastServerHost)
-                && string.IsNullOrWhiteSpace(this.ChooseServer.ServerUrlInput))
-            {
-                this.ChooseServer.ApplyRememberedAccount(prefs.LastServerHost, prefs.LastOrganizationSlug, prefs.LastEmail);
-            }
-        }
-        else
-        {
-            this.ChooseServer.ClearRememberedAccount();
-        }
-
-        foreach (WorkspaceViewModel workspace in _scopes.Values)
-        {
-            workspace.ApplyPreferences(prefs);
-        }
-
-        if (this.ActiveWorkspace is { } active)
-        {
-            _ = active.SetAllowStrangerMessagesPreferenceAsync(prefs.AllowStrangerMessages);
-        }
-    }
+    private void OnPreferencesChanged(UserPreferences prefs) => _preferences.Apply(prefs);
 
     private void OnWorkspaceIncomingMessage(string scopeKey, Guid roomId, string roomTitle, string senderName)
     {
