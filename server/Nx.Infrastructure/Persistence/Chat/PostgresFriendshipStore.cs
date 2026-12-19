@@ -301,7 +301,6 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
                         OrganizationId = organizationId,
                         Id = new FriendRequestId(reader.GetGuid(0)),
                         SenderId = senderId,
-                        RecipientId = recipientId,
                         PeerMemberId = isIncoming ? senderId : recipientId,
                         PeerDisplayName = reader.GetString(3),
                         PeerEmail = reader.GetString(4),

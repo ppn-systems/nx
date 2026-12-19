@@ -70,8 +70,9 @@ public sealed class InMemorySendPrecheckStore : IRoomSendPrecheckStore
         bool? directAllowed = null;
         if (room is { Kind: RoomKind.Direct })
         {
-            MemberId? peerId = room.DirectLowMemberId == callerId ? room.DirectHighMemberId : room.DirectLowMemberId;
-            if (peerId is { IsEmpty: false } recipientId)
+            InMemoryChatStore chat = _rooms as InMemoryChatStore
+                ?? throw new InvalidOperationException("InMemorySendPrecheckStore requires an InMemoryChatStore room store to resolve direct peers.");
+            if (chat.TryGetDirectPeer(organizationId, room.Id, callerId, out MemberId recipientId) && !recipientId.IsEmpty)
             {
                 directAllowed = await _directMessagePolicy
                     .CanSendDirectMessageAsync(organizationId, callerId, recipientId, ct)

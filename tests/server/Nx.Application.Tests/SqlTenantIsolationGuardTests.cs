@@ -105,7 +105,6 @@ public sealed class SqlTenantIsolationGuardTests
             (typeof(InboxQuerySql), nameof(InboxQuerySql.GetRows)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.ResolveContact)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.GetContact)),
-            (typeof(InboxQuerySql), nameof(InboxQuerySql.ListContactIdentities)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.ListContactConversationIds)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.UpdateContact)),
             (typeof(OmnichannelSql), nameof(OmnichannelSql.UpdateContactProviderName)),

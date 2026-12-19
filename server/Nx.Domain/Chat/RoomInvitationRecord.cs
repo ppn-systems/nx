@@ -35,9 +35,6 @@ public sealed record RoomInvitationRecord
     /// <summary>Inviter display name.</summary>
     public required string InviterDisplayName { get; init; }
 
-    /// <summary>Invitee member identifier.</summary>
-    public required MemberId InviteeId { get; init; }
-
     /// <summary>Invitation lifecycle status.</summary>
     public RoomInvitationStatus Status { get; init; } = RoomInvitationStatus.Pending;
 

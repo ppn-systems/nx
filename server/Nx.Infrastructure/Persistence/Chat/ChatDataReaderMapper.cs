@@ -21,8 +21,6 @@ internal static class ChatDataReaderMapper
     {
         string? name = await reader.ReadNullableStringAsync(3, ct).ConfigureAwait(false);
         string? topic = await reader.ReadNullableStringAsync(4, ct).ConfigureAwait(false);
-        Guid? dmLowGuid = await reader.ReadNullableGuidAsync(5, ct).ConfigureAwait(false);
-        Guid? dmHighGuid = await reader.ReadNullableGuidAsync(6, ct).ConfigureAwait(false);
         string? managedSource = await reader.ReadNullableStringAsync(11, ct).ConfigureAwait(false);
         DateTimeOffset createdAt = await reader.GetFieldValueAsync<DateTimeOffset>(13, ct).ConfigureAwait(false);
         DateTimeOffset? archivedAt = await reader.ReadNullableDateTimeOffsetAsync(14, ct).ConfigureAwait(false);
@@ -35,8 +33,6 @@ internal static class ChatDataReaderMapper
             Kind = (RoomKind)reader.GetInt16(2),
             Name = name,
             Topic = topic,
-            DirectLowMemberId = dmLowGuid is { } low ? new MemberId(low) : null,
-            DirectHighMemberId = dmHighGuid is { } high ? new MemberId(high) : null,
             LastSeq = reader.GetInt64(7),
             MetadataVersion = reader.GetInt32(8),
             MemberCount = reader.GetInt32(9),

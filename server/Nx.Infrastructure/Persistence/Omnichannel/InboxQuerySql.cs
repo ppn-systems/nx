@@ -89,14 +89,6 @@ internal static class InboxQuerySql
         WHERE organization_id = $1 AND id = $2;
         """;
 
-    internal const string ListContactIdentities = """
-        SELECT i.channel_account_id, a.channel_kind, i.display_name, i.created_at
-        FROM omni_channel_identity AS i
-        JOIN omni_channel_account AS a ON a.organization_id = i.organization_id AND a.id = i.channel_account_id
-        WHERE i.organization_id = $1 AND i.contact_id = $2
-        ORDER BY i.created_at, i.id;
-        """;
-
     internal const string ListContactConversationIds = """
         SELECT id
         FROM omni_conversation

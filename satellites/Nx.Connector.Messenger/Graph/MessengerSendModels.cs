@@ -61,9 +61,6 @@ internal sealed class GraphSendRequest
 
 internal sealed class GraphSendResponse
 {
-    [JsonPropertyName("recipient_id")]
-    public string? RecipientId { get; init; }
-
     [JsonPropertyName("message_id")]
     public string? MessageId { get; init; }
 }

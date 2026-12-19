@@ -55,7 +55,6 @@ internal static class StorageComposition
             : new UnavailableStoredObjectWriter();
         return new StorageServices
         {
-            Signer = storageSigner,
             Inspector = storageInspector,
             Service = storageService,
             Writer = storageWriter,

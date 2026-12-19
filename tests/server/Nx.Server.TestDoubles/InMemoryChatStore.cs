@@ -75,6 +75,25 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
+    private readonly Dictionary<(OrganizationId OrganizationId, RoomId RoomId), (MemberId Low, MemberId High)> _directPairs = [];
+
+    /// <summary>Resolves the other member of a direct room (double-only state; records no longer carry the pair).</summary>
+    /// <returns><see langword="true"/> when the room is a known direct room.</returns>
+    public bool TryGetDirectPeer(OrganizationId organizationId, RoomId roomId, MemberId caller, out MemberId peer)
+    {
+        lock (_gate)
+        {
+            if (_directPairs.TryGetValue((organizationId, roomId), out (MemberId Low, MemberId High) pair))
+            {
+                peer = pair.Low == caller ? pair.High : pair.Low;
+                return true;
+            }
+        }
+
+        peer = default;
+        return false;
+    }
+
     public Task<RoomRecord?> GetRoomAsync(OrganizationId organizationId, RoomId roomId, CancellationToken ct = default)
     {
         _ = ct;
@@ -149,8 +168,9 @@ public sealed partial class InMemoryChatStore :
             RoomRecord? existing = _rooms.Values.FirstOrDefault(r =>
                 r.OrganizationId == organizationId
                 && r.Kind == RoomKind.Direct
-                && r.DirectLowMemberId == directLow
-                && r.DirectHighMemberId == directHigh);
+                && _directPairs.TryGetValue((organizationId, r.Id), out (MemberId Low, MemberId High) pair)
+                && pair.Low == directLow
+                && pair.High == directHigh);
 
             if (existing is not null)
             {
@@ -162,8 +182,6 @@ public sealed partial class InMemoryChatStore :
                 OrganizationId = organizationId,
                 Id = candidateRoomId,
                 Kind = RoomKind.Direct,
-                DirectLowMemberId = directLow,
-                DirectHighMemberId = directHigh,
                 LastSeq = 0,
                 MetadataVersion = 1,
                 MemberCount = 2,
@@ -173,6 +191,7 @@ public sealed partial class InMemoryChatStore :
             };
 
             _rooms[(organizationId, created.Id)] = created;
+            _directPairs[(organizationId, created.Id)] = (directLow, directHigh);
             _messages[(organizationId, created.Id)] = [];
             _members[(organizationId, created.Id, directLow)] = new RoomMemberRecord
             {
@@ -580,7 +599,7 @@ public sealed partial class InMemoryChatStore :
                         && m.SenderId != memberId));
 
                 MemberId? peerId = room.Kind == RoomKind.Direct
-                    ? (room.DirectLowMemberId == memberId ? room.DirectHighMemberId : room.DirectLowMemberId)
+                    ? (this.TryGetDirectPeer(organizationId, room.Id, memberId, out MemberId directPeer) ? directPeer : null)
                     : null;
 
                 MessageRecord? latestPinned = msgs

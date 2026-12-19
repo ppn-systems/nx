@@ -317,7 +317,6 @@ public sealed class PostgresDataSubjectRequestStore : IDataSubjectRequestStore
             Attempts = r.GetInt16(10),
             NextAttemptAt = r.GetFieldValue<DateTimeOffset>(11),
             LockedUntil = r.IsDBNull(12) ? null : r.GetFieldValue<DateTimeOffset>(12),
-            StartedAt = r.IsDBNull(13) ? null : r.GetFieldValue<DateTimeOffset>(13),
             CompletedAt = r.IsDBNull(14) ? null : r.GetFieldValue<DateTimeOffset>(14),
             ExpiresAt = r.IsDBNull(15) ? null : r.GetFieldValue<DateTimeOffset>(15),
             ResultObjectId = r.IsDBNull(16) ? null : new StorageObjectId(r.GetGuid(16)),

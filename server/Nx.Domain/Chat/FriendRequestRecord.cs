@@ -20,9 +20,6 @@ public sealed record FriendRequestRecord
     /// <summary>Sender member identifier.</summary>
     public required MemberId SenderId { get; init; }
 
-    /// <summary>Recipient member identifier.</summary>
-    public required MemberId RecipientId { get; init; }
-
     /// <summary>Counterpart member identifier relative to the viewer.</summary>
     public required MemberId PeerMemberId { get; init; }
 

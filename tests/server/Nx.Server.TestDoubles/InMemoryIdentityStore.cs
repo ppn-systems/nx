@@ -25,6 +25,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
     private readonly Dictionary<(OrganizationId Organization, RoleId Role), OrganizationRoleDefinition> _roles = new();
     private readonly Dictionary<(OrganizationId Organization, MemberId Member), List<MemberRoleAssignment>> _memberRoles = new();
     private readonly List<(string HashKey, OrganizationId Organization, DeviceSessionId Session)> _tokenLookup = [];
+    private readonly Dictionary<(OrganizationId Organization, DeviceSessionId Session), byte[]?[]> _retiredSlots = new();
     private readonly List<AuditLogEntry> _audits = [];
     private readonly Dictionary<(OrganizationId Organization, MemberId Member, int Version), DateTimeOffset> _privacyAcks = new();
 
@@ -410,11 +411,14 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 _ = _tokenLookup.RemoveAll(t => t.Organization == organizationId && t.Session == sessionId && string.Equals(t.HashKey, evictedHex, StringComparison.Ordinal));
             }
 
+            // Double-only shift history (newest first); the record exposes only the oldest slot.
+            byte[]?[] slots = _retiredSlots.GetValueOrDefault((organizationId, sessionId)) ?? new byte[]?[3];
+            byte[]?[] shifted = [existing.PrevTokenHash, slots[0], slots[1]];
+            _retiredSlots[(organizationId, sessionId)] = shifted;
+
             DeviceSessionRecord rotated = existing with
             {
-                RetiredHash3 = existing.RetiredHash2,
-                RetiredHash2 = existing.RetiredHash1,
-                RetiredHash1 = existing.PrevTokenHash,
+                RetiredHash3 = slots[1],
                 PrevTokenHash = existing.TokenHash,
                 PrevValidUntil = prevValidUntil,
                 TokenHash = newTokenHash,

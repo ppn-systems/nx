@@ -27,12 +27,6 @@ public sealed record RoomRecord
     /// <summary>Optional channel topic.</summary>
     public string? Topic { get; init; }
 
-    /// <summary>Canonical lower peer member ID for direct rooms.</summary>
-    public MemberId? DirectLowMemberId { get; init; }
-
-    /// <summary>Canonical higher peer member ID for direct rooms.</summary>
-    public MemberId? DirectHighMemberId { get; init; }
-
     /// <summary>Monotonic head sequence number for the room timeline.</summary>
     public long LastSeq { get; init; }
 

@@ -104,9 +104,8 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
                 {
                     if (await existingReader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        evictedRetired3 = await existingReader.IsDBNullAsync(10, ct).ConfigureAwait(false)
-                            ? null
-                            : await existingReader.GetFieldValueAsync<byte[]>(10, ct).ConfigureAwait(false);
+                        DeviceSessionRecord existing = await IdentityDataReaderMapper.ReadDeviceSessionAsync(existingReader, ct).ConfigureAwait(false);
+                        evictedRetired3 = existing.RetiredHash3;
                     }
                 }
             }
