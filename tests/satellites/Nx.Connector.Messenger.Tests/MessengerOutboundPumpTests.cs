@@ -14,20 +14,21 @@ using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime;
 using Xunit;
 
 namespace Nx.Connector.Messenger.Tests;
 
-public sealed class MessengerOutboundDispatcherTests
+public sealed class MessengerOutboundPumpTests
 {
     private static readonly IReadOnlyList<OutboundJobRecord> s_none = [];
 
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
-    private readonly MessengerOutboundDispatcher _dispatcher;
+    private readonly AccountPassPump<OrganizationId> _dispatcher;
 
-    public MessengerOutboundDispatcherTests()
+    public MessengerOutboundPumpTests()
     {
         MessengerOutboundSender sender = new(
             _jobs,
@@ -36,7 +37,7 @@ public sealed class MessengerOutboundDispatcherTests
             TestData.Options(),
             new FakeTimeProvider(),
             NullLogger.Instance);
-        _dispatcher = new MessengerOutboundDispatcher(sender, NullLogger.Instance);
+        _dispatcher = new AccountPassPump<OrganizationId>(sender.ProcessAccountAsync, static (_, _) => { });
     }
 
     [Fact]

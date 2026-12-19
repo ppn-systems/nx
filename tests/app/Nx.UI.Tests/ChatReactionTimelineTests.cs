@@ -53,6 +53,33 @@ public sealed class ChatReactionTimelineTests
     }
 
     [Fact]
+    public async Task ChipToggle_InMemberRoom_CanExecute()
+    {
+        ChatMessageItem withChips = Msg(2) with { Reactions = [new ReactionSummaryItem(Like, 2, false)] };
+        Harness h = await Harness.CreateAsync(messages: [Msg(1), withChips]).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            Assert.True(h.Entry(2).Reactions[0].ToggleCommand.CanExecute(null));
+        }
+    }
+
+    [Fact]
+    public async Task OverseeReadOnlyRoom_ShowsChips_ButNoPicker_AndChipToggleCannotExecute()
+    {
+        ChatMessageItem withChips = Msg(2) with { Reactions = [new ReactionSummaryItem(Like, 2, false)] };
+        Harness h = await Harness.CreateAsync(messages: [Msg(1), withChips], oversee: true).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            MessageEntryViewModel entry = h.Entry(2);
+
+            _ = Assert.Single(entry.Reactions);
+            Assert.Equal(2, entry.Reactions[0].Count);
+            Assert.False(entry.HasReactionPicker);
+            Assert.False(entry.Reactions[0].ToggleCommand.CanExecute(null));
+        }
+    }
+
+    [Fact]
     public async Task InternalRoomRecalledSystemOrNoteMessage_HasNoPicker()
     {
         ChatMessageItem recalled = Msg(2) with { IsRecalled = true, Body = string.Empty };
@@ -246,7 +273,7 @@ public sealed class ChatReactionTimelineTests
             return this.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == id);
         }
 
-        public static async Task<Harness> CreateAsync(IReadOnlyList<ChatMessageItem>? messages = null)
+        public static async Task<Harness> CreateAsync(IReadOnlyList<ChatMessageItem>? messages = null, bool oversee = false)
         {
             IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
             _ = session.Account.Returns(new ServerAccountDescriptor
@@ -273,6 +300,7 @@ public sealed class ChatReactionTimelineTests
                 Kind = ConversationKind.Direct,
                 Title = "kênh",
                 MyRole = RoomMemberRole.Member,
+                IsOverseeReadOnly = oversee,
                 LastSeq = head,
                 LastReadSeq = head,
                 LastActivityAtUtc = s_now,

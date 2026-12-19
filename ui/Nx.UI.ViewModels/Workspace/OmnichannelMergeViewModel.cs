@@ -24,7 +24,7 @@ namespace Nx.UI.ViewModels.Workspace;
 public sealed partial class OmnichannelMergeViewModel : ObservableObject
 {
     /// <summary>Most customers one merge may fold in.</summary>
-    public const int MaxSources = 10;
+    public const int MaxSources = Composer.ComposerLimits.MaxMergeSources;
 
     private readonly IOmnichannelWorkspaceSession _session;
     private readonly LocalizationService _loc;

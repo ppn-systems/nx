@@ -199,8 +199,9 @@ public sealed class DataSubjectWorkerTests
     private DataSubjectJobRunner Runner(IStoredObjectWriter writer)
         => new(
             _store,
+            _store,
             new DataSubjectExportBuilder(_store, _time),
-            new DataSubjectErasureRunner(_store, Substitute.For<ISessionRealtimeControl>(), _time),
+            new DataSubjectErasureRunner(_store, _store, _store, Substitute.For<ISessionRealtimeControl>(), _time),
             writer,
             _time,
             new DataSubjectSettings(),

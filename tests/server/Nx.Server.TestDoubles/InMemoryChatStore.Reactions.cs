@@ -133,6 +133,12 @@ public sealed partial class InMemoryChatStore
 
     private IReadOnlyList<MessageRecord> AttachReactions(OrganizationId organizationId, RoomId roomId, MemberId viewer, IReadOnlyList<MessageRecord> page)
     {
+        _ = roomId;
+        return this.AttachReactions(organizationId, viewer, page);
+    }
+
+    private IReadOnlyList<MessageRecord> AttachReactions(OrganizationId organizationId, MemberId? viewer, IReadOnlyList<MessageRecord> page)
+    {
         if (_reactions.Count == 0)
         {
             return page;
@@ -142,7 +148,7 @@ public sealed partial class InMemoryChatStore
         for (int i = 0; i < result.Length; i++)
         {
             MessageRecord row = page[i];
-            result[i] = row.RecalledAt is null && _reactions.TryGetValue((organizationId, roomId, row.Id), out List<StoredReaction>? rows) && rows.Count > 0
+            result[i] = row.RecalledAt is null && _reactions.TryGetValue((organizationId, row.RoomId, row.Id), out List<StoredReaction>? rows) && rows.Count > 0
                 ? row with { Reactions = Aggregate(rows, viewer) }
                 : row;
         }

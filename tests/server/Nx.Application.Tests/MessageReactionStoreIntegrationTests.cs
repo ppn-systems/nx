@@ -208,8 +208,12 @@ public sealed class MessageReactionStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public void ReactorCap_InSqlEqualsContractConstant()
-        => Assert.Contains($"[1:{ReactionEmoji.MaxReactorIds}]", ChatSql.ListReactionAggregates, StringComparison.Ordinal);
+    public void ReactorCap_InBothAggregateQueries_EqualsContractConstant()
+    {
+        string cap = $"[1:{ReactionEmoji.MaxReactorIds}]";
+        Assert.Contains(cap, ChatSql.ListReactionAggregates, StringComparison.Ordinal);
+        Assert.Contains(cap, ChatSql.ListReactionAggregatesForMessages, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task ReactorIds_AreCappedAtOneHundredPerChip()
