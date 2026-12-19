@@ -682,9 +682,9 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
         _ = await this.SignInAsync(bob, "sub-bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
 
-        OpenRoomOutcome channel = await alice.CreateChannelAsync(RoomKind.PublicChannel, "sync-limit").ConfigureAwait(true);
+        // A direct room avoids the per-endpoint CreateChannel rate limit shared by every test in this class.
+        OpenRoomOutcome channel = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
         Assert.True(channel.IsOk);
-        Assert.Equal(OpStatus.Ok, await bob.JoinPublicChannelAsync(channel.RoomId).ConfigureAwait(true));
 
         for (int i = 1; i <= 3; i++)
         {
@@ -715,9 +715,8 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
         _ = await this.SignInAsync(bob, "sub-bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
 
-        OpenRoomOutcome channel = await alice.CreateChannelAsync(RoomKind.PublicChannel, "sender-id").ConfigureAwait(true);
+        OpenRoomOutcome channel = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
         Assert.True(channel.IsOk);
-        Assert.Equal(OpStatus.Ok, await bob.JoinPublicChannelAsync(channel.RoomId).ConfigureAwait(true));
         Assert.True((await alice.SendMessageAsync(channel.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true)).IsOk);
 
         SyncRoomOutcome synced = await bob.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
