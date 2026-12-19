@@ -15,12 +15,6 @@ namespace Nx.Abstractions.Persistence.Chat;
 /// </summary>
 public interface IFriendshipStore
 {
-    /// <summary>Returns <see langword="true"/> when the two members are accepted friends within the organization.</summary>
-    Task<bool> AreFriendsAsync(
-        OrganizationId organizationId,
-        MemberId memberA,
-        MemberId memberB,
-        CancellationToken ct = default);
 
     /// <summary>Lists all accepted friends of <paramref name="memberId"/> within <paramref name="organizationId"/>.</summary>
     Task<IReadOnlyList<FriendContactRecord>> ListFriendsAsync(

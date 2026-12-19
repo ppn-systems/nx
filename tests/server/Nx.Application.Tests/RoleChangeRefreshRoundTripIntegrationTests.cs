@@ -181,24 +181,42 @@ public sealed class RoleChangeRefreshRoundTripIntegrationTests : IAsyncLifetime
         Scenario s = await this.SeedAsync("rt-chunk", 1).ConfigureAwait(true);
         MemberRoleSummaryUpdate real = new(s.Holders[0], OrganizationRole.Member, OrganizationCapabilities.None);
 
-        _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, [real]).ConfigureAwait(true);
-        _relay.Reset();
-        _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, [real]).ConfigureAwait(true);
-        int oneChunk = _relay.Turns;
-
         List<MemberRoleSummaryUpdate> many = [real];
         for (int i = 0; i < 500; i++)
         {
             many.Add(new MemberRoleSummaryUpdate(MemberId.NewVersion7(), OrganizationRole.Member, OrganizationCapabilities.None));
         }
 
+        // Warm both shapes past the auto-prepare threshold so every statement is already prepared before any measurement.
+        for (int i = 0; i < PostgresDataSourceOptions.Default.AutoPrepareMinUsages + 1; i++)
+        {
+            _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, [real]).ConfigureAwait(true);
+            _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, many).ConfigureAwait(true);
+        }
+
+        int connectionsBefore = _relay.ConnectionsAccepted;
+
+        _relay.Reset();
+        _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, [real]).ConfigureAwait(true);
+        int oneChunk = _relay.Exchanges;
+        int oneChunkTurns = _relay.Turns;
+        string oneTrace = _relay.Trace;
+
         _relay.Reset();
         IReadOnlyList<(MemberId MemberId, int PermissionEpoch)> result = await _identity.RoleBatch
             .UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, many).ConfigureAwait(true);
-        int twoChunks = _relay.Turns;
+        int twoChunks = _relay.Exchanges;
+        int twoChunksTurns = _relay.Turns;
+        string twoTrace = _relay.Trace;
 
+        int connectionsAfter = _relay.ConnectionsAccepted;
+        string message = $"oneChunk={oneChunk} (turns {oneChunkTurns}), twoChunks={twoChunks} (turns {twoChunksTurns}), "
+            + $"connections {connectionsBefore}->{connectionsAfter}; one: {oneTrace}; two: {twoTrace}";
+
+        Assert.True(oneChunk > 0, message);
+        Assert.True(connectionsAfter == connectionsBefore, message);
+        Assert.True(twoChunks == oneChunk * 2, message);
         _ = Assert.Single(result);
-        Assert.Equal(oneChunk * 2, twoChunks);
     }
 
     private async Task<Scenario> SeedAsync(string prefix, int holders)

@@ -65,20 +65,6 @@ public sealed partial class InMemoryChatStore
         }
     }
 
-    public Task<bool> AreFriendsAsync(
-        OrganizationId organizationId,
-        MemberId memberA,
-        MemberId memberB,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        lock (_gate)
-        {
-            (MemberId low, MemberId high) = ChatDomainPolicy.OrderDirectPairCanonical(memberA, memberB);
-            return Task.FromResult(_friendships.ContainsKey((organizationId, low, high)));
-        }
-    }
-
     public Task<IReadOnlyList<FriendContactRecord>> ListFriendsAsync(
         OrganizationId organizationId,
         MemberId memberId,

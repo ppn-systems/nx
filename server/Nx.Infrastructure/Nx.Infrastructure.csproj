@@ -1,8 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <ItemGroup>
-        <InternalsVisibleTo Include="Nx.Host" />
-        <InternalsVisibleTo Include="Nx.Host.Tests" />
         <InternalsVisibleTo Include="Nx.Application.Tests" />
     </ItemGroup>
 
