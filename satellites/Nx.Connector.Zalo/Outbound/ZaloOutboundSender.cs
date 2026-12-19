@@ -412,13 +412,6 @@ internal sealed class ZaloOutboundSender
             return;
         }
 
-        // Agent recall was retired in prompt 186: only react jobs are delivered; a leftover recall job is failed, never sent.
-        if (action.Kind != OutboundJobKind.React)
-        {
-            await this.FailAsync(organizationId, job, "action_not_supported", false, ct).ConfigureAwait(false);
-            return;
-        }
-
         ZaloReactionType? mapped = ZaloReactionMap.TryMap(action.Reaction);
         if (mapped is null)
         {

@@ -23,7 +23,7 @@ public enum ChannelCapabilities
 {
     None = 0, Text = 1, Image = 2, Video = 4, File = 8, Audio = 16,
     Reply = 32,            // quote/reply to a provider message
-    Recall = 64,           // unsend outbound message
+    Recall = 64,           // unsend outbound message; no channel implements it in v1 (agent recall retired in 202)
     Reaction = 128,
     Typing = 256,
     ReadReceiptOut = 512,  // we can mark customer messages seen
@@ -47,7 +47,7 @@ public interface IChannelAdapter
 
     // Outbound
     ValueTask<SendResult> SendAsync(ChannelAccount account, OutboundMessage message, CancellationToken ct);
-    ValueTask RecallAsync(ChannelAccount account, ProviderMessageRef target, CancellationToken ct);
+    ValueTask RecallAsync(ChannelAccount account, ProviderMessageRef target, CancellationToken ct); // reserved; unused in v1
     ValueTask MarkSeenAsync(ChannelAccount account, ProviderThreadRef thread, ProviderMessageRef upTo, CancellationToken ct);
     ValueTask SendTypingAsync(ChannelAccount account, ProviderThreadRef thread, CancellationToken ct);
 
@@ -72,7 +72,7 @@ public interface IInboundSink { ValueTask AcceptAsync(InboundEvent evt, Cancella
 | `DeliveryUpdate` / `ReadUpdate` | `ProviderThreadRef`, `Watermark` (timestamp) or message ids | Apply as "all outbound ≤ watermark are delivered/read". Monotonic: never move backwards. |
 | `ProviderMedia` | `Kind`, `ProviderUrl`, `FileName?`, `MimeType?`, `SizeHint?` | URL is short-lived; fetch promptly (see media rules). |
 | `OutboundMessage` | `ConversationId`, `ClientMessageId` (Nx-generated, idempotency), `Text?`, `MediaRefs`, `ReplyTo?`, `MessagingTag?` | Has **no** note variant. `MessagingTag` only meaningful for Messenger (`HUMAN_AGENT`). |
-| `SendResult` | `ProviderMessageId`, `ProviderClientMessageId?`, `AcceptedAt` | Persist provider id on the outbound row so echoes/recall/receipts correlate. |
+| `SendResult` | `ProviderMessageId`, `ProviderClientMessageId?`, `AcceptedAt` | Persist provider id on the outbound row so echoes/receipts correlate. |
 | `ChannelError` | `Code` (enum), `Retryable`, `RequiresRelogin`, `SafeMessage` | `SafeMessage` is shown to agents; raw provider text goes to diagnostics only (may contain tokens/proxy URIs). |
 
 `ChannelError.Code` minimum set: `WindowClosed`, `RecipientUnavailable` (blocked/deleted), `RateLimited`, `AuthExpired`, `PermissionRevoked`, `MediaTooLarge`, `UnsupportedContent`, `ProviderUnavailable`, `PolicyViolation`, `Unknown`.
@@ -81,7 +81,7 @@ public interface IInboundSink { ValueTask AcceptAsync(InboundEvent evt, Cancella
 
 - Outbound is a durable job: `Nx.Host` persists the outbound row (`status = queued`, `client_message_id` unique) in the PostgreSQL outbox table + `NOTIFY` **before** any provider call; the satellite worker (`satellites/Nx.Connector.Zalo` or `satellites/Nx.Connector.Messenger`, using `LISTEN/NOTIFY` + periodic sweep) claims and sends, stores `provider_message_id`, and updates status to `sent` or `failed(code)`. Retries reuse the same `client_message_id`; on ambiguous failure (timeout) query/echo-match before resending to avoid duplicates to the customer.
 - Per-account outbound concurrency = 1 for Zalo personal (ordering + ban risk); per-account rate limit configurable (TBD defaults). Messenger: respect Graph rate-limit headers, back off on error codes for throttling.
-- Status machine: `queued → sending → sent → delivered → read`, or `→ failed`. Recall: `sent|delivered|read → recalled` only if channel has `Recall`.
+- Status machine: `queued → sending → sent → delivered → read`, or `→ failed`. A message becomes recalled only through the customer's own recall event (inbound), never by an agent action in v1.
 - Validate media against per-channel limits before upload; transcode is out of scope v1 (reject with `MediaTooLarge`/`UnsupportedContent`).
 
 ## Media rules

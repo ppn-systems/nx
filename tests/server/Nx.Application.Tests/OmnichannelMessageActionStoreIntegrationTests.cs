@@ -63,16 +63,13 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     }
 
     [Fact]
-    public async Task RecallOrReactJobOnANote_FailsAtTheDatabaseLevel()
+    public async Task ReactJobOnANote_FailsAtTheDatabaseLevel()
     {
         Seeded s = await this.SeedConversationAsync("note").ConfigureAwait(true);
         AppendOutboundResult note = (await _stores!.OutboundMessages.AppendInternalNoteAsync(s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "ghi chú").ConfigureAwait(true))!.Value;
 
-        foreach (int kind in new[] { 2, 3 })
-        {
-            PostgresException ex = await Assert.ThrowsAsync<PostgresException>(() => this.InsertJobAsync(s, note.MessageId, kind)).ConfigureAwait(true);
-            Assert.Equal("23514", ex.SqlState);
-        }
+        PostgresException ex = await Assert.ThrowsAsync<PostgresException>(() => this.InsertJobAsync(s, note.MessageId, 3)).ConfigureAwait(true);
+        Assert.Equal("23514", ex.SqlState);
 
         // The store refuses the same way (the guard trigger fires inside the transaction).
         _ = await Assert.ThrowsAsync<PostgresException>(() => _stores.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, note.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow)).ConfigureAwait(true);
@@ -80,8 +77,9 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     }
 
     [Fact]
-    public async Task RecallJobOnAnInboundMessage_FailsAtTheDatabaseLevel_ButReactIsAllowed()
+    public async Task RetiredKind2_FailsAtTheDatabaseLevel_ButReactIsAllowed()
     {
+        // Kind 2 (outbound recall) was retired in 202: the CHECK constraint rejects it for any message.
         Seeded s = await this.SeedConversationAsync("inbound").ConfigureAwait(true);
 
         PostgresException ex = await Assert.ThrowsAsync<PostgresException>(() => this.InsertJobAsync(s, s.InboundMessageId, 2)).ConfigureAwait(true);
@@ -89,6 +87,16 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
 
         await this.InsertJobAsync(s, s.InboundMessageId, 3).ConfigureAwait(true);
         Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_outbound_job WHERE message_id = '{s.InboundMessageId}' AND kind = 3;").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task RetiredKind2_FailsAtTheDatabaseLevel_EvenForAnOutboundMessage()
+    {
+        Seeded s = await this.SeedConversationAsync("outbound-kind2").ConfigureAwait(true);
+        AppendOutboundResult outbound = (await _stores!.OutboundMessages.AppendOutboundMessageAsync(s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "out", null).ConfigureAwait(true))!.Value;
+
+        PostgresException ex = await Assert.ThrowsAsync<PostgresException>(() => this.InsertJobAsync(s, outbound.MessageId, 2)).ConfigureAwait(true);
+        Assert.Equal("23514", ex.SqlState);
     }
 
     [Fact]

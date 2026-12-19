@@ -40,7 +40,7 @@ public sealed record OutboundJobRecord
     /// <summary>Provider message identifier after delivery.</summary>
     public string? ProviderMessageId { get; init; }
 
-    /// <summary>What the job does; recall and react jobs reference the target message in <see cref="MessageId"/>.</summary>
+    /// <summary>What the job does; react jobs reference the target message in <see cref="MessageId"/>.</summary>
     public OutboundJobKind Kind { get; init; } = OutboundJobKind.Send;
 
     /// <summary>Reaction to apply for <see cref="OutboundJobKind.React"/> jobs.</summary>

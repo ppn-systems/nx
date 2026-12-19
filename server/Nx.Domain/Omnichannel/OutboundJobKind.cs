@@ -9,9 +9,7 @@ public enum OutboundJobKind : short
     /// <summary>Deliver the message (text or image, optionally quoting another message).</summary>
     Send = 1,
 
-    /// <summary>Recall (undo) a previously delivered message; the job references the target message.</summary>
-    Recall = 2,
-
+    // Value 2 was outbound recall (retired in 202); the numbers are stored, so React keeps 3.
     /// <summary>Apply an agent reaction to a message; the job references the target message.</summary>
     React = 3,
 }

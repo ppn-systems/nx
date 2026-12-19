@@ -55,7 +55,7 @@ public sealed record ChannelMessageRecord
     /// <summary>UTC creation time.</summary>
     public DateTimeOffset CreatedAt { get; init; }
 
-    /// <summary>Provider client message identifier (needed with <see cref="ProviderMessageId"/> to quote, recall or react).</summary>
+    /// <summary>Provider client message identifier (needed with <see cref="ProviderMessageId"/> to quote or react).</summary>
     public string? ProviderCliMessageId { get; init; }
 
     /// <summary>Quoted message in the same conversation, when this message quotes one.</summary>
