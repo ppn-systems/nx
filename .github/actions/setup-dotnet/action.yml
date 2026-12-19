@@ -1,0 +1,33 @@
+name: Setup .NET and NuGet
+description: Install .NET 10, configure the GitHub NuGet source and restore the NuGet package cache. Run actions/checkout first.
+
+inputs:
+  github-token:
+    description: Token used to read the GitHub Packages NuGet feed.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Setup .NET 10
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: "10.0.x"
+
+    - name: Configure GitHub NuGet source
+      shell: pwsh
+      env:
+        GH_PKG_TOKEN: ${{ inputs.github-token }}
+      run: |
+        dotnet nuget add source "https://nuget.pkg.github.com/phcnguyen/index.json" `
+          --name github `
+          --username phcnguyen `
+          --password "$env:GH_PKG_TOKEN" `
+          --store-password-in-clear-text
+
+    - name: Cache NuGet packages
+      uses: actions/cache@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'nuget.config') }}
+        restore-keys: nuget-${{ runner.os }}-

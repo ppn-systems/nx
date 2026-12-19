@@ -25,13 +25,13 @@ Invoke this skill after the implementation skills. Every gate either passes, or 
 | SQL migration | `Nx.Infrastructure` | integration suite against a fresh PG from zero (`SchemaCatalogSnapshotTests` golden updated in the same PR), plus an upgrade from the previous release schema once a release exists (N/A before the first deploy, say so in the PR body) |
 
 - Zero errors, zero warnings, and `dotnet format --verify-no-changes` on touched projects.
-- A local build alone does not make a PR mergeable; CI green is the gate: `Build & Test (ubuntu-latest)`, `Build & Test (windows-latest)`, five `Native AOT publish (...)` jobs and `Mobile head (android)` must pass.
+- A local build alone does not make a PR mergeable; CI green is the gate: `CI gate` must succeed. It implies the test shards `Test (app)`, `Test (host)`, `Test (satellites)`, `Test (light)` and `Build & Test (windows-latest)` whenever `code` changed (anything other than docs/`.agents`/repo metadata), the five `Native AOT publish (...)` jobs whenever contracts/server/satellites or any project/props file changed (always on master), and `Mobile head (android)` whenever app/client/ui/contracts or any project/props file changed (always on master).
 
 ## Gate 2 — Native AOT publish
 
 Run this whenever `Nx.Host`, `Nx.Sidecar`, `Nx.Connector.*`, `Nx.Infrastructure`, `Nx.Contracts.*`, or a package version changes:
 
-- `dotnet publish -c Release -r <rid>` of `Nx.Host` and `Nx.Sidecar` produces **no IL2xxx/IL3xxx/DAP warnings**, and the binary starts and answers a smoke check (WebSocket handshake or `GET /healthz`). CI runs `Native AOT publish (<project>)` for Nx.Host, Nx.Sidecar, Nx.Connector.Zalo, Nx.Connector.Messenger and Nx.FCM (`.github/workflows/ci.yml:96-113`), and `Mobile head (android)` on every run; `Mobile head (ios)` runs only on manual dispatch (`:149-161`).
+- `dotnet publish -c Release -r <rid>` of `Nx.Host` and `Nx.Sidecar` produces **no IL2xxx/IL3xxx/DAP warnings**, and the binary starts and answers a smoke check (WebSocket handshake or `GET /healthz`). CI runs `Native AOT publish (<project>)` for Nx.Host, Nx.Sidecar, Nx.Connector.Zalo, Nx.Connector.Messenger and Nx.FCM (`.github/workflows/ci.yml`, job `aot-publish`) and `Mobile head (android)` (job `mobile-heads`), gated by `Detect changes` and always run on master pushes; `Mobile head (ios)` runs only on manual dispatch.
 - A new package went through the admission checklist (`csharp-aot` reference).
 - Native mobile client heads that trim (`Nx.iOS`, `Nx.Android`) and `Nx.Desktop` (`PublishAot=true`) publish without new trim/AOT warnings. (The chat client has no Browser/WASM head; the admin portal under `wasm/` is Blazor WebAssembly.)
 
