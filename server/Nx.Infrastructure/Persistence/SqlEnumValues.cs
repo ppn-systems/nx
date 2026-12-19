@@ -69,6 +69,7 @@ internal static class SqlEnumValues
 
     public const string DeliveryStateSent = "2";
     public const string DeliveryStateFailed = "3";
+    public const string DeliveryStatePartiallySent = "4";
 
     public const string ReactionNone = "0";
 

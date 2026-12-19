@@ -1,0 +1,71 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Resources;
+using Nx.Contracts.Omnichannel;
+using Nx.Shell.Services;
+using Nx.Socket.Omnichannel;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Xunit;
+
+namespace Nx.UI.Tests;
+
+/// <summary>Pins how the outbound delivery state of a snapshot folds into the client delivery state.</summary>
+public sealed class OmnichannelDeliveryStateMappingTests
+{
+    [Theory]
+    [InlineData(DeliveryState.Pending, MessageDeliveryState.Sent)]
+    [InlineData(DeliveryState.Sent, MessageDeliveryState.Sent)]
+    [InlineData(DeliveryState.Failed, MessageDeliveryState.Failed)]
+    [InlineData(DeliveryState.PartiallySent, MessageDeliveryState.PartiallySent)]
+    public void MapMessage_DeliveryState_MapsToClientState(DeliveryState wire, MessageDeliveryState expected)
+        => Assert.Equal(expected, Map(Snapshot(wire)).DeliveryState);
+
+    [Fact]
+    public void DeliveryPillPartiallySentLabel_IsLocalizedInBothCultures()
+    {
+        ResourceManager rm = new("Nx.UI.Core.Resources.Strings", typeof(LocalizationService).Assembly);
+
+        Assert.Equal("Gửi một phần", rm.GetString("DeliveryPillPartiallySentLabel", CultureInfo.GetCultureInfo("vi-VN")));
+        Assert.Equal("Partially sent", rm.GetString("DeliveryPillPartiallySentLabel", CultureInfo.GetCultureInfo("en")));
+    }
+
+    private static ChatMessageItem Map(ChannelMessageSnapshot snapshot)
+        => OmnichannelModelMapper.MapMessage(
+            snapshot,
+            new ConversationRoomItem
+            {
+                RoomId = snapshot.ConversationId,
+                Section = WorkspaceSection.Omnichannel,
+                Kind = ConversationKind.ExternalCustomer,
+                ExternalChannel = ExternalChannelKind.ZaloPersonal,
+                Title = "Khách",
+            },
+            Guid.NewGuid(),
+            "Tôi",
+            new Dictionary<Guid, string>());
+
+    private static ChannelMessageSnapshot Snapshot(DeliveryState state)
+        => new(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            1,
+            MessageDirection.Outbound,
+            Guid.Empty,
+            Guid.Empty,
+            "xin chào",
+            Guid.Empty,
+            string.Empty,
+            string.Empty,
+            0,
+            state,
+            1_700_000_000_000,
+            Guid.Empty,
+            false,
+            Reaction.None,
+            Reaction.None);
+}

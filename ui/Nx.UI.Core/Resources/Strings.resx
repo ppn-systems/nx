@@ -1695,6 +1695,9 @@
   <data name="DeliveryPillSendingLabel" xml:space="preserve">
     <value>Đang gửi</value>
   </data>
+  <data name="DeliveryPillPartiallySentLabel" xml:space="preserve">
+    <value>Gửi một phần</value>
+  </data>
   <data name="OmnichannelErrorGeneric" xml:space="preserve">
     <value>Không thể lưu thay đổi. Vui lòng thử lại.</value>
   </data>
