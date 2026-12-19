@@ -22,6 +22,9 @@ public sealed class InMemoryStoredObjectWriter : IStoredObjectWriter
     /// <summary>Gets or sets whether <see cref="PresignDownloadAsync"/> returns a URL.</summary>
     public bool PresignSucceeds { get; set; } = true;
 
+    /// <summary>Gets the number of distinct object keys stored.</summary>
+    public int KeyCount => _objects.Count;
+
     /// <summary>Gets the number of PUT calls that stored bytes.</summary>
     public int PutCount { get; private set; }
 

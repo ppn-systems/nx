@@ -108,9 +108,15 @@ public static class DataSubjectPolicy
     /// <summary>Worker lease duration.</summary>
     public static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(10);
 
+    /// <summary>Default cap of a generated export in bytes (512 MiB).</summary>
+    public const long DefaultExportMaxBytes = 512L * 1024 * 1024;
+
     /// <summary>Maximum page size of the list operation.</summary>
     public const int MaxListLimit = 100;
 }
 
-/// <summary>Per-deployment data-subject settings (deadline and export retention, bounded by the Host options).</summary>
-public sealed record DataSubjectSettings(int DueDays = DataSubjectPolicy.DefaultDueDays, int ExportTtlDays = DataSubjectPolicy.DefaultExportTtlDays);
+/// <summary>Per-deployment data-subject settings (deadline, export retention and export size cap, bounded by the Host options).</summary>
+public sealed record DataSubjectSettings(
+    int DueDays = DataSubjectPolicy.DefaultDueDays,
+    int ExportTtlDays = DataSubjectPolicy.DefaultExportTtlDays,
+    long ExportMaxBytes = DataSubjectPolicy.DefaultExportMaxBytes);

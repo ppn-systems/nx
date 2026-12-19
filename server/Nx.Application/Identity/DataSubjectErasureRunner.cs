@@ -1,0 +1,205 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.DataSubjects;
+using Nx.Abstractions.Realtime;
+using Nx.Contracts.Identity;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+
+namespace Nx.Application.Identity;
+
+/// <summary>
+/// Resumable, idempotent erasure of one member's or one customer contact's personal data. Authored chat messages are anonymised,
+/// never deleted or rewritten: the member row stays (foreign keys) and carries <c>erased_at</c>. The <c>phase</c> column is the
+/// only resume state (last completed phase); the audit row is written exactly once, when the request moves to Completed.
+/// </summary>
+public sealed class DataSubjectErasureRunner
+{
+    /// <summary>Rows deleted or blanked per batch statement.</summary>
+    public const int BatchSize = 1000;
+
+    private readonly IDataSubjectStore _store;
+    private readonly ISessionRealtimeControl _realtimeControl;
+    private readonly TimeProvider _timeProvider;
+
+    /// <summary>Initializes a new <see cref="DataSubjectErasureRunner"/>.</summary>
+    public DataSubjectErasureRunner(IDataSubjectStore store, ISessionRealtimeControl realtimeControl, TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(realtimeControl);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        _store = store;
+        _realtimeControl = realtimeControl;
+        _timeProvider = timeProvider;
+    }
+
+    /// <summary>Runs every remaining phase of <paramref name="request"/> and returns its final persisted state (Completed or Blocked).</summary>
+    public Task<DataSubjectRequest> RunAsync(DataSubjectRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return request.Kind switch
+        {
+            DataSubjectRequestKind.MemberErasure => this.RunMemberAsync(request, ct),
+            DataSubjectRequestKind.ContactErasure => this.RunContactAsync(request, ct),
+            DataSubjectRequestKind.Export => throw new ArgumentException("An export is not an erasure.", nameof(request)),
+            _ => throw new ArgumentException("Unknown request kind.", nameof(request)),
+        };
+    }
+
+    private async Task<DataSubjectRequest> RunMemberAsync(DataSubjectRequest request, CancellationToken ct)
+    {
+        if (request.SubjectMemberId is not { } member)
+        {
+            throw new ArgumentException("A member erasure needs a subject member.", nameof(request));
+        }
+
+        OrganizationId org = request.OrganizationId;
+        DataSubjectRequest current = request;
+
+        if (current.Phase < 1)
+        {
+            if (await _store.IsOrganizationOnLegalHoldAsync(org, ct).ConfigureAwait(false))
+            {
+                return await this.BlockAsync(current, ct).ConfigureAwait(false);
+            }
+
+            IReadOnlyList<DeviceSessionId> revoked = await _store
+                .ScrubMemberAsync(org, member, _timeProvider.GetUtcNow(), (byte)SessionRevokeReason.MemberErased, ct)
+                .ConfigureAwait(false);
+            current = await this.AdvanceAsync(current, 1, ct).ConfigureAwait(false);
+
+            for (int i = 0; i < revoked.Count; i++)
+            {
+                await _realtimeControl
+                    .DisconnectDeviceSessionAsync(org, member, revoked[i], SessionRevokeReason.MemberErased, ct)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        if (current.Phase < 2)
+        {
+            int deleted;
+            do
+            {
+                deleted = await _store.DeleteMemberRelationsBatchAsync(org, member, BatchSize, ct).ConfigureAwait(false);
+            }
+            while (deleted >= BatchSize);
+
+            current = await this.AdvanceAsync(current, 2, ct).ConfigureAwait(false);
+        }
+
+        if (current.Phase < 3)
+        {
+            _ = await _store.QueueMemberProfileObjectsAsync(org, member, _timeProvider.GetUtcNow(), ct).ConfigureAwait(false);
+            current = await this.AdvanceAsync(current, 3, ct).ConfigureAwait(false);
+        }
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        AuditLogEntry audit = AuditLogEntry.Create(
+            org,
+            request.RequestedBy,
+            AuditAction.MemberErased,
+            now,
+            targetMemberId: member,
+            detailJson: AuditDetail.DataSubjectRequestId(request.Id),
+            targetKind: AuditTargetKind.DataSubjectRequest,
+            targetId: request.Id);
+        return await this.CompleteAsync(current, audit, now, ct).ConfigureAwait(false);
+    }
+
+    private async Task<DataSubjectRequest> RunContactAsync(DataSubjectRequest request, CancellationToken ct)
+    {
+        if (request.SubjectContactId is not { } contactId)
+        {
+            throw new ArgumentException("A contact erasure needs a subject contact.", nameof(request));
+        }
+
+        OrganizationId org = request.OrganizationId;
+        DataSubjectRequest current = request;
+
+        if (current.Phase < 1)
+        {
+            if (await _store.IsOrganizationOnLegalHoldAsync(org, ct).ConfigureAwait(false))
+            {
+                return await this.BlockAsync(current, ct).ConfigureAwait(false);
+            }
+
+            await _store.ScrubContactAsync(org, contactId, _timeProvider.GetUtcNow(), ct).ConfigureAwait(false);
+            current = await this.AdvanceAsync(current, 1, ct).ConfigureAwait(false);
+        }
+
+        if (current.Phase < 2)
+        {
+            int blanked;
+            do
+            {
+                blanked = await _store.BlankInboundMessagesBatchAsync(org, contactId, _timeProvider.GetUtcNow(), BatchSize, ct).ConfigureAwait(false);
+            }
+            while (blanked >= BatchSize);
+
+            current = await this.AdvanceAsync(current, 2, ct).ConfigureAwait(false);
+        }
+
+        if (current.Phase < 3)
+        {
+            // Media objects of blanked messages and contact avatars were queued with their phases; nothing more to do.
+            current = await this.AdvanceAsync(current, 3, ct).ConfigureAwait(false);
+        }
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        AuditLogEntry audit = AuditLogEntry.Create(
+            org,
+            request.RequestedBy,
+            AuditAction.ContactErased,
+            now,
+            detailJson: AuditDetail.DataSubjectRequestId(request.Id),
+            targetKind: AuditTargetKind.OmniContact,
+            targetId: contactId);
+        return await this.CompleteAsync(current, audit, now, ct).ConfigureAwait(false);
+    }
+
+    private async Task<DataSubjectRequest> AdvanceAsync(DataSubjectRequest request, short phase, CancellationToken ct)
+    {
+        DataSubjectRequest next = request with { Phase = phase };
+        _ = await _store.SaveAsync(next, null, ct).ConfigureAwait(false);
+        return next;
+    }
+
+    private async Task<DataSubjectRequest> CompleteAsync(DataSubjectRequest request, AuditLogEntry audit, DateTimeOffset now, CancellationToken ct)
+    {
+        DataSubjectRequest completed = request with
+        {
+            Phase = 4,
+            Status = DataSubjectRequestStatus.Completed,
+            CompletedAt = now,
+            LockedUntil = null,
+            FailureCode = null,
+        };
+
+        // The audit row is written only when the status actually changes to Completed, so a re-run never duplicates it.
+        _ = await _store.SaveAsync(completed, audit, ct).ConfigureAwait(false);
+        return completed;
+    }
+
+    private async Task<DataSubjectRequest> BlockAsync(DataSubjectRequest request, CancellationToken ct)
+    {
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        DataSubjectRequest blocked = request with { Status = DataSubjectRequestStatus.Blocked, LockedUntil = null };
+        AuditLogEntry audit = AuditLogEntry.Create(
+            request.OrganizationId,
+            request.RequestedBy,
+            AuditAction.DataSubjectRequestBlocked,
+            now,
+            targetMemberId: request.SubjectMemberId,
+            detailJson: AuditDetail.DataSubjectKind((int)request.Kind),
+            targetKind: request.Kind == DataSubjectRequestKind.ContactErasure ? AuditTargetKind.OmniContact : AuditTargetKind.DataSubjectRequest,
+            targetId: request.Kind == DataSubjectRequestKind.ContactErasure ? request.SubjectContactId : request.Id);
+        _ = await _store.SaveAsync(blocked, audit, ct).ConfigureAwait(false);
+        return blocked;
+    }
+}

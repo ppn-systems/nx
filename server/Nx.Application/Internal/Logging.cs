@@ -77,4 +77,30 @@ internal static partial class Logging
         Level = LogLevel.Warning,
         Message = "Retention purge failed OrganizationId={OrganizationId}, ExceptionType={ExceptionType}.")]
     public static partial void RetentionOrganizationFailed(this ILogger logger, Guid organizationId, string exceptionType);
+
+    [LoggerMessage(
+        EventId = 2301,
+        Level = LogLevel.Information,
+        Message = "Data-subject request finished OrganizationId={OrganizationId}, RequestId={RequestId}, Kind={Kind}, Status={Status}, Phase={Phase}.")]
+    public static partial void DataSubjectRequestFinished(this ILogger logger, Guid organizationId, Guid requestId, byte kind, byte status, short phase);
+
+    [LoggerMessage(
+        EventId = 2302,
+        Level = LogLevel.Warning,
+        Message = "Data-subject request attempt failed OrganizationId={OrganizationId}, RequestId={RequestId}, Kind={Kind}, Phase={Phase}, Attempts={Attempts}, FailureCode={FailureCode}, ExceptionType={ExceptionType}.")]
+    public static partial void DataSubjectRequestAttemptFailed(
+        this ILogger logger,
+        Guid organizationId,
+        Guid requestId,
+        byte kind,
+        short phase,
+        short attempts,
+        byte failureCode,
+        string exceptionType);
+
+    [LoggerMessage(
+        EventId = 2303,
+        Level = LogLevel.Warning,
+        Message = "Data-subject export expiry deferred OrganizationId={OrganizationId}, RequestId={RequestId}, ExceptionType={ExceptionType}.")]
+    public static partial void DataSubjectExpiryDeferred(this ILogger logger, Guid organizationId, Guid requestId, string exceptionType);
 }

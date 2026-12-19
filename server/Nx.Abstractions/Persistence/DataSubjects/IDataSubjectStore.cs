@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Domain.Storage;
 
 namespace Nx.Abstractions.Persistence.DataSubjects;
 
@@ -49,4 +50,72 @@ public interface IDataSubjectStore
     /// The audit is written only when the status actually changes; returns true when it did (false also when the request does not exist).
     /// </summary>
     Task<bool> SaveAsync(DataSubjectRequest request, AuditLogEntry? audit, CancellationToken ct = default);
+
+    // ---- Export reads (organization session, every statement carries organization_id) ----
+
+    /// <summary>Reads the exported profile of a member, or null when the member does not exist.</summary>
+    Task<DataSubjectExportProfile?> GetExportProfileAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists the member's room memberships.</summary>
+    Task<IReadOnlyList<DataSubjectExportMembership>> ListExportMembershipsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Keyset page of authored messages ordered by <c>(created_at, id)</c>, strictly after the given position (recalled and expired rows included).</summary>
+    Task<IReadOnlyList<DataSubjectExportMessage>> ListExportMessagesAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        DateTimeOffset afterCreatedAt,
+        Guid afterMessageId,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Lists attachment metadata (uploaded by the member or attached to a message they authored).</summary>
+    Task<IReadOnlyList<DataSubjectExportAttachment>> ListExportAttachmentsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists audit rows where the member is actor or target.</summary>
+    Task<IReadOnlyList<DataSubjectExportAuditEvent>> ListExportAuditEventsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists the member's privacy-notice acknowledgements.</summary>
+    Task<IReadOnlyList<DataSubjectExportAck>> ListExportAcknowledgementsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists the member's device sessions (no token hashes).</summary>
+    Task<IReadOnlyList<DataSubjectExportSession>> ListExportSessionsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    // ---- Export object and expiry ----
+
+    /// <summary>Idempotently inserts (or resets to pending) the export's <c>storage_object</c> row before the PUT.</summary>
+    Task EnsureExportObjectAsync(StorageObjectRecord pending, CancellationToken ct = default);
+
+    /// <summary>
+    /// In one transaction: commits the export object, saves the completed request and writes the audit row (only when the status changes).
+    /// Returns true when the status changed.
+    /// </summary>
+    Task<bool> CompleteExportAsync(DataSubjectRequest completed, AuditLogEntry audit, DateTimeOffset nowUtc, CancellationToken ct = default);
+
+    /// <summary>Lists completed exports whose <c>expires_at</c> has passed.</summary>
+    Task<IReadOnlyList<DataSubjectRequest>> ListExpiredExportsAsync(OrganizationId organizationId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default);
+
+    /// <summary>Queues a storage object for physical deletion (<c>PendingDelete</c>); idempotent, returns true when a row was queued or already queued.</summary>
+    Task<bool> QueueObjectDeletionAsync(OrganizationId organizationId, StorageObjectId objectId, DateTimeOffset nowUtc, CancellationToken ct = default);
+
+    // ---- Member erasure phases (each one transaction, idempotent) ----
+
+    /// <summary>
+    /// Phase 1: scrubs the member's profile PII, disables the account, removes role assignments, revokes every device session,
+    /// clears token lookups and push devices. Returns the identifiers of sessions revoked by this call (for live disconnects).
+    /// </summary>
+    Task<IReadOnlyList<DeviceSessionId>> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, CancellationToken ct = default);
+
+    /// <summary>Phase 2: deletes up to <paramref name="limit"/> relation rows (friendships, requests, invitations, labels, notification outbox); returns the number deleted.</summary>
+    Task<int> DeleteMemberRelationsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default);
+
+    /// <summary>Phase 3: queues the member's avatar and cover objects (never chat attachments) for deletion; returns the number queued.</summary>
+    Task<int> QueueMemberProfileObjectsAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default);
+
+    // ---- Contact erasure phases ----
+
+    /// <summary>Phase 1: scrubs the contact (and contacts merged into it), replaces channel identities' provider ids and queues avatar objects.</summary>
+    Task ScrubContactAsync(OrganizationId organizationId, Guid contactId, DateTimeOffset nowUtc, CancellationToken ct = default);
+
+    /// <summary>Phase 2: blanks up to <paramref name="limit"/> inbound (customer-authored) messages and queues their media objects; returns the number blanked.</summary>
+    Task<int> BlankInboundMessagesBatchAsync(OrganizationId organizationId, Guid contactId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default);
 }

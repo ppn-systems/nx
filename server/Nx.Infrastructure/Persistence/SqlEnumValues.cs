@@ -13,6 +13,7 @@ namespace Nx.Infrastructure.Persistence;
 internal static class SqlEnumValues
 {
     public const string MemberStatusActive = "2";
+    public const string MemberStatusDisabled = "3";
 
     public const string FriendRequestStatusPending = "1";
     public const string FriendRequestStatusAccepted = "2";
@@ -35,6 +36,8 @@ internal static class SqlEnumValues
     public const string StorageObjectStatusCommitted = "2";
     public const string StorageObjectStatusPendingDelete = "3";
 
+    public const string StorageObjectPurposeUserAvatar = "1";
+    public const string StorageObjectPurposeUserCover = "2";
     public const string StorageObjectPurposeChatAttachment = "4";
     public const string StorageObjectPurposeOmniMedia = "5";
 
