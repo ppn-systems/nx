@@ -1243,5 +1243,20 @@
                        FontSize="12"
                        Foreground="{DynamicResource Nx.TextMuted}" />
         </Border>
+
+        <!-- Neutral notice shown briefly after a call was finally rejected as rate limited. -->
+        <Border x:Name="RateLimitedBanner"
+                IsVisible="{Binding ActiveWorkspace.RateLimit.IsVisible, FallbackValue=False}"
+                IsHitTestVisible="False"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="0,44,0,0"
+                Padding="12,6"
+                CornerRadius="999"
+                Background="{DynamicResource Nx.SurfacePill}">
+            <TextBlock Text="{Binding L.RateLimitedNotice}"
+                       FontSize="12"
+                       Foreground="{DynamicResource Nx.TextMuted}" />
+        </Border>
     </Grid>
 </UserControl>
