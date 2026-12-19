@@ -74,18 +74,6 @@ public static class SecretEnvelope
     public static bool IsNewerVersion(ReadOnlySpan<byte> bytes)
         => bytes.Length > HeaderLength && bytes[..4].SequenceEqual(s_magic) && bytes[4] > CurrentVersion;
 
-    /// <summary>Returns <see langword="true"/> when <paramref name="stored"/> is not an envelope (plaintext JSON or a raw DPAPI blob).</summary>
-    /// <param name="stored">The stored vault bytes.</param>
-    /// <returns>Whether the bytes are a pre-envelope vault.</returns>
-    public static bool IsLegacyVault(ReadOnlySpan<byte> stored)
-        => !TryParse(stored, out _, out _);
-
-    /// <summary>Returns <see langword="true"/> when <paramref name="stored"/> is exactly 32 raw bytes, or is not an envelope (a raw DPAPI blob).</summary>
-    /// <param name="stored">The stored database key bytes.</param>
-    /// <returns>Whether the bytes are a pre-envelope database key.</returns>
-    public static bool IsLegacyDatabaseKey(ReadOnlySpan<byte> stored)
-        => stored.Length == DatabaseKeyLength || !TryParse(stored, out _, out _);
-
     /// <summary>Returns <see langword="true"/> when <paramref name="stored"/> is the unwrapped legacy form: JSON text for the vault, 32 raw bytes for a key.</summary>
     /// <param name="purpose">What the bytes should be.</param>
     /// <param name="stored">The stored bytes.</param>

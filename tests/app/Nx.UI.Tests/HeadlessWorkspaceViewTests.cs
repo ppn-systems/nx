@@ -130,13 +130,13 @@ public sealed class HeadlessWorkspaceViewTests
                             Assert.Equal(1, captureService!.CleanCaptureWindowCloakCount);
                             Assert.Equal(2, Directory.GetFiles(captureDir, "*.png").Length);
                             shell.ActiveWorkspace.ClearPendingAttachmentCommand.Execute(null);
-                            shell.DismissNotificationToastCommand.Execute(null);
+                            shell.Toast.DismissCommand.Execute(null);
 
                             // 2.0b Verify Lock Screen overlay & Test Notification Toast render cleanly without binding errors.
                             shell.Settings.TestNotificationCommand.Execute(null);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                            Assert.True(shell.IsNotificationToastVisible);
-                            shell.DismissNotificationToastCommand.Execute(null);
+                            Assert.True(shell.Toast.IsVisible);
+                            shell.Toast.DismissCommand.Execute(null);
 
                             shell.LockWorkspaceNowCommand.Execute(null);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
