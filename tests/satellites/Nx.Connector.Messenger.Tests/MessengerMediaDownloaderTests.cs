@@ -227,6 +227,115 @@ public sealed class MessengerMediaDownloaderTests
         Assert.False(request.Headers.Contains("Cookie"));
     }
 
+    [Theory]
+    [InlineData("0.0.0.0")]
+    [InlineData("0.1.2.3")]
+    [InlineData("10.255.255.255")]
+    [InlineData("100.64.0.1")]
+    [InlineData("100.127.255.255")]
+    [InlineData("127.0.0.1")]
+    [InlineData("127.255.255.254")]
+    [InlineData("169.254.169.254")]
+    [InlineData("172.16.0.1")]
+    [InlineData("172.31.255.255")]
+    [InlineData("192.0.0.1")]
+    [InlineData("192.0.2.7")]
+    [InlineData("192.168.0.1")]
+    [InlineData("198.18.0.1")]
+    [InlineData("198.19.255.255")]
+    [InlineData("198.51.100.9")]
+    [InlineData("203.0.113.9")]
+    [InlineData("224.0.0.1")]
+    [InlineData("239.255.255.255")]
+    [InlineData("240.0.0.1")]
+    [InlineData("255.255.255.255")]
+    [InlineData("::")]
+    [InlineData("::1")]
+    [InlineData("::ffff:127.0.0.1")]
+    [InlineData("::ffff:10.0.0.1")]
+    [InlineData("::ffff:169.254.169.254")]
+    [InlineData("::10.0.0.1")]
+    [InlineData("64:ff9b::7f00:1")]
+    [InlineData("fc00::1")]
+    [InlineData("fdff::1")]
+    [InlineData("fe80::1")]
+    [InlineData("febf::1")]
+    [InlineData("ff02::1")]
+    [InlineData("2001:db8::1")]
+    public void IsForbiddenAddress_CoversEverySpecialRange(string address)
+        => Assert.True(MessengerMediaDownloader.IsForbiddenAddress(IPAddress.Parse(address)));
+
+    [Theory]
+    [InlineData("8.8.8.8")]
+    [InlineData("1.1.1.1")]
+    [InlineData("100.63.255.255")]
+    [InlineData("100.128.0.1")]
+    [InlineData("172.15.255.255")]
+    [InlineData("172.32.0.1")]
+    [InlineData("192.0.1.1")]
+    [InlineData("192.169.0.1")]
+    [InlineData("198.17.255.255")]
+    [InlineData("198.20.0.1")]
+    [InlineData("203.0.114.1")]
+    [InlineData("223.255.255.255")]
+    [InlineData("::ffff:8.8.8.8")]
+    [InlineData("2606:4700:4700::1111")]
+    [InlineData("2001:db9::1")]
+    public void IsForbiddenAddress_AllowsPublicAddresses(string address)
+        => Assert.False(MessengerMediaDownloader.IsForbiddenAddress(IPAddress.Parse(address)));
+
+    [Theory]
+    [InlineData("127.0.0.1")]
+    [InlineData("10.1.2.3")]
+    [InlineData("169.254.169.254")]
+    [InlineData("::1")]
+    public async Task ConnectGuard_RejectsHostResolvingToPrivateAddress_BeforeAnySocket(string address)
+    {
+        _ = await Assert.ThrowsAsync<BlockedAddressException>(async () =>
+            await MessengerMediaDownloader.ConnectGuardedAsync(new DnsEndPoint("scontent.xx.fbcdn.net", 443), (_, _) => Task.FromResult(new[] { IPAddress.Parse(address) }), default).ConfigureAwait(true)).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ConnectGuard_RejectsWhenAnyResolvedAddressIsPrivate()
+    {
+        _ = await Assert.ThrowsAsync<BlockedAddressException>(async () =>
+            await MessengerMediaDownloader.ConnectGuardedAsync(
+                new DnsEndPoint("scontent.xx.fbcdn.net", 443),
+                (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8"), IPAddress.Parse("10.0.0.1") }),
+                default).ConfigureAwait(true)).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task GuardedHandler_BlocksConnectTimeRebinding_AsPermanentPrivateAddress()
+    {
+        // The pre-flight resolver says "public"; the connect-time resolution (the real handler's) is what the callback sees.
+        using SocketsHttpHandler handler = new()
+        {
+            AllowAutoRedirect = false,
+            UseProxy = false,
+            ConnectCallback = static async (context, ct) => await MessengerMediaDownloader.ConnectGuardedAsync(
+                context.DnsEndPoint,
+                (_, _) => Task.FromResult(new[] { IPAddress.Parse("169.254.169.254") }),
+                ct).ConfigureAwait(false),
+        };
+        using MessengerMediaDownloader downloader = new(s_suffixes, 1024, TimeSpan.FromSeconds(5), handler, PublicResolver);
+
+        MediaDownloadResult result = await downloader.DownloadAsync(Url, default).ConfigureAwait(true);
+
+        Assert.Equal(MediaDownloadFailure.PrivateAddress, result.Failure);
+        Assert.False(result.IsTransient);
+    }
+
+    [Fact]
+    public void CreateGuardedHandler_DisablesRedirectsAndProxy_AndInstallsTheConnectGuard()
+    {
+        using SocketsHttpHandler handler = MessengerMediaDownloader.CreateGuardedHandler();
+
+        Assert.False(handler.AllowAutoRedirect);
+        Assert.False(handler.UseProxy);
+        Assert.NotNull(handler.ConnectCallback);
+    }
+
     [Fact]
     public void HostSuffixMatching_RequiresLabelBoundary()
     {
