@@ -178,6 +178,17 @@ public sealed class RoomReactionServiceTests
     }
 
     [Fact]
+    public async Task RemoveReaction_InArchivedRoom_ReturnsForbidden()
+    {
+        MessageId id = this.SeedMessage(_archivedRoom, _alice, 1);
+
+        OpStatus status = await _service.RemoveReactionAsync(this.Context(_alice), _archivedRoom, id);
+
+        Assert.Equal(OpStatus.Forbidden, status);
+        Assert.Empty(_notifier.Changed);
+    }
+
+    [Fact]
     public async Task SetReaction_InReadOnlyRoomAsPlainMember_ReturnsOk()
     {
         MessageId id = this.SeedMessage(_readOnlyRoom, _alice, 1);

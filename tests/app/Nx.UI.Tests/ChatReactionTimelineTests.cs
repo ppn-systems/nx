@@ -141,6 +141,20 @@ public sealed class ChatReactionTimelineTests
     }
 
     [Fact]
+    public async Task OutOfOrderGenuinelyNewMessage_BelowHeadWithCreationModSeq_StillCountsAsNew()
+    {
+        Harness h = await Harness.CreateAsync(messages: [Msg(8), Msg(9)]).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            // Older RoomSeq than the head, but never mutated (ModSeq == RoomSeq): delivered late, still new.
+            h.Raise(Msg(5) with { ModSeq = 5 });
+
+            Assert.Equal(1, h.Vm.Conversations.Single().UnreadCount);
+            _ = Assert.Single(h.Notifications);
+        }
+    }
+
+    [Fact]
     public async Task StaleReactionPushWithLowerModSeq_DoesNotOverwriteNewerSnapshot()
     {
         Harness h = await Harness.CreateAsync().ConfigureAwait(true);
