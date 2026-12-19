@@ -12,7 +12,7 @@ internal static partial class DeadDeclarationScanner
 {
     private static readonly string[] s_skipAttributes = ["PacketOpcode", "JsonSerializable", "Export", "GeneratedRegex", "LoggerMessage"];
 
-    /// <summary>Returns <c>path: Name</c> for each declaration in <paramref name="productionPaths"/> that is referenced only by its own declaration.</summary>
+    /// <summary>Returns <c>path: Name</c> for each declaration in <paramref name="productionPaths"/> that nothing outside its own declaration references (comments, XML docs and the declaration's own body do not count).</summary>
     public static IReadOnlyList<string> FindUnreferenced(
         IEnumerable<(string Path, string Text)> sources,
         IReadOnlySet<string> productionPaths,
@@ -26,10 +26,18 @@ internal static partial class DeadDeclarationScanner
             }
         }
 
-        List<(string Path, string Text)> all = [.. sources];
+        List<(string Path, string Text, string Code)> all = [];
         Dictionary<string, int> counts = new(StringComparer.Ordinal);
-        foreach ((string _, string text) in all)
+        foreach ((string path, string raw) in sources)
         {
+            string text = raw;
+            string code = raw;
+            if (path.EndsWith(".cs", StringComparison.Ordinal))
+            {
+                Strip(raw, out text, out code);
+            }
+
+            all.Add((path, text, code));
             foreach (Match match in Word().Matches(text))
             {
                 counts[match.Value] = counts.GetValueOrDefault(match.Value) + 1;
@@ -37,37 +45,216 @@ internal static partial class DeadDeclarationScanner
         }
 
         List<string> result = [];
-        foreach ((string path, string text) in all)
+        foreach ((string path, string text, string code) in all)
         {
             if (!productionPaths.Contains(path) || !path.EndsWith(".cs", StringComparison.Ordinal))
             {
                 continue;
             }
 
-            string[] lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+            string normalizedText = text.Replace("\r\n", "\n", StringComparison.Ordinal);
+            string[] lines = normalizedText.Split('\n');
+            int[] lineStarts = new int[lines.Length];
+            for (int i = 0, offset = 0; i < lines.Length; i++)
+            {
+                lineStarts[i] = offset;
+                offset += lines[i].Length + 1;
+            }
+
+            string normalizedCode = code.Replace("\r\n", "\n", StringComparison.Ordinal);
             for (int i = 0; i < lines.Length; i++)
             {
                 string? name = DeclaredName(lines, i);
-                if (name is null || IsReferenced(counts, name) || HasSkipAttribute(lines, i) || allowList.ContainsKey($"{path}:{name}"))
+                if (name is null || HasSkipAttribute(lines, i) || allowList.ContainsKey($"{path}:{name}"))
                 {
                     continue;
                 }
 
-                result.Add($"{path}: {name}");
+                int end = DeclarationEnd(normalizedCode, lineStarts[i]);
+                int inside = CountWord(normalizedText.AsSpan(lineStarts[i], end - lineStarts[i]), name);
+                if (!IsReferenced(counts, name, inside))
+                {
+                    result.Add($"{path}: {name}");
+                }
             }
         }
 
         return result;
     }
 
-    private static bool IsReferenced(Dictionary<string, int> counts, string name)
+    private static int CountWord(ReadOnlySpan<char> span, string name)
     {
-        if (counts.GetValueOrDefault(name) > 1 || counts.GetValueOrDefault(name + "Command") > 0)
+        int count = 0;
+        foreach (ValueMatch match in Word().EnumerateMatches(span))
+        {
+            if (match.Length == name.Length && span.Slice(match.Index, match.Length).SequenceEqual(name))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static bool IsReferenced(Dictionary<string, int> counts, string name, int insideOwnDeclaration)
+    {
+        if (counts.GetValueOrDefault(name) - insideOwnDeclaration > 0 || counts.GetValueOrDefault(name + "Command") > 0)
         {
             return true;
         }
 
         return name.EndsWith("Async", StringComparison.Ordinal) && counts.GetValueOrDefault(name[..^5] + "Command") > 0;
+    }
+
+    // End offset (exclusive) of the declaration that starts at <paramref name="start"/>: a matched brace body, or the terminating semicolon of an expression body or primary-constructor record.
+    private static int DeclarationEnd(string code, int start)
+    {
+        int paren = 0;
+        int brace = 0;
+        bool expressionBody = false;
+        for (int i = start; i < code.Length; i++)
+        {
+            char c = code[i];
+            if (c == '(' || c == '[')
+            {
+                paren++;
+            }
+            else if (c == ')' || c == ']')
+            {
+                paren--;
+            }
+            else if (c == '=' && paren == 0 && brace == 0 && i + 1 < code.Length && code[i + 1] == '>')
+            {
+                expressionBody = true;
+            }
+            else if (c == '{')
+            {
+                brace++;
+            }
+            else if (c == '}')
+            {
+                brace--;
+                if (brace == 0 && !expressionBody && paren == 0)
+                {
+                    return i + 1;
+                }
+            }
+            else if (c == ';' && paren == 0 && brace == 0)
+            {
+                return i + 1;
+            }
+        }
+
+        return code.Length;
+    }
+
+    // Produces a copy without comments (<paramref name="text"/>) and one that additionally blanks string/char contents (<paramref name="code"/>); newlines and offsets are preserved.
+    private static void Strip(string source, out string text, out string code)
+    {
+        char[] t = source.ToCharArray();
+        char[] c = source.ToCharArray();
+        int i = 0;
+        while (i < source.Length)
+        {
+            char ch = source[i];
+            char next = i + 1 < source.Length ? source[i + 1] : '\0';
+            if (ch == '/' && next == '/')
+            {
+                while (i < source.Length && source[i] != '\n')
+                {
+                    Blank(t, c, i, blankText: true);
+                    i++;
+                }
+            }
+            else if (ch == '/' && next == '*')
+            {
+                while (i < source.Length && !(source[i] == '*' && i + 1 < source.Length && source[i + 1] == '/'))
+                {
+                    Blank(t, c, i, blankText: true);
+                    i++;
+                }
+
+                for (int k = 0; k < 2 && i < source.Length; k++, i++)
+                {
+                    Blank(t, c, i, blankText: true);
+                }
+            }
+            else if (ch == '"' && next == '"' && i + 2 < source.Length && source[i + 2] == '"')
+            {
+                int quotes = 3;
+                while (i + quotes < source.Length && source[i + quotes] == '"')
+                {
+                    quotes++;
+                }
+
+                string close = new('"', quotes);
+                int end = source.IndexOf(close, i + quotes, StringComparison.Ordinal);
+                end = end < 0 ? source.Length : end + quotes;
+                for (i += quotes; i < end; i++)
+                {
+                    Blank(t, c, i, blankText: false);
+                }
+            }
+            else if (ch == '"' || ch == '\'')
+            {
+                bool verbatim = ch == '"' && i > 0 && (source[i - 1] == '@' || (i > 1 && source[i - 1] == '$' && source[i - 2] == '@') || (i > 1 && source[i - 1] == '@' && source[i - 2] == '$'));
+                i++;
+                while (i < source.Length)
+                {
+                    if (!verbatim && source[i] == '\\')
+                    {
+                        Blank(t, c, i, blankText: false);
+                        i++;
+                    }
+                    else if (source[i] == ch)
+                    {
+                        if (verbatim && i + 1 < source.Length && source[i + 1] == '"')
+                        {
+                            Blank(t, c, i, blankText: false);
+                            i++;
+                        }
+                        else
+                        {
+                            break;
+                        }
+                    }
+                    else if (source[i] == '\n' && !verbatim)
+                    {
+                        break;
+                    }
+
+                    if (i < source.Length)
+                    {
+                        Blank(t, c, i, blankText: false);
+                    }
+
+                    i++;
+                }
+
+                i++;
+            }
+            else
+            {
+                i++;
+            }
+        }
+
+        text = new string(t);
+        code = new string(c);
+    }
+
+    private static void Blank(char[] text, char[] code, int index, bool blankText)
+    {
+        if (code[index] == '\n' || code[index] == '\r')
+        {
+            return;
+        }
+
+        code[index] = ' ';
+        if (blankText)
+        {
+            text[index] = ' ';
+        }
     }
 
     private static string? DeclaredName(string[] lines, int index)

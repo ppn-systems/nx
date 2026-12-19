@@ -39,6 +39,7 @@ public sealed partial class DeadCodeGuardTests
     private static readonly Dictionary<string, string> s_unreferencedAllowList = new(StringComparer.Ordinal)
     {
         ["ui/Nx.UI.Components/Converters/ByteArrayToBitmapConverter.cs:ConvertBack"] = "Avalonia IValueConverter.ConvertBack is invoked by the binding engine, never by name.",
+        ["app/Nx.Android/Application.cs:AndroidApplication"] = "Android application class instantiated by the OS through the [Application] manifest entry.",
         ["app/Nx.Android/MainActivity.cs:MainActivity"] = "Android activity instantiated by the OS through the [Activity] manifest entry.",
     };
 
@@ -142,6 +143,14 @@ public sealed partial class DeadCodeGuardTests
         Dictionary<string, string> allow = new(StringComparer.Ordinal) { ["a/A.cs:Unused"] = "reason" };
         IReadOnlyList<string> allowed = DeadDeclarationScanner.FindUnreferenced([("a/A.cs", unused)], production, allow);
         Assert.DoesNotContain(allowed, static r => r.EndsWith("Unused", StringComparison.Ordinal));
+
+        // An unused type that mentions its own name (constructor, factory, cref) is still dead; a type used by another type is not.
+        const string orphan = "/// <summary>See <see cref=\"Orphan\"/>.</summary>\npublic sealed class Orphan\n{\n    public Orphan() { }\n\n    public static Orphan Create() => new Orphan();\n\n    public Type Self => typeof(Orphan);\n}\n";
+        Assert.Equal(["a/A.cs: Orphan"], DeadDeclarationScanner.FindUnreferenced([("a/A.cs", orphan)], production, none).Where(static r => r.EndsWith("Orphan", StringComparison.Ordinal)).Distinct());
+        IReadOnlyList<string> usedType = DeadDeclarationScanner.FindUnreferenced([("a/A.cs", orphan), ("a/B.cs", "class Other { Orphan o = Orphan.Create(); }")], production, none);
+        Assert.DoesNotContain(usedType, static r => r.EndsWith("Orphan", StringComparison.Ordinal));
+        IReadOnlyList<string> sameFileUse = DeadDeclarationScanner.FindUnreferenced([("a/A.cs", orphan + "internal sealed class Other { Orphan o = new Orphan(); }")], production, none);
+        Assert.DoesNotContain(sameFileUse, static r => r.EndsWith("Orphan", StringComparison.Ordinal));
 
         Dictionary<string, string> empty = new(StringComparer.Ordinal) { ["a/A.cs:Unused"] = " " };
         _ = Assert.Throws<ArgumentException>(() => DeadDeclarationScanner.FindUnreferenced([("a/A.cs", unused)], production, empty));
