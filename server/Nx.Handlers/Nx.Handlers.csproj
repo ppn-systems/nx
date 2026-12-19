@@ -9,7 +9,6 @@
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
         <PackageReference Include="Nalix.Abstractions" />
         <PackageReference Include="Nalix.Codec" />
-        <PackageReference Include="Nalix.Framework" />
         <PackageReference Include="Nalix.Network" />
         <PackageReference Include="Nalix.Runtime" />
     </ItemGroup>

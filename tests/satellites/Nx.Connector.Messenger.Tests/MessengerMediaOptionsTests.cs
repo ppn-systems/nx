@@ -40,8 +40,8 @@ public sealed class MessengerMediaOptionsTests
         Assert.Equal(TimeSpan.FromSeconds(30), options.DownloadTimeout);
         Assert.Equal(2, options.Concurrency);
         Assert.Equal(["fbcdn.net", "fbsbx.com"], options.HostSuffixes);
-        Assert.True(options.ForcePathStyle);
-        Assert.Equal("us-east-1", options.Region);
+        Assert.True(options.S3.ForcePathStyle);
+        Assert.Equal("us-east-1", options.S3.Region);
     }
 
     [Theory]

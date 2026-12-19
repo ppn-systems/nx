@@ -328,7 +328,7 @@ public sealed class DataSubjectErasureRunnerTests
             this.Admin = MemberId.NewVersion7();
             this.Store = new InMemoryDataSubjectStore();
             this.Realtime = new RecordingRealtime();
-            this.Runner = new DataSubjectErasureRunner(this.Store, this.Realtime, new FakeTimeProvider(s_now));
+            this.Runner = new DataSubjectErasureRunner(this.Store, this.Store, this.Store, this.Realtime, new FakeTimeProvider(s_now));
         }
 
         public OrganizationId Organization { get; }

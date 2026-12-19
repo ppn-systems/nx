@@ -79,7 +79,8 @@ internal sealed class MessengerMediaRehoster
         }
 
         string contentType = download.ContentType;
-        if (!MatchesDeclaredType(type, contentType))
+        // The provider's declared type is only a claim: the sniffed bytes must agree with it.
+        if (!MediaSniffer.IsAcceptable(contentType, FamilyOf(type)))
         {
             _logger.MediaDownloadFailed(type, MediaDownloadFailure.TypeMismatch);
             return MessengerRehostResult.Fail(MediaDownloadFailure.TypeMismatch, transient: false);
@@ -87,7 +88,7 @@ internal sealed class MessengerMediaRehoster
 
         StorageObjectId objectId = StorageObjectId.NewVersion7();
         string key = StorageDomainPolicy.BuildObjectKey(organizationId, StorageObjectPurpose.OmniMedia, objectId);
-        string fileName = FileNameFor(contentType);
+        string fileName = MediaFileName.DefaultFor(contentType);
         (int width, int height) = MediaSniffer.TryGetDimensions(download.Bytes, contentType);
         try
         {
@@ -127,33 +128,12 @@ internal sealed class MessengerMediaRehoster
             IsTransient: false);
     }
 
-    // The provider's declared type is only a claim: the sniffed bytes must agree with it.
-    private static bool MatchesDeclaredType(string type, string sniffed)
+    private static MediaFamily FamilyOf(string type)
         => type switch
         {
-            "image" => sniffed.StartsWith("image/", StringComparison.Ordinal),
-            "video" => sniffed.StartsWith("video/", StringComparison.Ordinal),
-            "audio" => sniffed.StartsWith("audio/", StringComparison.Ordinal) || sniffed == "video/mp4",
-            "file" => true,
-            _ => false,
-        };
-
-    private static string FileNameFor(string contentType)
-        => contentType switch
-        {
-            "image/jpeg" => "image.jpg",
-            "image/png" => "image.png",
-            "image/gif" => "image.gif",
-            "image/webp" => "image.webp",
-            "video/mp4" => "video.mp4",
-            "video/quicktime" => "video.mov",
-            "video/webm" => "video.webm",
-            "audio/mp4" => "audio.m4a",
-            "audio/mpeg" => "audio.mp3",
-            "audio/ogg" => "audio.ogg",
-            "audio/aac" => "audio.aac",
-            "audio/wav" => "audio.wav",
-            "application/pdf" => "file.pdf",
-            _ => "file.bin",
+            "image" => MediaFamily.Image,
+            "video" => MediaFamily.Video,
+            "audio" => MediaFamily.Audio,
+            _ => MediaFamily.Any,
         };
 }

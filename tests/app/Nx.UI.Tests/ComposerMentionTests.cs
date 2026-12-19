@@ -174,17 +174,91 @@ public sealed class ComposerMentionTests
         }
     }
 
+    private static List<ConversationMemberItem> Roster(int count)
+        => [.. Enumerable.Range(1, count).Select(i => Member(i, "Tên" + i.ToString("D3", System.Globalization.CultureInfo.InvariantCulture)))];
+
+    private static string Tokens(IEnumerable<ConversationMemberItem> members) => string.Join(' ', members.Select(m => "@" + m.DisplayName));
+
     [Fact]
-    public async Task MoreThanFiftyMentions_AreTrimmedToFifty()
+    public async Task ExactlyFiftyMentions_Send_AllFiftyIdsInOrder()
     {
-        List<ConversationMemberItem> members = [.. Enumerable.Range(1, 60).Select(i => Member(i, "Tên" + i.ToString("D3", System.Globalization.CultureInfo.InvariantCulture)))];
+        List<ConversationMemberItem> members = Roster(60);
         MentionHarness h = await MentionHarness.CreateAsync(members: members).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = string.Join(' ', members.Select(m => "@" + m.DisplayName));
+            h.Vm.ComposerText = Tokens(members.Take(50));
+            Assert.True(h.Vm.CanSendMessage);
+            Assert.Equal(string.Empty, h.Vm.MentionLimitText);
             await h.SendAsync().ConfigureAwait(true);
 
             Assert.Equal(members.Take(50).Select(m => m.MemberId), h.Sent.Single().MentionIds);
+        }
+    }
+
+    [Fact]
+    public async Task FiftyOneMentions_SendIsRefused_DraftKept_NoticeShown()
+    {
+        List<ConversationMemberItem> members = Roster(60);
+        MentionHarness h = await MentionHarness.CreateAsync(members: members).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            string draft = Tokens(members.Take(51));
+            h.Vm.ComposerText = draft;
+            await h.SendAsync().ConfigureAwait(true);
+
+            Assert.Empty(h.Sent);
+            Assert.Equal(draft, h.Vm.ComposerText);
+            Assert.False(h.Vm.CanSendMessage);
+            Assert.Equal(new LocalizationService().Format("MentionLimitExceededFormat", 50), h.Vm.MentionLimitText);
+        }
+    }
+
+    [Fact]
+    public async Task FiftyOneMentions_RemovingOneToken_ClearsNoticeAndEnablesSend()
+    {
+        List<ConversationMemberItem> members = Roster(60);
+        MentionHarness h = await MentionHarness.CreateAsync(members: members).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.Vm.ComposerText = Tokens(members.Take(51));
+            Assert.False(h.Vm.CanSendMessage);
+
+            h.Vm.ComposerText = Tokens(members.Take(50));
+            Assert.Equal(string.Empty, h.Vm.MentionLimitText);
+            Assert.True(h.Vm.CanSendMessage);
+            await h.SendAsync().ConfigureAwait(true);
+            Assert.Equal(50, h.Sent.Single().MentionIds.Count);
+        }
+    }
+
+    [Fact]
+    public async Task DuplicateAndSelfMentions_DoNotCountTowardTheCap()
+    {
+        List<ConversationMemberItem> members = Roster(60);
+        MentionHarness h = await MentionHarness.CreateAsync(members: [.. members, new ConversationMemberItem { MemberId = Me, DisplayName = "Tôi" }]).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.Vm.ComposerText = Tokens(members.Take(50)) + " " + Tokens(members.Take(5)) + " @Tôi";
+            Assert.Equal(string.Empty, h.Vm.MentionLimitText);
+            Assert.True(h.Vm.CanSendMessage);
+            await h.SendAsync().ConfigureAwait(true);
+
+            Assert.Equal(members.Take(50).Select(m => m.MemberId), h.Sent.Single().MentionIds);
+        }
+    }
+
+    [Fact]
+    public async Task OmnichannelRoom_MentionLimit_StillEvaluatedLikeSend()
+    {
+        List<ConversationMemberItem> members = Roster(60);
+        MentionHarness h = await MentionHarness.CreateAsync(members: members).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.Vm.IsOmnichannelRoom = true;
+            h.Vm.ComposerText = Tokens(members.Take(51));
+
+            Assert.False(h.Vm.CanSendMessage);
+            Assert.NotEqual(string.Empty, h.Vm.MentionLimitText);
         }
     }
 

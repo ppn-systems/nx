@@ -153,7 +153,22 @@ internal static class IdentitySql
         INSERT INTO organization_role (
             organization_id, id, slug, display_name, priority, authority_tier, is_system, permissions, inherits, created_at)
         VALUES ($1, $2, $3, $4, $5, $6, true, $7, $8, $9)
-        ON CONFLICT (organization_id, slug) DO NOTHING;
+        ON CONFLICT (organization_id, slug) DO UPDATE
+            SET permissions = EXCLUDED.permissions,
+                inherits = EXCLUDED.inherits
+            WHERE organization_role.is_system
+              AND (organization_role.permissions, organization_role.inherits) IS DISTINCT FROM (EXCLUDED.permissions, EXCLUDED.inherits)
+        -- xmax <> 0 on the returned row means the conflict branch updated it; rows left alone by the WHERE clause return nothing.
+        RETURNING id, (xmax <> 0) AS grants_changed;
+        """;
+
+    /// <summary>Bumps <c>permission_epoch</c> of every member assigned the role whose grants were just synced.</summary>
+    public const string BumpEpochForRoleHolders =
+        """
+        UPDATE member
+        SET permission_epoch = permission_epoch + 1
+        WHERE organization_id = $1
+          AND id IN (SELECT member_id FROM member_role WHERE organization_id = $1 AND role_id = $2);
         """;
 
     public const string ListOrganizationRoles =

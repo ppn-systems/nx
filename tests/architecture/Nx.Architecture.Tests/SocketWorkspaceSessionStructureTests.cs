@@ -20,7 +20,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
     // Measured after prompt 85 (lines counted as '\n'); lower these when you extract more, never raise them.
     private static readonly Dictionary<string, int> s_partialLines = new(StringComparer.Ordinal)
     {
-        ["SocketWorkspaceSession.cs"] = 559,
+        ["SocketWorkspaceSession.cs"] = 309,
         ["SocketWorkspaceSession.ChannelContacts.cs"] = 24,
         ["SocketWorkspaceSession.ChannelGuards.cs"] = 26,
         ["SocketWorkspaceSession.Connection.cs"] = 81,
@@ -28,7 +28,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         ["SocketWorkspaceSession.LocalCache.cs"] = 85,
         ["SocketWorkspaceSession.Management.cs"] = 189,
         ["SocketWorkspaceSession.MessageActions.cs"] = 22,
-        ["SocketWorkspaceSession.Omnichannel.cs"] = 360,
+        ["SocketWorkspaceSession.Omnichannel.cs"] = 86,
         ["SocketWorkspaceSession.QuickReplies.cs"] = 42,
         ["SocketWorkspaceSession.Tags.cs"] = 39,
     };
@@ -57,6 +57,11 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         ["ChatReactionSessionService.cs"] = 124,
         ["ReactionSessionService.cs"] = 34,
         ["RoomListPushService.cs"] = 161,
+        ["RoomSyncSessionService.cs"] = 210,
+        ["ChatMessageSendService.cs"] = 144,
+        ["ConversationLabelSessionService.cs"] = 69,
+        ["OmnichannelRoomSessionService.cs"] = 223,
+        ["OmnichannelPushMapper.cs"] = 72,
     };
 
     private static readonly string[] s_forbiddenInCollaborators =
@@ -239,19 +244,24 @@ public sealed partial class SocketWorkspaceSessionStructureTests
     [Fact]
     public void ChannelCollaborators_DependOnlyOnTheStore()
     {
-        string[] channel = ["TagSessionService.cs", "ChannelContactSessionService.cs", "ChannelAccountRegistry.cs", "MemberDirectoryService.cs"];
-        string[] withStore = ["TagSessionService.cs", "ChannelContactSessionService.cs", "ChannelAccountRegistry.cs"];
+        string[] channel = ["TagSessionService.cs", "ChannelContactSessionService.cs", "ChannelAccountRegistry.cs", "MemberDirectoryService.cs", "OmnichannelRoomSessionService.cs"];
+        string[] withStore = ["TagSessionService.cs", "ChannelContactSessionService.cs", "ChannelAccountRegistry.cs", "OmnichannelRoomSessionService.cs"];
         string[] others =
         [
             "QuickReplySessionService", "ContactSessionService", "ProfileSessionService", "RoomManagementSessionService",
             "TagSessionService", "ChannelContactSessionService", "ChannelAccountRegistry", "MemberDirectoryService",
+            "OmnichannelRoomSessionService",
         ];
+
+        // The room sync service reads the account states and member names it enriches rooms with.
+        string[] roomSyncMayUse = ["ChannelAccountRegistry", "MemberDirectoryService"];
         List<string> violations = [];
         foreach (string name in channel)
         {
             string text = File.ReadAllText(CollaboratorPath(name));
             string self = Path.GetFileNameWithoutExtension(name);
-            foreach (string other in others.Where(o => o != self && ContainsWord(text, o)))
+            bool isRoomSync = self == "OmnichannelRoomSessionService";
+            foreach (string other in others.Where(o => o != self && !(isRoomSync && roomSyncMayUse.Contains(o)) && ContainsWord(text, o)))
             {
                 violations.Add($"{name}: mentions collaborator '{other}'.");
             }
@@ -287,6 +297,21 @@ public sealed partial class SocketWorkspaceSessionStructureTests
     }
 
     [Fact]
+    public void NoSubscriptionFieldsInTheFacade()
+    {
+        List<string> violations = [];
+        foreach (string path in Directory.GetFiles(ServicesFolder, "SocketWorkspaceSession*.cs"))
+        {
+            foreach (Match match in SubscriptionField().Matches(File.ReadAllText(path)))
+            {
+                violations.Add($"{Path.GetFileName(path)}: declares '{match.Value}'; keep subscriptions in _subscriptions.");
+            }
+        }
+
+        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
+    }
+
+    [Fact]
     public void MovedComments_ArePreserved()
     {
         (string File, string Needle, int Times)[] expected =
@@ -297,6 +322,9 @@ public sealed partial class SocketWorkspaceSessionStructureTests
             ("ChannelAccountRegistry.cs", "A failed account list never fails the room sync; the previous states stay.", 1),
             ("MemberDirectoryService.cs", "Returns member id to display name, refreshing the cached directory when an id is unknown.", 1),
             ("ChannelRoomStore.cs", "Best-effort cache write.", 2),
+            ("ChatMessageSendService.cs", "The cache is best-effort; a failed write never fails the send.", 1),
+            ("ChatMessageSendService.cs", "The server refused because the account cannot send; remember it so the composer shows the same state.", 1),
+            ("OmnichannelRoomSessionService.cs", "Fall through to the cached omnichannel rooms.", 1),
         ];
         List<string> violations = [];
         foreach ((string file, string needle, int times) in expected)
@@ -340,6 +368,9 @@ public sealed partial class SocketWorkspaceSessionStructureTests
 
     [GeneratedRegex(@"\block\s*\(\s*(?<name>[\w.]+)\s*\)")]
     private static partial Regex LockStatement();
+
+    [GeneratedRegex(@"private readonly IDisposable _\w+Sub\b")]
+    private static partial Regex SubscriptionField();
 
     [GeneratedRegex(@"\bIWorkspaceSession\b")]
     private static partial Regex FacadeInterface();

@@ -22,6 +22,7 @@
     <ItemGroup>
         <ProjectReference Include="..\Nx.Satellites.Http\Nx.Satellites.Http.csproj" />
         <ProjectReference Include="..\Nx.Satellites.Media\Nx.Satellites.Media.csproj" />
+        <ProjectReference Include="..\Nx.Satellites.Runtime\Nx.Satellites.Runtime.csproj" />
         <ProjectReference Include="..\..\server\Nx.Domain\Nx.Domain.csproj" />
         <ProjectReference Include="..\..\server\Nx.Abstractions\Nx.Abstractions.csproj" />
         <ProjectReference Include="..\..\server\Nx.Infrastructure\Nx.Infrastructure.csproj" />

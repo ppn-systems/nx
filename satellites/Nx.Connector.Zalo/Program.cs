@@ -94,7 +94,7 @@ public static class Program
                 using GuardedMediaDownloader? downloader = options.Media is { } media
                     ? new GuardedMediaDownloader(media.HostSuffixes, media.DownloadCeilingBytes, media.DownloadTimeout, MediaSniffer.SniffContentType) // per-kind caps and type checks live in the rehoster
                     : null;
-                using S3MediaBlobStore? blobs = options.Media is { } s3 ? new S3MediaBlobStore(s3.ToS3Settings()) : null;
+                using S3MediaBlobStore? blobs = options.Media is { } s3 ? new S3MediaBlobStore(s3.S3) : null;
                 using ZaloMediaRehoster? rehoster = downloader is not null && blobs is not null
                     ? new ZaloMediaRehoster(downloader, blobs, mediaObjects, TimeProvider.System, logger, options.Media!.MaxBytes, ZaloMediaOptions.VideoMaxBytes)
                     : null;

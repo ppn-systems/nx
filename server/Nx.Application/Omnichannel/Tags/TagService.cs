@@ -93,7 +93,7 @@ public sealed class TagService : ITagService
         }
 
         string trimmed = (name ?? string.Empty).Trim();
-        if (trimmed.Length < QuickReplyTemplateRenderer.TagNameMinLength || trimmed.Length > QuickReplyTemplateRenderer.TagNameMaxLength)
+        if (!TagRules.IsValidName(trimmed))
         {
             return new TagUpsertOutcome(OpStatus.Invalid, Guid.Empty);
         }

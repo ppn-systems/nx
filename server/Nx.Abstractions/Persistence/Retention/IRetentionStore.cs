@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Retention;
 
 namespace Nx.Abstractions.Persistence.Retention;
 
@@ -76,11 +75,4 @@ public interface IRetentionStore
 
     /// <summary>Deletes up to <paramref name="limit"/> revoked or absolutely expired device sessions older than <paramref name="cutoff"/>.</summary>
     Task<int> PurgeDeviceSessionsAsync(OrganizationId organizationId, DateTimeOffset cutoff, int limit, CancellationToken ct = default);
-}
-
-/// <summary>Resolves the retention policy that applies to one organization.</summary>
-public interface IRetentionPolicyProvider
-{
-    /// <summary>Gets the policy for <paramref name="organizationId"/>.</summary>
-    ValueTask<RetentionPolicy> GetAsync(OrganizationId organizationId, CancellationToken ct = default);
 }

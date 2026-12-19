@@ -231,8 +231,9 @@ public sealed class DataSubjectJobRunnerTests
                 new Nx.Abstractions.Persistence.DataSubjects.DataSubjectExportProfile(this.Member.Value, "Name", null, string.Empty, string.Empty, 0, 0, 0, 0, 2, [], s_now, null, null, null, null));
             this.Runner = new DataSubjectJobRunner(
                 this.Store,
+                this.Store,
                 new DataSubjectExportBuilder(this.Store, this.Time),
-                new DataSubjectErasureRunner(this.Store, new NoopRealtime(), this.Time),
+                new DataSubjectErasureRunner(this.Store, this.Store, this.Store, new NoopRealtime(), this.Time),
                 this.Writer,
                 this.Time,
                 new DataSubjectSettings(ExportMaxBytes: maxBytes),

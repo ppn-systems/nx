@@ -110,6 +110,25 @@ public sealed class ChatOverseeServiceTests
     }
 
     [Fact]
+    public async Task ReadOverseeHistory_ReturnsMessagesWithReactionChips()
+    {
+        MemberId auditor = this.SeedMember(_organization, "Auditor");
+        (RoomId room, List<MemberId> members) = this.SeedRoom(_organization, RoomKind.PrivateChannel, "chips-room");
+        MessageRecord message = await this.AppendAsync(room, members[0], "co phan ung").ConfigureAwait(true);
+        _ = await _chat.SetReactionAsync(_organization, room, message.Id, members[0], "\U0001F44D", _time.GetUtcNow()).ConfigureAwait(true);
+
+        OverseeHistoryResult result = await _service
+            .ReadOverseeRoomHistoryAsync(this.Context(_organization, auditor, SystemRoleCatalog.AuditorSlug), room, 0, 50)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        MessageReactionSummary chip = Assert.Single(Assert.Single(result.Messages).Reactions);
+        Assert.Equal(1, chip.Count);
+        Assert.False(chip.ReactedByMe);
+        Assert.Equal([members[0]], [.. chip.ReactorIds]);
+    }
+
+    [Fact]
     public async Task ReadOverseeRoomHistory_WildcardOwnerWithoutOversee_IsForbiddenAndWritesNoAudit()
     {
         MemberId owner = this.SeedMember(_organization, "Owner");

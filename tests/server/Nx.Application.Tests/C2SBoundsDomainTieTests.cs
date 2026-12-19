@@ -4,7 +4,6 @@
 using System;
 using System.Reflection;
 using Nx.Application.Identity;
-using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Conversations;
 using Nx.Application.Omnichannel.Inbox;
 using Nx.Application.Omnichannel.Messaging;
@@ -23,6 +22,8 @@ using Nx.Contracts.Storage.C2S;
 using Nx.Domain.Chat;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.QuickReplies;
+using Nx.Domain.Omnichannel.Tags;
 using Nx.Domain.Storage;
 using Xunit;
 
@@ -74,8 +75,8 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("SetConversationTags.TagIds", SetConversationTags.MaxTagIds, TagService.MaxTagsPerConversation, false);
         rows.Add("RoutingSettingsWire.Agents", RoutingSettingsWire.MaxAgents, Private(typeof(RoutingSettingsService), "MaxAgents"), false);
         rows.Add("RoutingSettingsWire.WorkingDays", RoutingSettingsWire.MaxWorkingDays, Private(typeof(RoutingSettingsService), "MaxWorkingDays"), false);
-        rows.Add("QuickReplyWire.Body", QuickReplyWire.MaxBody, QuickReplyTemplateRenderer.BodyMaxLength, false);
-        rows.Add("QuickReplyWire.AttachmentObjectIds", QuickReplyWire.MaxAttachmentObjectIds, QuickReplyTemplateRenderer.MaxAttachments, false);
+        rows.Add("QuickReplyWire.Body", QuickReplyWire.MaxBody, QuickReplyRules.BodyMaxLength, false);
+        rows.Add("QuickReplyWire.AttachmentObjectIds", QuickReplyWire.MaxAttachmentObjectIds, QuickReplyRules.MaxAttachments, false);
         rows.Add("RequestObjectUpload.ContentType", RequestObjectUpload.MaxContentType, StorageDomainPolicy.MaxContentTypeLength, false);
 
         // Trimmed text: wire == service + TextSlack.
@@ -107,8 +108,8 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("ConnectFacebookPage.DisplayName", ConnectFacebookPage.MaxDisplayName, FacebookPageCredentials.MaxDisplayNameLength, true);
         rows.Add("UpdateContact.DisplayName", UpdateContact.MaxDisplayName, InboxService.MaxDisplayNameLength, true);
         rows.Add("UpdateContact.Phone", UpdateContact.MaxPhone, IdentityValidationPolicy.MaxPhoneNumberLength, true);
-        rows.Add("UpsertTag.Name", UpsertTag.MaxName, QuickReplyTemplateRenderer.TagNameMaxLength, true);
-        rows.Add("QuickReplyWire.Shortcut", QuickReplyWire.MaxShortcut, QuickReplyTemplateRenderer.ShortcutMaxLength, true);
+        rows.Add("UpsertTag.Name", UpsertTag.MaxName, TagRules.NameMaxLength, true);
+        rows.Add("QuickReplyWire.Shortcut", QuickReplyWire.MaxShortcut, QuickReplyRules.ShortcutMaxLength, true);
         rows.Add("QuickReplyWire.Title", QuickReplyWire.MaxTitle, QuickReplyService.TitleMaxLength, true);
         rows.Add("QuickReplyTopicWire.Name", QuickReplyTopicWire.MaxName, QuickReplyService.TopicNameMaxLength, true);
         rows.Add("RequestObjectUpload.OriginalFileName", RequestObjectUpload.MaxOriginalFileName, StorageDomainPolicy.MaxFileNameLength, true);
