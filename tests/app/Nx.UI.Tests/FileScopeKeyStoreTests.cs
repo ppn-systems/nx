@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Storage.LocalStore;
 using Xunit;
@@ -174,6 +175,64 @@ public sealed class FileScopeKeyStoreTests : IDisposable
         Assert.Equal(keys[0], onDisk);
         Assert.Equal(onDisk, await File.ReadAllBytesAsync(file).ConfigureAwait(true));
         Assert.Empty(Directory.GetFiles(dir, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task AbsentKey_LoserWaitsForLock_ThenReadsWinnersKey()
+    {
+        TaskCompletionSource aHoldsLock = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource releaseA = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource bMayRetry = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int bDelays = 0;
+        FileScopeKeyStore a = new(this._root, null, null, null, null, async _ => { aHoldsLock.SetResult(); await releaseA.Task.ConfigureAwait(false); });
+        FileScopeKeyStore b = new(this._root, null, null, async (_, _) => { bDelays++; await bMayRetry.Task.ConfigureAwait(false); });
+
+        Task<byte[]> ta = Task.Run(() => a.GetOrCreateDatabaseKeyAsync(ScopeKey));
+        await aHoldsLock.Task.ConfigureAwait(true);
+        Task<byte[]> tb = Task.Run(() => b.GetOrCreateDatabaseKeyAsync(ScopeKey));
+        while (Volatile.Read(ref bDelays) == 0)
+        {
+            await Task.Yield();
+        }
+
+        releaseA.SetResult();
+        byte[] keyA = await ta.ConfigureAwait(true);
+        bMayRetry.SetResult();
+        byte[] keyB = await tb.ConfigureAwait(true);
+
+        Assert.Equal(keyA, keyB);
+        Assert.Equal(keyA, await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true));
+        Assert.True(bDelays >= 1);
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(this.KeyFile)!, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task LockHeldTooLong_ThrowsTransient_AndCreatesNothing()
+    {
+        string dir = Path.GetDirectoryName(this.KeyFile)!;
+        _ = Directory.CreateDirectory(dir);
+        Hook hook = new();
+        FileScopeKeyStore store = new(this._root, retryDelay: hook.DelayAsync);
+
+        using (FileStream held = new(Path.Combine(dir, "db.key.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.True(held.CanWrite);
+            ScopeKeyUnavailableException ex = await Assert.ThrowsAsync<ScopeKeyUnavailableException>(async () => await store.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true)).ConfigureAwait(true);
+            Assert.False(ex.IsPermanent);
+        }
+
+        Assert.False(File.Exists(this.KeyFile));
+    }
+
+    [Fact]
+    public async Task ExistingKey_IsReadWithoutTakingTheLock()
+    {
+        byte[] key = await new FileScopeKeyStore(this._root).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+
+        using FileStream held = new(Path.Combine(Path.GetDirectoryName(this.KeyFile)!, "db.key.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        Assert.True(held.CanWrite);
+        byte[] again = await new FileScopeKeyStore(this._root).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+        Assert.Equal(key, again);
     }
 
     [Fact]
