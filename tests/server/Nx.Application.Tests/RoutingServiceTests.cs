@@ -213,6 +213,20 @@ public sealed class RoutingServiceTests
     }
 
     [Fact]
+    public async Task RoundRobin_IgnoresAnswerState_ForOrdering()
+    {
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1), (s_a3, 1)]).ConfigureAwait(true);
+        _ = this.SeedAssigned(s_a1);
+        _ = this.SeedAssigned(s_a1);
+        _ = this.SeedAssigned(s_a2);
+
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a3, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task MaxUnreplied_SkipsFullAgents_ButAReturningCustomerStaysWithTheirAgent()
     {
         RoutingService service = await this.CreateAsync().ConfigureAwait(true);
