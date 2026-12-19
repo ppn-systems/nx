@@ -272,14 +272,22 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     public void ProductionComposition_WiresPrivacyNoticeServiceAndSignInAuditWriter()
     {
         // Cheap guard: the real composition root must pass both pieces, or production silently drops the opcodes and failure rows.
-        string program = File.ReadAllText(Path.Combine(
-            Path.GetDirectoryName(SourceFile())!, "..", "..", "..", "server", "Nx.Host", "Program.cs"));
+        string program = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "server", "Nx.Host", "Program.cs"));
 
         Assert.Contains("privacyNoticeService: new PrivacyNoticeService(identity.PrivacyNotices", program, StringComparison.Ordinal);
         Assert.Contains("identity.AuditWriter", program, StringComparison.Ordinal);
     }
 
-    private static string SourceFile([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
+    private static string FindRepositoryRoot()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Nx.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new DirectoryNotFoundException("Nx.sln was not found above the test output directory.");
+    }
 
     private async Task FailSignInAsync(string slug, string email)
     {
