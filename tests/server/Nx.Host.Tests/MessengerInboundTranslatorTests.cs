@@ -7,7 +7,9 @@ using System.Text.Json;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
+using Nx.Contracts.Storage;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Storage;
 using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
 using Xunit;
@@ -48,9 +50,63 @@ public sealed class MessengerInboundTranslatorTests
     [Fact]
     public void TryParse_UnsupportedVersion_ReturnsUnsupportedPayloadVersion()
     {
-        Assert.Null(MessengerInboundTranslator.TryParse(Event(Payload() with { V = 2 }), out string error));
+        Assert.Null(MessengerInboundTranslator.TryParse(Event(Payload() with { V = 3 }), out string error));
         Assert.Equal("unsupported_payload_version", error);
     }
+
+    [Fact]
+    public void TryParse_Version2_IsAccepted()
+        => Assert.NotNull(MessengerInboundTranslator.TryParse(Event(Payload() with { V = MessengerInboundPayload.Version2 }), out _));
+
+    [Fact]
+    public void Build_V2WithVerifiedMedia_SetsAttachmentFields_AndEmptyBody()
+    {
+        StorageObjectRecord media = Media(OrganizationId.NewVersion7());
+        MessengerInboundPayload payload = Payload() with
+        {
+            V = MessengerInboundPayload.Version2,
+            Text = null,
+            Attachments = [new MessengerInboundAttachment("image", null, "image.jpg", media.Id.Value, "image/jpeg", 12)],
+        };
+
+        Assert.Equal(media.Id.Value, MessengerInboundTranslator.MediaObjectId(payload));
+        InboundMessageInput input = MessengerInboundTranslator.Build(Event(payload), payload, new FakeTimeProvider(), media);
+
+        Assert.Equal(string.Empty, input.Body);
+        Assert.Equal(media.Id.Value, input.AttachmentObjectId);
+        Assert.Equal("stored.jpg", input.AttachmentFileName);
+        Assert.Equal("image/jpeg", input.AttachmentContentType);
+        Assert.Equal(1234, input.AttachmentSizeBytes);
+    }
+
+    [Fact]
+    public void Build_V1WithUrl_NeverCopiesUrl_AndKeepsPlaceholder()
+    {
+        MessengerInboundPayload payload = Payload() with { Text = null, Attachments = [new MessengerInboundAttachment("image", CdnUrl)] };
+
+        Assert.Equal(Guid.Empty, MessengerInboundTranslator.MediaObjectId(payload));
+        InboundMessageInput input = MessengerInboundTranslator.Build(Event(payload), payload, new FakeTimeProvider(), null);
+
+        Assert.Equal("[image]", input.Body);
+        Assert.Null(input.AttachmentObjectId);
+        Assert.DoesNotContain(CdnUrl, input.AttachmentFileName, StringComparison.Ordinal);
+    }
+
+    internal static StorageObjectRecord Media(OrganizationId organizationId)
+        => new()
+        {
+            OrganizationId = organizationId,
+            Id = StorageObjectId.NewVersion7(),
+            UploaderId = default,
+            Purpose = StorageObjectPurpose.OmniMedia,
+            ObjectKey = "k",
+            OriginalFileName = "stored.jpg",
+            ContentType = "image/jpeg",
+            SizeBytes = 1234,
+            Status = StorageObjectStatus.Committed,
+            CreatedAt = DateTimeOffset.UnixEpoch,
+            CommittedAt = DateTimeOffset.UnixEpoch,
+        };
 
     [Fact]
     public void TryParse_EmptyMid_ReturnsInvalidPayload()
@@ -90,7 +146,7 @@ public sealed class MessengerInboundTranslatorTests
     {
         InboundEventRecord inbound = Event(Payload());
 
-        InboundMessageInput input = MessengerInboundTranslator.Build(inbound, Payload(), new FakeTimeProvider());
+        InboundMessageInput input = MessengerInboundTranslator.Build(inbound, Payload(), new FakeTimeProvider(), null);
 
         Assert.Equal(inbound.ChannelAccountId, input.ChannelAccountId);
         Assert.Equal("psid-1", input.ProviderThreadId);
@@ -108,7 +164,7 @@ public sealed class MessengerInboundTranslatorTests
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 19, 8, 0, 0, TimeSpan.Zero));
 
-        InboundMessageInput input = MessengerInboundTranslator.Build(Event(Payload()), Payload() with { TimestampMs = 0 }, time);
+        InboundMessageInput input = MessengerInboundTranslator.Build(Event(Payload()), Payload() with { TimestampMs = 0 }, time, null);
 
         Assert.Equal(time.GetUtcNow(), input.SentAt);
     }
@@ -118,7 +174,7 @@ public sealed class MessengerInboundTranslatorTests
     {
         MessengerInboundPayload payload = Payload() with { Attachments = [new MessengerInboundAttachment("image", CdnUrl)] };
 
-        Assert.Equal("hello", MessengerInboundTranslator.Build(Event(payload), payload, new FakeTimeProvider()).Body);
+        Assert.Equal("hello", MessengerInboundTranslator.Build(Event(payload), payload, new FakeTimeProvider(), null).Body);
     }
 
     [Fact]
@@ -126,7 +182,7 @@ public sealed class MessengerInboundTranslatorTests
     {
         MessengerInboundPayload payload = Payload() with { Text = null, Attachments = [new MessengerInboundAttachment("image", CdnUrl)] };
 
-        Assert.Equal("[image]", MessengerInboundTranslator.Build(Event(payload), payload, new FakeTimeProvider()).Body);
+        Assert.Equal("[image]", MessengerInboundTranslator.Build(Event(payload), payload, new FakeTimeProvider(), null).Body);
     }
 
     [Fact]
@@ -134,7 +190,7 @@ public sealed class MessengerInboundTranslatorTests
     {
         MessengerInboundPayload payload = Payload() with { Text = null };
 
-        Assert.Equal("[message]", MessengerInboundTranslator.Build(Event(payload), payload, new FakeTimeProvider()).Body);
+        Assert.Equal("[message]", MessengerInboundTranslator.Build(Event(payload), payload, new FakeTimeProvider(), null).Body);
     }
 
     [Fact]
@@ -142,7 +198,7 @@ public sealed class MessengerInboundTranslatorTests
     {
         MessengerInboundPayload payload = Payload() with { Text = null, Attachments = [new MessengerInboundAttachment("image", CdnUrl)] };
 
-        InboundMessageInput input = MessengerInboundTranslator.Build(Event(payload), payload, new FakeTimeProvider());
+        InboundMessageInput input = MessengerInboundTranslator.Build(Event(payload), payload, new FakeTimeProvider(), null);
 
         Assert.DoesNotContain(CdnUrl, input.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(CdnUrl, input.AttachmentFileName, StringComparison.Ordinal);
@@ -156,12 +212,12 @@ public sealed class MessengerInboundTranslatorTests
     {
         MessengerInboundPayload payload = Payload() with { ReplyToMid = "mid-0" };
 
-        Assert.Equal("mid-0", MessengerInboundTranslator.Build(Event(payload), payload, new FakeTimeProvider()).QuotedProviderMessageId);
+        Assert.Equal("mid-0", MessengerInboundTranslator.Build(Event(payload), payload, new FakeTimeProvider(), null).QuotedProviderMessageId);
     }
 
     [Fact]
     public void Build_NoReplyTo_LeavesQuoteEmpty()
-        => Assert.Equal(string.Empty, MessengerInboundTranslator.Build(Event(Payload()), Payload(), new FakeTimeProvider()).QuotedProviderMessageId);
+        => Assert.Equal(string.Empty, MessengerInboundTranslator.Build(Event(Payload()), Payload(), new FakeTimeProvider(), null).QuotedProviderMessageId);
 
     internal static MessengerInboundPayload Payload()
         => new(MessengerInboundPayload.Version1, "page-1", "psid-1", "mid-1", Timestamp, MessengerInboundPayload.KindMessage, "hello", new List<MessengerInboundAttachment>());

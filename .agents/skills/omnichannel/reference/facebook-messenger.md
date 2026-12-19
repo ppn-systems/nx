@@ -35,10 +35,17 @@ Scope v1: Page Messenger messages only (no comments, no Instagram). Verify detai
 | Unsend by customer | `message.is_deleted == true` (verify field name in current docs) | `RecallNotice` | `del:{mid}` |
 | Reaction | `reaction` (requires `message_reactions` field; optional) | `ReactionNotice` | `react:{mid}:{action}:{emoji}` |
 
-- Attachments: `message.attachments[]` with `type` (`image`, `video`, `audio`, `file`, `fallback`, …) and `payload.url` — CDN URL, time-limited → re-host promptly.
+- Attachments: `message.attachments[]` with `type` (`image`, `video`, `audio`, `file`, `fallback`, …) and `payload.url` — CDN URL, time-limited → re-host promptly. The Sidecar stages it as payload **v1** (`MessengerInboundAttachment(Type, Url)`); the **Host never fetches provider media**.
 - `message.reply_to.mid` → `ReplyTo`.
 - `sender.id` is a **Page-scoped ID (PSID)**: the same person has a different PSID per Page. Never use it as a cross-Page identity.
 - Profile: `GET /{psid}?fields=first_name,last_name,profile_pic` with the Page token (availability depends on permissions/user privacy — treat as optional; re-host `profile_pic`).
+
+## Inbound attachment re-hosting (`satellites/Nx.Connector.Messenger`)
+
+- The Messenger connector (never `Nx.Host`, never `Nx.Sidecar`) re-hosts the **first** attachment of a staged v1 event: it claims awaiting-media rows (`ClaimMessengerMediaEventsAsync`), downloads inside an SSRF guard, writes the bytes to the private bucket under a server-built, org-scoped key (`StorageDomainPolicy.BuildObjectKey(org, OmniMedia, id)`), records a committed `OmniMedia` storage object and rewrites the payload to **v2** (`ObjectId`, sniffed `ContentType`, `SizeBytes`, generated `FileName`; no `url` key). The Host then attaches the object only if it is a committed `OmniMedia` object of the same organization.
+- Guard: https only, no userinfo, host must end (label boundary) with `NX_MESSENGER_MEDIA_HOST_SUFFIXES` (default `fbcdn.net, fbsbx.com`), every redirect hop (max 3) and every resolved address re-validated, connect-time address re-check, no proxy/cookies/`Authorization` (never send the Page token to a CDN), body capped while streaming (`NX_MESSENGER_MEDIA_MAX_BYTES`, default and maximum 25 MB), hard timeout (`NX_MESSENGER_MEDIA_TIMEOUT_SECONDS`, 30 s), at most `NX_MESSENGER_MEDIA_CONCURRENCY` (2) downloads per process. The sniffed type must agree with the provider type (`image`/`video`/`audio`; `file` accepts anything and is never inlined).
+- Retry: 15, 30, 60, 120 s (5 attempts); permanent failure or exhaustion rewrites the payload **without any URL** (`last_error = media_dead_letter:<code>`), and the customer's text/placeholder message is still delivered. Without `NX_S3_BUCKET` every event is completed at once (`media_not_configured`).
+- Hold: the Host claim skips an awaiting-media event for 10 minutes (`IInboundEventStore.MessengerMediaHold`); after that it applies the placeholder body (`[image]`) and logs `MessengerMediaHoldExpired`. A down connector degrades, it never blocks messages.
 
 ## Send API rules (`satellites/Nx.Connector.Messenger`)
 

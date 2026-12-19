@@ -5,6 +5,7 @@ using System;
 using System.Text.Json;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Storage;
 using Nx.Infrastructure.Omnichannel;
 
 namespace Nx.Host.Omnichannel;
@@ -60,7 +61,7 @@ internal static class MessengerInboundTranslator
             return null;
         }
 
-        if (payload.V != MessengerInboundPayload.Version1)
+        if (payload.V is not (MessengerInboundPayload.Version1 or MessengerInboundPayload.Version2))
         {
             error = UnsupportedVersionError;
             return null;
@@ -83,8 +84,51 @@ internal static class MessengerInboundTranslator
         return payload;
     }
 
-    /// <summary>Maps a parsed payload to the input applied to the inbox; the attachment URL is never copied.</summary>
-    public static InboundMessageInput Build(InboundEventRecord inbound, MessengerInboundPayload payload, TimeProvider time)
+    /// <summary>Returns the re-hosted object id of a version 2 payload (first attachment with one), else <see cref="Guid.Empty"/>.</summary>
+    public static Guid MediaObjectId(MessengerInboundPayload payload)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        if (payload.V < MessengerInboundPayload.Version2 || payload.Attachments is null)
+        {
+            return Guid.Empty;
+        }
+
+        for (int i = 0; i < payload.Attachments.Count; i++)
+        {
+            if (payload.Attachments[i].ObjectId != Guid.Empty)
+            {
+                return payload.Attachments[i].ObjectId;
+            }
+        }
+
+        return Guid.Empty;
+    }
+
+    /// <summary>Returns whether a payload still carries a provider URL (version 1 that the connector did not re-host).</summary>
+    public static bool HasProviderUrl(MessengerInboundPayload payload)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        if (payload.Attachments is null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < payload.Attachments.Count; i++)
+        {
+            if (!string.IsNullOrEmpty(payload.Attachments[i].Url))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Maps a parsed payload to the input applied to the inbox; the attachment URL is never copied. <paramref name="media"/> is the
+    /// verified <c>OmniMedia</c> object of the organization, or <see langword="null"/> (the placeholder body is kept then).
+    /// </summary>
+    public static InboundMessageInput Build(InboundEventRecord inbound, MessengerInboundPayload payload, TimeProvider time, StorageObjectRecord? media)
     {
         ArgumentNullException.ThrowIfNull(inbound);
         ArgumentNullException.ThrowIfNull(payload);
@@ -94,6 +138,10 @@ internal static class MessengerInboundTranslator
         if (!string.IsNullOrEmpty(payload.Text))
         {
             body = payload.Text;
+        }
+        else if (media is not null)
+        {
+            body = string.Empty;
         }
         else if (payload.Attachments is { Count: > 0 })
         {
@@ -117,6 +165,10 @@ internal static class MessengerInboundTranslator
             Body = body,
             SentAt = payload.TimestampMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(payload.TimestampMs) : time.GetUtcNow(),
             IsSelf = false,
+            AttachmentObjectId = media?.Id.Value,
+            AttachmentFileName = media?.OriginalFileName ?? string.Empty,
+            AttachmentContentType = media?.ContentType ?? string.Empty,
+            AttachmentSizeBytes = media?.SizeBytes ?? 0,
         };
     }
 }

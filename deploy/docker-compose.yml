@@ -241,6 +241,18 @@ services:
       NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
       NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx_runtime;Password=${NX_DB_RUNTIME_PASSWORD?}
       NX_PAGE_TOKEN_KEY: ${NX_PAGE_TOKEN_KEY:-}
+      # Private bucket for re-hosted Messenger attachments (same bucket/credentials as the sidecar). Without NX_S3_BUCKET attachments stay placeholders.
+      NX_S3_ENDPOINT: ${NX_S3_ENDPOINT:-}
+      NX_S3_BUCKET: ${NX_S3_BUCKET:-}
+      NX_S3_REGION: ${NX_S3_REGION:-us-east-1}
+      NX_S3_ACCESS_KEY: ${NX_S3_ACCESS_KEY:-}
+      NX_S3_SECRET_KEY: ${NX_S3_SECRET_KEY:-}
+      NX_S3_FORCE_PATH_STYLE: ${NX_S3_FORCE_PATH_STYLE:-true}
+      NX_S3_SSE: ${NX_S3_SSE:-}
+      NX_MESSENGER_MEDIA_MAX_BYTES: ${NX_MESSENGER_MEDIA_MAX_BYTES:-}
+      NX_MESSENGER_MEDIA_HOST_SUFFIXES: ${NX_MESSENGER_MEDIA_HOST_SUFFIXES:-}
+      NX_MESSENGER_MEDIA_TIMEOUT_SECONDS: ${NX_MESSENGER_MEDIA_TIMEOUT_SECONDS:-}
+      NX_MESSENGER_MEDIA_CONCURRENCY: ${NX_MESSENGER_MEDIA_CONCURRENCY:-}
 
   # Push satellite: outbound-only (no ports). Providers without credentials stay disabled.
   fcm:
