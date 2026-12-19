@@ -11,6 +11,7 @@ using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Omnichannel;
+using Nx.Satellites.Http;
 using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Media;
@@ -24,14 +25,14 @@ internal sealed record RehostedMedia(StorageObjectId ObjectId, string ContentTyp
 /// </summary>
 internal sealed class ZaloMediaRehoster
 {
-    private readonly ZaloMediaDownloader _downloader;
+    private readonly GuardedMediaDownloader _downloader;
     private readonly IMediaBlobStore _blobs;
     private readonly IMediaObjectStore _media;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
     public ZaloMediaRehoster(
-        ZaloMediaDownloader downloader,
+        GuardedMediaDownloader downloader,
         IMediaBlobStore blobs,
         IMediaObjectStore media,
         TimeProvider time,

@@ -110,12 +110,12 @@ public sealed class RoomManagementSessionServiceTests
         using (transfer)
         {
             _ = socket.SearchRoomMessagesAsync(
-                    Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+                    Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, (IReadOnlyList<ChatMessageSnapshot>)[]));
 
             _ = await service.SearchRoomMessagesAsync(s_room, "xin").ConfigureAwait(true);
 
-            _ = await socket.Received(1).SearchRoomMessagesAsync(s_room, "xin", Guid.Empty, 0L, 0L, 50, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await socket.Received(1).SearchRoomMessagesAsync(s_room, "xin", Guid.Empty, 0L, 0L, 30, 0L, Guid.Empty, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -129,7 +129,7 @@ public sealed class RoomManagementSessionServiceTests
         {
             ChatMessageSnapshot one = new(Guid.CreateVersion7(), s_room, 1, 1, SessionHarness.Other, Guid.Empty, MessageKind.User, Guid.Empty, "x", [], false, 1, 0, false);
             _ = socket.SearchRoomMessagesAsync(
-                    Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+                    Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Forbidden, (IReadOnlyList<ChatMessageSnapshot>)[one]));
 
             Assert.Empty(await service.SearchRoomMessagesAsync(s_room, "xin").ConfigureAwait(true));

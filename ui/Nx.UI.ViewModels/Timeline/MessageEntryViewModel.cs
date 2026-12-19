@@ -3,8 +3,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
@@ -18,6 +20,10 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     private readonly Action? _onAttachmentLoaded;
     private readonly string _onCloudStatusLabel;
     private readonly string _onDeviceStatusLabel;
+    private readonly string _videoOpeningLabel;
+    private readonly string _videoFailedLabel;
+    private readonly Func<Guid, Task<byte[]?>>? _downloadObjectBytes;
+    private readonly IVideoPlaybackService? _videoPlayback;
 
     /// <summary>Initializes a new <see cref="MessageEntryViewModel"/>.</summary>
     public MessageEntryViewModel(
@@ -82,8 +88,16 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         string downloadTooltip = "",
         string? initialLocalSavedPath = null,
         bool hasBottomDeliveryPill = false,
-        string bottomDeliveryPillText = "")
+        string bottomDeliveryPillText = "",
+        Func<Guid, Task<byte[]?>>? downloadObjectBytes = null,
+        IVideoPlaybackService? videoPlayback = null,
+        string videoOpeningLabel = "Opening video…",
+        string videoFailedLabel = "Could not open video")
     {
+        _videoOpeningLabel = videoOpeningLabel;
+        _videoFailedLabel = videoFailedLabel;
+        _downloadObjectBytes = downloadObjectBytes;
+        _videoPlayback = videoPlayback;
         ArgumentNullException.ThrowIfNull(reactions);
         _onAttachmentLoaded = onAttachmentLoaded;
         _onCloudStatusLabel = onCloudStatusLabel;
@@ -127,6 +141,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         this.IsPinned = isPinned;
         this.ShowAdminKeyBadge = showAdminKeyBadge;
         this.IsImageAttachment = attachment is { IsImage: true };
+        this.IsVideoAttachment = attachment is { IsVideo: true };
         (int attBadgeKind, string attBadgeText) = FileBadgeClassifier.Classify(this.AttachmentFileName, this.IsImageAttachment);
         this.AttachmentBadgeKind = attBadgeKind;
         this.AttachmentExtensionBadgeText = attBadgeText;
@@ -282,6 +297,24 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>Message text body.</summary>
     public string Body { get; }
 
+    /// <summary>True when the signed-in member may edit this message.</summary>
+    public bool CanEditMessage { get; init; }
+
+    /// <summary>True when the signed-in member may recall this message.</summary>
+    public bool CanRecallMessage { get; init; }
+
+    /// <summary>Localized edit menu label.</summary>
+    public string EditActionLabel { get; init; } = string.Empty;
+
+    /// <summary>Localized recall menu label.</summary>
+    public string RecallActionLabel { get; init; } = string.Empty;
+
+    /// <summary>Opens the edit dialog for this message; null when not editable.</summary>
+    public IRelayCommand? EditMessageCommand { get; init; }
+
+    /// <summary>Opens the recall confirmation for this message; null when not recallable.</summary>
+    public IRelayCommand? RecallMessageCommand { get; init; }
+
     /// <summary>Whether the message has been recalled.</summary>
     public bool IsRecalled { get; }
 
@@ -366,7 +399,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     public bool ShowRenderedImagePreview => this.IsImageAttachment && this.IsAttachmentPreviewLoaded && this.HasAttachmentImageBytes;
 
     /// <summary>True when the Zalo neutral document/cloud preview canvas should be displayed.</summary>
-    public bool ShowDocumentPlaceholderCard => this.HasAttachment && !this.ShowRenderedImagePreview;
+    public bool ShowDocumentPlaceholderCard => this.HasAttachment && !this.ShowRenderedImagePreview && !this.IsVideoAttachment;
 
     /// <summary>Local filesystem path when the attachment has been saved to disk.</summary>
     [ObservableProperty]
@@ -378,7 +411,11 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     public bool IsAttachmentSavedLocally => !string.IsNullOrWhiteSpace(this.LocalSavedPath);
 
     /// <summary>Localized cloud vs local availability status text for the attachment card.</summary>
-    public string AttachmentStorageStatusText => this.IsAttachmentSavedLocally || this.IsAttachmentCachedOnDevice ? _onDeviceStatusLabel : _onCloudStatusLabel;
+    public string AttachmentStorageStatusText => this.IsVideoOpening
+        ? _videoOpeningLabel
+        : this.VideoOpenFailed
+            ? _videoFailedLabel
+            : this.IsAttachmentSavedLocally || this.IsAttachmentCachedOnDevice ? _onDeviceStatusLabel : _onCloudStatusLabel;
 
     /// <summary>True when the attachment bytes already exist in the local media disk cache.</summary>
     [ObservableProperty]
@@ -402,6 +439,22 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
     /// <summary>True when the attachment is an image.</summary>
     public bool IsImageAttachment { get; }
+
+    /// <summary>True when the attachment is a video; it renders as a play card and opens in the OS player.</summary>
+    public bool IsVideoAttachment { get; }
+
+    /// <summary>True while the video is downloading before it is handed to the OS player.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AttachmentStorageStatusText))]
+    public partial bool IsVideoOpening { get; set; }
+
+    /// <summary>True when the last attempt to open the video failed (download or launch).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AttachmentStorageStatusText))]
+    public partial bool VideoOpenFailed { get; set; }
+
+    /// <summary>True when the play-glyph video card replaces the document placeholder.</summary>
+    public bool ShowVideoCard => this.HasAttachment && this.IsVideoAttachment;
 
     /// <summary>Inline decoded image bytes when loaded.</summary>
     public byte[]? AttachmentImageBytes { get; }
@@ -444,12 +497,20 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
     /// <summary>Performs the primary action when clicking the attachment preview card.</summary>
     [RelayCommand]
-    private void PrimaryAttachmentCardAction()
+    private async Task PrimaryAttachmentCardActionAsync()
     {
         if (this.ShowAttachmentLoadButton)
         {
             this.LoadAttachmentPreview();
             return;
+        }
+
+        if (this.IsVideoAttachment && _downloadObjectBytes is not null && _videoPlayback is not null && this.AttachmentObjectId != Guid.Empty)
+        {
+            if (await this.TryOpenVideoAsync().ConfigureAwait(true))
+            {
+                return;
+            }
         }
 
         if (this.IsImageAttachment && this.OpenImagePreviewCommand is not null)
@@ -465,6 +526,38 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         }
 
         this.DownloadAttachmentCommand?.Execute(null);
+    }
+
+    private async Task<bool> TryOpenVideoAsync()
+    {
+        if (this.IsVideoOpening)
+        {
+            return true;
+        }
+
+        this.VideoOpenFailed = false;
+        this.IsVideoOpening = true;
+        try
+        {
+            byte[]? bytes = await _downloadObjectBytes!(this.AttachmentObjectId).ConfigureAwait(true);
+            if (bytes is not { Length: > 0 })
+            {
+                this.VideoOpenFailed = true;
+                return true;
+            }
+
+            // false = the platform cannot launch files: fall through to the Save-dialog fallback below.
+            return await _videoPlayback!.OpenAsync(this.AttachmentObjectId, this.AttachmentFileName, bytes).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            this.VideoOpenFailed = true;
+            return true;
+        }
+        finally
+        {
+            this.IsVideoOpening = false;
+        }
     }
 
     /// <summary>Loads the attachment preview card for this message.</summary>

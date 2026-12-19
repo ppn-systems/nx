@@ -35,6 +35,12 @@ public interface IInboxService
     /// </summary>
     Task<OpStatus> UpdateContactAsync(RequestContext context, Guid contactId, string displayName, string phone, CancellationToken ct = default);
 
+    /// <summary>
+    /// Folds up to ten other contacts of the organization into <paramref name="targetContactId"/> (<c>omnichannel.conversation.handle</c>).
+    /// Unknown ids and ids of other organizations are <see cref="OpStatus.NotFound"/>; nothing is written unless the result is <see cref="OpStatus.Ok"/>.
+    /// </summary>
+    Task<OpStatus> MergeContactsAsync(RequestContext context, Guid targetContactId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default);
+
     /// <summary>Marks up to 100 conversations read; invisible or unknown ids are skipped, not an error.</summary>
     Task<BulkReadOutcome> BulkMarkReadAsync(RequestContext context, IReadOnlyList<Guid> conversationIds, CancellationToken ct = default);
 }

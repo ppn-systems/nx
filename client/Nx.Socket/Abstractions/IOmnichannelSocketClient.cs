@@ -102,6 +102,9 @@ public interface IOmnichannelSocketClient
     /// <summary>Updates the agent display-name override and phone of a contact (empty clears).</summary>
     Task<OpStatus> UpdateChannelContactAsync(Guid contactId, string displayName, string phone, CancellationToken ct = default);
 
+    /// <summary>Folds up to ten other contacts into <paramref name="targetContactId"/> (the survivor); conversations, tags and notes follow.</summary>
+    Task<OpStatus> MergeChannelContactsAsync(Guid targetContactId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default);
+
     /// <summary>Subscribes to tag catalog change pushes.</summary>
     IDisposable SubscribeTagsChanged(Action<IReadOnlyList<TagSnapshot>> callback);
 
