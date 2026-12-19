@@ -124,10 +124,24 @@ internal static class RetentionSql
         LIMIT $2::integer;
         """;
 
+    // Advances only up to the lowest still-readable seq in the range. A row skipped by SKIP LOCKED keeps its body, and this plain
+    // read (not blocked by row locks) sees it, so the watermark never passes a message that was not tombstoned.
     internal const string AdvanceRoomPurgeWatermark = """
-        UPDATE room
-        SET purged_below_seq = GREATEST(purged_below_seq, $3::bigint)
-        WHERE organization_id = $1::uuid AND id = $2::uuid;
+        UPDATE room r
+        SET purged_below_seq = GREATEST(
+            r.purged_below_seq,
+            LEAST(
+                $3::bigint,
+                COALESCE(
+                    (SELECT MIN(m.seq) - 1
+                     FROM message m
+                     WHERE m.organization_id = $1::uuid
+                       AND m.room_id = $2::uuid
+                       AND m.seq > r.purged_below_seq
+                       AND m.seq <= $3::bigint
+                       AND (m.body IS NOT NULL OR m.attachment_object_id IS NOT NULL)),
+                    $3::bigint)))
+        WHERE r.organization_id = $1::uuid AND r.id = $2::uuid;
         """;
 
     internal const string PurgeAuditLog = """

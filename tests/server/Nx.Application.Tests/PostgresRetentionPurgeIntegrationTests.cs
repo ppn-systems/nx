@@ -287,6 +287,48 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ClearedHistory_LockedRow_IsSkipped_WatermarkDoesNotPassIt_AndIsPurgedOnceUnlocked()
+    {
+        (OrganizationId org, Guid member) = await this.SeedOrgAsync("lock").ConfigureAwait(true);
+        Guid room = await this.SeedRoomAsync(org, member, allowNewMemberHistory: false, cleared: 5).ConfigureAwait(true);
+        Guid locked = Guid.Empty;
+        for (int seq = 1; seq <= 5; seq++)
+        {
+            Guid id = await this.SeedMessageAsync(org, room, member, seq, null).ConfigureAwait(true);
+            if (seq == 3)
+            {
+                locked = id;
+            }
+        }
+
+        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (conn.ConfigureAwait(true))
+        {
+            NpgsqlTransaction tx = await conn.BeginTransactionAsync().ConfigureAwait(true);
+            await using (tx.ConfigureAwait(true))
+            {
+                using (NpgsqlCommand lockCmd = new($"SELECT 1 FROM message WHERE organization_id = '{org.Value}' AND id = '{locked}' FOR UPDATE;", conn, tx))
+                {
+                    _ = await lockCmd.ExecuteScalarAsync().ConfigureAwait(true);
+                }
+
+                RetentionPassResult during = await this.Service(clearedHistory: true).PurgeOrganizationAsync(org, default).ConfigureAwait(true);
+
+                Assert.Equal(4, during.MessagesTombstoned);
+                Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT purged_below_seq FROM room WHERE organization_id = '{org.Value}' AND id = '{room}';").ConfigureAwait(true));
+                Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{org.Value}' AND id = '{locked}' AND body IS NOT NULL;").ConfigureAwait(true));
+                await tx.RollbackAsync().ConfigureAwait(true);
+            }
+        }
+
+        RetentionPassResult after = await this.Service(clearedHistory: true).PurgeOrganizationAsync(org, default).ConfigureAwait(true);
+
+        Assert.Equal(1, after.MessagesTombstoned);
+        Assert.Equal(5L, await this.ScalarAsync<long>($"SELECT purged_below_seq FROM room WHERE organization_id = '{org.Value}' AND id = '{room}';").ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{org.Value}' AND id = '{locked}' AND body IS NOT NULL;").ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task ClearedHistory_AllowNewMemberHistory_IsKept()
     {
         (OrganizationId org, Guid member) = await this.SeedOrgAsync("hist").ConfigureAwait(true);
