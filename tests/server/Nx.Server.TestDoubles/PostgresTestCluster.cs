@@ -41,6 +41,13 @@ internal static partial class PostgresTestCluster
     private static bool s_started;
     private static string s_cloneStrategy = string.Empty;
     private static long s_counter;
+    private static long s_templateMs;
+    private static long s_defaultCloneMs;
+    private static long s_fileCopyCloneMs;
+    private static long s_cloneCount;
+    private static long s_cloneTotalMs;
+    private static long s_cloneMaxMs;
+    private static int s_containersStarted;
 
     [GeneratedRegex("^t_[a-z0-9]+_[0-9a-f]{6}_[0-9]+$", RegexOptions.CultureInvariant)]
     private static partial Regex OwnedDatabaseName();
@@ -54,10 +61,18 @@ internal static partial class PostgresTestCluster
         await s_cloneGate.WaitAsync().ConfigureAwait(false);
         try
         {
+            long cloneStart = Stopwatch.GetTimestamp();
             string sql = empty
                 ? $"CREATE DATABASE \"{name}\""
                 : $"CREATE DATABASE \"{name}\" TEMPLATE \"{s_templateName}\"{s_cloneStrategy}";
             await ExecuteMaintenanceAsync(sql).ConfigureAwait(false);
+            if (!empty)
+            {
+                long ms = (long)Stopwatch.GetElapsedTime(cloneStart).TotalMilliseconds;
+                s_cloneCount++;
+                s_cloneTotalMs += ms;
+                s_cloneMaxMs = Math.Max(s_cloneMaxMs, ms);
+            }
         }
         finally
         {
@@ -131,7 +146,6 @@ internal static partial class PostgresTestCluster
     private static async Task StartCoreAsync()
     {
         string? externalConnection = Environment.GetEnvironmentVariable(ExternalConnectionVariable);
-        Stopwatch sw = Stopwatch.StartNew();
         if (!string.IsNullOrWhiteSpace(externalConnection))
         {
             s_external = true;
@@ -141,30 +155,61 @@ internal static partial class PostgresTestCluster
         }
         else
         {
+            PostgreSqlContainer? started = null;
             try
             {
-                s_container = new PostgreSqlBuilder()
+                started = new PostgreSqlBuilder()
                     .WithImage(Image)
                     .WithDatabase(MaintenanceDatabase)
                     .WithCommand("-c", "max_connections=300", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off")
                     .Build();
-                await s_container.StartAsync().ConfigureAwait(false);
+                await started.StartAsync().ConfigureAwait(false);
             }
             catch (Exception ex)
             {
+                if (started is not null)
+                {
+                    await started.DisposeAsync().ConfigureAwait(false);
+                }
+
                 throw new InvalidOperationException(
-                    "PostgreSQL test server could not be s_started (is Docker running?) and " + ExternalConnectionVariable + " is not set: " + ex.Message,
+                    "PostgreSQL test server could not be started (is Docker running?) and " + ExternalConnectionVariable + " is not set: " + ex.Message,
                     ex);
             }
 
-            s_maintenance = new NpgsqlConnectionStringBuilder(s_container.GetConnectionString()) { Pooling = false };
+            s_container = started;
+            s_containersStarted = 1;
+            s_maintenance = new NpgsqlConnectionStringBuilder(started.GetConnectionString()) { Pooling = false };
         }
 
+        AppDomain.CurrentDomain.ProcessExit += static (_, _) => ReportDiagnostics();
+
+        try
+        {
+            await BuildTemplateAsync().ConfigureAwait(false);
+        }
+        catch
+        {
+            // A failed start must not leak the container: a later test would start a second one.
+            if (s_container is not null)
+            {
+                await s_container.DisposeAsync().ConfigureAwait(false);
+                s_container = null;
+                s_containersStarted = 0;
+            }
+
+            throw;
+        }
+    }
+
+    private static async Task BuildTemplateAsync()
+    {
+        long templateStart = Stopwatch.GetTimestamp();
         await ExecuteMaintenanceAsync($"DROP DATABASE IF EXISTS \"{s_templateName}\" WITH (FORCE)").ConfigureAwait(false);
         await ExecuteMaintenanceAsync($"CREATE DATABASE \"{s_templateName}\"").ConfigureAwait(false);
 
         // Pooling=false on the template: a pooled idle session would make CREATE DATABASE ... TEMPLATE fail.
-        string templateConnection = new NpgsqlConnectionStringBuilder(s_maintenance.ConnectionString) { Database = s_templateName, Pooling = false }.ConnectionString;
+        string templateConnection = new NpgsqlConnectionStringBuilder(s_maintenance!.ConnectionString) { Database = s_templateName, Pooling = false }.ConnectionString;
         NpgsqlDataSource templateSource = PostgresDataSourceFactory.Create(templateConnection);
         await using (templateSource.ConfigureAwait(false))
         {
@@ -184,23 +229,43 @@ internal static partial class PostgresTestCluster
             END
             $$;
             """).ConfigureAwait(false);
+        s_templateMs = (long)Stopwatch.GetElapsedTime(templateStart).TotalMilliseconds;
 
-        string strategyReport = await ChooseCloneStrategyAsync().ConfigureAwait(false);
-        Console.WriteLine($"[nx-test] PostgreSQL test cluster s_started (1 s_container={!s_external}, template migrated, {strategyReport}) in {sw.ElapsedMilliseconds} ms");
+        await ChooseCloneStrategyAsync().ConfigureAwait(false);
     }
 
-    private static async Task<string> ChooseCloneStrategyAsync()
+    private static void ReportDiagnostics()
     {
-        long defaultMs = await TimeCloneAsync(string.Empty).ConfigureAwait(false);
-        long fileCopyMs = await TimeCloneAsync(" STRATEGY = FILE_COPY").ConfigureAwait(false);
-        s_cloneStrategy = fileCopyMs < defaultMs ? " STRATEGY = FILE_COPY" : string.Empty;
-        return $"clone default={defaultMs} ms, FILE_COPY={fileCopyMs} ms, using {(s_cloneStrategy.Length == 0 ? "default" : "FILE_COPY")}";
+        long mean = s_cloneCount == 0 ? 0 : s_cloneTotalMs / s_cloneCount;
+        string line = string.Create(
+            CultureInfo.InvariantCulture,
+            $"[nx-test] {AppDomain.CurrentDomain.FriendlyName}: containers started={s_containersStarted} (external server={s_external}), template build={s_templateMs} ms, probe clone default={s_defaultCloneMs} ms vs FILE_COPY={s_fileCopyCloneMs} ms (using {(s_cloneStrategy.Length == 0 ? "default" : "FILE_COPY")}), template clones={s_cloneCount}, clone mean={mean} ms max={s_cloneMaxMs} ms");
+        Console.Error.WriteLine(line);
+        Console.WriteLine(line);
+        try
+        {
+            string? summary = Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY");
+            if (!string.IsNullOrEmpty(summary))
+            {
+                System.IO.File.AppendAllText(summary, line + Environment.NewLine + Environment.NewLine);
+            }
+        }
+        catch (System.IO.IOException)
+        {
+            // diagnostics only
+        }
+    }
+
+    private static async Task ChooseCloneStrategyAsync()
+    {
+        s_defaultCloneMs = await TimeCloneAsync(string.Empty).ConfigureAwait(false);
+        s_fileCopyCloneMs = await TimeCloneAsync(" STRATEGY = FILE_COPY").ConfigureAwait(false);
+        s_cloneStrategy = s_fileCopyCloneMs < s_defaultCloneMs ? " STRATEGY = FILE_COPY" : string.Empty;
     }
 
     private static async Task<long> TimeCloneAsync(string strategy)
     {
         string name = string.Create(CultureInfo.InvariantCulture, $"t_probe_{s_runToken}_{Interlocked.Increment(ref s_counter)}");
-        Stopwatch sw = Stopwatch.StartNew();
         await ExecuteMaintenanceAsync($"CREATE DATABASE \"{name}\" TEMPLATE \"{s_templateName}\"{strategy}").ConfigureAwait(false);
         long elapsed = sw.ElapsedMilliseconds;
         await ExecuteMaintenanceAsync($"DROP DATABASE \"{name}\" WITH (FORCE)").ConfigureAwait(false);
