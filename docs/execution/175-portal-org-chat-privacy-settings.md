@@ -1,6 +1,7 @@
 # 175 — Let organization admins switch typing and read receipts on or off from the admin portal (get/set packets, audited, portal settings page) and remove the dead per-user read-receipt toggle
 
 > **Coordinator decisions (binding):**
+> - Owner directive: never abbreviate "Org". Every NEW identifier, file, test, SQL object, resx key or packet name spells "Organization". Do not rename existing `Org*` names: prompt 180 does that.
 > - **D1–D10 are accepted as written.**
 > - **Numbers:** opcodes `0x1050`–`0x1052`, `AuditAction` 42 and 43, and no migration.
 > - **`SendReadReceipts`:** removing the per-user toggle is approved, and `MarkRead` becomes unconditional. Deleting the `SettingsReadReceiptsLabel` resx key from both files is an approved exception to append-only.
