@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
@@ -35,7 +34,9 @@ namespace Nx.Host.Tests;
 [Collection("NxHostWebSocket")]
 public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
 {
-    private static readonly TimeSpan s_hangGuard = TimeSpan.FromSeconds(10);
+    // Failure-only cap: never reached when the test passes, so it is not a timing assumption; it must stay above the
+    // client's 10 s per-request timeout (SocketSession.cs:30) so a lost reply surfaces as that request's own TimeoutException, not as this cap.
+    private static readonly TimeSpan s_failureCap = TimeSpan.FromSeconds(60);
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 15, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _store = new();
@@ -145,14 +146,10 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
     public async Task ConcurrentResumes_BeyondTheGateSize_AreRejectedFastWithRateLimited_ThenAllEventuallySucceed()
     {
         // 5, not 12: [PacketRateLimit(20, 10)] is a per-endpoint token bucket (burst 10) and every test client shares
-        // 127.0.0.1; a larger simultaneous wave made Nalix drop requests silently (no reply), which is not what this test pins.
+        // 127.0.0.1; a larger wave made Nalix drop requests silently (no reply). This test sends exactly N + (N - 2) = 8 requests.
         const int N = 5;
         List<(string Token, Guid DeviceId)> members = await this.PrepareMembersAsync(N).ConfigureAwait(true);
 
-        int rateLimitedCount = 0;
-        TaskCompletionSource firstRejection = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        ConcurrentBag<SessionAuthOutcome> rejected = [];
-        using SemaphoreSlim retryTurn = new(1, 1); // rejected clients retry one at a time, like jittered reconnects, instead of spinning
         SocketSession[] clients = new SocketSession[N];
         try
         {
@@ -162,67 +159,58 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
                 Assert.True((await clients[i].ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             }
 
-            Task<SessionAuthOutcome>[] resumes = new Task<SessionAuthOutcome>[N];
+            List<(int Index, Task<SessionAuthOutcome> Task)> pending = [];
             for (int i = 0; i < N; i++)
             {
-                SocketSession client = clients[i];
-                (string token, Guid deviceId) = members[i];
-                resumes[i] = Task.Run(async () =>
-                {
-                    for (int attempt = 0; attempt < 5_000; attempt++)
-                    {
-                        SessionAuthOutcome outcome;
-                        if (attempt == 0)
-                        {
-                            outcome = await client.AuthenticateSessionAsync(token, deviceId).ConfigureAwait(false);
-                        }
-                        else
-                        {
-                            // Retry only after the blocked resumes are let go, one at a time (like jittered reconnects),
-                            // which keeps each connection far below its packet rate limit.
-                            await _gated.ReleaseAll.Task.ConfigureAwait(false);
-                            await retryTurn.WaitAsync().ConfigureAwait(false);
-                            try
-                            {
-                                outcome = await client.AuthenticateSessionAsync(token, deviceId).ConfigureAwait(false);
-                            }
-                            finally
-                            {
-                                // Client-side pacing, not a wait for server state: the endpoint's token bucket refills
-                                // 20 tokens/s, so spacing retries by 60 ms keeps the retries inside it.
-                                await Task.Delay(60).ConfigureAwait(false);
-                                _ = retryTurn.Release();
-                            }
-                        }
-
-                        if (outcome.Status != OpStatus.RateLimited)
-                        {
-                            return outcome;
-                        }
-
-                        rejected.Add(outcome);
-                        _ = Interlocked.Increment(ref rateLimitedCount);
-                        _ = firstRejection.TrySetResult();
-                    }
-
-                    throw new InvalidOperationException("resume kept being rate limited");
-                });
+                pending.Add((i, ResumeAsync(clients[i], i, "first wave", members[i].Token, members[i].DeviceId)));
             }
 
-            await _gated.Started.Task.WaitAsync(s_hangGuard).ConfigureAwait(true);
-            await firstRejection.Task.WaitAsync(s_hangGuard).ConfigureAwait(true);
+            // Two resumes are inside the service: the gate is full.
+            await _gated.Started.Task.WaitAsync(s_failureCap).ConfigureAwait(true);
+
+            // The three surplus requests are rejected while ReleaseAll is still unset (zero gate wait).
+            List<int> rejectedIndexes = [];
+            List<SessionAuthOutcome> rejected = [];
+            for (int r = 0; r < N - 2; r++)
+            {
+                Task<SessionAuthOutcome> done = await Task.WhenAny(pending.ConvertAll(p => p.Task)).WaitAsync(s_failureCap).ConfigureAwait(true);
+                int at = pending.FindIndex(p => ReferenceEquals(p.Task, done));
+                SessionAuthOutcome outcome = await done.ConfigureAwait(true);
+                Assert.Equal(OpStatus.RateLimited, outcome.Status);
+                Assert.Equal(IdentityAuthFailure.RateLimited, outcome.Failure);
+                Assert.True(string.IsNullOrEmpty(outcome.RotatedSessionToken));
+                rejectedIndexes.Add(pending[at].Index);
+                rejected.Add(outcome);
+                pending.RemoveAt(at);
+            }
+
+            Assert.Contains(rejected, o => o.Failure == IdentityAuthFailure.RateLimited && string.IsNullOrEmpty(o.RotatedSessionToken));
+
             _ = _gated.ReleaseAll.TrySetResult();
 
-            SessionAuthOutcome[] outcomes = await Task.WhenAll(resumes).WaitAsync(s_hangGuard).ConfigureAwait(true);
+            List<SessionAuthOutcome> outcomes = [];
+            foreach ((int _, Task<SessionAuthOutcome> task) in pending)
+            {
+                outcomes.Add(await task.WaitAsync(s_failureCap).ConfigureAwait(true));
+            }
 
+            // Replies are sent after the gate slot is released, so the gate is provably free here.
+            Assert.Equal(2, IdentityHandlers.ResumeGate.Available);
+
+            // Retry the rejected clients strictly one at a time: no contention, so none can be rejected.
+            foreach (int index in rejectedIndexes)
+            {
+                outcomes.Add(await ResumeAsync(clients[index], index, "retry", members[index].Token, members[index].DeviceId).ConfigureAwait(true));
+            }
+
+            Assert.Equal(N, outcomes.Count);
             Assert.All(outcomes, o =>
             {
                 Assert.Equal(OpStatus.Ok, o.Status);
                 Assert.False(string.IsNullOrEmpty(o.RotatedSessionToken));
             });
             Assert.Equal(2, _gated.MaxInFlight);
-            Assert.True(Volatile.Read(ref rateLimitedCount) >= 1);
-            Assert.Contains(rejected, o => o.Failure == IdentityAuthFailure.RateLimited && string.IsNullOrEmpty(o.RotatedSessionToken));
+            Assert.Equal(N, _gated.Calls);
         }
         finally
         {
@@ -252,7 +240,7 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
 
             Task<SessionAuthOutcome> holdA = a.AuthenticateSessionAsync(members[0].Token, members[0].DeviceId);
             Task<SessionAuthOutcome> holdB = b.AuthenticateSessionAsync(members[1].Token, members[1].DeviceId);
-            await _gated.Started.Task.WaitAsync(s_hangGuard).ConfigureAwait(true);
+            await _gated.Started.Task.WaitAsync(s_failureCap).ConfigureAwait(true);
             Assert.Equal(2, _gated.Calls);
 
             SessionAuthOutcome rejected = await c.AuthenticateSessionAsync(members[2].Token, members[2].DeviceId).ConfigureAwait(true);
@@ -262,8 +250,8 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(2, _gated.Calls); // the service was not called for the rejected resume
 
             _ = _gated.ReleaseAll.TrySetResult();
-            Assert.Equal(OpStatus.Ok, (await holdA.WaitAsync(s_hangGuard).ConfigureAwait(true)).Status);
-            Assert.Equal(OpStatus.Ok, (await holdB.WaitAsync(s_hangGuard).ConfigureAwait(true)).Status);
+            Assert.Equal(OpStatus.Ok, (await holdA.WaitAsync(s_failureCap).ConfigureAwait(true)).Status);
+            Assert.Equal(OpStatus.Ok, (await holdB.WaitAsync(s_failureCap).ConfigureAwait(true)).Status);
 
             // The rejection did not rotate: the original token still resumes.
             SessionAuthOutcome retry = await c.AuthenticateSessionAsync(members[2].Token, members[2].DeviceId).ConfigureAwait(true);
@@ -300,15 +288,15 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
 
             Task<SessionAuthOutcome> holdA = a.AuthenticateSessionAsync(members[0].Token, members[0].DeviceId);
             Task<SessionAuthOutcome> holdB = b.AuthenticateSessionAsync(members[1].Token, members[1].DeviceId);
-            await _gated.Started.Task.WaitAsync(s_hangGuard).ConfigureAwait(true);
+            await _gated.Started.Task.WaitAsync(s_failureCap).ConfigureAwait(true);
 
             SessionAuthOutcome duplicate = await bound.AuthenticateSessionAsync(members[2].Token, members[2].DeviceId).ConfigureAwait(true);
             Assert.Equal(OpStatus.Conflict, duplicate.Status);
             Assert.Equal(2, _gated.Calls);
 
             _ = _gated.ReleaseAll.TrySetResult();
-            _ = await holdA.WaitAsync(s_hangGuard).ConfigureAwait(true);
-            _ = await holdB.WaitAsync(s_hangGuard).ConfigureAwait(true);
+            _ = await holdA.WaitAsync(s_failureCap).ConfigureAwait(true);
+            _ = await holdB.WaitAsync(s_failureCap).ConfigureAwait(true);
         }
         finally
         {
@@ -362,6 +350,18 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
         }
 
         return result;
+    }
+
+    private static async Task<SessionAuthOutcome> ResumeAsync(SocketSession client, int index, string phase, string token, Guid deviceId)
+    {
+        try
+        {
+            return await client.AuthenticateSessionAsync(token, deviceId).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException($"client {index} {phase}: no reply within the client request timeout", ex);
+        }
     }
 
     private SocketSession CreateClient()
