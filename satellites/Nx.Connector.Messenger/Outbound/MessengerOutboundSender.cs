@@ -19,6 +19,7 @@ using Nx.Connector.Messenger.Internal;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Media;
 
 namespace Nx.Connector.Messenger.Outbound;
 
@@ -45,6 +46,8 @@ internal sealed class MessengerOutboundSender
     private readonly MessengerPageTokenResolver _tokens;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
+    private readonly IMediaObjectStore? _media;
+    private readonly IMediaBlobStore? _blobs;
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _accountGates = new();
 
     public MessengerOutboundSender(
@@ -54,7 +57,9 @@ internal sealed class MessengerOutboundSender
         MessengerConnectorOptions options,
         TimeProvider time,
         ILogger logger,
-        IPageTokenProtector? pageTokens = null)
+        IPageTokenProtector? pageTokens = null,
+        IMediaObjectStore? media = null,
+        IMediaBlobStore? blobs = null)
     {
         ArgumentNullException.ThrowIfNull(jobs);
         ArgumentNullException.ThrowIfNull(accounts);
@@ -67,6 +72,8 @@ internal sealed class MessengerOutboundSender
         _graph = graph;
         _options = options;
         _tokens = new MessengerPageTokenResolver(accounts, pageTokens, logger);
+        _media = media;
+        _blobs = blobs;
         _time = time;
         _logger = logger;
     }
@@ -190,6 +197,9 @@ internal sealed class MessengerOutboundSender
     {
     }
 
+    // The verified file ready to upload: bytes fetched and re-sniffed, name forced to ASCII with the sniffed extension.
+    private sealed record PreparedAttachment(byte[] Bytes, string FileName, string ContentType);
+
     private sealed class DeliveryProgress
     {
         public bool SendStarted { get; set; }
@@ -227,6 +237,17 @@ internal sealed class MessengerOutboundSender
             return;
         }
 
+        // Everything that can fail on the attachment happens before the token is read and before the send fence.
+        PreparedAttachment? file = null;
+        if (dispatch!.AttachmentObjectId is not null)
+        {
+            file = await this.PrepareAttachmentAsync(organizationId, job, ct).ConfigureAwait(false);
+            if (file is null)
+            {
+                return;
+            }
+        }
+
         string pageId = account.ExternalAccountUid;
         pass.Token ??= await _tokens.ResolveAsync(organizationId, account.Id, ct).ConfigureAwait(false);
         string? token = pass.Token.Value.Token;
@@ -246,7 +267,7 @@ internal sealed class MessengerOutboundSender
         GraphSendResult result;
         try
         {
-            result = await this.CallGraphAsync(pageId, token, dispatch!, job.Id, ct).ConfigureAwait(false);
+            result = await this.CallGraphAsync(pageId, token, dispatch, file, job.Id, ct).ConfigureAwait(false);
         }
         catch (GraphCallTimedOutException)
         {
@@ -284,17 +305,18 @@ internal sealed class MessengerOutboundSender
             return "dispatch_not_found";
         }
 
-        if (dispatch.AttachmentObjectId is not null)
+        // One Send API call carries text or a file, never both: a retry after a partial failure would duplicate the text.
+        if (dispatch.AttachmentObjectId is not null && !string.IsNullOrWhiteSpace(dispatch.Body))
         {
-            return "attachment_not_supported";
+            return "attachment_caption_not_supported";
         }
 
-        if (string.IsNullOrWhiteSpace(dispatch.Body))
+        if (dispatch.AttachmentObjectId is null && string.IsNullOrWhiteSpace(dispatch.Body))
         {
             return "empty_body";
         }
 
-        if (dispatch.Body.Length > MaxTextLength)
+        if (dispatch.AttachmentObjectId is null && dispatch.Body.Length > MaxTextLength)
         {
             return "text_too_long";
         }
@@ -316,14 +338,74 @@ internal sealed class MessengerOutboundSender
         return null;
     }
 
-    // Bounds the Graph call only; never handed to a database call.
-    private async Task<GraphSendResult> CallGraphAsync(string pageId, string token, OutboundDispatch dispatch, Guid jobId, CancellationToken ct)
+    // Resolves, size-checks, fetches and re-sniffs the file. Returns null after recording a failure; a blob fault is retryable
+    // because nothing has been sent yet.
+    private async Task<PreparedAttachment?> PrepareAttachmentAsync(OrganizationId organizationId, OutboundJobRecord job, CancellationToken ct)
     {
-        using CancellationTokenSource deadline = new(_options.CallTimeout, _time);
+        if (_media is null)
+        {
+            await this.FailAsync(organizationId, job, "media_not_configured", false, ct).ConfigureAwait(false);
+            return null;
+        }
+
+        OutboundAttachment? attachment = await _media.GetOutboundAttachmentAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+        if (attachment is null)
+        {
+            await this.FailAsync(organizationId, job, "attachment_not_found", false, ct).ConfigureAwait(false);
+            return null;
+        }
+
+        if (_blobs is null)
+        {
+            await this.FailAsync(organizationId, job, "media_not_configured", false, ct).ConfigureAwait(false);
+            return null;
+        }
+
+        ChannelAttachmentRule? rule = ChannelAttachmentCapabilities.Find(ChannelKind.FacebookPage, attachment.ContentType);
+        if (rule is null)
+        {
+            await this.FailAsync(organizationId, job, "attachment_kind_not_supported", false, ct).ConfigureAwait(false);
+            return null;
+        }
+
+        if (attachment.SizeBytes > rule.MaxBytes)
+        {
+            await this.FailAsync(organizationId, job, "attachment_too_large", false, ct).ConfigureAwait(false);
+            return null;
+        }
+
+        byte[] bytes;
+        try
+        {
+            bytes = await _blobs.GetAsync(attachment.ObjectKey, rule.MaxBytes, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is MediaStorageException or IOException)
+        {
+            await this.FailAsync(organizationId, job, "media_unavailable", true, ct).ConfigureAwait(false);
+            return null;
+        }
+
+        // Never trust the stored or declared type: the fetched bytes must be exactly the declared kind before Graph is called.
+        string sniffed = MediaSniffer.SniffContentType(bytes);
+        if (!string.Equals(sniffed, rule.ContentType, StringComparison.Ordinal))
+        {
+            await this.FailAsync(organizationId, job, "attachment_content_mismatch", false, ct).ConfigureAwait(false);
+            return null;
+        }
+
+        return new PreparedAttachment(bytes, MediaFileName.Forced(attachment.FileName, sniffed, asciiOnly: true), sniffed);
+    }
+
+    // Bounds the Graph call only; never handed to a database call. The one call that uploads megabytes gets twice the deadline.
+    private async Task<GraphSendResult> CallGraphAsync(string pageId, string token, OutboundDispatch dispatch, PreparedAttachment? file, Guid jobId, CancellationToken ct)
+    {
+        using CancellationTokenSource deadline = new(file is null ? _options.CallTimeout : _options.CallTimeout * 2, _time);
         using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
         try
         {
-            return await _graph.SendTextAsync(pageId, token, dispatch.ProviderThreadId, dispatch.Body, jobId, linked.Token).ConfigureAwait(false);
+            return file is null
+                ? await _graph.SendTextAsync(pageId, token, dispatch.ProviderThreadId, dispatch.Body, jobId, linked.Token).ConfigureAwait(false)
+                : await _graph.SendAttachmentAsync(pageId, token, dispatch.ProviderThreadId, file.ContentType.StartsWith("image/", StringComparison.Ordinal), file.Bytes, file.FileName, file.ContentType, jobId, linked.Token).ConfigureAwait(false);
         }
         catch (Exception) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
         {

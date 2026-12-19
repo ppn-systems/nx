@@ -286,14 +286,14 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     }
 
     [Fact]
-    public async Task Attachment_FailsAttachmentNotSupported()
+    public async Task AttachmentWithoutBlobStore_FailsMediaNotConfigured()
     {
-        OutboundJobRecord job = this.Queue(1, attachment: Guid.CreateVersion7());
+        OutboundJobRecord job = this.Queue(1, body: string.Empty, attachment: Guid.CreateVersion7());
 
         await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "attachment_not_supported", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "media_not_configured", null, Arg.Any<CancellationToken>());
     }
 
     [Theory]
