@@ -3,41 +3,43 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
-using Nx.Connector.Zalo.Internal;
-using Nx.Domain.Identifiers;
 
-namespace Nx.Connector.Zalo.Outbound;
+namespace Nx.Satellites.Runtime;
 
 /// <summary>
-/// Tracked per-account background queue for outbound delivery. A signal never waits for a send, so the
-/// notification listener and the sweep return at once; exactly one pump runs per account, which keeps
-/// per-account order. Signals are routing hints only: a burst coalesces into at most one follow-up pass.
+/// Tracked per-account background pump. A signal never waits for a pass, so the notification listener and the sweep return at
+/// once; exactly one pump runs per account, which keeps per-account order. Signals are routing hints only: a burst coalesces
+/// into at most one follow-up pass.
 /// </summary>
-internal sealed class ZaloOutboundDispatcher
+/// <typeparam name="TScope">Per-account routing scope handed to every pass (for example the organization id).</typeparam>
+public sealed class AccountPassPump<TScope>
 {
-    private readonly ZaloOutboundSender _sender;
-    private readonly ILogger _logger;
+    private readonly Func<TScope, Guid, CancellationToken, Task> _pass;
+    private readonly Action<Guid, Exception> _onFault;
     private readonly ConcurrentDictionary<Guid, Pump> _pumps = new();
 
-    public ZaloOutboundDispatcher(ZaloOutboundSender sender, ILogger logger)
+    /// <summary>Creates a pump.</summary>
+    /// <param name="pass">One pass for an account.</param>
+    /// <param name="onFault">Called with the account id and the exception when a pass throws (other than on shutdown).</param>
+    public AccountPassPump(Func<TScope, Guid, CancellationToken, Task> pass, Action<Guid, Exception> onFault)
     {
-        ArgumentNullException.ThrowIfNull(sender);
-        ArgumentNullException.ThrowIfNull(logger);
-        _sender = sender;
-        _logger = logger;
+        ArgumentNullException.ThrowIfNull(pass);
+        ArgumentNullException.ThrowIfNull(onFault);
+        _pass = pass;
+        _onFault = onFault;
     }
 
     /// <summary>Asks the account's pump to run a pass. Never awaits and never throws.</summary>
-    public void Signal(OrganizationId organizationId, Guid channelAccountId, CancellationToken shutdown)
+    public void Signal(TScope scope, Guid accountId, CancellationToken shutdown)
     {
         while (true)
         {
-            Pump pump = _pumps.GetOrAdd(channelAccountId, static (_, organization) => new Pump(organization), organizationId);
+            Pump pump = _pumps.GetOrAdd(accountId, static (_, s) => new Pump(s), scope);
             lock (pump.Gate)
             {
                 if (pump.Retired)
@@ -53,7 +55,7 @@ internal sealed class ZaloOutboundDispatcher
                 }
 
                 pump.Running = true;
-                pump.Task = Task.Run(() => this.PumpAsync(channelAccountId, pump, shutdown), CancellationToken.None);
+                pump.Task = Task.Run(() => this.PumpAsync(accountId, pump, shutdown), CancellationToken.None);
                 return;
             }
         }
@@ -75,7 +77,7 @@ internal sealed class ZaloOutboundDispatcher
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: a failing pass must not stop later signals or go unobserved.")]
-    private async Task PumpAsync(Guid channelAccountId, Pump pump, CancellationToken shutdown)
+    private async Task PumpAsync(Guid accountId, Pump pump, CancellationToken shutdown)
     {
         while (true)
         {
@@ -85,7 +87,7 @@ internal sealed class ZaloOutboundDispatcher
                 {
                     pump.Running = false;
                     pump.Retired = true;
-                    _ = _pumps.TryRemove(new System.Collections.Generic.KeyValuePair<Guid, Pump>(channelAccountId, pump));
+                    _ = _pumps.TryRemove(new KeyValuePair<Guid, Pump>(accountId, pump));
                     return;
                 }
 
@@ -94,24 +96,24 @@ internal sealed class ZaloOutboundDispatcher
 
             try
             {
-                await _sender.ProcessAccountAsync(pump.OrganizationId, channelAccountId, shutdown).ConfigureAwait(false);
+                await _pass(pump.Scope, accountId, shutdown).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
             {
-                // Shutdown: the sender already released never-started jobs.
+                // Shutdown: the pass already released what it had not started.
             }
             catch (Exception ex)
             {
-                _logger.OutboundPumpFailed(channelAccountId, ex.GetType().Name);
+                _onFault(accountId, ex);
             }
         }
     }
 
     private sealed class Pump
     {
-        public Pump(OrganizationId organizationId) => this.OrganizationId = organizationId;
+        public Pump(TScope scope) => this.Scope = scope;
 
-        public OrganizationId OrganizationId { get; }
+        public TScope Scope { get; }
 
         public object Gate { get; } = new();
 
