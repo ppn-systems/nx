@@ -2,9 +2,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Identity.C2S;
 
@@ -14,8 +16,11 @@ namespace Nx.Contracts.Identity.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class ResetMemberPassword : PacketBase<ResetMemberPassword>, IPacketStaticOpcode
+public sealed partial class ResetMemberPassword : PacketBase<ResetMemberPassword>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="NewPassword"/>; must equal <c>IdentityValidationPolicy.MaxPasswordLength</c>.</summary>
+    public const int MaxNewPassword = 256;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.ResetMemberPassword;
 
@@ -26,4 +31,17 @@ public sealed partial class ResetMemberPassword : PacketBase<ResetMemberPassword
     /// <summary>Temporary password (cleared server-side after use).</summary>
     [SerializeOrder(1)]
     public string NewPassword { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.NewPassword, MaxNewPassword))
+        {
+            failureReason = "NewPassword exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

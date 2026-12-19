@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:lim="clr-namespace:Nx.UI.ViewModels.Composer;assembly=Nx.UI.ViewModels"
              xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
@@ -101,7 +102,7 @@
                                 Padding="10"
                                 Margin="0,4,0,0">
                             <StackPanel Spacing="8">
-                                <TextBox Text="{Binding EditCustomerNameInput, Mode=TwoWay}"
+                                <TextBox Text="{Binding EditCustomerNameInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.ContactDisplayName}"
                                          PlaceholderText="{Binding L.OmnichannelCustomerNamePlaceholder}"
                                          FontSize="12.5"
                                          Padding="8,6" />
@@ -1326,8 +1327,8 @@
 
                 <!-- 4. < Board Sub-Pane -->
                 <StackPanel IsVisible="{Binding DetailsDrawer.IsBoard}" Spacing="10" Margin="14,12">
-                    <TextBox Text="{Binding Board.NewItemTitle, Mode=TwoWay}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
-                    <TextBox Text="{Binding Board.NewItemContent, Mode=TwoWay}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="56" TextWrapping="Wrap" />
+                    <TextBox Text="{Binding Board.NewItemTitle, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.BoardTitle}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
+                    <TextBox Text="{Binding Board.NewItemContent, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="56" TextWrapping="Wrap" />
                     <Grid ColumnDefinitions="*,Auto">
                         <CheckBox IsChecked="{Binding Board.NewItemIsReminder, Mode=TwoWay}" Content="{Binding L.BoardReminderKindLabel}" />
                         <Button Grid.Column="1" Command="{Binding Board.CreateCommand}" Padding="12,6" CornerRadius="6" Background="{DynamicResource Nx.Accent}">
@@ -1475,7 +1476,7 @@
                     <Grid ColumnDefinitions="*,6,Auto">
                         <TextBox x:Name="InChatSearchBox"
                                  Grid.Column="0"
-                                 Text="{Binding InChatSearch.Query, Mode=TwoWay}"
+                                 Text="{Binding InChatSearch.Query, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.SearchQuery}"
                                  PlaceholderText="{Binding L.SearchInChatPlaceholder}">
                             <TextBox.KeyBindings>
                                 <KeyBinding Gesture="Enter" Command="{Binding InChatSearch.ExecuteCommand}" />

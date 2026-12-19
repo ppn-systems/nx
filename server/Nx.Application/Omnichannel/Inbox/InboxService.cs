@@ -108,7 +108,7 @@ public sealed class InboxService : IInboxService
 
         string name = (displayName ?? string.Empty).Trim();
         string rawPhone = (phone ?? string.Empty).Trim();
-        if (contactId == Guid.Empty || name.Length > MaxDisplayNameLength)
+        if (contactId == Guid.Empty || name.Length > MaxDisplayNameLength || rawPhone.Length > IdentityValidationPolicy.MaxPhoneNumberLength)
         {
             return OpStatus.Invalid;
         }

@@ -3,6 +3,7 @@
 
 using System;
 using Nalix.Abstractions.Serialization;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Omnichannel;
 
@@ -13,6 +14,18 @@ namespace Nx.Contracts.Omnichannel;
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class QuickReplyWire
 {
+    /// <summary>Wire-level bound for <see cref="Shortcut"/>; must equal <c>QuickReplyTemplateRenderer.ShortcutMaxLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxShortcut = 32 + WireBounds.TextSlack;
+
+    /// <summary>Wire-level bound for <see cref="Title"/>; must equal <c>QuickReplyService.TitleMaxLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxTitle = 80 + WireBounds.TextSlack;
+
+    /// <summary>Wire-level bound for <see cref="Body"/>; must equal <c>QuickReplyTemplateRenderer.BodyMaxLength</c>.</summary>
+    public const int MaxBody = 4000;
+
+    /// <summary>Wire-level bound for <see cref="AttachmentObjectIds"/>; must equal <c>QuickReplyTemplateRenderer.MaxAttachments</c>.</summary>
+    public const int MaxAttachmentObjectIds = 5;
+
     /// <summary>Factory method required by Nalix <c>LiteSerializer.Fill</c>.</summary>
     public static QuickReplyWire Create() => new();
 
@@ -59,4 +72,31 @@ public sealed partial class QuickReplyWire
     /// <summary>Last update time in Unix milliseconds.</summary>
     [SerializeOrder(10)]
     public long UpdatedAtUnixMs { get; set; }
+
+    /// <summary>Returns <see langword="true"/> when every bounded member is within its wire bound.</summary>
+    /// <returns>Whether this instance is within bounds.</returns>
+    public bool IsWithinBounds()
+    {
+        if (!WireBounds.Within(this.Shortcut, MaxShortcut))
+        {
+            return false;
+        }
+
+        if (!WireBounds.Within(this.Title, MaxTitle))
+        {
+            return false;
+        }
+
+        if (!WireBounds.Within(this.Body, MaxBody))
+        {
+            return false;
+        }
+
+        if (!WireBounds.Within(this.AttachmentObjectIds, MaxAttachmentObjectIds))
+        {
+            return false;
+        }
+
+        return true;
+    }
 }
