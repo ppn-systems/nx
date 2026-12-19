@@ -30,7 +30,7 @@ public sealed class ConversationLabelServiceTests
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 0, 15, 0, TimeSpan.Zero));
         InMemoryIdentityStore identityStore = new();
-        InMemoryChatStore chatStore = new();
+        InMemoryChatStore chatStore = new(time);
         StubRealtimePublisher realtime = new();
 
         OrganizationId orgA = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"));

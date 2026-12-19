@@ -227,7 +227,7 @@ public sealed class ContactRelationshipLifecycleTests
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
             InMemoryIdentityStore identity = new();
-            InMemoryChatStore chat = new();
+            InMemoryChatStore chat = new(time);
             RecordingRealtimePublisher realtime = new();
 
             await SeedAsync(identity, s_orgA, s_alice, "alice@a.vn", MemberStatus.Active, time).ConfigureAwait(true);

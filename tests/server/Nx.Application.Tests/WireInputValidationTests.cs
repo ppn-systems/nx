@@ -37,7 +37,7 @@ public sealed class WireInputValidationTests
 
     private readonly FakeTimeProvider _time = new(s_now);
     private readonly InMemoryIdentityStore _identity = new();
-    private readonly InMemoryChatStore _chat = new();
+    private readonly InMemoryChatStore _chat;
     private readonly InMemoryStorageObjectStore _storage = new();
     private readonly IRealtimePublisher _realtime = Substitute.For<IRealtimePublisher>();
     private readonly ChatRoomService _service;
@@ -46,6 +46,7 @@ public sealed class WireInputValidationTests
 
     public WireInputValidationTests()
     {
+        _chat = new InMemoryChatStore(_time);
         _service = ChatRoomServiceComposer.Create(_chat, _identity, _realtime, _time, _storage);
         this.SeedMember(_org, _alice);
     }

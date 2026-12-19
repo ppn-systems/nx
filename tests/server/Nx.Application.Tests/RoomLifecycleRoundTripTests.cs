@@ -95,11 +95,9 @@ public sealed class RoomLifecycleRoundTripTests
     {
         private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 3, 0, 0, TimeSpan.Zero));
         private readonly InMemoryIdentityStore _identity = new();
-        private readonly InMemoryChatStore _store = new();
+        private readonly InMemoryChatStore _store;
 
-        private Fixture()
-        {
-        }
+        private Fixture() => _store = new InMemoryChatStore(_time);
 
         public RoomLifecycleService Service { get; private set; } = null!;
 

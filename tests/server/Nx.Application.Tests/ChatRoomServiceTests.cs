@@ -26,7 +26,7 @@ namespace Nx.Application.Tests;
 public sealed class ChatRoomServiceTests
 {
     private readonly InMemoryIdentityStore _identityStore = new();
-    private readonly InMemoryChatStore _chatStore = new();
+    private readonly InMemoryChatStore _chatStore;
     private readonly RecordingRealtimePublisher _realtime = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
     private readonly ChatRoomService _service;
@@ -41,6 +41,7 @@ public sealed class ChatRoomServiceTests
 
     public ChatRoomServiceTests()
     {
+        _chatStore = new InMemoryChatStore(_time);
         _service = ChatRoomServiceComposer.Create(
             _chatStore,
             _identityStore,

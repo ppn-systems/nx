@@ -34,7 +34,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _identityStore = new();
-    private readonly InMemoryChatStore _chatStore = new();
+    private readonly InMemoryChatStore _chatStore;
     private readonly InMemoryStorageObjectStore _storageStore = new();
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
@@ -47,6 +47,8 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
     private MemberId _bobId;
     private MemberId _guestAId;
     private MemberId _malloryBId;
+
+    public ChatWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time);
 
     public async Task InitializeAsync()
     {

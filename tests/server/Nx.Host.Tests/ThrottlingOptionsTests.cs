@@ -1,0 +1,76 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Host.Configuration;
+using Xunit;
+
+namespace Nx.Host.Tests;
+
+public sealed class ThrottlingOptionsTests
+{
+    [Fact]
+    public void Parse_NullEmptyAndWhitespace_UseOfficeSizedDefaults()
+    {
+        ThrottlingOptions options = ThrottlingOptions.Parse(null, "", "  ");
+        Assert.Equal(600, options.MaxConnectionsPerIp);
+        Assert.Equal(1500, options.ConnectAttemptsPerWindow);
+        Assert.Equal(50, options.AddressFactor);
+        Assert.Equal(50, options.RateLimit.AddressFactor);
+    }
+
+    [Fact]
+    public void Parse_ValidValues_AreUsed()
+    {
+        ThrottlingOptions options = ThrottlingOptions.Parse(" 3 ", "100", "7");
+        Assert.Equal(3, options.MaxConnectionsPerIp);
+        Assert.Equal(100, options.ConnectAttemptsPerWindow);
+        Assert.Equal(7, options.AddressFactor);
+        Assert.Equal(7, options.RateLimit.AddressFactor);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("abc")]
+    [InlineData("10001")]
+    public void Parse_InvalidPerIp_ThrowsNamingTheVariableOnly(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        AssertRejected(() => ThrottlingOptions.Parse(value, null, null), ThrottlingOptions.MaxConnectionsPerIpVariable, value);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("abc")]
+    [InlineData("1000001")]
+    public void Parse_InvalidWindow_ThrowsNamingTheVariableOnly(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        AssertRejected(() => ThrottlingOptions.Parse(null, value, null), ThrottlingOptions.ConnectAttemptsVariable, value);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("abc")]
+    [InlineData("1001")]
+    public void Parse_InvalidFactor_ThrowsNamingTheVariableOnly(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        AssertRejected(() => ThrottlingOptions.Parse(null, null, value), ThrottlingOptions.AddressFactorVariable, value);
+    }
+
+    private static void AssertRejected(Func<ThrottlingOptions> parse, string variable, string value)
+    {
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(parse);
+        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
+
+        // A lone "0" is also part of the stated range, so only longer or non-numeric input can prove the value is not echoed.
+        if (value.Length > 1)
+        {
+            Assert.DoesNotContain(value, ex.Message.Replace(variable, string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        }
+    }
+}

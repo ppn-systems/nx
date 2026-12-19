@@ -68,6 +68,9 @@ internal sealed class HostOptions
     /// <summary>Trusted-proxy real client address settings (<c>NX_TRUSTED_PROXIES</c>, <c>NX_CLIENT_IP_HEADER</c>).</summary>
     public ClientAddressOptions ClientAddress { get; init; } = new();
 
+    /// <summary>Per-address connection quotas and packet-limit multiple (<c>NX_MAX_CONNECTIONS_PER_IP</c>, <c>NX_CONNECT_ATTEMPTS_PER_IP_WINDOW</c>, <c>NX_RATE_LIMIT_IP_FACTOR</c>).</summary>
+    public ThrottlingOptions Throttling { get; init; } = new();
+
     public static HostOptions FromEnvironment()
     {
         ushort port = 57300;
@@ -123,6 +126,7 @@ internal sealed class HostOptions
             PageTokenKey = ReadOptional("NX_PAGE_TOKEN_KEY"),
             WebSocketAllowedOrigins = ParseAllowedOrigins(Environment.GetEnvironmentVariable(AllowedOriginsVariable)),
             ClientAddress = ClientAddressOptions.Parse(ReadOptional(ClientAddressOptions.TrustedProxiesVariable), ReadOptional(ClientAddressOptions.HeaderVariable)),
+            Throttling = ThrottlingOptions.Parse(ReadOptional(ThrottlingOptions.MaxConnectionsPerIpVariable), ReadOptional(ThrottlingOptions.ConnectAttemptsVariable), ReadOptional(ThrottlingOptions.AddressFactorVariable)),
         };
     }
 
