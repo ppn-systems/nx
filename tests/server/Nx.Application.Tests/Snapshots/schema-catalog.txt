@@ -332,6 +332,7 @@ column | omni_tag.name_folded text notnull=false gen=s ident= default=lower(nx_u
 column | omni_tag.organization_id uuid notnull=true gen= ident= default= collation=-
 column | omni_tag.sort_order integer notnull=true gen= ident= default=0 collation=-
 column | omni_tag.updated_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
+column | organization.chat_receipts_enabled boolean notnull=true gen= ident= default=true collation=-
 column | organization.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | organization.home_websocket_url text notnull=false gen= ident= default= collation="default"
 column | organization.id uuid notnull=true gen= ident= default= collation=-
