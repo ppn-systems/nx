@@ -182,6 +182,42 @@ public sealed partial class SocketSession
         return reply.Status;
     }
 
+    /// <inheritdoc />
+    public async Task<PrivacyNoticeStatusSnapshot?> GetPrivacyNoticeStatusAsync(CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<GetPrivacyNoticeStatus> lease = PacketFactory<GetPrivacyNoticeStatus>.Acquire();
+        using GetPrivacyNoticeStatusReply reply = await this
+            .RequestAsync<GetPrivacyNoticeStatusReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        if (reply.Status != OpStatus.Ok)
+        {
+            return null;
+        }
+
+        return new PrivacyNoticeStatusSnapshot(
+            reply.CurrentVersion,
+            reply.AcknowledgedVersion,
+            reply.AcknowledgedAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(reply.AcknowledgedAtUnixMs) : null);
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> AcknowledgePrivacyNoticeAsync(int version, CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<AcknowledgePrivacyNotice> lease = PacketFactory<AcknowledgePrivacyNotice>.Acquire();
+        lease.Value.Version = version;
+
+        using MutationResult reply = await this
+            .RequestAsync<MutationResult>(lease.Value, DefaultRequestTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return reply.Status;
+    }
+
     /// <summary>Lists all system and custom RBAC roles in the caller's organization.</summary>
     public async Task<(OpStatus Status, OrganizationRoleDefinitionWire[] Roles)> ListOrganizationRolesAsync(
         CancellationToken ct = default)

@@ -20,6 +20,9 @@
     case AdminState.MustChangePassword:
         <ChangePasswordForm />
         break;
+    case AdminState.PrivacyNoticeRequired:
+        <PrivacyNoticeForm />
+        break;
     default:
         <div class="shell">
             @if (Session.IsOffline)
