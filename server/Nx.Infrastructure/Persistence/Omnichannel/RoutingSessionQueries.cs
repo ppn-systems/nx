@@ -90,7 +90,7 @@ internal static class RoutingSessionQueries
         {
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
-                rows.Add(new AgentLoad(reader.GetGuid(0), reader.GetInt32(1), reader.GetInt32(2)));
+                rows.Add(new AgentLoad(reader.GetGuid(0), reader.GetInt32(1)));
             }
         }
 

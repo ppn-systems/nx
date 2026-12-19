@@ -2,17 +2,92 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using Nx.Connector.Messenger.Configuration;
+using Nx.Connector.Messenger.Graph;
+using Nx.Connector.Messenger.Internal;
+using Nx.Connector.Messenger.Outbound;
+using Nx.Connector.Messenger.Runtime;
+using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Omnichannel;
 
 namespace Nx.Connector.Messenger;
 
 /// <summary>
 /// Entry point for the Nx Facebook Page Messenger connector satellite.
-/// Consumes outbound messages from PostgreSQL outbox and calls the Meta Graph API.
+/// Consumes outbound messages from the PostgreSQL outbox (LISTEN/NOTIFY plus a fallback sweep) and calls the Meta Graph Send API.
 /// </summary>
 public static class Program
 {
     /// <summary>
-    /// Starts the Messenger connector satellite.
+    /// Starts the Messenger connector satellite and runs until SIGTERM/SIGINT.
     /// </summary>
-    public static void Main() => Console.WriteLine("Nx.Connector.Messenger skeleton ready.");
+    public static async Task<int> Main()
+    {
+        MessengerConnectorOptions options;
+        try
+        {
+            options = MessengerConnectorOptions.Load(static name => Environment.GetEnvironmentVariable(name));
+        }
+        catch (MessengerConfigurationException ex)
+        {
+            await Console.Error.WriteLineAsync(ex.Message).ConfigureAwait(false);
+            return 1;
+        }
+
+        using ILoggerFactory loggerFactory = LoggerFactory.Create(static builder => builder.AddSimpleConsole());
+        ILogger logger = loggerFactory.CreateLogger("Nx.Connector.Messenger");
+
+        using CancellationTokenSource shutdown = new();
+        using PosixSignalRegistration term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+        {
+            context.Cancel = true;
+            shutdown.Cancel();
+        });
+        Console.CancelKeyPress += (_, e) =>
+        {
+            e.Cancel = true;
+            shutdown.Cancel();
+        };
+
+        NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.ConnectionString);
+        await using (dataSource.ConfigureAwait(false))
+        {
+            PostgresRuntimeRoleGuard.RuntimeRoleStatus roleStatus =
+                await PostgresRuntimeRoleGuard.InspectAsync(dataSource, shutdown.Token).ConfigureAwait(false);
+            if (roleStatus.IsPrivileged)
+            {
+                if (!PostgresRuntimeRoleGuard.IsDevelopment(options.Environment))
+                {
+                    logger.PrivilegedRoleRefused(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
+                    return 78;
+                }
+
+                logger.PrivilegedRoleAllowedInDevelopment(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
+            }
+
+            PostgresChannelRegistryStore channelRegistry = new(dataSource);
+            PostgresChannelAccountStore accounts = new(dataSource);
+            PostgresOutboundJobStore outboundJobs = new(dataSource);
+            PostgresNotificationListener listener = new(options.ConnectionString, errorObserver: MessengerConnectorSupervisor.CreateListenerErrorObserver(logger));
+
+            // One long-lived client; the per-call deadline is the sender's, so the HttpClient itself never times out.
+            using HttpClient http = new() { BaseAddress = new Uri(options.GraphBaseUrl), Timeout = Timeout.InfiniteTimeSpan };
+            MessengerGraphClient graph = new(http, options.GraphVersion, logger);
+            MessengerOutboundSender sender = new(outboundJobs, accounts, graph, options, TimeProvider.System, logger);
+            MessengerOutboundDispatcher dispatcher = new(sender, logger);
+            MessengerConnectorSupervisor supervisor = new(channelRegistry, accounts, listener, sender, dispatcher, options.SweepInterval, TimeProvider.System, logger);
+
+            logger.Started(options.Environment);
+            await supervisor.RunAsync(shutdown.Token).ConfigureAwait(false);
+        }
+
+        logger.Stopped();
+        return 0;
+    }
 }

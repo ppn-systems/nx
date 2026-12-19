@@ -39,19 +39,6 @@ internal static class SqlEnumValues
     public const string VisibilityModeAll = "1";
     public const string VisibilityModeAssignedAndUnassigned = "2";
 
-    public const string AssigneeFilterAny = "0";
-    public const string AssigneeFilterMe = "1";
-    public const string AssigneeFilterUnassigned = "2";
-    public const string AssigneeFilterMember = "3";
-
-    public const string ReplyFilterAny = "0";
-    public const string ReplyFilterUnreplied = "1";
-    public const string ReplyFilterReadNotReplied = "2";
-
-    public const string PhoneFilterAny = "0";
-    public const string PhoneFilterHasPhone = "1";
-    public const string PhoneFilterNoPhone = "2";
-
     public const string ContactPhoneSourceNone = "0";
     public const string ContactPhoneSourceDetected = "1";
     public const string ContactPhoneSourceAgent = "2";

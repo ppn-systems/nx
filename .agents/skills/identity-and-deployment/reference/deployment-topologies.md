@@ -18,8 +18,7 @@ Sidecar and server share the DB; sidecar never implements chat logic. Sidecar â†
 ## 2. Transport security & TLS
 
 - WebSocket (`/ws/`, the only transport): TLS (`wss://`) terminates at the reverse proxy / Cloudflare Tunnel; Nalix encryption (X25519 + ChaCha20-Poly1305) stays on inside (defense in depth). The client pins the server key after the user confirms the TOFU fingerprint (`AllowTofu=false`). TBD: whether to disable inner encryption on WSS for CPU savings, default keep it.
-- Reverse proxy must pass the real client IP; configure Nalix `ConnectionGuard` trusted proxies so
-  `X-Forwarded-For` is trusted only from the proxy (Nalix rule).
+- Reverse proxy must pass the real client IP: `Nx.Host` honours the forwarded header only from the peers listed in `NX_TRUSTED_PROXIES` (compose pins `cloudflared` at `172.30.77.2/32`), never from an unlisted peer and never `/0`.
 - Certificates: ACME (Let's Encrypt) for internet-facing self-host; customer-provided cert for
   intranet. HSTS on sidecar. TLS 1.2+ only, prefer 1.3.
 - At rest: PostgreSQL volume encryption (disk/LUKS/cloud) + encrypted backups; object storage SSE.

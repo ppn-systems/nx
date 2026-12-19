@@ -87,8 +87,8 @@ public sealed class OmnichannelService : IOmnichannelService
         => _sync.SyncConversationAsync(context, conversationId, afterSeq, limit, ct);
 
     /// <inheritdoc />
-    public Task<AppendMessageResult> SendReplyAsync(RequestContext context, SendReplyCommand command, CancellationToken ct = default)
-        => _outbound.SendReplyAsync(context, command, ct);
+    public Task<AppendMessageResult> SendChannelMessageAsync(RequestContext context, SendChannelMessageCommand command, CancellationToken ct = default)
+        => _outbound.SendChannelMessageAsync(context, command, ct);
 
     /// <inheritdoc />
     public Task<AppendMessageResult> AddInternalNoteAsync(

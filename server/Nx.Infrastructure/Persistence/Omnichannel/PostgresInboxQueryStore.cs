@@ -15,12 +15,11 @@ using Nx.Domain.Omnichannel.Inbox;
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
-/// PostgreSQL implementation of <see cref="IInboxQueryStore"/>: one static parameterized statement per sort order
-/// (search text is a parameter only) running under forced row-level security.
+/// PostgreSQL implementation of <see cref="IInboxQueryStore"/>: static parameterized statements running under forced
+/// row-level security.
 /// </summary>
 public sealed class PostgresInboxQueryStore : IInboxQueryStore
 {
-    private const int MaxLimit = 100;
     private const int MaxVisibilityIds = 100;
 
     private readonly NpgsqlDataSource _dataSource;
@@ -30,65 +29,6 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;
-    }
-
-    /// <inheritdoc />
-    public async Task<InboxPage> QueryAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        bool applyVisibility,
-        InboxQuery query,
-        long cursorSortKeyUnixMs,
-        Guid cursorConversationId,
-        int limit,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(query);
-        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, MaxLimit);
-        ArgumentOutOfRangeException.ThrowIfNegative(cursorSortKeyUnixMs);
-
-        Guid[] accounts = [.. query.ChannelAccountIds];
-        short[] states = new short[query.States.Count];
-        for (int i = 0; i < states.Length; i++)
-        {
-            states[i] = (short)query.States[i];
-        }
-
-        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            bool byWaiting = query.Sort == ConversationSort.WaitingLongest;
-            NpgsqlBatchCommand first = session.CreateFirstCommand(
-                byWaiting ? InboxQuerySql.QueryByWaiting : InboxQuerySql.QueryByLastMessage);
-            Add(first, organizationId.Value);                     // $1
-            Add(first, memberId.Value);                           // $2
-            Add(first, applyVisibility);                          // $3
-            Add(first, accounts);                                 // $4
-            Add(first, states);                                   // $5
-            Add(first, (short)query.Assignee);                    // $6
-            Add(first, query.AssigneeMemberId);                   // $7
-            Add(first, (Guid[])[.. query.TagIds]);                // $8
-            Add(first, query.TagMatchAll);                        // $9
-            Add(first, query.UnreadOnly);                         // $10
-            Add(first, (short)query.Reply);                       // $11
-            Add(first, (short)query.Phone);                       // $12
-            Add(first, query.From);                               // $13
-            Add(first, query.To);                                 // $14
-            Add(first, query.Text);                               // $15
-            Add(first, cursorSortKeyUnixMs);                      // $16
-            Add(first, cursorConversationId);                     // $17
-            Add(first, limit + 1);                                // $18
-
-            List<ConversationSummary> rows = await ReadRowsAsync(session, ct).ConfigureAwait(false);
-            bool hasMore = rows.Count > limit;
-            if (hasMore)
-            {
-                rows.RemoveAt(rows.Count - 1);
-            }
-
-            return new InboxPage(rows, hasMore);
-        }
     }
 
     /// <inheritdoc />

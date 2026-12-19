@@ -12,7 +12,7 @@ using Nx.Domain.Omnichannel.Routing;
 namespace Nx.Abstractions.Persistence.Omnichannel;
 
 /// <summary>
-/// Persistence port for the agent availability concern: per-member receive status and the open-conversation load counts.
+/// Persistence port for the agent availability concern: per-member receive status and the unreplied-conversation load counts.
 /// Every method is scoped by <see cref="OrganizationId"/>.
 /// </summary>
 public interface IAgentAvailabilityStore

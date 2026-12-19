@@ -45,8 +45,8 @@ public interface IOmnichannelService
         int limit,
         CancellationToken ct = default);
 
-    /// <summary>Sends an agent reply (queues an outbound job).</summary>
-    Task<AppendMessageResult> SendReplyAsync(RequestContext context, SendReplyCommand command, CancellationToken ct = default);
+    /// <summary>Sends an agent message (queues an outbound job).</summary>
+    Task<AppendMessageResult> SendChannelMessageAsync(RequestContext context, SendChannelMessageCommand command, CancellationToken ct = default);
 
     /// <summary>Adds an internal note; never queues outbound delivery.</summary>
     Task<AppendMessageResult> AddInternalNoteAsync(

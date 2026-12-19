@@ -1,0 +1,173 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Connector.Messenger.Internal;
+using Nx.Connector.Messenger.Outbound;
+using Nx.Contracts.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+
+namespace Nx.Connector.Messenger.Runtime;
+
+/// <summary>
+/// Long-running loop of the connector: one LISTEN connection (catch-up sweep on every (re)connect) and a periodic
+/// fallback sweep. Everything it does is driven by PostgreSQL tables; it never talks to Nx.Host.
+/// </summary>
+internal sealed class MessengerConnectorSupervisor
+{
+    public const string OutboundChannel = "nx_omni_outbound";
+
+    private static readonly TimeSpan s_shutdownBudget = TimeSpan.FromSeconds(10);
+
+    private readonly IChannelRegistryStore _registry;
+    private readonly IChannelAccountStore _accounts;
+    private readonly IPostgresNotificationListener _listener;
+    private readonly MessengerOutboundSender _sender;
+    private readonly MessengerOutboundDispatcher _dispatcher;
+    private readonly TimeSpan _sweepInterval;
+    private readonly TimeProvider _time;
+    private readonly ILogger _logger;
+    private IReadOnlyDictionary<Guid, OrganizationId> _managed = new Dictionary<Guid, OrganizationId>();
+
+    public MessengerConnectorSupervisor(
+        IChannelRegistryStore registry,
+        IChannelAccountStore accounts,
+        IPostgresNotificationListener listener,
+        MessengerOutboundSender sender,
+        MessengerOutboundDispatcher dispatcher,
+        TimeSpan sweepInterval,
+        TimeProvider time,
+        ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(listener);
+        ArgumentNullException.ThrowIfNull(sender);
+        ArgumentNullException.ThrowIfNull(dispatcher);
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(logger);
+        _registry = registry;
+        _accounts = accounts;
+        _listener = listener;
+        _sender = sender;
+        _dispatcher = dispatcher;
+        _sweepInterval = sweepInterval;
+        _time = time;
+        _logger = logger;
+    }
+
+    /// <summary>Observer for the notification listener's failures: logs the exception type name only.</summary>
+    internal static Action<Exception> CreateListenerErrorObserver(ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        return ex => logger.ListenerFailed(ex.GetType().Name);
+    }
+
+    /// <summary>Runs until <paramref name="ct"/> is cancelled, then waits up to 10 seconds for running pumps.</summary>
+    public async Task RunAsync(CancellationToken ct)
+    {
+        Task listen = _listener.RunAsync([OutboundChannel], this.OnNotificationAsync, this.SweepAsync, ct);
+        Task periodic = this.PeriodicSweepAsync(ct);
+        try
+        {
+            await Task.WhenAll(listen, periodic).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Shutdown requested.
+        }
+        finally
+        {
+            try
+            {
+                await _dispatcher.WhenIdleAsync().WaitAsync(s_shutdownBudget, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                // Bounded by the shutdown budget; unfinished never-started jobs are recovered by the lease sweep.
+            }
+        }
+    }
+
+    /// <summary>One full pass: signal active Facebook Page accounts, fail the queue of inactive ones.</summary>
+    public async Task SweepAsync(CancellationToken ct)
+    {
+        IReadOnlyDictionary<Guid, OrganizationId> previous = _managed;
+        Dictionary<Guid, OrganizationId> next = [];
+        IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> registered = await _registry
+            .ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, ct)
+            .ConfigureAwait(false);
+        foreach ((OrganizationId organizationId, Guid accountId) in registered)
+        {
+            try
+            {
+                ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+                if (account is { State: ChannelAccountState.Active })
+                {
+                    next[accountId] = organizationId;
+                    _dispatcher.Signal(organizationId, accountId, ct);
+                }
+                else if (account is { State: ChannelAccountState.NeedsRelogin or ChannelAccountState.Disabled })
+                {
+                    await _sender.FailPendingAsync(organizationId, accountId, ct).ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                _logger.SweepItemFailed("outbound", ex.GetType().Name);
+                if (previous.TryGetValue(accountId, out OrganizationId known))
+                {
+                    next[accountId] = known;
+                }
+            }
+        }
+
+        _managed = next;
+    }
+
+    private async Task PeriodicSweepAsync(CancellationToken ct)
+    {
+        using PeriodicTimer timer = new(_sweepInterval, _time);
+        while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
+        {
+            try
+            {
+                await this.SweepAsync(ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.SweepFailed(ex);
+            }
+        }
+    }
+
+    // Payloads are "<org>:<job>:<channelAccountId>"; they are routing hints only, the sweep re-reads the tables.
+    // Never awaits a send: the dispatcher runs the pump in the background.
+    internal Task OnNotificationAsync(string channel, string payload, CancellationToken ct)
+    {
+        if (!string.Equals(channel, OutboundChannel, StringComparison.Ordinal))
+        {
+            return Task.CompletedTask;
+        }
+
+        string[] parts = payload.Split(':');
+        if (parts.Length >= 3
+            && Guid.TryParse(parts[0], CultureInfo.InvariantCulture, out Guid org)
+            && Guid.TryParse(parts[2], CultureInfo.InvariantCulture, out Guid accountId)
+            && _managed.TryGetValue(accountId, out OrganizationId managedOrg)
+            && managedOrg == new OrganizationId(org))
+        {
+            _dispatcher.Signal(managedOrg, accountId, ct);
+        }
+
+        return Task.CompletedTask;
+    }
+}

@@ -197,7 +197,6 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
             memberId,
             availability,
             _presence.IsOnline(organizationId, new MemberId(memberId)),
-            load.OpenAssigned,
             load.Unreplied);
     }
 }
