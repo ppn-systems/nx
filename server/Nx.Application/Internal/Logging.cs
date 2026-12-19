@@ -52,4 +52,29 @@ internal static partial class Logging
         Level = LogLevel.Error,
         Message = "Storage pending sweep failed (scope {Scope}).")]
     public static partial void StoragePendingSweepFailed(this ILogger logger, Exception exception, string scope);
+
+    [LoggerMessage(
+        EventId = 2204,
+        Level = LogLevel.Information,
+        Message = "Retention purge OrganizationId={OrganizationId}, Tombstoned={Tombstoned}, ObjectsQueued={ObjectsQueued}, ObjectsDeleted={ObjectsDeleted}, AuditDeleted={AuditDeleted}, SessionsDeleted={SessionsDeleted}.")]
+    public static partial void RetentionPassCompleted(
+        this ILogger logger,
+        Guid organizationId,
+        int tombstoned,
+        int objectsQueued,
+        int objectsDeleted,
+        int auditDeleted,
+        int sessionsDeleted);
+
+    [LoggerMessage(
+        EventId = 2205,
+        Level = LogLevel.Warning,
+        Message = "Retention object deletion deferred OrganizationId={OrganizationId}, Count={Count}.")]
+    public static partial void RetentionObjectDeletionDeferred(this ILogger logger, Guid organizationId, int count);
+
+    [LoggerMessage(
+        EventId = 2206,
+        Level = LogLevel.Warning,
+        Message = "Retention purge failed OrganizationId={OrganizationId}, ExceptionType={ExceptionType}.")]
+    public static partial void RetentionOrganizationFailed(this ILogger logger, Guid organizationId, string exceptionType);
 }

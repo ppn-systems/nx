@@ -27,8 +27,11 @@ internal static class SqlEnumValues
 
     public const string MessageKindUser = "0";
 
+    public const string AuditActionPasswordSignInSucceeded = "6";
+
     public const string StorageObjectStatusPending = "1";
     public const string StorageObjectStatusCommitted = "2";
+    public const string StorageObjectStatusPendingDelete = "3";
 
     public const string StorageObjectPurposeChatAttachment = "4";
     public const string StorageObjectPurposeOmniMedia = "5";
