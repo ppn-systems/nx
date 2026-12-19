@@ -3,6 +3,8 @@
 
 using System;
 using System.Web;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Storage;
 using Nx.Sidecar.Storage;
 using Xunit;
 
@@ -16,11 +18,23 @@ public sealed class AwsS3ObjectUrlPresignerTests
     private static AwsS3ObjectUrlPresigner Create(bool pathStyle)
         => new("https://s3.example.test", "nx-bucket", "us-east-1", "AKIATEST", Secret, pathStyle);
 
+    internal static StoragePresignTicket Ticket(string method, string key, string contentType = "application/octet-stream", long size = 5)
+        => new()
+        {
+            Method = method,
+            OrganizationId = OrganizationId.NewVersion7(),
+            ObjectId = StorageObjectId.NewVersion7(),
+            ObjectKey = key,
+            ContentType = contentType,
+            SizeBytes = size,
+            ExpiresAtUnixMs = s_now.AddMinutes(5).ToUnixTimeMilliseconds(),
+        };
+
     [Fact]
     public void PathStyle_PutsBucketInPath()
     {
         using AwsS3ObjectUrlPresigner presigner = Create(true);
-        Uri url = new(presigner.CreatePresignedUrl("PUT", "org/obj.bin", s_now, TimeSpan.FromMinutes(5)));
+        Uri url = new(presigner.CreatePresignedUrl(Ticket("PUT", "org/obj.bin"), s_now, TimeSpan.FromMinutes(5)));
 
         Assert.Equal("s3.example.test", url.Host);
         Assert.Equal("/nx-bucket/org/obj.bin", url.AbsolutePath);
@@ -30,7 +44,7 @@ public sealed class AwsS3ObjectUrlPresignerTests
     public void VirtualHostStyle_PutsBucketInHost()
     {
         using AwsS3ObjectUrlPresigner presigner = Create(false);
-        Uri url = new(presigner.CreatePresignedUrl("GET", "org/obj.bin", s_now, TimeSpan.FromMinutes(5)));
+        Uri url = new(presigner.CreatePresignedUrl(Ticket("GET", "org/obj.bin"), s_now, TimeSpan.FromMinutes(5)));
 
         Assert.Equal("nx-bucket.s3.example.test", url.Host);
         Assert.Equal("/org/obj.bin", url.AbsolutePath);
@@ -40,7 +54,7 @@ public sealed class AwsS3ObjectUrlPresignerTests
     public void Expiry_ReflectsLifetime_AndSecretNeverAppears()
     {
         using AwsS3ObjectUrlPresigner presigner = Create(true);
-        string raw = presigner.CreatePresignedUrl("GET", "k", DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+        string raw = presigner.CreatePresignedUrl(Ticket("GET", "k"), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
         System.Collections.Specialized.NameValueCollection query = HttpUtility.ParseQueryString(new Uri(raw).Query);
 
         long expires = long.Parse(query["X-Amz-Expires"] ?? query["Expires"] ?? "0", System.Globalization.CultureInfo.InvariantCulture);
@@ -52,6 +66,69 @@ public sealed class AwsS3ObjectUrlPresignerTests
     public void UnknownMethod_Throws()
     {
         using AwsS3ObjectUrlPresigner presigner = Create(true);
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() => presigner.CreatePresignedUrl("DELETE", "k", s_now, TimeSpan.FromMinutes(1)));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => presigner.CreatePresignedUrl(Ticket("POST", "k"), s_now, TimeSpan.FromMinutes(1)));
+    }
+
+    [Fact]
+    public void Put_SignsContentType()
+    {
+        using AwsS3ObjectUrlPresigner presigner = Create(true);
+        string raw = presigner.CreatePresignedUrl(Ticket("PUT", "org/obj.bin", "text/plain", 5), s_now, TimeSpan.FromMinutes(5));
+        string signed = HttpUtility.ParseQueryString(new Uri(raw).Query)["X-Amz-SignedHeaders"] ?? string.Empty;
+
+        Assert.Contains("content-type", signed.Split(';'), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Get_ForcesAttachmentForHtmlAndSvg()
+    {
+        using AwsS3ObjectUrlPresigner presigner = Create(true);
+        foreach (string type in new[] { "text/html", "image/svg+xml" })
+        {
+            string raw = presigner.CreatePresignedUrl(Ticket("GET", "org/obj.bin", type), s_now, TimeSpan.FromMinutes(5));
+            System.Collections.Specialized.NameValueCollection query = HttpUtility.ParseQueryString(new Uri(raw).Query);
+
+            Assert.Equal("attachment", query["response-content-disposition"]);
+            Assert.Equal(type, query["response-content-type"]);
+        }
+    }
+
+    [Fact]
+    public void Get_OmitsDispositionForPng()
+    {
+        using AwsS3ObjectUrlPresigner presigner = Create(true);
+        string raw = presigner.CreatePresignedUrl(Ticket("GET", "org/obj.bin", "image/png"), s_now, TimeSpan.FromMinutes(5));
+        System.Collections.Specialized.NameValueCollection query = HttpUtility.ParseQueryString(new Uri(raw).Query);
+
+        Assert.Null(query["response-content-disposition"]);
+        Assert.Equal("image/png", query["response-content-type"]);
+    }
+
+    [Fact]
+    public void Head_And_Delete_UseInternalEndpointHost()
+    {
+        using AwsS3ObjectUrlPresigner presigner = new(
+            "https://files.example.test", "nx-bucket", "us-east-1", "AKIATEST", Secret, true, "http://object-storage:8333");
+
+        Uri put = new(presigner.CreatePresignedUrl(Ticket("PUT", "k"), s_now, TimeSpan.FromMinutes(5)));
+        Uri get = new(presigner.CreatePresignedUrl(Ticket("GET", "k"), s_now, TimeSpan.FromMinutes(5)));
+        Uri head = new(presigner.CreatePresignedUrl(Ticket("HEAD", "k"), s_now, TimeSpan.FromMinutes(5)));
+        Uri delete = new(presigner.CreatePresignedUrl(Ticket("DELETE", "k"), s_now, TimeSpan.FromMinutes(5)));
+
+        Assert.Equal("files.example.test", put.Host);
+        Assert.Equal("files.example.test", get.Host);
+        Assert.Equal("object-storage", head.Host);
+        Assert.Equal("object-storage", delete.Host);
+        Assert.Equal("http", head.Scheme);
+    }
+
+    [Fact]
+    public void Put_SignsContentLength()
+    {
+        using AwsS3ObjectUrlPresigner presigner = Create(true);
+        string raw = presigner.CreatePresignedUrl(Ticket("PUT", "org/obj.bin", "text/plain", 5), s_now, TimeSpan.FromMinutes(5));
+        string signed = HttpUtility.ParseQueryString(new Uri(raw).Query)["X-Amz-SignedHeaders"] ?? string.Empty;
+
+        Assert.Contains("content-length", signed.Split(';'), StringComparer.Ordinal);
     }
 }

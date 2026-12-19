@@ -129,16 +129,31 @@ public static class Program
                 ?? (string.Equals(options.EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase)
                     ? HmacKeccakStorageTicketSigner.DeriveDevelopmentDefaultSecret()
                     : string.Empty);
-            StorageService? storageService = string.IsNullOrWhiteSpace(storageSecret)
+            HmacKeccakStorageTicketSigner? storageSigner = string.IsNullOrWhiteSpace(storageSecret)
+                ? null
+                : new HmacKeccakStorageTicketSigner(storageSecret);
+            using System.Net.Http.HttpClient sidecarHttp = new();
+            Nx.Abstractions.Storage.IStoredObjectInspector? storageInspector = storageSigner is null
+                ? null
+                : !string.IsNullOrWhiteSpace(options.SidecarInternalUrl)
+                    ? new SidecarStoredObjectInspector(sidecarHttp, options.SidecarInternalUrl, storageSigner, TimeProvider.System)
+                    : PostgresRuntimeRoleGuard.IsDevelopment(options.EnvironmentName) ? null : new UnavailableStoredObjectInspector();
+            if (storageInspector is UnavailableStoredObjectInspector || storageSigner is null)
+            {
+                logger.StorageVerificationUnconfigured();
+            }
+
+            StorageService? storageService = storageSigner is null
                 ? null
                 : new StorageService(
                     storageObjectStore,
                     chatStores.Rooms,
                     store,
-                    new HmacKeccakStorageTicketSigner(storageSecret),
+                    storageSigner,
                     TimeProvider.System,
                     options.SidecarPublicUrl,
-                    OmnichannelComposition.CreateMediaAccess(omnichannelStores, omniRoutingStores));
+                    OmnichannelComposition.CreateMediaAccess(omnichannelStores, omniRoutingStores),
+                    storageInspector);
             ConnectionAuthThrottle authThrottle = new();
 
             if (!string.IsNullOrWhiteSpace(options.BootstrapOrganizationSlug)
@@ -282,6 +297,16 @@ public static class Program
                 Task inboundTask = inboundWorker.RunAsync(cts.Token);
                 Task relayTask = eventRelay.RunAsync(cts.Token);
                 Task routingTask = routingWorker.RunAsync(cts.Token);
+                Task storageSweepTask = storageInspector is null or UnavailableStoredObjectInspector
+                    ? Task.CompletedTask
+                    : new StoragePendingObjectSweeper(
+                        storageObjectStore,
+                        storageInspector,
+                        TimeProvider.System,
+                        TimeSpan.FromMinutes(10),
+                        Nx.Domain.Storage.StorageDomainPolicy.PendingUploadRetention,
+                        100,
+                        loggerFactory.CreateLogger<StoragePendingObjectSweeper>()).RunAsync(cts.Token);
 
                 try
                 {
@@ -290,7 +315,7 @@ public static class Program
                 finally
                 {
                     await cts.CancelAsync().ConfigureAwait(false);
-                    await Task.WhenAll(inboundTask, relayTask, routingTask).ConfigureAwait(false);
+                    await Task.WhenAll(inboundTask, relayTask, routingTask, storageSweepTask).ConfigureAwait(false);
                 }
             }
         }

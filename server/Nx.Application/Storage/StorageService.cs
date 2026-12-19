@@ -30,6 +30,7 @@ public sealed class StorageService : IStorageService
     private readonly TimeProvider _time;
     private readonly string _sidecarBaseUrl;
     private readonly MediaAccess? _omniMedia;
+    private readonly IStoredObjectInspector? _inspector;
 
     /// <summary>Initializes a new <see cref="StorageService"/>.</summary>
     public StorageService(
@@ -39,7 +40,8 @@ public sealed class StorageService : IStorageService
         IStorageTicketSigner ticketSigner,
         TimeProvider time,
         string sidecarBaseUrl,
-        MediaAccess? omniMedia = null)
+        MediaAccess? omniMedia = null,
+        IStoredObjectInspector? inspector = null)
     {
         ArgumentNullException.ThrowIfNull(objectStore);
         ArgumentNullException.ThrowIfNull(roomStore);
@@ -55,6 +57,7 @@ public sealed class StorageService : IStorageService
         _time = time;
         _sidecarBaseUrl = sidecarBaseUrl.TrimEnd('/');
         _omniMedia = omniMedia;
+        _inspector = inspector;
     }
 
     /// <inheritdoc />
@@ -192,11 +195,67 @@ public sealed class StorageService : IStorageService
             return OpStatus.Invalid;
         }
 
+        // A pending upload older than the sweep retention is abandoned: the sweeper may already be removing it, so it can no longer be completed.
+        StorageObjectRecord? pending = await _objectStore
+            .GetObjectAsync(context.OrganizationId, objectId, ct)
+            .ConfigureAwait(false);
+        if (pending is null
+            || pending.Status != StorageObjectStatus.Pending
+            || pending.UploaderId != context.MemberId
+            || _time.GetUtcNow() - pending.CreatedAt >= StorageDomainPolicy.PendingUploadRetention)
+        {
+            return OpStatus.NotFound;
+        }
+
+        if (_inspector is not null)
+        {
+            OpStatus verification = await this.VerifyStoredObjectAsync(context, pending, ct).ConfigureAwait(false);
+            if (verification != OpStatus.Ok)
+            {
+                return verification;
+            }
+        }
+
         bool committed = await _objectStore
             .CommitObjectAsync(context.OrganizationId, objectId, context.MemberId, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
 
         return committed ? OpStatus.Ok : OpStatus.NotFound;
+    }
+
+    /// <summary>
+    /// Verifies the bytes behind a pending row before it is committed: the object must exist and match the declared
+    /// size and normalized content type. A mismatch deletes the object; the row stays pending for the sweeper.
+    /// </summary>
+    private async Task<OpStatus> VerifyStoredObjectAsync(RequestContext context, StorageObjectRecord record, CancellationToken ct)
+    {
+        StorageObjectId objectId = record.Id;
+        StoredObjectProbe probe = await _inspector!
+            .HeadAsync(context.OrganizationId, objectId, record.ObjectKey, ct)
+            .ConfigureAwait(false);
+        if (probe.Status == StoredObjectProbeStatus.Missing)
+        {
+            return OpStatus.NotFound;
+        }
+
+        if (probe.Status != StoredObjectProbeStatus.Found)
+        {
+            return OpStatus.Unavailable;
+        }
+
+        string storedType = StorageDomainPolicy.TryNormalizeContentType(probe.ContentType, out string normalized)
+            ? normalized
+            : string.Empty;
+        if (probe.SizeBytes != record.SizeBytes
+            || !string.Equals(storedType, record.ContentType, StringComparison.Ordinal))
+        {
+            _ = await _inspector
+                .DeleteAsync(context.OrganizationId, objectId, record.ObjectKey, ct)
+                .ConfigureAwait(false);
+            return OpStatus.Invalid;
+        }
+
+        return OpStatus.Ok;
     }
 
     /// <inheritdoc />
