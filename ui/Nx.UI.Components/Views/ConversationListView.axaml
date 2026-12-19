@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.ConversationListView"
              x:DataType="vm:WorkspaceViewModel"
@@ -361,9 +362,11 @@
         </Border>
 
         <!-- Strangers Summary Row + Virtualized Conversation List -->
-        <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*">
+        <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto,*">
+            <views:AgentAvailabilityPanelView Grid.Row="0" IsVisible="{Binding IsOmnichannelSection}" />
+
             <!-- Manager notice: Zalo accounts that need to be signed in again; never dismissable -->
-            <Border Grid.Row="0"
+            <Border Grid.Row="1"
                     Background="{DynamicResource Nx.OverseeBannerBg}"
                     BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
                     BorderThickness="0,0,0,1"
@@ -382,7 +385,7 @@
             </Border>
 
             <Button x:Name="StrangersSummaryRow"
-                    Grid.Row="1"
+                    Grid.Row="2"
                     Command="{Binding OpenStrangersFilterCommand}"
                     IsVisible="{Binding ShowStrangersSummaryRow}"
                     HorizontalAlignment="Stretch"
@@ -450,7 +453,7 @@
             </Button>
 
             <ListBox x:Name="ConversationsListBox"
-                     Grid.Row="2"
+                     Grid.Row="3"
                      ItemsSource="{Binding Conversations}"
                      SelectedItem="{Binding SelectedConversation, Mode=TwoWay}"
                      SelectionMode="Single"

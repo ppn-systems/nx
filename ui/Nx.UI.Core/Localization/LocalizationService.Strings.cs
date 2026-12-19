@@ -1548,4 +1548,40 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>Room_UnitBadge_Team</c>.</summary>
     public string Room_UnitBadge_Team => this.Get(nameof(this.Room_UnitBadge_Team));
+
+    /// <summary>Localized string <c>AgentAvailabilityTitle</c>.</summary>
+    public string AgentAvailabilityTitle => this.Get(nameof(this.AgentAvailabilityTitle));
+
+    /// <summary>Localized string <c>AgentAvailabilityAvailable</c>.</summary>
+    public string AgentAvailabilityAvailable => this.Get(nameof(this.AgentAvailabilityAvailable));
+
+    /// <summary>Localized string <c>AgentAvailabilityAway</c>.</summary>
+    public string AgentAvailabilityAway => this.Get(nameof(this.AgentAvailabilityAway));
+
+    /// <summary>Localized string <c>AgentAvailabilityLocked</c>.</summary>
+    public string AgentAvailabilityLocked => this.Get(nameof(this.AgentAvailabilityLocked));
+
+    /// <summary>Localized string <c>AgentAvailabilityOffline</c>.</summary>
+    public string AgentAvailabilityOffline => this.Get(nameof(this.AgentAvailabilityOffline));
+
+    /// <summary>Localized string <c>AgentAvailabilityOnline</c>.</summary>
+    public string AgentAvailabilityOnline => this.Get(nameof(this.AgentAvailabilityOnline));
+
+    /// <summary>Localized string <c>AgentAvailabilityLockedByManager</c>.</summary>
+    public string AgentAvailabilityLockedByManager => this.Get(nameof(this.AgentAvailabilityLockedByManager));
+
+    /// <summary>Localized string <c>AgentAvailabilityForbidden</c>.</summary>
+    public string AgentAvailabilityForbidden => this.Get(nameof(this.AgentAvailabilityForbidden));
+
+    /// <summary>Localized string <c>AgentAvailabilityFailed</c>.</summary>
+    public string AgentAvailabilityFailed => this.Get(nameof(this.AgentAvailabilityFailed));
+
+    /// <summary>Localized string <c>AgentAvailabilityTeamTitle</c>.</summary>
+    public string AgentAvailabilityTeamTitle => this.Get(nameof(this.AgentAvailabilityTeamTitle));
+
+    /// <summary>Localized string <c>AgentAvailabilityUnreplied</c>.</summary>
+    public string AgentAvailabilityUnreplied => this.Get(nameof(this.AgentAvailabilityUnreplied));
+
+    /// <summary>Localized string <c>AgentAvailabilityUnknownMember</c>.</summary>
+    public string AgentAvailabilityUnknownMember => this.Get(nameof(this.AgentAvailabilityUnknownMember));
 }
