@@ -35,6 +35,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectStore
     private readonly Dictionary<(OrganizationId Org, Guid Member), List<DataSubjectExportSession>> _sessions = [];
     private readonly Dictionary<(OrganizationId Org, Guid Member), List<DeviceSessionId>> _activeSessions = [];
     private readonly Dictionary<(OrganizationId Org, Guid Member), int> _relations = [];
+    private readonly Dictionary<(OrganizationId Organization, Guid Member), int> _membershipCounts = [];
     private readonly Dictionary<(OrganizationId Org, Guid Contact), int> _inbound = [];
     private readonly List<InMemoryStoredObject> _objects = [];
     private readonly Dictionary<string, Exception> _faults = [];
@@ -558,6 +559,42 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectStore
             int deleted = Math.Min(limit, remaining);
             _relations[key] = remaining - deleted;
             return Task.FromResult(deleted);
+        }
+    }
+
+    /// <summary>Gets how many membership-removal batches ran.</summary>
+    public int MembershipBatchCalls { get; private set; }
+
+    /// <summary>Seeds the number of organization-unit and room memberships the member still holds.</summary>
+    public void SeedMemberships(OrganizationId organizationId, MemberId memberId, int count)
+    {
+        lock (_gate)
+        {
+            _membershipCounts[(organizationId, memberId.Value)] = count;
+        }
+    }
+
+    /// <summary>Gets the number of memberships still held by the member.</summary>
+    public int MembershipsRemaining(OrganizationId organizationId, MemberId memberId)
+    {
+        lock (_gate)
+        {
+            return _membershipCounts.TryGetValue((organizationId, memberId.Value), out int count) ? count : 0;
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<int> RemoveMemberMembershipsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            this.ThrowIfFaulted("memberships");
+            this.MembershipBatchCalls++;
+            (OrganizationId, Guid) key = (organizationId, memberId.Value);
+            int remaining = _membershipCounts.TryGetValue(key, out int count) ? count : 0;
+            int removed = Math.Min(limit, remaining);
+            _membershipCounts[key] = remaining - removed;
+            return Task.FromResult(removed);
         }
     }
 

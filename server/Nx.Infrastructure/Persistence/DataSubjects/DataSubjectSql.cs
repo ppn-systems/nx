@@ -434,4 +434,47 @@ internal static class DataSubjectSql
           AND NOT EXISTS (SELECT 1 FROM omni_message o WHERE o.organization_id = $1 AND o.attachment_object_id = s.id)
           AND NOT EXISTS (SELECT 1 FROM omni_contact c WHERE c.organization_id = $1 AND c.avatar_object_id = s.id);
         """;
+
+    // ---- Organization unit and room membership removal (lock order: organization unit row, then room row) ----
+
+    internal const string LockMemberOrganizationUnits = """
+        SELECT u.id, u.room_id
+        FROM org_unit u
+        JOIN org_unit_member m ON m.organization_id = u.organization_id AND m.unit_id = u.id
+        WHERE u.organization_id = $1 AND m.member_id = $2
+        ORDER BY u.id
+        FOR UPDATE OF u;
+        """;
+
+    internal const string DeleteMemberOrganizationUnitAssignments = """
+        DELETE FROM org_unit_member
+        WHERE organization_id = $1 AND member_id = $2;
+        """;
+
+    internal const string ListMemberRoomIdsBatch = """
+        SELECT room_id
+        FROM room_member
+        WHERE organization_id = $1 AND member_id = $2
+        ORDER BY room_id
+        LIMIT $3;
+        """;
+
+    internal const string LockRooms = """
+        SELECT id
+        FROM room
+        WHERE organization_id = $1 AND id = ANY($2::uuid[])
+        ORDER BY id
+        FOR UPDATE;
+        """;
+
+    internal const string DeleteMemberRoomMemberships = """
+        DELETE FROM room_member
+        WHERE organization_id = $1 AND member_id = $2 AND room_id = ANY($3::uuid[]);
+        """;
+
+    internal const string RecountRoomMemberCounts = """
+        UPDATE room
+        SET member_count = (SELECT count(*)::integer FROM room_member rm WHERE rm.organization_id = room.organization_id AND rm.room_id = room.id)
+        WHERE organization_id = $1 AND id = ANY($2::uuid[]);
+        """;
 }
