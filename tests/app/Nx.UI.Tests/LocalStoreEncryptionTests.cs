@@ -108,9 +108,6 @@ public sealed class LocalStoreEncryptionTests : IDisposable
         {
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(root, ScopeKey, "db.key")));
         }
-
-        await new FileScopeKeyStore(root).DeleteDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
-        Assert.False(File.Exists(Path.Combine(root, ScopeKey, "db.key")));
     }
 
     [Fact]

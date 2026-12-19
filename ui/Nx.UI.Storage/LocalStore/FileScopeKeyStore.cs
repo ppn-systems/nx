@@ -379,19 +379,6 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         }
     }
 
-    /// <inheritdoc />
-    public Task DeleteDatabaseKeyAsync(string scopeKey, CancellationToken ct = default)
-    {
-        string path = this.KeyPath(scopeKey);
-        ct.ThrowIfCancellationRequested();
-        if (File.Exists(path))
-        {
-            File.Delete(path);
-        }
-
-        return Task.CompletedTask;
-    }
-
     [GeneratedRegex("^[0-9a-f]{16}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex ScopeKeyPattern();
 

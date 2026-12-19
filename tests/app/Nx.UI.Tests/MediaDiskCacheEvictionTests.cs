@@ -188,7 +188,5 @@ public sealed class MediaDiskCacheEvictionTests : IDisposable
     {
         public Task<byte[]> GetOrCreateDatabaseKeyAsync(string scopeKey, CancellationToken ct = default)
             => Task.FromResult(Enumerable.Repeat((byte)7, 32).ToArray());
-
-        public Task DeleteDatabaseKeyAsync(string scopeKey, CancellationToken ct = default) => Task.CompletedTask;
     }
 }

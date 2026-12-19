@@ -180,8 +180,8 @@ public sealed class MessageReactionStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organization, RoomId room, List<MemberId> members, MessageId id) = await this.SeedAsync("rx9", 3).ConfigureAwait(true);
         _ = await _store.SetReactionAsync(organization, room, id, members[1], Like, _db.Now).ConfigureAwait(true);
 
-        (_, _, IReadOnlyList<MessageRecord> forA) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 1, 100).ConfigureAwait(true);
-        (_, _, IReadOnlyList<MessageRecord> forB) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[2], 1, 100).ConfigureAwait(true);
+        (_, IReadOnlyList<MessageRecord> forA) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 1, 100).ConfigureAwait(true);
+        (_, IReadOnlyList<MessageRecord> forB) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[2], 1, 100).ConfigureAwait(true);
 
         MessageReactionSummary mine = Assert.Single(Assert.Single(forA).Reactions);
         Assert.True(mine.ReactedByMe);
@@ -229,7 +229,7 @@ public sealed class MessageReactionStoreIntegrationTests : IAsyncLifetime
             FROM room_member WHERE room_id = '{room.Value}' AND member_id <> '{members[0].Value}';
             """).ConfigureAwait(true);
 
-        (_, _, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[0], 0, 100).ConfigureAwait(true);
+        (_, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[0], 0, 100).ConfigureAwait(true);
 
         MessageReactionSummary chip = Assert.Single(Assert.Single(delta).Reactions);
         Assert.Equal(101, chip.Count);
@@ -251,7 +251,7 @@ public sealed class MessageReactionStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(MessageMutationStatus.Updated, recalled.Status);
         Assert.Empty(recalled.Message!.Reactions);
         Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM message_reaction WHERE message_id = $1", id.Value).ConfigureAwait(true));
-        (_, _, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 0, 100).ConfigureAwait(true);
+        (_, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 0, 100).ConfigureAwait(true);
         Assert.Empty(Assert.Single(delta).Reactions);
     }
 
@@ -289,9 +289,9 @@ public sealed class MessageReactionStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organization, RoomId room, List<MemberId> members, MessageId id) = await this.SeedAsync("rx15", 2).ConfigureAwait(true);
         _ = await _store.SetReactionAsync(organization, room, id, members[1], Laugh, _db.Now).ConfigureAwait(true);
 
-        (long head, _, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[0], 1, 100).ConfigureAwait(true);
+        (_, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[0], 1, 100).ConfigureAwait(true);
 
-        Assert.Equal(2L, head);
+        Assert.Equal(2L, await this.LastSeqAsync(room).ConfigureAwait(true));
         MessageRecord row = Assert.Single(delta);
         Assert.Equal(2L, row.ModSeq);
         Assert.Equal(Laugh, Assert.Single(row.Reactions).Emoji);

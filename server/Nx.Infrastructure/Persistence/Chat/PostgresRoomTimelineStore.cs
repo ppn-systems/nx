@@ -469,7 +469,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
     }
 
     /// <inheritdoc />
-    public async Task<(long HeadSeq, bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(
+    public async Task<(bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -482,31 +482,20 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            long headSeq;
-            {
-                NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.GetRoomHeadSeq);
-                _ = first.Parameters.AddWithValue(organizationId.Value);
-                _ = first.Parameters.AddWithValue(roomId.Value);
-                object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
-                headSeq = scalar is long value ? value : 0L;
-            }
-
             List<MessageRecord> delta = [];
-            using (NpgsqlCommand deltaCmd = new(ChatSql.SyncRoomDelta, session.Connection, session.Transaction))
-            {
-                _ = deltaCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = deltaCmd.Parameters.AddWithValue(roomId.Value);
-                _ = deltaCmd.Parameters.AddWithValue(sinceModSeq);
-                _ = deltaCmd.Parameters.AddWithValue(limit + 1);
-                _ = deltaCmd.Parameters.AddWithValue(memberId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.SyncRoomDelta);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(roomId.Value);
+            _ = first.Parameters.AddWithValue(sinceModSeq);
+            _ = first.Parameters.AddWithValue(limit + 1);
+            _ = first.Parameters.AddWithValue(memberId.Value);
 
-                NpgsqlDataReader reader = await deltaCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                await using (reader.ConfigureAwait(false))
+            NpgsqlDataReader deltaReader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (deltaReader.ConfigureAwait(false))
+            {
+                while (await deltaReader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                    {
-                        delta.Add(await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false));
-                    }
+                    delta.Add(await ChatDataReaderMapper.ReadMessageRowAsync(deltaReader, ct).ConfigureAwait(false));
                 }
             }
 
@@ -541,7 +530,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                 .ConfigureAwait(false);
             hydrated = await ReactionAggregateReader.AttachAsync(session, organizationId, roomId, hydrated, memberId, ct).ConfigureAwait(false);
 
-            return (headSeq, limited, hydrated);
+            return (limited, hydrated);
         }
     }
 

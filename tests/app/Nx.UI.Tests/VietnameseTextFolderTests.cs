@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using System.Text;
 using Nx.UI.Core.Text;
 using Xunit;
@@ -36,5 +37,54 @@ public sealed class VietnameseTextFolderTests
         Assert.Equal("MA", VietnameseTextFolder.ExtractInitials("Nguyễn Minh Anh"));
         Assert.Equal("TB", VietnameseTextFolder.ExtractInitials("#kỹ-thuật-backend"));
         Assert.Equal("NX", VietnameseTextFolder.ExtractInitials("   "));
+    }
+
+    [Fact]
+    public void Fold_AsciiAlreadyFolded_ReturnsSameInstanceWithoutAllocating()
+    {
+        string folded = "nguyen van a";
+        Assert.Same(folded, VietnameseTextFolder.Fold(folded));
+
+        _ = VietnameseTextFolder.Fold(folded);
+        _ = VietnameseTextFolder.ContainsPrefolded(folded, "van");
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++)
+        {
+            _ = VietnameseTextFolder.Fold(folded);
+            _ = VietnameseTextFolder.ContainsPrefolded(folded, "van");
+        }
+
+        Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Theory]
+    [InlineData("  Hello-World_X ", "hello world x")]
+    [InlineData("ABC", "abc")]
+    [InlineData("a-b", "a b")]
+    [InlineData("x", "x")]
+    [InlineData("   ", "")]
+    [InlineData("", "")]
+    [InlineData(null, "")]
+    [InlineData("Nguyễn Văn Đạt", "nguyen van dat")]
+    [InlineData("kỹ-thuật", "ky thuat")]
+    public void Fold_AsciiMixedCaseAndSeparators_MatchesLegacyResult(string? input, string expected) =>
+        Assert.Equal(expected, VietnameseTextFolder.Fold(input));
+
+    [Theory]
+    [InlineData("Nguyễn Văn Đạt", "van")]
+    [InlineData("Nguyễn Văn Đạt", "VĂN ĐẠ")]
+    [InlineData("kỹ-thuật-backend", "ke toan")]
+    [InlineData("Hello World", "o w")]
+    [InlineData("Hello World", "xyz")]
+    [InlineData("Hello World", "")]
+    [InlineData("Hello World", "  ")]
+    [InlineData("", "x")]
+    [InlineData(null, "x")]
+    [InlineData("abc", "-")]
+    public void ContainsPrefolded_EqualsContainsFolded_ForMixedInputs(string? haystack, string needle)
+    {
+        Assert.Equal(
+            VietnameseTextFolder.ContainsFolded(haystack, needle),
+            VietnameseTextFolder.ContainsPrefolded(haystack, VietnameseTextFolder.Fold(needle)) || string.IsNullOrWhiteSpace(needle));
     }
 }

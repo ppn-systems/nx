@@ -48,7 +48,7 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     [Fact]
     public async Task Migrator_V1Database_MigratesThroughTestOnlyStep_PreservesRows()
     {
-        await this.CreateV1DatabaseAsync().ConfigureAwait(true);
+        await this.CreateDatabaseAsync(downgradeToV1: true).ConfigureAwait(true);
         using SqliteConnection raw = await this.OpenRawAsync().ConfigureAwait(true);
         await LocalStoreMigrator.MigrateAsync(raw, s_twoSteps, default).ConfigureAwait(true);
 
@@ -57,8 +57,33 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
         Assert.Equal(1L, Scalar(raw, "SELECT count(*) FROM sqlite_master WHERE name='test_added'"));
         Assert.Equal(1L, Scalar(raw, "SELECT count(*) FROM rooms"));
         Assert.Equal(1L, Scalar(raw, "SELECT count(*) FROM messages"));
-        Assert.Equal(1, LocalStoreSchema.CurrentVersion);
+        Assert.Equal(LocalStoreSchema.CurrentVersion, LocalStoreSchema.Steps.Count);
     }
+
+    [Fact]
+    public async Task Migrator_V1Database_MigratesToV2_CreatesExpiryIndexAndKeepsRows()
+    {
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(this.DbPath)!);
+        _ = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(this._dir, "init.db")).ConfigureAwait(true); // initializes the SQLitePCL provider
+        using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadWriteCreate;Pooling=False");
+        await raw.OpenAsync().ConfigureAwait(true);
+        await LocalStoreMigrator.MigrateAsync(raw, [LocalStoreSchema.V1], default).ConfigureAwait(true);
+        Exec(raw, "INSERT INTO rooms(room_id, sort_key, payload) VALUES('r1', 1, '{}')");
+        Exec(raw, "INSERT INTO messages(message_id, room_id, room_seq, mod_seq, expires_at_unix_ms, payload) VALUES('m1', 'r1', 1, 1, 5, '{}')");
+        Assert.Equal(1L, Scalar(raw, "PRAGMA user_version"));
+        Assert.Equal(0L, Scalar(raw, "SELECT count(*) FROM sqlite_master WHERE name='ix_messages_expiry'"));
+
+        await LocalStoreMigrator.MigrateAsync(raw, LocalStoreSchema.Steps, default).ConfigureAwait(true);
+
+        Assert.Equal(2L, Scalar(raw, "PRAGMA user_version"));
+        Assert.Equal(1L, Scalar(raw, "SELECT count(*) FROM sqlite_master WHERE name='ix_messages_expiry'"));
+        Assert.Equal(1L, Scalar(raw, "SELECT count(*) FROM rooms"));
+        Assert.Equal(1L, Scalar(raw, "SELECT count(*) FROM messages"));
+    }
+
+    [Fact]
+    public void Schema_StepsCountEqualsCurrentVersion() =>
+        Assert.Equal(LocalStoreSchema.CurrentVersion, LocalStoreSchema.Steps.Count);
 
     [Fact]
     public async Task Migrator_EmptyDatabase_AppliesAllStepsInOrder()
@@ -77,18 +102,18 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     [Fact]
     public async Task Migrator_AtCurrentVersion_IsNoOp()
     {
-        await this.CreateV1DatabaseAsync().ConfigureAwait(true);
+        await this.CreateDatabaseAsync(downgradeToV1: false).ConfigureAwait(true);
         using SqliteConnection raw = await this.OpenRawAsync().ConfigureAwait(true);
         long schemaBefore = Scalar(raw, "PRAGMA schema_version");
         await LocalStoreMigrator.MigrateAsync(raw, default).ConfigureAwait(true);
-        Assert.Equal(1L, Scalar(raw, "PRAGMA user_version"));
+        Assert.Equal(LocalStoreSchema.CurrentVersion, Scalar(raw, "PRAGMA user_version"));
         Assert.Equal(schemaBefore, Scalar(raw, "PRAGMA schema_version"));
     }
 
     [Fact]
     public async Task Migrator_FailingStep_RollsBackSchemaAndVersion()
     {
-        await this.CreateV1DatabaseAsync().ConfigureAwait(true);
+        await this.CreateDatabaseAsync(downgradeToV1: true).ConfigureAwait(true);
         using SqliteConnection raw = await this.OpenRawAsync().ConfigureAwait(true);
         string[] steps = [LocalStoreSchema.Steps[0], "CREATE TABLE ok_before_fail(id INTEGER); THIS IS NOT SQL;"];
         _ = await Assert.ThrowsAsync<SqliteException>(() => LocalStoreMigrator.MigrateAsync(raw, steps, default)).ConfigureAwait(true);
@@ -100,7 +125,7 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     [Fact]
     public async Task Migrator_DatabaseNewerThanSteps_ThrowsTypedExceptionAndWritesNothing()
     {
-        await this.CreateV1DatabaseAsync().ConfigureAwait(true);
+        await this.CreateDatabaseAsync(downgradeToV1: false).ConfigureAwait(true);
         using SqliteConnection raw = await this.OpenRawAsync().ConfigureAwait(true);
         Exec(raw, "PRAGMA user_version = 99");
         long schemaBefore = Scalar(raw, "PRAGMA schema_version");
@@ -108,14 +133,14 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
         LocalStoreSchemaTooNewException ex = await Assert.ThrowsAsync<LocalStoreSchemaTooNewException>(
             () => LocalStoreMigrator.MigrateAsync(raw, default)).ConfigureAwait(true);
         Assert.Equal(99L, ex.DatabaseVersion);
-        Assert.Equal(1, ex.SupportedVersion);
+        Assert.Equal(LocalStoreSchema.CurrentVersion, ex.SupportedVersion);
         Assert.Equal(schemaBefore, Scalar(raw, "PRAGMA schema_version"));
     }
 
     [Fact]
     public async Task OpenAsync_NewerSchema_ThrowsTypedException_NotSqliteOrIoException()
     {
-        await this.CreateV1DatabaseAsync().ConfigureAwait(true);
+        await this.CreateDatabaseAsync(downgradeToV1: false).ConfigureAwait(true);
         using (SqliteConnection raw = await this.OpenRawAsync().ConfigureAwait(true))
         {
             Exec(raw, "PRAGMA user_version = 99");
@@ -125,7 +150,7 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
         LocalStoreSchemaTooNewException ex = await Assert.ThrowsAsync<LocalStoreSchemaTooNewException>(
             () => SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath)).ConfigureAwait(true);
         Assert.Equal(99L, ex.DatabaseVersion);
-        Assert.Equal(1, ex.SupportedVersion);
+        Assert.Equal(LocalStoreSchema.CurrentVersion, ex.SupportedVersion);
         Assert.Contains("newer app version", ex.Message, StringComparison.Ordinal);
         _ = Assert.IsType<InvalidOperationException>(ex, exactMatch: false);
 
@@ -140,7 +165,7 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     [Fact]
     public async Task OpenAsync_NewerSchema_LeavesFileUntouched()
     {
-        await this.CreateV1DatabaseAsync().ConfigureAwait(true);
+        await this.CreateDatabaseAsync(downgradeToV1: false).ConfigureAwait(true);
         using (SqliteConnection raw = await this.OpenRawAsync().ConfigureAwait(true))
         {
             Exec(raw, "PRAGMA user_version = 99");
@@ -171,7 +196,7 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
         _ = cmd.ExecuteNonQuery();
     }
 
-    private async Task CreateV1DatabaseAsync()
+    private async Task CreateDatabaseAsync(bool downgradeToV1)
     {
         SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
         Guid room = Guid.NewGuid();
@@ -188,6 +213,14 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
             new StoredMessage(new ChatMessageItem { MessageId = Guid.NewGuid(), RoomId = room, RoomSeq = 1, SenderId = Guid.NewGuid(), SenderName = "An", Body = "hi", CreatedAtUtc = DateTimeOffset.UtcNow }, 1, 0),
         ]).ConfigureAwait(true);
         await store.DisposeAsync().ConfigureAwait(true);
+        SqliteConnection.ClearAllPools();
+        if (downgradeToV1)
+        {
+            using SqliteConnection raw = await this.OpenRawAsync().ConfigureAwait(true);
+            Exec(raw, "DROP INDEX ix_messages_expiry");
+            Exec(raw, "PRAGMA user_version = 1");
+        }
+
         SqliteConnection.ClearAllPools();
     }
 

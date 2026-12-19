@@ -363,7 +363,6 @@ public sealed class ChatRoomServiceTests
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, limitedSync.Status);
         Assert.True(limitedSync.HasMore);
-        Assert.Equal(5L, limitedSync.HeadSeq);
         Assert.Equal([4L, 5L], [.. limitedSync.Messages.Select(static m => m.RoomSeq)]);
 
         // Backfill older page before seq 4 with limit 2 -> HasMore = true (seq 1 exists), returns [2, 3].
