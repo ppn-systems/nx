@@ -1365,4 +1365,7 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>ReactionPickerAccessibleName</c>.</summary>
     public string ReactionPickerAccessibleName => this.Get(nameof(this.ReactionPickerAccessibleName));
+
+    /// <summary>Localized string <c>RateLimitedNotice</c>.</summary>
+    public string RateLimitedNotice => this.Get(nameof(this.RateLimitedNotice));
 }

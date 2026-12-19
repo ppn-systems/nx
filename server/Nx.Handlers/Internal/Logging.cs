@@ -9,7 +9,8 @@ namespace Nx.Handlers.Internal;
 /// <summary>
 /// Centralized source-generated log definitions for <c>Nx.Handlers</c>.
 /// EventId blocks: <c>1001</c>-<c>1004</c> pipeline; <c>1101</c>-<c>1199</c> realtime push failures
-/// (ids, operation names, exception type names and counts only).
+/// (ids, operation names, exception type names and counts only); <c>1201</c>-<c>1202</c> resume admission gate
+/// (sizing and denial counts only, no identifiers).
 /// </summary>
 internal static partial class Logging
 {
@@ -69,4 +70,23 @@ internal static partial class Logging
         Level = LogLevel.Warning,
         Message = "No audience resolver is configured; omnichannel pushes are limited to managers. OrganizationId={OrganizationId}, SuppressedSinceLast={Suppressed}.")]
     public static partial void RealtimeAudienceResolverMissing(this ILogger logger, Guid organizationId, int suppressed);
+
+    [LoggerMessage(
+        EventId = 1201,
+        Level = LogLevel.Information,
+        Message = "Resume admission gate sized Slots={Slots}, QueueWaitMs={QueueWaitMs}, Source={Source}, PoolMax={PoolMax}, MaxConnections={MaxConnections}, CpuCount={CpuCount}.")]
+    public static partial void ResumeGateSized(
+        this ILogger logger,
+        int slots,
+        int queueWaitMs,
+        string source,
+        int poolMax,
+        int maxConnections,
+        int cpuCount);
+
+    [LoggerMessage(
+        EventId = 1202,
+        Level = LogLevel.Warning,
+        Message = "Resume admission gate denied a resume Slots={Slots}, Available={Available}, DeniedTotal={DeniedTotal}, SuppressedSinceLast={Suppressed}.")]
+    public static partial void ResumeGateDenied(this ILogger logger, int slots, int available, long deniedTotal, int suppressed);
 }

@@ -25,7 +25,7 @@ namespace Nx.Shell.Services;
 /// <summary>
 /// Live <see cref="IWorkspaceSession"/> wrapping a key-pinned <see cref="ISocketSession"/> over Nalix WebSocket.
 /// </summary>
-public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState
+public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState, IRateLimitWorkspaceSession
 {
     private const int CachedMessageLimit = 200;
 
@@ -141,6 +141,13 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged;
+
+    /// <inheritdoc />
+    public event Action? RateLimited
+    {
+        add => RateLimitRelay.Add(_socket, value);
+        remove => RateLimitRelay.Remove(_socket, value);
+    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
