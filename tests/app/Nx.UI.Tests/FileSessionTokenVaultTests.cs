@@ -9,7 +9,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using Nx.Client.Sessions;
+using Nx.Client.Sessions.Protection;
 using Nx.Shell.Platform;
+using Nx.Shell.Platform.Protection;
+using Nx.UI.Tests.Protection;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -589,6 +592,137 @@ public sealed class FileSessionTokenVaultTests : IDisposable
         }
 
         public void Delay(TimeSpan delay) => this.Delays.Add(delay);
+    }
+
+    private FileSessionTokenVault Upgrading(FakeProtector fake)
+        => new(
+            this.FilePath,
+            protect: plain => fake.Protect(plain, SecretPurpose.SessionVault),
+            unprotect: stored => fake.Unprotect(stored, SecretPurpose.SessionVault, out _),
+            retryDelay: static _ => { },
+            isCurrentFormat: stored => fake.IsCurrent(stored, SecretPurpose.SessionVault));
+
+    private static void AssertEnvelope(byte[] bytes, SecretScheme scheme)
+    {
+        Assert.True(bytes.AsSpan(0, 4).SequenceEqual(new byte[] { 0x89, (byte)'N', (byte)'X', (byte)'S' }));
+        Assert.Equal((byte)scheme, bytes[5]);
+    }
+
+    [Fact]
+    public async Task LegacyPlaintextVault_ReadsToken_ThenUpgradesToEnvelope_SameToken_NoReLogin()
+    {
+        FileSessionTokenVault legacy = new(this.FilePath);
+        SessionVaultEntry entry = Entry("acme", "legacy-token-value", 10);
+        Guid deviceId = await legacy.GetOrCreateDeviceIdAsync().ConfigureAwait(true);
+        await legacy.WriteAsync(entry).ConfigureAwait(true);
+        Assert.Equal((byte)'{', (await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true))[0]);
+        FakeProtector fake = new();
+
+        SessionVaultEntry? first = await this.Upgrading(fake).ReadMostRecentAsync().ConfigureAwait(true);
+
+        Assert.NotNull(first);
+        Assert.Equal(entry.Token, first.Token);
+        AssertEnvelope(await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true), fake.Scheme);
+        SessionVaultEntry? second = await this.Upgrading(new FakeProtector()).ReadMostRecentAsync().ConfigureAwait(true);
+        Assert.Equal(entry.Token, second?.Token);
+        Assert.Equal(deviceId, await this.Upgrading(new FakeProtector()).GetOrCreateDeviceIdAsync().ConfigureAwait(true));
+        Assert.False(File.Exists(this.FilePath + ".bak"));
+        Assert.False(File.Exists(this.FilePath + ".tmp"));
+    }
+
+    [Fact]
+    public async Task Upgrade_VerifyFails_LeavesLegacyFileUntouched()
+    {
+        FileSessionTokenVault legacy = new(this.FilePath);
+        SessionVaultEntry entry = Entry("acme", "legacy-token-value", 10);
+        await legacy.WriteAsync(entry).ConfigureAwait(true);
+        byte[] before = await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true);
+        FakeProtector fake = new() { CorruptOnProtect = true };
+
+        SessionVaultEntry? read = await this.Upgrading(fake).ReadMostRecentAsync().ConfigureAwait(true);
+
+        Assert.Equal(entry.Token, read?.Token);
+        Assert.Equal(before, await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true));
+        Assert.False(File.Exists(this.FilePath + ".tmp"));
+        Assert.False(File.Exists(this.FilePath + ".bak"));
+    }
+
+    [Fact]
+    public async Task Upgrade_DeletesLegacyBak_KeepsEnvelopeBak()
+    {
+        // Legacy primary: the previous generation kept by the upgrade is plaintext and must not survive.
+        await new FileSessionTokenVault(this.FilePath).WriteAsync(Entry("acme", "legacy-token-value", 10)).ConfigureAwait(true);
+        _ = await this.Upgrading(new FakeProtector()).ReadMostRecentAsync().ConfigureAwait(true);
+        Assert.False(File.Exists(this.FilePath + ".bak"));
+
+        // A primary in a weaker envelope: the previous generation is itself an envelope and is kept.
+        File.Delete(this.FilePath);
+        FakeProtector weak = new(SecretScheme.AndroidKeystore);
+        FakeProtector strong = new(SecretScheme.AesGcmWrapKey);
+        await this.Upgrading(weak).WriteAsync(Entry("acme", "weak-token-value", 10)).ConfigureAwait(true);
+
+        SessionVaultEntry? read = await this.Upgrading(strong).ReadMostRecentAsync().ConfigureAwait(true);
+
+        Assert.Equal("weak-token-value", read?.Token);
+        AssertEnvelope(await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true), SecretScheme.AesGcmWrapKey);
+        Assert.True(File.Exists(this.FilePath + ".bak"));
+        AssertEnvelope(await File.ReadAllBytesAsync(this.FilePath + ".bak").ConfigureAwait(true), SecretScheme.AndroidKeystore);
+    }
+
+    [Fact]
+    public async Task UnavailableStore_ThrowsTransient_DoesNotUpgradeOrReplace()
+    {
+        FakeProtector fake = new();
+        await this.Upgrading(fake).WriteAsync(Entry("acme", "token-one", 10)).ConfigureAwait(true);
+        byte[] before = await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true);
+        fake.Unavailable = true;
+        FileSessionTokenVault vault = this.Upgrading(fake);
+
+        SessionVaultUnavailableException ex = await Assert.ThrowsAsync<SessionVaultUnavailableException>(async () => await vault.ReadMostRecentAsync().ConfigureAwait(true)).ConfigureAwait(true);
+
+        Assert.False(ex.IsPermanent);
+        Assert.Equal(before, await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true));
+        Assert.Equal([this.FilePath], Directory.GetFiles(this._dir));
+    }
+
+    [Fact]
+    public async Task UpgradeThenSignOut_DeleteEntry_DoesNotRemoveDeviceIdOrWrapKey()
+    {
+        FileSessionTokenVault legacy = new(this.FilePath);
+        SessionVaultEntry a = Entry("a", "t1", 5);
+        SessionVaultEntry b = Entry("b", "t2", 6);
+        Guid deviceId = await legacy.GetOrCreateDeviceIdAsync().ConfigureAwait(true);
+        await legacy.WriteAsync(a).ConfigureAwait(true);
+        await legacy.WriteAsync(b).ConfigureAwait(true);
+
+        FakeWrapKeyStore store = new();
+        WrapKeySecretProtector writer = new(store, WrapKeySecretProtector.OsStoreSource, static () => false);
+        EnvelopeSecretProtector protector = new EnvelopeSecretProtector(writer, legacyDpapi: null).WithReader(SecretScheme.AesGcmWrapKey, WrapKeySecretProtector.OsStoreSource, writer);
+        FileSessionTokenVault vault = new(
+            this.FilePath,
+            protect: plain => protector.Protect(plain, SecretPurpose.SessionVault),
+            unprotect: stored => protector.Unprotect(stored, SecretPurpose.SessionVault, out _),
+            retryDelay: static _ => { },
+            isCurrentFormat: stored =>
+            {
+                _ = protector.Unprotect(stored, SecretPurpose.SessionVault, out bool needsUpgrade);
+                return !needsUpgrade;
+            });
+        _ = await vault.ReadMostRecentAsync().ConfigureAwait(true);
+        AssertEnvelope(await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true), SecretScheme.AesGcmWrapKey);
+        Assert.True(store.HasKey);
+
+        await vault.DeleteAsync(a.Key).ConfigureAwait(true);
+
+        Assert.True(File.Exists(this.FilePath));
+        Assert.True(store.HasKey);
+        Assert.Equal(1, store.CreateCount);
+        Assert.Null(await vault.ReadAsync(a.Key).ConfigureAwait(true));
+        Assert.Equal(b, await vault.ReadAsync(b.Key).ConfigureAwait(true));
+        Assert.Equal(deviceId, await vault.GetOrCreateDeviceIdAsync().ConfigureAwait(true));
+        Assert.Equal(b.Token, (await new FileSessionTokenVault(
+            this.FilePath,
+            unprotect: stored => protector.Unprotect(stored, SecretPurpose.SessionVault, out _)).ReadMostRecentAsync().ConfigureAwait(true))?.Token);
     }
 
     private static SessionVaultEntry Entry(string slug, string token, long lastUsed)
