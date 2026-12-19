@@ -40,7 +40,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly RoomStateCache _cache = new();
     private readonly RoomDraftStore _draftStore = new();
     private readonly RoomPhotoViewerAdapter _photoViewer;
-    private readonly List<Guid> _pendingMentionIds = [];
+    private readonly ComposerMentionTracker _mentions = new();
     private readonly Func<Task<string?>>? _clipboardTextProvider;
     private WorkspacePreferences _prefs = new();
     private bool _lastSentTypingState;

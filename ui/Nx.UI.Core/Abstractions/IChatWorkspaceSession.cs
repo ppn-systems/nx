@@ -40,6 +40,7 @@ public interface IChatWorkspaceSession : IAsyncDisposable
         QuoteReplyPreview? quoteReply,
         bool isInternalNote,
         IReadOnlyList<Guid> mentionIds,
+        bool mentionAll = false,
         CancellationToken ct = default);
 
     /// <summary>Toggles an emoji reaction on a message.</summary>

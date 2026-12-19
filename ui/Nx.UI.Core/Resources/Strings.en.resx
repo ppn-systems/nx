@@ -1917,6 +1917,9 @@
   <data name="MessageActionFailed" xml:space="preserve">
     <value>This message action could not be completed</value>
   </data>
+  <data name="ComposerMentionAllHint" xml:space="preserve">
+    <value>Notify everyone in this room</value>
+  </data>
   <data name="Room_UnitBadge_Class" xml:space="preserve">
     <value>Class</value>
   </data>
