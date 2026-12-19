@@ -48,7 +48,7 @@ public sealed class SidecarStoredObjectWriterTests : IDisposable
 
         Assert.True(ok);
         string ticketJson = _recorder!.PostBodies.Single();
-        string encoded = System.Text.Json.JsonDocument.Parse(ticketJson).RootElement.GetProperty("ticket").GetString()!;
+        string encoded = System.Text.Json.JsonElement.Parse(ticketJson).GetProperty("ticket").GetString()!;
         Assert.True(_signer.TryVerify(encoded, _time.GetUtcNow(), out StoragePresignTicket? ticket));
         Assert.Equal("PUT", ticket!.Method);
         Assert.Equal(5, ticket.SizeBytes);
@@ -83,7 +83,7 @@ public sealed class SidecarStoredObjectWriterTests : IDisposable
         string? url = await writer.PresignDownloadAsync(s_org, s_object, "k", "application/zip", 9, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal("http://object-storage:8333/obj", url);
-        string encoded = System.Text.Json.JsonDocument.Parse(_recorder!.PostBodies.Single()).RootElement.GetProperty("ticket").GetString()!;
+        string encoded = System.Text.Json.JsonElement.Parse(_recorder!.PostBodies.Single()).GetProperty("ticket").GetString()!;
         Assert.True(_signer.TryVerify(encoded, _time.GetUtcNow(), out StoragePresignTicket? ticket));
         Assert.Equal("GET", ticket!.Method);
     }
