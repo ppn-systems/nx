@@ -26,7 +26,7 @@ public sealed partial class RoomBoardItemWire
 
     /// <summary>Author member identifier.</summary>
     [SerializeOrder(2)]
-    public Guid AuthorId { get; set; }
+    public Guid AuthorMemberId { get; set; }
 
     /// <summary>Author display name.</summary>
     [SerializeOrder(3)]

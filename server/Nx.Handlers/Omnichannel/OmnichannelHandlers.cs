@@ -263,7 +263,7 @@ public sealed class OmnichannelHandlers
                 reply.Status = state.Status;
                 reply.ConversationId = state.ConversationId;
                 reply.HeadSeq = state.HeadSeq;
-                reply.Limited = state.Limited;
+                reply.HasMore = state.HasMore;
                 reply.Messages = state.Status == OpStatus.Ok
                     ? OmnichannelWireMapper.ToWire(state.Messages)
                     : [];

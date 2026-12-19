@@ -128,7 +128,7 @@ internal static class ChatWireMapper
             RoomId = record.RoomId.Value,
             RoomSeq = record.RoomSeq,
             ModSeq = record.ModSeq,
-            SenderId = record.SenderId.Value,
+            SenderMemberId = record.SenderId.Value,
             ClientMessageId = record.ClientMessageId ?? Guid.Empty,
             Kind = record.Kind == MessageKind.System ? MessageKind.System : MessageKind.User,
             ReplyToMessageId = record.ReplyToMessageId?.Value ?? Guid.Empty,
@@ -228,7 +228,7 @@ internal static class ChatWireMapper
         {
             ItemId = item.Id.Value,
             RoomId = item.RoomId.Value,
-            AuthorId = item.AuthorId.Value,
+            AuthorMemberId = item.AuthorId.Value,
             AuthorName = item.AuthorName,
             Kind = item.Kind,
             Title = item.Title,

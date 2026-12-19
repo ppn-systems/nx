@@ -118,11 +118,11 @@ public sealed class ChatReadVisibilityTests
 
         SyncRoomResult cleared = await _service.SyncRoomAsync(this.Context(members[1]), room, 0, 10).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, cleared.Status);
-        Assert.False(cleared.Limited);
+        Assert.False(cleared.HasMore);
         Assert.Equal([59L, 60L], [.. cleared.Messages.Select(static m => m.RoomSeq)]);
 
         SyncRoomResult full = await _service.SyncRoomAsync(this.Context(members[0]), room, 0, 10).ConfigureAwait(true);
-        Assert.True(full.Limited);
+        Assert.True(full.HasMore);
         Assert.Equal(Enumerable.Range(51, 10).Select(static i => (long)i), [.. full.Messages.Select(static m => m.RoomSeq)]);
     }
 

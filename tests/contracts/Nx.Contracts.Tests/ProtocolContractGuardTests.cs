@@ -621,7 +621,7 @@ public sealed class ProtocolContractGuardTests
             RoomId = roomId,
             RoomSeq = 7,
             ModSeq = 7,
-            SenderId = member1,
+            SenderMemberId = member1,
             ClientMessageId = clientMsgId,
             Kind = MessageKind.User,
             ReplyToMessageId = replyToId,
@@ -643,7 +643,7 @@ public sealed class ProtocolContractGuardTests
             Status = OpStatus.Ok,
             RoomId = roomId,
             HeadSeq = 7,
-            Limited = false,
+            HasMore = false,
             Messages = [wireMessage],
         };
         using SyncRoomReply syncRoomReplyCopy = SyncRoomReply.Deserialize(syncRoomReply.Serialize());

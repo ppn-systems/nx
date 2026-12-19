@@ -285,7 +285,7 @@ public sealed partial class SocketSession
         => new(
             wire.ItemId,
             wire.RoomId,
-            wire.AuthorId,
+            wire.AuthorMemberId,
             wire.AuthorName ?? string.Empty,
             wire.Kind,
             wire.Title ?? string.Empty,

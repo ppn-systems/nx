@@ -400,7 +400,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
 
                 SyncRoomOutcome delta = await bob2.SyncRoomAsync(channelId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
                 Assert.True(delta.IsOk);
-                Assert.False(delta.Limited);
+                Assert.False(delta.HasMore);
                 Assert.Equal(3L, delta.HeadSeq);
                 Assert.Equal(3, delta.Messages.Count);
                 Assert.Equal(1L, delta.Messages[0].RoomSeq);
@@ -696,14 +696,14 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
 
         SyncRoomOutcome limited = await bob.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 2).ConfigureAwait(true);
         Assert.True(limited.IsOk);
-        Assert.True(limited.Limited);
+        Assert.True(limited.HasMore);
         Assert.Equal(2, limited.Messages.Count);
         Assert.Equal(2L, limited.Messages[0].RoomSeq);
         Assert.Equal(3L, limited.Messages[1].RoomSeq);
 
         SyncRoomOutcome full = await bob.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
         Assert.True(full.IsOk);
-        Assert.False(full.Limited);
+        Assert.False(full.HasMore);
         Assert.Equal(3, full.Messages.Count);
     }
 

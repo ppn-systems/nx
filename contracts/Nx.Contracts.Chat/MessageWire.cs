@@ -32,9 +32,9 @@ public sealed partial class MessageWire
     [SerializeOrder(3)]
     public long ModSeq { get; set; }
 
-    /// <summary>Sender member identifier.</summary>
+    /// <summary>Member that sent the message.</summary>
     [SerializeOrder(4)]
-    public Guid SenderId { get; set; }
+    public Guid SenderMemberId { get; set; }
 
     /// <summary>Client-generated idempotency key, or <see cref="Guid.Empty"/> for system messages.</summary>
     [SerializeOrder(5)]
