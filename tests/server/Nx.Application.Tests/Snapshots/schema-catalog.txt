@@ -320,6 +320,19 @@ column | omni_tag.name_folded text notnull=false gen=s ident= default=lower(nx_u
 column | omni_tag.organization_id uuid notnull=true gen= ident= default= collation=-
 column | omni_tag.sort_order integer notnull=true gen= ident= default=0 collation=-
 column | omni_tag.updated_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
+column | org_unit.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
+column | org_unit.created_by uuid notnull=true gen= ident= default= collation=-
+column | org_unit.id uuid notnull=true gen= ident= default= collation=-
+column | org_unit.kind smallint notnull=true gen= ident= default= collation=-
+column | org_unit.name text notnull=true gen= ident= default= collation="default"
+column | org_unit.organization_id uuid notnull=true gen= ident= default= collation=-
+column | org_unit.room_id uuid notnull=true gen= ident= default= collation=-
+column | org_unit.updated_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
+column | org_unit_member.assigned_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
+column | org_unit_member.assigned_by uuid notnull=true gen= ident= default= collation=-
+column | org_unit_member.member_id uuid notnull=true gen= ident= default= collation=-
+column | org_unit_member.organization_id uuid notnull=true gen= ident= default= collation=-
+column | org_unit_member.unit_id uuid notnull=true gen= ident= default= collation=-
 column | organization.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | organization.home_websocket_url text notnull=false gen= ident= default= collation="default"
 column | organization.id uuid notnull=true gen= ident= default= collation=-
@@ -519,6 +532,17 @@ constraint | omni_routing_settings omni_routing_settings_organization_id_fkey FO
 constraint | omni_routing_settings omni_routing_settings_pkey PRIMARY KEY (organization_id, channel_account_id) deferrable=false validated=true
 constraint | omni_tag omni_tag_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_tag omni_tag_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | org_unit org_unit_kind_check CHECK ((kind = ANY (ARRAY[1, 2, 3]))) deferrable=false validated=true
+constraint | org_unit org_unit_name_check CHECK (((char_length(name) >= 1) AND (char_length(name) <= 120))) deferrable=false validated=true
+constraint | org_unit org_unit_organization_id_created_by_fkey FOREIGN KEY (organization_id, created_by) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | org_unit org_unit_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
+constraint | org_unit org_unit_organization_id_room_id_fkey FOREIGN KEY (organization_id, room_id) REFERENCES room(organization_id, id) deferrable=false validated=true
+constraint | org_unit org_unit_organization_id_room_id_key UNIQUE (organization_id, room_id) deferrable=false validated=true
+constraint | org_unit org_unit_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | org_unit_member org_unit_member_organization_id_assigned_by_fkey FOREIGN KEY (organization_id, assigned_by) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | org_unit_member org_unit_member_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | org_unit_member org_unit_member_organization_id_unit_id_fkey FOREIGN KEY (organization_id, unit_id) REFERENCES org_unit(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
+constraint | org_unit_member org_unit_member_pkey PRIMARY KEY (organization_id, unit_id, member_id) deferrable=false validated=true
 constraint | organization organization_pkey PRIMARY KEY (id) deferrable=false validated=true
 constraint | organization organization_slug_key UNIQUE (slug) deferrable=false validated=true
 constraint | organization_role organization_role_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
@@ -951,6 +975,30 @@ grant-table | omni_tag nx_app DELETE grantable=false
 grant-table | omni_tag nx_app INSERT grantable=false
 grant-table | omni_tag nx_app SELECT grantable=false
 grant-table | omni_tag nx_app UPDATE grantable=false
+grant-table | org_unit <owner> DELETE grantable=false
+grant-table | org_unit <owner> INSERT grantable=false
+grant-table | org_unit <owner> MAINTAIN grantable=false
+grant-table | org_unit <owner> REFERENCES grantable=false
+grant-table | org_unit <owner> SELECT grantable=false
+grant-table | org_unit <owner> TRIGGER grantable=false
+grant-table | org_unit <owner> TRUNCATE grantable=false
+grant-table | org_unit <owner> UPDATE grantable=false
+grant-table | org_unit nx_app DELETE grantable=false
+grant-table | org_unit nx_app INSERT grantable=false
+grant-table | org_unit nx_app SELECT grantable=false
+grant-table | org_unit nx_app UPDATE grantable=false
+grant-table | org_unit_member <owner> DELETE grantable=false
+grant-table | org_unit_member <owner> INSERT grantable=false
+grant-table | org_unit_member <owner> MAINTAIN grantable=false
+grant-table | org_unit_member <owner> REFERENCES grantable=false
+grant-table | org_unit_member <owner> SELECT grantable=false
+grant-table | org_unit_member <owner> TRIGGER grantable=false
+grant-table | org_unit_member <owner> TRUNCATE grantable=false
+grant-table | org_unit_member <owner> UPDATE grantable=false
+grant-table | org_unit_member nx_app DELETE grantable=false
+grant-table | org_unit_member nx_app INSERT grantable=false
+grant-table | org_unit_member nx_app SELECT grantable=false
+grant-table | org_unit_member nx_app UPDATE grantable=false
 grant-table | organization <owner> DELETE grantable=false
 grant-table | organization <owner> INSERT grantable=false
 grant-table | organization <owner> MAINTAIN grantable=false
@@ -1093,6 +1141,7 @@ index | CREATE INDEX ix_omni_outbound_job_claimed ON public.omni_outbound_job US
 index | CREATE INDEX ix_omni_outbound_job_pending ON public.omni_outbound_job USING btree (organization_id, channel_account_id, due_at) WHERE (state = 1)
 index | CREATE INDEX ix_omni_quick_reply_title_trgm ON public.omni_quick_reply USING gin (title_folded gin_trgm_ops)
 index | CREATE INDEX ix_omni_registry_kind ON public.omni_channel_account_registry USING btree (channel_kind)
+index | CREATE INDEX ix_org_unit_member_by_member ON public.org_unit_member USING btree (organization_id, member_id)
 index | CREATE INDEX ix_push_device_member_active ON public.push_device USING btree (organization_id, member_id) WHERE (invalidated_at IS NULL)
 index | CREATE INDEX ix_room_board_item_room ON public.room_board_item USING btree (organization_id, room_id, is_pinned DESC, updated_at DESC)
 index | CREATE INDEX ix_room_invitation_invitee_pending ON public.room_invitation USING btree (organization_id, invitee_id, created_at DESC) WHERE (status = 1)
@@ -1132,6 +1181,9 @@ index | CREATE UNIQUE INDEX omni_routing_agent_pkey ON public.omni_routing_agent
 index | CREATE UNIQUE INDEX omni_routing_cycle_pkey ON public.omni_routing_cycle USING btree (organization_id, channel_account_id, member_id)
 index | CREATE UNIQUE INDEX omni_routing_settings_pkey ON public.omni_routing_settings USING btree (organization_id, channel_account_id)
 index | CREATE UNIQUE INDEX omni_tag_pkey ON public.omni_tag USING btree (organization_id, id)
+index | CREATE UNIQUE INDEX org_unit_member_pkey ON public.org_unit_member USING btree (organization_id, unit_id, member_id)
+index | CREATE UNIQUE INDEX org_unit_organization_id_room_id_key ON public.org_unit USING btree (organization_id, room_id)
+index | CREATE UNIQUE INDEX org_unit_pkey ON public.org_unit USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX organization_pkey ON public.organization USING btree (id)
 index | CREATE UNIQUE INDEX organization_role_organization_id_slug_key ON public.organization_role USING btree (organization_id, slug)
 index | CREATE UNIQUE INDEX organization_role_pkey ON public.organization_role USING btree (organization_id, id)
@@ -1160,6 +1212,7 @@ index | CREATE UNIQUE INDEX ux_omni_quick_reply_org_shortcut ON public.omni_quic
 index | CREATE UNIQUE INDEX ux_omni_quick_reply_personal_shortcut ON public.omni_quick_reply USING btree (organization_id, owner_member_id, shortcut_folded) WHERE (scope = 2)
 index | CREATE UNIQUE INDEX ux_omni_registry_facebook_page ON public.omni_channel_account_registry USING btree (external_account_uid) WHERE ((channel_kind = 2) AND (external_account_uid IS NOT NULL))
 index | CREATE UNIQUE INDEX ux_omni_tag_name_active ON public.omni_tag USING btree (organization_id, name_folded) WHERE (NOT archived)
+index | CREATE UNIQUE INDEX ux_org_unit_name ON public.org_unit USING btree (organization_id, kind, lower(name))
 index | CREATE UNIQUE INDEX ux_push_device_token ON public.push_device USING btree (organization_id, provider, token)
 index | CREATE UNIQUE INDEX ux_room_dm ON public.room USING btree (organization_id, dm_low, dm_high) WHERE (kind = 1)
 index | CREATE UNIQUE INDEX ux_room_invitation_pending ON public.room_invitation USING btree (organization_id, room_id, invitee_id) WHERE (status = 1)
@@ -1191,6 +1244,8 @@ policy | omni_routing_agent nx_omni_routing_agent_org_isolation permissive=PERMI
 policy | omni_routing_cycle nx_omni_routing_cycle_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_routing_settings nx_omni_routing_settings_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_tag nx_omni_tag_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | org_unit nx_org_unit_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | org_unit_member nx_org_unit_member_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | organization_role nx_organization_role_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | push_device nx_push_device_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | room nx_room_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -1229,6 +1284,8 @@ table | omni_routing_agent kind=r rls=true force=true opts= owner=<owner>
 table | omni_routing_cycle kind=r rls=true force=true opts= owner=<owner>
 table | omni_routing_settings kind=r rls=true force=true opts= owner=<owner>
 table | omni_tag kind=r rls=true force=true opts= owner=<owner>
+table | org_unit kind=r rls=true force=true opts= owner=<owner>
+table | org_unit_member kind=r rls=true force=true opts= owner=<owner>
 table | organization kind=r rls=false force=false opts= owner=<owner>
 table | organization_role kind=r rls=true force=true opts= owner=<owner>
 table | push_device kind=r rls=true force=true opts= owner=<owner>
