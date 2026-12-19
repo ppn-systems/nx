@@ -13,7 +13,7 @@ Image **chỉ** được build khi publish một GitHub Release hoặc chạy ta
 
 1. Publish release (draft từ Release Drafter) → `packages.yml` build 5 image → tự gọi `deploy.yml` với `target: staging`.
 2. Production: chạy tay `deploy.yml` (`target: production`, `version`). Environment `production` yêu cầu reviewer phê duyệt.
-3. `deploy.yml` SSH qua Cloudflare Access, cập nhật `.env`, `docker compose pull && up -d`, rồi health gate 120 s (mọi service `running`, không restart, `GET http://sidecar:8080/healthz` = 200).
+3. `deploy.yml` SSH qua Cloudflare Access, cập nhật `.env`, `docker compose pull && up -d`, rồi health gate 120 s (mọi service `running`, không restart, `GET http://sidecar:8080/healthz` = 200). Connector chỉ chạy khi được liệt kê trong `NX_OMNICHANNEL_CONNECTORS` (`zalo`, `messenger`; mỗi connector một compose profile `connector-<tên>`); profile `push` (`fcm`) vẫn chưa được workflow khởi động.
 
 ## Self-host object storage (SeaweedFS)
 
@@ -35,10 +35,10 @@ SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt 
 ## Vai trò cơ sở dữ liệu
 
 - Owner `nx` (superuser, mật khẩu `POSTGRES_PASSWORD`) chỉ được dùng bởi `postgres`, `postgres-roles-init` và `migrate-init`. Migration phải chạy bằng owner vì baseline tạo extension, role `nx_app` và bảng (`CREATE EXTENSION`/`CREATE ROLE` cần quyền cao); migration không được chứa DML trên bảng `FORCE ROW LEVEL SECURITY`.
-- Role `nx_runtime` (không superuser, không `BYPASSRLS`, mật khẩu `NX_DB_RUNTIME_PASSWORD`) được dùng bởi `host`, `connector-zalo` và `fcm`; row-level security chỉ có hiệu lực với role này.
+- Role `nx_runtime` (không superuser, không `BYPASSRLS`, mật khẩu `NX_DB_RUNTIME_PASSWORD`) được dùng bởi `host`, `sidecar`, `connector-zalo`, `connector-messenger` và `fcm`; row-level security chỉ có hiệu lực với role này.
 - Tạo secret: `openssl rand -base64 32 | tr -d '/+=\n'` (không chứa `;`, `=` hoặc dấu nháy vì được ghép vào connection string).
 - Thứ tự khởi động: `postgres` → `postgres-roles-init` → `migrate-init` → `host` / satellites.
-- Nếu `NX_ENVIRONMENT` khác `Development` và role là superuser/`BYPASSRLS`, `host`, `connector-zalo` và `fcm` từ chối chạy (mã thoát 78, log `Critical` chỉ chứa tên role). Development (`docker-compose.dev.yml`) vẫn dùng superuser `nx` và chỉ cảnh báo.
+- Nếu `NX_ENVIRONMENT` khác `Development` và role là superuser/`BYPASSRLS`, `host`, `connector-zalo`, `connector-messenger` và `fcm` từ chối chạy (mã thoát 78, log `Critical` chỉ chứa tên role); `sidecar` không thoát mà chỉ để webhook Messenger tắt (presign và `/healthz` vẫn chạy). Development (`docker-compose.dev.yml`) vẫn dùng superuser `nx` và chỉ cảnh báo.
 - Kiểm tra thủ công: `docker compose exec postgres psql -U nx -d nx -c "select rolname, rolsuper, rolbypassrls from pg_roles where rolname in ('nx','nx_runtime')"`.
 
 ## Gộp migration thành một baseline
@@ -72,6 +72,7 @@ SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt 
 
 - `cloudflare-tunnel.md` — tunnel, hostname, Access, bootstrap host.
 - `secrets-and-variables.md` — toàn bộ secret/variable.
+- `messenger-webhook.md` — bật webhook Messenger và connector Messenger.
 - Tạo environment và nhập giá trị:
 
 ```bash

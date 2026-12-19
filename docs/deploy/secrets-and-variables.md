@@ -30,14 +30,16 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `CLOUDFLARE_TUNNEL_TOKEN` | Secret | Required now | service `cloudflared` | Zero Trust → Networks → Tunnels → tunnel của environment → Install connector | `eyJhIjoi…` |
 | `GHCR_PULL_TOKEN` | Secret | Required now | deploy.yml (docker login trên host) | Classic PAT với scope `read:packages` (GHCR không hỗ trợ fine-grained PAT) | `ghp_…` |
 | `POSTGRES_PASSWORD` | Secret | Required now | postgres, postgres-roles-init, migrate-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
-| `NX_DB_RUNTIME_PASSWORD` | Secret | Required now | host, connector-zalo, fcm, postgres-roles-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
+| `NX_DB_RUNTIME_PASSWORD` | Secret | Required now | host, sidecar, connector-zalo, connector-messenger, fcm, postgres-roles-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_STORAGE_TICKET_SECRET` | Secret | Required now | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
 | `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar, connector-zalo | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
 | `NX_S3_SECRET_KEY` | Secret | Required now | sidecar, connector-zalo | Cùng bước tạo access key | chuỗi 64 hex |
 | `NX_BOOTSTRAP_OWNER_PASSWORD` | Secret | Required now | host (bootstrap tổ chức đầu tiên) | Tự đặt, mạnh; đổi sau lần đăng nhập đầu | 16+ ký tự |
-| `NX_OMNI_SECRET_KEY` | Secret | Reserved (omnichannel) | connector-zalo, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
-| `FACEBOOK_APP_SECRET` | Secret | Reserved (omnichannel) | sidecar, connector-messenger | Meta for Developers → App settings → Basic | hex 32 ký tự |
-| `FACEBOOK_VERIFY_TOKEN` | Secret | Reserved (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
+| `NX_OMNI_SECRET_KEY` | Secret | Reserved (omnichannel); bắt buộc khi `NX_OMNICHANNEL_CONNECTORS` có `zalo` | connector-zalo | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
+| `FACEBOOK_APP_SECRET` | Secret | Optional (omnichannel) | sidecar | Meta for Developers → App settings → Basic | hex 32 ký tự |
+| `FACEBOOK_APP_SECRET_PREVIOUS` | Secret | Optional (omnichannel) | sidecar | Bí mật cũ giữ trong lúc xoay vòng; xóa sau khi Meta đã chuyển sang bí mật mới | hex 32 ký tự |
+| `FACEBOOK_VERIFY_TOKEN` | Secret | Optional (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
+| `NX_MESSENGER_PAGE_TOKENS` | Secret | Optional (omnichannel) | connector-messenger | Định dạng `<pageId>=<token>,...` trên một dòng; tạm thời cho tới khi có luồng kết nối Page lưu token mã hóa (xem `messenger-webhook.md`) | `123456789=EAAEXAMPLE` |
 | `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `APNS_AUTH_KEY_P8_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `WNS_CLIENT_SECRET` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
@@ -61,6 +63,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước một file media tải về/gửi đi (mặc định 25 MB = 26214400) | `26214400` |
 | `NX_ZALO_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-zalo | Danh sách hậu tố host CDN Zalo được phép tải media, phân tách bằng dấu phẩy (mặc định `zadn.vn,zdn.vn,zalo.me,zaloapp.com`) | `zadn.vn,zdn.vn,zalo.me,zaloapp.com` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
+| `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào | `messenger` |
 | `NX_BOOTSTRAP_ORG_SLUG` | Variable | Required now | host | Slug tổ chức đầu tiên | `acme` |
 | `NX_BOOTSTRAP_ORG_NAME` | Variable | Required now | host | Tên hiển thị tổ chức | `Acme Corp` |
 | `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Required now | host | Email chủ sở hữu tổ chức | `owner@example.com` |
@@ -97,14 +100,16 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `CLOUDFLARE_TUNNEL_TOKEN` | Secret | Required now | service `cloudflared` | Zero Trust → Networks → Tunnels → tunnel của environment → Install connector | `eyJhIjoi…` |
 | `GHCR_PULL_TOKEN` | Secret | Required now | deploy.yml (docker login trên host) | Classic PAT với scope `read:packages` (GHCR không hỗ trợ fine-grained PAT) | `ghp_…` |
 | `POSTGRES_PASSWORD` | Secret | Required now | postgres, postgres-roles-init, migrate-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
-| `NX_DB_RUNTIME_PASSWORD` | Secret | Required now | host, connector-zalo, fcm, postgres-roles-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
+| `NX_DB_RUNTIME_PASSWORD` | Secret | Required now | host, sidecar, connector-zalo, connector-messenger, fcm, postgres-roles-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_STORAGE_TICKET_SECRET` | Secret | Required now | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
 | `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar, connector-zalo | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
 | `NX_S3_SECRET_KEY` | Secret | Required now | sidecar, connector-zalo | Cùng bước tạo access key | chuỗi 64 hex |
 | `NX_BOOTSTRAP_OWNER_PASSWORD` | Secret | Required now | host (bootstrap tổ chức đầu tiên) | Tự đặt, mạnh; đổi sau lần đăng nhập đầu | 16+ ký tự |
-| `NX_OMNI_SECRET_KEY` | Secret | Reserved (omnichannel) | connector-zalo, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
-| `FACEBOOK_APP_SECRET` | Secret | Reserved (omnichannel) | sidecar, connector-messenger | Meta for Developers → App settings → Basic | hex 32 ký tự |
-| `FACEBOOK_VERIFY_TOKEN` | Secret | Reserved (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
+| `NX_OMNI_SECRET_KEY` | Secret | Reserved (omnichannel); bắt buộc khi `NX_OMNICHANNEL_CONNECTORS` có `zalo` | connector-zalo | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
+| `FACEBOOK_APP_SECRET` | Secret | Optional (omnichannel) | sidecar | Meta for Developers → App settings → Basic | hex 32 ký tự |
+| `FACEBOOK_APP_SECRET_PREVIOUS` | Secret | Optional (omnichannel) | sidecar | Bí mật cũ giữ trong lúc xoay vòng; xóa sau khi Meta đã chuyển sang bí mật mới | hex 32 ký tự |
+| `FACEBOOK_VERIFY_TOKEN` | Secret | Optional (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
+| `NX_MESSENGER_PAGE_TOKENS` | Secret | Optional (omnichannel) | connector-messenger | Định dạng `<pageId>=<token>,...` trên một dòng; tạm thời cho tới khi có luồng kết nối Page lưu token mã hóa (xem `messenger-webhook.md`) | `123456789=EAAEXAMPLE` |
 | `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `APNS_AUTH_KEY_P8_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `WNS_CLIENT_SECRET` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
@@ -128,6 +133,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước một file media tải về/gửi đi (mặc định 25 MB = 26214400) | `26214400` |
 | `NX_ZALO_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-zalo | Danh sách hậu tố host CDN Zalo được phép tải media, phân tách bằng dấu phẩy (mặc định `zadn.vn,zdn.vn,zalo.me,zaloapp.com`) | `zadn.vn,zdn.vn,zalo.me,zaloapp.com` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
+| `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào | `messenger` |
 | `NX_BOOTSTRAP_ORG_SLUG` | Variable | Required now | host | Slug tổ chức đầu tiên | `acme` |
 | `NX_BOOTSTRAP_ORG_NAME` | Variable | Required now | host | Tên hiển thị tổ chức | `Acme Corp` |
 | `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Required now | host | Email chủ sở hữu tổ chức | `owner@example.com` |
@@ -152,6 +158,6 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 
 ### Biến đọc từ môi trường container nhưng cố ý không chuyển tiếp qua compose/workflow
 
-Các biến sau được code đọc trực tiếp; mặc định đủ dùng nên compose và deploy workflow không chuyển tiếp chúng: `NX_WS_PATH` (host, đường dẫn WebSocket), `NX_ZALO_SWEEP_SECONDS` (connector-zalo, mặc định 30), `NX_ZALO_MAX_ACCOUNTS` (connector-zalo, mặc định 50), `NX_ZALO_SEND_MIN_INTERVAL_MS` (connector-zalo, mặc định 1500), `NX_ZALO_CALL_TIMEOUT_SECONDS` (connector-zalo, mặc định 30, tối đa 40), `NX_POSTGRES_MAX_AUTO_PREPARE` và `NX_POSTGRES_AUTO_PREPARE_MIN_USAGES` (host/satellites, xem `README.md`), `NX_LOCAL_STORAGE_DIR` (sidecar, chỉ dùng khi phát triển).
+Các biến sau được code đọc trực tiếp; mặc định đủ dùng nên compose và deploy workflow không chuyển tiếp chúng: `NX_WS_PATH` (host, đường dẫn WebSocket), `NX_ZALO_SWEEP_SECONDS` (connector-zalo, mặc định 30), `NX_ZALO_MAX_ACCOUNTS` (connector-zalo, mặc định 50), `NX_ZALO_SEND_MIN_INTERVAL_MS` (connector-zalo, mặc định 1500), `NX_ZALO_CALL_TIMEOUT_SECONDS` (connector-zalo, mặc định 30, tối đa 40), `NX_POSTGRES_MAX_AUTO_PREPARE` và `NX_POSTGRES_AUTO_PREPARE_MIN_USAGES` (host/satellites, xem `README.md`), `NX_LOCAL_STORAGE_DIR` (sidecar, chỉ dùng khi phát triển), `NX_MESSENGER_SWEEP_SECONDS` (connector-messenger, mặc định 30), `NX_MESSENGER_CALL_TIMEOUT_SECONDS` (connector-messenger, mặc định 30, tối đa 40), `NX_MESSENGER_GRAPH_VERSION` (connector-messenger, mặc định `v21.0`), `NX_MESSENGER_GRAPH_BASE_URL` (connector-messenger, mặc định `https://graph.facebook.com/`) và `NX_MESSENGER_PAGE_TOKEN_<pageId>` (connector-messenger, token riêng từng Page, chỉ dùng khi phát triển).
 
 Environment `production` phải bật **Required reviewers** (Settings → Environments → production); workflow `deploy.yml` không và không được bỏ qua bước phê duyệt này.

@@ -117,6 +117,7 @@ internal static class OmnichannelDataReaderMapper
             PayloadJson = reader.GetString(4),
             ReceivedAt = await reader.GetFieldValueAsync<DateTimeOffset>(5, ct).ConfigureAwait(false),
             Attempts = reader.GetInt16(6),
+            ChannelKind = (ChannelKind)(byte)reader.GetInt16(7),
         };
     }
 

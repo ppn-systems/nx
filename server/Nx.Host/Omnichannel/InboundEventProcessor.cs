@@ -9,11 +9,8 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
-using Nx.Domain.Storage;
-using Nx.Infrastructure.Omnichannel;
 
 namespace Nx.Host.Omnichannel;
 
@@ -30,13 +27,14 @@ internal enum InboundEventOutcome
 internal sealed class InboundEventProcessor
 {
     private readonly IInboundEventStore _inboundEvents;
-    private readonly IInboundMessageStore _inboundMessages;
-    private readonly IMediaObjectStore _media;
-    private readonly IMessageStateStore _messageStates;
-    private readonly TimeProvider _time;
+    private readonly InboundChannelHandler _zalo;
+    private readonly InboundChannelHandler _messenger;
     private readonly ILogger _logger;
     private readonly IInboundMessageFanOut _fanOut;
     private readonly InboundRetryPolicy _policy;
+
+    /// <summary>Failure code recorded when the channel account kind has no inbound handler.</summary>
+    public const string UnsupportedChannelKindError = "unsupported_channel_kind";
 
     /// <summary>Initializes a new <see cref="InboundEventProcessor"/>.</summary>
     public InboundEventProcessor(
@@ -58,10 +56,8 @@ internal sealed class InboundEventProcessor
         ArgumentNullException.ThrowIfNull(fanOut);
 
         _inboundEvents = inboundEvents;
-        _inboundMessages = inboundMessages;
-        _media = media;
-        _messageStates = messageStates;
-        _time = time;
+        _zalo = new ZaloInboundHandler(inboundMessages, media, messageStates, time);
+        _messenger = new MessengerInboundHandler(inboundMessages, time);
         _logger = logger;
         _fanOut = fanOut;
         _policy = policy ?? InboundRetryPolicy.Default;
@@ -80,41 +76,43 @@ internal sealed class InboundEventProcessor
             return InboundEventOutcome.DeadLettered;
         }
 
-        ZaloInboundPayload? payload = ZaloInboundTranslator.TryParse(inbound, out string error);
-        if (payload is null)
+        InboundChannelHandler? handler = inbound.ChannelKind switch
         {
-            // A structurally invalid payload can never succeed; retrying would only hide the lost message.
-            await this.DeadLetterAsync(organizationId, inbound, error, ct).ConfigureAwait(false);
+            ChannelKind.ZaloPersonal => _zalo,
+            ChannelKind.FacebookPage => _messenger,
+            _ => null,
+        };
+        if (handler is null)
+        {
+            await this.DeadLetterAsync(organizationId, inbound, UnsupportedChannelKindError, ct).ConfigureAwait(false);
             return InboundEventOutcome.DeadLettered;
         }
 
-        if (ZaloInboundTranslator.IsAction(payload))
-        {
-            return await this.ApplyActionAsync(organizationId, inbound, payload, ct).ConfigureAwait(false);
-        }
-
-        ApplyInboundResult result;
+        InboundHandling handling;
         try
         {
-            // The object must exist in this organization as committed OmniMedia; the tenant-scoped lookup also rejects another org's id.
-            StorageObjectRecord? media = null;
-            Guid mediaId = ZaloInboundTranslator.MediaObjectId(payload);
-            if (mediaId != Guid.Empty)
-            {
-                StorageObjectRecord? found = await _media.GetMediaObjectAsync(organizationId, mediaId, ct).ConfigureAwait(false);
-                media = found is { Purpose: StorageObjectPurpose.OmniMedia, Status: StorageObjectStatus.Committed } ? found : null;
-            }
-
-            InboundMessageInput input = ZaloInboundTranslator.Build(inbound, payload, _time, media);
-            result = await _inboundMessages.ApplyInboundMessageAsync(organizationId, input, ct).ConfigureAwait(false);
+            handling = await handler.HandleAsync(organizationId, inbound, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
             return await this.FailTransientAsync(organizationId, inbound, ex.GetType().Name, ct).ConfigureAwait(false);
         }
 
+        if (handling.DeadLetterCode is not null)
+        {
+            // A structurally invalid payload can never succeed; retrying would only hide the lost message.
+            await this.DeadLetterAsync(organizationId, inbound, handling.DeadLetterCode, ct).ConfigureAwait(false);
+            return InboundEventOutcome.DeadLettered;
+        }
+
         // The row is committed; mark the event processed before fanning out so a push failure never replays the apply.
         await _inboundEvents.MarkInboundEventProcessedAsync(organizationId, inbound.Id, ct).ConfigureAwait(false);
+        if (handling.IsAction)
+        {
+            return handling.ActionChanged ? InboundEventOutcome.Created : InboundEventOutcome.Replayed;
+        }
+
+        ApplyInboundResult result = handling.Result!.Value;
         if (!result.Created)
         {
             return InboundEventOutcome.Replayed;
@@ -122,41 +120,6 @@ internal sealed class InboundEventProcessor
 
         await _fanOut.PublishCommittedAsync(organizationId, result, ct).ConfigureAwait(false);
         return InboundEventOutcome.Created;
-    }
-
-    // A customer recall or reaction updates the target message; the delivery relay (nx_omni_delivery) fans the change out.
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "A poisonous event must be recorded and retried without stopping the worker.")]
-    private async Task<InboundEventOutcome> ApplyActionAsync(
-        OrganizationId organizationId,
-        InboundEventRecord inbound,
-        ZaloInboundPayload payload,
-        CancellationToken ct)
-    {
-        try
-        {
-            bool changed = string.Equals(payload.Kind, ZaloInboundPayload.KindRecall, StringComparison.Ordinal)
-                ? await _messageStates
-                    .MarkRecalledByProviderIdAsync(organizationId, inbound.ChannelAccountId, payload.ThreadId, payload.TargetMsgId, _time.GetUtcNow(), ct)
-                    .ConfigureAwait(false)
-                : await _messageStates
-                    .SetReactionByProviderIdAsync(
-                        organizationId,
-                        inbound.ChannelAccountId,
-                        payload.ThreadId,
-                        payload.TargetMsgId,
-                        Enum.IsDefined((Reaction)payload.Reaction) ? (Reaction)payload.Reaction : Reaction.None,
-                        ct)
-                    .ConfigureAwait(false);
-            await _inboundEvents.MarkInboundEventProcessedAsync(organizationId, inbound.Id, ct).ConfigureAwait(false);
-            return changed ? InboundEventOutcome.Created : InboundEventOutcome.Replayed;
-        }
-        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-        {
-            return await this.FailTransientAsync(organizationId, inbound, ex.GetType().Name, ct).ConfigureAwait(false);
-        }
     }
 
     // Only the exception type name reaches last_error and the log; never a message, payload fragment or name.

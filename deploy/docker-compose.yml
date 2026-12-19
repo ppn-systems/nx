@@ -142,6 +142,11 @@ services:
   sidecar:
     <<: *satellite
     image: ghcr.io/ppn-systems/nx-sidecar:${NX_IMAGE_TAG:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate-init:
+        condition: service_completed_successfully
     environment:
       NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
       NX_STORAGE_TICKET_SECRET: ${NX_STORAGE_TICKET_SECRET?}
@@ -152,12 +157,15 @@ services:
       NX_S3_ACCESS_KEY: ${NX_S3_ACCESS_KEY?}
       NX_S3_SECRET_KEY: ${NX_S3_SECRET_KEY?}
       NX_S3_FORCE_PATH_STYLE: ${NX_S3_FORCE_PATH_STYLE:-true}
+      NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx_runtime;Password=${NX_DB_RUNTIME_PASSWORD?}
+      # The Messenger webhook is mapped only when app secret, verify token and the connection string are all set.
       FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
+      FACEBOOK_APP_SECRET_PREVIOUS: ${FACEBOOK_APP_SECRET_PREVIOUS:-}
       FACEBOOK_VERIFY_TOKEN: ${FACEBOOK_VERIFY_TOKEN:-}
 
   connector-zalo:
     <<: *satellite
-    profiles: ["omnichannel"]
+    profiles: ["omnichannel", "connector-zalo"]
     image: ghcr.io/ppn-systems/nx-connector-zalo:${NX_IMAGE_TAG:?}
     depends_on:
       postgres:
@@ -181,12 +189,17 @@ services:
 
   connector-messenger:
     <<: *satellite
-    profiles: ["omnichannel"]
+    profiles: ["omnichannel", "connector-messenger"]
     image: ghcr.io/ppn-systems/nx-connector-messenger:${NX_IMAGE_TAG:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate-init:
+        condition: service_completed_successfully
     environment:
       NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
-      NX_OMNI_SECRET_KEY: ${NX_OMNI_SECRET_KEY:-}
-      FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
+      NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx_runtime;Password=${NX_DB_RUNTIME_PASSWORD?}
+      NX_MESSENGER_PAGE_TOKENS: ${NX_MESSENGER_PAGE_TOKENS:-}
 
   # Push satellite: outbound-only (no ports). Providers without credentials stay disabled.
   fcm:
