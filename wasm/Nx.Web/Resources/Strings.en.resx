@@ -9,6 +9,7 @@
   <data name="Nav_Roles" xml:space="preserve"><value>Roles</value></data>
   <data name="Layout_SignOut" xml:space="preserve"><value>Sign out</value></data>
   <data name="Layout_Offline" xml:space="preserve"><value>Connection lost</value></data>
+  <data name="Layout_SessionNotSaved" xml:space="preserve"><value>This browser could not save your sign-in. You stay signed in, but the session ends when you close this tab.</value></data>
   <data name="Layout_Language" xml:space="preserve"><value>Language</value></data>
   <data name="Splash_Starting" xml:space="preserve"><value>Starting…</value></data>
   <data name="Splash_Offline" xml:space="preserve"><value>Connection lost</value></data>

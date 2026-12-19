@@ -3,11 +3,13 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using NSubstitute;
@@ -62,4 +64,43 @@ public sealed class MembersScreenTests
         Assert.Equal(string.Empty, screen.Draft.InitialPassword);
         Assert.True(screen.Draft.MustChangePassword);
     }
+
+    [Fact]
+    public async Task LoadAsync_AdminListRefused_FallsBackToDirectory()
+    {
+        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        IReadOnlyList<OrganizationMemberSnapshot> members = [new(Guid.CreateVersion7(), "Trần Văn An", "an@acme.vn")];
+        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
+        _ = client.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
+        MembersScreen screen = new(() => client, static _ => true);
+
+        await screen.LoadAsync();
+
+        Assert.False(screen.IsAdminList);
+        _ = Assert.Single(screen.Visible);
+        Assert.False(screen.IsLoading);
+    }
+
+    [Fact]
+    public async Task Load_OlderResponseArrivingLast_DoesNotOverwriteNewer()
+    {
+        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        TaskCompletionSource<(OpStatus, IReadOnlyList<AdminMemberSnapshot>)> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int calls = 0;
+        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+            Interlocked.Increment(ref calls) == 1 ? gate.Task : Task.FromResult((OpStatus.Ok, (IReadOnlyList<AdminMemberSnapshot>)[Admin("New")])));
+        MembersScreen screen = new(() => client, static _ => true);
+
+        Task older = screen.LoadAsync();
+        await screen.LoadAsync();
+        gate.SetResult((OpStatus.Ok, [Admin("Old")]));
+        await older.ConfigureAwait(true);
+
+        Assert.Equal(["New"], screen.Visible.Select(static m => m.DisplayName));
+        Assert.False(screen.IsLoading);
+    }
+
+    private static AdminMemberSnapshot Admin(string name)
+        => new(Guid.CreateVersion7(), name, name + "@acme.vn", MemberStatus.Active, false, ["owner"], 0, 0, 0);
 }

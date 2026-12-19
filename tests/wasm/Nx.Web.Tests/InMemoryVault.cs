@@ -20,13 +20,23 @@ internal sealed class InMemoryVault : ISessionVault
 
     public int ClearCount { get; private set; }
 
+    public bool FailWrites { get; set; }
+
+    public int WriteCount { get; private set; }
+
     public ValueTask<VaultEntry?> ReadAsync()
         => ValueTask.FromResult(this.Local is not null
             ? this.Local with { Persistent = true }
             : this.SessionStore is null ? null : this.SessionStore with { Persistent = false });
 
-    public ValueTask WriteAsync(VaultEntry entry)
+    public ValueTask<bool> WriteAsync(VaultEntry entry)
     {
+        this.WriteCount++;
+        if (this.FailWrites)
+        {
+            return ValueTask.FromResult(false);
+        }
+
         if (entry.Persistent)
         {
             this.Local = entry;
@@ -38,7 +48,7 @@ internal sealed class InMemoryVault : ISessionVault
             this.Local = null;
         }
 
-        return ValueTask.CompletedTask;
+        return ValueTask.FromResult(true);
     }
 
     public ValueTask ClearAsync()

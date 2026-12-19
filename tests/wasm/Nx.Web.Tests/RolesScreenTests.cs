@@ -91,4 +91,23 @@ public sealed class RolesScreenTests
 
     private static OrganizationRoleDefinitionWire Role(string slug, bool system, params string[] permissions)
         => new() { Slug = slug, DisplayName = slug, IsSystem = system, Permissions = permissions };
+
+    [Fact]
+    public async Task Load_OlderResponseArrivingLast_DoesNotOverwriteNewer()
+    {
+        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        TaskCompletionSource<(OpStatus, OrganizationRoleDefinitionWire[])> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int calls = 0;
+        _ = client.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+            Interlocked.Increment(ref calls) == 1 ? gate.Task : Task.FromResult((OpStatus.Ok, new[] { Role("newer", system: false, "audit") })));
+        RolesScreen screen = new(() => client, static _ => true);
+
+        Task older = screen.LoadAsync();
+        await screen.LoadAsync();
+        gate.SetResult((OpStatus.Ok, [Role("older", system: false, "chat.message.post")]));
+        await older.ConfigureAwait(true);
+
+        Assert.Equal("newer", Assert.Single(screen.Roles).Slug);
+        Assert.False(screen.IsLoading);
+    }
 }

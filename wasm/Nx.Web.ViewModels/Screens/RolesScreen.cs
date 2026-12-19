@@ -17,6 +17,7 @@ namespace Nx.Web.ViewModels.Screens;
 /// </summary>
 public sealed class RolesScreen
 {
+    private readonly LoadSequence _loads = new();
     private readonly Func<IIdentitySocketClient?> _client;
     private readonly Func<string, bool> _can;
     private List<OrganizationRoleDefinitionWire> _roles = [];
@@ -81,12 +82,18 @@ public sealed class RolesScreen
             return;
         }
 
+        long ticket = _loads.Begin();
         this.IsLoading = true;
         this.ListErrorKey = null;
         try
         {
             (OpStatus status, OrganizationRoleDefinitionWire[] roles) = await client
                 .ListOrganizationRolesAsync(ct).ConfigureAwait(false);
+            if (!_loads.IsCurrent(ticket))
+            {
+                return;
+            }
+
             if (status == OpStatus.Ok)
             {
                 _roles = [.. roles];
@@ -99,11 +106,18 @@ public sealed class RolesScreen
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex))
         {
-            this.ListErrorKey = ScreenErrors.Network;
+            if (_loads.IsCurrent(ticket))
+            {
+                this.ListErrorKey = ScreenErrors.Network;
+            }
         }
         finally
         {
-            this.IsLoading = false;
+            // The newest load owns the flag; a superseded one is dropped silently.
+            if (_loads.IsCurrent(ticket))
+            {
+                this.IsLoading = false;
+            }
         }
     }
 

@@ -36,15 +36,31 @@ internal sealed class BrowserSessionVault(IJSRuntime js) : ISessionVault
         }
     }
 
-    public async ValueTask WriteAsync(VaultEntry entry)
+    public async ValueTask<bool> WriteAsync(VaultEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
         string json = JsonSerializer.Serialize(entry, VaultJsonContext.Default.VaultEntry);
-        await js.InvokeVoidAsync("nxSession.write", json, entry.Persistent).ConfigureAwait(false);
+        try
+        {
+            return await js.InvokeAsync<bool>("nxSession.write", json, entry.Persistent).ConfigureAwait(false);
+        }
+        catch (JSException)
+        {
+            return false;
+        }
     }
 
     public async ValueTask ClearAsync()
-        => await js.InvokeVoidAsync("nxSession.clear").ConfigureAwait(false);
+    {
+        try
+        {
+            await js.InvokeVoidAsync("nxSession.clear").ConfigureAwait(false);
+        }
+        catch (JSException)
+        {
+            // Best effort: a failed clear leaves the entry for the next visit to reject.
+        }
+    }
 
     public async ValueTask<Guid> GetOrCreateDeviceIdAsync()
     {

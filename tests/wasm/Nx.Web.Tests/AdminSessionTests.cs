@@ -27,6 +27,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
     private readonly InMemoryVault _vault = new();
     private readonly RecordingLock _lock = new();
     private readonly SessionFactoryFake _factory = new();
+    private readonly FakeTimeProvider _time = new();
 
     [Fact]
     public async Task SignIn_Remember_StoresVaultInLocalStore()
@@ -298,6 +299,111 @@ public sealed class AdminSessionTests : IAsyncLifetime
         Assert.Equal(0, this._factory.Created);
     }
 
+    [Fact]
+    public async Task Restore_AfterRestore_ConnectionLoopReconnectsWithStoredToken()
+    {
+        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
+        ISocketSession first = this.QueueRestore();
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        _ = first.IsNegotiated.Returns(false);
+        TaskCompletionSource<string> seen = this.QueueReconnect("nxs_rotated2");
+
+        this._time.Advance(TimeSpan.FromSeconds(3));
+
+        Assert.Equal("nxs_rotated", await seen.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Equal(AdminState.SignedIn, admin.State);
+    }
+
+    [Fact]
+    public async Task Restore_RotatedTokenWriteFails_StaysSignedInAndFlagsNotice()
+    {
+        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
+        this._vault.FailWrites = true;
+        _ = this.QueueRestore();
+        AdminSession admin = this.Create();
+        int changed = 0;
+        admin.Changed += () => changed++;
+
+        await admin.StartAsync();
+
+        Assert.Equal(AdminState.SignedIn, admin.State);
+        Assert.True(admin.SessionNotSaved);
+        Assert.Null(this._vault.Local);
+        Assert.Null(this._vault.SessionStore);
+        Assert.True(this._vault.ClearCount >= 1);
+        Assert.True(changed > 0);
+    }
+
+    [Fact]
+    public async Task Restore_RotatedTokenWriteFails_ReconnectPresentsRotatedTokenNotStaleToken()
+    {
+        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
+        this._vault.FailWrites = true;
+        ISocketSession first = this.QueueRestore();
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        _ = first.IsNegotiated.Returns(false);
+        TaskCompletionSource<string> seen = this.QueueReconnect("nxs_rotated2");
+
+        this._time.Advance(TimeSpan.FromSeconds(3));
+
+        Assert.Equal("nxs_rotated", await seen.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.NotEqual(AdminState.SignedOut, admin.State);
+        Assert.True(admin.SessionNotSaved);
+    }
+
+    [Fact]
+    public async Task Restore_StorageRecovers_WritesAgainAndClearsNotice()
+    {
+        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
+        this._vault.FailWrites = true;
+        ISocketSession first = this.QueueRestore();
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        Assert.True(admin.SessionNotSaved);
+        this._vault.FailWrites = false;
+        _ = first.IsNegotiated.Returns(false);
+        TaskCompletionSource<string> seen = this.QueueReconnect("nxs_rotated2");
+
+        this._time.Advance(TimeSpan.FromSeconds(3));
+        _ = await seen.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(SpinWait.SpinUntil(() => !admin.SessionNotSaved, TimeSpan.FromSeconds(10)));
+        Assert.Equal("nxs_rotated2", this._vault.Local!.Token);
+    }
+
+    [Fact]
+    public async Task SignIn_RememberWriteFails_StaysSignedInWithNotice()
+    {
+        _ = this.QueueSignIn(["*"], mustChange: false);
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        this._vault.FailWrites = true;
+
+        SignInResult result = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
+
+        Assert.True(result.IsOk);
+        Assert.Equal(AdminState.SignedIn, admin.State);
+        Assert.True(admin.SessionNotSaved);
+    }
+
+    [Fact]
+    public async Task SignOut_AfterFailedWrite_ClearsNotice()
+    {
+        _ = this.QueueSignIn(["*"], mustChange: false);
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        this._vault.FailWrites = true;
+        _ = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
+        Assert.True(admin.SessionNotSaved);
+
+        await admin.SignOutAsync();
+
+        Assert.False(admin.SessionNotSaved);
+        Assert.Equal(AdminState.SignedOut, admin.State);
+    }
+
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
@@ -316,9 +422,24 @@ public sealed class AdminSessionTests : IAsyncLifetime
             this._factory,
             this._vault,
             this._lock,
-            new FakeTimeProvider());
+            this._time);
         this._created.Add(admin);
         return admin;
+    }
+
+    // Queues the session the next reconnect uses; the returned source completes with the token it was asked to authenticate.
+    private TaskCompletionSource<string> QueueReconnect(string rotated)
+    {
+        TaskCompletionSource<string> seen = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ISocketSession second = SessionFactoryFake.NewSession();
+        _ = second.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                _ = seen.TrySetResult(call.ArgAt<string>(0));
+                return Task.FromResult(AuthOk(rotated));
+            });
+        this._factory.Enqueue(second);
+        return seen;
     }
 
     private ISocketSession QueueSignIn(string[] permissions, bool mustChange)

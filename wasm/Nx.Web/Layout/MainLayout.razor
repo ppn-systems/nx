@@ -26,6 +26,10 @@
             {
                 <div id="offline-banner" class="banner" role="status">@L["Layout_Offline"]</div>
             }
+            @if (Session.SessionNotSaved)
+            {
+                <div id="session-not-saved-banner" class="banner" role="status">@L["Layout_SessionNotSaved"]</div>
+            }
             <aside class="nav">
                 <div class="brand"><BrandMark Size="sm" /><span>@L["App_Title"]</span></div>
                 <nav aria-label="@L["Nav_Label"]">
