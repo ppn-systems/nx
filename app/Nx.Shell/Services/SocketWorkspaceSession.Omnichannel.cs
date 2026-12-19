@@ -341,4 +341,8 @@ public sealed partial class SocketWorkspaceSession
 
     /// <inheritdoc />
     public bool IsChannelAccountManager(Guid channelAccountId) => _channelAccounts.IsChannelAccountManager(channelAccountId);
+
+    /// <inheritdoc />
+    public Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default)
+        => new ChannelContactMergeService(_socket, this, _channelRoomStore).MergeAsync(roomId, sourceContactIds, ct);
 }

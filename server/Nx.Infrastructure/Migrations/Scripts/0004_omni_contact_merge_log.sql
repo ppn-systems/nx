@@ -30,4 +30,5 @@ CREATE POLICY nx_omni_contact_merge_log_org_isolation ON omni_contact_merge_log
     USING (organization_id = current_setting('nx.organization_id')::uuid)
     WITH CHECK (organization_id = current_setting('nx.organization_id')::uuid);
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON omni_contact_merge_log TO nx_app;
+-- Append-only: nothing updates or deletes merge-log rows (an unmerge follow-up reads them).
+GRANT SELECT, INSERT ON omni_contact_merge_log TO nx_app;

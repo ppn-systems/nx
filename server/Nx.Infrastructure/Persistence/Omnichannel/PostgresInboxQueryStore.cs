@@ -26,6 +26,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 public sealed class PostgresInboxQueryStore : IInboxQueryStore
 {
     private const int MaxVisibilityIds = 100;
+    private const int MaxMergeAttempts = 4;
 
     private readonly NpgsqlDataSource _dataSource;
 
@@ -190,16 +191,51 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         ArgumentNullException.ThrowIfNull(sourceContactIds);
 
         Guid[] requested = [.. sourceContactIds.Append(targetContactId).Distinct()];
+        for (int attempt = 0; attempt < MaxMergeAttempts; attempt++)
+        {
+            MergeContactsOutcome? outcome = await this.TryMergeAsync(organizationId, actorMemberId, targetContactId, sourceContactIds, requested, now, ct).ConfigureAwait(false);
+            if (outcome is not null)
+            {
+                return outcome;
+            }
+        }
+
+        // The roots kept changing under concurrent merges; the caller may simply retry.
+        return Rejected(OpStatus.Conflict);
+    }
+
+    // Returns null when a root changed between the unlocked resolve and the lock, so the caller retries with a fresh transaction.
+    private async Task<MergeContactsOutcome?> TryMergeAsync(
+        OrganizationId organizationId,
+        MemberId actorMemberId,
+        Guid targetContactId,
+        IReadOnlyList<Guid> sourceContactIds,
+        Guid[] requested,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            // Lock every requested row in id order so opposite-direction merges serialize instead of deadlocking.
-            int locked = await LockAsync(session, organizationId, requested, ct).ConfigureAwait(false);
-            if (locked != requested.Length)
+            // Plan: the requested ids plus their current roots, locked together in one statement ordered by id, so every
+            // concurrent merge takes its locks in the same order and none can deadlock.
+            HashSet<Guid> plan = [.. requested];
+            foreach (Guid id in requested)
             {
+                if (await ResolveAsync(session, organizationId, id, ct).ConfigureAwait(false) is { } planned)
+                {
+                    _ = plan.Add(planned);
+                }
+            }
+
+            int locked = await LockAsync(session, organizationId, [.. plan], ct).ConfigureAwait(false);
+            if (locked != plan.Count)
+            {
+                // A requested id is unknown or belongs to another organization (roots are never deleted).
                 return Rejected(OpStatus.NotFound);
             }
 
+            // Re-resolve under the lock: a root that changed in between means the plan is stale, so retry.
             Guid? targetRoot = await ResolveAsync(session, organizationId, targetContactId, ct).ConfigureAwait(false);
             if (targetRoot is not { } survivorId)
             {
@@ -221,13 +257,17 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
                 }
             }
 
+            if (!plan.Contains(survivorId) || !roots.IsSubsetOf(plan))
+            {
+                return null;
+            }
+
             if (roots.Count == 0)
             {
                 return Rejected(OpStatus.Invalid);
             }
 
             Guid[] sourceRoots = [.. roots.Order()];
-            _ = await LockAsync(session, organizationId, [.. sourceRoots.Append(survivorId).Order()], ct).ConfigureAwait(false);
 
             List<Guid> movedConversations = [];
             foreach (Guid sourceRoot in sourceRoots)

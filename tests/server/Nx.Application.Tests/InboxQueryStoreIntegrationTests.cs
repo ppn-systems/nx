@@ -467,6 +467,42 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MergeContacts_NonRootSource_ResolvesToItsRoot_AndRepointsIt()
+    {
+        (OrganizationId org, Guid x, Guid r, Guid s) = await this.SeedThreeContactsAsync("merge-nonroot").ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, (await _query!.MergeContactsAsync(org, s_m1, r, [x], At(4)).ConfigureAwait(true)).Status);
+
+        MergeContactsOutcome outcome = await _query.MergeContactsAsync(org, s_m1, s, [x], At(5)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, outcome.Status);
+        Assert.Equal(r, Assert.Single(outcome.MergedContactIds));
+        Assert.Equal(s, await this.MergedIntoAsync(org, r).ConfigureAwait(true));
+        Assert.Equal(s, await this.MergedIntoAsync(org, x).ConfigureAwait(true));
+        Assert.Null(await this.MergedIntoAsync(org, s).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task MergeContacts_Concurrent_ChainedDirections_NoDeadlockNoCycle()
+    {
+        (OrganizationId org, Guid x, Guid r, Guid s) = await this.SeedThreeContactsAsync("merge-race2").ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, (await _query!.MergeContactsAsync(org, s_m1, r, [x], At(4)).ConfigureAwait(true)).Status);
+
+        Task<MergeContactsOutcome> first = Task.Run(() => _query.MergeContactsAsync(org, s_m1, r, [s], At(5)));
+        Task<MergeContactsOutcome> second = Task.Run(() => _query.MergeContactsAsync(org, s_m1, s, [x], At(5)));
+        MergeContactsOutcome[] results = await Task.WhenAll(first, second).ConfigureAwait(true);
+        Assert.All(results, static r => Assert.True(r.Status is OpStatus.Ok or OpStatus.Invalid or OpStatus.Conflict));
+        Assert.Contains(results, static r => r.Status == OpStatus.Ok);
+
+        // Every contact reaches one root in at most one hop; there is exactly one root.
+        Guid? mx = await this.MergedIntoAsync(org, x).ConfigureAwait(true);
+        Guid? mr = await this.MergedIntoAsync(org, r).ConfigureAwait(true);
+        Guid? ms = await this.MergedIntoAsync(org, s).ConfigureAwait(true);
+        Guid[] roots = [.. new[] { (x, mx), (r, mr), (s, ms) }.Where(static p => p.Item2 is null).Select(static p => p.Item1)];
+        _ = Assert.Single(roots);
+        Assert.All(new[] { mx, mr, ms }.Where(static m => m is not null), m => Assert.Equal(roots[0], m));
+    }
+
+    [Fact]
     public async Task MergeContacts_InboundAfterMerge_LandsOnSurvivor()
     {
         OrganizationId org = await this.SeedOrgAsync("merge-inbound").ConfigureAwait(true);
