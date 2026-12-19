@@ -1,6 +1,6 @@
 # Webhook Messenger và connector Messenger
 
-Mặc định mọi giá trị dưới đây để trống: route webhook không tồn tại và không có connector nào chạy.
+Mặc định mọi giá trị dưới đây để trống: route webhook không tồn tại và không có connector nào chạy (bỏ connector khỏi `NX_OMNICHANNEL_CONNECTORS` thì container của nó bị dừng và xóa ở lần deploy kế tiếp).
 
 ## Giá trị cần đặt (theo từng GitHub Environment)
 
@@ -18,6 +18,7 @@ Mặc định mọi giá trị dưới đây để trống: route webhook không
 2. Trong Meta: Callback URL `https://files.<domain>/webhooks/facebook`, Verify token = `FACEBOOK_VERIFY_TOKEN`, đăng ký trường `messages`.
 3. Thêm, đổi hoặc gỡ một Page: sửa secret `NX_MESSENGER_PAGE_TOKENS` rồi chạy lại deploy; container connector được tạo lại vì môi trường đổi.
 4. Xoay vòng app secret: đặt giá trị cũ vào `FACEBOOK_APP_SECRET_PREVIOUS`, giá trị mới vào `FACEBOOK_APP_SECRET`, deploy; sau khi Meta đã chuyển sang secret mới thì xóa `FACEBOOK_APP_SECRET_PREVIOUS`.
+5. Tắt connector: bỏ `messenger` khỏi `NX_OMNICHANNEL_CONNECTORS` rồi chạy lại deploy; container `connector-messenger` bị dừng và xóa (dữ liệu inbox/outbox trong PostgreSQL được giữ).
 
 ## Bảo mật
 

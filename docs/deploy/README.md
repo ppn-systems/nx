@@ -13,7 +13,7 @@ Image **chỉ** được build khi publish một GitHub Release hoặc chạy ta
 
 1. Publish release (draft từ Release Drafter) → `packages.yml` build 5 image → tự gọi `deploy.yml` với `target: staging`.
 2. Production: chạy tay `deploy.yml` (`target: production`, `version`). Environment `production` yêu cầu reviewer phê duyệt.
-3. `deploy.yml` SSH qua Cloudflare Access, cập nhật `.env`, `docker compose pull && up -d`, rồi health gate 120 s (mọi service `running`, không restart, `GET http://sidecar:8080/healthz` = 200). Connector chỉ chạy khi được liệt kê trong `NX_OMNICHANNEL_CONNECTORS` (`zalo`, `messenger`; mỗi connector một compose profile `connector-<tên>`); profile `push` (`fcm`) vẫn chưa được workflow khởi động.
+3. `deploy.yml` SSH qua Cloudflare Access, cập nhật `.env`, `docker compose pull && up -d`, rồi health gate 120 s (mọi service `running`, không restart, `GET http://sidecar:8080/healthz` = 200). Connector chỉ chạy khi được liệt kê trong `NX_OMNICHANNEL_CONNECTORS` (`zalo`, `messenger`; mỗi connector một compose profile `connector-<tên>`); profile `push` (`fcm`) vẫn chưa được workflow khởi động. Connector bị bỏ khỏi danh sách sẽ bị dừng và xóa ở lần deploy kế tiếp; khi rollback, lựa chọn connector được khôi phục từ `.env` trước đó.
 
 ## Self-host object storage (SeaweedFS)
 
