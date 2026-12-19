@@ -33,4 +33,10 @@ public sealed record OrganizationRecord
 
     /// <summary>Creation timestamp (UTC).</summary>
     public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>
+    /// When <see langword="false"/>, members do not see each other's typing or read positions
+    /// (no typing or receipt pushes, empty read-state replies). The member's own read cursor still advances.
+    /// </summary>
+    public bool ChatReceiptsEnabled { get; init; } = true;
 }

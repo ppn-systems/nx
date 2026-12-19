@@ -80,4 +80,16 @@ public interface IChatSocketClient
 
     /// <summary>Subscribes to unsolicited room-list and read-state pushes.</summary>
     IDisposable SubscribeRoomListChanges(Action<ChatRoomListPush> callback);
+
+    /// <summary>Announces that the caller started or stopped typing in a room (ephemeral).</summary>
+    Task<OpStatus> SetTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default);
+
+    /// <summary>Loads the other members' read positions for a room.</summary>
+    Task<RoomReadStatesOutcome> GetRoomReadStatesAsync(Guid roomId, CancellationToken ct = default);
+
+    /// <summary>Subscribes to unsolicited typing pushes.</summary>
+    IDisposable SubscribeRoomTyping(Action<RoomTypingPush> callback);
+
+    /// <summary>Subscribes to unsolicited read-receipt pushes.</summary>
+    IDisposable SubscribeRoomReadReceipts(Action<RoomReadReceiptPush> callback);
 }

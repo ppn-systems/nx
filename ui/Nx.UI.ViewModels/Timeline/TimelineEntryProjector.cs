@@ -53,7 +53,8 @@ internal static class TimelineEntryProjector
         Func<Guid, Task<byte[]?>>? downloadObjectBytes = null,
         IVideoPlaybackService? videoPlayback = null,
         Action<ChatMessageItem>? beginEditMessage = null,
-        Action<Guid>? beginRecallMessage = null)
+        Action<Guid>? beginRecallMessage = null,
+        Func<Guid, string?>? seenByLabelOf = null)
     {
         Dictionary<Guid, ChatMessageItem> byId = new(messages.Count);
         for (int k = 0; k < messages.Count; k++)
@@ -188,7 +189,7 @@ internal static class TimelineEntryProjector
                 : MentionSpanResolver.Tokenize(msg, room, mentionDirectory);
             string? initialLocalPath = msg.Attachment is null ? null : resolveSavedAttachmentPath?.Invoke(msg.MessageId);
             bool hasBottomDeliveryPill = msg.MessageId == lastOutgoingMessageId;
-            string bottomDeliveryPillText = hasBottomDeliveryPill ? FormatBottomDeliveryLabel(msg, loc) : string.Empty;
+            string bottomDeliveryPillText = hasBottomDeliveryPill ? seenByLabelOf?.Invoke(msg.MessageId) ?? FormatBottomDeliveryLabel(msg, loc) : string.Empty;
             ChatMessageItem capturedMessage = msg;
             string capturedBody = msg.Body;
 

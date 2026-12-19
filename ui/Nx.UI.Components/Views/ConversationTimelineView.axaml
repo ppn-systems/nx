@@ -1201,6 +1201,15 @@
             <StackPanel>
                 <!-- Status Banners (Quote-Reply, Autocomplete, Typing, Clipboard Link) -->
                 <StackPanel Spacing="6">
+                    <!-- Typing indicator (ephemeral, receiver-expired) -->
+                    <TextBlock x:Name="TypingIndicatorLabel"
+                               IsVisible="{Binding Presence.TypingLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Text="{Binding Presence.TypingLabel}"
+                               AutomationProperties.Name="{Binding Presence.TypingLabel}"
+                               Margin="16,6,16,0"
+                               FontSize="12"
+                               FontStyle="Italic"
+                               Foreground="{DynamicResource Nx.TextSecondary}" />
                     <!-- Active Quote-Reply Preview Bar -->
                     <Border IsVisible="{Binding HasActiveQuoteReply}"
                             Margin="14,8,14,0"

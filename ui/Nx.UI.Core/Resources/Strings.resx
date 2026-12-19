@@ -1857,6 +1857,24 @@
   <data name="PrivacyNoticeSignOut" xml:space="preserve">
     <value>Đăng xuất</value>
   </data>
+  <data name="TypingOne" xml:space="preserve">
+    <value>{0} đang soạn tin…</value>
+  </data>
+  <data name="TypingTwo" xml:space="preserve">
+    <value>{0} và {1} đang soạn tin…</value>
+  </data>
+  <data name="TypingMany" xml:space="preserve">
+    <value>Nhiều người đang soạn tin…</value>
+  </data>
+  <data name="SeenBy" xml:space="preserve">
+    <value>Đã xem bởi {0}</value>
+  </data>
+  <data name="SeenByMore" xml:space="preserve">
+    <value>Đã xem bởi {0} +{1}</value>
+  </data>
+  <data name="SeenByCount" xml:space="preserve">
+    <value>Đã xem bởi {0}</value>
+  </data>
   <data name="QuickActionNotifyLabel" xml:space="preserve">
     <value>Thông báo</value>
   </data>

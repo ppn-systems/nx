@@ -1,0 +1,64 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Nx.Contracts.Chat;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary>PostgreSQL checks for migration 0011 and the per-member read positions that back read receipts.</summary>
+[Trait("Category", "Integration")]
+public sealed class RoomPresenceStoreIntegrationTests : IAsyncLifetime
+{
+    private SendPathHarness _db = null!;
+
+    public async Task InitializeAsync() => _db = await SendPathHarness.StartAsync().ConfigureAwait(false);
+
+    public async Task DisposeAsync() => await _db.DisposeAsync().ConfigureAwait(false);
+
+    [Fact]
+    public async Task Migration0011_AddsChatReceiptsEnabled_DefaultTrue()
+    {
+        (OrganizationId org, List<MemberId> _) = await _db.SeedOrganizationAsync("rcpt", 1).ConfigureAwait(true);
+
+        bool enabled = await _db.AdminScalarAsync<bool>("SELECT chat_receipts_enabled FROM organization WHERE id = $1", org.Value).ConfigureAwait(true);
+        OrganizationRecord? loaded = await _db.Identity.Organizations.GetOrganizationAsync(org).ConfigureAwait(true);
+
+        Assert.True(enabled);
+        Assert.True(loaded!.ChatReceiptsEnabled);
+    }
+
+    [Fact]
+    public async Task OrganizationUpsert_RoundTripsChatReceiptsEnabledFalse()
+    {
+        (OrganizationId org, List<MemberId> _) = await _db.SeedOrganizationAsync("rcpt", 1).ConfigureAwait(true);
+        OrganizationRecord current = (await _db.Identity.Organizations.GetOrganizationAsync(org).ConfigureAwait(true))!;
+
+        await _db.Identity.Organizations.UpsertOrganizationAsync(current with { ChatReceiptsEnabled = false }).ConfigureAwait(true);
+
+        OrganizationRecord reloaded = (await _db.Identity.Organizations.GetOrganizationAsync(org).ConfigureAwait(true))!;
+        Assert.False(reloaded.ChatReceiptsEnabled);
+    }
+
+    [Fact]
+    public async Task ListRoomMembers_ReturnsPerMemberLastReadSeqOnlyForOwnOrganization()
+    {
+        (OrganizationId orgA, List<MemberId> membersA) = await _db.SeedOrganizationAsync("rcpa", 3).ConfigureAwait(true);
+        (OrganizationId orgB, List<MemberId> _) = await _db.SeedOrganizationAsync("rcpb", 1).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(orgA, RoomKind.PrivateChannel, membersA[0], membersA).ConfigureAwait(true);
+
+        IReadOnlyList<RoomMemberRecord> own = await _db.Rooms.ListRoomMembersAsync(orgA, room).ConfigureAwait(true);
+        IReadOnlyList<RoomMemberRecord> foreign = await _db.Rooms.ListRoomMembersAsync(orgB, room).ConfigureAwait(true);
+
+        Assert.Equal(3, own.Count);
+        Assert.All(own, static m => Assert.Equal(0L, m.LastReadSeq));
+        Assert.Equal(membersA.OrderBy(static m => m.Value), own.Select(static m => m.MemberId).OrderBy(static m => m.Value));
+        Assert.Empty(foreign);
+    }
+}

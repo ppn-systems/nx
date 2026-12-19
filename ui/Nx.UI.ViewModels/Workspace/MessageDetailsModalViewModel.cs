@@ -14,14 +14,19 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
 {
     private readonly LocalizationService _loc;
     private readonly Func<Guid, string> _roomTitleOf;
+    private readonly Func<ChatMessageItem, string>? _seenByTextOf;
 
-    /// <summary>Creates the modal over the localization service and a room-title resolver.</summary>
-    public MessageDetailsModalViewModel(LocalizationService localization, Func<Guid, string> roomTitleOf)
+    /// <summary>Creates the modal over the localization service, a room-title resolver and an optional seen-by resolver for large rooms.</summary>
+    public MessageDetailsModalViewModel(
+        LocalizationService localization,
+        Func<Guid, string> roomTitleOf,
+        Func<ChatMessageItem, string>? seenByTextOf = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(roomTitleOf);
         _loc = localization;
         _roomTitleOf = roomTitleOf;
+        _seenByTextOf = seenByTextOf;
     }
 
     /// <summary>True when the modal overlay is visible.</summary>
@@ -44,6 +49,10 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
     [ObservableProperty]
     public partial string Status { get; set; } = string.Empty;
 
+    /// <summary>"Seen by N" for a message of the caller in a large room; empty otherwise.</summary>
+    [ObservableProperty]
+    public partial string SeenByText { get; set; } = string.Empty;
+
     /// <summary>Message body preview.</summary>
     [ObservableProperty]
     public partial string Body { get; set; } = string.Empty;
@@ -58,6 +67,7 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
         this.Status = message.DeliveryState == MessageDeliveryState.Seen
             ? _loc.MessageStatusSeen
             : _loc.MessageStatusDelivered;
+        this.SeenByText = _seenByTextOf?.Invoke(message) ?? string.Empty;
         this.Body = message.IsRecalled
             ? _loc.Get("MessageRecalledTombstone")
             : (!string.IsNullOrWhiteSpace(message.Body) ? message.Body : (message.Attachment?.FileName ?? string.Empty));

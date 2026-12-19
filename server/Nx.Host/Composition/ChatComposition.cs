@@ -5,6 +5,7 @@ using System;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Chat;
@@ -45,12 +46,16 @@ internal static class ChatComposition
         IRealtimePublisher realtime,
         TimeProvider time,
         ILogger<ChatRoomService> logger,
-        IStorageObjectStore? storageStore = null)
+        IStorageObjectStore? storageStore = null,
+        IOrganizationStore? organizations = null,
+        IRoomPresenceNotifier? presence = null)
     {
         ArgumentNullException.ThrowIfNull(stores);
 
         RoomLifecycleService lifecycle = new(stores.Rooms, memberDirectory, realtime, realtime, time, logger, stores.Preferences);
-        RoomMessagingService messaging = new(stores.Rooms, stores.Timeline, memberDirectory, realtime, time, logger, storageStore, stores.SendPrecheck);
+        IOrganizationStore? organizationStore = organizations ?? memberDirectory as IOrganizationStore;
+        IRoomPresenceNotifier? presenceNotifier = presence ?? realtime as IRoomPresenceNotifier;
+        RoomMessagingService messaging = new(stores.Rooms, stores.Timeline, memberDirectory, realtime, time, logger, storageStore, stores.SendPrecheck, organizationStore, presenceNotifier);
         RoomSyncService sync = new(stores.Rooms, stores.Timeline, memberDirectory, realtime, time);
         ConversationLabelService labels = new(stores.Labels, memberDirectory, realtime, time);
         RoomModerationService moderation = new(stores.Rooms, stores.Moderation, memberDirectory, realtime, realtime, time, storageStore);
@@ -59,8 +64,9 @@ internal static class ChatComposition
         RoomInvitationService invitations = new(stores.Invitations, stores.Rooms, memberDirectory, realtime, realtime, time, stores.Preferences);
         ContactRelationshipService contacts = new(stores.Friendships, stores.DirectMessagePolicy, stores.Invitations, memberDirectory, realtime, invitations, time);
         RoomOverseeService oversee = new(stores.Oversee, memberDirectory, time);
+        RoomPresenceService roomPresence = new(stores.Rooms, memberDirectory, organizationStore, presenceNotifier);
         RoomMessageActionService messageActions = new(stores.Rooms, stores.Mutations, memberDirectory, realtime, time, logger);
         RoomReactionService reactions = new(stores.Rooms, stores.Reactions, memberDirectory, realtime, time, logger);
-        return new ChatRoomService(lifecycle, lifecycle, messaging, sync, labels, moderation, preferences, board, contacts, oversee, messageActions, reactions);
+        return new ChatRoomService(lifecycle, lifecycle, messaging, sync, labels, moderation, preferences, board, contacts, oversee, roomPresence, messageActions, reactions);
     }
 }
