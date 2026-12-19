@@ -159,10 +159,20 @@ public sealed class OutboundMessageService : IOutboundMessageService
         }
 
         // The channel decides which attachment kinds, sizes and captions it can deliver; refuse before the claim side effect.
+        // A caption the channel cannot carry with its file is delivered as a second, ordered text job of the same message.
+        bool splitCaption = false;
         if (attachment is not null)
         {
             ChannelAttachmentRule? rule = ChannelAttachmentCapabilities.Find(account.Kind, attachment.ContentType);
-            if (rule is null || attachment.SizeBytes > rule.MaxBytes || (body.Length > 0 && !rule.AllowsCaption))
+            if (rule is null || attachment.SizeBytes > rule.MaxBytes)
+            {
+                return Failed(OpStatus.Invalid);
+            }
+
+            splitCaption = body.Length > 0 && !rule.AllowsCaption;
+
+            // A text part that can never be delivered must not leave the file half-sent.
+            if (splitCaption && account.Kind == ChannelKind.FacebookPage && body.Length > ChannelAttachmentCapabilities.MessengerMaxTextChars)
             {
                 return Failed(OpStatus.Invalid);
             }
@@ -190,6 +200,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
                 body,
                 attachment,
                 quotedMessageId,
+                splitCaption,
                 ct)
             .ConfigureAwait(false);
         return await this.FinishAppendAsync(context, conversation.Id, appended, ct).ConfigureAwait(false);

@@ -258,8 +258,19 @@ internal sealed class ZaloOutboundSender
             return;
         }
 
+        // The part decides what this job sends: a text part never touches the attachment its message holds, and an attachment
+        // part sends the file alone (its text is a separate job). Only a whole message carries a caption in the same call.
+        bool sendsAttachment = dispatch.Part switch
+        {
+            OutboundPart.Attachment => true,
+            OutboundPart.Text => false,
+            OutboundPart.Whole => dispatch.AttachmentObjectId is not null,
+            _ => dispatch.AttachmentObjectId is not null,
+        };
+        string? caption = dispatch.Part == OutboundPart.Whole && !string.IsNullOrWhiteSpace(dispatch.Body) ? dispatch.Body : null;
+
         OutboundAttachment? attachment = null;
-        if (dispatch.AttachmentObjectId is not null)
+        if (sendsAttachment)
         {
             attachment = await _media.GetOutboundAttachmentAsync(organizationId, job.Id, ct).ConfigureAwait(false);
             if (attachment is null)
@@ -290,8 +301,8 @@ internal sealed class ZaloOutboundSender
                 return;
             }
 
-            // Zalo.Net sends a document caption as its own text message first, so a retry after a failed upload would duplicate it.
-            if (isPdf && !string.IsNullOrWhiteSpace(dispatch.Body))
+            // Zalo.Net sends a document caption as its own text message first, so a retry after a failed upload would duplicate it; the server splits such a caption into its own text job.
+            if (isPdf && caption is not null)
             {
                 await this.FailAsync(organizationId, job, "attachment_caption_not_supported", false, ct).ConfigureAwait(false);
                 return;
@@ -354,7 +365,7 @@ internal sealed class ZaloOutboundSender
                             dispatch.ProviderThreadId,
                             bytes,
                             providerFileName,
-                            string.IsNullOrWhiteSpace(dispatch.Body) ? null : dispatch.Body,
+                            caption,
                             token),
                         ct)
                     .ConfigureAwait(false);

@@ -15,7 +15,11 @@ namespace Nx.Abstractions.Persistence.Omnichannel;
 /// </summary>
 public interface IOutboundMessageStore
 {
-    /// <summary>Appends an agent-authored outbound message and its delivery job; returns <see langword="null"/> when the conversation does not exist.</summary>
+    /// <summary>
+    /// Appends an agent-authored outbound message and its delivery job; returns <see langword="null"/> when the conversation does not exist.
+    /// When <paramref name="splitCaption"/> is <see langword="true"/> and the message has both a body and an attachment, two jobs are created,
+    /// <see cref="OutboundPart.Attachment"/> then <see cref="OutboundPart.Text"/>, in the same transaction as the message.
+    /// </summary>
     Task<AppendOutboundResult?> AppendOutboundMessageAsync(
         OrganizationId organizationId,
         Guid conversationId,
@@ -24,6 +28,7 @@ public interface IOutboundMessageStore
         string body,
         ChannelAttachment? attachment,
         Guid? quotedMessageId = null,
+        bool splitCaption = false,
         CancellationToken ct = default);
 
     /// <summary>Appends an internal note (never creates an outbound job); returns <see langword="null"/> when the conversation does not exist.</summary>

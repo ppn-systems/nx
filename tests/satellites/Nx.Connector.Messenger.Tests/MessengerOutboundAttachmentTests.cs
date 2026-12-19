@@ -144,6 +144,10 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
     {
         OutboundJobRecord job = this.Queue(s_png, "image/png", 1024, body: "kèm chú thích");
 
+        // A whole message that still holds both stays refused; the server splits such a caption before it reaches the sender.
+        _ = _jobs.GetOutboundDispatchAsync(_organizationId, job.Id, Arg.Any<CancellationToken>())
+            .Returns(TestData.Dispatch(job, "kèm chú thích", TestData.Psid, Guid.CreateVersion7()) with { Part = OutboundPart.Whole });
+
         await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
