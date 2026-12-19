@@ -90,8 +90,9 @@ proxies, firewalls, and mobile NATs.
 
 - The Nalix WebSocket listener speaks plain `ws`; TLS terminates at the reverse proxy (Caddy/nginx/Cloudflare).
   Proxy must allow long-lived upgrades (read timeout > server idle timeout) and forward the client IP.
-- Client IP behind proxies: enable `ForwardedHeadersOptions` only together with `RequireTrustedProxy = true` and a
-  populated trusted-proxy list. Otherwise any client spoofs `X-Forwarded-For` and walks around bans and quotas.
+- Client IP behind proxies: `Nx.Host` enables `ForwardedHeadersOptions` only when `NX_TRUSTED_PROXIES` is non-empty,
+  always with `RequireTrustedProxy = true`; `ClientAddressOptions` writes the trusted list to `nx_trusted_proxies.txt`
+  before the connection hub is created (Nalix reads trusted proxies only from that file, at guard creation).
 - WS message size: `NetworkWebSocketOptions.MaxMessageSize` and SDK `WebSocketTransportOptions.MaxMessageSize`
   (both 1 MiB default) must agree. Chat packets stay far below; files never go over Nalix.
 - `MapGet`/`MapPost` exist on the WS binding (minimal single-buffer HTTP). Nx does **not** use them for the

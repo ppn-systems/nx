@@ -80,6 +80,14 @@ jobs:
       APNS_BUNDLE_ID: ${{ vars.APNS_BUNDLE_ID }}
       APNS_USE_SANDBOX: ${{ vars.APNS_USE_SANDBOX }}
       WNS_CLIENT_ID: ${{ vars.WNS_CLIENT_ID }}
+      NX_WS_ALLOWED_ORIGINS: ${{ vars.NX_WS_ALLOWED_ORIGINS }}
+      NX_S3_SSE: ${{ vars.NX_S3_SSE }}
+      NX_ZALO_MEDIA_MAX_BYTES: ${{ vars.NX_ZALO_MEDIA_MAX_BYTES }}
+      NX_ZALO_MEDIA_HOST_SUFFIXES: ${{ vars.NX_ZALO_MEDIA_HOST_SUFFIXES }}
+      NX_SELF_HOST_STORAGE: ${{ vars.NX_SELF_HOST_STORAGE }}
+      NX_MAX_CONNECTIONS: ${{ vars.NX_MAX_CONNECTIONS }}
+      NX_TRUSTED_PROXIES: ${{ vars.NX_TRUSTED_PROXIES }}
+      NX_CLIENT_IP_HEADER: ${{ vars.NX_CLIENT_IP_HEADER }}
     steps:
       - uses: actions/checkout@v7
         with:

@@ -62,6 +62,9 @@ internal sealed class HostOptions
     /// </summary>
     public IReadOnlyList<string> WebSocketAllowedOrigins { get; init; } = [];
 
+    /// <summary>Trusted-proxy real client address settings (<c>NX_TRUSTED_PROXIES</c>, <c>NX_CLIENT_IP_HEADER</c>).</summary>
+    public ClientAddressOptions ClientAddress { get; init; } = new();
+
     public static HostOptions FromEnvironment()
     {
         ushort port = 57300;
@@ -115,6 +118,7 @@ internal sealed class HostOptions
             SidecarInternalUrl = ReadOptional("NX_SIDECAR_INTERNAL_URL"),
             StorageTicketSecret = ReadOptional("NX_STORAGE_TICKET_SECRET"),
             WebSocketAllowedOrigins = ParseAllowedOrigins(Environment.GetEnvironmentVariable(AllowedOriginsVariable)),
+            ClientAddress = ClientAddressOptions.Parse(ReadOptional(ClientAddressOptions.TrustedProxiesVariable), ReadOptional(ClientAddressOptions.HeaderVariable)),
         };
     }
 
