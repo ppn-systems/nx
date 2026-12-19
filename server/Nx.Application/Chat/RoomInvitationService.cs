@@ -157,7 +157,8 @@ public sealed class RoomInvitationService : IRoomInvitationService
 
         DateTimeOffset nowUtc = this._time.GetUtcNow();
         MemberId inviterId;
-        if (accept)
+        RoomInvitationAction action = RoomInvitationTransitions.ActionFor(accept);
+        if (action == RoomInvitationAction.Accept)
         {
             RoomInvitationAcceptResult result = await this._invitationStore
                 .AcceptRoomInvitationAsync(context.OrganizationId, invitationId, context.MemberId, nowUtc, ct)
