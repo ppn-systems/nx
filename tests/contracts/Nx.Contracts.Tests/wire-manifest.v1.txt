@@ -31,6 +31,9 @@
 0x1038 Nx.Contracts.Identity.C2S.ResetMemberPassword | 0:TargetMemberId:Guid | 1:NewPassword:String
 0x103A Nx.Contracts.Identity.C2S.ListMemberDeviceSessions | 0:TargetMemberId:Guid
 0x103B Nx.Contracts.Identity.S2C.ListMemberDeviceSessionsReply | 0:Status:OpStatus | 1:Sessions:DeviceSessionWire[]
+0x103C Nx.Contracts.Identity.C2S.GetPrivacyNoticeStatus | 
+0x103D Nx.Contracts.Identity.S2C.GetPrivacyNoticeStatusReply | 0:Status:OpStatus | 1:CurrentVersion:Int32 | 2:AcknowledgedVersion:Int32 | 3:AcknowledgedAtUnixMs:Int64
+0x103E Nx.Contracts.Identity.C2S.AcknowledgePrivacyNotice | 0:Version:Int32
 0x1200 Nx.Contracts.Identity.S2C.SessionRevokedEvent | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReason
 0x1202 Nx.Contracts.Identity.S2C.MemberPermissionsChangedEvent | 0:RoleSlugs:String[] | 1:EffectivePermissions:String[] | 2:PermissionEpoch:Int32
 0x2000 Nx.Contracts.Chat.C2S.OpenDirectRoom | 0:PeerMemberId:Guid
