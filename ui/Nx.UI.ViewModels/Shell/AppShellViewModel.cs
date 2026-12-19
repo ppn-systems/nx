@@ -2,8 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -30,19 +28,16 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
-    private readonly INotificationService _notificationService;
     private readonly IdleLockMonitor _idleLockMonitor;
     private readonly Func<IWorkspaceSession>? _showcaseSessionFactory;
     private readonly IFilePickerService _filePickerService;
     private readonly IVideoPlaybackFactory? _videoPlayback;
     private readonly IScreenCaptureService _screenCaptureService;
+    private readonly ScreenshotAttachmentFactory _screenshotFactory;
+    private readonly WorkspaceScopeRegistry _scopes;
+    private readonly PrivacyGateCoordinator _privacyGate;
     private readonly IClipboardService _clipboardService;
     private readonly IServerConnectionGateway _gateway;
-    private readonly Dictionary<string, WorkspaceViewModel> _scopes = new(StringComparer.Ordinal);
-    private string _toastTargetScopeKey = string.Empty;
-    private Guid _toastTargetRoomId;
-    private readonly IPrivacyNoticeClientSource? _privacyClients;
-    private IWorkspaceSession? _pendingGateSession;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="AppShellViewModel"/>.</summary>
@@ -81,7 +76,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         _gateway = connectionGateway;
         _loc = localization;
         _time = time ?? TimeProvider.System;
-        _notificationService = notificationService;
+        _screenshotFactory = new ScreenshotAttachmentFactory(_loc);
         _filePickerService = filePickerService;
         _screenCaptureService = screenCaptureService;
         _clipboardService = clipboardService;
@@ -90,22 +85,28 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         _loc.LocaleChanged += this.OnLocaleChanged;
 
-        _privacyClients = privacyNoticeClients;
+        _scopes = new WorkspaceScopeRegistry(
+            videoPlayback,
+            privacyNoticeClients,
+            () => this.ActiveWorkspace,
+            scopeKey => _ = this.ActivateScopeIfKnown(scopeKey),
+            () => this.OnPropertyChanged(nameof(this.HasMultipleServers)));
 
         // Without a store and a client source the gate is disabled: it always lets the workspace through.
-        this.PrivacyNotice = new PrivacyNoticeGateViewModel(
-            _loc,
-            privacyAckStore ?? NullPrivacyAckStore.Instance,
-            privacyNoticeClients ?? NullPrivacyNoticeClientSource.Instance,
+        this.PrivacyNotice = PrivacyGateCoordinator.CreateGate(_loc, privacyAckStore, privacyNoticeClients, _time, privacyNoticeVersion);
+        _privacyGate = new PrivacyGateCoordinator(
+            this.PrivacyNotice,
             _time,
-            privacyNoticeVersion);
-        this.PrivacyNotice.Cleared += this.OnPrivacyNoticeCleared;
-        this.PrivacyNotice.SignOutRequested = () => _ = this.SignOutFromPrivacyGateAsync();
+            privacyNoticeClients,
+            this.AttachSessionAsync,
+            () => this.SignOutActiveScopeCommand.ExecuteAsync(null),
+            value => this.IsShowingChooseServer = value,
+            () => this.ActiveWorkspace is not null);
 
         this.ChooseServer = new ChooseServerViewModel(
             connectionGateway,
             _loc,
-            this.OnSignedInAsync,
+            _privacyGate.OnSignedInAsync,
             showcaseSessionFactory is null ? null : this.OpenShowcaseAsync,
             this.CancelAddServer);
 
@@ -123,6 +124,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.ShowAddServer,
             () => this.SignOutActiveScopeCommand.ExecuteAsync(null));
         this.Settings.PreferencesChanged += this.OnPreferencesChanged;
+
+        this.Toast = new NotificationToastViewModel(
+            notificationService,
+            this.ActivateScopeIfKnown,
+            roomId => this.ActiveWorkspace is { } ws ? ws.SelectRoomAsync(roomId) : Task.CompletedTask,
+            () => this.Settings.IsOpen = false);
 
         this.Profile = new ProfileModalViewModel(
             _loc,
@@ -149,13 +156,16 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     public LocalizationService L => _loc;
 
     /// <summary>Servers/accounts pinned on the navigation rail.</summary>
-    public ObservableRangeList<ServerRailItemViewModel> Servers { get; } = [];
+    public ObservableRangeList<ServerRailItemViewModel> Servers => _scopes.Servers;
 
     /// <summary>Choose-Server, SSH TOFU, and Sign-In ViewModel.</summary>
     public ChooseServerViewModel ChooseServer { get; }
 
     /// <summary>Blocking privacy notice acknowledgement gate shown before a workspace is attached.</summary>
     public PrivacyNoticeGateViewModel PrivacyNotice { get; }
+
+    /// <summary>In-app notification toast banner.</summary>
+    public NotificationToastViewModel Toast { get; }
 
     /// <summary>Multi-category Settings modal ViewModel.</summary>
     public SettingsViewModel Settings { get; }
@@ -183,18 +193,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <summary>True when the workspace is locked manually or due to idle timeout.</summary>
     [ObservableProperty]
     public partial bool IsWorkspaceLocked { get; set; }
-
-    /// <summary>True when the in-app notification toast banner is visible.</summary>
-    [ObservableProperty]
-    public partial bool IsNotificationToastVisible { get; set; }
-
-    /// <summary>Title displayed in the active in-app toast banner.</summary>
-    [ObservableProperty]
-    public partial string NotificationToastTitle { get; set; } = string.Empty;
-
-    /// <summary>Subtitle displayed in the active in-app toast banner.</summary>
-    [ObservableProperty]
-    public partial string NotificationToastSubtitle { get; set; } = string.Empty;
 
     /// <summary>Selected Light/Dark/System theme preference.</summary>
     [ObservableProperty]
@@ -267,7 +265,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         ArgumentNullException.ThrowIfNull(session);
 
         string scopeKey = session.Account.ScopeKey;
-        if (_scopes.TryGetValue(scopeKey, out WorkspaceViewModel? existing))
+        if (_scopes.TryGet(scopeKey, out WorkspaceViewModel? existing) && existing is not null)
         {
             await existing.DisposeAsync().ConfigureAwait(true);
         }
@@ -278,7 +276,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _loc,
             _filePickerService,
             _time,
-            this.RefreshRailBadges,
+            _scopes.RefreshRailBadges,
             () => _clipboardService.GetTextAsync(),
             (roomId, roomTitle, senderName) => this.OnWorkspaceIncomingMessage(scopeKey, roomId, roomTitle, senderName),
             memberId => this.Profile.OpenMemberProfileAsync(memberId),
@@ -290,7 +288,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         workspace.ApplyPreferences(this.Settings.ToPreferences());
         workspace.SetCompactLayout(this.IsCompactLayout);
 
-        _scopes[scopeKey] = workspace;
+        _scopes.Set(scopeKey, workspace);
         if (session is ISessionConnectionWorkspaceSession connection)
         {
             connection.SessionEnded += () => _dispatcher.Post(() => this.OnSessionEnded(scopeKey, session));
@@ -298,7 +296,13 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             {
                 if (state == WorkspaceConnectionState.Connected)
                 {
-                    _dispatcher.Post(() => _ = this.RecheckPrivacyNoticeAsync(scopeKey));
+                    _dispatcher.Post(() =>
+                    {
+                        if (!_disposed)
+                        {
+                            _ = _privacyGate.RecheckAsync(scopeKey);
+                        }
+                    });
                 }
             };
             if (connection.ConnectionState == WorkspaceConnectionState.SignedOut)
@@ -310,7 +314,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         await workspace.InitializeAsync().ConfigureAwait(true);
 
-        this.RebuildServerRail(scopeKey);
+        _scopes.RebuildServerRail(scopeKey);
         this.ActiveWorkspace = workspace;
         this.UpdateSettingsAccountSummary(workspace);
         this.IsShowingChooseServer = false;
@@ -322,7 +326,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             ? session.Account.OrganizationName
             : session.Account.OrganizationSlug;
         this.Settings.RecordLastSignIn(session.Account.Server.DisplayHost, slug, session.Account.Email);
-        this.RefreshRailBadges();
+        _scopes.RefreshRailBadges();
         _ = this.RefreshActiveAccountAvatarAsync(session);
     }
 
@@ -348,18 +352,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
                 return;
             }
 
-            string restoredScope = session.Account.ScopeKey;
-            if (!this.PrivacyNotice.HasClient(restoredScope)
-                || await this.PrivacyNotice.IsLocallyAcknowledgedAsync(restoredScope, ct).ConfigureAwait(true))
-            {
-                await this.AttachSessionAsync(session).ConfigureAwait(true);
-            }
-            else
-            {
-                // Not covered locally: hold the session out of the workspace until the server confirms the acknowledgement.
-                _pendingGateSession = session;
-                _ = this.EvaluatePendingRestoreAsync(session);
-            }
+            await _privacyGate.AttachOrHoldRestoredAsync(session, ct).ConfigureAwait(true);
 
             attached = true;
         }
@@ -369,194 +362,18 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
         finally
         {
-            if (!attached && session is not null && !_scopes.ContainsKey(session.Account.ScopeKey))
+            if (!attached && session is not null && !_scopes.Contains(session.Account.ScopeKey))
             {
-                await session.DisposeAsync().ConfigureAwait(true);
-                _privacyClients?.Release(session);
+                await _privacyGate.ReleaseAsync(session).ConfigureAwait(true);
             }
-        }
-    }
-
-    private async Task OnSignedInAsync(IWorkspaceSession session)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-
-        if (await this.PrivacyNotice.EvaluateAsync(session.Account.ScopeKey, mayBlockOnTransportFailure: true).ConfigureAwait(true))
-        {
-            await this.AttachSessionAsync(session).ConfigureAwait(true);
-            return;
-        }
-
-        await this.DiscardPendingGateSessionAsync().ConfigureAwait(true);
-        _pendingGateSession = session;
-    }
-
-    private async Task EvaluatePendingRestoreAsync(IWorkspaceSession session)
-    {
-        try
-        {
-            if (session is ISessionConnectionWorkspaceSession connection
-                && connection.ConnectionState != WorkspaceConnectionState.Connected)
-            {
-                TaskCompletionSource connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                void OnState(WorkspaceConnectionState state)
-                {
-                    if (state is WorkspaceConnectionState.Connected or WorkspaceConnectionState.SignedOut)
-                    {
-                        _ = connected.TrySetResult();
-                    }
-                }
-
-                connection.ConnectionStateChanged += OnState;
-                try
-                {
-                    if (connection.ConnectionState == WorkspaceConnectionState.Connected)
-                    {
-                        _ = connected.TrySetResult();
-                    }
-
-                    this.PrivacyNotice.ShowChecking();
-                    try
-                    {
-                        await connected.Task.WaitAsync(TimeSpan.FromSeconds(15), _time).ConfigureAwait(true);
-                    }
-                    catch (TimeoutException)
-                    {
-                        // Evaluate anyway: a failed check shows the retry screen.
-                    }
-                }
-                finally
-                {
-                    connection.ConnectionStateChanged -= OnState;
-                }
-            }
-
-            if (!ReferenceEquals(_pendingGateSession, session))
-            {
-                return;
-            }
-
-            if (await this.PrivacyNotice.EvaluateAsync(session.Account.ScopeKey, mayBlockOnTransportFailure: true).ConfigureAwait(true))
-            {
-                this.OnPrivacyNoticeCleared(session.Account.ScopeKey);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // A failed evaluation leaves the gate in its last blocking state; the member can retry or sign out.
-        }
-    }
-
-    private void OnPrivacyNoticeCleared(string scopeKey)
-    {
-        IWorkspaceSession? pending = _pendingGateSession;
-        if (pending is null || !string.Equals(pending.Account.ScopeKey, scopeKey, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        _pendingGateSession = null;
-        _ = this.AttachPendingAsync(pending);
-    }
-
-    private async Task AttachPendingAsync(IWorkspaceSession session)
-    {
-        try
-        {
-            await this.AttachSessionAsync(session).ConfigureAwait(true);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            await session.DisposeAsync().ConfigureAwait(true);
-            _privacyClients?.Release(session);
-        }
-    }
-
-    private async Task RecheckPrivacyNoticeAsync(string scopeKey)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        try
-        {
-            _ = await this.PrivacyNotice.RecheckAsync(scopeKey).ConfigureAwait(true);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // A background re-check never surfaces an exception to the UI thread.
-        }
-    }
-
-    private async Task SignOutFromPrivacyGateAsync()
-    {
-        try
-        {
-            if (_pendingGateSession is not null)
-            {
-                await this.DiscardPendingGateSessionAsync().ConfigureAwait(true);
-                this.IsShowingChooseServer = true;
-            }
-            else if (this.ActiveWorkspace is not null)
-            {
-                await this.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // Sign-out never surfaces an exception to the UI thread.
-        }
-        finally
-        {
-            this.PrivacyNotice.Reset();
-        }
-    }
-
-    /// <summary>Signs out and disposes a session held back by the gate; deletes no local data, scope key or acknowledgement.</summary>
-    private async Task DiscardPendingGateSessionAsync()
-    {
-        IWorkspaceSession? pending = _pendingGateSession;
-        _pendingGateSession = null;
-        if (pending is null)
-        {
-            return;
-        }
-
-        if (pending is ISessionConnectionWorkspaceSession connection)
-        {
-            await connection.SignOutAsync().ConfigureAwait(true);
-        }
-
-        await pending.DisposeAsync().ConfigureAwait(true);
-        _privacyClients?.Release(pending);
-    }
-
-    private sealed class NullPrivacyAckStore : IPrivacyAckStore
-    {
-        public static NullPrivacyAckStore Instance { get; } = new();
-
-        public Task<PrivacyAckRecord?> GetAsync(string scopeKey, CancellationToken ct = default) => Task.FromResult<PrivacyAckRecord?>(null);
-
-        public Task SaveAsync(string scopeKey, PrivacyAckRecord record, CancellationToken ct = default) => Task.CompletedTask;
-    }
-
-    private sealed class NullPrivacyNoticeClientSource : IPrivacyNoticeClientSource
-    {
-        public static NullPrivacyNoticeClientSource Instance { get; } = new();
-
-        public IPrivacyNoticeClient? Find(string scopeKey) => null;
-
-        public void Release(IWorkspaceSession session)
-        {
         }
     }
 
     private void OnSessionEnded(string scopeKey, IWorkspaceSession session)
     {
         if (_disposed
-            || !_scopes.TryGetValue(scopeKey, out WorkspaceViewModel? workspace)
-            || !ReferenceEquals(workspace.Session, session))
+            || !_scopes.TryGet(scopeKey, out WorkspaceViewModel? workspace)
+            || !ReferenceEquals(workspace?.Session, session))
         {
             return;
         }
@@ -677,57 +494,28 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     private async Task RemoveScopeAsync(string scopeKey, bool endedByServer)
     {
-        if (!_scopes.TryGetValue(scopeKey, out WorkspaceViewModel? workspace))
+        if (await _scopes.RemoveAsync(scopeKey, endedByServer).ConfigureAwait(true) is not { } removed)
         {
             return;
         }
 
-        bool wasActive = ReferenceEquals(this.ActiveWorkspace, workspace);
-        _ = _scopes.Remove(scopeKey);
-        _videoPlayback?.ForScope(scopeKey).SweepTemporaryCopies();
-
-        // Explicit sign-out only: stop pushes to this device and tell the server before the socket closes. A session ended
-        // by the server, and app quit (which disposes workspaces elsewhere), send nothing.
-        IWorkspaceSession session = workspace.Session;
-        if (!endedByServer)
+        if (!removed.WasActive)
         {
-            if (session is IPushRegistrationWorkspaceSession push)
-            {
-                await push.UnregisterPushAsync().ConfigureAwait(true);
-            }
-
-            if (session is ISessionConnectionWorkspaceSession connection)
-            {
-                await connection.SignOutAsync().ConfigureAwait(true);
-            }
-        }
-
-        await workspace.DisposeAsync().ConfigureAwait(true);
-        _privacyClients?.Release(session);
-
-        if (!wasActive)
-        {
-            this.RebuildServerRail(this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty);
-            this.RefreshRailBadges();
+            _scopes.RebuildServerRail(this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty);
+            _scopes.RefreshRailBadges();
             return;
         }
 
         this.ActiveWorkspace = null;
         this.IsWorkspaceLocked = false;
-        if (_scopes.Count > 0)
+        if (removed.NextScopeKey is { } nextScopeKey)
         {
-            using Dictionary<string, WorkspaceViewModel>.Enumerator enumerator = _scopes.GetEnumerator();
-            if (enumerator.MoveNext())
-            {
-                string nextScopeKey = enumerator.Current.Key;
-                this.RebuildServerRail(nextScopeKey);
-                this.ActivateScope(nextScopeKey);
-            }
+            _scopes.RebuildServerRail(nextScopeKey);
+            _ = this.ActivateScopeIfKnown(nextScopeKey);
         }
         else
         {
-            this.Servers.Clear();
-            this.OnPropertyChanged(nameof(this.HasMultipleServers));
+            _scopes.ClearServerRail();
             this.ChooseServer.CanCancel = false;
             UserPreferences prefs = this.Settings.ToPreferences();
             if (prefs.RememberLastSignIn)
@@ -746,7 +534,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             }
         }
 
-        this.RefreshRailBadges();
+        _scopes.RefreshRailBadges();
     }
 
     /// <summary>Locks the active workspace immediately.</summary>
@@ -785,67 +573,21 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
-        string fileName = Path.GetFileName(outcome.SavedFilePath);
-        byte[]? bytes = File.Exists(outcome.SavedFilePath)
-            ? await File.ReadAllBytesAsync(outcome.SavedFilePath).ConfigureAwait(true)
-            : null;
-        PickedMediaFile? picked = bytes is { Length: > 0 }
-            ? new PickedMediaFile
-            {
-                FileName = fileName,
-                ContentType = "image/png",
-                Data = bytes,
-            }
-            : null;
-        ChatAttachmentPreview preview = new()
-        {
-            FileName = fileName,
-            ContentType = "image/png",
-            SizeBytes = outcome.ByteLength,
-            FileSizeLabel = StorageSizeFormatter.FormatBytes(outcome.ByteLength),
-            PreviewTitle = _loc.Get("CapturedImagePreviewTitle"),
-            PreviewSummary = includeAppWindow
-                ? _loc.Get("CapturedImageWithWindowSummary")
-                : _loc.Get("CapturedImageCleanSummary"),
-            IsImage = true,
-            ImageBytes = bytes,
-        };
+        (ChatAttachmentPreview preview, PickedMediaFile? picked) = await _screenshotFactory.BuildAsync(outcome, includeAppWindow).ConfigureAwait(true);
 
         this.ActiveWorkspace?.AttachCapturedScreenshot(preview, picked);
-        this.ShowInAppToast(
+        this.Toast.Show(
             this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty,
             this.ActiveWorkspace?.ActiveRoomId ?? Guid.Empty,
             _loc.Get("ToastCaptureSavedTitle"),
-            _loc.Format("ToastCaptureSavedSubtitleFormat", fileName),
+            _loc.Format("ToastCaptureSavedSubtitleFormat", preview.FileName),
             playSound: false);
-    }
-
-    /// <summary>Opens the conversation referenced by the active notification toast.</summary>
-    [RelayCommand]
-    private async Task OpenNotificationToastAsync()
-    {
-        this.IsNotificationToastVisible = false;
-        this.Settings.IsOpen = false;
-
-        if (!string.IsNullOrEmpty(_toastTargetScopeKey) && _scopes.ContainsKey(_toastTargetScopeKey))
-        {
-            this.ActivateScope(_toastTargetScopeKey);
-        }
-
-        if (_toastTargetRoomId != Guid.Empty && this.ActiveWorkspace is not null)
-        {
-            await this.ActiveWorkspace.SelectRoomAsync(_toastTargetRoomId).ConfigureAwait(true);
-        }
     }
 
     /// <summary>Tells the user that a picked file was rejected (for example, over the 50 MB limit) with an in-app toast.</summary>
     /// <param name="message">The localized reason.</param>
     public void NotifyFileRejected(string message)
-        => this.ShowInAppToast(this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty, Guid.Empty, _loc.Get("AttachmentRejectedTitle"), message, playSound: false);
-
-    /// <summary>Dismisses the active in-app notification toast.</summary>
-    [RelayCommand]
-    private void DismissNotificationToast() => this.IsNotificationToastVisible = false;
+        => this.Toast.Show(this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty, Guid.Empty, _loc.Get("AttachmentRejectedTitle"), message, playSound: false);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
@@ -868,30 +610,22 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         _scopes.Clear();
 
-        if (_pendingGateSession is { } held)
-        {
-            _pendingGateSession = null;
-            await held.DisposeAsync().ConfigureAwait(true);
-            _privacyClients?.Release(held);
-        }
+        await _privacyGate.DisposeAsync().ConfigureAwait(true);
     }
 
-    private void ActivateScope(string scopeKey)
+    private bool ActivateScopeIfKnown(string scopeKey)
     {
-        if (!_scopes.TryGetValue(scopeKey, out WorkspaceViewModel? target))
+        if (!_scopes.TryGet(scopeKey, out WorkspaceViewModel? target) || target is null)
         {
-            return;
+            return false;
         }
 
         this.ActiveWorkspace = target;
         this.UpdateSettingsAccountSummary(target);
         this.IsShowingChooseServer = false;
         _ = this.RefreshActiveAccountAvatarAsync(target.Session);
-
-        for (int i = 0; i < this.Servers.Count; i++)
-        {
-            this.Servers[i].IsSelected = string.Equals(this.Servers[i].ScopeKey, scopeKey, StringComparison.Ordinal);
-        }
+        _scopes.Activate(scopeKey);
+        return true;
     }
 
     private void OnPreferencesChanged(UserPreferences prefs)
@@ -903,7 +637,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         if (!prefs.EnableNotifications)
         {
-            this.IsNotificationToastVisible = false;
+            this.Toast.IsVisible = false;
         }
 
         this.OnPropertyChanged(nameof(this.ShowSelfOnlineStatus));
@@ -951,7 +685,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
-        this.ShowInAppToast(
+        this.Toast.Show(
             scopeKey,
             roomId,
             _loc.Format("ToastNewMessageTitleFormat", senderName),
@@ -972,31 +706,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             roomTitle = "PPN Systems";
         }
 
-        this.ShowInAppToast(
+        this.Toast.Show(
             this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty,
             this.ActiveWorkspace?.ActiveRoomId ?? Guid.Empty,
             _loc.Format("ToastNewMessageTitleFormat", _loc.Get("ToastTestSenderName")),
             _loc.Format("ToastNewMessageSubtitleFormat", roomTitle),
             playSound: this.Settings.EnableNotificationSound);
-    }
-
-    private void ShowInAppToast(
-        string scopeKey,
-        Guid roomId,
-        string title,
-        string subtitle,
-        bool playSound)
-    {
-        _toastTargetScopeKey = scopeKey;
-        _toastTargetRoomId = roomId;
-        this.NotificationToastTitle = title;
-        this.NotificationToastSubtitle = subtitle;
-        this.IsNotificationToastVisible = true;
-
-        if (playSound)
-        {
-            _notificationService.PlayNotificationSound();
-        }
     }
 
     private void UpdateSettingsAccountSummary(WorkspaceViewModel workspace)
@@ -1036,40 +751,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     private Task OpenShowcaseAsync()
         => _showcaseSessionFactory is null ? Task.CompletedTask : this.AttachSessionAsync(_showcaseSessionFactory());
-
-    private void RebuildServerRail(string activeScopeKey)
-    {
-        List<ServerRailItemViewModel> items = new(_scopes.Count);
-        foreach (KeyValuePair<string, WorkspaceViewModel> kvp in _scopes)
-        {
-            ServerAccountDescriptor account = kvp.Value.Account;
-            string initials = VietnameseTextFolder.ExtractInitials(account.OrganizationName);
-            items.Add(new ServerRailItemViewModel(
-                account.ScopeKey,
-                initials,
-                account.OrganizationName,
-                this.ActivateScope)
-            {
-                IsSelected = string.Equals(kvp.Key, activeScopeKey, StringComparison.Ordinal),
-                BadgeCount = kvp.Value.ScopePriorityBadgeCount,
-            });
-        }
-
-        this.Servers.ReplaceAll(items);
-        this.OnPropertyChanged(nameof(this.HasMultipleServers));
-    }
-
-    private void RefreshRailBadges()
-    {
-        for (int i = 0; i < this.Servers.Count; i++)
-        {
-            ServerRailItemViewModel item = this.Servers[i];
-            if (_scopes.TryGetValue(item.ScopeKey, out WorkspaceViewModel? workspace))
-            {
-                item.BadgeCount = workspace.ScopePriorityBadgeCount;
-            }
-        }
-    }
 
     private void OnLocaleChanged()
         => this.OnPropertyChanged(nameof(this.LocaleDisplayName));

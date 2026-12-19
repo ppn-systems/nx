@@ -59,14 +59,14 @@ internal sealed class MessengerMediaRehoster
 
     /// <summary>Returns whether the provider attachment type is downloaded at all (image, video, audio, file).</summary>
     public static bool IsDownloadableType(string type)
-        => type is "image" or "video" or "audio" or "file";
+        => TryGetFamily(type, out _);
 
     /// <summary>Re-hosts one attachment; never throws for provider-side or storage failures.</summary>
     public async Task<MessengerRehostResult> RehostAsync(OrganizationId organizationId, string type, string url, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(type);
         ArgumentNullException.ThrowIfNull(url);
-        if (!IsDownloadableType(type))
+        if (!TryGetFamily(type, out MediaFamily family))
         {
             return MessengerRehostResult.Fail(MediaDownloadFailure.UnsupportedType, transient: false);
         }
@@ -80,7 +80,7 @@ internal sealed class MessengerMediaRehoster
 
         string contentType = download.ContentType;
         // The provider's declared type is only a claim: the sniffed bytes must agree with it.
-        if (!MediaSniffer.IsAcceptable(contentType, FamilyOf(type)))
+        if (!MediaSniffer.IsAcceptable(contentType, family))
         {
             _logger.MediaDownloadFailed(type, MediaDownloadFailure.TypeMismatch);
             return MessengerRehostResult.Fail(MediaDownloadFailure.TypeMismatch, transient: false);
@@ -128,12 +128,26 @@ internal sealed class MessengerMediaRehoster
             IsTransient: false);
     }
 
-    private static MediaFamily FamilyOf(string type)
-        => type switch
+    /// <summary>Maps a provider attachment type to its media family; unknown types fail closed (<c>false</c>).</summary>
+    private static bool TryGetFamily(string type, out MediaFamily family)
+    {
+        switch (type)
         {
-            "image" => MediaFamily.Image,
-            "video" => MediaFamily.Video,
-            "audio" => MediaFamily.Audio,
-            _ => MediaFamily.Any,
-        };
+            case "image":
+                family = MediaFamily.Image;
+                return true;
+            case "video":
+                family = MediaFamily.Video;
+                return true;
+            case "audio":
+                family = MediaFamily.Audio;
+                return true;
+            case "file":
+                family = MediaFamily.Any;
+                return true;
+            default:
+                family = default;
+                return false;
+        }
+    }
 }
