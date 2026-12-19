@@ -19,7 +19,6 @@
         <AvaloniaResource Include="..\..\docs\assets\logo.png" Link="Assets\logo.png" />
         <AvaloniaResource Include="..\..\docs\assets\zalo.png" Link="Assets\zalo.png" />
         <AvaloniaResource Include="..\..\docs\assets\facebook.png" Link="Assets\facebook.png" />
-        <AvaloniaResource Include="..\..\docs\assets\logo-transparent.png" Link="Assets\logo-transparent.png" />
     </ItemGroup>
 
 </Project>
