@@ -292,6 +292,7 @@ column | omni_outbound_job.kind smallint notnull=true gen= ident= default=1 coll
 column | omni_outbound_job.last_error text notnull=true gen= ident= default=''::text collation="default"
 column | omni_outbound_job.message_id uuid notnull=true gen= ident= default= collation=-
 column | omni_outbound_job.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_outbound_job.part smallint notnull=true gen= ident= default=0 collation=-
 column | omni_outbound_job.provider_message_id text notnull=false gen= ident= default= collation="default"
 column | omni_outbound_job.reaction smallint notnull=true gen= ident= default=0 collation=-
 column | omni_outbound_job.requested_by_member_id uuid notnull=false gen= ident= default= collation=-
@@ -572,6 +573,7 @@ constraint | omni_message omni_message_organization_id_conversation_id_fkey FORE
 constraint | omni_message omni_message_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_message omni_message_pkey PRIMARY KEY (organization_id, conversation_id, seq) deferrable=false validated=true
 constraint | omni_outbound_job ck_omni_outbound_job_kind CHECK ((kind = ANY (ARRAY[1, 2, 3]))) deferrable=false validated=true
+constraint | omni_outbound_job ck_omni_outbound_job_part CHECK ((part = ANY (ARRAY[0, 1, 2]))) deferrable=false validated=true
 constraint | omni_outbound_job omni_outbound_job_organization_id_channel_account_id_fkey FOREIGN KEY (organization_id, channel_account_id) REFERENCES omni_channel_account(organization_id, id) deferrable=false validated=true
 constraint | omni_outbound_job omni_outbound_job_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_outbound_job omni_outbound_job_organization_id_message_id_fkey FOREIGN KEY (organization_id, message_id) REFERENCES omni_message(organization_id, id) deferrable=false validated=true
@@ -1332,6 +1334,7 @@ index | CREATE UNIQUE INDEX ux_omni_message_client ON public.omni_message USING 
 index | CREATE UNIQUE INDEX ux_omni_message_id ON public.omni_message USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX ux_omni_message_provider ON public.omni_message USING btree (organization_id, conversation_id, provider_message_id) WHERE (provider_message_id IS NOT NULL)
 index | CREATE UNIQUE INDEX ux_omni_outbound_job_recall ON public.omni_outbound_job USING btree (organization_id, message_id) WHERE ((kind = 2) AND (state = ANY (ARRAY[1, 2, 3])))
+index | CREATE UNIQUE INDEX ux_omni_outbound_job_send_part ON public.omni_outbound_job USING btree (organization_id, message_id, part) WHERE (kind = 1)
 index | CREATE UNIQUE INDEX ux_omni_quick_reply_organization_shortcut ON public.omni_quick_reply USING btree (organization_id, shortcut_folded) WHERE (scope = 1)
 index | CREATE UNIQUE INDEX ux_omni_quick_reply_personal_shortcut ON public.omni_quick_reply USING btree (organization_id, owner_member_id, shortcut_folded) WHERE (scope = 2)
 index | CREATE UNIQUE INDEX ux_omni_registry_facebook_page ON public.omni_channel_account_registry USING btree (external_account_uid) WHERE ((channel_kind = 2) AND (external_account_uid IS NOT NULL))

@@ -50,18 +50,19 @@ public sealed class OmnichannelOutboundAttachmentGateTests
         AppendMessageResult result = await this.SendAsync(s_zaloConversation, "bảng giá", media).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
-        _ = Assert.Single(_store.OutboundJobs);
+        OutboundJobRecord job = Assert.Single(_store.OutboundJobs);
+        Assert.False(_store.OutboundJobParts.ContainsKey(job.Id), "A caption Zalo carries natively stays one whole-message job.");
     }
 
     [Fact]
-    public async Task SendChannelMessage_ZaloPdfWithCaption_ReturnsInvalid()
+    public async Task SendChannelMessage_ZaloPdfWithCaption_Succeeds_CreatesTwoPartJobs()
     {
         StorageObjectId media = this.Seed(s_organizationA, "application/pdf");
 
         AppendMessageResult result = await this.SendAsync(s_zaloConversation, "bảng giá", media).ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Invalid, result.Status);
-        Assert.Empty(_store.OutboundJobs);
+        Assert.Equal(OpStatus.Ok, result.Status);
+        this.AssertTwoPartJobs();
     }
 
     [Fact]
@@ -87,14 +88,43 @@ public sealed class OmnichannelOutboundAttachmentGateTests
     }
 
     [Fact]
-    public async Task SendChannelMessage_MessengerPngWithCaption_ReturnsInvalid()
+    public async Task SendChannelMessage_MessengerPngWithCaption_Succeeds_CreatesTwoPartJobs()
     {
         StorageObjectId media = this.Seed(s_organizationA, "image/png");
 
-        AppendMessageResult result = await this.SendAsync(s_messengerConversation, "hello", media).ConfigureAwait(true);
+        AppendMessageResult result = await this.SendAsync(s_messengerConversation, "bảng giá", media).ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Invalid, result.Status);
-        Assert.Empty(_store.OutboundJobs);
+        Assert.Equal(OpStatus.Ok, result.Status);
+        this.AssertTwoPartJobs();
+        Assert.Equal(DeliveryState.Pending, (await _store.GetMessageAsync(s_organizationA, result.MessageId).ConfigureAwait(true))!.DeliveryState);
+    }
+
+    [Fact]
+    public async Task SendChannelMessage_MessengerCaptionOver2000_ReturnsInvalid()
+    {
+        StorageObjectId media = this.Seed(s_organizationA, "image/png");
+
+        AppendMessageResult atCap = await this.SendAsync(s_messengerConversation, new string('a', ChannelAttachmentCapabilities.MessengerMaxTextChars), media).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, atCap.Status);
+
+        AppendMessageResult over = await this.SendAsync(s_messengerConversation, new string('a', ChannelAttachmentCapabilities.MessengerMaxTextChars + 1), media).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Invalid, over.Status);
+        Assert.Equal(2, _store.OutboundJobs.Count);
+    }
+
+    [Fact]
+    public async Task SendChannelMessage_SameClientMessageIdTwice_CreatesOnePair()
+    {
+        StorageObjectId media = this.Seed(s_organizationA, "image/png");
+        Guid clientMessageId = Guid.CreateVersion7();
+
+        AppendMessageResult first = await this.SendAsync(s_messengerConversation, "bảng giá", media, clientMessageId).ConfigureAwait(true);
+        AppendMessageResult replay = await this.SendAsync(s_messengerConversation, "bảng giá", media, clientMessageId).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, first.Status);
+        Assert.Equal(OpStatus.Ok, replay.Status);
+        Assert.Equal(first.MessageId, replay.MessageId);
+        this.AssertTwoPartJobs();
     }
 
     [Fact]
@@ -152,6 +182,17 @@ public sealed class OmnichannelOutboundAttachmentGateTests
         Assert.Empty(_store.OutboundJobs);
     }
 
+    [Fact]
+    public async Task SendChannelMessage_CaptionWithAttachmentOfAnotherOrganization_ReturnsInvalid()
+    {
+        StorageObjectId foreign = this.Seed(s_organizationB, "image/png");
+
+        AppendMessageResult result = await this.SendAsync(s_messengerConversation, "bảng giá", foreign).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, result.Status);
+        Assert.Empty(_store.OutboundJobs);
+    }
+
     private static ConversationRecord Conversation(OrganizationId organizationId, Guid id, Guid accountId, Guid[] assignees)
         => new()
         {
@@ -166,7 +207,17 @@ public sealed class OmnichannelOutboundAttachmentGateTests
             UpdatedAt = DateTimeOffset.UnixEpoch,
         };
 
-    private async Task<AppendMessageResult> SendAsync(Guid conversationId, string body, StorageObjectId media)
+    // One message split in two: the attachment job first, then the text job.
+    private void AssertTwoPartJobs()
+    {
+        System.Collections.Generic.IReadOnlyList<OutboundJobRecord> jobs = _store.OutboundJobs;
+        Assert.Equal(2, jobs.Count);
+        Assert.Equal(jobs[0].MessageId, jobs[1].MessageId);
+        Assert.Equal(OutboundPart.Attachment, _store.OutboundJobParts[jobs[0].Id]);
+        Assert.Equal(OutboundPart.Text, _store.OutboundJobParts[jobs[1].Id]);
+    }
+
+    private async Task<AppendMessageResult> SendAsync(Guid conversationId, string body, StorageObjectId media, Guid? clientMessageId = null)
     {
         await this.EnsureSeededAsync().ConfigureAwait(false);
         Nx.Application.Omnichannel.OmnichannelService service =
@@ -194,7 +245,7 @@ public sealed class OmnichannelOutboundAttachmentGateTests
             ]),
         };
         return await service
-            .SendChannelMessageAsync(agent, new SendChannelMessageCommand(conversationId, Guid.CreateVersion7(), body, media.Value))
+            .SendChannelMessageAsync(agent, new SendChannelMessageCommand(conversationId, clientMessageId ?? Guid.CreateVersion7(), body, media.Value))
             .ConfigureAwait(false);
     }
 

@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Storage;
 using Nx.Shell.Services;
 using Nx.Socket.Abstractions;
@@ -109,15 +110,32 @@ public sealed class AttachmentSessionServiceTests
     }
 
     [Fact]
-    public async Task ChannelRoom_CaptionOnCaptionlessKind_FailsWithoutNetworkCall()
+    public async Task ChannelRoom_CaptionOnCaptionlessKind_SendsOnceWithCaption()
+    {
+        Guid objectId = Guid.CreateVersion7();
+        Guid clientId = Guid.CreateVersion7();
+        using Fixture f = new();
+        f.Channel(ExternalChannelKind.FacebookMessenger);
+        f.ArrangeUpload(objectId);
+        f.ArrangeChannelSend(clientId, OpStatus.Ok);
+
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(10), "  chú thích ", null, default).ConfigureAwait(true);
+
+        // One packet carries file and caption: the server splits it into ordered jobs, the client shows one bubble.
+        _ = await f.Socket.Received(1).SendChannelMessageAsync(s_conversation, clientId, "chú thích", objectId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Equal("chú thích", sent.Body);
+        Assert.Equal(objectId, sent.Attachment!.ObjectId);
+    }
+
+    [Fact]
+    public async Task ChannelRoom_MessengerCaptionOver2000_FailsWithoutNetworkCall()
     {
         using Fixture f = new();
         f.Channel(ExternalChannelKind.FacebookMessenger);
 
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), "  chú thích ", null, default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), new string('a', ChannelAttachmentCapabilities.MessengerMaxTextChars + 1), null, default).ConfigureAwait(true);
 
         f.AssertRefused(sent);
-        Assert.Equal("chú thích", sent.Body);
     }
 
     [Fact]

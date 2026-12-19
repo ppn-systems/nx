@@ -51,6 +51,8 @@ public sealed class InMemoryOmnichannelStore :
     private readonly List<RecordedAudit> _audits = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), StorageObjectRecord> _mediaObjects = [];
     private readonly List<OutboundJobRecord> _jobs = [];
+    private readonly Dictionary<Guid, OutboundPart> _jobParts = [];
+    private readonly HashSet<Guid> _sendStarted = [];
     private readonly List<(InboundEventRecord Event, DateTimeOffset? ProcessedAt)> _inboundEvents = [];
     private readonly TimeProvider _time;
 
@@ -60,6 +62,18 @@ public sealed class InMemoryOmnichannelStore :
 
     /// <summary>Gets or sets the in-memory routing store used to evaluate inbox visibility modes in list queries.</summary>
     public InMemoryRoutingStore? Routing { get; set; }
+
+    /// <summary>Gets which <see cref="OutboundPart"/> each send job (by job id) delivers; a job absent from the map is <see cref="OutboundPart.Whole"/>.</summary>
+    public IReadOnlyDictionary<Guid, OutboundPart> OutboundJobParts
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return new Dictionary<Guid, OutboundPart>(_jobParts);
+            }
+        }
+    }
 
     /// <summary>Gets a snapshot of every outbound job created through the store.</summary>
     public IReadOnlyList<OutboundJobRecord> OutboundJobs
@@ -648,8 +662,12 @@ public sealed class InMemoryOmnichannelStore :
         string body,
         ChannelAttachment? attachment,
         Guid? quotedMessageId = null,
+        bool splitCaption = false,
         CancellationToken ct = default)
-        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.Outbound, attachment, quotedMessageId));
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.Outbound, attachment, quotedMessageId, splitCaption));
+    }
 
     public Task<AppendOutboundResult?> AppendInternalNoteAsync(
         OrganizationId organizationId,
@@ -658,14 +676,44 @@ public sealed class InMemoryOmnichannelStore :
         MemberId senderMemberId,
         string body,
         CancellationToken ct = default)
-        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.InternalNote, null, null));
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.InternalNote, null, null, false));
+    }
 
     public Task<IReadOnlyList<OutboundJobRecord>> ClaimOutboundJobsAsync(
         OrganizationId organizationId,
         Guid channelAccountId,
         int limit,
         CancellationToken ct = default)
-        => throw new NotSupportedException("Connector-only operation.");
+    {
+        lock (_gate)
+        {
+            DateTimeOffset now = _time.GetUtcNow();
+            List<OutboundJobRecord> claimed = [];
+            foreach (OutboundJobRecord job in _jobs.Where(j => j.OrganizationId == organizationId && j.ChannelAccountId == channelAccountId && j.State == OutboundJobState.Pending && j.DueAt <= now).OrderBy(static j => j.DueAt).ThenBy(static j => j.Id).ToList())
+            {
+                if (claimed.Count >= limit)
+                {
+                    break;
+                }
+
+                // Same predicate as ClaimOutboundJobs: the text part waits until its attachment part is Sent.
+                if (this.PartOf(job.Id) == OutboundPart.Text
+                    && _jobs.Any(p => p.MessageId == job.MessageId && p.Kind == OutboundJobKind.Send && this.PartOf(p.Id) == OutboundPart.Attachment && p.State != OutboundJobState.Sent))
+                {
+                    continue;
+                }
+
+                OutboundJobRecord updated = job with { State = OutboundJobState.Sending, Attempts = job.Attempts + 1 };
+                _jobs[_jobs.IndexOf(job)] = updated;
+                _ = _sendStarted.Remove(job.Id);
+                claimed.Add(updated);
+            }
+
+            return Task.FromResult<IReadOnlyList<OutboundJobRecord>>(claimed);
+        }
+    }
 
     public Task<OutboundDispatch?> GetOutboundDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
@@ -813,13 +861,72 @@ public sealed class InMemoryOmnichannelStore :
     }
 
     public Task CompleteOutboundJobAsync(OrganizationId organizationId, Guid jobId, string providerMessageId, string providerCliMessageId = "", CancellationToken ct = default)
-        => throw new NotSupportedException("Connector-only operation.");
+    {
+        lock (_gate)
+        {
+            int index = _jobs.FindIndex(j => j.OrganizationId == organizationId && j.Id == jobId && j.Kind == OutboundJobKind.Send);
+            if (index < 0)
+            {
+                return Task.CompletedTask;
+            }
+
+            OutboundJobRecord job = _jobs[index] with { State = OutboundJobState.Sent, ProviderMessageId = providerMessageId, LastError = string.Empty };
+            _jobs[index] = job;
+            OutboundPart part = this.PartOf(jobId);
+            bool allSent = _jobs.All(j => j.MessageId != job.MessageId || j.Kind != OutboundJobKind.Send || j.State == OutboundJobState.Sent);
+            this.UpdateMessage(organizationId, job.MessageId, m => m with
+            {
+                // The text part never overwrites the provider ids of the file that recall and reaction jobs target.
+                ProviderMessageId = part == OutboundPart.Text ? m.ProviderMessageId : providerMessageId,
+                ProviderCliMessageId = part == OutboundPart.Text || providerCliMessageId.Length == 0 ? m.ProviderCliMessageId : providerCliMessageId,
+                DeliveryState = part == OutboundPart.Attachment || !allSent ? m.DeliveryState : DeliveryState.Sent,
+            });
+            return Task.CompletedTask;
+        }
+    }
 
     public Task FailOutboundJobAsync(OrganizationId organizationId, Guid jobId, string errorMessage, DateTimeOffset? retryAt, CancellationToken ct = default)
-        => throw new NotSupportedException("Connector-only operation.");
+    {
+        lock (_gate)
+        {
+            int index = _jobs.FindIndex(j => j.OrganizationId == organizationId && j.Id == jobId && j.State == OutboundJobState.Sending);
+            if (index < 0)
+            {
+                return Task.CompletedTask;
+            }
+
+            OutboundJobRecord job = _jobs[index];
+            bool permanent = retryAt is null;
+            _jobs[index] = job with { State = permanent ? OutboundJobState.Failed : OutboundJobState.Pending, LastError = errorMessage, DueAt = retryAt ?? job.DueAt };
+            _ = _sendStarted.Remove(jobId);
+            if (permanent && job.Kind == OutboundJobKind.Send)
+            {
+                this.UpdateMessage(organizationId, job.MessageId, m => m.DeliveryState == DeliveryState.Sent ? m : m with { DeliveryState = DeliveryState.Failed });
+                if (this.PartOf(jobId) == OutboundPart.Attachment)
+                {
+                    for (int i = 0; i < _jobs.Count; i++)
+                    {
+                        OutboundJobRecord text = _jobs[i];
+                        if (text.MessageId == job.MessageId && text.Kind == OutboundJobKind.Send && text.State == OutboundJobState.Pending && this.PartOf(text.Id) == OutboundPart.Text)
+                        {
+                            _jobs[i] = text with { State = OutboundJobState.Failed, LastError = "previous_part_failed" };
+                        }
+                    }
+                }
+            }
+
+            return Task.CompletedTask;
+        }
+    }
 
     public Task<bool> MarkOutboundSendStartedAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
-        => throw new NotSupportedException("Connector-only operation.");
+    {
+        lock (_gate)
+        {
+            bool claimed = _jobs.Any(j => j.OrganizationId == organizationId && j.Id == jobId && j.State == OutboundJobState.Sending);
+            return Task.FromResult(claimed && _sendStarted.Add(jobId));
+        }
+    }
 
     public Task ReleaseUnstartedOutboundJobsAsync(OrganizationId organizationId, IReadOnlyCollection<Guid> jobIds, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
@@ -1174,7 +1281,8 @@ public sealed class InMemoryOmnichannelStore :
         string body,
         MessageDirection direction,
         ChannelAttachment? attachment,
-        Guid? quotedMessageId)
+        Guid? quotedMessageId,
+        bool splitCaption)
     {
         lock (_gate)
         {
@@ -1222,20 +1330,52 @@ public sealed class InMemoryOmnichannelStore :
             Guid? jobId = null;
             if (direction == MessageDirection.Outbound)
             {
-                jobId = Guid.CreateVersion7();
-                _jobs.Add(new OutboundJobRecord
+                // Same rule as the PostgreSQL store: a split caption is an attachment job followed by a text job of one message.
+                bool split = splitCaption && attachment is not null && body.Length > 0;
+                jobId = this.AddSendJob(organizationId, conversation, message.Id, now, split ? OutboundPart.Attachment : OutboundPart.Whole);
+                if (split)
                 {
-                    OrganizationId = organizationId,
-                    Id = jobId.Value,
-                    ChannelAccountId = conversation.ChannelAccountId,
-                    ConversationId = conversationId,
-                    MessageId = message.Id,
-                    State = OutboundJobState.Pending,
-                    DueAt = now,
-                });
+                    _ = this.AddSendJob(organizationId, conversation, message.Id, now, OutboundPart.Text);
+                }
             }
 
             return new AppendOutboundResult(true, seq, message.Id, jobId);
+        }
+    }
+
+    private Guid AddSendJob(OrganizationId organizationId, ConversationRecord conversation, Guid messageId, DateTimeOffset now, OutboundPart part)
+    {
+        Guid id = Guid.CreateVersion7();
+        _jobs.Add(new OutboundJobRecord
+        {
+            OrganizationId = organizationId,
+            Id = id,
+            ChannelAccountId = conversation.ChannelAccountId,
+            ConversationId = conversation.Id,
+            MessageId = messageId,
+            State = OutboundJobState.Pending,
+            DueAt = now,
+        });
+        if (part != OutboundPart.Whole)
+        {
+            _jobParts[id] = part;
+        }
+
+        return id;
+    }
+
+    private OutboundPart PartOf(Guid jobId) => _jobParts.TryGetValue(jobId, out OutboundPart part) ? part : OutboundPart.Whole;
+
+    private void UpdateMessage(OrganizationId organizationId, Guid messageId, Func<ChannelMessageRecord, ChannelMessageRecord> change)
+    {
+        foreach (List<ChannelMessageRecord> list in _messages.Where(kv => kv.Key.OrganizationId == organizationId).Select(static kv => kv.Value))
+        {
+            int at = list.FindIndex(m => m.Id == messageId);
+            if (at >= 0)
+            {
+                list[at] = change(list[at]);
+                return;
+            }
         }
     }
 }

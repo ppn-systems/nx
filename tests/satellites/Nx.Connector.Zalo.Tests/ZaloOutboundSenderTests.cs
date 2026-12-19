@@ -171,6 +171,10 @@ public sealed class ZaloOutboundSenderTests
     {
         (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob(MediaBytes.Pdf, "a.pdf", "application/pdf", body: "xin chào");
 
+        // A whole message that still holds a PDF and a caption stays refused; the server splits such a caption before it reaches the sender.
+        _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "xin chào", Guid.CreateVersion7(), null, OutboundPart.Whole));
+
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "attachment_caption_not_supported", null, Arg.Any<CancellationToken>());
