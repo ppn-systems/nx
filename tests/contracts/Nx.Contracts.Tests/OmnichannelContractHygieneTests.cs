@@ -34,8 +34,10 @@ public sealed class OmnichannelContractHygieneTests
         string[] staticClasses = [.. s_contractsAssembly
             .GetExportedTypes()
             .Where(static t => t.IsAbstract && t.IsSealed)
-            .Select(static t => t.Name)];
+            .Select(static t => t.Name)
+            .Order(StringComparer.Ordinal)];
 
-        Assert.Equal([nameof(OmnichannelOpCode)], staticClasses);
+        // ChannelAttachmentCapabilities is the single named exception: a data table with one pure lookup and no I/O.
+        Assert.Equal([nameof(ChannelAttachmentCapabilities), nameof(OmnichannelOpCode)], staticClasses);
     }
 }
