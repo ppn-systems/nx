@@ -394,10 +394,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Active room identifier.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedRoom))]
-    [NotifyPropertyChangedFor(nameof(ActiveOmnichannelStateText))]
-    [NotifyCanExecuteChangedFor(nameof(SetOmnichannelStateOpenCommand))]
-    [NotifyCanExecuteChangedFor(nameof(SetOmnichannelStatePendingCommand))]
-    [NotifyCanExecuteChangedFor(nameof(SetOmnichannelStateResolvedCommand))]
     public partial Guid ActiveRoomId { get; set; }
 
     /// <inheritdoc />

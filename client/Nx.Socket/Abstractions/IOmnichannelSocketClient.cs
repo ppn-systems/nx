@@ -47,12 +47,6 @@ public interface IOmnichannelSocketClient
         IReadOnlyList<Guid> assigneeMemberIds,
         CancellationToken ct = default);
 
-    /// <summary>Sets the open/pending/resolved state of a conversation.</summary>
-    Task<OpStatus> SetConversationStateAsync(
-        Guid conversationId,
-        ConversationState state,
-        CancellationToken ct = default);
-
     /// <summary>Marks a conversation read up to <paramref name="upToSeq"/>.</summary>
     Task<OpStatus> MarkConversationReadAsync(
         Guid conversationId,

@@ -234,8 +234,8 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         Guid conversation = await this.NewConversationAsync(org, account, "reopen-thread").ConfigureAwait(true);
         Assert.Equal(a, (await _autoAssign!.TryAutoAssignAsync(org, conversation, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a] }).ConfigureAwait(true)).AssignedMemberId);
 
-        _ = await _stores!.Conversations.SetConversationStateAsync(org, conversation, ConversationState.Resolved).ConfigureAwait(true);
-        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "reopen-thread", "u", "reopen-2", "tôi quay lại", sentAt: At(30))).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_conversation SET state = {(short)ConversationState.Resolved} WHERE organization_id = '{org.Value}' AND id = '{conversation}';").ConfigureAwait(true);
+        _ = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "reopen-thread", "u", "reopen-2", "tôi quay lại", sentAt: At(30))).ConfigureAwait(true);
 
         ConversationRecord? reopened = await _stores.Conversations.GetConversationAsync(org, conversation).ConfigureAwait(true);
         Assert.Equal(ConversationState.Open, reopened!.State);
@@ -249,6 +249,25 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
             conversation,
             new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [], StickyMemberId = a, MaxUnrepliedPerAgent = 1 }).ConfigureAwait(true);
         Assert.Equal(a, sticky.AssignedMemberId);
+    }
+
+    [Fact]
+    public async Task PendingUnassigned_AfterCustomerMessage_IsQueuedAssignedAndCountedInLoad()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("pending-queue").ConfigureAwait(true);
+        Guid a = Guid.CreateVersion7();
+        await this.ConfigureAsync(org, account, a).ConfigureAwait(true);
+        Guid conversation = await this.NewConversationAsync(org, account, "pending-thread").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_conversation SET state = {(short)ConversationState.Pending} WHERE organization_id = '{org.Value}' AND id = '{conversation}';").ConfigureAwait(true);
+        Assert.DoesNotContain(await _queue!.ListQueuedConversationsAsync(org, account, 10).ConfigureAwait(true), q => q.ConversationId == conversation);
+
+        _ = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "pending-thread", "user-pending-thread", "pending-2", "tôi vẫn cần hỗ trợ", sentAt: At(30))).ConfigureAwait(true);
+
+        Assert.Contains(await _queue.ListQueuedConversationsAsync(org, account, 10).ConfigureAwait(true), q => q.ConversationId == conversation);
+        AutoAssignResult assigned = await _autoAssign!.TryAutoAssignAsync(org, conversation, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a] }).ConfigureAwait(true);
+        Assert.Equal(a, assigned.AssignedMemberId);
+        IReadOnlyList<AgentLoad> loads = await _availability!.GetLoadsAsync(org, [a]).ConfigureAwait(true);
+        Assert.Equal(1, loads.Single().OpenAssigned);
     }
 
     [Fact]

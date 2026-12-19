@@ -758,12 +758,6 @@ public sealed class SettingsViewModelTests
         public Task<System.Collections.Generic.IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default)
             => Task.FromResult<System.Collections.Generic.IReadOnlyList<ChannelAccountNoticeItem>>([]);
 
-        public Task<OpStatus> SetOmnichannelStateAsync(
-            Guid roomId,
-            Nx.Contracts.Omnichannel.ConversationState state,
-            CancellationToken ct = default)
-            => Task.FromResult(OpStatus.Ok);
-
         public Task<(OpStatus Status, System.Collections.Generic.IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(
             Guid roomId,
             System.Collections.Generic.IReadOnlyList<Guid> assigneeMemberIds,

@@ -1632,18 +1632,6 @@
   <data name="InternalNoteActiveChip" xml:space="preserve">
     <value>Ghi chú nội bộ</value>
   </data>
-  <data name="OmnichannelStatusHeader" xml:space="preserve">
-    <value>TRẠNG THÁI HỖ TRỢ</value>
-  </data>
-  <data name="OmnichannelStatusOpen" xml:space="preserve">
-    <value>Đang mở</value>
-  </data>
-  <data name="OmnichannelStatusPending" xml:space="preserve">
-    <value>Chờ phản hồi</value>
-  </data>
-  <data name="OmnichannelStatusResolved" xml:space="preserve">
-    <value>Hoàn tất</value>
-  </data>
   <data name="OmnichannelUnassignedLabel" xml:space="preserve">
     <value>Chưa phân công</value>
   </data>

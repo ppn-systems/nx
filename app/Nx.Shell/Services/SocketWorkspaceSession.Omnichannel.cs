@@ -7,7 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Models;
 
@@ -87,21 +86,6 @@ public sealed partial class SocketWorkspaceSession
             r => r with { AssigneeMemberIds = resolvedIds, AssigneeName = summary },
             ct).ConfigureAwait(false);
         return (OpStatus.Ok, resolvedIds, summary);
-    }
-
-    /// <inheritdoc />
-    public async Task<OpStatus> SetOmnichannelStateAsync(
-        Guid roomId,
-        ConversationState state,
-        CancellationToken ct = default)
-    {
-        OpStatus status = await _socket.SetConversationStateAsync(roomId, state, ct).ConfigureAwait(false);
-        if (status == OpStatus.Ok)
-        {
-            await _channelRoomStore.UpdateAsync(roomId, r => r with { ChannelState = state }, ct).ConfigureAwait(false);
-        }
-
-        return status;
     }
 
     private async Task AppendOmnichannelRoomsAsync(List<ConversationRoomItem> rooms, CancellationToken ct)

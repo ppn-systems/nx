@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
 
 namespace Nx.Abstractions.Omnichannel;
 
@@ -20,7 +19,4 @@ public interface IConversationWorkflowService
         Guid conversationId,
         IReadOnlyList<Guid> assigneeMemberIds,
         CancellationToken ct = default);
-
-    /// <summary>Sets the conversation state.</summary>
-    Task<OpStatus> SetStateAsync(RequestContext context, Guid conversationId, ConversationState state, CancellationToken ct = default);
 }

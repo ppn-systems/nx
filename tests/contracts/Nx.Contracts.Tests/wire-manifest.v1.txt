@@ -103,7 +103,6 @@
 0x4015 Nx.Contracts.Omnichannel.S2C.PostMessageReply | 0:Status:OpStatus | 1:MessageId:Guid | 2:Seq:Int64 | 3:CreatedAtUnixMs:Int64
 0x4016 Nx.Contracts.Omnichannel.C2S.AddInternalNote | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String
 0x4018 Nx.Contracts.Omnichannel.C2S.SetConversationAssignees | 0:ConversationId:Guid | 1:AssigneeMemberIds:Guid[]
-0x401A Nx.Contracts.Omnichannel.C2S.SetConversationState | 0:ConversationId:Guid | 1:State:ConversationState
 0x401C Nx.Contracts.Omnichannel.C2S.MarkConversationRead | 0:ConversationId:Guid | 1:UpToSeq:Int64
 0x4020 Nx.Contracts.Omnichannel.C2S.GetRoutingSettings | 0:ChannelAccountId:Guid
 0x4021 Nx.Contracts.Omnichannel.S2C.GetRoutingSettingsReply | 0:Status:OpStatus | 1:Settings:RoutingSettingsWire

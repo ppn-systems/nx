@@ -263,6 +263,8 @@ internal static class OmnichannelSql
     // $5 = customer inbound, $7 = answered by an agent or from the phone (clears waiting). Notes pass false for both.
     // A resolved conversation reopened by the customer remembers its agents and, under automatic distribution,
     // becomes unassigned so the routing worker can hand it back (returning customers stay with their agent).
+    // A non-open conversation (pending or resolved, rows that predate the removal of the support-status control)
+    // is reopened by the customer; only a resolved one is unassigned for redistribution.
     internal const string UpdateConversationAfterMessage = $$"""
         UPDATE omni_conversation
         SET last_seq = $3,
@@ -286,7 +288,7 @@ internal static class OmnichannelSql
                 THEN '{}'::uuid[]
                 ELSE assignee_member_ids END,
             escalation_count = CASE WHEN $5 AND state = {{ConversationStateResolved}} THEN 0 ELSE escalation_count END,
-            state = CASE WHEN $5 AND state = {{ConversationStateResolved}} THEN {{ConversationStateOpen}} ELSE state END,
+            state = CASE WHEN $5 AND state <> {{ConversationStateOpen}} THEN {{ConversationStateOpen}} ELSE state END,
             updated_at = $6
         WHERE organization_id = $1 AND id = $2;
         """;
@@ -725,12 +727,6 @@ internal static class OmnichannelSql
                 ELSE previous_assignee_member_ids END,
             assignee_member_ids = $3,
             updated_at = $4
-        WHERE organization_id = $1 AND id = $2;
-        """;
-
-    internal const string SetConversationState = """
-        UPDATE omni_conversation
-        SET state = $3, updated_at = $4
         WHERE organization_id = $1 AND id = $2;
         """;
 
