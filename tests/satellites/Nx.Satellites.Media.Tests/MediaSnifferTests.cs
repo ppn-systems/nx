@@ -86,4 +86,13 @@ public sealed class MediaSnifferTests
     [MemberData(nameof(Mp3FrameSyncSamples))]
     public void Sniff_Mp3FrameSync_StaysMpeg(byte[] bytes, string expected)
         => Assert.Equal(expected, MediaSniffer.SniffContentType(bytes));
+
+    [Theory]
+    [InlineData("image/png", MediaFamily.Image, true)]
+    [InlineData("video/mp4", MediaFamily.Image, false)]
+    [InlineData("video/mp4", MediaFamily.Audio, true)]
+    [InlineData("audio/ogg", MediaFamily.Video, false)]
+    [InlineData("application/octet-stream", MediaFamily.Any, true)]
+    public void IsAcceptable_MatchesFamilyRules(string sniffed, MediaFamily family, bool expected)
+        => Assert.Equal(expected, MediaSniffer.IsAcceptable(sniffed, family));
 }

@@ -46,6 +46,26 @@ public static class MediaFileName
         return stem + extension;
     }
 
+    /// <summary>Returns the default file name for a sniffed <paramref name="contentType"/> (<c>file.bin</c> when unknown).</summary>
+    public static string DefaultFor(string contentType)
+        => contentType switch
+        {
+            "image/jpeg" => "image.jpg",
+            "image/png" => "image.png",
+            "image/gif" => "image.gif",
+            "image/webp" => "image.webp",
+            "video/mp4" => "video.mp4",
+            "video/quicktime" => "video.mov",
+            "video/webm" => "video.webm",
+            "audio/mp4" => "audio.m4a",
+            "audio/mpeg" => "audio.mp3",
+            "audio/ogg" => "audio.ogg",
+            "audio/aac" => "audio.aac",
+            "audio/wav" => "audio.wav",
+            "application/pdf" => "file.pdf",
+            _ => "file.bin",
+        };
+
     private static string Sanitise(string stem)
     {
         StringBuilder builder = new(stem.Length);

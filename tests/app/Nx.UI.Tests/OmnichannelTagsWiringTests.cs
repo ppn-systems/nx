@@ -394,6 +394,26 @@ public sealed class OmnichannelTagsWiringTests
     }
 
     [Fact]
+    public async Task SetOmnichannelRoomLabels_OverFiftyTags_ReturnsInvalid_AndNeverCallsTheSocket()
+    {
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+        await using (f.ConfigureAwait(true))
+        {
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
+            _ = f.Socket.SetConversationTagsAsync(ChannelSessionFixture.RoomA, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+                .Returns(OpStatus.Ok);
+
+            Guid[] fifty = [.. Enumerable.Range(0, 50).Select(static _ => Guid.CreateVersion7())];
+            Assert.Equal(OpStatus.Ok, await f.Session.SetOmnichannelRoomLabelsAsync(ChannelSessionFixture.RoomA, fifty).ConfigureAwait(true));
+            _ = await f.Socket.Received(1).SetConversationTagsAsync(ChannelSessionFixture.RoomA, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+            Guid[] fiftyOne = [.. fifty, Guid.CreateVersion7()];
+            Assert.Equal(OpStatus.Invalid, await f.Session.SetOmnichannelRoomLabelsAsync(ChannelSessionFixture.RoomA, fiftyOne).ConfigureAwait(true));
+            _ = await f.Socket.Received(1).SetConversationTagsAsync(ChannelSessionFixture.RoomA, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task NoHandle_SetRoomLabelsAndBulkNeverCallServer()
     {
         ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Assign);

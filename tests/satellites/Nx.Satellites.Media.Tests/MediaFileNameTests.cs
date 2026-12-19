@@ -1,10 +1,9 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using Nx.Satellites.Media;
 using Xunit;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Satellites.Media.Tests;
 
 public sealed class MediaFileNameTests
 {
@@ -46,4 +45,22 @@ public sealed class MediaFileNameTests
     [Fact]
     public void Forced_UnknownType_HasNoExtension() =>
         Assert.Equal("doc", MediaFileName.Forced("doc.pdf", "application/octet-stream"));
+
+    [Theory]
+    [InlineData("image/jpeg", "image.jpg")]
+    [InlineData("image/png", "image.png")]
+    [InlineData("image/gif", "image.gif")]
+    [InlineData("image/webp", "image.webp")]
+    [InlineData("video/mp4", "video.mp4")]
+    [InlineData("video/quicktime", "video.mov")]
+    [InlineData("video/webm", "video.webm")]
+    [InlineData("audio/mp4", "audio.m4a")]
+    [InlineData("audio/mpeg", "audio.mp3")]
+    [InlineData("audio/ogg", "audio.ogg")]
+    [InlineData("audio/aac", "audio.aac")]
+    [InlineData("audio/wav", "audio.wav")]
+    [InlineData("application/pdf", "file.pdf")]
+    [InlineData("application/octet-stream", "file.bin")]
+    public void DefaultFor_MapsEveryKnownType_AndOctetStreamToFileBin(string contentType, string expected) =>
+        Assert.Equal(expected, MediaFileName.DefaultFor(contentType));
 }

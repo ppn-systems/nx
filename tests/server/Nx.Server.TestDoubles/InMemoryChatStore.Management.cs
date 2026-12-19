@@ -301,7 +301,7 @@ public sealed partial class InMemoryChatStore
                 return Task.FromResult<IReadOnlyList<MessageRecord>>([]);
             }
 
-            return Task.FromResult(this.SearchLocked(msgs, membership, query, senderMemberId, fromUtc, toUtc, limit, before, allowEmptyQuery: true, matchFileName: true));
+            return Task.FromResult(this.AttachReactions(organizationId, memberId, this.SearchLocked(msgs, membership, query, senderMemberId, fromUtc, toUtc, limit, before, allowEmptyQuery: true, matchFileName: true)));
         }
     }
 
@@ -337,7 +337,7 @@ public sealed partial class InMemoryChatStore
                     .ThenByDescending(static m => m.Id.Value)
                     .Take(Math.Clamp(limit, 1, 100)),
             ];
-            return Task.FromResult(page);
+            return Task.FromResult(this.AttachReactions(organizationId, memberId, page));
         }
     }
 
