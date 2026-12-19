@@ -9,6 +9,7 @@ using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Push;
 using Nx.Abstractions.Realtime;
@@ -35,6 +36,7 @@ public sealed class MemberAdminService : IMemberAdminService
     private readonly ISessionRealtimeControl _realtimeControl;
     private readonly TimeProvider _timeProvider;
     private readonly IPushDeviceRegistry? _pushDevices;
+    private readonly IDataSubjectStore? _dataSubjects;
 
     /// <summary>Initializes a new <see cref="MemberAdminService"/>.</summary>
     public MemberAdminService(
@@ -44,7 +46,8 @@ public sealed class MemberAdminService : IMemberAdminService
         IMemberPermissionResolver permissionResolver,
         ISessionRealtimeControl realtimeControl,
         TimeProvider timeProvider,
-        IPushDeviceRegistry? pushDevices = null)
+        IPushDeviceRegistry? pushDevices = null,
+        IDataSubjectStore? dataSubjects = null)
     {
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(administrationStore);
@@ -60,6 +63,7 @@ public sealed class MemberAdminService : IMemberAdminService
         _realtimeControl = realtimeControl;
         _timeProvider = timeProvider;
         _pushDevices = pushDevices;
+        _dataSubjects = dataSubjects;
     }
 
     /// <inheritdoc />
@@ -361,6 +365,15 @@ public sealed class MemberAdminService : IMemberAdminService
         if (target.Id == context.MemberId)
         {
             return (OpStatus.Invalid, null);
+        }
+
+        // An erased member can never be revived or edited (erasure is irreversible). Erased accounts are always Disabled,
+        // so the lookup only runs for disabled targets.
+        if (target.Status == MemberStatus.Disabled
+            && _dataSubjects is not null
+            && await _dataSubjects.IsMemberErasedAsync(context.OrganizationId, target.Id, ct).ConfigureAwait(false))
+        {
+            return (OpStatus.Conflict, null);
         }
 
         EffectivePermissionSet targetPermissions = await _permissionResolver

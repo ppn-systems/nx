@@ -48,6 +48,18 @@ internal static partial class Logging
     public static partial void MessageRecalled(this ILogger logger, Guid organizationId, Guid roomId, Guid messageId, long modSeq);
 
     [LoggerMessage(
+        EventId = 2105,
+        Level = LogLevel.Debug,
+        Message = "Reaction set OrganizationId={OrganizationId}, RoomId={RoomId}, MessageId={MessageId}, ModSeq={ModSeq}.")]
+    public static partial void ReactionSet(this ILogger logger, Guid organizationId, Guid roomId, Guid messageId, long modSeq);
+
+    [LoggerMessage(
+        EventId = 2106,
+        Level = LogLevel.Debug,
+        Message = "Reaction removed OrganizationId={OrganizationId}, RoomId={RoomId}, MessageId={MessageId}, ModSeq={ModSeq}.")]
+    public static partial void ReactionRemoved(this ILogger logger, Guid organizationId, Guid roomId, Guid messageId, long modSeq);
+
+    [LoggerMessage(
         EventId = 2201,
         Level = LogLevel.Information,
         Message = "Storage pending sweep removed {Count} abandoned upload(s) for organization {OrganizationId}.")]
@@ -95,4 +107,30 @@ internal static partial class Logging
         Level = LogLevel.Warning,
         Message = "Organization unit realtime fan-out failed OrganizationId={OrganizationId}, UnitId={UnitId}, MemberId={MemberId}.")]
     public static partial void OrgUnitRealtimeFanOutFailed(this ILogger logger, Exception exception, Guid organizationId, Guid unitId, Guid memberId);
+
+    [LoggerMessage(
+        EventId = 2311,
+        Level = LogLevel.Information,
+        Message = "Data-subject request finished OrganizationId={OrganizationId}, RequestId={RequestId}, Kind={Kind}, Status={Status}, Phase={Phase}.")]
+    public static partial void DataSubjectRequestFinished(this ILogger logger, Guid organizationId, Guid requestId, byte kind, byte status, short phase);
+
+    [LoggerMessage(
+        EventId = 2312,
+        Level = LogLevel.Warning,
+        Message = "Data-subject request attempt failed OrganizationId={OrganizationId}, RequestId={RequestId}, Kind={Kind}, Phase={Phase}, Attempts={Attempts}, FailureCode={FailureCode}, ExceptionType={ExceptionType}.")]
+    public static partial void DataSubjectRequestAttemptFailed(
+        this ILogger logger,
+        Guid organizationId,
+        Guid requestId,
+        byte kind,
+        short phase,
+        short attempts,
+        byte failureCode,
+        string exceptionType);
+
+    [LoggerMessage(
+        EventId = 2313,
+        Level = LogLevel.Warning,
+        Message = "Data-subject export expiry deferred OrganizationId={OrganizationId}, RequestId={RequestId}, ExceptionType={ExceptionType}.")]
+    public static partial void DataSubjectExpiryDeferred(this ILogger logger, Guid organizationId, Guid requestId, string exceptionType);
 }

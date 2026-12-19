@@ -1,0 +1,220 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Identity;
+using Nx.Web.ViewModels.Session;
+
+namespace Nx.Web.ViewModels.Screens;
+
+/// <summary>
+/// State of the <c>/data-requests</c> page: the data-subject request queue (newest first, keyset paging) and the
+/// export download action. The download URL is a bearer credential: it is handed to the caller once and never stored.
+/// </summary>
+public sealed class DataRequestsScreen
+{
+    private const int PageSize = 50;
+
+    private readonly LoadSequence _loads = new();
+    private readonly Func<IIdentitySocketClient?> _client;
+    private readonly Func<string, bool> _can;
+    private readonly TimeProvider _time;
+    private List<DataSubjectRequestSnapshot> _items = [];
+    private Dictionary<Guid, string> _names = [];
+
+    /// <summary>Initializes the screen.</summary>
+    public DataRequestsScreen(Func<IIdentitySocketClient?> client, Func<string, bool> can, TimeProvider? time = null)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(can);
+        _client = client;
+        _can = can;
+        _time = time ?? TimeProvider.System;
+    }
+
+    /// <summary>Gets the loaded requests, newest first.</summary>
+    public IReadOnlyList<DataSubjectRequestSnapshot> Items => _items;
+
+    /// <summary>Gets a value indicating whether the list is loading.</summary>
+    public bool IsLoading { get; private set; }
+
+    /// <summary>Gets a value indicating whether an older page may exist.</summary>
+    public bool HasMore { get; private set; }
+
+    /// <summary>Gets the localization key of the last list or download error, or null.</summary>
+    public string? ErrorKey { get; private set; }
+
+    /// <summary>Gets a value indicating whether the caller may open the page.</summary>
+    public bool CanView => _can(AdminPermissions.ExportMember) || _can(AdminPermissions.EraseMember);
+
+    /// <summary>Gets a value indicating whether any request is still queued or running; the page polls only then.</summary>
+    public bool ShouldPoll => _items.Any(static i => i.Status is DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running);
+
+    /// <summary>Returns the member's display name for a request, or null when unknown or erased (clients show the "deleted user" label).</summary>
+    public string? SubjectName(DataSubjectRequestSnapshot item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.SubjectMemberId != Guid.Empty && _names.TryGetValue(item.SubjectMemberId, out string? name) && name.Length > 0 ? name : null;
+    }
+
+    /// <summary>Returns whether the Download button is enabled for <paramref name="item"/> (completed, unexpired export).</summary>
+    public bool CanDownload(DataSubjectRequestSnapshot item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return _can(AdminPermissions.ExportMember)
+            && item.Kind == DataSubjectRequestKind.Export
+            && item.Status == DataSubjectRequestStatus.Completed
+            && item.ExpiresAtUnixMs > _time.GetUtcNow().ToUnixTimeMilliseconds();
+    }
+
+    /// <summary>Loads the newest page and the member names used to label subjects.</summary>
+    public async Task LoadAsync(CancellationToken ct = default)
+    {
+        IIdentitySocketClient? client = _client();
+        if (client is null)
+        {
+            return;
+        }
+
+        long ticket = _loads.Begin();
+        this.IsLoading = true;
+        this.ErrorKey = null;
+        try
+        {
+            (OpStatus status, IReadOnlyList<DataSubjectRequestSnapshot> page) = await client
+                .ListDataSubjectRequestsAsync(PageSize, Guid.Empty, ct).ConfigureAwait(false);
+            if (!_loads.IsCurrent(ticket))
+            {
+                return;
+            }
+
+            if (status != OpStatus.Ok)
+            {
+                this.ErrorKey = ScreenErrors.ForStatus(status);
+                return;
+            }
+
+            // Keep older pages already loaded; the newest page replaces rows with the same id.
+            HashSet<Guid> fresh = [.. page.Select(static i => i.RequestId)];
+            List<DataSubjectRequestSnapshot> older = [.. _items.Where(i => !fresh.Contains(i.RequestId) && (page.Count == 0 || i.RequestedAtUnixMs < page[^1].RequestedAtUnixMs))];
+            _items = [.. page, .. older];
+            this.HasMore = page.Count >= PageSize || (older.Count > 0 && this.HasMore);
+            await this.LoadNamesAsync(client, ticket, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        {
+            if (_loads.IsCurrent(ticket))
+            {
+                this.ErrorKey = ScreenErrors.Network;
+            }
+        }
+        finally
+        {
+            if (_loads.IsCurrent(ticket))
+            {
+                this.IsLoading = false;
+            }
+        }
+    }
+
+    /// <summary>Appends the next older page.</summary>
+    public async Task LoadMoreAsync(CancellationToken ct = default)
+    {
+        IIdentitySocketClient? client = _client();
+        if (client is null || _items.Count == 0 || this.IsLoading)
+        {
+            return;
+        }
+
+        long ticket = _loads.Begin();
+        this.IsLoading = true;
+        this.ErrorKey = null;
+        try
+        {
+            (OpStatus status, IReadOnlyList<DataSubjectRequestSnapshot> page) = await client
+                .ListDataSubjectRequestsAsync(PageSize, _items[^1].RequestId, ct).ConfigureAwait(false);
+            if (!_loads.IsCurrent(ticket))
+            {
+                return;
+            }
+
+            if (status != OpStatus.Ok)
+            {
+                this.ErrorKey = ScreenErrors.ForStatus(status);
+                return;
+            }
+
+            HashSet<Guid> known = [.. _items.Select(static i => i.RequestId)];
+            _items = [.. _items, .. page.Where(i => !known.Contains(i.RequestId))];
+            this.HasMore = page.Count >= PageSize;
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        {
+            if (_loads.IsCurrent(ticket))
+            {
+                this.ErrorKey = ScreenErrors.Network;
+            }
+        }
+        finally
+        {
+            if (_loads.IsCurrent(ticket))
+            {
+                this.IsLoading = false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Requests a short-lived download URL for <paramref name="item"/>. Returns the URL for the caller to navigate to
+    /// immediately, or null (with <see cref="ErrorKey"/> set). The URL is not kept anywhere.
+    /// </summary>
+    public async Task<string?> GetDownloadUrlAsync(DataSubjectRequestSnapshot item, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        IIdentitySocketClient? client = _client();
+        if (client is null || !this.CanDownload(item))
+        {
+            return null;
+        }
+
+        this.ErrorKey = null;
+        try
+        {
+            (OpStatus status, DataSubjectExportDownloadSnapshot? download) = await client
+                .GetDataSubjectExportDownloadAsync(item.RequestId, ct).ConfigureAwait(false);
+            if (status != OpStatus.Ok || download is null || download.Url.Length == 0)
+            {
+                this.ErrorKey = status == OpStatus.NotFound ? "Dsr_Error_ExportGone" : ScreenErrors.ForStatus(status == OpStatus.Ok ? OpStatus.Fault : status);
+                return null;
+            }
+
+            return download.Url;
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        {
+            this.ErrorKey = ScreenErrors.Network;
+            return null;
+        }
+    }
+
+    private async Task LoadNamesAsync(IIdentitySocketClient client, long ticket, CancellationToken ct)
+    {
+        if (!_can(AdminPermissions.MemberRead))
+        {
+            return;
+        }
+
+        (OpStatus status, IReadOnlyList<AdminMemberSnapshot> members) = await client.ListMembersForAdminAsync(ct).ConfigureAwait(false);
+        if (_loads.IsCurrent(ticket) && status == OpStatus.Ok)
+        {
+            _names = members.ToDictionary(static m => m.MemberId, static m => m.DisplayName);
+        }
+    }
+}

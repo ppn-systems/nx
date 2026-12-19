@@ -498,6 +498,9 @@
   <data name="FallbackColleagueNameFormat" xml:space="preserve">
     <value>Đồng nghiệp {0}</value>
   </data>
+  <data name="ErasedMemberName" xml:space="preserve">
+    <value>Người dùng đã xoá</value>
+  </data>
   <data name="QuoteOriginalAuthorFallback" xml:space="preserve">
     <value>Tin nhắn gốc</value>
   </data>

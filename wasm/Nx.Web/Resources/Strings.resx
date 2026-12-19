@@ -389,4 +389,61 @@
   <data name="Audit_Sentence_32" xml:space="preserve"><value>đã đổi tên nhóm {0}</value></data>
   <data name="Audit_Sentence_33" xml:space="preserve"><value>đã xóa nhóm {0}</value></data>
   <data name="Audit_Sentence_34" xml:space="preserve"><value>đã đổi thành viên nhóm {0}</value></data>
+  <data name="Nav_DataRequests" xml:space="preserve"><value>Yêu cầu dữ liệu cá nhân</value></data>
+  <data name="ErasedMemberName" xml:space="preserve"><value>Người dùng đã xoá</value></data>
+  <data name="Dsr_Title" xml:space="preserve"><value>Yêu cầu dữ liệu cá nhân</value></data>
+  <data name="Dsr_Col_Kind" xml:space="preserve"><value>Loại yêu cầu</value></data>
+  <data name="Dsr_Col_Subject" xml:space="preserve"><value>Chủ thể dữ liệu</value></data>
+  <data name="Dsr_Col_Requested" xml:space="preserve"><value>Ngày yêu cầu</value></data>
+  <data name="Dsr_Col_Due" xml:space="preserve"><value>Hạn xử lý</value></data>
+  <data name="Dsr_Col_Status" xml:space="preserve"><value>Trạng thái</value></data>
+  <data name="Dsr_Col_Size" xml:space="preserve"><value>Dung lượng</value></data>
+  <data name="Dsr_Col_Expires" xml:space="preserve"><value>Hết hạn tải</value></data>
+  <data name="Dsr_Empty" xml:space="preserve"><value>Chưa có yêu cầu nào.</value></data>
+  <data name="Dsr_Subject_Contact" xml:space="preserve"><value>Khách hàng</value></data>
+  <data name="Dsr_Kind_Export" xml:space="preserve"><value>Xuất dữ liệu</value></data>
+  <data name="Dsr_Kind_MemberErasure" xml:space="preserve"><value>Xoá dữ liệu cá nhân của thành viên</value></data>
+  <data name="Dsr_Kind_ContactErasure" xml:space="preserve"><value>Xoá dữ liệu cá nhân của khách hàng</value></data>
+  <data name="Dsr_Status_Queued" xml:space="preserve"><value>Đang chờ</value></data>
+  <data name="Dsr_Status_Running" xml:space="preserve"><value>Đang xử lý</value></data>
+  <data name="Dsr_Status_Completed" xml:space="preserve"><value>Hoàn tất</value></data>
+  <data name="Dsr_Status_Failed" xml:space="preserve"><value>Thất bại</value></data>
+  <data name="Dsr_Status_Expired" xml:space="preserve"><value>Đã hết hạn</value></data>
+  <data name="Dsr_Status_Blocked" xml:space="preserve"><value>Bị chặn (tạm giữ pháp lý)</value></data>
+  <data name="Dsr_Overdue" xml:space="preserve"><value>Quá hạn</value></data>
+  <data name="Dsr_Download" xml:space="preserve"><value>Tải xuống</value></data>
+  <data name="Dsr_Action_Export" xml:space="preserve"><value>Xuất dữ liệu</value></data>
+  <data name="Dsr_Action_Erase" xml:space="preserve"><value>Xoá dữ liệu cá nhân</value></data>
+  <data name="Dsr_Export_Title" xml:space="preserve"><value>Xuất dữ liệu cá nhân</value></data>
+  <data name="Dsr_Export_Body" xml:space="preserve"><value>Tạo tệp xuất dữ liệu cá nhân của {0}. Tệp được tạo nền và bạn tải về từ trang Yêu cầu dữ liệu cá nhân.</value></data>
+  <data name="Dsr_Export_Includes_1" xml:space="preserve"><value>Hồ sơ, vai trò, phòng đã tham gia và các phiên đăng nhập.</value></data>
+  <data name="Dsr_Export_Includes_2" xml:space="preserve"><value>Mọi tin nhắn do thành viên gửi (kể cả tin đã thu hồi) và thông tin tệp đính kèm, không gồm nội dung tệp.</value></data>
+  <data name="Dsr_Export_Includes_3" xml:space="preserve"><value>Nhật ký hoạt động liên quan và các lần xác nhận thông báo quyền riêng tư.</value></data>
+  <data name="Dsr_Export_Expiry" xml:space="preserve"><value>Tệp chỉ được giữ trong thời gian giới hạn sau khi tạo xong (mặc định 7 ngày), sau đó bị xoá và cần tạo yêu cầu mới.</value></data>
+  <data name="Dsr_Export_Confirm" xml:space="preserve"><value>Tạo tệp xuất</value></data>
+  <data name="Dsr_Erase_Title" xml:space="preserve"><value>Xoá dữ liệu cá nhân</value></data>
+  <data name="Dsr_Erase_Irreversible" xml:space="preserve"><value>Thao tác này không thể hoàn tác.</value></data>
+  <data name="Dsr_Erase_Effect_1" xml:space="preserve"><value>Thông tin cá nhân của thành viên (tên, email, ảnh, số điện thoại, mật khẩu) bị xoá và tài khoản bị khoá vĩnh viễn.</value></data>
+  <data name="Dsr_Erase_Effect_2" xml:space="preserve"><value>Tin nhắn đã gửi được giữ nguyên và hiển thị là "Người dùng đã xoá".</value></data>
+  <data name="Dsr_Erase_Effect_3" xml:space="preserve"><value>Mọi phiên đăng nhập và thiết bị bị thu hồi ngay.</value></data>
+  <data name="Dsr_Erase_TypeEmail" xml:space="preserve"><value>Nhập chính xác "{0}" để xác nhận</value></data>
+  <data name="Dsr_Erase_Confirm" xml:space="preserve"><value>Xoá vĩnh viễn</value></data>
+  <data name="Dsr_Erase_Blocked_LegalHold" xml:space="preserve"><value>Không thể xoá: tổ chức đang bị tạm giữ pháp lý, hoặc thành viên này không thể xoá (chủ sở hữu cuối cùng, đã xoá).</value></data>
+  <data name="Dsr_Error_ExportGone" xml:space="preserve"><value>Tệp xuất không còn khả dụng. Hãy tạo yêu cầu mới.</value></data>
+  <data name="Dsr_Toast_ExportQueued" xml:space="preserve"><value>Đã đưa yêu cầu xuất dữ liệu vào hàng đợi.</value></data>
+  <data name="Dsr_Toast_EraseQueued" xml:space="preserve"><value>Đã đưa yêu cầu xoá dữ liệu vào hàng đợi.</value></data>
+  <data name="Audit_Name_35" xml:space="preserve"><value>Yêu cầu xuất dữ liệu</value></data>
+  <data name="Audit_Sentence_35" xml:space="preserve"><value>đã yêu cầu xuất dữ liệu của {0}</value></data>
+  <data name="Audit_Name_36" xml:space="preserve"><value>Đã tạo tệp xuất dữ liệu</value></data>
+  <data name="Audit_Sentence_36" xml:space="preserve"><value>đã tạo tệp xuất dữ liệu của {0}</value></data>
+  <data name="Audit_Name_37" xml:space="preserve"><value>Đã lấy liên kết tải dữ liệu</value></data>
+  <data name="Audit_Sentence_37" xml:space="preserve"><value>đã lấy liên kết tải tệp xuất dữ liệu của {0}</value></data>
+  <data name="Audit_Name_38" xml:space="preserve"><value>Đã xoá dữ liệu thành viên</value></data>
+  <data name="Audit_Sentence_38" xml:space="preserve"><value>đã hoàn tất xoá dữ liệu cá nhân của {0}</value></data>
+  <data name="Audit_Name_39" xml:space="preserve"><value>Đã xoá dữ liệu khách hàng</value></data>
+  <data name="Audit_Sentence_39" xml:space="preserve"><value>đã hoàn tất xoá dữ liệu cá nhân của một khách hàng</value></data>
+  <data name="Audit_Name_40" xml:space="preserve"><value>Yêu cầu xoá bị chặn</value></data>
+  <data name="Audit_Sentence_40" xml:space="preserve"><value>yêu cầu xoá dữ liệu bị chặn do tạm giữ pháp lý</value></data>
+  <data name="Audit_Name_41" xml:space="preserve"><value>Yêu cầu xoá dữ liệu</value></data>
+  <data name="Audit_Sentence_41" xml:space="preserve"><value>đã yêu cầu xoá dữ liệu cá nhân</value></data>
 </root>

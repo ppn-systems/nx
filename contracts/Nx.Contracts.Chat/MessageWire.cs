@@ -103,4 +103,12 @@ public sealed partial class MessageWire
     /// <summary>Expiration timestamp in UTC Unix milliseconds for disappearing messages, or <c>0</c>.</summary>
     [SerializeOrder(21)]
     public long ExpiresAtUnixMs { get; set; }
+
+    /// <summary>Aggregated reactions, one chip per distinct emoji.</summary>
+    [SerializeOrder(22)]
+    public ReactionWire[] Reactions { get; set; } = [];
+
+    /// <summary>True when the sender's personal data was erased; clients show a localized "deleted user" label.</summary>
+    [SerializeOrder(23)]
+    public bool SenderErased { get; set; }
 }

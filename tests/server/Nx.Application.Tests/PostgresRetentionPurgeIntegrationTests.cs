@@ -100,6 +100,28 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RetentionPurge_TombstonedMessages_LoseTheirReactions()
+    {
+        (OrganizationId org, Guid member) = await this.SeedOrgAsync("rxn").ConfigureAwait(true);
+        Guid second = await this.SeedMemberAsync(org, "Second").ConfigureAwait(true);
+        Guid room = await this.SeedRoomAsync(org, member, allowNewMemberHistory: false, cleared: 2).ConfigureAwait(true);
+        await this.AddRoomMemberAsync(org, room, second, cleared: 2).ConfigureAwait(true);
+        Guid expired = await this.SeedMessageAsync(org, room, member, 1, s_now.AddHours(-2)).ConfigureAwait(true);
+        Guid cleared = await this.SeedMessageAsync(org, room, member, 2, null).ConfigureAwait(true);
+        Guid kept = await this.SeedMessageAsync(org, room, member, 3, null).ConfigureAwait(true);
+        foreach (Guid message in new[] { expired, cleared, kept })
+        {
+            await this.ExecAsync($"INSERT INTO message_reaction (organization_id, room_id, message_id, member_id, emoji, created_at) VALUES ('{org.Value}', '{room}', '{message}', '{second}', 'x', now());").ConfigureAwait(true);
+        }
+
+        _ = await this.Service(clearedHistory: true).PurgeOrganizationAsync(org, default).ConfigureAwait(true);
+
+        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM message_reaction WHERE organization_id = '{org.Value}' AND message_id IN ('{expired}', '{cleared}');").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM message_reaction WHERE organization_id = '{org.Value}' AND message_id = '{kept}';").ConfigureAwait(true));
+        Assert.Equal(3L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task ExpiredMessage_NotYetPastGrace_IsUntouched()
     {
         (OrganizationId org, Guid member) = await this.SeedOrgAsync("grace").ConfigureAwait(true);
