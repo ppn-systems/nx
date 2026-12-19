@@ -1,0 +1,375 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Nalix.Abstractions.Networking.Packets;
+using Nalix.Codec.DataFrames;
+using Nalix.Codec.Pooling;
+using Nalix.Codec.Security.Hashing;
+using Nx.Application.Identity;
+using Nx.Application.Omnichannel;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.C2S;
+using Nx.Contracts.Omnichannel.S2C;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Host.Composition;
+using Nx.Host.Configuration;
+using Nx.Host.Tests.Realtime;
+using Nx.Infrastructure.Security;
+using Nx.Server.TestDoubles;
+using Nx.Socket.Identity;
+using Nx.Socket.Session;
+using Xunit;
+using WireOmni = Nx.Contracts.Omnichannel;
+
+namespace Nx.Host.Tests;
+
+/// <summary>Real WebSocket tests for <c>ConnectFacebookPage</c> (0x400C): write-only token, permissions, tenancy and disconnect.</summary>
+[Collection("NxHostWebSocket")]
+public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetime
+{
+    private const string Password = "Test-Password-123!";
+    private const string PageId = "123456789";
+    private const string PageName = "Shop Page";
+    private const string Token = "EAAFAKE.page_token~value-1";
+
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+    private readonly InMemoryIdentityStore _identityStore = new();
+    private readonly InMemoryOmnichannelStore _omniStore = new();
+
+    private string _tempDir = string.Empty;
+    private HostRuntime? _runtime;
+    private ChaChaPageTokenProtector? _protector;
+    private Uri _wsUri = new("ws://127.0.0.1:57351/ws/");
+    private string _serverPublicKeyHex = string.Empty;
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        if (_runtime is not null)
+        {
+            await _runtime.Application.DeactivateAsync(CancellationToken.None).ConfigureAwait(false);
+            await _runtime.DisposeAsync().ConfigureAwait(false);
+        }
+
+        _protector?.Dispose();
+        if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir))
+        {
+            try
+            {
+                Directory.Delete(_tempDir, recursive: true);
+            }
+            catch (IOException)
+            {
+                // Ignore temp cleanup races on Windows.
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Manager_ConnectsAPage_ListShowsItWithoutTokenOrPageId_AndDisconnectDisablesIt()
+    {
+        await this.StartHostAsync(withProtector: true).ConfigureAwait(true);
+        SocketSession owner = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "fb-a", "owner@fb-a.vn").ConfigureAwait(true);
+
+            using MutationResult connected = await CallAsync<ConnectFacebookPage, MutationResult>(owner, ConnectPopulate(PageId, PageName, Token)).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, connected.Status);
+            Assert.Equal(OmnichannelOpCode.ConnectFacebookPage, connected.RequestOpCode);
+
+            using ListChannelAccountsReply list = await CallAsync<ListChannelAccounts, ListChannelAccountsReply>(owner, static _ => { }).ConfigureAwait(true);
+            WireOmni.ChannelAccountWire account = Assert.Single(list.Accounts);
+            Assert.Equal(ChannelKind.FacebookPage, account.Kind);
+            Assert.Equal(ChannelAccountState.Active, account.State);
+            Assert.Equal(PageName, account.DisplayName);
+            byte[] bytes = [.. list.Serialize()];
+            Assert.True(bytes.AsSpan().IndexOf(Encoding.UTF8.GetBytes(Token)) < 0);
+            Assert.True(bytes.AsSpan().IndexOf(Encoding.UTF8.GetBytes(PageId)) < 0);
+            byte[] connectedBytes = [.. connected.Serialize()];
+            Assert.True(connectedBytes.AsSpan().IndexOf(Encoding.UTF8.GetBytes(Token)) < 0);
+
+            using MutationResult disconnected = await CallAsync<DisconnectChannelAccount, MutationResult>(owner, p => p.ChannelAccountId = account.ChannelAccountId).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, disconnected.Status);
+
+            using ListChannelAccountsReply after = await CallAsync<ListChannelAccounts, ListChannelAccountsReply>(owner, static _ => { }).ConfigureAwait(true);
+            Assert.Equal(ChannelAccountState.Disabled, Assert.Single(after.Accounts).State);
+
+            using MutationResult reconnect = await CallAsync<ReconnectChannelAccount, MutationResult>(owner, p => p.ChannelAccountId = account.ChannelAccountId).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Invalid, reconnect.Status);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task MemberWithoutThePermission_IsForbidden_AndNothingIsStored()
+    {
+        await this.StartHostAsync(withProtector: true).ConfigureAwait(true);
+        SocketSession agent = this.CreateClient();
+        try
+        {
+            await SignInAsync(agent, "fb-a", "agent@fb-a.vn").ConfigureAwait(true);
+
+            using MutationResult result = await CallAsync<ConnectFacebookPage, MutationResult>(agent, ConnectPopulate(PageId, PageName, Token)).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Forbidden, result.Status);
+            Assert.Equal(OmnichannelOpCode.ConnectFacebookPage, result.RequestOpCode);
+        }
+        finally
+        {
+            await agent.DisposeAsync().ConfigureAwait(true);
+        }
+
+        OrganizationId org = await this.OrgAsync("fb-a").ConfigureAwait(true);
+        Assert.Empty(await _omniStore.ListChannelAccountsAsync(org).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task HostWithoutAProtector_AnswersUnavailable_AndStoresNothing()
+    {
+        await this.StartHostAsync(withProtector: false).ConfigureAwait(true);
+        SocketSession owner = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "fb-a", "owner@fb-a.vn").ConfigureAwait(true);
+
+            using MutationResult result = await CallAsync<ConnectFacebookPage, MutationResult>(owner, ConnectPopulate(PageId, PageName, Token)).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Unavailable, result.Status);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+        }
+
+        Assert.Empty(await _omniStore.ListChannelAccountsAsync(await this.OrgAsync("fb-a").ConfigureAwait(true)).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task OtherOrganization_CannotDisconnectOrReuseThePage()
+    {
+        await this.StartHostAsync(withProtector: true).ConfigureAwait(true);
+        SocketSession ownerA = this.CreateClient();
+        SocketSession ownerB = this.CreateClient();
+        try
+        {
+            await SignInAsync(ownerA, "fb-a", "owner@fb-a.vn").ConfigureAwait(true);
+            await SignInAsync(ownerB, "fb-b", "owner@fb-b.vn").ConfigureAwait(true);
+            using MutationResult connected = await CallAsync<ConnectFacebookPage, MutationResult>(ownerA, ConnectPopulate(PageId, PageName, Token)).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, connected.Status);
+            using ListChannelAccountsReply list = await CallAsync<ListChannelAccounts, ListChannelAccountsReply>(ownerA, static _ => { }).ConfigureAwait(true);
+            Guid accountId = Assert.Single(list.Accounts).ChannelAccountId;
+
+            using MutationResult foreignDisconnect = await CallAsync<DisconnectChannelAccount, MutationResult>(ownerB, p => p.ChannelAccountId = accountId).ConfigureAwait(true);
+            using MutationResult conflict = await CallAsync<ConnectFacebookPage, MutationResult>(ownerB, ConnectPopulate(PageId, "Other", "EAAFAKE.other")).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.NotFound, foreignDisconnect.Status);
+            Assert.Equal(OpStatus.Conflict, conflict.Status);
+            using ListChannelAccountsReply listB = await CallAsync<ListChannelAccounts, ListChannelAccountsReply>(ownerB, static _ => { }).ConfigureAwait(true);
+            Assert.Empty(listB.Accounts);
+            Assert.Equal(ChannelAccountState.Active, (await _omniStore.GetChannelAccountAsync(await this.OrgAsync("fb-a").ConfigureAwait(true), accountId).ConfigureAwait(true))!.State);
+        }
+        finally
+        {
+            await ownerA.DisposeAsync().ConfigureAwait(true);
+            await ownerB.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    private static Action<ConnectFacebookPage> ConnectPopulate(string pageId, string name, string token)
+        => p =>
+        {
+            p.ChannelAccountId = Guid.Empty;
+            p.PageId = pageId;
+            p.DisplayName = name;
+            p.PageAccessToken = token;
+        };
+
+    private async Task<OrganizationId> OrgAsync(string slug)
+    {
+        OrganizationRecord? org = await _identityStore.GetOrganizationBySlugAsync(slug).ConfigureAwait(false);
+        return org!.Id;
+    }
+
+    private async Task StartHostAsync(bool withProtector)
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), "nx-host-fbpage-tests-" + Guid.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(_tempDir);
+        ushort port = AllocateFreeTcpPort();
+        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
+        DateTimeOffset now = _time.GetUtcNow();
+
+        OrganizationId orgA = OrganizationId.NewVersion7();
+        OrganizationId orgB = OrganizationId.NewVersion7();
+        await this.SeedOrganizationAsync(orgA, "fb-a", now).ConfigureAwait(false);
+        await this.SeedOrganizationAsync(orgB, "fb-b", now).ConfigureAwait(false);
+        await this.SeedMemberAsync(orgA, "owner@fb-a.vn", OrganizationRole.Owner, SystemRoleCatalog.OwnerSlug, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(orgA, "agent@fb-a.vn", OrganizationRole.Member, SystemRoleCatalog.OmniAgentSlug, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(orgB, "owner@fb-b.vn", OrganizationRole.Owner, SystemRoleCatalog.OwnerSlug, now).ConfigureAwait(false);
+
+        if (withProtector)
+        {
+            byte[] key = new byte[32];
+            for (int i = 0; i < key.Length; i++)
+            {
+                key[i] = (byte)(i + 5);
+            }
+
+            Assert.True(ChaChaPageTokenProtector.TryCreate(Convert.ToBase64String(key), out _protector));
+        }
+
+        ConnectionAuthThrottle authThrottle = new();
+        HostOptions options = new()
+        {
+            EnvironmentName = "Development",
+            WebSocketHost = "127.0.0.1",
+            WebSocketPort = port,
+            WebSocketPath = "/ws/",
+            CertificatePath = Path.Combine(_tempDir, "host.cert"),
+            MaxConnections = 128,
+        };
+
+        InMemoryRoutingStore routing = new(_omniStore, _time);
+        OmnichannelStores stores = new()
+        {
+            Registry = _omniStore,
+            Accounts = _omniStore,
+            Commands = _omniStore,
+            InboundEvents = _omniStore,
+            InboundMessages = _omniStore,
+            Conversations = _omniStore,
+            Messages = _omniStore,
+            OutboundMessages = _omniStore,
+            MessageActions = _omniStore,
+            MessageStates = _omniStore,
+            Media = _omniStore,
+        };
+        _runtime = Startup.BuildHost(
+            options,
+            NullLogger.Instance,
+            realtime =>
+            {
+                TestPbkdf2Config.EnsureFastIterations();
+                OrganizationRbacService rbac = new(_identityStore, _identityStore, new MemberPermissionResolver(_identityStore, _identityStore, _identityStore, realtime, _time), realtime, _time);
+                IdentitySessionService service = new(
+                    _identityStore,
+                    _identityStore,
+                    _identityStore,
+                    new MemberAccountService(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time),
+                    authThrottle,
+                    rbac,
+                    realtime,
+                    _time,
+                    NullLogger<IdentitySessionService>.Instance);
+                return (service, rbac, authThrottle.ClearConnection);
+            },
+            omnichannelFactory: notifier => OmnichannelComposition.CreateOmnichannelService(
+                stores,
+                _identityStore,
+                notifier,
+                _time,
+                NullLogger<OmnichannelService>.Instance,
+                new RoutingStores { Settings = routing, Availability = routing, AutoAssign = routing, Queue = routing },
+                _protector,
+                _omniStore),
+            omniAudienceResolver: new EveryoneAudienceResolver());
+
+        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
+        _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
+    }
+
+    private static async Task<TReply> CallAsync<TRequest, TReply>(SocketSession session, Action<TRequest> populate)
+        where TRequest : PacketBase<TRequest>, IPacketStaticOpcode, new()
+        where TReply : class, IPacket, IPacketStaticOpcode, IDisposable
+    {
+        using PacketScope<TRequest> lease = PacketFactory<TRequest>.Acquire();
+        populate(lease.Value);
+        return await session.RequestAsync<TReply>(lease.Value).ConfigureAwait(false);
+    }
+
+    private static async Task SignInAsync(SocketSession session, string orgSlug, string email)
+    {
+        Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
+        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(orgSlug, email, Password, Guid.NewGuid(), "FbTestDevice").ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, complete.Status);
+    }
+
+    private SocketSession CreateClient()
+        => new(new SocketSessionOptions
+        {
+            WebSocketUri = _wsUri,
+            ServerPublicKeyHex = _serverPublicKeyHex,
+            Platform = ClientPlatform.Windows,
+            Build = "fb-e2e",
+        });
+
+    private async Task SeedOrganizationAsync(OrganizationId org, string slug, DateTimeOffset now)
+    {
+        await _identityStore.UpsertOrganizationAsync(new OrganizationRecord
+        {
+            Id = org,
+            Slug = slug,
+            Name = "Org " + slug,
+            Status = OrganizationStatus.Active,
+            CreatedAt = now,
+        }).ConfigureAwait(false);
+        await _identityStore.EnsureSystemRolesSeededAsync(org, SystemRoleCatalog.CreateSystemRoles(org, now)).ConfigureAwait(false);
+    }
+
+    private async Task SeedMemberAsync(OrganizationId orgId, string email, OrganizationRole role, string roleSlug, DateTimeOffset now)
+    {
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _identityStore.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+        RoleId roleId = roles.First(r => string.Equals(r.Slug, roleSlug, StringComparison.Ordinal)).Id;
+        MemberId memberId = MemberId.NewVersion7();
+        await _identityStore.CreateProvisionedMemberAsync(
+            orgId,
+            new MemberRecord
+            {
+                OrganizationId = orgId,
+                Id = memberId,
+                DisplayName = "Member",
+                EmailNormalized = email,
+                Role = role,
+                Status = MemberStatus.Active,
+                PasswordHash = Pbkdf2.Encoded.Hash(Password),
+                CreatedAt = now,
+            },
+            [new MemberRoleAssignment(roleId, null)],
+            new AuditLogEntry
+            {
+                OrganizationId = orgId,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = memberId,
+                TargetMemberId = memberId,
+                Action = AuditAction.MemberProvisioned,
+                CreatedAt = now,
+            }).ConfigureAwait(false);
+    }
+
+    private static ushort AllocateFreeTcpPort()
+    {
+        using TcpListener listener = new(IPAddress.Loopback, 0);
+        listener.Start();
+        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
+}

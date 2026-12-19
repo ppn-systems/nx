@@ -55,4 +55,10 @@ public enum AuditAction : byte
 
     /// <summary>An administrator cleared the manager of a channel account.</summary>
     ChannelAccountManagerCleared = 18,
+
+    /// <summary>An administrator connected (or reconnected) a Facebook Page channel account.</summary>
+    ChannelAccountConnected = 19,
+
+    /// <summary>An administrator disconnected a Facebook Page channel account.</summary>
+    ChannelAccountDisconnected = 20,
 }

@@ -132,6 +132,7 @@ public static class Program
             HmacKeccakStorageTicketSigner? storageSigner = string.IsNullOrWhiteSpace(storageSecret)
                 ? null
                 : new HmacKeccakStorageTicketSigner(storageSecret);
+            IPageTokenProtector? pageTokenProtector = OmnichannelComposition.CreatePageTokenProtector(options.PageTokenKey, logger);
             using System.Net.Http.HttpClient sidecarHttp = new();
             Nx.Abstractions.Storage.IStoredObjectInspector? storageInspector = storageSigner is null
                 ? null
@@ -220,7 +221,9 @@ public static class Program
                     notifier,
                     TimeProvider.System,
                     loggerFactory.CreateLogger<OmnichannelService>(),
-                    omniRoutingStores),
+                    omniRoutingStores,
+                    pageTokenProtector,
+                    new PostgresFacebookPageAccountStore(dataSource)),
                 omniRoutingFactory: (notifier, presence) => omniRoutingService = OmnichannelComposition.CreateRoutingService(
                     omnichannelStores,
                     omniRoutingStores,

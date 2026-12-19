@@ -15,6 +15,7 @@ using Nx.Connector.Messenger.Outbound;
 using Nx.Connector.Messenger.Runtime;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Security;
 
 namespace Nx.Connector.Messenger;
 
@@ -79,7 +80,9 @@ public static class Program
             // One long-lived client; the per-call deadline is the sender's, so the HttpClient itself never times out.
             using HttpClient http = new() { BaseAddress = new Uri(options.GraphBaseUrl), Timeout = Timeout.InfiniteTimeSpan };
             MessengerGraphClient graph = new(http, options.GraphVersion, logger);
-            MessengerOutboundSender sender = new(outboundJobs, accounts, graph, options, TimeProvider.System, logger);
+            _ = ChaChaPageTokenProtector.TryCreate(options.PageTokenKey, out ChaChaPageTokenProtector? pageTokens);
+            using ChaChaPageTokenProtector? pageTokensScope = pageTokens;
+            MessengerOutboundSender sender = new(outboundJobs, accounts, graph, options, TimeProvider.System, logger, pageTokens);
             MessengerOutboundDispatcher dispatcher = new(sender, logger);
             MessengerConnectorSupervisor supervisor = new(channelRegistry, accounts, listener, sender, dispatcher, options.SweepInterval, TimeProvider.System, logger);
 

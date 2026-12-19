@@ -48,6 +48,30 @@ internal static class OmnichannelLogging
         new EventId(2207, nameof(ChannelAccountManagerChanged)),
         "Channel account manager changed OrganizationId={OrganizationId}, ActorMemberId={ActorMemberId}, ChannelAccountId={ChannelAccountId}, ManagerMemberId={ManagerMemberId}.");
 
+    private static readonly Action<ILogger, Guid, Guid, Guid, Exception?> s_channelAccountConnected = LoggerMessage.Define<Guid, Guid, Guid>(
+        LogLevel.Information,
+        new EventId(2208, nameof(ChannelAccountConnected)),
+        "Channel account connected OrganizationId={OrganizationId}, ActorMemberId={ActorMemberId}, ChannelAccountId={ChannelAccountId}.");
+
+    private static readonly Action<ILogger, Guid, Guid, Guid, Exception?> s_channelAccountDisconnected = LoggerMessage.Define<Guid, Guid, Guid>(
+        LogLevel.Information,
+        new EventId(2209, nameof(ChannelAccountDisconnected)),
+        "Channel account disconnected OrganizationId={OrganizationId}, ActorMemberId={ActorMemberId}, ChannelAccountId={ChannelAccountId}.");
+
+    private static readonly Action<ILogger, Exception?> s_facebookPageKeyUnavailable = LoggerMessage.Define(
+        LogLevel.Warning,
+        new EventId(2210, nameof(FacebookPageKeyUnavailable)),
+        "Facebook Page connect refused: the Page token key is not configured on this host.");
+
+    public static void ChannelAccountConnected(this ILogger logger, Guid organizationId, Guid actorMemberId, Guid channelAccountId)
+        => s_channelAccountConnected(logger, organizationId, actorMemberId, channelAccountId, null);
+
+    public static void ChannelAccountDisconnected(this ILogger logger, Guid organizationId, Guid actorMemberId, Guid channelAccountId)
+        => s_channelAccountDisconnected(logger, organizationId, actorMemberId, channelAccountId, null);
+
+    public static void FacebookPageKeyUnavailable(this ILogger logger)
+        => s_facebookPageKeyUnavailable(logger, null);
+
     public static void ConversationRouted(this ILogger logger, Guid organizationId, Guid conversationId, Guid memberId)
         => s_conversationRouted(logger, organizationId, conversationId, memberId, null);
 

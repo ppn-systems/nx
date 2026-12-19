@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Identity;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
@@ -24,6 +25,7 @@ namespace Nx.Server.TestDoubles;
 public sealed class InMemoryOmnichannelStore :
     IChannelRegistryStore,
     IChannelAccountStore,
+    IFacebookPageAccountStore,
     IConnectorCommandStore,
     IInboundEventStore,
     IInboundMessageStore,
@@ -44,6 +46,8 @@ public sealed class InMemoryOmnichannelStore :
     private readonly Dictionary<(OrganizationId OrgId, Guid ConversationId), List<ChannelMessageRecord>> _messages = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid ConversationId, MemberId MemberId), long> _reads = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), ConnectorCommandRecord> _commands = [];
+    private readonly Dictionary<(OrganizationId OrgId, Guid Id), byte[]> _material = [];
+    private readonly List<RecordedAudit> _audits = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), StorageObjectRecord> _mediaObjects = [];
     private readonly List<OutboundJobRecord> _jobs = [];
     private readonly List<(InboundEventRecord Event, bool Processed)> _inboundEvents = [];
@@ -74,6 +78,30 @@ public sealed class InMemoryOmnichannelStore :
             }
         }
     }
+
+    /// <summary>Audit rows written by the Facebook Page connect and disconnect operations, in write order.</summary>
+    public IReadOnlyList<RecordedAudit> Audits
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _audits];
+            }
+        }
+    }
+
+    /// <summary>Returns the stored ciphertext of an account regardless of organization-scoped access checks (for assertions).</summary>
+    public byte[]? PeekMaterial(OrganizationId organizationId, Guid channelAccountId)
+    {
+        lock (_gate)
+        {
+            return _material.TryGetValue((organizationId, channelAccountId), out byte[]? blob) ? blob : null;
+        }
+    }
+
+    /// <summary>One audit entry written by the in-memory store.</summary>
+    public sealed record RecordedAudit(OrganizationId OrganizationId, MemberId ActorMemberId, AuditAction Action, Guid TargetId, string DetailJson);
 
     /// <summary>Seeds a channel account.</summary>
     public void SeedAccount(ChannelAccountRecord account)
@@ -243,7 +271,102 @@ public sealed class InMemoryOmnichannelStore :
         => throw new NotSupportedException("Connector-only operation.");
 
     public Task<byte[]?> GetSessionMaterialAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
-        => throw new NotSupportedException("Connector-only operation.");
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            return Task.FromResult(_material.TryGetValue((organizationId, channelAccountId), out byte[]? blob) ? (byte[]?)blob.Clone() : null);
+        }
+    }
+
+    public Task<FacebookPageChange> ConnectFacebookPageAsync(
+        ChannelAccountRecord account,
+        byte[] encryptedToken,
+        MemberId actorMemberId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(encryptedToken);
+        _ = ct;
+        lock (_gate)
+        {
+            bool exists = _accounts.TryGetValue((account.OrganizationId, account.Id), out ChannelAccountRecord? current);
+            if (exists && current!.Kind != ChannelKind.FacebookPage)
+            {
+                return Task.FromResult(FacebookPageChange.NotFound);
+            }
+
+            // ux_omni_registry_facebook_page (deployment-wide) and ux_omni_channel_account_external (per organization).
+            string? uid = exists ? current!.ExternalAccountUid : account.ExternalAccountUid;
+            bool taken = _accounts.Values.Any(a =>
+                a.Kind == ChannelKind.FacebookPage
+                && string.Equals(a.ExternalAccountUid, uid, StringComparison.Ordinal)
+                && !(a.OrganizationId == account.OrganizationId && a.Id == account.Id));
+            if (taken)
+            {
+                return Task.FromResult(FacebookPageChange.Conflict);
+            }
+
+            ChannelAccountRecord saved = exists
+                ? current! with
+                {
+                    DisplayName = account.DisplayName,
+                    State = ChannelAccountState.Active,
+                    StateReason = string.Empty,
+                    UpdatedAt = nowUtc,
+                    LastConnectedAt = nowUtc,
+                }
+                : account with
+                {
+                    State = ChannelAccountState.Active,
+                    StateReason = string.Empty,
+                    CreatedAt = nowUtc,
+                    UpdatedAt = nowUtc,
+                    LastConnectedAt = nowUtc,
+                };
+            _accounts[(account.OrganizationId, account.Id)] = saved;
+            _material[(account.OrganizationId, account.Id)] = (byte[])encryptedToken.Clone();
+            _audits.Add(new RecordedAudit(account.OrganizationId, actorMemberId, AuditAction.ChannelAccountConnected, account.Id, DetailFor(account.Id)));
+            return Task.FromResult(FacebookPageChange.Applied);
+        }
+    }
+
+    public Task<FacebookPageChange> DisconnectFacebookPageAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        MemberId actorMemberId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_accounts.TryGetValue((organizationId, channelAccountId), out ChannelAccountRecord? account)
+                || account.Kind != ChannelKind.FacebookPage)
+            {
+                return Task.FromResult(FacebookPageChange.NotFound);
+            }
+
+            if (account.State == ChannelAccountState.Disabled && !_material.ContainsKey((organizationId, channelAccountId)))
+            {
+                return Task.FromResult(FacebookPageChange.Unchanged);
+            }
+
+            _accounts[(organizationId, channelAccountId)] = account with
+            {
+                State = ChannelAccountState.Disabled,
+                StateReason = "disconnected",
+                UpdatedAt = nowUtc,
+            };
+            _ = _material.Remove((organizationId, channelAccountId));
+            _audits.Add(new RecordedAudit(organizationId, actorMemberId, AuditAction.ChannelAccountDisconnected, channelAccountId, DetailFor(channelAccountId)));
+            return Task.FromResult(FacebookPageChange.Applied);
+        }
+    }
+
+    private static string DetailFor(Guid channelAccountId)
+        => string.Concat("{\"channelAccountId\":\"", channelAccountId.ToString("D"), "\"}");
 
     public Task<bool> TryEnqueueInboundEventAsync(
         OrganizationId organizationId,
