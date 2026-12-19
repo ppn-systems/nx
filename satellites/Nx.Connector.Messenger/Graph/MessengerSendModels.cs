@@ -21,6 +21,32 @@ internal sealed class GraphMessage
     public string Metadata { get; init; } = string.Empty;
 }
 
+internal sealed class GraphAttachmentPayload
+{
+    /// <summary>Always false: an uploaded file must not stay reusable on Meta.</summary>
+    [JsonPropertyName("is_reusable")]
+    public bool IsReusable { get; init; }
+}
+
+internal sealed class GraphAttachment
+{
+    [JsonPropertyName("type")]
+    public string Type { get; init; } = "file";
+
+    [JsonPropertyName("payload")]
+    public GraphAttachmentPayload Payload { get; init; } = new();
+}
+
+internal sealed class GraphAttachmentMessage
+{
+    [JsonPropertyName("attachment")]
+    public GraphAttachment Attachment { get; init; } = new();
+
+    /// <summary>Carries only <c>nx:&lt;jobId&gt;</c>, never a file name or text.</summary>
+    [JsonPropertyName("metadata")]
+    public string Metadata { get; init; } = string.Empty;
+}
+
 internal sealed class GraphSendRequest
 {
     [JsonPropertyName("recipient")]

@@ -389,31 +389,7 @@ internal sealed class ZaloOutboundSender
     /// The file name sent to Zalo: the sanitised stem of the stored name plus an extension forced from the sniffed type, because
     /// Zalo.Net chooses photo versus file delivery from the extension alone. The stored name is never logged.
     /// </summary>
-    internal static string ProviderFileName(string storedName, string sniffedContentType)
-    {
-        // Both separators are stripped on every OS so a Windows-style path cannot leak into the stem.
-        string name = (storedName ?? string.Empty).Replace('\\', '/');
-        string stem = Path.GetFileNameWithoutExtension(Path.GetFileName(name));
-        if (stem.Length == 0)
-        {
-            stem = "file";
-        }
-        else if (stem.Length > 100)
-        {
-            stem = stem[..100];
-        }
-
-        string extension = sniffedContentType switch
-        {
-            "image/jpeg" => ".jpg",
-            "image/png" => ".png",
-            "image/gif" => ".gif",
-            "image/webp" => ".webp",
-            "application/pdf" => ".pdf",
-            _ => string.Empty,
-        };
-        return stem + extension;
-    }
+    internal static string ProviderFileName(string storedName, string sniffedContentType) => MediaFileName.Forced(storedName, sniffedContentType);
 
     // Recall and react jobs reference the TARGET message; failures never touch the target message's delivery state.
     private async Task DeliverActionAsync(OrganizationId organizationId, OutboundJobRecord job, ZaloSession session, DeliveryProgress progress, CancellationToken ct)

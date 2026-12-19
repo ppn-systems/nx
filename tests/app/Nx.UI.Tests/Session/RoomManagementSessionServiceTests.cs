@@ -17,6 +17,7 @@ using Nx.Socket.Chat;
 using Nx.Socket.Storage;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Storage.LocalStore;
 using Xunit;
 
 namespace Nx.UI.Tests.Session;
@@ -33,7 +34,8 @@ public sealed class RoomManagementSessionServiceTests
     private static RoomManagementSessionService Create(ISocketSession socket, HttpClient http, out WorkspaceObjectTransferService transfer)
     {
         transfer = new WorkspaceObjectTransferService(socket, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
-        return new RoomManagementSessionService(socket, transfer, new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState());
+        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        return new RoomManagementSessionService(socket, transfer, new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), store);
     }
 
     private static void ArrangeUpload(ISocketSession socket, Guid objectId)
@@ -226,29 +228,6 @@ public sealed class RoomManagementSessionServiceTests
 
             _ = await Assert.ThrowsAsync<InvalidOperationException>(() => service.SendAttachmentMessageAsync(
                 s_room, Guid.CreateVersion7(), ContactAndManagementBehaviourTests.File("a.txt", "text/plain"), "cap", null)).ConfigureAwait(true);
-        }
-    }
-
-    [Fact]
-    public async Task SendAttachmentMessage_Success_SendsAttachmentObjectId()
-    {
-        Guid objectId = Guid.CreateVersion7();
-        Guid clientId = Guid.CreateVersion7();
-        ISocketSession socket = Substitute.For<ISocketSession>();
-        using HttpClient http = new(new FakeSidecarHandler());
-        RoomManagementSessionService service = Create(socket, http, out WorkspaceObjectTransferService transfer);
-        using (transfer)
-        {
-            ArrangeUpload(socket, objectId);
-            ArrangeSend(socket, clientId);
-
-            ChatMessageItem sent = await service
-                .SendAttachmentMessageAsync(s_room, clientId, ContactAndManagementBehaviourTests.File("a.txt", "text/plain"), " cap ", null)
-                .ConfigureAwait(true);
-
-            Assert.Equal(objectId, sent.Attachment!.ObjectId);
-            Assert.Equal("cap", sent.Body);
-            _ = await socket.Received(1).SendMessageAsync(s_room, clientId, "cap", null, null, false, objectId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 

@@ -1128,6 +1128,15 @@
   <data name="ComposerAttachFileTooltip" xml:space="preserve">
     <value>Đính kèm tệp tin</value>
   </data>
+  <data name="ComposerAttachmentNoteNotAllowed" xml:space="preserve">
+    <value>Ghi chú nội bộ không đính kèm được tệp. Chuyển sang trả lời khách để gửi tệp.</value>
+  </data>
+  <data name="ComposerAttachmentKindNotAccepted" xml:space="preserve">
+    <value>Kênh này không nhận loại tệp này. Chỉ gửi được ảnh hoặc PDF theo giới hạn của kênh.</value>
+  </data>
+  <data name="ComposerAttachmentTooLarge" xml:space="preserve">
+    <value>Tệp vượt quá dung lượng tối đa mà kênh này cho phép.</value>
+  </data>
   <data name="HeaderLabelTagTooltip" xml:space="preserve">
     <value>Gắn thẻ phân loại</value>
   </data>

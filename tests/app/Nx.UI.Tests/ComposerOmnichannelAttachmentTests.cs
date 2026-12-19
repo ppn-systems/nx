@@ -1,0 +1,170 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests;
+
+/// <summary>What the composer stages in a customer conversation depends on the channel's capability table; internal chat is unchanged.</summary>
+public sealed class ComposerOmnichannelAttachmentTests
+{
+    private const int MiB = 1024 * 1024;
+
+    private static PickedMediaFile File(string name, string contentType, int size = 1024)
+        => new() { FileName = name, ContentType = contentType, Data = new byte[size], ImageWidth = 10, ImageHeight = 10 };
+
+    private static async Task WithWorkspaceAsync(InMemoryFilePickerService picker, bool omnichannel, bool messenger, Func<WorkspaceViewModel, Task> body)
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
+        ShowcaseWorkspaceSession session = new(time);
+        await using (session.ConfigureAwait(true))
+        {
+            WorkspaceViewModel ws = new(session, new SynchronousUIDispatcher(), new LocalizationService(), picker, time);
+            await using (ws.ConfigureAwait(true))
+            {
+                await ws.InitializeAsync().ConfigureAwait(true);
+                if (omnichannel)
+                {
+                    await ws.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                    if (messenger)
+                    {
+                        ConversationListItemViewModel fb = ws.Conversations.First(c => c.ChannelBadgeText == "M");
+                        await ws.SelectRoomAsync(fb.RoomId).ConfigureAwait(true);
+                    }
+
+                    Assert.True(ws.IsOmnichannelRoom);
+                }
+
+                await body(ws).ConfigureAwait(true);
+            }
+        }
+    }
+
+    [Fact]
+    public Task ZaloRoom_ImageIsStaged()
+    {
+        InMemoryFilePickerService picker = new();
+        picker.NextImages.Add(File("a.png", "image/png", MiB));
+        return WithWorkspaceAsync(picker, true, false, async ws =>
+        {
+            await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = Assert.Single(ws.PendingAttachments);
+            Assert.Equal(string.Empty, ws.OmnichannelErrorText);
+        });
+    }
+
+    [Fact]
+    public Task ZaloRoom_PdfIsStaged()
+    {
+        InMemoryFilePickerService picker = new();
+        picker.NextFiles.Add(File("a.pdf", "application/pdf"));
+        return WithWorkspaceAsync(picker, true, false, async ws =>
+        {
+            await ws.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = Assert.Single(ws.PendingAttachments);
+        });
+    }
+
+    [Fact]
+    public Task MessengerRoom_WebpIsRefusedWithErrorText()
+    {
+        InMemoryFilePickerService picker = new();
+        picker.NextImages.Add(File("a.webp", "image/webp"));
+        return WithWorkspaceAsync(picker, true, true, async ws =>
+        {
+            await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Empty(ws.PendingAttachments);
+            Assert.Equal(new LocalizationService().Get("ComposerAttachmentKindNotAccepted"), ws.OmnichannelErrorText);
+        });
+    }
+
+    [Fact]
+    public Task MessengerRoom_OversizeIsRefused()
+    {
+        InMemoryFilePickerService picker = new();
+        picker.NextImages.Add(File("big.png", "image/png", (20 * MiB) + 1));
+        return WithWorkspaceAsync(picker, true, true, async ws =>
+        {
+            await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Empty(ws.PendingAttachments);
+            Assert.Equal(new LocalizationService().Get("ComposerAttachmentTooLarge"), ws.OmnichannelErrorText);
+        });
+    }
+
+    [Fact]
+    public Task OmnichannelRoom_VideoIsRefused()
+    {
+        InMemoryFilePickerService picker = new();
+        picker.NextFiles.Add(File("clip.mp4", "video/mp4"));
+        return WithWorkspaceAsync(picker, true, false, async ws =>
+        {
+            await ws.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Empty(ws.PendingAttachments);
+            Assert.Equal(new LocalizationService().Get("ComposerAttachmentKindNotAccepted"), ws.OmnichannelErrorText);
+        });
+    }
+
+    [Fact]
+    public Task InternalNoteMode_RefusesStaging()
+    {
+        InMemoryFilePickerService picker = new();
+        picker.NextImages.Add(File("a.png", "image/png"));
+        return WithWorkspaceAsync(picker, true, false, async ws =>
+        {
+            ws.SetInternalNoteModeCommand.Execute(null);
+            Assert.True(ws.IsInternalNoteMode);
+
+            await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Empty(ws.PendingAttachments);
+            Assert.Equal(new LocalizationService().Get("ComposerAttachmentNoteNotAllowed"), ws.OmnichannelErrorText);
+        });
+    }
+
+    [Fact]
+    public Task StagedThenSwitchedToNote_CannotSend()
+    {
+        InMemoryFilePickerService picker = new();
+        picker.NextImages.Add(File("a.png", "image/png"));
+        return WithWorkspaceAsync(picker, true, false, async ws =>
+        {
+            await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(ws.CanSendMessage);
+
+            ws.SetInternalNoteModeCommand.Execute(null);
+
+            Assert.False(ws.CanSendMessage);
+            _ = Assert.Single(ws.PendingAttachments);
+        });
+    }
+
+    [Fact]
+    public Task InternalChatRoom_StillStagesAnyFile()
+    {
+        InMemoryFilePickerService picker = new();
+        picker.NextFiles.Add(File("clip.mp4", "video/mp4", 30 * MiB));
+        return WithWorkspaceAsync(picker, false, false, async ws =>
+        {
+            Assert.False(ws.IsOmnichannelRoom);
+
+            await ws.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = Assert.Single(ws.PendingAttachments);
+            Assert.Equal(string.Empty, ws.OmnichannelErrorText);
+        });
+    }
+}
