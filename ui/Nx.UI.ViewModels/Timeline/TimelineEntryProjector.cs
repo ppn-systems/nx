@@ -148,6 +148,11 @@ internal static class TimelineEntryProjector
                     new AsyncRelayCommand(() => toggleReactionAsync(capturedRoomId, capturedMsgId, capturedEmoji))));
             }
 
+            bool hasReactionPicker = room.ExternalChannel == ExternalChannelKind.ZaloPersonal
+                && !msg.IsInternalNote
+                && !msg.IsRecalled
+                && msg.DeliveryState == MessageDeliveryState.Sent;
+
             string recalledShort = loc.Get("MessageRecalledShort");
             string accessibleSummary = string.Create(
                 CultureInfo.InvariantCulture,
@@ -291,12 +296,46 @@ internal static class TimelineEntryProjector
                 IsAttachmentCachedOnDevice = msg.Attachment is { ObjectId: Guid cachedObjectId }
                     && cachedObjectId != Guid.Empty
                     && isObjectCachedLocally?.Invoke(cachedObjectId) == true,
+                HasReactionPicker = hasReactionPicker,
+                IsReactionPickerEnabled = !room.IsExternalSendUnavailable,
+                ReactionPickerAccessibleName = loc.Get("ReactionPickerAccessibleName"),
+                ReactionChoices = hasReactionPicker ? BuildReactionChoices(room.RoomId, msg, loc, toggleReactionAsync) : [],
             };
 
             entries.Add(createdEntry);
         }
 
         return entries;
+    }
+
+    private static List<ReactionChoiceViewModel> BuildReactionChoices(
+        Guid roomId,
+        ChatMessageItem msg,
+        LocalizationService loc,
+        Func<Guid, Guid, string, Task> toggleReactionAsync)
+    {
+        string mine = string.Empty;
+        for (int i = 0; i < msg.Reactions.Count; i++)
+        {
+            if (msg.Reactions[i].ReactedByMe)
+            {
+                mine = msg.Reactions[i].Emoji;
+            }
+        }
+
+        Guid messageId = msg.MessageId;
+        List<ReactionChoiceViewModel> choices = new(ZaloReactionCatalog.Choices.Count);
+        foreach (ZaloReactionChoice choice in ZaloReactionCatalog.Choices)
+        {
+            string emoji = choice.Emoji;
+            choices.Add(new ReactionChoiceViewModel(
+                emoji,
+                loc.Get(choice.NameKey),
+                string.Equals(mine, emoji, StringComparison.Ordinal),
+                new AsyncRelayCommand(() => toggleReactionAsync(roomId, messageId, emoji))));
+        }
+
+        return choices;
     }
 
     private static string FormatDeliveryGlyph(ChatMessageItem msg)

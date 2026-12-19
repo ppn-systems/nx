@@ -1899,4 +1899,25 @@
   <data name="SessionEndedMessage" xml:space="preserve">
     <value>Vui lòng đăng nhập lại để tiếp tục.</value>
   </data>
+  <data name="ReactionLikeName" xml:space="preserve">
+    <value>Thích</value>
+  </data>
+  <data name="ReactionHeartName" xml:space="preserve">
+    <value>Yêu thích</value>
+  </data>
+  <data name="ReactionHahaName" xml:space="preserve">
+    <value>Haha</value>
+  </data>
+  <data name="ReactionWowName" xml:space="preserve">
+    <value>Wow</value>
+  </data>
+  <data name="ReactionCryName" xml:space="preserve">
+    <value>Khóc</value>
+  </data>
+  <data name="ReactionAngryName" xml:space="preserve">
+    <value>Phẫn nộ</value>
+  </data>
+  <data name="ReactionPickerAccessibleName" xml:space="preserve">
+    <value>Chọn cảm xúc</value>
+  </data>
 </root>

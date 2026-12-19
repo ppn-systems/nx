@@ -177,6 +177,21 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         this.BottomDeliveryPillText = bottomDeliveryPillText;
     }
 
+    /// <summary>The six Zalo reaction choices of the picker; empty when the message offers no picker.</summary>
+    public IReadOnlyList<ReactionChoiceViewModel> ReactionChoices { get; init; } = [];
+
+    /// <summary>True when the bubble shows the reaction picker instead of the single quick-like button.</summary>
+    public bool HasReactionPicker { get; init; }
+
+    /// <summary>True when the single quick-like button shows (no picker, message not recalled).</summary>
+    public bool ShowQuickReact => !this.HasReactionPicker && !this.IsRecalled;
+
+    /// <summary>True when the picker can be used (the channel account can send).</summary>
+    public bool IsReactionPickerEnabled { get; init; }
+
+    /// <summary>Localized accessible name of the picker button.</summary>
+    public string ReactionPickerAccessibleName { get; init; } = string.Empty;
+
     /// <summary>Message identifier.</summary>
     public Guid MessageId { get; }
 
