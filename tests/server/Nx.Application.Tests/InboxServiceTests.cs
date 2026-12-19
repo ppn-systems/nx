@@ -147,6 +147,114 @@ public sealed class InboxServiceTests
     }
 
     [Fact]
+    public async Task MergeContacts_RequiresHandlePermission()
+    {
+        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        (_, Guid target) = this.Seed([]);
+        (_, Guid source) = this.Seed([]);
+
+        Assert.Equal(OpStatus.Forbidden, await service.MergeContactsAsync(Ctx(s_a1), target, [source]).ConfigureAwait(true));
+        Assert.Equal(
+            OpStatus.Forbidden,
+            await service.MergeContactsAsync(Ctx(s_a1, Permissions.OmnichannelConversationRead), target, [source]).ConfigureAwait(true));
+        Assert.Equal(0, _inbox.MergeCalls);
+        Assert.Equal(OpStatus.Ok, await service.MergeContactsAsync(AgentCtx(s_a1), target, [source]).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task MergeContacts_RejectsEmptyIdsDuplicatesAndTooManySources()
+    {
+        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        (_, Guid target) = this.Seed([]);
+        (_, Guid source) = this.Seed([]);
+
+        Assert.Equal(OpStatus.Invalid, await service.MergeContactsAsync(AdminCtx, Guid.Empty, [source]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.MergeContactsAsync(AdminCtx, target, []).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.MergeContactsAsync(AdminCtx, target, [Guid.Empty]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.MergeContactsAsync(AdminCtx, target, [source, target]).ConfigureAwait(true));
+        Assert.Equal(
+            OpStatus.Invalid,
+            await service.MergeContactsAsync(
+                AdminCtx,
+                target,
+                [.. Enumerable.Range(0, InboxService.MaxMergeSources + 1).Select(static _ => Guid.CreateVersion7())]).ConfigureAwait(true));
+        Assert.Equal(0, _inbox.MergeCalls);
+        Assert.Empty(_realtime.ContactChanges);
+    }
+
+    [Fact]
+    public async Task MergeContacts_UnknownSource_ReturnsNotFoundAndWritesNothing()
+    {
+        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        (_, Guid target) = this.Seed([]);
+        (_, Guid source) = this.Seed([]);
+
+        Assert.Equal(OpStatus.NotFound, await service.MergeContactsAsync(AdminCtx, target, [source, Guid.CreateVersion7()]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.MergeContactsAsync(AdminCtx, Guid.CreateVersion7(), [source]).ConfigureAwait(true));
+
+        Assert.Empty(_realtime.ContactChanges);
+        Assert.Equal(source, (await _inbox.GetContactAsync(s_org, source).ConfigureAwait(true))!.Id);
+    }
+
+    [Fact]
+    public async Task MergeContacts_Ok_PublishesContactChangedAndOneConversationChangedPerMovedConversation()
+    {
+        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        (Guid keptConversation, Guid target) = this.Seed([]);
+        (Guid movedA, Guid sourceA) = this.Seed([]);
+        (Guid movedB, Guid sourceB) = this.Seed([]);
+
+        Assert.Equal(OpStatus.Ok, await service.MergeContactsAsync(AdminCtx, target, [sourceA, sourceB, sourceA]).ConfigureAwait(true));
+
+        (OrganizationId org, ContactProfile profile, IReadOnlyList<ConversationSummary> rows) = Assert.Single(_realtime.ContactChanges);
+        Assert.Equal(s_org, org);
+        Assert.Equal(target, profile.Id);
+        Assert.Equal(new HashSet<Guid> { movedA, movedB }, [.. rows.Select(static r => r.Conversation.Id)]);
+        Assert.DoesNotContain(rows, r => r.Conversation.Id == keptConversation);
+        Assert.Equal(target, (await _inbox.GetContactAsync(s_org, sourceA).ConfigureAwait(true))!.Id);
+    }
+
+    [Fact]
+    public async Task MergeContacts_LogsIdsOnly_NoNamesOrPhones()
+    {
+        _ = await this.CreateAsync().ConfigureAwait(true);
+        CapturingInboxLogger logger = new();
+        InboxService service = new(_inbox, _identity, _realtime, _time, logger);
+        (_, Guid target) = this.Seed([]);
+        (_, Guid source) = this.Seed([]);
+        Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(AdminCtx, source, "Nguyễn Thị Hương", "0912345678").ConfigureAwait(true));
+        logger.Messages.Clear();
+
+        Assert.Equal(OpStatus.Ok, await service.MergeContactsAsync(AdminCtx, target, [source]).ConfigureAwait(true));
+
+        string all = string.Join('\n', logger.Messages);
+        Assert.Contains(target.ToString(), all, StringComparison.Ordinal);
+        Assert.DoesNotContain("Hương", all, StringComparison.Ordinal);
+        Assert.DoesNotContain("Khách Zalo", all, StringComparison.Ordinal);
+        Assert.DoesNotContain("0912345678", all, StringComparison.Ordinal);
+        Assert.DoesNotContain("912345678", all, StringComparison.Ordinal);
+    }
+
+    private sealed class CapturingInboxLogger : Microsoft.Extensions.Logging.ILogger<InboxService>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull
+            => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            Microsoft.Extensions.Logging.LogLevel logLevel,
+            Microsoft.Extensions.Logging.EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+            => this.Messages.Add(formatter(state, exception));
+    }
+
+    [Fact]
     public async Task BulkMarkRead_SkipsInvisibleAndUnknownIds_AndCountsOnlyChangedOnes()
     {
         InboxService service = await this.CreateAsync().ConfigureAwait(true);

@@ -4,6 +4,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Resources;
 using System.Threading;
 using System.Linq;
 using System.Threading.Tasks;
@@ -253,5 +255,35 @@ public sealed class OmnichannelContactWiringTests
             Assert.Equal("Lan Anh", vm.ActiveRoomTitle);
             Assert.Equal("0987654321", vm.DetailsCustomerHandle);
         }
+    }
+
+    [Theory]
+    [InlineData("vi-VN")]
+    [InlineData("en")]
+    public void MergeStrings_ExistAndAreNonEmpty_InBothResxFiles(string culture)
+    {
+        string[] keys =
+        [
+            nameof(LocalizationService.OmnichannelMergeCustomerButton),
+            nameof(LocalizationService.OmnichannelMergePickerTitle),
+            nameof(LocalizationService.OmnichannelMergeSearchPlaceholder),
+            nameof(LocalizationService.OmnichannelMergeConversationCount),
+            nameof(LocalizationService.OmnichannelMergeSameAccountWarning),
+            nameof(LocalizationService.OmnichannelMergeConfirmText),
+            nameof(LocalizationService.OmnichannelMergeConfirmButton),
+            nameof(LocalizationService.OmnichannelMergeErrorForbidden),
+            nameof(LocalizationService.OmnichannelMergeErrorNotFound),
+            nameof(LocalizationService.OmnichannelMergeErrorInvalid),
+        ];
+        ResourceManager rm = new("Nx.UI.Core.Resources.Strings", typeof(LocalizationService).Assembly);
+        CultureInfo info = CultureInfo.GetCultureInfo(culture);
+
+        foreach (string key in keys)
+        {
+            string? value = rm.GetString(key, info);
+            Assert.False(string.IsNullOrWhiteSpace(value), $"{culture} resource '{key}' is missing or empty.");
+        }
+
+        Assert.Equal(culture == "en" ? "Merge customers" : "Gộp khách hàng", rm.GetString(nameof(LocalizationService.OmnichannelMergeCustomerButton), info));
     }
 }

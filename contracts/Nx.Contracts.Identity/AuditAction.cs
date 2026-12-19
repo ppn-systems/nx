@@ -67,4 +67,7 @@ public enum AuditAction : byte
 
     /// <summary>An administrator replaced the access token of a connected Facebook Page account.</summary>
     ChannelAccountTokenUpdated = 22,
+
+    /// <summary>An agent merged one or more omnichannel contacts into a surviving contact.</summary>
+    ContactsMerged = 23,
 }

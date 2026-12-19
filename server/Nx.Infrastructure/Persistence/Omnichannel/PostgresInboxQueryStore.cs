@@ -3,14 +3,19 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
+using Nx.Infrastructure.Persistence.Identity;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
@@ -171,6 +176,164 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
             await session.CommitAsync(ct).ConfigureAwait(false);
             return changed;
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<MergeContactsOutcome> MergeContactsAsync(
+        OrganizationId organizationId,
+        MemberId actorMemberId,
+        Guid targetContactId,
+        IReadOnlyList<Guid> sourceContactIds,
+        DateTimeOffset now,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sourceContactIds);
+
+        Guid[] requested = [.. sourceContactIds.Append(targetContactId).Distinct()];
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            // Lock every requested row in id order so opposite-direction merges serialize instead of deadlocking.
+            int locked = await LockAsync(session, organizationId, requested, ct).ConfigureAwait(false);
+            if (locked != requested.Length)
+            {
+                return Rejected(OpStatus.NotFound);
+            }
+
+            Guid? targetRoot = await ResolveAsync(session, organizationId, targetContactId, ct).ConfigureAwait(false);
+            if (targetRoot is not { } survivorId)
+            {
+                return Rejected(OpStatus.NotFound);
+            }
+
+            HashSet<Guid> roots = [];
+            foreach (Guid source in sourceContactIds)
+            {
+                Guid? root = await ResolveAsync(session, organizationId, source, ct).ConfigureAwait(false);
+                if (root is not { } resolved)
+                {
+                    return Rejected(OpStatus.NotFound);
+                }
+
+                if (resolved != survivorId)
+                {
+                    _ = roots.Add(resolved);
+                }
+            }
+
+            if (roots.Count == 0)
+            {
+                return Rejected(OpStatus.Invalid);
+            }
+
+            Guid[] sourceRoots = [.. roots.Order()];
+            _ = await LockAsync(session, organizationId, [.. sourceRoots.Append(survivorId).Order()], ct).ConfigureAwait(false);
+
+            List<Guid> movedConversations = [];
+            foreach (Guid sourceRoot in sourceRoots)
+            {
+                List<Guid> identities = await MoveAsync(session, InboxQuerySql.MoveIdentitiesToSurvivor, organizationId, sourceRoot, survivorId, ct).ConfigureAwait(false);
+                List<Guid> conversations = await MoveAsync(session, InboxQuerySql.MoveConversationsToSurvivor, organizationId, sourceRoot, survivorId, ct).ConfigureAwait(false);
+                movedConversations.AddRange(conversations);
+
+                using NpgsqlCommand log = new(InboxQuerySql.InsertMergeLog, session.Connection, session.Transaction);
+                Add(log, organizationId.Value);
+                Add(log, Guid.CreateVersion7());
+                Add(log, survivorId);
+                Add(log, sourceRoot);
+                Add(log, actorMemberId.Value);
+                Add(log, identities.ToArray());
+                Add(log, conversations.ToArray());
+                Add(log, now);
+                _ = await log.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            using (NpgsqlCommand phone = new(InboxQuerySql.FillSurvivorPhone, session.Connection, session.Transaction))
+            {
+                Add(phone, organizationId.Value);
+                Add(phone, sourceRoots);
+                Add(phone, survivorId);
+                Add(phone, now);
+                _ = await phone.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            using (NpgsqlCommand mark = new(InboxQuerySql.MarkContactsMerged, session.Connection, session.Transaction))
+            {
+                Add(mark, organizationId.Value);
+                Add(mark, sourceRoots);
+                Add(mark, survivorId);
+                Add(mark, now);
+                _ = await mark.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            // Ids and counts only: never names, phones or provider ids.
+            string detail = string.Concat(
+                "{\"survivorId\":\"",
+                survivorId.ToString("D"),
+                "\",\"mergedIds\":[",
+                string.Join(',', sourceRoots.Select(static id => string.Concat("\"", id.ToString("D"), "\""))),
+                "],\"conversationCount\":",
+                movedConversations.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "}");
+            AuditLogEntry entry = AuditLogEntry.Create(
+                organizationId,
+                actorMemberId,
+                AuditAction.ContactsMerged,
+                now,
+                detailJson: detail,
+                targetKind: AuditTargetKind.None,
+                targetId: survivorId);
+            await AuditLogWriter.InsertAuditLogAsync(session, organizationId, entry, ct).ConfigureAwait(false);
+
+            ContactProfile? profile = await ReadProfileAsync(session, organizationId, survivorId, ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return new MergeContactsOutcome(OpStatus.Ok, profile, movedConversations, sourceRoots);
+        }
+    }
+
+    private static MergeContactsOutcome Rejected(OpStatus status) => new(status, null, [], []);
+
+    private static async Task<int> LockAsync(OrganizationDbSession session, OrganizationId organizationId, Guid[] ids, CancellationToken ct)
+    {
+        int count = 0;
+        using NpgsqlCommand cmd = new(InboxQuerySql.LockContactsForMerge, session.Connection, session.Transaction);
+        Add(cmd, organizationId.Value);
+        Add(cmd, ids);
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static async Task<List<Guid>> MoveAsync(
+        OrganizationDbSession session,
+        string sql,
+        OrganizationId organizationId,
+        Guid sourceRoot,
+        Guid survivorId,
+        CancellationToken ct)
+    {
+        List<Guid> moved = [];
+        using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
+        Add(cmd, organizationId.Value);
+        Add(cmd, sourceRoot);
+        Add(cmd, survivorId);
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                moved.Add(reader.GetGuid(0));
+            }
+        }
+
+        return moved;
     }
 
     private static async Task<List<ConversationSummary>> ReadRowsAsync(OrganizationDbSession session, CancellationToken ct)

@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -28,6 +29,10 @@ public sealed partial class SocketSession
         => this.SendMutationAsync<UpdateContact>(req => PopulateUpdateContact(req, contactId, displayName, phone), ct);
 
     /// <inheritdoc />
+    public Task<OpStatus> MergeChannelContactsAsync(Guid targetContactId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default)
+        => this.SendMutationAsync<MergeContacts>(req => PopulateMergeContacts(req, targetContactId, sourceContactIds), ct);
+
+    /// <inheritdoc />
     public IDisposable SubscribeChannelContactChanged(Action<ChannelContactSnapshot> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
@@ -42,6 +47,12 @@ public sealed partial class SocketSession
         req.ContactId = contactId;
         req.DisplayName = displayName ?? string.Empty;
         req.Phone = phone ?? string.Empty;
+    }
+
+    internal static void PopulateMergeContacts(MergeContacts req, Guid target, IReadOnlyList<Guid>? sources)
+    {
+        req.TargetContactId = target;
+        req.SourceContactIds = sources is null ? [] : [.. sources];
     }
 
     internal static ChannelContactSnapshot CopyChannelContact(ContactWire w)

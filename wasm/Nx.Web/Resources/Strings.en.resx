@@ -307,10 +307,12 @@
   <data name="Audit_Name_20" xml:space="preserve"><value>Channel account disconnected</value></data>
   <data name="Audit_Name_21" xml:space="preserve"><value>Zalo account logged in again</value></data>
   <data name="Audit_Name_22" xml:space="preserve"><value>Facebook Page token replaced</value></data>
+  <data name="Audit_Name_23" xml:space="preserve"><value>Customers merged</value></data>
   <data name="Audit_Sentence_19" xml:space="preserve"><value>connected a channel account</value></data>
   <data name="Audit_Sentence_20" xml:space="preserve"><value>disconnected a channel account</value></data>
   <data name="Audit_Sentence_21" xml:space="preserve"><value>logged a Zalo account in again</value></data>
   <data name="Audit_Sentence_22" xml:space="preserve"><value>replaced the token of a Facebook Page</value></data>
+  <data name="Audit_Sentence_23" xml:space="preserve"><value>merged customers in the omnichannel inbox</value></data>
   <data name="Channels_Manager_Assigned" xml:space="preserve"><value>Manager appointed</value></data>
   <data name="Channels_AddFacebook" xml:space="preserve"><value>Add Facebook Page</value></data>
   <data name="Channels_Fb_TitleAdd" xml:space="preserve"><value>Add a Facebook Page</value></data>
