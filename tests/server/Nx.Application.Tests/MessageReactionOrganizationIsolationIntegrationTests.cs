@@ -112,6 +112,43 @@ public sealed class MessageReactionOrganizationIsolationIntegrationTests : IAsyn
         Assert.Equal(1L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM message_reaction").ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task AggregateQueryByMessageIds_OtherOrganizationSession_ReturnsNoRows()
+    {
+        (OrganizationId organizationA, RoomId roomA, MessageId messageA, MemberId memberA, OrganizationId organizationB, _) = await this.SeedAsync().ConfigureAwait(true);
+        _ = await _store.SetReactionAsync(organizationA, roomA, messageA, memberA, Like, _db.Now).ConfigureAwait(true);
+
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_db.Runtime, organizationB).ConfigureAwait(true);
+        await using (session.ConfigureAwait(true))
+        {
+            // Organization A's id parameter under an organization B session: the predicate and forced RLS both exclude the rows.
+            Assert.Equal(0, await CountRowsAsync(session, organizationA, messageA).ConfigureAwait(true));
+            // Organization B's own id parameter: RLS alone excludes the rows.
+            Assert.Equal(0, await CountRowsAsync(session, organizationB, messageA).ConfigureAwait(true));
+        }
+
+        Assert.Equal(1L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM message_reaction WHERE message_id = $1", messageA.Value).ConfigureAwait(true));
+    }
+
+    private static async Task<int> CountRowsAsync(OrganizationDbSession session, OrganizationId organizationId, MessageId messageId)
+    {
+        using NpgsqlCommand cmd = new(ChatSql.ListReactionAggregatesForMessages, session.Connection, session.Transaction);
+        _ = cmd.Parameters.AddWithValue(organizationId.Value);
+        _ = cmd.Parameters.AddWithValue(new[] { messageId.Value });
+        _ = cmd.Parameters.AddWithValue(Guid.Empty);
+        int rows = 0;
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync().ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync().ConfigureAwait(false))
+            {
+                rows++;
+            }
+        }
+
+        return rows;
+    }
+
     private async Task AssertUntouchedAsync(RoomId roomA, MessageId messageA, long headBefore)
     {
         Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM message_reaction").ConfigureAwait(true));

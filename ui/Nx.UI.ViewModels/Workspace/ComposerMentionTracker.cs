@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Composer;
 using Nx.UI.ViewModels.Timeline;
@@ -17,10 +18,12 @@ namespace Nx.UI.ViewModels.Workspace;
 /// </summary>
 internal sealed class ComposerMentionTracker
 {
-    /// <summary>Mirrors <c>SendMessage.MaxMentionIds</c> (the server's <c>ChatDomainPolicy.MaxMentionsPerMessage</c>); extra mentions are dropped, never sent.</summary>
+    /// <summary>Mirrors <c>SendMessage.MaxMentionIds</c> (the server's <c>ChatDomainPolicy.MaxMentionsPerMessage</c>); a send above it is refused, never truncated.</summary>
     internal const int MaxMentionsPerMessage = ComposerLimits.MaxMentions;
 
     private readonly List<(Guid MemberId, string Token)> _picked = [];
+    private (string, IReadOnlyList<ConversationMemberItem>, int, Guid, bool, int)? _lastKey;
+    private bool _lastLimitExceeded;
 
     /// <summary>Ids and the <c>@all</c> flag to send with a message.</summary>
     internal readonly record struct MentionResolution(IReadOnlyList<Guid> MemberIds, bool MentionAll);
@@ -35,7 +38,32 @@ internal sealed class ComposerMentionTracker
     }
 
     /// <summary>Forgets every pick.</summary>
-    public void Clear() => _picked.Clear();
+    public void Clear()
+    {
+        _picked.Clear();
+        _lastKey = null;
+    }
+
+    /// <summary>
+    /// Localized refusal notice when <paramref name="body"/> resolves to more than <see cref="MaxMentionsPerMessage"/> distinct members;
+    /// <see cref="string.Empty"/> otherwise. The last result is memoized because <c>CanSendMessage</c> is read often. The key holds the roster reference and its count, so an in-place roster change with the same count is seen only once the body changes.
+    /// </summary>
+    internal string LimitText(string body, IReadOnlyList<ConversationMemberItem> members, Guid selfId, bool allowAll, LocalizationService loc)
+    {
+        if (string.IsNullOrEmpty(body) || !body.Contains('@', StringComparison.Ordinal))
+        {
+            return string.Empty;
+        }
+
+        (string, IReadOnlyList<ConversationMemberItem>, int, Guid, bool, int) key = (body, members, members.Count, selfId, allowAll, _picked.Count);
+        if (_lastKey != key)
+        {
+            _lastKey = key;
+            _lastLimitExceeded = this.Resolve(body, members, selfId, allowAll).MemberIds.Count > MaxMentionsPerMessage;
+        }
+
+        return _lastLimitExceeded ? loc.Format("MentionLimitExceededFormat", MaxMentionsPerMessage) : string.Empty;
+    }
 
     /// <summary>
     /// Resolves the ids and <c>@all</c> flag for <paramref name="body"/>. Every boundary-valid <c>@</c> consumes the
@@ -140,11 +168,6 @@ internal sealed class ComposerMentionTracker
             }
 
             i += 1 + best;
-        }
-
-        if (ids.Count > MaxMentionsPerMessage)
-        {
-            ids.RemoveRange(MaxMentionsPerMessage, ids.Count - MaxMentionsPerMessage);
         }
 
         return new MentionResolution(ids, mentionAll);

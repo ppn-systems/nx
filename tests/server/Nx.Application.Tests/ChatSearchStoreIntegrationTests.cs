@@ -22,6 +22,8 @@ namespace Nx.Application.Tests;
 [Trait("Category", "Integration")]
 public sealed class ChatSearchStoreIntegrationTests : IAsyncLifetime
 {
+    private const string Like = "\U0001F44D";
+
     private SendPathHarness _db = null!;
     private PostgresMessageSearchStore _search = null!;
 
@@ -320,6 +322,89 @@ public sealed class ChatSearchStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(2, hits.Single(h => h.Id == m2.Id).MentionIds!.Count);
         Assert.True(hits.Single(h => h.Id == m3.Id).MentionIds is null or { Count: 0 });
     }
+
+    [Fact]
+    public async Task SearchRoomMessages_ReturnsReactionChips_ReactedByMeForSearcherOnly()
+    {
+        (OrganizationId organization, List<MemberId> members, RoomId room) = await this.SeedAsync("rxs1", 3).ConfigureAwait(true);
+        MessageRecord hit = await this.AppendAsync(organization, room, members[0], "bao cao thang").ConfigureAwait(true);
+        await this.ReactAsync(organization, room, hit.Id, members[1], 1).ConfigureAwait(true);
+        await this.ReactAsync(organization, room, hit.Id, members[2], 2).ConfigureAwait(true);
+
+        MessageReactionSummary asFirst = Assert.Single(Assert.Single(await this.InRoomAsync(organization, room, members[1], "bao cao").ConfigureAwait(true)).Reactions);
+        MessageReactionSummary asSecond = Assert.Single(Assert.Single(await this.InRoomAsync(organization, room, members[2], "bao cao").ConfigureAwait(true)).Reactions);
+        MessageReactionSummary asAuthor = Assert.Single(Assert.Single(await this.InRoomAsync(organization, room, members[0], "bao cao").ConfigureAwait(true)).Reactions);
+
+        Assert.Equal(2, asFirst.Count);
+        Assert.Equal([members[1], members[2]], [.. asFirst.ReactorIds]);
+        Assert.True(asFirst.ReactedByMe);
+        Assert.True(asSecond.ReactedByMe);
+        Assert.False(asAuthor.ReactedByMe);
+        Assert.Equal([members[1], members[2]], [.. asAuthor.ReactorIds]);
+    }
+
+    [Fact]
+    public async Task SearchMessagesAllRooms_ReturnsChipsForHitsInDifferentRooms()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("rxs2", 3).ConfigureAwait(true);
+        RoomId room1 = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        RoomId room2 = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        MessageRecord m1 = await this.AppendAsync(organization, room1, members[0], "hop khan").ConfigureAwait(true);
+        MessageRecord m2 = await this.AppendAsync(organization, room2, members[0], "hop gap").ConfigureAwait(true);
+        await this.ReactAsync(organization, room1, m1.Id, members[1], 1).ConfigureAwait(true);
+        await this.ReactAsync(organization, room2, m2.Id, members[2], 2).ConfigureAwait(true);
+
+        IReadOnlyList<MessageRecord> hits = await _search.SearchMessagesAllRoomsAsync(organization, members[1], "hop", null, null, null, 50).ConfigureAwait(true);
+
+        MessageReactionSummary chip1 = Assert.Single(hits.Single(h => h.Id == m1.Id).Reactions);
+        MessageReactionSummary chip2 = Assert.Single(hits.Single(h => h.Id == m2.Id).Reactions);
+        Assert.Equal([members[1]], [.. chip1.ReactorIds]);
+        Assert.True(chip1.ReactedByMe);
+        Assert.Equal([members[2]], [.. chip2.ReactorIds]);
+        Assert.False(chip2.ReactedByMe);
+    }
+
+    [Fact]
+    public async Task SearchMessages_ReactorIdsAreCappedAtOneHundredPerChip()
+    {
+        (OrganizationId organization, List<MemberId> members, RoomId room) = await this.SeedAsync("rxs3", 102).ConfigureAwait(true);
+        MessageRecord hit = await this.AppendAsync(organization, room, members[0], "tin lon").ConfigureAwait(true);
+        await _db.ExecAdminAsync(
+            $"""
+            INSERT INTO message_reaction (organization_id, room_id, message_id, member_id, emoji, created_at)
+            SELECT '{organization.Value}', '{room.Value}', '{hit.Id.Value}', member_id, '{Like}', now() + (row_number() OVER ())::int * interval '1 second'
+            FROM room_member WHERE room_id = '{room.Value}' AND member_id <> '{members[0].Value}';
+            """).ConfigureAwait(true);
+
+        MessageReactionSummary inRoom = Assert.Single(Assert.Single(await this.InRoomAsync(organization, room, members[1], "tin lon").ConfigureAwait(true)).Reactions);
+        MessageReactionSummary allRooms = Assert.Single(Assert.Single(await _search.SearchMessagesAllRoomsAsync(organization, members[1], "tin lon", null, null, null, 50).ConfigureAwait(true)).Reactions);
+
+        Assert.Equal(101, inRoom.Count);
+        Assert.Equal(ReactionEmoji.MaxReactorIds, inRoom.ReactorIds.Count);
+        Assert.Equal(101, allRooms.Count);
+        Assert.Equal(ReactionEmoji.MaxReactorIds, allRooms.ReactorIds.Count);
+    }
+
+    [Fact]
+    public async Task SearchMessages_MessageWithoutReactions_HasEmptyChips_AndRecalledHitsStayExcluded()
+    {
+        (OrganizationId organization, List<MemberId> members, RoomId room) = await this.SeedAsync("rxs4", 2).ConfigureAwait(true);
+        MessageRecord plain = await this.AppendAsync(organization, room, members[0], "ke hoach xanh").ConfigureAwait(true);
+        MessageRecord recalled = await this.AppendAsync(organization, room, members[0], "ke hoach do").ConfigureAwait(true);
+        await this.ReactAsync(organization, room, recalled.Id, members[1], 1).ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE message SET recalled_at = now() WHERE id = '{recalled.Id.Value}'").ConfigureAwait(true);
+
+        MessageRecord only = Assert.Single(await this.InRoomAsync(organization, room, members[1], "ke hoach").ConfigureAwait(true));
+        Assert.Equal(plain.Id, only.Id);
+        Assert.Empty(only.Reactions);
+        MessageRecord allRooms = Assert.Single(await _search.SearchMessagesAllRoomsAsync(organization, members[1], "ke hoach", null, null, null, 50).ConfigureAwait(true));
+        Assert.Equal(plain.Id, allRooms.Id);
+        Assert.Empty(allRooms.Reactions);
+    }
+
+    private Task ReactAsync(OrganizationId organization, RoomId room, MessageId message, MemberId member, int secondsAgo)
+        => _db.ExecAdminAsync(
+            $"INSERT INTO message_reaction (organization_id, room_id, message_id, member_id, emoji, created_at) VALUES ('{organization.Value}', '{room.Value}', '{message.Value}', '{member.Value}', '{Like}', now() - interval '{10 - secondsAgo} seconds')");
 
     private async Task<(OrganizationId Organization, List<MemberId> Members, RoomId Room)> SeedAsync(string slug, int members)
     {
