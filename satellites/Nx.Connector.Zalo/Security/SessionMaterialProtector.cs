@@ -47,8 +47,7 @@ internal sealed class SessionMaterialProtector : IDisposable
     public byte[] Protect(OrganizationId organizationId, Guid channelAccountId, ZaloSessionMaterial material)
     {
         ArgumentNullException.ThrowIfNull(material);
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
+        byte[] key = this.CopyKey();
         byte[] plaintext = JsonSerializer.SerializeToUtf8Bytes(material, ZaloJsonContext.Default.ZaloSessionMaterial);
         try
         {
@@ -56,7 +55,7 @@ internal sealed class SessionMaterialProtector : IDisposable
             blob[0] = Version;
             Span<byte> nonce = blob.AsSpan(1, NonceSize);
             RandomNumberGenerator.Fill(nonce);
-            using AesGcm aes = new(_key, TagSize);
+            using AesGcm aes = new(key, TagSize);
             aes.Encrypt(
                 nonce,
                 plaintext,
@@ -68,6 +67,7 @@ internal sealed class SessionMaterialProtector : IDisposable
         finally
         {
             CryptographicOperations.ZeroMemory(plaintext);
+            CryptographicOperations.ZeroMemory(key);
         }
     }
 
@@ -78,12 +78,11 @@ internal sealed class SessionMaterialProtector : IDisposable
             throw new SessionMaterialUnreadableException();
         }
 
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
+        byte[] key = this.CopyKey();
         byte[] plaintext = new byte[blob.Length - HeaderSize];
         try
         {
-            using AesGcm aes = new(_key, TagSize);
+            using AesGcm aes = new(key, TagSize);
             aes.Decrypt(
                 blob.Slice(1, NonceSize),
                 blob[HeaderSize..],
@@ -101,6 +100,7 @@ internal sealed class SessionMaterialProtector : IDisposable
         finally
         {
             CryptographicOperations.ZeroMemory(plaintext);
+            CryptographicOperations.ZeroMemory(key);
         }
     }
 
@@ -108,6 +108,21 @@ internal sealed class SessionMaterialProtector : IDisposable
     {
         _disposed = true;
         CryptographicOperations.ZeroMemory(_key);
+    }
+
+    // Dispose sets the flag before zeroing the stored key, so a copy that finished while the flag was still clear
+    // is a complete key; a flag seen after the copy means the copy may be partly zeroed and is discarded.
+    private byte[] CopyKey()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        byte[] key = (byte[])_key.Clone();
+        if (_disposed)
+        {
+            CryptographicOperations.ZeroMemory(key);
+            throw new ObjectDisposedException(nameof(SessionMaterialProtector));
+        }
+
+        return key;
     }
 
     private static byte[] AssociatedData(OrganizationId organizationId, Guid channelAccountId)

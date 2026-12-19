@@ -62,6 +62,17 @@ public sealed class SessionMaterialProtectorTests
     }
 
     [Fact]
+    public void ProtectAndUnprotect_AfterDispose_ThrowObjectDisposed()
+    {
+        SessionMaterialProtector protector = new(TestData.NewKey());
+        byte[] blob = protector.Protect(s_org, s_account, TestData.Material());
+        protector.Dispose();
+
+        _ = Assert.Throws<ObjectDisposedException>(() => protector.Protect(s_org, s_account, TestData.Material()));
+        _ = Assert.Throws<ObjectDisposedException>(() => protector.Unprotect(s_org, s_account, blob));
+    }
+
+    [Fact]
     public void Blob_NeverContainsCookieOrSecretText()
     {
         using SessionMaterialProtector protector = new(TestData.NewKey());
