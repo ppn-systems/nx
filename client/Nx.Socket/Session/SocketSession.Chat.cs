@@ -412,7 +412,7 @@ public sealed partial class SocketSession
         return snapshots;
     }
 
-    private static ChatMessageSnapshot CopyMessage(MessageWire wire)
+    internal static ChatMessageSnapshot CopyMessage(MessageWire wire)
     {
         Guid[] mentions = wire.MentionIds is null || wire.MentionIds.Length == 0
             ? []
