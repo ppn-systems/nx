@@ -68,15 +68,21 @@ public enum AuditAction : byte
     /// <summary>An administrator replaced the access token of a connected Facebook Page account.</summary>
     ChannelAccountTokenUpdated = 22,
 
+    /// <summary>A password sign-in was rejected for the organization; the actor is the member when the address matched one, otherwise unset.</summary>
+    PasswordSignInFailed = 23,
+
+    /// <summary>Repeated failures locked sign-in for an account key temporarily (automatic, not an administrator action).</summary>
+    SignInLockedOut = 24,
+
     /// <summary>An administrator created an organization unit and its managed room.</summary>
-    OrgUnitCreated = 23,
+    OrgUnitCreated = 25,
 
     /// <summary>An administrator renamed an organization unit.</summary>
-    OrgUnitUpdated = 24,
+    OrgUnitUpdated = 26,
 
     /// <summary>An administrator deleted an organization unit (its room is archived).</summary>
-    OrgUnitDeleted = 25,
+    OrgUnitDeleted = 27,
 
     /// <summary>An administrator changed the assigned members of an organization unit.</summary>
-    OrgUnitMembersChanged = 26,
+    OrgUnitMembersChanged = 28,
 }

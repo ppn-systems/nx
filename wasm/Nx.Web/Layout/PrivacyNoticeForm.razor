@@ -1,0 +1,65 @@
+@using Nx.Contracts.Common
+@inject AdminSession Session
+@inject IStringLocalizer<Strings> L
+<main class="auth">
+    <form class="card" @onsubmit="SubmitAsync" @onsubmit:preventDefault autocomplete="off">
+        <div class="auth__brand">
+            <BrandMark Size="lg" />
+            <p class="auth__product">@L["App_Title"]</p>
+        </div>
+        <h1>@L["PrivacyNotice_Title"]</h1>
+        <p class="muted" id="pn-version">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["PrivacyNotice_Version"].Value, Session.PrivacyNoticeVersion)</p>
+        <p id="pn-body">@L["PrivacyNotice_Body"]</p>
+        <div class="field">
+            <label class="field__label" for="pn-accept">
+                <input id="pn-accept" type="checkbox" @bind="_accepted" />
+                @L["PrivacyNotice_Accept"]
+            </label>
+        </div>
+        @if (_failed)
+        {
+            <p class="error" role="alert">@L["PrivacyNotice_Error"]</p>
+        }
+        <button id="pn-continue" class="@("btn btn--primary btn--block" + (_busy ? " is-loading" : string.Empty))" type="submit" disabled="@(!_accepted || _busy)" aria-busy="@(_busy ? "true" : "false")">@L["PrivacyNotice_Continue"]</button>
+        <button id="pn-sign-out" type="button" class="btn btn--secondary btn--block" disabled="@_busy" @onclick="DeclineAsync">@L["Layout_SignOut"]</button>
+    </form>
+</main>
+
+@code {
+    private bool _accepted;
+    private bool _busy;
+    private bool _failed;
+
+    private async Task SubmitAsync()
+    {
+        if (!_accepted || _busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _failed = false;
+        try
+        {
+            OpStatus status = await Session.AcknowledgePrivacyNoticeAsync();
+            _failed = status != OpStatus.Ok;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeclineAsync()
+    {
+        _busy = true;
+        try
+        {
+            await Session.SignOutAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

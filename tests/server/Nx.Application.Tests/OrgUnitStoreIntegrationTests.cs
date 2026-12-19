@@ -483,7 +483,7 @@ public sealed class OrgUnitStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(
             4L,
             await this.ScalarAsync("SELECT count(*) FROM audit_log WHERE organization_id = $1 AND target_kind = $2 AND target_id = $3 AND actor_member_id = $4", org.Id.Value, (short)AuditTargetKind.OrgUnit, unit.UnitId, org.Admin.Value).ConfigureAwait(true));
-        List<string> details = await this.StringsAsync("SELECT coalesce(detail_json::text, '') FROM audit_log WHERE action >= 23 AND organization_id = $1", org.Id.Value).ConfigureAwait(true);
+        List<string> details = await this.StringsAsync("SELECT coalesce(detail_json::text, '') FROM audit_log WHERE action >= 25 AND organization_id = $1", org.Id.Value).ConfigureAwait(true);
         Assert.All(details, d => Assert.DoesNotContain(unitName, d, StringComparison.Ordinal));
         Assert.All(details, d => Assert.DoesNotContain("Member", d, StringComparison.Ordinal));
         Assert.Contains("{\"kind\": 1}", details);
@@ -509,7 +509,7 @@ public sealed class OrgUnitStoreIntegrationTests : IAsyncLifetime
         System.IO.DirectoryInfo? dir = new(AppContext.BaseDirectory);
         while (dir is not null)
         {
-            string candidate = System.IO.Path.Combine(dir.FullName, "server", "Nx.Infrastructure", "Migrations", "Scripts", "0004_org_unit_auto_groups.sql");
+            string candidate = System.IO.Path.Combine(dir.FullName, "server", "Nx.Infrastructure", "Migrations", "Scripts", "0005_org_unit_auto_groups.sql");
             if (System.IO.File.Exists(candidate))
             {
                 return candidate;

@@ -108,6 +108,15 @@ public static class IdentityOpCode
     /// <summary>Server reply carrying active device sessions.</summary>
     public const ushort ListMemberDeviceSessionsReply = 0x103B;
 
+    /// <summary>Client request reading the caller's own privacy-notice acknowledgement status.</summary>
+    public const ushort GetPrivacyNoticeStatus = 0x103C;
+
+    /// <summary>Server reply carrying the current notice version and the caller's latest acknowledged version.</summary>
+    public const ushort GetPrivacyNoticeStatusReply = 0x103D;
+
+    /// <summary>Client request recording that the caller read and accepted a privacy-notice version.</summary>
+    public const ushort AcknowledgePrivacyNotice = 0x103E;
+
     /// <summary>Organization-admin request listing organization units.</summary>
     public const ushort ListOrgUnits = 0x1040;
 
