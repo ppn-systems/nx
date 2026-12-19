@@ -110,6 +110,8 @@ internal sealed class RecordingBroadcaster : IConnectionBroadcaster
 
     public bool ThrowOnMulticast { get; set; }
 
+    public Func<string, Task>? BeforeMulticast { get; set; }
+
     public IReadOnlyList<Multicast> Multicasts
     {
         get
@@ -155,11 +157,17 @@ internal sealed class RecordingBroadcaster : IConnectionBroadcaster
     public Task BroadcastWhereAsync(ReadOnlyMemory<byte> data, Func<IConnection, bool> predicate, CancellationToken ct)
         => throw new NotSupportedException();
 
-    private Task RecordAsync<TState>(IConnectionGroupRegistry groups, string groupName, TState state, IConnection? excluded)
+    private async Task RecordAsync<TState>(IConnectionGroupRegistry groups, string groupName, TState state, IConnection? excluded)
     {
         if (this.ThrowOnMulticast)
         {
             throw new InvalidOperationException("broadcaster failure");
+        }
+
+        Func<string, Task>? gate = this.BeforeMulticast;
+        if (gate is not null)
+        {
+            await gate(groupName).ConfigureAwait(false);
         }
 
         object boxed = state!;
@@ -184,8 +192,6 @@ internal sealed class RecordingBroadcaster : IConnectionBroadcaster
                 _kit.Deliver(target!, new SentPacket(opCode, bytes));
             }
         }
-
-        return Task.CompletedTask;
     }
 }
 

@@ -2,68 +2,160 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
-using System.Threading.Channels;
 using System.Threading.Tasks;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Handlers.Realtime;
 
-internal sealed class RoomSerialDispatcher : IAsyncDisposable
+/// <summary>
+/// Serial executor for one room: items run strictly one at a time in enqueue order. The pump exists only while
+/// work is queued or in flight; once the backlog drains the dispatcher retires and refuses further work.
+/// </summary>
+internal sealed class RoomSerialDispatcher
 {
-    private readonly Channel<RoomTimelineWorkItem> _channel;
+    private readonly Lock _gate = new();
+    private readonly Queue<RoomTimelineWorkItem> _queue = new();
     private readonly Func<RoomTimelineWorkItem, Task> _worker;
-    private readonly Task _pumpTask;
+    private readonly Action<RoomSerialDispatcher> _onRetired;
+    private bool _running;
+    private bool _retired;
+    private int _retiredNotified;
+    private Task _pumpTask = Task.CompletedTask;
 
-    public RoomSerialDispatcher(Func<RoomTimelineWorkItem, Task> worker)
+    public RoomSerialDispatcher(Func<RoomTimelineWorkItem, Task> worker, Action<RoomSerialDispatcher> onRetired)
     {
         _worker = worker;
-        _channel = Channel.CreateUnbounded<RoomTimelineWorkItem>(new UnboundedChannelOptions
-        {
-            SingleReader = true,
-            SingleWriter = false,
-        });
-        _pumpTask = Task.Run(this.PumpAsync);
+        _onRetired = onRetired;
     }
 
-    public Task EnqueueAsync(
+    /// <summary>Queues one item; returns <see langword="false"/> (nothing queued) when this dispatcher has retired.</summary>
+    public bool TryEnqueue(
         OrganizationId organizationId,
         MessageRecord message,
         ulong? excludeConnectionKey,
-        CancellationToken ct)
+        CancellationToken ct,
+        out Task completion)
     {
         TaskCompletionSource tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
         RoomTimelineWorkItem item = new(organizationId, message, excludeConnectionKey, tcs);
 
-        if (!_channel.Writer.TryWrite(item))
+        lock (_gate)
         {
-            _ = tcs.TrySetCanceled(ct);
-            return tcs.Task;
+            if (_retired)
+            {
+                completion = Task.CompletedTask;
+                return false;
+            }
+
+            _queue.Enqueue(item);
+            if (!_running)
+            {
+                _running = true;
+                _pumpTask = Task.Run(this.PumpAsync);
+            }
         }
 
-        return ct.CanBeCanceled ? tcs.Task.WaitAsync(ct) : tcs.Task;
+        completion = ct.CanBeCanceled ? tcs.Task.WaitAsync(ct) : tcs.Task;
+        return true;
     }
 
-    public async ValueTask DisposeAsync()
+    /// <summary>Gets a task that completes when the pump has ended (never faults).</summary>
+    public Task WhenIdleAsync()
     {
-        _ = _channel.Writer.TryComplete();
-        await _pumpTask.ConfigureAwait(false);
+        Task pump;
+        lock (_gate)
+        {
+            pump = _pumpTask;
+        }
+
+        return Task.WhenAny(pump);
     }
 
     private async Task PumpAsync()
     {
-        await foreach (RoomTimelineWorkItem item in _channel.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
+        RoomTimelineWorkItem? current = null;
+        try
         {
-            try
+            lock (_gate)
             {
-                await _worker(item).ConfigureAwait(false);
-                _ = item.Completion.TrySetResult();
+                current = _queue.Dequeue();
             }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
+
+            while (true)
             {
-                _ = item.Completion.TrySetException(ex);
+                Exception? fault = null;
+                try
+                {
+                    await _worker(current).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    fault = ex;
+                }
+
+                RoomTimelineWorkItem? next = null;
+                lock (_gate)
+                {
+                    if (_queue.Count == 0)
+                    {
+                        _retired = true;
+                        _running = false;
+                    }
+                    else
+                    {
+                        next = _queue.Dequeue();
+                    }
+                }
+
+                // Retire (leave the registry) before the last item's Completion is observable.
+                if (next is null)
+                {
+                    this.NotifyRetired();
+                }
+
+                _ = fault is null ? current.Completion.TrySetResult() : current.Completion.TrySetException(fault);
+                current = null;
+                if (next is null)
+                {
+                    return;
+                }
+
+                current = next;
             }
+        }
+        finally
+        {
+            this.AbortRemaining(current);
+        }
+    }
+
+    private void AbortRemaining(RoomTimelineWorkItem? inFlight)
+    {
+        RoomTimelineWorkItem[] drained;
+        lock (_gate)
+        {
+            _retired = true;
+            _running = false;
+            drained = [.. _queue];
+            _queue.Clear();
+        }
+
+        this.NotifyRetired();
+        _ = inFlight?.Completion.TrySetCanceled();
+        foreach (RoomTimelineWorkItem item in drained)
+        {
+            _ = item.Completion.TrySetCanceled();
+        }
+    }
+
+    private void NotifyRetired()
+    {
+        if (Interlocked.Exchange(ref _retiredNotified, 1) == 0)
+        {
+            _onRetired(this);
         }
     }
 }
