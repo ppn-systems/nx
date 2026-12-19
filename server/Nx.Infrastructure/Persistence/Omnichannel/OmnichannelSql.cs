@@ -190,7 +190,11 @@ internal static class OmnichannelSql
           AND ((c.payload ->> 'v') = '1' AND c.payload ? 'psid' AND jsonb_path_exists(c.payload, '$.attachments[*].url'));
         """;
 
-    internal const string NotifyInboundEvent = "SELECT pg_notify('nx_omni_inbound', $1::text || ':' || $2::text);";
+    internal const string NotifyInboundEvent = """
+        SELECT pg_notify('nx_omni_inbound', e.organization_id::text || ':' || e.id::text)
+        FROM omni_inbound_event AS e
+        WHERE e.organization_id = $1 AND e.id = $2;
+        """;
 
     internal const string ReleaseMessengerMedia = """
         UPDATE omni_inbound_event AS c
