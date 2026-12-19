@@ -72,12 +72,18 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
 
         HashSet<Guid> memberIds = [context.MemberId.Value];
         IReadOnlyList<ChannelAccountRecord> accounts = await _accounts.ListChannelAccountsAsync(context.OrganizationId, ct).ConfigureAwait(false);
-        for (int i = 0; i < accounts.Count; i++)
+        if (accounts.Count > 0)
         {
-            IReadOnlyList<RoutingAgent> pool = await _settings.GetAgentsAsync(context.OrganizationId, accounts[i].Id, ct).ConfigureAwait(false);
-            for (int j = 0; j < pool.Count; j++)
+            List<Guid> accountIds = new(accounts.Count);
+            for (int i = 0; i < accounts.Count; i++)
             {
-                _ = memberIds.Add(pool[j].MemberId);
+                accountIds.Add(accounts[i].Id);
+            }
+
+            IReadOnlyList<Guid> poolMembers = await _settings.ListPoolMemberIdsAsync(context.OrganizationId, accountIds, ct).ConfigureAwait(false);
+            for (int i = 0; i < poolMembers.Count; i++)
+            {
+                _ = memberIds.Add(poolMembers[i]);
             }
         }
 

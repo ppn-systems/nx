@@ -6,7 +6,10 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using NpgsqlTypes;
 using Nx.Abstractions.Persistence;
+using Nx.Infrastructure.Persistence.Chat;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -74,6 +77,49 @@ public sealed class PostgresMemberDirectory : IMemberDirectoryReader
                     ? await IdentityDataReaderMapper.ReadMemberAsync(reader, ct).ConfigureAwait(false)
                     : null;
             }
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<MemberId, MemberStatus>> GetMemberStatusesAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<MemberId> memberIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(memberIds);
+        if (memberIds.Count == 0)
+        {
+            return new Dictionary<MemberId, MemberStatus>();
+        }
+
+        Guid[] ids = new Guid[memberIds.Count];
+        for (int i = 0; i < ids.Length; i++)
+        {
+            ids[i] = memberIds[i].Value;
+        }
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(ChatSql.GetMemberStatuses);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.Add(new NpgsqlParameter
+            {
+                Value = ids,
+                NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid,
+            });
+
+            Dictionary<MemberId, MemberStatus> statuses = new(ids.Length);
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    statuses[new MemberId(reader.GetGuid(0))] = (MemberStatus)reader.GetInt16(1);
+                }
+            }
+
+            return statuses;
         }
     }
 

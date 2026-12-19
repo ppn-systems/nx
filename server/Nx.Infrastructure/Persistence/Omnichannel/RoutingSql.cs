@@ -60,6 +60,13 @@ internal static class RoutingSql
         ORDER BY sort_order, member_id;
         """;
 
+    internal const string ListPoolMemberIds = """
+        SELECT DISTINCT member_id
+        FROM omni_routing_agent
+        WHERE organization_id = $1 AND channel_account_id = ANY($2::uuid[])
+        ORDER BY member_id;
+        """;
+
     internal const string DeleteRemovedAgents = """
         DELETE FROM omni_routing_agent
         WHERE organization_id = $1 AND channel_account_id = $2 AND NOT (member_id = ANY($3::uuid[]));
