@@ -174,6 +174,19 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ApplyInboundMessage_PendingConversation_StaysPendingTodayCharacterization()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("pending-a").ConfigureAwait(true);
+        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m1", "a")).ConfigureAwait(true);
+
+        await this.ExecAsync($"UPDATE omni_conversation SET state = 2 WHERE organization_id = '{org.Value}' AND id = '{first.ConversationId}';").ConfigureAwait(true);
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m2", "b")).ConfigureAwait(true);
+
+        ConversationRecord? after = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
+        Assert.Equal(ConversationState.Pending, after!.State);
+    }
+
+    [Fact]
     public async Task ApplyInboundMessage_IsSelf_StoredAsOutboundSent()
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("self-a").ConfigureAwait(true);

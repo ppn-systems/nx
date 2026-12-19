@@ -1,0 +1,50 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests;
+
+[Collection("Headless")]
+public sealed class OmnichannelSidePanelCharacterizationTests
+{
+    [Fact]
+    public async Task OmnichannelDetailsPane_Characterization_ListsTheOtherCardsAndCommands()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+        ShowcaseWorkspaceSession session = new(time);
+        await using (session.ConfigureAwait(true))
+        {
+            LocalizationService loc = new();
+            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), time);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.InitializeAsync().ConfigureAwait(true);
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+
+                Assert.True(vm.IsOmnichannelRoom);
+                Assert.NotNull(vm.DetailsDrawer.ToggleMergedProfileCommand);
+                Assert.NotNull(vm.DetailsDrawer.ToggleAssigneeCommand);
+                Assert.NotNull(vm.CopyCustomerHandleCommand);
+                Assert.NotNull(vm.BeginEditCustomerInfoCommand);
+                Assert.NotNull(vm.OmnichannelAssignment);
+
+                foreach (AppLocale locale in new[] { AppLocale.Vietnamese, AppLocale.English })
+                {
+                    loc.Locale = locale;
+                    Assert.False(string.IsNullOrWhiteSpace(vm.L.OmnichannelUnassignedLabel));
+                    Assert.False(string.IsNullOrWhiteSpace(vm.L.OmnichannelAssignToMeButton));
+                }
+            }
+        }
+    }
+}
