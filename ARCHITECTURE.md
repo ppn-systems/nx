@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
     APP["Avalonia Client<br/>(Desktop / Android / iOS)"] -->|"HTTPS: presign"| SIDECAR["Nx.Sidecar<br/>(ASP.NET Core Slim AOT)"]
-    APP -->|"TCP / WSS (Nalix X25519 + ChaCha20)"| HOST["Nx.Host<br/>(Nalix Realtime Server)"]
+    APP -->|"WSS /ws/ (Nalix X25519 + ChaCha20)"| HOST["Nx.Host<br/>(Nalix Realtime Server)"]
     HOST --> DB[("PostgreSQL<br/>(Npgsql, hand-written SQL)")]
     SIDECAR --> DB
     SIDECAR --> S3[("S3 / R2 / SeaweedFS<br/>(Private + Presigned)")]
@@ -14,6 +14,9 @@ flowchart LR
     FBGRAPH["Meta Graph API"] <-- "Outbound" --> MCONN["Nx.Connector.Messenger"]
     ZCONN <-->|"Inbox/Outbox + LISTEN/NOTIFY"| DB
     MCONN <-- "Outbox + LISTEN/NOTIFY" --> DB
+    FCM["Nx.FCM<br/>(push delivery satellite)"] <-->|"notification_outbox + LISTEN/NOTIFY"| DB
+    FCM -->|"HTTPS (FCM / APNs / WNS)"| PUSH["Push providers"]
+    PORTAL["Admin portal<br/>(Blazor WebAssembly static site)"] -->|"WSS (pinned server key)"| HOST
 ```
 
 ## Core Principles
@@ -24,7 +27,7 @@ flowchart LR
 2. **Isolated channel connectors (`satellites/`):**
    - `Nx.Connector.Zalo` and `Nx.Connector.Messenger` run as separate processes communicating with `Nx.Host` durably through PostgreSQL inbox/outbox tables and `LISTEN`/`NOTIFY`.
 3. **Native AOT & zero reflection:**
-   - Server and satellites target `PublishAot=true` with warnings as errors, using source generators (`Nalix.Codec`, `System.Text.Json` contexts, `[LoggerMessage]`) instead of reflection.
+   - Server and satellites target `PublishAot=true` with warnings as errors, using source generators (`Nalix.Codec`, `System.Text.Json` contexts, `[LoggerMessage]` in each project's `Internal/Logging.cs`, plus `LoggerMessage.Define` delegates in a few feature `*Logging.cs` files) instead of reflection.
 4. **Organization isolation & server key pinning:**
    - Every table and query is scoped by `organization_id` (fail-closed).
    - Sign-in is Email + Password for members pre-provisioned by organization admins (PBKDF2-HMAC-SHA512); there is no external tenant registry and no OIDC.

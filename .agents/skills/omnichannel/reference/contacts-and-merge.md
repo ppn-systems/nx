@@ -3,13 +3,13 @@
 ## Model
 
 ```text
-omni_contact            (id, org_id, display_name, phone_e164?, email?, avatar_media_id?, notes_summary?,
+omni_contact            (id, organization_id, display_name, phone_e164?, email?, avatar_media_id?, notes_summary?,
                          custom_attributes jsonb, merged_into_id?, created_at, updated_at, deleted_at?)
-omni_channel_identity   (id, org_id, contact_id, channel_account_id, channel_kind,
+omni_channel_identity   (id, organization_id, contact_id, channel_account_id, channel_kind,
                          provider_user_id,          -- Zalo uid | Facebook PSID
                          provider_display_name, provider_avatar_media_id?, first_seen_at, last_seen_at,
                          unique (channel_account_id, provider_user_id))
-omni_contact_merge_log  (id, org_id, survivor_id, merged_id, actor_user_id?, rule?, snapshot jsonb, created_at)
+omni_contact_merge_log  (id, organization_id, survivor_id, merged_id, actor_user_id?, rule?, snapshot jsonb, created_at)
 ```
 
 - A contact has 1..n channel identities; identities are unique per channel account (a PSID only means something for its Page; a Zalo uid is unique per Zalo but we still scope to the connected account to keep org boundaries trivial).

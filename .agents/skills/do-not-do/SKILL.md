@@ -41,7 +41,7 @@ The full mechanics live in the owning skill. Where an owner reads "… domain sk
 | Do not | Instead | Owner |
 |:--|:--|:--|
 | Put message text, file names, or contact PII in push payloads (FCM, APNs, desktop) | Send ids and counts only. The client fetches the content over Nalix after wake-up | push domain skill, `testing` |
-| Log message text, attachments, phone numbers or emails, tokens, presigned URLs, Zalo cookies, or FB page tokens | Use structured ids only with `[LoggerMessage]` | `csharp-aot` |
+| Log message text, attachments, phone numbers or emails, tokens, presigned URLs, Zalo cookies, or FB page tokens | Use structured ids only, through `[LoggerMessage]` / `LoggerMessage.Define` (see `csharp-aot` Logging) | `csharp-aot` |
 | Create public buckets, public object URLs, or long-lived or unexpiring presigned URLs | Private buckets, short-expiry presign issued after a membership check | storage domain skill |
 | Use user-supplied file names or paths as object keys | Use server-generated keys. Keep the original name as metadata in the DB | storage domain skill |
 | Send binary media through Nalix packets | Upload and download via presigned URLs. Packets carry metadata only | storage domain skill |
