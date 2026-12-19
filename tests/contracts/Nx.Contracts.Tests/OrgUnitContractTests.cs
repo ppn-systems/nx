@@ -8,6 +8,7 @@ using System.Reflection;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.C2S;
 using Nx.Contracts.Identity.S2C;
 using Xunit;
 
@@ -130,6 +131,39 @@ public sealed class OrgUnitContractTests
         using SetOrgUnitMembersReply setCopy = SetOrgUnitMembersReply.Deserialize(set.Serialize());
         Assert.Equal(3, setCopy.Added);
         Assert.Equal(1, setCopy.Removed);
+    }
+
+    [Fact]
+    public void SetOrgUnitMembers_Validate_AcceptsExactlyMaxAndEmpty_RejectsMaxPlusOne_AndNull()
+    {
+        using SetOrgUnitMembers empty = new() { UnitId = Guid.NewGuid(), MemberIds = [] };
+        using SetOrgUnitMembers atMax = new() { UnitId = Guid.NewGuid(), MemberIds = new Guid[SetOrgUnitMembers.MaxMemberIds] };
+        using SetOrgUnitMembers over = new() { UnitId = Guid.NewGuid(), MemberIds = new Guid[SetOrgUnitMembers.MaxMemberIds + 1] };
+        using SetOrgUnitMembers nullIds = new() { UnitId = Guid.NewGuid(), MemberIds = null! };
+
+        Assert.True(empty.Validate(out string? emptyReason));
+        Assert.Null(emptyReason);
+        Assert.True(atMax.Validate(out string? maxReason));
+        Assert.Null(maxReason);
+        Assert.False(over.Validate(out string? overReason));
+        Assert.False(string.IsNullOrEmpty(overReason));
+        Assert.False(nullIds.Validate(out string? nullReason));
+        Assert.False(string.IsNullOrEmpty(nullReason));
+    }
+
+    [Fact]
+    public void SetOrgUnitMembers_Serialize_Deserialize_5001Ids_RoundTripsThenValidateFails()
+    {
+        Guid[] ids = [.. Enumerable.Range(0, SetOrgUnitMembers.MaxMemberIds + 1).Select(_ => Guid.NewGuid())];
+        using SetOrgUnitMembers packet = new() { UnitId = Guid.NewGuid(), MemberIds = ids };
+
+        byte[] bytes = packet.Serialize();
+        using SetOrgUnitMembers copy = SetOrgUnitMembers.Deserialize(bytes);
+
+        Assert.True(bytes.Length < 100_000);
+        Assert.Equal(ids, copy.MemberIds);
+        Assert.False(copy.Validate(out string? reason));
+        Assert.False(string.IsNullOrEmpty(reason));
     }
 
     [Fact]

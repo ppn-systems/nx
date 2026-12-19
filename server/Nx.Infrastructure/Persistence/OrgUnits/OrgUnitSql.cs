@@ -69,10 +69,26 @@ internal static class OrgUnitSql
         ORDER BY member_id;
         """;
 
-    internal const string CountExistingMembers = """
+    /// <summary>
+    /// Counts and locks (<c>FOR SHARE</c>, ordered by id) the desired members that are acceptable: Invited or Active,
+    /// or already assigned to this unit ($3). A concurrent status UPDATE conflicts with the share lock.
+    /// </summary>
+    internal const string CountAcceptableMembers = $"""
         SELECT count(*)::integer
-        FROM member
-        WHERE organization_id = $1 AND id = ANY($2::uuid[]);
+        FROM (
+            SELECT m.id
+            FROM member m
+            WHERE m.organization_id = $1
+              AND m.id = ANY($2::uuid[])
+              AND (m.status = {SqlEnumValues.MemberStatusInvited}
+                   OR m.status = {SqlEnumValues.MemberStatusActive}
+                   OR EXISTS (
+                       SELECT 1 FROM org_unit_member a
+                       WHERE a.organization_id = m.organization_id
+                         AND a.unit_id = $3
+                         AND a.member_id = m.id))
+            ORDER BY m.id
+            FOR SHARE OF m) AS acceptable;
         """;
 
     internal const string DeleteDroppedAssignments = """

@@ -466,6 +466,181 @@ public sealed class OrgUnitStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SetUnitMembers_DisabledMember_IsInvalid_AndRollsBackEverything()
+    {
+        Org org = await this.SeedOrgAsync("dis-new", 3).ConfigureAwait(true);
+        OrgUnitMutationOutcome unit = await this._units!.CreateUnitAsync(org.Id, org.Admin, OrgUnitKind.Team, "D", s_now).ConfigureAwait(true);
+        _ = await this._units.SetUnitMembersAsync(org.Id, org.Admin, unit.UnitId, [org.Members[0]], s_now).ConfigureAwait(true);
+        await this.ExecAsync("UPDATE member SET status = 3 WHERE id = $1", org.Members[1].Value).ConfigureAwait(true);
+        long auditBefore = await this.ScalarAsync("SELECT count(*) FROM audit_log WHERE organization_id = $1", org.Id.Value).ConfigureAwait(true);
+
+        OrgUnitMutationOutcome set = await this._units.SetUnitMembersAsync(org.Id, org.Admin, unit.UnitId, [org.Members[0], org.Members[1], org.Members[2]], s_now).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, set.Status);
+        Assert.Equal(1L, await this.ScalarAsync("SELECT count(*) FROM org_unit_member WHERE unit_id = $1", unit.UnitId).ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync("SELECT count(*) FROM room_member WHERE room_id = $1", unit.RoomId.Value).ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync("SELECT member_count FROM room WHERE id = $1", unit.RoomId.Value).ConfigureAwait(true));
+        Assert.Equal(auditBefore, await this.ScalarAsync("SELECT count(*) FROM audit_log WHERE organization_id = $1", org.Id.Value).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetUnitMembers_InvitedMember_IsAssignable()
+    {
+        Org org = await this.SeedOrgAsync("invited", 1).ConfigureAwait(true);
+        await this.ExecAsync("UPDATE member SET status = 1 WHERE id = $1", org.Members[0].Value).ConfigureAwait(true);
+        OrgUnitMutationOutcome unit = await this._units!.CreateUnitAsync(org.Id, org.Admin, OrgUnitKind.Team, "I", s_now).ConfigureAwait(true);
+
+        OrgUnitMutationOutcome set = await this._units.SetUnitMembersAsync(org.Id, org.Admin, unit.UnitId, [org.Members[0]], s_now).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, set.Status);
+        Assert.Equal(1, set.Added);
+    }
+
+    [Fact]
+    public async Task SetUnitMembers_ErasedStyleScrubbedMember_IsInvalid()
+    {
+        Org org = await this.SeedOrgAsync("scrub", 1).ConfigureAwait(true);
+        await this.ExecAsync("UPDATE member SET status = 3, display_name = '', email_normalized = NULL WHERE id = $1", org.Members[0].Value).ConfigureAwait(true);
+        OrgUnitMutationOutcome unit = await this._units!.CreateUnitAsync(org.Id, org.Admin, OrgUnitKind.Team, "S", s_now).ConfigureAwait(true);
+
+        OrgUnitMutationOutcome set = await this._units.SetUnitMembersAsync(org.Id, org.Admin, unit.UnitId, [org.Members[0]], s_now).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, set.Status);
+        Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM org_unit_member WHERE unit_id = $1", unit.UnitId).ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM room_member WHERE room_id = $1", unit.RoomId.Value).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetUnitMembers_AlreadyAssignedMemberDisabledLater_ResendingFullList_Succeeds_AndOmittingItRemovesIt()
+    {
+        Org org = await this.SeedOrgAsync("tolerate", 2).ConfigureAwait(true);
+        OrgUnitMutationOutcome unit = await this._units!.CreateUnitAsync(org.Id, org.Admin, OrgUnitKind.Team, "T", s_now).ConfigureAwait(true);
+        MemberId a = org.Members[0];
+        MemberId b = org.Members[1];
+        _ = await this._units.SetUnitMembersAsync(org.Id, org.Admin, unit.UnitId, [a, b], s_now).ConfigureAwait(true);
+        await this.ExecAsync("UPDATE member SET status = 3 WHERE id = $1", b.Value).ConfigureAwait(true);
+
+        OrgUnitMutationOutcome resend = await this._units.SetUnitMembersAsync(org.Id, org.Admin, unit.UnitId, [a, b], s_now).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, resend.Status);
+        Assert.Equal(0, resend.Added);
+        Assert.Equal(0, resend.Removed);
+
+        OrgUnitMutationOutcome omit = await this._units.SetUnitMembersAsync(org.Id, org.Admin, unit.UnitId, [a], s_now).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, omit.Status);
+        Assert.Equal(1, omit.Removed);
+        Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM room_member WHERE room_id = $1 AND member_id = $2", unit.RoomId.Value, b.Value).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetUnitMembers_DisabledMemberNotYetAssigned_InSecondUnit_IsInvalid()
+    {
+        Org org = await this.SeedOrgAsync("tolerate-2", 2).ConfigureAwait(true);
+        OrgUnitMutationOutcome one = await this._units!.CreateUnitAsync(org.Id, org.Admin, OrgUnitKind.Team, "One", s_now).ConfigureAwait(true);
+        OrgUnitMutationOutcome two = await this._units.CreateUnitAsync(org.Id, org.Admin, OrgUnitKind.Team, "Two", s_now).ConfigureAwait(true);
+        MemberId b = org.Members[1];
+        _ = await this._units.SetUnitMembersAsync(org.Id, org.Admin, one.UnitId, [b], s_now).ConfigureAwait(true);
+        await this.ExecAsync("UPDATE member SET status = 3 WHERE id = $1", b.Value).ConfigureAwait(true);
+
+        OrgUnitMutationOutcome set = await this._units.SetUnitMembersAsync(org.Id, org.Admin, two.UnitId, [b], s_now).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, set.Status);
+    }
+
+    [Fact]
+    public async Task SetUnitMembers_ConcurrentDisableCommittedFirst_ReturnsInvalid_NoAssignment()
+    {
+        Org org = await this.SeedOrgAsync("conc-dis", 2).ConfigureAwait(true);
+        OrgUnitMutationOutcome unit = await this._units!.CreateUnitAsync(org.Id, org.Admin, OrgUnitKind.Team, "C", s_now).ConfigureAwait(true);
+        MemberId a = org.Members[0];
+        MemberId b = org.Members[1];
+        long auditBefore = await this.AuditCountAsync(org.Id, AuditAction.OrgUnitMembersChanged).ConfigureAwait(true);
+
+        OrganizationDbSession disable = await OrganizationDbSession.OpenAsync(this._runtime!, org.Id).ConfigureAwait(true);
+        await using (disable.ConfigureAwait(true))
+        {
+            using (NpgsqlCommand update = new("UPDATE member SET status = 3 WHERE organization_id = $1 AND id = $2", disable.Connection, disable.Transaction))
+            {
+                _ = update.Parameters.AddWithValue(org.Id.Value);
+                _ = update.Parameters.AddWithValue(b.Value);
+                _ = await update.ExecuteNonQueryAsync().ConfigureAwait(true);
+            }
+
+            Task<OrgUnitMutationOutcome> set = Task.Run(() => this._units.SetUnitMembersAsync(org.Id, org.Admin, unit.UnitId, [a, b], s_now));
+            Task finished = await Task.WhenAny(set, Task.Delay(500)).ConfigureAwait(true);
+            Assert.NotSame(set, finished);
+
+            await disable.CommitAsync().ConfigureAwait(true);
+
+            OrgUnitMutationOutcome outcome = await set.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Invalid, outcome.Status);
+        }
+
+        Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM org_unit_member WHERE unit_id = $1", unit.UnitId).ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM room_member WHERE room_id = $1", unit.RoomId.Value).ConfigureAwait(true));
+        Assert.Equal(auditBefore, await this.AuditCountAsync(org.Id, AuditAction.OrgUnitMembersChanged).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetUnitMembers_TwoConcurrentOverlappingSets_BothSucceed_NoMemberRowDeadlock()
+    {
+        Org org = await this.SeedOrgAsync("conc-share", 4).ConfigureAwait(true);
+        OrgUnitMutationOutcome one = await this._units!.CreateUnitAsync(org.Id, org.Admin, OrgUnitKind.Class, "One", s_now).ConfigureAwait(true);
+        OrgUnitMutationOutcome two = await this._units.CreateUnitAsync(org.Id, org.Admin, OrgUnitKind.Class, "Two", s_now).ConfigureAwait(true);
+
+        for (int round = 0; round < 20; round++)
+        {
+            MemberId[] abc = [.. org.Members.Take(3)];
+            MemberId[] bcd = [.. org.Members.Skip(1)];
+            OrgUnitMutationOutcome[] results = await Task.WhenAll(
+                Task.Run(() => this._units.SetUnitMembersAsync(org.Id, org.Admin, one.UnitId, round % 2 == 0 ? abc : bcd, s_now)),
+                Task.Run(() => this._units.SetUnitMembersAsync(org.Id, org.Admin, two.UnitId, round % 2 == 0 ? bcd : abc, s_now))).ConfigureAwait(true);
+
+            Assert.All(results, r => Assert.Equal(OpStatus.Ok, r.Status));
+        }
+    }
+
+    [Fact]
+    public async Task Audit_StrayRoomMemberEviction_WritesOneRow_WithRoomRemovedCount()
+    {
+        Org org = await this.SeedOrgAsync("audit-stray", 2).ConfigureAwait(true);
+        OrgUnitMutationOutcome unit = await this._units!.CreateUnitAsync(org.Id, org.Admin, OrgUnitKind.Team, "S", s_now).ConfigureAwait(true);
+        MemberId a = org.Members[0];
+        _ = await this._units.SetUnitMembersAsync(org.Id, org.Admin, unit.UnitId, [a], s_now).ConfigureAwait(true);
+        await this.ExecAsync(
+            "INSERT INTO room_member (organization_id, room_id, member_id, role, joined_at, joined_seq, last_read_seq, mention_count, notify_level) VALUES ($1, $2, $3, 1, now(), 0, 0, 0, 0)",
+            org.Id.Value,
+            unit.RoomId.Value,
+            org.Members[1].Value).ConfigureAwait(true);
+        long before = await this.AuditCountAsync(org.Id, AuditAction.OrgUnitMembersChanged).ConfigureAwait(true);
+
+        OrgUnitMutationOutcome set = await this._units.SetUnitMembersAsync(org.Id, org.Admin, unit.UnitId, [a], s_now).ConfigureAwait(true);
+
+        Assert.Equal((0, 0), (set.Added, set.Removed));
+        Assert.Equal(before + 1, await this.AuditCountAsync(org.Id, AuditAction.OrgUnitMembersChanged).ConfigureAwait(true));
+        List<string> details = await this.StringsAsync("SELECT detail_json::text FROM audit_log WHERE organization_id = $1 AND action = $2 ORDER BY created_at DESC, id DESC LIMIT 1", org.Id.Value, (short)AuditAction.OrgUnitMembersChanged).ConfigureAwait(true);
+        Assert.Equal("{\"added\": 0, \"removed\": 0, \"roomAdded\": 0, \"roomRemoved\": 1}", Assert.Single(details));
+        Assert.Equal(1L, await this.ScalarAsync("SELECT member_count FROM room WHERE id = $1", unit.RoomId.Value).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Audit_RoomRowMissingForAssignee_ReAdd_WritesOneRow_WithRoomAddedCount()
+    {
+        Org org = await this.SeedOrgAsync("audit-readd", 1).ConfigureAwait(true);
+        OrgUnitMutationOutcome unit = await this._units!.CreateUnitAsync(org.Id, org.Admin, OrgUnitKind.Team, "R", s_now).ConfigureAwait(true);
+        MemberId a = org.Members[0];
+        _ = await this._units.SetUnitMembersAsync(org.Id, org.Admin, unit.UnitId, [a], s_now).ConfigureAwait(true);
+        await this.ExecAsync("DELETE FROM room_member WHERE room_id = $1 AND member_id = $2", unit.RoomId.Value, a.Value).ConfigureAwait(true);
+        long before = await this.AuditCountAsync(org.Id, AuditAction.OrgUnitMembersChanged).ConfigureAwait(true);
+
+        OrgUnitMutationOutcome set = await this._units.SetUnitMembersAsync(org.Id, org.Admin, unit.UnitId, [a], s_now).ConfigureAwait(true);
+
+        Assert.Equal((0, 0), (set.Added, set.Removed));
+        Assert.Equal(before + 1, await this.AuditCountAsync(org.Id, AuditAction.OrgUnitMembersChanged).ConfigureAwait(true));
+        List<string> details = await this.StringsAsync("SELECT detail_json::text FROM audit_log WHERE organization_id = $1 AND action = $2 ORDER BY created_at DESC, id DESC LIMIT 1", org.Id.Value, (short)AuditAction.OrgUnitMembersChanged).ConfigureAwait(true);
+        Assert.Equal("{\"added\": 0, \"removed\": 0, \"roomAdded\": 1, \"roomRemoved\": 0}", Assert.Single(details));
+    }
+
+    [Fact]
     public async Task Audit_CreateRenameSetDelete_WritesOneRowEach_WithIdsOnlyDetail()
     {
         Org org = await this.SeedOrgAsync("audit", 2).ConfigureAwait(true);
@@ -487,7 +662,7 @@ public sealed class OrgUnitStoreIntegrationTests : IAsyncLifetime
         Assert.All(details, d => Assert.DoesNotContain(unitName, d, StringComparison.Ordinal));
         Assert.All(details, d => Assert.DoesNotContain("Member", d, StringComparison.Ordinal));
         Assert.Contains("{\"kind\": 1}", details);
-        Assert.Contains("{\"added\": 2, \"removed\": 0}", details);
+        Assert.Contains("{\"added\": 2, \"removed\": 0, \"roomAdded\": 2, \"roomRemoved\": 0}", details);
     }
 
     [Fact]

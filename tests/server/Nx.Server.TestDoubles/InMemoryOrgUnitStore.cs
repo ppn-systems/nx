@@ -167,14 +167,6 @@ public sealed class InMemoryOrgUnitStore : IOrgUnitStore
         ArgumentNullException.ThrowIfNull(desiredMemberIds);
         HashSet<MemberId> desired = [.. desiredMemberIds];
 
-        foreach (MemberId memberId in desired)
-        {
-            if (await this._members.GetMemberAsync(organizationId, memberId, ct).ConfigureAwait(false) is null)
-            {
-                return OrgUnitMutationOutcome.Failed(OpStatus.Invalid);
-            }
-        }
-
         Unit? unit;
         HashSet<MemberId>? current;
         lock (this._gate)
@@ -185,6 +177,21 @@ public sealed class InMemoryOrgUnitStore : IOrgUnitStore
             }
 
             current = this._assignments[(organizationId, unitId)];
+        }
+
+        foreach (MemberId memberId in desired)
+        {
+            MemberRecord? member = await this._members.GetMemberAsync(organizationId, memberId, ct).ConfigureAwait(false);
+            bool alreadyAssigned;
+            lock (this._gate)
+            {
+                alreadyAssigned = current.Contains(memberId);
+            }
+
+            if (member is null || (!alreadyAssigned && member.Status != MemberStatus.Invited && member.Status != MemberStatus.Active))
+            {
+                return OrgUnitMutationOutcome.Failed(OpStatus.Invalid);
+            }
         }
 
         IReadOnlyList<RoomMemberRecord> roomMembers = await this._chat.ListRoomMembersAsync(organizationId, unit.RoomId, ct).ConfigureAwait(false);
@@ -209,14 +216,14 @@ public sealed class InMemoryOrgUnitStore : IOrgUnitStore
                 }
             }
 
-            if (added + removed > 0)
+            if (added + removed + roomAdded.Count + roomRemoved.Count > 0)
             {
                 this._audit.Add(AuditLogEntry.Create(
                     organizationId,
                     actorId,
                     AuditAction.OrgUnitMembersChanged,
                     nowUtc,
-                    detailJson: string.Create(CultureInfo.InvariantCulture, $"{{\"added\":{added},\"removed\":{removed}}}"),
+                    detailJson: string.Create(CultureInfo.InvariantCulture, $"{{\"added\":{added},\"removed\":{removed},\"roomAdded\":{roomAdded.Count},\"roomRemoved\":{roomRemoved.Count}}}"),
                     targetKind: AuditTargetKind.OrgUnit,
                     targetId: unitId));
             }
