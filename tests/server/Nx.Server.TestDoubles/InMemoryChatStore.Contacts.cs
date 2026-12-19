@@ -20,6 +20,16 @@ public sealed partial class InMemoryChatStore
     private readonly Dictionary<(OrganizationId OrganizationId, FriendRequestId Id), FriendRequestRecord> _friendRequests = [];
     private readonly Dictionary<(OrganizationId OrganizationId, RoomInvitationId Id), RoomInvitationRecord> _roomInvitations = [];
 
+    // Double-only state: the records no longer expose recipient/invitee, so the double keeps them privately.
+    private readonly Dictionary<(OrganizationId OrganizationId, FriendRequestId Id), MemberId> _friendRequestRecipients = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, RoomInvitationId Id), MemberId> _roomInvitees = [];
+
+    private MemberId RecipientOf(FriendRequestRecord record)
+        => _friendRequestRecipients.GetValueOrDefault((record.OrganizationId, record.Id));
+
+    private MemberId InviteeOf(RoomInvitationRecord record)
+        => _roomInvitees.GetValueOrDefault((record.OrganizationId, record.Id));
+
     public Task<bool> GetAllowStrangerMessagesAsync(
         OrganizationId organizationId,
         MemberId memberId,
@@ -108,7 +118,7 @@ public sealed partial class InMemoryChatStore
             [
                 .. _friendRequests.Values
                     .Where(r => r.OrganizationId == organizationId
-                        && r.RecipientId == memberId
+                        && this.RecipientOf(r) == memberId
                         && r.Status == FriendRequestStatus.Pending)
                     .OrderByDescending(static r => r.CreatedAt),
             ];
@@ -158,8 +168,8 @@ public sealed partial class InMemoryChatStore
             FriendRequestRecord? existing = _friendRequests.Values.FirstOrDefault(r =>
                 r.OrganizationId == organizationId
                 && r.Status == FriendRequestStatus.Pending
-                && ((r.SenderId == senderId && r.RecipientId == recipientId)
-                    || (r.SenderId == recipientId && r.RecipientId == senderId)));
+                && ((r.SenderId == senderId && this.RecipientOf(r) == recipientId)
+                    || (r.SenderId == recipientId && this.RecipientOf(r) == senderId)));
 
             if (existing is not null)
             {
@@ -178,7 +188,6 @@ public sealed partial class InMemoryChatStore
                 OrganizationId = organizationId,
                 Id = candidateRequestId,
                 SenderId = senderId,
-                RecipientId = recipientId,
                 PeerMemberId = recipientId,
                 PeerDisplayName = recipientId.Value.ToString("N")[..6],
                 PeerEmail = string.Empty,
@@ -189,6 +198,7 @@ public sealed partial class InMemoryChatStore
             };
 
             _friendRequests[(organizationId, candidateRequestId)] = record;
+            _friendRequestRecipients[(organizationId, candidateRequestId)] = recipientId;
             return Task.FromResult((true, false, false, candidateRequestId));
         }
     }
@@ -205,7 +215,7 @@ public sealed partial class InMemoryChatStore
         lock (_gate)
         {
             if (!_friendRequests.TryGetValue((organizationId, requestId), out FriendRequestRecord? existing)
-                || existing.RecipientId != recipientId
+                || this.RecipientOf(existing) != recipientId
                 || existing.Status != FriendRequestStatus.Pending)
             {
                 return Task.FromResult((false, MemberId.Empty));
@@ -245,7 +255,7 @@ public sealed partial class InMemoryChatStore
             }
 
             _friendRequests[(organizationId, requestId)] = existing with { Status = FriendRequestStatus.Cancelled };
-            return Task.FromResult((true, existing.RecipientId));
+            return Task.FromResult((true, this.RecipientOf(existing)));
         }
     }
 
@@ -275,7 +285,7 @@ public sealed partial class InMemoryChatStore
             [
                 .. _roomInvitations.Values
                     .Where(i => i.OrganizationId == organizationId
-                        && i.InviteeId == inviteeId
+                        && this.InviteeOf(i) == inviteeId
                         && i.Status == RoomInvitationStatus.Pending)
                     .OrderByDescending(static i => i.CreatedAt),
             ];
@@ -298,7 +308,7 @@ public sealed partial class InMemoryChatStore
             bool exists = _roomInvitations.Values.Any(i =>
                 i.OrganizationId == organizationId
                 && i.RoomId == roomId
-                && i.InviteeId == inviteeId
+                && this.InviteeOf(i) == inviteeId
                 && i.Status == RoomInvitationStatus.Pending);
 
             if (exists)
@@ -321,12 +331,12 @@ public sealed partial class InMemoryChatStore
                 MemberCount = memberCount,
                 InviterId = inviterId,
                 InviterDisplayName = inviterId.Value.ToString("N")[..6],
-                InviteeId = inviteeId,
                 Status = RoomInvitationStatus.Pending,
                 CreatedAt = nowUtc,
             };
 
             _roomInvitations[(organizationId, candidateInvitationId)] = record;
+            _roomInvitees[(organizationId, candidateInvitationId)] = inviteeId;
             return Task.FromResult((true, candidateInvitationId));
         }
     }
@@ -344,7 +354,7 @@ public sealed partial class InMemoryChatStore
         lock (_gate)
         {
             if (!_roomInvitations.TryGetValue((organizationId, invitationId), out RoomInvitationRecord? existing)
-                || existing.InviteeId != inviteeId
+                || this.InviteeOf(existing) != inviteeId
                 || existing.Status != RoomInvitationStatus.Pending)
             {
                 return Task.FromResult((false, RoomId.Empty, MemberId.Empty));
@@ -370,7 +380,7 @@ public sealed partial class InMemoryChatStore
         lock (_gate)
         {
             if (!_roomInvitations.TryGetValue((organizationId, invitationId), out RoomInvitationRecord? existing)
-                || existing.InviteeId != inviteeId
+                || this.InviteeOf(existing) != inviteeId
                 || existing.Status != RoomInvitationStatus.Pending)
             {
                 return Task.FromResult(RoomInvitationAcceptResult.NotFound);

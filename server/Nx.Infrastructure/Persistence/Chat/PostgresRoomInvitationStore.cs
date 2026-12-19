@@ -61,7 +61,6 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
                         MemberCount = reader.GetInt32(4),
                         InviterId = new MemberId(reader.GetGuid(5)),
                         InviterDisplayName = reader.GetString(6),
-                        InviteeId = new MemberId(reader.GetGuid(7)),
                         Status = (RoomInvitationStatus)reader.GetInt16(8),
                         CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false),
                     });

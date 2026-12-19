@@ -119,12 +119,6 @@ internal static class IdentityDataReaderMapper
             PrevValidUntil = await reader.IsDBNullAsync(7, ct).ConfigureAwait(false)
                 ? null
                 : await reader.GetFieldValueAsync<DateTimeOffset>(7, ct).ConfigureAwait(false),
-            RetiredHash1 = await reader.IsDBNullAsync(8, ct).ConfigureAwait(false)
-                ? null
-                : await reader.GetFieldValueAsync<byte[]>(8, ct).ConfigureAwait(false),
-            RetiredHash2 = await reader.IsDBNullAsync(9, ct).ConfigureAwait(false)
-                ? null
-                : await reader.GetFieldValueAsync<byte[]>(9, ct).ConfigureAwait(false),
             RetiredHash3 = await reader.IsDBNullAsync(10, ct).ConfigureAwait(false)
                 ? null
                 : await reader.GetFieldValueAsync<byte[]>(10, ct).ConfigureAwait(false),

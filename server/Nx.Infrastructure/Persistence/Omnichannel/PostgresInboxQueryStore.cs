@@ -10,7 +10,6 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
-using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -403,25 +402,6 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
             }
         }
 
-        List<ContactIdentity> identities = [];
-        using (NpgsqlCommand cmd = new(InboxQuerySql.ListContactIdentities, session.Connection, session.Transaction))
-        {
-            Add(cmd, organizationId.Value);
-            Add(cmd, id);
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    identities.Add(new ContactIdentity(
-                        reader.GetGuid(0),
-                        (ChannelKind)(byte)reader.GetInt16(1),
-                        reader.GetString(2),
-                        await reader.GetFieldValueAsync<DateTimeOffset>(3, ct).ConfigureAwait(false)));
-                }
-            }
-        }
-
         List<Guid> conversations = [];
         using (NpgsqlCommand cmd = new(InboxQuerySql.ListContactConversationIds, session.Connection, session.Transaction))
         {
@@ -445,7 +425,6 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
             Phone = phone,
             PhoneSource = phoneSource,
             AvatarObjectId = avatar,
-            Identities = identities,
             ConversationIds = conversations,
             UpdatedAt = updatedAt,
         };

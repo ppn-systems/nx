@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -16,18 +15,6 @@ namespace Nx.Architecture.Tests;
 /// </summary>
 public sealed class ChatRoomLifecycleStructureTests
 {
-    // Measured after prompt 198 (lines counted as '\n'): RoomCreationService 267, RoomMembershipService 256,
-    // ConnectionRoomBinder 65 (sum 588 = the 500-line pre-split file plus 88 lines of per-class usings, summary, constructor and null-check boilerplate); lower these, never raise them.
-    private static readonly Dictionary<string, int> s_fileLines = new(StringComparer.Ordinal)
-    {
-        ["RoomCreationService.cs"] = 267,
-        ["RoomMembershipService.cs"] = 256,
-        ["ConnectionRoomBinder.cs"] = 65,
-    };
-
-    private const int PreSplitLines = 500;
-    private const int BoilerplateAllowance = 88;
-
     private static string ApplicationFolder
         => Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Chat");
 
@@ -35,18 +22,13 @@ public sealed class ChatRoomLifecycleStructureTests
         => RepositoryLayout.Assemblies.Single(a => a.Project.AssemblyName == "Nx.Application").Assembly;
 
     [Fact]
-    public void RoomLifecycleServices_EachFileStaysWithinMeasuredBudget()
+    public void RoomLifecycleServices_EachInItsOwnFile()
     {
-        int total = 0;
-        foreach ((string name, int cap) in s_fileLines)
+        string[] files = ["RoomCreationService.cs", "RoomMembershipService.cs", "ConnectionRoomBinder.cs"];
+        foreach (string name in files)
         {
-            Assert.True(cap < PreSplitLines, $"{name}: pinned budget {cap} must be lower than the pre-split {PreSplitLines}.");
-            int lines = File.ReadAllText(Path.Combine(ApplicationFolder, name)).Count(static c => c == '\n');
-            total += lines;
-            Assert.True(lines <= cap, $"{name}: {lines} lines exceeds the pinned {cap}.");
+            Assert.True(File.Exists(Path.Combine(ApplicationFolder, name)), $"{name}: required room lifecycle file is missing.");
         }
-
-        Assert.True(total <= PreSplitLines + BoilerplateAllowance, $"Total {total} exceeds {PreSplitLines + BoilerplateAllowance}.");
     }
 
     [Fact]

@@ -35,6 +35,7 @@ The full mechanics live in the owning skill. Where an owner reads "… domain sk
 | Use reflection serializers (Newtonsoft, reflection-mode System.Text.Json, BinaryFormatter, MessagePack dynamic resolvers) | Nalix `[GenerateFormatter]` for wire, a `JsonSerializerContext` for the sidecar and client JSON | `csharp-aot` |
 | Suppress IL2xxx/IL3xxx/DAP warnings, add `<NoWarn>`, or `#nullable disable` | Fix the code. Use a proven `UnconditionalSuppressMessage` only with a reviewer's sign-off | `csharp-aot` |
 | Put a `Version=` in a `.csproj`, or add a package without the admission checklist | Add it to `Directory.Packages.props` and record the AOT and license check in the PR | `csharp-aot` |
+| Add or raise a per-file line-count budget, pin or cap in a test, prompt or doc | Assert structure (forbidden references, dependency direction, no new partials, required types) | `Nx.Architecture.Tests` (`NoLineBudgetTests`), `prompt-author` |
 | Call `DateTime.Now`/`UtcNow` or `Guid.NewGuid()` in logic that tests must control | Inject `TimeProvider` for time and use `Guid.CreateVersion7()` / `<Id>.NewVersion7()` for UUIDv7 identifiers | `csharp-aot`, `testing` |
 
 ## Privacy, logging, storage

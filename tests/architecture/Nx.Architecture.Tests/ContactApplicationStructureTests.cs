@@ -21,9 +21,6 @@ public sealed class ContactApplicationStructureTests
     public void ContactRelationshipService_HasNoRoomMembershipDependencies()
     {
         string path = ChatFile("ContactRelationshipService.cs");
-        int lines = File.ReadLines(path).Count();
-        Assert.True(lines <= 360, $"ContactRelationshipService.cs has {lines} lines (max 360).");
-
         string text = File.ReadAllText(path);
         foreach (string word in new[] { "IRoomStore", "IRoomPreferenceStore", "IRealtimeGroupManager", "AddRoomMembersAsync", "ClearRoomHistoryAsync", "RoomAuthorizer" })
         {
@@ -35,9 +32,6 @@ public sealed class ContactApplicationStructureTests
     public void RoomInvitationService_HasNoFriendshipOrPrivacyDependencies()
     {
         string path = ChatFile("RoomInvitationService.cs");
-        int lines = File.ReadLines(path).Count();
-        Assert.True(lines <= 230, $"RoomInvitationService.cs has {lines} lines (max 230).");
-
         string text = File.ReadAllText(path);
         foreach (string word in new[] { "IFriendshipStore", "IDirectMessagePolicyStore", "ContactsChangeKind.Friend", "ContactsChangeKind.Privacy" })
         {
