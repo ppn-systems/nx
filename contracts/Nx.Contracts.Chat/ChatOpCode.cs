@@ -171,6 +171,9 @@ public static class ChatOpCode
     /// <summary>Server reply carrying a page of oversee room history.</summary>
     public const ushort ReadOverseeRoomHistoryReply = 0x2073;
 
+    /// <summary>Client request updating the caller's per-room notification level.</summary>
+    public const ushort SetRoomNotifyLevel = 0x2090;
+
     /// <summary>Unsolicited server push delivering a committed room timeline change.</summary>
     public const ushort RoomTimelineEvent = 0x2800;
 

@@ -107,4 +107,8 @@ public sealed partial class RoomSummaryWire
     /// <summary>Preview text of the latest pinned message.</summary>
     [SerializeOrder(22)]
     public string PinnedMessagePreview { get; set; } = string.Empty;
+
+    /// <summary>The caller's stored notification level for the room.</summary>
+    [SerializeOrder(23)]
+    public NotifyLevel NotifyLevel { get; set; } = NotifyLevel.Default;
 }

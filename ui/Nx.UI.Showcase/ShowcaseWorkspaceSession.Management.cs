@@ -289,6 +289,10 @@ public sealed partial class ShowcaseWorkspaceSession
     }
 
     /// <inheritdoc />
+    public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
+        => Task.FromResult(OpStatus.Ok);
+
+    /// <inheritdoc />
     public Task<OpStatus> SetRoomPreferenceAsync(
         Guid roomId,
         bool isPinned,

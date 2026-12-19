@@ -32,11 +32,13 @@ internal static class WorkspaceModelMapper
     {
         bool isMine = s.SenderId == currentMemberId;
         bool mentionsMe = s.MentionAll;
+        bool mentionsMeDirectly = false;
         for (int i = 0; i < s.MentionIds.Count; i++)
         {
             if (s.MentionIds[i] == currentMemberId)
             {
                 mentionsMe = true;
+                mentionsMeDirectly = true;
                 break;
             }
         }
@@ -62,6 +64,7 @@ internal static class WorkspaceModelMapper
                     loc.Get("QuoteOriginalAuthorFallback"),
                     loc.Get("QuoteOriginalSnippetFallback")),
             MentionsMe = mentionsMe,
+            MentionsMeDirectly = mentionsMeDirectly,
             IsEdited = s.EditedAtUnixMs > 0,
             IsRecalled = s.IsRecalled,
             IsPinned = s.IsPinned,
@@ -127,6 +130,7 @@ internal static class WorkspaceModelMapper
             IsPinned = s.IsPinned,
             IsMuted = s.MutedUntilUnixMs != 0,
             MutedUntilUtc = MuteTimestampCodec.FromWireUnixMs(s.MutedUntilUnixMs),
+            NotifyLevel = s.NotifyLevel,
             IsHidden = s.IsHidden,
             MyRole = s.MyRole,
             MemberPermissions = s.MemberPermissions,

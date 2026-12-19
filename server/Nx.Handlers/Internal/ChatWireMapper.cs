@@ -132,6 +132,7 @@ internal static class ChatWireMapper
                 DisappearingSeconds = r.DisappearingSeconds,
                 PinnedMessageId = r.PinnedMessageId?.Value ?? Guid.Empty,
                 PinnedMessagePreview = r.PinnedMessagePreview,
+                NotifyLevel = r.NotifyLevel,
             };
         }
 

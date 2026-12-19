@@ -518,6 +518,26 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
+    public Task<bool> SetRoomNotifyLevelAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        NotifyLevel level,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? member))
+            {
+                return Task.FromResult(false);
+            }
+
+            _members[(organizationId, roomId, memberId)] = member with { NotifyLevel = level };
+            return Task.FromResult(true);
+        }
+    }
+
     public Task<IReadOnlyList<RoomSummaryRecord>> SyncRoomsAsync(
         OrganizationId organizationId,
         MemberId memberId,
@@ -594,6 +614,7 @@ public sealed partial class InMemoryChatStore :
                     DisappearingSeconds = room.DisappearingSeconds,
                     PinnedMessageId = latestPinned?.Id,
                     PinnedMessagePreview = latestPinned?.Body ?? string.Empty,
+                    NotifyLevel = membership.NotifyLevel,
                 });
             }
 

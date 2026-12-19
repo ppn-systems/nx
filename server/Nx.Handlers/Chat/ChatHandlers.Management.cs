@@ -189,6 +189,26 @@ public sealed partial class ChatHandlers
             static (rc, state, ct) => state._chatService.SetRoomPreferenceAsync(rc, state.roomId, state.isPinned, state.mutedUntil, state.isHidden, ct));
     }
 
+    /// <summary>Opcode <c>0x2090</c>. Updates the caller's personal notification level for a room.</summary>
+    [PacketOpcode(ChatOpCode.SetRoomNotifyLevel)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(30, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.SessionManageOwn)]
+    public ValueTask HandleSetRoomNotifyLevelAsync(IPacketContext<SetRoomNotifyLevel> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        RoomId roomId = new(context.Packet.RoomId);
+        NotifyLevel level = context.Packet.Level;
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_chatService, roomId, level),
+            static (rc, state, ct) => state._chatService.SetRoomNotifyLevelAsync(rc, state.roomId, state.level, ct));
+    }
+
     /// <summary>Opcode <c>0x204E</c>. Clears the caller's own visible history up to a sequence.</summary>
     [PacketOpcode(ChatOpCode.ClearRoomHistory)]
     [PacketPermission(PermissionLevel.GUEST)]

@@ -75,6 +75,9 @@ public sealed class RoomLifecycleRoundTripTests
         public Task<bool> SetRoomPreferenceAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, bool isPinned, DateTimeOffset? pinnedAtUtc, DateTimeOffset? mutedUntilUtc, bool isHidden, CancellationToken ct = default)
             => inner.SetRoomPreferenceAsync(organizationId, roomId, memberId, isPinned, pinnedAtUtc, mutedUntilUtc, isHidden, ct);
 
+        public Task<bool> SetRoomNotifyLevelAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, NotifyLevel level, CancellationToken ct = default)
+            => inner.SetRoomNotifyLevelAsync(organizationId, roomId, memberId, level, ct);
+
         public Task<bool> ClearRoomHistoryAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, long upToRoomSeq, CancellationToken ct = default)
         {
             this.SingleClearCalls++;

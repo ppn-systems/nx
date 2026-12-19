@@ -32,4 +32,5 @@ public sealed record ChatRoomSummarySnapshot(
     bool AllowNewMemberHistory = true,
     int DisappearingSeconds = 0,
     Guid PinnedMessageId = default,
-    string PinnedMessagePreview = "");
+    string PinnedMessagePreview = "",
+    NotifyLevel NotifyLevel = NotifyLevel.Default);

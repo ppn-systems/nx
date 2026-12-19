@@ -79,4 +79,7 @@ public sealed record RoomSummaryRecord
 
     /// <summary>Preview snippet of the latest pinned message.</summary>
     public string PinnedMessagePreview { get; init; } = string.Empty;
+
+    /// <summary>The caller's stored notification level for the room.</summary>
+    public NotifyLevel NotifyLevel { get; init; } = NotifyLevel.Default;
 }

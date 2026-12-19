@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Contracts.Chat;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -51,6 +52,31 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
             _ = first.Parameters.AddWithValue((object?)pinnedAtUtc ?? DBNull.Value);
             _ = first.Parameters.AddWithValue((object?)mutedUntilUtc ?? DBNull.Value);
             _ = first.Parameters.AddWithValue(isHidden);
+
+            object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return scalar is not null;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> SetRoomNotifyLevelAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        NotifyLevel level,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.UpdateRoomNotifyLevel);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(roomId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
+            _ = first.Parameters.AddWithValue((short)level);
 
             object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);

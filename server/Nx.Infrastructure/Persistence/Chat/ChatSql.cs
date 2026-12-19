@@ -237,7 +237,8 @@ internal static partial class ChatSql
                      AND (pm.expires_at IS NULL OR pm.expires_at > now())
                    ORDER BY pm.pinned_at DESC, pm.seq DESC
                    LIMIT 1
-               ), '') AS pinned_message_preview
+               ), '') AS pinned_message_preview,
+               rm.notify_level
         FROM room_member rm
         JOIN room r ON r.organization_id = rm.organization_id AND r.id = rm.room_id
         WHERE rm.organization_id = $1 AND rm.member_id = $2 AND r.archived_at IS NULL
@@ -426,6 +427,13 @@ internal static partial class ChatSql
         RETURNING member_id;
         """;
 
+    internal const string UpdateRoomNotifyLevel = """
+        UPDATE room_member
+        SET notify_level = $4
+        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
+        RETURNING member_id;
+        """;
+
     internal const string ClearRoomHistory = """
         UPDATE room_member
         SET cleared_before_seq = GREATEST(cleared_before_seq, $4)
@@ -487,7 +495,8 @@ internal static partial class ChatSql
                r.member_permissions,
                r.highlight_admin_messages,
                r.allow_new_member_history,
-               r.disappearing_seconds
+               r.disappearing_seconds,
+               rm_self.notify_level
         FROM room r
         INNER JOIN room_member rm_self
             ON rm_self.organization_id = r.organization_id AND rm_self.room_id = r.id AND rm_self.member_id = $2

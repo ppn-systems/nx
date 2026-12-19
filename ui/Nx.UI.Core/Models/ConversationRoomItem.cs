@@ -143,4 +143,7 @@ public sealed record ConversationRoomItem
 
     /// <summary>True when this 1-1 direct conversation is with a colleague who is not in the caller's friend list.</summary>
     public bool IsStranger { get; init; }
+
+    /// <summary>Stored per-member notification level.</summary>
+    public NotifyLevel NotifyLevel { get; init; } = NotifyLevel.Default;
 }

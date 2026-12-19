@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -24,6 +25,13 @@ public interface IRoomPreferenceService
         bool isPinned,
         long mutedUntilUnixMs,
         bool isHidden,
+        CancellationToken ct = default);
+
+    /// <summary>Updates the caller's personal notification level for a room.</summary>
+    Task<OpStatus> SetRoomNotifyLevelAsync(
+        RequestContext context,
+        RoomId roomId,
+        NotifyLevel level,
         CancellationToken ct = default);
 
     /// <summary>Clears the caller's visible room history up to <paramref name="upToRoomSeq"/>.</summary>

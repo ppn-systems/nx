@@ -107,6 +107,37 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
     }
 
     /// <inheritdoc />
+    public async Task<OpStatus> SetRoomNotifyLevelAsync(
+        RequestContext context,
+        RoomId roomId,
+        NotifyLevel level,
+        CancellationToken ct = default)
+    {
+        if (roomId.IsEmpty || level is not (NotifyLevel.Default or NotifyLevel.All or NotifyLevel.Mentions or NotifyLevel.None))
+        {
+            return OpStatus.Invalid;
+        }
+
+        bool updated = await _preferenceStore
+            .SetRoomNotifyLevelAsync(context.OrganizationId, roomId, context.MemberId, level, ct)
+            .ConfigureAwait(false);
+
+        if (!updated)
+        {
+            return OpStatus.NotFound;
+        }
+
+        await _chatNotifier.PublishRoomListChangedAsync(
+            context.OrganizationId,
+            context.MemberId,
+            roomId,
+            RoomListChangeKind.MetadataUpdated,
+            ct: ct).ConfigureAwait(false);
+
+        return OpStatus.Ok;
+    }
+
+    /// <inheritdoc />
     public async Task<OpStatus> ClearRoomHistoryAsync(
         RequestContext context,
         RoomId roomId,

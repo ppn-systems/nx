@@ -1821,4 +1821,25 @@
   <data name="PrivacyNoticeSignOut" xml:space="preserve">
     <value>Đăng xuất</value>
   </data>
+  <data name="QuickActionNotifyLabel" xml:space="preserve">
+    <value>Thông báo</value>
+  </data>
+  <data name="NotifyLevelModalTitle" xml:space="preserve">
+    <value>Thông báo của cuộc trò chuyện</value>
+  </data>
+  <data name="NotifyLevelModalPrompt" xml:space="preserve">
+    <value>Chọn khi nào bạn muốn được thông báo về tin nhắn mới.</value>
+  </data>
+  <data name="NotifyLevelOptionDefault" xml:space="preserve">
+    <value>Mặc định</value>
+  </data>
+  <data name="NotifyLevelOptionAll" xml:space="preserve">
+    <value>Mọi tin nhắn</value>
+  </data>
+  <data name="NotifyLevelOptionMentions" xml:space="preserve">
+    <value>Chỉ khi được nhắc đến hoặc trả lời</value>
+  </data>
+  <data name="NotifyLevelOptionNone" xml:space="preserve">
+    <value>Tắt (trừ khi được @nhắc trực tiếp)</value>
+  </data>
 </root>

@@ -357,6 +357,19 @@
                             </StackPanel>
                         </Button>
 
+                        <!-- Notification level -->
+                        <Button Command="{Binding RoomActions.NotifyLevel.OpenCommand}"
+                                Width="64"
+                                Padding="4,6"
+                                Background="Transparent">
+                            <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                <Border Width="36" Height="36" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Bell}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Border>
+                                <TextBlock Text="{Binding L.QuickActionNotifyLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+
                         <!-- Pin / Unpin -->
                         <Button Command="{Binding RoomActions.TogglePinCommand}"
                                 Width="64"

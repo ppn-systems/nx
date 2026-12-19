@@ -443,7 +443,7 @@ public sealed partial class SocketSession
             wire.ExpiresAtUnixMs);
     }
 
-    private static ChatRoomSummarySnapshot CopyRoomSummary(RoomSummaryWire w)
+    internal static ChatRoomSummarySnapshot CopyRoomSummary(RoomSummaryWire w)
         => new(
             w.RoomId,
             w.Kind,
@@ -467,5 +467,6 @@ public sealed partial class SocketSession
             w.AllowNewMemberHistory,
             w.DisappearingSeconds,
             w.PinnedMessageId,
-            w.PinnedMessagePreview ?? string.Empty);
+            w.PinnedMessagePreview ?? string.Empty,
+            w.NotifyLevel);
 }
