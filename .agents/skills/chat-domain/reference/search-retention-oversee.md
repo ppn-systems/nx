@@ -22,9 +22,9 @@
 SELECT m.room_id, m.seq, m.id, m.created_at,
        ts_headline('nx_vi', m.body, q, 'MaxFragments=1') AS snippet  -- verify headline cost
   FROM message m
-  JOIN room_member rm ON rm.room_id = m.room_id AND rm.member_id = @Me AND rm.org_id = @OrgId
+  JOIN room_member rm ON rm.room_id = m.room_id AND rm.member_id = @Me AND rm.organization_id = @OrgId
  CROSS JOIN websearch_to_tsquery('nx_vi', @Q) q
- WHERE m.org_id = @OrgId AND m.search_tsv @@ q
+ WHERE m.organization_id = @OrgId AND m.search_tsv @@ q
    AND m.recalled_at IS NULL
    AND (@RoomId IS NULL OR m.room_id = @RoomId)
    AND (@FromId IS NULL OR m.sender_id = @FromId)

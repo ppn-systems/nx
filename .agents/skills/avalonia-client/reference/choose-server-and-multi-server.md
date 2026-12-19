@@ -61,24 +61,25 @@ flowchart TD
     lastProbeAt) plus the accounts per server (`orgId`, `accountId`, display
     name, avatar file id).
   - It contains no messages and no tokens.
-- **Identity key:** `scopeKey = hex(SHA-256(serverId|orgId|accountId))[0..16]`. Use it for folder
+- **Identity key:** `scopeKey` = 16 lowercase hex characters of FNV-1a 64 over `serverId|organizationId|memberId`
+  (`ServerScopeKey.Compute`, `ui/Nx.UI.Core/Models/ServerScopeKey.cs`). Use it for folder
   names and secure-store prefixes. Never put emails or names in paths.
-- **Folder per scope:** `<appData>/Nx/scopes/<scopeKey>/` containing `chat.db`, `media/`,
-  `drafts` (in DB), and `logs/` (scrubbed).
+- **On disk:** `<appData>/scopes/<scopeKey>/workspace.db` (SQLite, encrypted) and
+  `<appData>/media/<scopeKey>/<objectId:N>` (encrypted media cache); `<appData>` is
+  `%LocalAppData%/PPNSystems/Nx` (`ClientStoragePaths`). Drafts live in the database.
 - **Rail:** the server rail shows each server once. Multiple accounts on the same server
   (different orgs on SaaS) appear as stacked avatars with an account switcher. Each account is its
   own `ServerScope`.
 - **Connections:**
   - Desktop: keep all signed-in scopes connected (cap TBD, e.g. 10; others idle-connect on focus).
   - Mobile: only the foreground scope stays connected; the rest rely on push.
-- **Removing a server or signing out:**
+- **Removing a server or signing out:** (this is `AppShellViewModel.SignOutActiveScopeAsync`, `ui/Nx.UI.ViewModels/Shell/AppShellViewModel.cs`)
   1. Unregister the push token for that scope (best-effort).
-  2. Send the logout packet.
-  3. Dispose the scope.
-  4. Delete the scope folder and secure-store entries.
+  2. Send the sign-out packet.
+  3. Dispose the scope (workspace, connection).
+  4. Remove only the session token from the vault. **Never delete the scope folder, the SQLite database, its key (`db.key`) or the media cache on sign-out**; they stay on disk, encrypted, so signing in again finds the same data.
   5. Recompute badges.
-- **Org admin remote wipe / account disabled:** perform the same wipe when the server signals it
-  (`chat-domain` / auth skill).
+- **Org admin remote wipe / account disabled:** not implemented. Do not add deletion of local data without an owner decision (see `offline-sync-and-storage.md`, "Retention and local data").
 
 ## Unread badges across servers
 

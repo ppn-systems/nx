@@ -38,7 +38,7 @@ them.
 - **Keep servers and accounts apart.** Every server+account pair gets its own scope: its own
   Nalix session, SQLite file, media cache, secure-store entries, and messenger. No static
   caches, no `WeakReferenceMessenger.Default` for scoped events, and no ViewModel shared across
-  servers. Signing out wipes exactly that scope.
+  servers. Signing out removes only that scope's session token; its local SQLite store and encrypted media cache are kept (owner rule).
 - **Only verified servers.** A server is added only after a Nalix WebSocket probe and the user's confirmation of its
   key fingerprint. Its X25519 key is pinned in `TransportOptions.ServerPublicKey` with
   `AllowTofu = false`. The SDK default is `AllowTofu = true`, so always override it. A key
@@ -64,7 +64,7 @@ them.
 | CommunityToolkit.Mvvm source generators (`[ObservableProperty]` on partial properties, `[RelayCommand]`) | Zero reflection. Generated INPC is trim/AOT-safe. |
 | `ListBox`/`ItemsControl` + `VirtualizingStackPanel`, chronological order, explicit anchor management | Built into Avalonia 12 core. `ItemsRepeater` is not in core; verify package status before using it. |
 | Messages carry `width/height` (+ TBD blurhash) for media | Reserved sizes keep the virtualizer from jumping during scroll and history paging. |
-| One SQLite DB per (server, org, account) | Mirrors Mattermost/Rocket.Chat mobile. Wipe = delete a folder. No cross-tenant joins are possible. |
+| One SQLite DB per (server, org, account) | Mirrors Mattermost/Rocket.Chat mobile. One scope = one database file, so retention and removal act on a single scope. No cross-tenant joins are possible. |
 | Per-room sync cursors + outbox with client message id | Idempotent resend after reconnect or resume. Dedupe optimistic echoes (`chat-domain`). |
 | Embed Inter (`Avalonia.Fonts.Inter`) in `Nx.Shell`; rely on OS color emoji fallback | Consistent Vietnamese typography across desktop/mobile; system fonts handle color emoji natively. |
 | Fluent theme + token resource dictionaries; Light/Dark/System via `ThemeVariant` | Matches existing team conventions. Theme changes need no restyle. |
@@ -131,7 +131,7 @@ tests/app/Nx.UI.Tests      xunit 2.9.x + Avalonia.Headless + Avalonia.Skia view 
 | Message list, history paging, scroll anchor, markdown/emoji/images/video, composer, IME matrix | `reference/message-list-and-composer.md` |
 | Choose-server flow, server probe, key pinning, sign-in, multi-server/account, badges | `reference/choose-server-and-multi-server.md` |
 | Android/iOS/desktop constraints, lifecycle, push handoff, notifications, deep links | `reference/platform-heads.md` |
-| Local DB schema, offline cache, outbox, per-room cursors, media cache, wipe/retention | `reference/offline-sync-and-storage.md` |
+| Local DB schema, offline cache, outbox, per-room cursors, media cache, retention | `reference/offline-sync-and-storage.md` |
 | Accessibility, theming, localization (vi/en), UI testing | `reference/a11y-theming-testing.md` |
 
 ## Open (TBD)
