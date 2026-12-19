@@ -5,34 +5,36 @@ using System;
 using System.Globalization;
 using Nalix.Hosting;
 using Nalix.Network.Options;
-using Nx.Handlers.Throttling;
+using Nalix.Runtime.Options;
 
 namespace Nx.Host.Configuration;
 
 /// <summary>
-/// Per-client-address throttling: connection quotas and the per-address packet-limit multiple. Defaults are sized for an office behind one NAT address.
+/// Per-client-address throttling: connection quotas and the global (framework-packet) token bucket. Defaults are sized for an office behind one NAT address.
 /// </summary>
 internal sealed class ThrottlingOptions
 {
     internal const string MaxConnectionsPerIpVariable = "NX_MAX_CONNECTIONS_PER_IP";
     internal const string ConnectAttemptsVariable = "NX_CONNECT_ATTEMPTS_PER_IP_WINDOW";
-    internal const string AddressFactorVariable = "NX_RATE_LIMIT_IP_FACTOR";
+    internal const string RateLimitCapacityVariable = "NX_RATE_LIMIT_CAPACITY";
+    internal const string RateLimitRefillVariable = "NX_RATE_LIMIT_REFILL_PER_SECOND";
 
     public int MaxConnectionsPerIp { get; init; } = 600;
 
     public int ConnectAttemptsPerWindow { get; init; } = 1500;
 
-    public int AddressFactor { get; init; } = 50;
+    public int RateLimitCapacity { get; init; } = 1500;
 
-    public RateLimitSettings RateLimit => RateLimitSettings.Default with { AddressFactor = this.AddressFactor };
+    public int RateLimitRefillPerSecond { get; init; } = 200;
 
-    /// <summary>Parses the three environment values; empty means default, and errors name the variable only, never the value.</summary>
-    internal static ThrottlingOptions Parse(string? perIp, string? window, string? factor)
+    /// <summary>Parses the four environment values; empty means default, and errors name the variable only, never the value.</summary>
+    internal static ThrottlingOptions Parse(string? perIp, string? window, string? capacity, string? refill)
         => new()
         {
             MaxConnectionsPerIp = ParseInt(perIp, MaxConnectionsPerIpVariable, 600, 1, 10_000),
             ConnectAttemptsPerWindow = ParseInt(window, ConnectAttemptsVariable, 1500, 1, 1_000_000),
-            AddressFactor = ParseInt(factor, AddressFactorVariable, 50, 1, 1000),
+            RateLimitCapacity = ParseInt(capacity, RateLimitCapacityVariable, 1500, 1, 1_000_000),
+            RateLimitRefillPerSecond = ParseInt(refill, RateLimitRefillVariable, 200, 1, 100_000),
         };
 
     private static int ParseInt(string? raw, string variable, int fallback, int min, int max)
@@ -55,6 +57,8 @@ internal sealed class ThrottlingOptions
     {
         int perIp = this.MaxConnectionsPerIp;
         int window = this.ConnectAttemptsPerWindow;
+        int capacity = this.RateLimitCapacity;
+        int refill = this.RateLimitRefillPerSecond;
         _ = builder.Configure<ConnectionQuotaOptions>(o =>
         {
             o.MaxConnectionsPerIpAddress = perIp;
@@ -62,6 +66,13 @@ internal sealed class ThrottlingOptions
             o.MaxConnectionsPerSubnet = Math.Min(100_000, perIp * 2);
             o.MaxSubnetConnectionsPerWindow = Math.Min(10_000_000, window * 2);
             o.MinConnectionIntervalMs = 0;
+        });
+
+        // Only the global bucket fields: HardLockoutSeconds and MaxSoftViolations also feed every attributed handler's default.
+        _ = builder.Configure<TokenBucketOptions>(o =>
+        {
+            o.CapacityTokens = capacity;
+            o.RefillTokensPerSecond = refill;
         });
 
         return builder;

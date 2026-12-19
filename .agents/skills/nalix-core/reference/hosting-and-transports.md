@@ -39,11 +39,12 @@ await using NetworkApplication app = NetworkApplication.CreateBuilder()
     .UseSecureConnections(cfg.IdentityKeyPath)   // explicit path; maps Handshake + PoW + SystemControl
     .UseSessions()                               // SessionHandlers + session store/observer
     .UseGroups()                                 // InMemoryGroupStore + GroupMembershipObserver
+    .Configure<TokenBucketOptions>(o => { o.CapacityTokens = cfg.RateCapacity; o.RefillTokensPerSecond = cfg.RateRefill; }) // global bucket only
     .UseTimeSync()
     .ConfigureDispatchOptions(o => o
         .WithMiddleware(new PermissionMiddleware())   //                        (-50)
         .WithMiddleware(protocolGate)            // ProtocolGateMiddleware     (10)
-        .WithMiddleware(new ScopedRateLimitMiddleware(limiter, logger))  //                        (50)
+        .WithMiddleware(new RateLimitMiddleware(policy, bucket))  //                        (50)
         .WithMiddleware(new TimeoutMiddleware())      //                        (75)
         .WithMiddleware(orgScope)                // OrgScopeMiddleware         (100)
         .WithMiddleware(handlerFault))           // HandlerFaultMiddleware     (110)
@@ -61,6 +62,7 @@ Rules:
   tuning in one block for review.
 - Policy attributes (`[PacketPermission]`, `[PacketRateLimit]`, `[PacketTimeout]`) do nothing unless the matching
   middleware is registered (`NALIX114`). The list above is mandatory; a host test in `Nx.Host.Tests` asserts it.
+- The global bucket (packets without `[PacketRateLimit]`) honours `CapacityTokens`/`RefillTokensPerSecond`; attributed handlers honour only the attribute's rps/burst plus the inherited lockout defaults, so leave `HardLockoutSeconds`/`MaxSoftViolations` at defaults.
 - `ActivateAsync`/`DeactivateAsync` share a non-reentrant gate: call `RunAsync` once; never double-activate.
 - Nalix options also bind from its INI configuration loader. Nx sets them in code from Nx config; do not ship a
   second, divergent INI.

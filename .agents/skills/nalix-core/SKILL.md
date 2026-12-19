@@ -84,7 +84,7 @@ server→client events in the band's upper half. Full rules: `reference/packets-
 | :--- | :--- | :--- | :--- |
 | -50 | `PermissionMiddleware` | Nalix (fixed) | Coarse `PermissionLevel` check, fail-closed. |
 | 10 | `ProtocolGateMiddleware` | `Nx.Handlers` | Allows Nalix `< 0x0100`, `WireHello` (`0x7F01`), and negotiated connections; disconnects otherwise. |
-| 50 | `ScopedRateLimitMiddleware` | `Nx.Handlers` | Per-connection bucket at the handler's `[PacketRateLimit]` values plus a per-address aggregate at `NX_RATE_LIMIT_IP_FACTOR` times those values; replaces Nalix `RateLimitMiddleware`. |
+| 50 | `RateLimitMiddleware` | Nalix (fixed) | Standard Nalix per-address token bucket: `[PacketRateLimit(rps, burst)]` buckets per (address, opcode/`PolicyId`), plus one global bucket for packets without the attribute, sized by `NX_RATE_LIMIT_CAPACITY` / `NX_RATE_LIMIT_REFILL_PER_SECOND`. |
 | 75 | `TimeoutMiddleware` | Nalix (fixed) | Bounds handler time via `[PacketTimeout]`. |
 | 100 | `OrgScopeMiddleware` | `Nx.Handlers` | Bind/verify principal + org; reject cross-org targets; fine-grained permission checks. |
 | 110 | `HandlerFaultMiddleware` | `Nx.Handlers` | Catches unhandled handler exceptions, logs with correlation ID, replies with fault `OpStatus`. |
@@ -92,7 +92,7 @@ server→client events in the band's upper half. Full rules: `reference/packets-
 Nalix's built-in orders are fixed by their attributes. Nx middleware slots in around them; do not subclass
 the built-ins to re-order. Detail: `reference/handlers-and-middleware.md`.
 
-- Packet rate limits are per host (`ScopedRateLimiter`, registered per `Startup.BuildCore`); the `ConnectionGuard` and its `ConnectionQuotaOptions` stay process-wide Nalix singletons, so a test that builds a second host with different quota settings must remove the `IConnectionGuard`/`ConnectionGuard`/`IProofOfWorkPolicy` registrations first.
+- Packet rate limiters (`TokenBucketLimiter`, `PolicyRateLimiter`) are created per `Startup.BuildCore` and registered in `InstanceManager` (bucket first); the `ConnectionGuard` and its `ConnectionQuotaOptions` stay process-wide Nalix singletons, so a test that builds a second host with different quota settings must remove the `IConnectionGuard`/`ConnectionGuard`/`IProofOfWorkPolicy` registrations first.
 
 ## Decisions (with one-line rationale)
 
@@ -135,7 +135,7 @@ the built-ins to re-order. Detail: `reference/handlers-and-middleware.md`.
 - Resume restores Nalix's user group only; Nx org/channel groups must be rejoined after `WireHello` + auth.
 - SDK `RequestAsync` does not surface a server `Directive` FAIL; the caller sees a timeout (verify in
   `Nalix.SDK/Transport/Extensions/RequestExtensions.cs`). `Nx.Socket` correlates Directives itself; upstream fix TBD.
-- Rate limiting and connection quotas are per IP only. Nx adds per-account limits.
+- Rate limiting and connection quotas are per client address only: an office behind one NAT shares every bucket. `[PacketRateLimit]` values are per address and are NOT raised for office size. Interim: a restart with 100+ clients behind one address can self-throttle at login/sync. Planned fix: upstream Nalix `RateLimitPartition.Connection` + `EndpointAggregateMultiplier` via standard `TokenBucketOptions`. Nx adds per-account limits.
 
 ## Detail reference — load when needed
 
