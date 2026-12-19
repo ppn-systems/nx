@@ -577,11 +577,7 @@ public sealed partial class WorkspaceViewModel
     /// <summary>Gets the rate-limit notice child view model.</summary>
     public RateLimitBannerViewModel RateLimit => _rateLimit ??= new(_session, _dispatcher, _time);
 
-    private void AttachSessionEvents()
-    {
-        this.AttachConnection();
-        _ = this.RateLimit;
-    }
+    private void AttachSessionEvents() { this.AttachConnection(); _ = this.RateLimit; }
 
     private void ReleaseSessionSubscriptions()
     {
