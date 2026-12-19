@@ -219,6 +219,8 @@ internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganiza
 
     public bool FailBatchUpdate { get; set; }
 
+    public int LoadPermissionInputsCalls { get; private set; }
+
     public int TotalCalls { get; private set; }
 
     /// <summary>1-based call number of <c>UpdateMemberRoleSummaryAndBumpEpochAsync</c> that throws; <c>0</c> never throws.</summary>
@@ -231,6 +233,7 @@ internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganiza
         this.ListMembersByRolesCalls = 0;
         this.UpdateSummaryCalls = 0;
         this.TotalCalls = 0;
+        this.LoadPermissionInputsCalls = 0;
         this.ListAssignmentsBatchCalls = 0;
         this.UpdateSummariesBatchCalls = 0;
         this.FailBatchUpdate = false;
@@ -255,6 +258,13 @@ internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganiza
         this.TotalCalls++;
         this.ListMemberRoleAssignmentsCalls++;
         return inner.ListMemberRoleAssignmentsAsync(organizationId, memberId, ct);
+    }
+
+    public Task<MemberPermissionInputs> LoadMemberPermissionInputsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+    {
+        this.TotalCalls++;
+        this.LoadPermissionInputsCalls++;
+        return inner.LoadMemberPermissionInputsAsync(organizationId, memberId, ct);
     }
 
     public Task<IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)>> ListMemberRoleAssignmentsForMembersAsync(OrganizationId organizationId, IReadOnlyList<MemberId> memberIds, CancellationToken ct = default)

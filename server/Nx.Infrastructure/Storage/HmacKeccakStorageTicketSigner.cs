@@ -63,11 +63,8 @@ public sealed class HmacKeccakStorageTicketSigner : IStorageTicketSigner
             return false;
         }
 
-        byte[] payloadBuffer = new byte[Base64Url.GetMaxDecodedLength(payloadPart.Length)];
-        Span<byte> providedTag = stackalloc byte[32];
-        if (!Base64Url.TryDecodeFromChars(payloadPart, payloadBuffer, out int payloadLength)
-            || !Base64Url.TryDecodeFromChars(tagPart, providedTag, out int tagLength)
-            || tagLength != 32)
+        byte[] providedTag = new byte[32];
+        if (!TryDecodeParts(payloadPart, tagPart, providedTag, out byte[] payloadBuffer, out int payloadLength))
         {
             return false;
         }
@@ -88,8 +85,7 @@ public sealed class HmacKeccakStorageTicketSigner : IStorageTicketSigner
         }
 
         string method = parts[0];
-        if (!string.Equals(method, "PUT", StringComparison.Ordinal)
-            && !string.Equals(method, "GET", StringComparison.Ordinal))
+        if (method is not ("PUT" or "GET" or "HEAD" or "DELETE"))
         {
             return false;
         }
@@ -118,6 +114,31 @@ public sealed class HmacKeccakStorageTicketSigner : IStorageTicketSigner
             ExpiresAtUnixMs = expiresAtUnixMs,
         };
         return true;
+    }
+
+    private static bool TryDecodeParts(string payloadPart, string tagPart, byte[] tag, out byte[] payload, out int payloadLength)
+    {
+        payload = [];
+        payloadLength = 0;
+        try
+        {
+            byte[] buffer = new byte[Base64Url.GetMaxDecodedLength(payloadPart.Length)];
+            if (!Base64Url.TryDecodeFromChars(payloadPart, buffer, out int written)
+                || !Base64Url.TryDecodeFromChars(tagPart, tag, out int tagLength)
+                || tagLength != 32)
+            {
+                return false;
+            }
+
+            payload = buffer;
+            payloadLength = written;
+            return true;
+        }
+        catch (FormatException)
+        {
+            // Malformed base64url is an invalid ticket, never a server error.
+            return false;
+        }
     }
 
     private static string BuildPayloadString(StoragePresignTicket ticket)
