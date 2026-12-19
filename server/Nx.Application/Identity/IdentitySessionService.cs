@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,7 +24,7 @@ namespace Nx.Application.Identity;
 
 /// <summary>
 /// Orchestrates standalone password sign-in for pre-provisioned organizations and members,
-/// opaque session token rotation, retired token-reuse theft revocation, and delegates account management.
+/// opaque session token rotation, and retired token-reuse theft revocation.
 /// </summary>
 public sealed class IdentitySessionService : IIdentitySessionService
 {
@@ -35,7 +34,6 @@ public sealed class IdentitySessionService : IIdentitySessionService
     private readonly ConnectionAuthThrottle _authThrottle;
     private readonly IMemberPermissionResolver _permissionResolver;
     private readonly ISessionRealtimeControl _realtimeControl;
-    private readonly IMemberAccountService _memberAccountService;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<IdentitySessionService> _logger;
     private readonly string _dummyPasswordHash;
@@ -47,7 +45,6 @@ public sealed class IdentitySessionService : IIdentitySessionService
         IOrganizationStore organizationStore,
         IMemberDirectoryReader memberDirectory,
         IDeviceSessionStore sessionStore,
-        IMemberAccountService memberAccountService,
         ConnectionAuthThrottle authThrottle,
         IMemberPermissionResolver permissionResolver,
         ISessionRealtimeControl realtimeControl,
@@ -59,7 +56,6 @@ public sealed class IdentitySessionService : IIdentitySessionService
         ArgumentNullException.ThrowIfNull(organizationStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(sessionStore);
-        ArgumentNullException.ThrowIfNull(memberAccountService);
         ArgumentNullException.ThrowIfNull(authThrottle);
         ArgumentNullException.ThrowIfNull(permissionResolver);
         ArgumentNullException.ThrowIfNull(realtimeControl);
@@ -69,7 +65,6 @@ public sealed class IdentitySessionService : IIdentitySessionService
         _organizationStore = organizationStore;
         _memberDirectory = memberDirectory;
         _sessionStore = sessionStore;
-        _memberAccountService = memberAccountService;
         _authThrottle = authThrottle;
         _permissionResolver = permissionResolver;
         _realtimeControl = realtimeControl;
@@ -559,38 +554,4 @@ public sealed class IdentitySessionService : IIdentitySessionService
 
         return OpStatus.Ok;
     }
-
-    /// <inheritdoc />
-    public Task<ProvisionMemberOutcome> ProvisionMemberAsync(
-        RequestContext context,
-        ProvisionMemberCommand command,
-        CancellationToken ct = default)
-        => _memberAccountService.ProvisionMemberAsync(context, command, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> ChangeOwnPasswordAsync(
-        RequestContext context,
-        ChangeOwnPasswordCommand command,
-        CancellationToken ct = default)
-        => _memberAccountService.ChangeOwnPasswordAsync(context, command, ct);
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, IReadOnlyList<MemberRecord> Members)> ListOrganizationMembersAsync(
-        RequestContext context,
-        CancellationToken ct = default)
-        => _memberAccountService.ListOrganizationMembersAsync(context, ct);
-
-    /// <inheritdoc />
-    public Task<MemberProfileOutcome> GetMemberProfileAsync(
-        RequestContext context,
-        MemberId? targetMemberId,
-        CancellationToken ct = default)
-        => _memberAccountService.GetMemberProfileAsync(context, targetMemberId, ct);
-
-    /// <inheritdoc />
-    public Task<MemberProfileOutcome> UpdateOwnProfileAsync(
-        RequestContext context,
-        UpdateOwnProfileCommand command,
-        CancellationToken ct = default)
-        => _memberAccountService.UpdateOwnProfileAsync(context, command, ct);
 }

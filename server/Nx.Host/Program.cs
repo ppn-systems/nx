@@ -190,10 +190,11 @@ public static class Program
                 logger,
                 realtime =>
                 {
+                    MemberPermissionResolver permissionResolver = new(identity.Roles, identity.RoleBatch, store, realtime, TimeProvider.System);
                     OrganizationRbacService rbacService = new(
                         identity.Roles,
                         store,
-                        new MemberPermissionResolver(identity.Roles, identity.RoleBatch, store, realtime, TimeProvider.System),
+                        permissionResolver,
                         realtime,
                         TimeProvider.System);
                     MemberAccountService memberAccountService = new(
@@ -209,15 +210,21 @@ public static class Program
                         identity.Organizations,
                         store,
                         identity.Sessions,
-                        memberAccountService,
                         authThrottle,
-                        rbacService,
+                        permissionResolver,
                         realtime,
                         TimeProvider.System,
                         loggerFactory.CreateLogger<IdentitySessionService>(),
                         pushStore,
                         identity.AuditWriter);
-                    return (service, rbacService, authThrottle.ClearConnection);
+                    return new IdentityServices
+                    {
+                        Sessions = service,
+                        Members = memberAccountService,
+                        Rbac = rbacService,
+                        PermissionResolver = permissionResolver,
+                        OnConnectionRemoved = authThrottle.ClearConnection,
+                    };
                 },
                 chatPresenceFactory: (realtime, presence) => ChatComposition.CreateChatServices(
                     chatStores,

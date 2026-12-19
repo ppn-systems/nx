@@ -16,7 +16,7 @@ namespace Nx.Abstractions.Identity;
 /// Application service managing organization system/custom RBAC roles, inheritance DAG validation,
 /// permission-subset anti-escalation, time-boxed assignments, and live permission fan-out.
 /// </summary>
-public interface IOrganizationRbacService : IMemberPermissionResolver
+public interface IOrganizationRbacService
 {
     /// <summary>Lists all system and custom roles in <paramref name="context"/>'s organization.</summary>
     Task<IReadOnlyList<OrganizationRoleDefinition>> ListRolesAsync(

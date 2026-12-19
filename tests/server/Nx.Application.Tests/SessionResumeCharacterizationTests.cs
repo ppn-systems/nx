@@ -410,14 +410,12 @@ public sealed class SessionResumeCharacterizationTests
             this.Members = new CountingMemberDirectory(this.Store, this.Log, this);
             this.Roles = new LoggedRoleStore(this.Store, this.Log);
             this.Resolver = new MemberPermissionResolver(this.Roles, this.Roles, this.Members, this.Realtime, this.Time);
-            OrganizationRbacService rbac = new(this.Roles, this.Members, this.Resolver, this.Realtime, this.Time);
             this.Service = new IdentitySessionService(
                 this.Organizations,
                 this.Members,
                 this.Sessions,
-                new MemberAccountService(this.Members, this.Store, this.Roles, this.Sessions, this.Realtime, this.Time),
                 this.Throttle,
-                rbac,
+                this.Resolver,
                 this.Realtime,
                 this.Time,
                 NullLogger<IdentitySessionService>.Instance,
