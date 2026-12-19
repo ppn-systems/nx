@@ -9,13 +9,9 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
-using Nx.Connector.Zalo.Media;
-using Nx.Contracts.Storage;
-using Nx.Domain.Identifiers;
-using Nx.Domain.Storage;
 using Xunit;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Satellites.Media.Tests;
 
 /// <summary>Real S3 round trip against SeaweedFS (the S3-compatible server the sidecar tests use): the connector uploads under the server-built key and reads it back.</summary>
 [Trait("Category", "Integration")]
@@ -60,39 +56,25 @@ public sealed class S3MediaBlobStoreIntegrationTests : IClassFixture<SeaweedS3Fi
     [Fact]
     public async Task Upload_StoresTheObjectUnderTheExpectedKey_AndReadsItBack()
     {
-        using S3MediaBlobStore store = new(new ZaloMediaOptions
-        {
-            Bucket = _bucket,
-            Endpoint = this.Endpoint,
-            AccessKey = AccessKey,
-            SecretKey = SecretKey,
-            ForcePathStyle = true,
-        });
-        OrganizationId org = OrganizationId.NewVersion7();
-        StorageObjectId id = StorageObjectId.NewVersion7();
-        string key = StorageDomainPolicy.BuildObjectKey(org, StorageObjectPurpose.OmniMedia, id);
+        using S3MediaBlobStore store = new(new S3BlobStoreSettings(_bucket, AccessKey, SecretKey, this.Endpoint, ForcePathStyle: true));
+        Guid org = Guid.NewGuid();
+        Guid id = Guid.NewGuid();
+        string key = $"{org:N}/omni-media/{id:N}";
 
-        await store.PutAsync(key, MediaBytes.Png, "image/png", default).ConfigureAwait(true);
+        await store.PutAsync(key, MediaTestBytes.Png, "image/png", default).ConfigureAwait(true);
 
         using AmazonS3Client verify = this.CreateClient();
         GetObjectMetadataResponse metadata = await verify.GetObjectMetadataAsync(_bucket, key).ConfigureAwait(true);
         Assert.Equal("image/png", metadata.Headers.ContentType);
-        Assert.Equal(MediaBytes.Png.Length, metadata.ContentLength);
-        Assert.Equal(MediaBytes.Png, await store.GetAsync(key, 1024, default).ConfigureAwait(true));
-        Assert.Matches($"^{org.Value:N}/omni-media/{id.Value:N}$", key);
+        Assert.Equal(MediaTestBytes.Png.Length, metadata.ContentLength);
+        Assert.Equal(MediaTestBytes.Png, await store.GetAsync(key, 1024, default).ConfigureAwait(true));
+        Assert.Matches($"^{org:N}/omni-media/{id:N}$", key);
     }
 
     [Fact]
     public async Task Get_RefusesObjectsLargerThanTheCap_AndReportsMissingKeys()
     {
-        using S3MediaBlobStore store = new(new ZaloMediaOptions
-        {
-            Bucket = _bucket,
-            Endpoint = this.Endpoint,
-            AccessKey = AccessKey,
-            SecretKey = SecretKey,
-            ForcePathStyle = true,
-        });
+        using S3MediaBlobStore store = new(new S3BlobStoreSettings(_bucket, AccessKey, SecretKey, this.Endpoint, ForcePathStyle: true));
         await store.PutAsync("big/object", new byte[4096], "application/octet-stream", default).ConfigureAwait(true);
 
         _ = await Assert.ThrowsAsync<MediaStorageException>(() => store.GetAsync("big/object", 1024, default)).ConfigureAwait(true);

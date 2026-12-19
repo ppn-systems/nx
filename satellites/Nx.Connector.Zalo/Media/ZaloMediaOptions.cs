@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Nx.Connector.Zalo.Configuration;
+using Nx.Satellites.Media;
 
 namespace Nx.Connector.Zalo.Media;
 
@@ -39,6 +40,9 @@ internal sealed class ZaloMediaOptions
     public IReadOnlyList<string> HostSuffixes { get; init; } = DefaultHostSuffixes;
 
     public TimeSpan DownloadTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>Maps the S3 fields to the shared blob-store settings.</summary>
+    internal S3BlobStoreSettings ToS3Settings() => new(this.Bucket, this.AccessKey, this.SecretKey, this.Endpoint, this.Region, this.ForcePathStyle, this.ServerSideEncryption);
 
     /// <summary>Reads the media options; <see langword="null"/> when <c>NX_S3_BUCKET</c> is not configured.</summary>
     public static ZaloMediaOptions? Load(Func<string, string?> lookup)

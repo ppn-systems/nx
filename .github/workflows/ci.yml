@@ -81,8 +81,8 @@ jobs:
             expected: 2
             projects: tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj tests/satellites/Nx.FCM.Tests/Nx.FCM.Tests.csproj
           - shard: satellites
-            expected: 4
-            projects: tests/satellites/Nx.Sidecar.Tests/Nx.Sidecar.Tests.csproj tests/satellites/Nx.Connector.Zalo.Tests/Nx.Connector.Zalo.Tests.csproj tests/satellites/Nx.Connector.Messenger.Tests/Nx.Connector.Messenger.Tests.csproj tests/satellites/Nx.Satellites.Http.Tests/Nx.Satellites.Http.Tests.csproj
+            expected: 5
+            projects: tests/satellites/Nx.Sidecar.Tests/Nx.Sidecar.Tests.csproj tests/satellites/Nx.Connector.Zalo.Tests/Nx.Connector.Zalo.Tests.csproj tests/satellites/Nx.Connector.Messenger.Tests/Nx.Connector.Messenger.Tests.csproj tests/satellites/Nx.Satellites.Http.Tests/Nx.Satellites.Http.Tests.csproj tests/satellites/Nx.Satellites.Media.Tests/Nx.Satellites.Media.Tests.csproj
           - shard: light
             expected: 6
             projects: tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj tests/contracts/Nx.Contracts.Tests/Nx.Contracts.Tests.csproj tests/client/Nx.Socket.Tests/Nx.Socket.Tests.csproj tests/client/Nx.Client.Sessions.Tests/Nx.Client.Sessions.Tests.csproj tests/app/Nx.UI.Tests/Nx.UI.Tests.csproj tests/wasm/Nx.Web.Tests/Nx.Web.Tests.csproj
@@ -178,6 +178,7 @@ jobs:
           dotnet test tests/satellites/Nx.Connector.Zalo.Tests/Nx.Connector.Zalo.Tests.csproj -c Release --no-build --verbosity minimal @filterArgs
           dotnet test tests/satellites/Nx.Connector.Messenger.Tests/Nx.Connector.Messenger.Tests.csproj -c Release --no-build --verbosity minimal @filterArgs
           dotnet test tests/satellites/Nx.Satellites.Http.Tests/Nx.Satellites.Http.Tests.csproj -c Release --no-build --verbosity minimal
+          dotnet test tests/satellites/Nx.Satellites.Media.Tests/Nx.Satellites.Media.Tests.csproj -c Release --no-build --verbosity minimal @filterArgs
           dotnet test tests/client/Nx.Socket.Tests/Nx.Socket.Tests.csproj -c Release --no-build --verbosity minimal
           dotnet test tests/client/Nx.Client.Sessions.Tests/Nx.Client.Sessions.Tests.csproj -c Release --no-build --verbosity minimal
           dotnet test tests/app/Nx.UI.Tests/Nx.UI.Tests.csproj -c Release --no-build --verbosity minimal
