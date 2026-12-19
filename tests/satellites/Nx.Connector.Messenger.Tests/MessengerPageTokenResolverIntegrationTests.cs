@@ -97,25 +97,25 @@ public sealed class MessengerPageTokenResolverIntegrationTests : IAsyncLifetime
         using ChaChaPageTokenProtector protector = Protector();
         Guid id = Guid.CreateVersion7();
         _ = await _pages!.ConnectFacebookPageAsync(Account(org, id, owner), protector.Protect(org, id, Token), owner, s_now).ConfigureAwait(true);
-        MessengerPageTokenResolver resolver = new(_accounts!, TestData.Options(), protector, NullLogger.Instance);
+        MessengerPageTokenResolver resolver = new(_accounts!, protector, NullLogger.Instance);
 
-        PageTokenLookup result = await resolver.ResolveAsync(org, id, "999000111", default).ConfigureAwait(true);
+        PageTokenLookup result = await resolver.ResolveAsync(org, id, default).ConfigureAwait(true);
 
         Assert.Equal(Token, result.Token);
         Assert.Null(result.FailureReason);
     }
 
     [Fact]
-    public async Task AfterDisconnect_NoTokenRemains_AndEnvironmentFallbackApplies()
+    public async Task AfterDisconnect_NoTokenRemains_IsPageTokenMissing()
     {
         (OrganizationId org, MemberId owner) = await this.SeedOrgAsync("fb-resolve-off").ConfigureAwait(true);
         using ChaChaPageTokenProtector protector = Protector();
         Guid id = Guid.CreateVersion7();
         _ = await _pages!.ConnectFacebookPageAsync(Account(org, id, owner), protector.Protect(org, id, Token), owner, s_now).ConfigureAwait(true);
         _ = await _pages!.DisconnectFacebookPageAsync(org, id, owner, s_now).ConfigureAwait(true);
-        MessengerPageTokenResolver resolver = new(_accounts!, TestData.Options(), protector, NullLogger.Instance);
+        MessengerPageTokenResolver resolver = new(_accounts!, protector, NullLogger.Instance);
 
-        PageTokenLookup missing = await resolver.ResolveAsync(org, id, "999000111", default).ConfigureAwait(true);
+        PageTokenLookup missing = await resolver.ResolveAsync(org, id, default).ConfigureAwait(true);
 
         Assert.Null(missing.Token);
         Assert.Equal("page_token_missing", missing.FailureReason);
@@ -130,9 +130,9 @@ public sealed class MessengerPageTokenResolverIntegrationTests : IAsyncLifetime
         using ChaChaPageTokenProtector protector = Protector();
         Guid id = Guid.CreateVersion7();
         _ = await _pages!.ConnectFacebookPageAsync(Account(orgA, id, ownerA), protector.Protect(orgA, id, Token), ownerA, s_now).ConfigureAwait(true);
-        MessengerPageTokenResolver resolver = new(_accounts!, TestData.Options(), protector, NullLogger.Instance);
+        MessengerPageTokenResolver resolver = new(_accounts!, protector, NullLogger.Instance);
 
-        PageTokenLookup result = await resolver.ResolveAsync(orgB, id, "999000111", default).ConfigureAwait(true);
+        PageTokenLookup result = await resolver.ResolveAsync(orgB, id, default).ConfigureAwait(true);
 
         Assert.Null(result.Token);
         Assert.Equal("page_token_missing", result.FailureReason);

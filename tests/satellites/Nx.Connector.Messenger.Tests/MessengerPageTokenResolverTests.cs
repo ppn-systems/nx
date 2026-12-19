@@ -25,47 +25,37 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
     private readonly OrganizationId _org = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
-    private readonly ChaChaPageTokenProtector _protector = Protector(1);
+    private readonly ChaChaPageTokenProtector _protector = TestData.Protector(1);
     private readonly ListLogger _logger = new();
 
     public void Dispose() => _protector.Dispose();
 
     [Fact]
-    public async Task DatabaseToken_WinsOverEnvironment()
+    public async Task DatabaseToken_IsResolved()
     {
         this.Store(_protector.Protect(_org, _account, DbToken));
 
-        PageTokenLookup result = await this.Resolver(_protector).ResolveAsync(_org, _account, TestData.PageId, default).ConfigureAwait(true);
+        PageTokenLookup result = await this.Resolver(_protector).ResolveAsync(_org, _account, default).ConfigureAwait(true);
 
         Assert.Equal(DbToken, result.Token);
         Assert.Null(result.FailureReason);
     }
 
     [Fact]
-    public async Task NoMaterial_FallsBackToEnvironment()
+    public async Task NoMaterial_IsPageTokenMissing()
     {
         this.Store(null);
 
-        PageTokenLookup result = await this.Resolver(_protector).ResolveAsync(_org, _account, TestData.PageId, default).ConfigureAwait(true);
-
-        Assert.Equal(TestData.Token, result.Token);
-    }
-
-    [Fact]
-    public async Task NoMaterialAndNoEnvironment_IsPageTokenMissing()
-    {
-        this.Store(null);
-
-        PageTokenLookup result = await this.Resolver(_protector).ResolveAsync(_org, _account, "999", default).ConfigureAwait(true);
+        PageTokenLookup result = await this.Resolver(_protector).ResolveAsync(_org, _account, default).ConfigureAwait(true);
 
         Assert.Null(result.Token);
         Assert.Equal("page_token_missing", result.FailureReason);
     }
 
     [Fact]
-    public async Task UnreadableMaterial_IsPageTokenUnreadable_AndEnvironmentIsNotUsed()
+    public async Task UnreadableMaterial_IsPageTokenUnreadable()
     {
-        using ChaChaPageTokenProtector otherKey = Protector(9);
+        using ChaChaPageTokenProtector otherKey = TestData.Protector(9);
         byte[] tampered = _protector.Protect(_org, _account, DbToken);
         tampered[^1] ^= 0x01;
         byte[][] blobs =
@@ -79,7 +69,7 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
         {
             this.Store(blob);
 
-            PageTokenLookup result = await this.Resolver(_protector).ResolveAsync(_org, _account, TestData.PageId, default).ConfigureAwait(true);
+            PageTokenLookup result = await this.Resolver(_protector).ResolveAsync(_org, _account, default).ConfigureAwait(true);
 
             Assert.Null(result.Token);
             Assert.Equal("page_token_unreadable", result.FailureReason);
@@ -87,11 +77,12 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
     }
 
     [Fact]
-    public async Task NoProtector_NeverReadsTheStore_AndUsesEnvironment()
+    public async Task NoProtector_IsPageTokenUnreadable_AndNeverReadsTheStore()
     {
-        PageTokenLookup result = await this.Resolver(null).ResolveAsync(_org, _account, TestData.PageId, default).ConfigureAwait(true);
+        PageTokenLookup result = await this.Resolver(null).ResolveAsync(_org, _account, default).ConfigureAwait(true);
 
-        Assert.Equal(TestData.Token, result.Token);
+        Assert.Null(result.Token);
+        Assert.Equal("page_token_unreadable", result.FailureReason);
         _ = _accounts.DidNotReceiveWithAnyArgs().GetSessionMaterialAsync(default, default, default);
     }
 
@@ -99,10 +90,10 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
     public async Task ToString_AndLogs_NeverContainTheToken()
     {
         this.Store(_protector.Protect(_org, _account, DbToken));
-        PageTokenLookup ok = await this.Resolver(_protector).ResolveAsync(_org, _account, TestData.PageId, default).ConfigureAwait(true);
-        using ChaChaPageTokenProtector otherKey = Protector(9);
+        PageTokenLookup ok = await this.Resolver(_protector).ResolveAsync(_org, _account, default).ConfigureAwait(true);
+        using ChaChaPageTokenProtector otherKey = TestData.Protector(9);
         this.Store(otherKey.Protect(_org, _account, DbToken));
-        _ = await this.Resolver(_protector).ResolveAsync(_org, _account, TestData.PageId, default).ConfigureAwait(true);
+        _ = await this.Resolver(_protector).ResolveAsync(_org, _account, default).ConfigureAwait(true);
 
         Assert.DoesNotContain(DbToken, ok.ToString(), StringComparison.Ordinal);
         Assert.NotEmpty(_logger.Lines);
@@ -120,7 +111,7 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
         _ = jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
         MessengerOutboundSender sender = new(jobs, _accounts, graph, TestData.Options(), time, NullLogger.Instance, _protector);
-        this.Store(_protector.Protect(_org, _account, DbToken));
+        TestData.SeedToken(_accounts, _protector, _org, _account, DbToken);
         _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account));
         OutboundJobRecord job = TestData.Job(_org, _account);
         _ = jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
@@ -144,20 +135,8 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
         _ = jobs.Received().FailOutboundJobAsync(_org, job2.Id, "account_not_active", null, Arg.Any<CancellationToken>());
     }
 
-    private static ChaChaPageTokenProtector Protector(byte seed)
-    {
-        byte[] key = new byte[32];
-        for (int i = 0; i < key.Length; i++)
-        {
-            key[i] = (byte)(seed + i);
-        }
-
-        Assert.True(ChaChaPageTokenProtector.TryCreate(Convert.ToBase64String(key), out ChaChaPageTokenProtector? protector));
-        return protector!;
-    }
-
     private MessengerPageTokenResolver Resolver(ChaChaPageTokenProtector? protector)
-        => new(_accounts, TestData.Options(), protector, _logger);
+        => new(_accounts, protector, _logger);
 
     private void Store(byte[]? blob)
         => _ = _accounts.GetSessionMaterialAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(blob);
