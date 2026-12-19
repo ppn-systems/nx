@@ -1,11 +1,12 @@
 version: 2
+# Updates are grouped into few PRs per ecosystem: every Dependabot PR runs the full CI pipeline (CI runner budget).
 updates:
   - package-ecosystem: "nuget"
     directory: "/"
     schedule:
       interval: "weekly"
       day: "monday"
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 2
     labels:
       - "dependencies"
     commit-message:
@@ -13,25 +14,35 @@ updates:
     groups:
       dotnet-minor-patch:
         update-types: ["minor", "patch"]
+      dotnet-major:
+        update-types: ["major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
       day: "monday"
+    open-pull-requests-limit: 1
     labels:
       - "dependencies"
       - "ci"
     commit-message:
       prefix: "ci(deps)"
+    groups:
+      actions:
+        patterns: ["*"]
 
   - package-ecosystem: "docker-compose"
     directory: "/deploy"
     schedule:
       interval: "weekly"
       day: "monday"
+    open-pull-requests-limit: 1
     labels:
       - "dependencies"
       - "ci"
     commit-message:
       prefix: "chore(deps)"
+    groups:
+      compose-images:
+        patterns: ["*"]
