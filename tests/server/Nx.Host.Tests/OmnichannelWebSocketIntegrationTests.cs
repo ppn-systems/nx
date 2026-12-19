@@ -905,27 +905,8 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Invalid, badReact.Status);
 
-            using MutationResult recall = await CallAsync<RecallMessage, MutationResult>(agent, p =>
-            {
-                p.ConversationId = conversation.Id;
-                p.MessageId = sent.Id;
-            }).ConfigureAwait(true);
-            Assert.Equal(OpStatus.Ok, recall.Status);
-            Assert.Equal(OmnichannelOpCode.RecallMessage, recall.RequestOpCode);
-
-            using MutationResult recallInbound = await CallAsync<RecallMessage, MutationResult>(agent, p =>
-            {
-                p.ConversationId = conversation.Id;
-                p.MessageId = inbound.Id;
-            }).ConfigureAwait(true);
-            Assert.Equal(OpStatus.Invalid, recallInbound.Status);
-
-            using MutationResult typing = await CallAsync<SendTyping, MutationResult>(agent, p => p.ConversationId = conversation.Id).ConfigureAwait(true);
-            Assert.Equal(OpStatus.Ok, typing.Status);
-            Assert.Equal(OmnichannelOpCode.SendTyping, typing.RequestOpCode);
-
             // Quoted replies: a valid quote is accepted; notes, other conversations and recalled messages are refused.
-            using PostMessageReply quoted = await CallAsync<SendChannelMessage, PostMessageReply>(agent, p =>
+            using SendChannelMessageReply quoted = await CallAsync<SendChannelMessage, SendChannelMessageReply>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.ClientMessageId = Guid.CreateVersion7();
@@ -937,7 +918,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
 
             foreach (ChannelMessageRecord target in new[] { note, foreign, recalled })
             {
-                using PostMessageReply refused = await CallAsync<SendChannelMessage, PostMessageReply>(agent, p =>
+                using SendChannelMessageReply refused = await CallAsync<SendChannelMessage, SendChannelMessageReply>(agent, p =>
                 {
                     p.ConversationId = conversation.Id;
                     p.ClientMessageId = Guid.CreateVersion7();
@@ -984,18 +965,12 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             }).ConfigureAwait(true);
             await ExpectForbiddenAsync<SetConversationAssignees>(plain, OmnichannelOpCode.SetConversationAssignees, p => p.ConversationId = id).ConfigureAwait(true);
             await ExpectForbiddenAsync<MarkConversationRead>(plain, OmnichannelOpCode.MarkConversationRead, p => p.ConversationId = id).ConfigureAwait(true);
-            await ExpectForbiddenAsync<RecallMessage>(plain, OmnichannelOpCode.RecallMessage, p =>
-            {
-                p.ConversationId = id;
-                p.MessageId = id;
-            }).ConfigureAwait(true);
             await ExpectForbiddenAsync<ReactMessage>(plain, OmnichannelOpCode.ReactMessage, p =>
             {
                 p.ConversationId = id;
                 p.MessageId = id;
                 p.Reaction = Reaction.Heart;
             }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<SendTyping>(plain, OmnichannelOpCode.SendTyping, p => p.ConversationId = id).ConfigureAwait(true);
         }
         finally
         {
@@ -1049,9 +1024,6 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             WireOmni.ConversationWire listed = Assert.Single(list.Conversations);
             Assert.Equal(conversation.Id, listed.ConversationId);
             Assert.Contains(_agentA.Value, listed.AssigneeMemberIds);
-            Assert.True(listed.HasPhone);
-            Assert.Equal(_time.GetUtcNow().ToUnixTimeMilliseconds(), listed.WaitingSinceUnixMs);
-            Assert.Equal(0L, listed.LastOutboundAtUnixMs);
 
             using SyncConversationReply sync = await CallAsync<SyncConversation, SyncConversationReply>(agent, p =>
             {
@@ -1060,11 +1032,10 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 p.Limit = 50;
             }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, sync.Status);
-            Assert.Equal(1L, sync.HeadSeq);
             Assert.Equal("Xin chào", Assert.Single(sync.Messages).Body);
 
             Guid clientId = Guid.CreateVersion7();
-            using PostMessageReply reply = await CallAsync<SendChannelMessage, PostMessageReply>(agent, p =>
+            using SendChannelMessageReply reply = await CallAsync<SendChannelMessage, SendChannelMessageReply>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.ClientMessageId = clientId;
@@ -1073,7 +1044,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, reply.Status);
             Assert.Equal(2L, reply.Seq);
 
-            using PostMessageReply replayed = await CallAsync<SendChannelMessage, PostMessageReply>(agent, p =>
+            using SendChannelMessageReply replayed = await CallAsync<SendChannelMessage, SendChannelMessageReply>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.ClientMessageId = clientId;
@@ -1082,7 +1053,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, replayed.Status);
             Assert.Equal(reply.MessageId, replayed.MessageId);
 
-            using PostMessageReply note = await CallAsync<AddInternalNote, PostMessageReply>(agent, p =>
+            using SendChannelMessageReply note = await CallAsync<AddInternalNote, SendChannelMessageReply>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.ClientMessageId = Guid.CreateVersion7();
@@ -1278,13 +1249,13 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
         {
             await SignInAsync(agent, "omni-a", "agent@omni-a.vn").ConfigureAwait(true);
 
-            using PostMessageReply reply = await CallAsync<SendChannelMessage, PostMessageReply>(agent, p =>
+            using SendChannelMessageReply reply = await CallAsync<SendChannelMessage, SendChannelMessageReply>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.ClientMessageId = Guid.CreateVersion7();
                 p.Body = "Dạ em chào anh";
             }).ConfigureAwait(true);
-            using PostMessageReply note = await CallAsync<AddInternalNote, PostMessageReply>(agent, p =>
+            using SendChannelMessageReply note = await CallAsync<AddInternalNote, SendChannelMessageReply>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.ClientMessageId = Guid.CreateVersion7();

@@ -219,7 +219,6 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
 
             await ExpectForbiddenAsync<SetRoutingSettings>(plain, OmnichannelOpCode.SetRoutingSettings, p => p.Settings = new WireOmni.RoutingSettingsWire { ChannelAccountId = _accountId }).ConfigureAwait(true);
             await ExpectForbiddenAsync<SetAgentAvailability>(plain, OmnichannelOpCode.SetAgentAvailability, p => p.Availability = AgentAvailability.Away).ConfigureAwait(true);
-            await ExpectForbiddenAsync<TakeConversation>(plain, OmnichannelOpCode.TakeConversation, p => p.ConversationId = Guid.CreateVersion7()).ConfigureAwait(true);
             await ExpectForbiddenAsync<ResetRoutingCycle>(plain, OmnichannelOpCode.ResetRoutingCycle, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
         }
         finally
@@ -315,7 +314,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             Assert.False(assignee2.Task.IsCompleted, "a non-assignee must not receive the conversation under AssignedOnly");
             Assert.False(message2.Task.IsCompleted, "a non-assignee must not receive the message under AssignedOnly");
 
-            // The non-assignee cannot list, sync or take the conversation either.
+            // The non-assignee cannot list or sync the conversation either.
             using SyncConversationsReply list2 = await CallAsync<SyncConversations, SyncConversationsReply>(agent2, p => p.Limit = 20).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, list2.Status);
             Assert.Empty(list2.Conversations);
@@ -325,8 +324,6 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                 p.Limit = 10;
             }).ConfigureAwait(true);
             Assert.Equal(OpStatus.NotFound, sync2.Status);
-            using MutationResult take2 = await CallAsync<TakeConversation, MutationResult>(agent2, p => p.ConversationId = conversationId).ConfigureAwait(true);
-            Assert.NotEqual(OpStatus.Ok, take2.Status);
 
             // The assignee sees it.
             using SyncConversationsReply list1 = await CallAsync<SyncConversations, SyncConversationsReply>(agent1, p => p.Limit = 20).ConfigureAwait(true);
@@ -371,12 +368,6 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
 
             using SyncConversationsReply list = await CallAsync<SyncConversations, SyncConversationsReply>(agent2, p => p.Limit = 20).ConfigureAwait(true);
             Assert.Equal(unassigned, Assert.Single(list.Conversations).ConversationId);
-
-            // Self-claiming an unassigned conversation works exactly once.
-            using MutationResult take = await CallAsync<TakeConversation, MutationResult>(agent2, p => p.ConversationId = unassigned).ConfigureAwait(true);
-            Assert.Equal(OpStatus.Ok, take.Status);
-            ConversationRecord? stored = await _omniStore.GetConversationAsync(_organization, unassigned).ConfigureAwait(true);
-            Assert.Equal([_agent2.Value], stored!.AssigneeMemberIds);
         }
         finally
         {

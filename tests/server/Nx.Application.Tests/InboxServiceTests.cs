@@ -64,10 +64,10 @@ public sealed class InboxServiceTests
     }
 
     [Fact]
-    public async Task PermissionMatrix_GetAndBulkNeedRead_UpdateNeedsHandle()
+    public async Task PermissionMatrix_GetNeedsRead_UpdateNeedsHandle()
     {
         InboxService service = await this.CreateAsync().ConfigureAwait(true);
-        (Guid conversation, Guid contact) = this.Seed([]);
+        (_, Guid contact) = this.Seed([]);
 
         RequestContext none = Ctx(s_a1);
         RequestContext reader = Ctx(s_a1, Permissions.OmnichannelConversationRead);
@@ -75,9 +75,6 @@ public sealed class InboxServiceTests
 
         Assert.Equal(OpStatus.Forbidden, (await service.GetContactAsync(none, contact).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Ok, (await service.GetContactAsync(reader, contact).ConfigureAwait(true)).Status);
-
-        Assert.Equal(OpStatus.Forbidden, (await service.BulkMarkReadAsync(none, [conversation]).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Ok, (await service.BulkMarkReadAsync(reader, [conversation]).ConfigureAwait(true)).Status);
 
         Assert.Equal(OpStatus.Forbidden, await service.UpdateContactAsync(none, contact, "A", "").ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, await service.UpdateContactAsync(reader, contact, "A", "").ConfigureAwait(true));
@@ -266,35 +263,6 @@ public sealed class InboxServiceTests
             => this.Messages.Add(formatter(state, exception));
     }
 
-    [Fact]
-    public async Task BulkMarkRead_SkipsInvisibleAndUnknownIds_AndCountsOnlyChangedOnes()
-    {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
-        (Guid mine, _) = this.Seed([s_a1.Value]);
-        (Guid theirs, _) = this.Seed([s_a2.Value]);
-        (Guid alreadyRead, _) = this.Seed([s_a1.Value]);
-        _ = this.AddInbound(mine);
-        _ = this.AddInbound(theirs);
-        _ = this.AddInbound(alreadyRead);
-        _ = await _store.MarkConversationReadAsync(s_organization, alreadyRead, s_a1, long.MaxValue).ConfigureAwait(true);
-        _ = await _routing.SaveSettingsAsync(s_organization, new RoutingSettings { ChannelAccountId = s_account, Visibility = VisibilityMode.AssignedOnly }, [], false, s_admin).ConfigureAwait(true);
-
-        BulkReadOutcome outcome = await service
-            .BulkMarkReadAsync(AgentCtx(s_a1), [mine, theirs, alreadyRead, Guid.CreateVersion7(), mine])
-            .ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, outcome.Status);
-        Assert.Equal(1, outcome.Updated);
-        Assert.Equal(1, (await _store.GetConversationSummaryAsync(s_organization, s_a1, mine).ConfigureAwait(true))!.Conversation.LastSeq);
-        Assert.Equal(1, (await _store.GetConversationSummaryAsync(s_organization, s_a1, mine).ConfigureAwait(true))!.LastReadSeq);
-        Assert.Equal(0, (await _store.GetConversationSummaryAsync(s_organization, s_a2, theirs).ConfigureAwait(true))!.LastReadSeq);
-
-        Assert.Equal(OpStatus.Invalid, (await service.BulkMarkReadAsync(AgentCtx(s_a1), []).ConfigureAwait(true)).Status);
-        Assert.Equal(
-            OpStatus.Invalid,
-            (await service.BulkMarkReadAsync(AgentCtx(s_a1), [.. Enumerable.Range(0, 101).Select(static _ => Guid.NewGuid())]).ConfigureAwait(true)).Status);
-    }
-
     private static RequestContext Ctx(MemberId member, params string[] permissions)
         => new()
         {
@@ -348,9 +316,6 @@ public sealed class InboxServiceTests
             });
         return (id, contact);
     }
-
-    private ChannelMessageRecord AddInbound(Guid conversationId)
-        => _store.SeedInboundMessage(s_organization, conversationId, "xin chào", _time.GetUtcNow());
 
     private async Task<InboxService> CreateAsync()
     {

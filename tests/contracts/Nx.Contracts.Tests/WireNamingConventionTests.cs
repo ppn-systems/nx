@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Nalix.Abstractions.Networking.Packets;
+using Nx.Contracts.Omnichannel;
 using Xunit;
 
 namespace Nx.Contracts.Tests;
@@ -92,6 +93,35 @@ public sealed class WireNamingConventionTests
         }
 
         Assert.True(offenders.Count == 0, "Retired wire member names came back: " + string.Join(", ", offenders));
+    }
+
+    [Fact]
+    public void RetiredOmnichannelPackets_StayRetired()
+    {
+        string[] retired =
+        [
+            "BulkMarkConversationsRead",
+            "BulkMarkConversationsReadReply",
+            "ReorderTags",
+            "UpsertQuickReplyTopic",
+            "UpsertQuickReplyTopicReply",
+            "DeleteQuickReplyTopic",
+            "TakeConversation",
+            "RecallMessage",
+            "SendTyping",
+            "QuickReplyTopicWire",
+            "ContactIdentityWire",
+            "PostMessageReply",
+        ];
+
+        string[] offenders =
+        [
+            .. typeof(OmnichannelOpCode).Assembly.GetTypes()
+                .Where(t => retired.Contains(t.Name, StringComparer.Ordinal))
+                .Select(static t => t.FullName ?? t.Name),
+        ];
+
+        Assert.True(offenders.Length == 0, "Retired Omnichannel contract types came back: " + string.Join(", ", offenders));
     }
 
     [Fact]

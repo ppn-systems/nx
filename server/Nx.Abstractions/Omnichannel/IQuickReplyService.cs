@@ -12,24 +12,17 @@ using Nx.Domain.Omnichannel.QuickReplies;
 
 namespace Nx.Abstractions.Omnichannel;
 
-/// <summary>Result of listing quick replies and topics.</summary>
+/// <summary>Result of listing quick replies.</summary>
 /// <param name="Status">Outcome.</param>
-/// <param name="Topics">Topics ordered for display.</param>
 /// <param name="QuickReplies">Organization replies plus the caller's personal replies.</param>
 public readonly record struct QuickReplyListResult(
     OpStatus Status,
-    IReadOnlyList<QuickReplyTopicRecord> Topics,
     IReadOnlyList<QuickReplyRecord> QuickReplies);
 
 /// <summary>Result of creating or updating a quick reply.</summary>
 /// <param name="Status">Outcome.</param>
 /// <param name="QuickReplyId">The quick reply id, or <see cref="Guid.Empty"/> on failure.</param>
 public readonly record struct QuickReplyUpsertOutcome(OpStatus Status, Guid QuickReplyId);
-
-/// <summary>Result of creating or updating a topic.</summary>
-/// <param name="Status">Outcome.</param>
-/// <param name="TopicId">The topic id, or <see cref="Guid.Empty"/> on failure.</param>
-public readonly record struct QuickReplyTopicUpsertOutcome(OpStatus Status, Guid TopicId);
 
 /// <summary>Input for creating or updating a quick reply template. The owner is always the caller for personal scope.</summary>
 public sealed record UpsertQuickReplyTemplateCommand
@@ -39,9 +32,6 @@ public sealed record UpsertQuickReplyTemplateCommand
 
     /// <summary>Requested scope.</summary>
     public QuickReplyScope Scope { get; init; }
-
-    /// <summary>Topic, or <see cref="Guid.Empty"/> for none.</summary>
-    public Guid TopicId { get; init; }
 
     /// <summary>Raw shortcut (a leading slash is accepted).</summary>
     public string Shortcut { get; init; } = string.Empty;
@@ -62,10 +52,10 @@ public sealed record UpsertQuickReplyTemplateCommand
     public int SortOrder { get; init; }
 }
 
-/// <summary>Quick replies and topics: organization scope needs <c>omnichannel.quick_reply.manage</c>, personal scope needs <c>conversation.handle</c>.</summary>
+/// <summary>Quick replies: organization scope needs <c>omnichannel.quick_reply.manage</c>, personal scope needs <c>conversation.handle</c>.</summary>
 public interface IQuickReplyService
 {
-    /// <summary>Lists topics and the quick replies visible to the caller.</summary>
+    /// <summary>Lists the quick replies visible to the caller.</summary>
     Task<QuickReplyListResult> ListAsync(RequestContext context, CancellationToken ct = default);
 
     /// <summary>Creates or updates a quick reply.</summary>
@@ -73,16 +63,4 @@ public interface IQuickReplyService
 
     /// <summary>Deletes a quick reply.</summary>
     Task<OpStatus> DeleteAsync(RequestContext context, Guid quickReplyId, CancellationToken ct = default);
-
-    /// <summary>Creates or updates a topic (<c>omnichannel.quick_reply.manage</c>).</summary>
-    Task<QuickReplyTopicUpsertOutcome> UpsertTopicAsync(
-        RequestContext context,
-        Guid topicId,
-        string name,
-        uint colorArgb,
-        int sortOrder,
-        CancellationToken ct = default);
-
-    /// <summary>Deletes a topic (<c>omnichannel.quick_reply.manage</c>).</summary>
-    Task<OpStatus> DeleteTopicAsync(RequestContext context, Guid topicId, CancellationToken ct = default);
 }

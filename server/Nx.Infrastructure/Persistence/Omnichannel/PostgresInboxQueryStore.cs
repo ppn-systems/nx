@@ -144,42 +144,6 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Guid>> BulkMarkReadAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        IReadOnlyList<Guid> conversationIds,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(conversationIds);
-        if (conversationIds.Count == 0)
-        {
-            return [];
-        }
-
-        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(InboxQuerySql.BulkMarkRead);
-            Add(first, organizationId.Value);
-            Add(first, (Guid[])[.. conversationIds]);
-            Add(first, memberId.Value);
-
-            List<Guid> changed = [];
-            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    changed.Add(reader.GetGuid(0));
-                }
-            }
-
-            await session.CommitAsync(ct).ConfigureAwait(false);
-            return changed;
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<MergeContactsOutcome> MergeContactsAsync(
         OrganizationId organizationId,
         MemberId actorMemberId,

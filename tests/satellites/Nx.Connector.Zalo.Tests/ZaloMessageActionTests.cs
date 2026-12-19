@@ -89,33 +89,17 @@ public sealed class ZaloMessageActionTests : IDisposable
     }
 
     [Fact]
-    public async Task RecallJob_CallsUndoWithBothIds_AndMarksTargetRecalled()
+    public async Task RecallJob_IsFailedPermanently_WithoutCallingZalo()
     {
+        // Agent recall was retired in prompt 186; a leftover recall job is failed, never sent to the provider.
         OutboundJobRecord job = this.Queue(OutboundJobKind.Recall, Reaction.None);
         _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new ActionDispatch(job.Id, OutboundJobKind.Recall, job.MessageId, "thread-9", "msg-1", "cli-1", Reaction.None));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _api.Received(1).UndoMessageAsync(Arg.Any<ZaloSession>(), "thread-9", "msg-1", "cli-1", Arg.Any<CancellationToken>());
-        _ = _actions.Received(1).CompleteActionJobAsync(_organization, job.Id, Arg.Any<CancellationToken>());
-        _ = _states.Received(1).MarkRecalledAsync(_organization, job.MessageId, _time.GetUtcNow(), Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
-        _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
-    }
-
-    [Fact]
-    public async Task RecallJob_ProviderFailure_RetriesWithoutMarkingRecalled()
-    {
-        OutboundJobRecord job = this.Queue(OutboundJobKind.Recall, Reaction.None);
-        _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.Id, OutboundJobKind.Recall, job.MessageId, "thread-9", "msg-1", "cli-1", Reaction.None));
-        _ = _api.UndoMessageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new ZaloApiException("boom", 5));
-
-        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "zalo_api_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "action_not_supported", null, Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().AddReactionAsync(default!, default!, default!, default!, default, default);
         _ = _states.DidNotReceiveWithAnyArgs().MarkRecalledAsync(default, default, default, default);
     }
 
@@ -152,33 +136,30 @@ public sealed class ZaloMessageActionTests : IDisposable
     }
 
     [Fact]
-    public async Task ExpiredTypingCommand_MakesNoProviderCall()
+    public async Task ExpiredSeenCommand_MakesNoProviderCall()
     {
-        ConnectorCommandRecord command = this.Command(ConnectorCommandKind.Typing, "{\"threadId\":\"thread-9\"}", _time.GetUtcNow().AddSeconds(-1));
+        ConnectorCommandRecord command = this.Command(ConnectorCommandKind.Seen, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\"}", _time.GetUtcNow().AddSeconds(-1));
         ZaloCommandProcessor processor = this.Processor(command);
 
         await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
         await processor.WhenIdleAsync().ConfigureAwait(true);
 
-        _ = _api.DidNotReceiveWithAnyArgs().SendTypingAsync(default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendSeenAsync(default!, default!, default!, default);
         _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, command.Id, ConnectorCommandState.Expired, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task TypingCommand_CallsTyping_AndSeenCommand_CallsSeenOnce_WithoutRetryOnFailure()
+    public async Task SeenCommand_CallsSeenOnce_WithoutRetryOnFailure()
     {
-        ConnectorCommandRecord typing = this.Command(ConnectorCommandKind.Typing, "{\"threadId\":\"thread-9\"}", _time.GetUtcNow().AddSeconds(10));
         ConnectorCommandRecord seen = this.Command(ConnectorCommandKind.Seen, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\"}", _time.GetUtcNow().AddSeconds(10));
         _ = _api.SendSeenAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new ZaloApiException("boom", 5));
-        ZaloCommandProcessor processor = this.Processor(typing, seen);
+        ZaloCommandProcessor processor = this.Processor(seen);
 
         await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
         await processor.WhenIdleAsync().ConfigureAwait(true);
 
-        _ = _api.Received(1).SendTypingAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<CancellationToken>());
         _ = _api.Received(1).SendSeenAsync(Arg.Any<ZaloSession>(), "thread-9", "msg-77", Arg.Any<CancellationToken>());
-        _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, typing.Id, ConnectorCommandState.Succeeded, Arg.Any<string>(), Arg.Any<CancellationToken>());
         _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, seen.Id, ConnectorCommandState.Failed, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 

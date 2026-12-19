@@ -60,8 +60,6 @@ public sealed class QuickReplyServiceTests
         Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(handler, Command("hi", QuickReplyScope.Personal)).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, Command("hi", QuickReplyScope.Organization)).ConfigureAwait(true)).Status);
 
-        Assert.Equal(OpStatus.Forbidden, (await service.UpsertTopicAsync(handler, Guid.Empty, "Chào", 1, 0).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, await service.DeleteTopicAsync(handler, Guid.CreateVersion7()).ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, await service.DeleteAsync(none, Guid.CreateVersion7()).ConfigureAwait(true));
 
         // An agent cannot delete an organization reply.
@@ -188,34 +186,6 @@ public sealed class QuickReplyServiceTests
 
         // An image without text is a valid quick reply.
         Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, Command("onlypic", QuickReplyScope.Organization) with { Body = string.Empty, AttachmentObjectIds = [image] }).ConfigureAwait(true)).Status);
-    }
-
-    [Fact]
-    public async Task Topics_AreOrganizationWide_DeleteNullsTopicOnItsReplies_AndPublishes()
-    {
-        QuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
-
-        QuickReplyTopicUpsertOutcome topic = await service.UpsertTopicAsync(AdminCtx, Guid.Empty, "Chào hỏi", 0xFF112233, 0).ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, topic.Status);
-        Assert.Equal(OpStatus.Invalid, (await service.UpsertTopicAsync(AdminCtx, Guid.Empty, " ", 0, 0).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.NotFound, (await service.UpsertTopicAsync(AdminCtx, Guid.CreateVersion7(), "Ghost", 0, 0).ConfigureAwait(true)).Status);
-
-        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("a", QuickReplyScope.Organization) with { TopicId = Guid.CreateVersion7() }).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, Command("a", QuickReplyScope.Organization) with { TopicId = topic.TopicId }).ConfigureAwait(true)).Status);
-        Assert.Equal(topic.TopicId, (await service.ListAsync(AgentCtx(s_a1)).ConfigureAwait(true)).QuickReplies.Single().TopicId);
-
-        Assert.Equal(OpStatus.Ok, await service.DeleteTopicAsync(AdminCtx, topic.TopicId).ConfigureAwait(true));
-        QuickReplyListResult after = await service.ListAsync(AgentCtx(s_a1)).ConfigureAwait(true);
-        Assert.Null(after.QuickReplies.Single().TopicId);
-        Assert.Empty(after.Topics);
-        Assert.Equal(OpStatus.NotFound, await service.DeleteTopicAsync(AdminCtx, topic.TopicId).ConfigureAwait(true));
-
-        Assert.All(_realtime.QuickReplyChanges, c =>
-        {
-            Assert.Equal(QuickReplyScope.Organization, c.Scope);
-            Assert.Null(c.Owner);
-        });
-        Assert.Equal(3, _realtime.QuickReplyChanges.Count);
     }
 
     [Fact]

@@ -8,14 +8,14 @@ Namespaces are unchanged (`Nx.Contracts.Omnichannel`, `.C2S`, `.S2C`); folders (
 | Old | New | Note |
 |:--|:--|:--|
 | `AddOmniInternalNote` | `AddInternalNote` |  |
-| `AddOmniInternalNoteReply` | `PostMessageReply` | merged; opcode 0x4017 retired |
+| `AddOmniInternalNoteReply` | `SendChannelMessageReply` | merged; opcode 0x4017 retired |
 | `ArchiveOmniTag` | `ArchiveTag` |  |
-| `BulkMarkOmniConversationsRead` | `BulkMarkConversationsRead` |  |
-| `BulkMarkOmniConversationsReadReply` | `BulkMarkConversationsReadReply` |  |
+| `BulkMarkOmniConversationsRead` | `— (removed)` | retired in 186; opcode stays unused |
+| `BulkMarkOmniConversationsReadReply` | `— (removed)` | retired in 186; opcode stays unused |
 | `BulkTagOmniConversations` | `BulkTagConversations` |  |
 | `BulkTagOmniConversationsReply` | `BulkTagConversationsReply` |  |
 | `DeleteOmniQuickReply` | `DeleteQuickReplyTemplate` | renamed in prompt 127; opcode unchanged |
-| `DeleteOmniQuickReplyTopic` | `DeleteQuickReplyTopic` |  |
+| `DeleteOmniQuickReplyTopic` | `— (removed)` | retired in 186; opcode stays unused |
 | `GetOmniContact` | `GetContact` |  |
 | `GetOmniContactReply` | `GetContactReply` |  |
 | `GetOmniRoutingSettings` | `GetRoutingSettings` |  |
@@ -32,7 +32,7 @@ Namespaces are unchanged (`Nx.Contracts.Omnichannel`, `.C2S`, `.S2C`); folders (
 | `OmniAgentAvailabilityWire` | `AgentAvailabilityWire` |  |
 | `OmniAssigneeFilter` | `AssigneeFilter` |  |
 | `OmniContactChangedEvent` | `ContactChangedEvent` |  |
-| `OmniContactIdentityWire` | `ContactIdentityWire` |  |
+| `OmniContactIdentityWire` | `— (removed)` | retired in 186; opcode stays unused |
 | `OmniContactWire` | `ContactWire` |  |
 | `OmniConversationChangedEvent` | `ConversationChangedEvent` |  |
 | `OmniConversationQueryWire` | `ConversationQueryWire` |  |
@@ -48,8 +48,8 @@ Namespaces are unchanged (`Nx.Contracts.Omnichannel`, `.C2S`, `.S2C`); folders (
 | `OmniPhoneFilter` | `PhoneFilter` |  |
 | `OmniQuickRepliesChangedEvent` | `QuickRepliesChangedEvent` |  |
 | `OmniQuickReplyScope` | `QuickReplyScope` |  |
-| `OmniQuickReplyTemplate` | `QuickReplyTemplateRenderer` | moved to server/Nx.Application/Omnichannel |
-| `OmniQuickReplyTopicWire` | `QuickReplyTopicWire` |  |
+| `OmniQuickReplyTemplate` | `QuickReplyRules` | moved to server/Nx.Domain/Omnichannel/QuickReplies |
+| `OmniQuickReplyTopicWire` | `— (removed)` | retired in 186; opcode stays unused |
 | `OmniQuickReplyWire` | `QuickReplyWire` |  |
 | `OmniReaction` | `Reaction` |  |
 | `OmniReplyFilter` | `ReplyFilter` |  |
@@ -64,14 +64,14 @@ Namespaces are unchanged (`Nx.Contracts.Omnichannel`, `.C2S`, `.S2C`); folders (
 | `QueryOmniConversations` | `QueryConversations` |  |
 | `QueryOmniConversationsReply` | `QueryConversationsReply` |  |
 | `ReactOmniMessage` | `ReactMessage` |  |
-| `RecallOmniMessage` | `RecallMessage` |  |
-| `ReorderOmniTags` | `ReorderTags` |  |
+| `RecallOmniMessage` | `— (removed)` | retired in 186; opcode stays unused |
+| `ReorderOmniTags` | `— (removed)` | retired in 186; opcode stays unused |
 | `ResetOmniRoutingCycle` | `ResetRoutingCycle` |  |
 | `SendOmniQuotedReply` | `— (removed)` | opcode 0x4060 retired; use SendReply.QuotedMessageId |
 | `SendOmniQuotedReplyReply` | `— (removed)` | opcode 0x4061 retired; use SendReply.QuotedMessageId |
 | `SendOmniReply` | `SendReply` |  |
-| `SendOmniReplyReply` | `PostMessageReply` | merged (opcode 0x4015) |
-| `SendOmniTyping` | `SendTyping` |  |
+| `SendOmniReplyReply` | `SendChannelMessageReply` | merged (opcode 0x4015) |
+| `SendOmniTyping` | `— (removed)` | retired in 186; opcode stays unused |
 | `SetOmniAgentAvailability` | `SetAgentAvailability` |  |
 | `SetOmniConversationAssignees` | `SetConversationAssignees` |  |
 | `SetOmniConversationState` | `— (removed)` | opcode 0x401A retired; the support-status control was removed |
@@ -81,12 +81,12 @@ Namespaces are unchanged (`Nx.Contracts.Omnichannel`, `.C2S`, `.S2C`); folders (
 | `SyncOmniConversationReply` | `SyncConversationReply` |  |
 | `SyncOmniConversations` | `SyncConversations` |  |
 | `SyncOmniConversationsReply` | `SyncConversationsReply` |  |
-| `TakeOmniConversation` | `TakeConversation` |  |
+| `TakeOmniConversation` | `— (removed)` | retired in 186; opcode stays unused |
 | `UpdateOmniContact` | `UpdateContact` |  |
 | `UpsertOmniQuickReply` | `UpsertQuickReplyTemplate` | renamed in prompt 127; opcode unchanged |
 | `UpsertOmniQuickReplyReply` | `UpsertQuickReplyTemplateReply` | renamed in prompt 127; opcode unchanged |
-| `UpsertOmniQuickReplyTopic` | `UpsertQuickReplyTopic` |  |
-| `UpsertOmniQuickReplyTopicReply` | `UpsertQuickReplyTopicReply` |  |
+| `UpsertOmniQuickReplyTopic` | `— (removed)` | retired in 186; opcode stays unused |
+| `UpsertOmniQuickReplyTopicReply` | `— (removed)` | retired in 186; opcode stays unused |
 | `UpsertOmniTag` | `UpsertTag` |  |
 | `UpsertOmniTagReply` | `UpsertTagReply` |  |
 | `SendReply` | `SendChannelMessage` | prompt 126; opcode 0x4014 unchanged |

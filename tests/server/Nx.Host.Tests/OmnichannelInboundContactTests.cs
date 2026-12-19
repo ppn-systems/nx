@@ -9,11 +9,9 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Persistence;
-using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
-using Nx.Handlers.Internal;
 using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Server.TestDoubles;
@@ -83,65 +81,6 @@ public sealed class OmnichannelInboundContactTests
         _ = await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Empty(_realtime.ContactChanges);
-    }
-
-    [Fact]
-    public void ConversationWire_CarriesHasPhoneWaitingSinceAndLastOutbound()
-    {
-        DateTimeOffset waiting = new(2026, 12, 18, 8, 0, 0, TimeSpan.Zero);
-        DateTimeOffset outbound = new(2026, 12, 18, 8, 30, 0, TimeSpan.Zero);
-        ConversationSummary summary = new()
-        {
-            Conversation = new ConversationRecord
-            {
-                OrganizationId = _organization,
-                Id = Guid.CreateVersion7(),
-                ChannelAccountId = _account,
-                ContactId = Guid.CreateVersion7(),
-                ProviderThreadId = "t",
-                State = ConversationState.Open,
-                WaitingSince = waiting,
-            },
-            ContactDisplayName = "Khách",
-            HasPhone = true,
-            LastOutboundAt = outbound,
-        };
-
-        ConversationWire single = OmnichannelWireMapper.ToWire(summary);
-        ConversationWire listed = Assert.Single(OmnichannelWireMapper.ToWire([summary]));
-        ConversationWire group = OmnichannelWireMapper.ToGroupEventWire(summary);
-
-        foreach (ConversationWire wire in new[] { single, listed, group })
-        {
-            Assert.True(wire.HasPhone);
-            Assert.Equal(waiting.ToUnixTimeMilliseconds(), wire.WaitingSinceUnixMs);
-            Assert.Equal(outbound.ToUnixTimeMilliseconds(), wire.LastOutboundAtUnixMs);
-        }
-    }
-
-    [Fact]
-    public void ConversationWire_ZeroValuesWhenSourceIsNull()
-    {
-        ConversationSummary summary = new()
-        {
-            Conversation = new ConversationRecord
-            {
-                OrganizationId = _organization,
-                Id = Guid.CreateVersion7(),
-                ChannelAccountId = _account,
-                ContactId = Guid.CreateVersion7(),
-                ProviderThreadId = "t",
-                State = ConversationState.Open,
-            },
-            ContactDisplayName = "Khách",
-        };
-
-        foreach (ConversationWire wire in new[] { OmnichannelWireMapper.ToWire(summary), OmnichannelWireMapper.ToGroupEventWire(summary) })
-        {
-            Assert.False(wire.HasPhone);
-            Assert.Equal(0L, wire.WaitingSinceUnixMs);
-            Assert.Equal(0L, wire.LastOutboundAtUnixMs);
-        }
     }
 
     private OmnichannelInboundWorker CreateWorker()

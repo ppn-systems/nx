@@ -116,10 +116,6 @@ public sealed class OmnichannelService : IOmnichannelService
         => _workflow.SetAssigneesAsync(context, conversationId, assigneeMemberIds, ct);
 
     /// <inheritdoc />
-    public Task<OpStatus> RecallMessageAsync(RequestContext context, Guid conversationId, Guid messageId, CancellationToken ct = default)
-        => _actions.RecallMessageAsync(context, conversationId, messageId, ct);
-
-    /// <inheritdoc />
     public Task<OpStatus> ReactMessageAsync(
         RequestContext context,
         Guid conversationId,
@@ -127,10 +123,6 @@ public sealed class OmnichannelService : IOmnichannelService
         Reaction reaction,
         CancellationToken ct = default)
         => _actions.ReactMessageAsync(context, conversationId, messageId, reaction, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> SendTypingAsync(RequestContext context, Guid conversationId, CancellationToken ct = default)
-        => _actions.SendTypingAsync(context, conversationId, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> MarkReadAsync(RequestContext context, Guid conversationId, long upToSeq, CancellationToken ct = default)

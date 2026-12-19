@@ -86,7 +86,7 @@ Until the first public release, packets, fields, opcodes and names may be added,
 - A unit test in `Nx.Contracts.Tests` asserts: every const lies in its module's band; no duplicates; no value in
   `0x0000–0x00FF`; every packet's `StaticOpCode` maps to a const.
 - Within a band:
-  - Requests at even offsets, their direct response at `request + 1` (`0x2000` request → `0x2001` response); a documented shared reply (`OpenRoomReply`, `PostMessageReply`) may answer several requests.
+  - Requests at even offsets, their direct response at `request + 1` (`0x2000` request → `0x2001` response); a documented shared reply (`OpenRoomReply`, `SendChannelMessageReply`) may answer several requests.
   - Server→client events (unsolicited pushes) in the band's upper half (Chat: `0x2800–0x2FFF`).
   - Streams: request at even offset, the stream item type at `+1`.
 - Retired opcode values stay as comments in their `*OpCode` class and are not reused within the same development cycle (see the development-phase rule above).

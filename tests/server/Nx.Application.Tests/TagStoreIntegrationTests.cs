@@ -100,20 +100,15 @@ public sealed class TagStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Upsert_RespectsActiveTagLimit_AndReorderIsOneStatementAndAllOrNothing()
+    public async Task Upsert_RespectsActiveTagLimit()
     {
         OrganizationId organization = await this.SeedOrganizationAsync("order").ConfigureAwait(true);
         MemberId by = MemberId.NewVersion7();
-        Guid a = (await _tags!.UpsertAsync(organization, Guid.Empty, "A", 0, by, 3, At(0)).ConfigureAwait(true)).Tag!.Id;
-        Guid b = (await _tags.UpsertAsync(organization, Guid.Empty, "B", 0, by, 3, At(0)).ConfigureAwait(true)).Tag!.Id;
-        Guid c = (await _tags.UpsertAsync(organization, Guid.Empty, "C", 0, by, 3, At(0)).ConfigureAwait(true)).Tag!.Id;
+        _ = (await _tags!.UpsertAsync(organization, Guid.Empty, "A", 0, by, 3, At(0)).ConfigureAwait(true)).Tag!.Id;
+        _ = (await _tags.UpsertAsync(organization, Guid.Empty, "B", 0, by, 3, At(0)).ConfigureAwait(true)).Tag!.Id;
+        _ = (await _tags.UpsertAsync(organization, Guid.Empty, "C", 0, by, 3, At(0)).ConfigureAwait(true)).Tag!.Id;
         Assert.Equal(TagWriteStatus.LimitReached, (await _tags.UpsertAsync(organization, Guid.Empty, "D", 0, by, 3, At(0)).ConfigureAwait(true)).Status);
-
-        Assert.True(await _tags.ReorderAsync(organization, [c, a, b], At(1)).ConfigureAwait(true));
-        Assert.Equal([c, a, b], [.. (await _tags.ListAsync(organization, false).ConfigureAwait(true)).Select(static t => t.Id)]);
-
-        Assert.False(await _tags.ReorderAsync(organization, [b, a, Guid.CreateVersion7()], At(2)).ConfigureAwait(true));
-        Assert.Equal([c, a, b], [.. (await _tags.ListAsync(organization, false).ConfigureAwait(true)).Select(static t => t.Id)]);
+        Assert.Equal(3, (await _tags.ListAsync(organization, false).ConfigureAwait(true)).Count);
     }
 
     [Fact]
@@ -195,7 +190,6 @@ public sealed class TagStoreIntegrationTests : IAsyncLifetime
         Assert.False(await _tags.SetConversationTagsAsync(organizationB, conversationB, [tagA], by, At(2)).ConfigureAwait(true));
         Assert.Null(await _tags.BulkTagAsync(organizationB, [conversationB], [tagA], [], by, At(2)).ConfigureAwait(true));
         Assert.Equal(TagWriteStatus.NotFound, await _tags.SetArchivedAsync(organizationB, tagA, true, 200, At(2)).ConfigureAwait(true));
-        Assert.False(await _tags.ReorderAsync(organizationB, [tagA], At(2)).ConfigureAwait(true));
         Assert.Equal(TagWriteStatus.NotFound, (await _tags.UpsertAsync(organizationB, tagA, "Hijack", 0, by, 200, At(2)).ConfigureAwait(true)).Status);
         Assert.Equal("VIP", Assert.Single(await _tags.ListAsync(organizationA, true).ConfigureAwait(true)).Name);
         Assert.Equal([tagA], (await _tags.GetConversationTagIdsAsync(organizationA, [conversationA]).ConfigureAwait(true))[conversationA]);

@@ -30,8 +30,7 @@ internal static class RoutingServiceComposer
         RoutingEngine engine = new(store, routing, routing, routing, routing, members, presence, events, time, logger);
         RoutingSettingsService settings = new(store, routing, members, guard, events);
         AgentAvailabilityService availability = new(store, routing, routing, members, presence, engine, guard, events);
-        ConversationTakeService take = new(store, routing, routing, guard, events);
 
-        return new RoutingService(settings, availability, take, engine);
+        return new RoutingService(settings, availability, engine);
     }
 }

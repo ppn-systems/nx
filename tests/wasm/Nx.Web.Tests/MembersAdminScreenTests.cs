@@ -59,12 +59,12 @@ public sealed class MembersAdminScreenTests
         IIdentitySocketClient client = NewClient();
         _ = client.SetMemberDisabledAsync(s_other, true, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         MembersScreen screen = await LoadedAsync(client);
-        screen.OpenLock(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Lock.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
 
-        bool ok = await screen.ConfirmLockAsync();
+        bool ok = await screen.Lock.ConfirmAsync();
 
         Assert.True(ok);
-        Assert.Null(screen.LockTarget);
+        Assert.Null(screen.Lock.Target);
         Assert.Equal(MemberStatus.Disabled, Assert.Single(screen.Visible, r => r.MemberId == s_other).Status);
         Assert.Equal("Members_Status_Disabled", Assert.Single(screen.Visible, r => r.MemberId == s_other).StatusKey);
     }
@@ -75,13 +75,13 @@ public sealed class MembersAdminScreenTests
         IIdentitySocketClient client = NewClient();
         _ = client.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Conflict));
         MembersScreen screen = await LoadedAsync(client);
-        screen.OpenLock(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Lock.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
 
-        bool ok = await screen.ConfirmLockAsync();
+        bool ok = await screen.Lock.ConfirmAsync();
 
         Assert.False(ok);
-        Assert.NotNull(screen.LockTarget);
-        Assert.Equal("MemberAdmin_Error_LastOwner", screen.LockErrorKey);
+        Assert.NotNull(screen.Lock.Target);
+        Assert.Equal("MemberAdmin_Error_LastOwner", screen.Lock.ErrorKey);
         Assert.Equal(MemberStatus.Active, Assert.Single(screen.Visible, r => r.MemberId == s_other).Status);
     }
 
@@ -91,14 +91,14 @@ public sealed class MembersAdminScreenTests
         IIdentitySocketClient client = NewClient();
         _ = client.UpdateMemberByAdminAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Conflict));
         MembersScreen screen = await LoadedAsync(client);
-        screen.OpenEdit(Assert.Single(screen.Visible, r => r.MemberId == s_other));
-        screen.EditDraft.Email = "owner@acme.vn";
+        screen.Edit.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Edit.Draft.Email = "owner@acme.vn";
 
-        bool ok = await screen.SubmitEditAsync();
+        bool ok = await screen.Edit.SubmitAsync();
 
         Assert.False(ok);
-        Assert.NotNull(screen.EditTarget);
-        Assert.Equal("MemberAdmin_Error_EmailInUse", screen.EditErrorKey);
+        Assert.NotNull(screen.Edit.Target);
+        Assert.Equal("MemberAdmin_Error_EmailInUse", screen.Edit.ErrorKey);
         _ = await client.Received(1).UpdateMemberByAdminAsync(s_other, "An", "owner@acme.vn", Arg.Any<CancellationToken>());
     }
 
@@ -107,14 +107,14 @@ public sealed class MembersAdminScreenTests
     {
         IIdentitySocketClient client = NewClient();
         MembersScreen screen = await LoadedAsync(client);
-        screen.OpenReset(Assert.Single(screen.Visible, r => r.MemberId == s_other));
-        screen.ResetPassword = "New-Pass-123";
-        screen.ResetPasswordRepeat = "New-Pass-124";
+        screen.Reset.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Reset.Password = "New-Pass-123";
+        screen.Reset.PasswordRepeat = "New-Pass-124";
 
-        bool ok = await screen.SubmitResetAsync();
+        bool ok = await screen.Reset.SubmitAsync();
 
         Assert.False(ok);
-        Assert.Equal("MemberAdmin_Error_Mismatch", screen.ResetErrorKey);
+        Assert.Equal("MemberAdmin_Error_Mismatch", screen.Reset.ErrorKey);
         _ = await client.DidNotReceive().ResetMemberPasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -124,16 +124,16 @@ public sealed class MembersAdminScreenTests
         IIdentitySocketClient client = NewClient();
         _ = client.ResetMemberPasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
         MembersScreen screen = await LoadedAsync(client);
-        screen.OpenReset(Assert.Single(screen.Visible, r => r.MemberId == s_other));
-        screen.ResetPassword = "New-Pass-123";
-        screen.ResetPasswordRepeat = "New-Pass-123";
+        screen.Reset.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Reset.Password = "New-Pass-123";
+        screen.Reset.PasswordRepeat = "New-Pass-123";
 
-        bool ok = await screen.SubmitResetAsync();
+        bool ok = await screen.Reset.SubmitAsync();
 
         Assert.False(ok);
-        Assert.Equal(string.Empty, screen.ResetPassword);
-        Assert.Equal(string.Empty, screen.ResetPasswordRepeat);
-        Assert.Equal("Error_Forbidden", screen.ResetErrorKey);
+        Assert.Equal(string.Empty, screen.Reset.Password);
+        Assert.Equal(string.Empty, screen.Reset.PasswordRepeat);
+        Assert.Equal("Error_Forbidden", screen.Reset.ErrorKey);
         _ = await client.Received(1).ResetMemberPasswordAsync(s_other, "New-Pass-123", Arg.Any<CancellationToken>());
     }
 

@@ -51,8 +51,6 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     private Guid _job;
     private Guid _command;
     private Guid _inboundEventId;
-    private Guid _topic;
-    private Guid _tag;
     private Guid _quickReply;
     private Guid _mediaObject;
     private StorageObjectId _pendingObject;
@@ -169,18 +167,6 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         }
 
         await this.AssertSavesOneTurnAsync(InboxQuerySql.GetRows, Bind, commit: false, () => _inbox.GetRowsAsync(_organizationA, _memberA, ids)).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task GetTopic_DeferredStore_SavesOneRoundTripVersusOpenAsync()
-    {
-        void Bind(NpgsqlParameterCollection p)
-        {
-            _ = p.AddWithValue(_organizationA.Value);
-            _ = p.AddWithValue(_topic);
-        }
-
-        await this.AssertSavesOneTurnAsync(QuickReplySql.GetTopic, Bind, commit: false, () => _quickReplies.GetTopicAsync(_organizationA, _topic)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -303,10 +289,6 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         => Assert.Empty(await _inbox.GetRowsAsync(_organizationB, MemberId.NewVersion7(), [_conversation]).ConfigureAwait(true));
 
     [Fact]
-    public async Task BulkMarkRead_OtherOrganization_ReturnsEmpty()
-        => Assert.Empty(await _inbox.BulkMarkReadAsync(_organizationB, MemberId.NewVersion7(), [_conversation]).ConfigureAwait(true));
-
-    [Fact]
     public async Task GetMediaObject_OtherOrganization_ReturnsNull()
         => Assert.Null(await _stores.Media.GetMediaObjectAsync(_organizationB, _mediaObject).ConfigureAwait(true));
 
@@ -342,25 +324,11 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         => Assert.False(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(_organizationB, _job).ConfigureAwait(true));
 
     [Fact]
-    public async Task GetTopic_OtherOrganization_ReturnsNull()
-        => Assert.Null(await _quickReplies.GetTopicAsync(_organizationB, _topic).ConfigureAwait(true));
-
-    [Fact]
     public async Task Delete_OtherOrganizationQuickReply_ReturnsFalseAndKeepsRow()
     {
         Assert.False(await _quickReplies.DeleteAsync(_organizationB, _quickReply).ConfigureAwait(true));
 
         Assert.Equal(1, await _harness.AdminScalarAsync<long>("SELECT count(*) FROM omni_quick_reply WHERE id = $1;", _quickReply).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task Reorder_OtherOrganizationTags_ReturnsFalseAndKeepsOrder()
-    {
-        int before = await _harness.AdminScalarAsync<int>("SELECT sort_order FROM omni_tag WHERE id = $1;", _tag).ConfigureAwait(true);
-
-        Assert.False(await _tags.ReorderAsync(_organizationB, [_tag], DateTimeOffset.UtcNow).ConfigureAwait(true));
-
-        Assert.Equal(before, await _harness.AdminScalarAsync<int>("SELECT sort_order FROM omni_tag WHERE id = $1;", _tag).ConfigureAwait(true));
     }
 
     [Fact]
@@ -485,11 +453,9 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         PostgresTagStore seedTags = new(runtime);
         TagUpsertResult tag = await seedTags.UpsertAsync(_organizationA, Guid.Empty, "vip", 0xFF00AA00u, _memberA, 100, now).ConfigureAwait(false);
         Assert.Equal(TagWriteStatus.Ok, tag.Status);
-        _tag = tag.Tag!.Id;
+        _ = tag.Tag!.Id;
 
         PostgresQuickReplyStore seedReplies = new(runtime);
-        _topic = Guid.CreateVersion7();
-        _ = await seedReplies.UpsertTopicAsync(_organizationA, new QuickReplyTopicRecord { Id = _topic, Name = "Chào", ColorArgb = 0xFF0000FFu, SortOrder = 0 }, now).ConfigureAwait(false);
         QuickReplyUpsertResult reply = await seedReplies.UpsertAsync(
             _organizationA,
             new QuickReplyRecord

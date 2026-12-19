@@ -42,9 +42,6 @@ public interface ITagStore
         DateTimeOffset now,
         CancellationToken ct = default);
 
-    /// <summary>Assigns <c>sort_order</c> by position of <paramref name="orderedTagIds"/> in one statement; returns <see langword="false"/> (nothing changed) when an id is unknown.</summary>
-    Task<bool> ReorderAsync(OrganizationId organizationId, IReadOnlyList<Guid> orderedTagIds, DateTimeOffset now, CancellationToken ct = default);
-
     /// <summary>Gets the tag ids attached to each conversation (missing key = no tags).</summary>
     Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>> GetConversationTagIdsAsync(
         OrganizationId organizationId,

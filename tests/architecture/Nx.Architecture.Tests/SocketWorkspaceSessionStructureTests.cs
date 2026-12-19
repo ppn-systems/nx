@@ -26,7 +26,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         ["SocketWorkspaceSession.Connection.cs"] = 81,
         ["SocketWorkspaceSession.Contacts.cs"] = 56,
         ["SocketWorkspaceSession.LocalCache.cs"] = 85,
-        ["SocketWorkspaceSession.Management.cs"] = 189,
+        ["SocketWorkspaceSession.Management.cs"] = 188,
         ["SocketWorkspaceSession.MessageActions.cs"] = 22,
         ["SocketWorkspaceSession.Omnichannel.cs"] = 86,
         ["SocketWorkspaceSession.QuickReplies.cs"] = 42,
@@ -302,13 +302,44 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         List<string> violations = [];
         foreach (string path in Directory.GetFiles(ServicesFolder, "SocketWorkspaceSession*.cs"))
         {
-            foreach (Match match in SubscriptionField().Matches(File.ReadAllText(path)))
+            foreach (string hit in FindDisposableFields(File.ReadAllText(path)))
             {
-                violations.Add($"{Path.GetFileName(path)}: declares '{match.Value}'; keep subscriptions in _subscriptions.");
+                violations.Add($"{Path.GetFileName(path)}: declares '{hit}'; keep subscriptions in _subscriptions.");
             }
         }
 
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
+    }
+
+    [Theory]
+    [InlineData("private readonly IDisposable _a;")]
+    [InlineData("private IDisposable? _b;")]
+    [InlineData("private readonly IDisposable[] _c = [];")]
+    [InlineData("private readonly List<IDisposable> _d = [];")]
+    [InlineData("private IAsyncDisposable _e;")]
+    [InlineData("private CancellationTokenSource? _f;")]
+    [InlineData("IDisposable x;")]
+    public void FindDisposableFields_FlagsEveryDisposableFieldShape(string declaration)
+        => Assert.Single(FindDisposableFields("    " + declaration + "\n"));
+
+    [Fact]
+    public void FindDisposableFields_IgnoresLocalsParametersAndComments()
+    {
+        const string Source = """
+            public sealed class Sample
+            {
+                private readonly List<IDisposable> _subscriptions = [];
+
+                // private IDisposable _x;
+                private void Run(IDisposable d)
+                {
+                    IDisposable s = Create();
+                    s.Dispose();
+                }
+            }
+            """;
+
+        Assert.Empty(FindDisposableFields(Source));
     }
 
     [Fact]
@@ -369,8 +400,16 @@ public sealed partial class SocketWorkspaceSessionStructureTests
     [GeneratedRegex(@"\block\s*\(\s*(?<name>[\w.]+)\s*\)")]
     private static partial Regex LockStatement();
 
-    [GeneratedRegex(@"private readonly IDisposable _\w+Sub\b")]
-    private static partial Regex SubscriptionField();
+    [GeneratedRegex(@"(?m)^ {4}(?:(?:private|internal|protected|public|static|readonly|volatile)\s+)*(?:IDisposable|IAsyncDisposable|CancellationTokenSource|(?:List|IList|IReadOnlyList|HashSet)<IDisposable>|IDisposable\[\])\??\s+(?<name>_?\w+)\s*(?:[;=]|\s*$)")]
+    private static partial Regex DisposableField();
+
+    /// <summary>Finds member-level disposable fields (4-space indented), except the whitelisted <c>_subscriptions</c> list.</summary>
+    /// <param name="source">C# source text.</param>
+    /// <returns>The matching declarations.</returns>
+    internal static IReadOnlyList<string> FindDisposableFields(string source)
+        => [.. DisposableField().Matches(source)
+            .Where(m => m.Groups["name"].Value != "_subscriptions") // the one allowed holder of every subscription
+            .Select(m => m.Value.Trim())];
 
     [GeneratedRegex(@"\bIWorkspaceSession\b")]
     private static partial Regex FacadeInterface();

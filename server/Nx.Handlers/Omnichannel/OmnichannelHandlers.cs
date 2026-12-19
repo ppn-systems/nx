@@ -283,7 +283,6 @@ public sealed class OmnichannelHandlers
             {
                 reply.Status = state.Status;
                 reply.ConversationId = state.ConversationId;
-                reply.HeadSeq = state.HeadSeq;
                 reply.HasMore = state.HasMore;
                 reply.Messages = state.Status == OpStatus.Ok
                     ? OmnichannelWireMapper.ToWire(state.Messages)
@@ -317,7 +316,7 @@ public sealed class OmnichannelHandlers
             result = await _service.SendChannelMessageAsync(rc, command, ct).ConfigureAwait(false);
         }
 
-        await PacketReplies.ReplyAsync<PostMessageReply, AppendMessageResult>(
+        await PacketReplies.ReplyAsync<SendChannelMessageReply, AppendMessageResult>(
             sender,
             result,
             static (reply, state) =>
@@ -356,7 +355,7 @@ public sealed class OmnichannelHandlers
             result = new AppendMessageResult(OpStatus.Unauthorized, Guid.Empty, 0, 0);
         }
 
-        await PacketReplies.ReplyAsync<PostMessageReply, AppendMessageResult>(
+        await PacketReplies.ReplyAsync<SendChannelMessageReply, AppendMessageResult>(
             sender,
             result,
             static (reply, state) =>

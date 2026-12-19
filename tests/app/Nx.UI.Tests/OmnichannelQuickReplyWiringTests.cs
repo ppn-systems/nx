@@ -42,7 +42,7 @@ public sealed class OmnichannelQuickReplyWiringTests
         {
             _ = first.Socket.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(
                 OpStatus.Ok,
-                [new QuickReplySnapshot(id, QuickReplyScope.Organization, Guid.Empty, Guid.Empty, "/gia", "Giá", "Bảng giá", false, 0, 0, [])]));
+                [new QuickReplySnapshot(id, QuickReplyScope.Organization, Guid.Empty, "/gia", "Giá", "Bảng giá", false, 0, 0, [])]));
 
             IReadOnlyList<QuickReplyTemplate> loaded = (await first.Session.LoadQuickRepliesAsync().ConfigureAwait(true)).Templates;
 
@@ -101,9 +101,8 @@ public sealed class OmnichannelQuickReplyWiringTests
     [Fact]
     public async Task Upsert_Edit_EchoesTopicAttachmentsAndRelists()
     {
-        Guid topic = Guid.CreateVersion7();
         Guid attachment = Guid.CreateVersion7();
-        QuickReplySnapshot loaded = new(s_personalId, QuickReplyScope.Personal, ChannelSessionFixture.Me, topic, "/chao", "Chào", "Xin chào", true, 4, 9, [attachment]);
+        QuickReplySnapshot loaded = new(s_personalId, QuickReplyScope.Personal, ChannelSessionFixture.Me, "/chao", "Chào", "Xin chào", true, 4, 9, [attachment]);
         ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
         await using (f.ConfigureAwait(true))
         {
@@ -122,7 +121,6 @@ public sealed class OmnichannelQuickReplyWiringTests
                 Arg.Is<QuickReplySnapshot>(d =>
                     d.Id == s_personalId
                     && d.Scope == QuickReplyScope.Personal
-                    && d.TopicId == topic
                     && d.Shortcut == "/chao"
                     && d.Title == "Chào mới"
                     && d.Body == "Nội dung"
@@ -137,7 +135,7 @@ public sealed class OmnichannelQuickReplyWiringTests
     [Fact]
     public async Task UpsertAndDelete_RelistFails_KeepMutationInsteadOfStaleList()
     {
-        QuickReplySnapshot existing = new(s_personalId, QuickReplyScope.Personal, ChannelSessionFixture.Me, Guid.Empty, "/chao", "Chào", "x", false, 0, 0, []);
+        QuickReplySnapshot existing = new(s_personalId, QuickReplyScope.Personal, ChannelSessionFixture.Me, "/chao", "Chào", "x", false, 0, 0, []);
         Guid created = Guid.CreateVersion7();
         ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
         await using (f.ConfigureAwait(true))
@@ -204,7 +202,7 @@ public sealed class OmnichannelQuickReplyWiringTests
     [Fact]
     public async Task Delete_SendsIdAndRelists()
     {
-        QuickReplySnapshot loaded = new(s_personalId, QuickReplyScope.Personal, ChannelSessionFixture.Me, Guid.Empty, "/chao", "Chào", "x", false, 0, 0, []);
+        QuickReplySnapshot loaded = new(s_personalId, QuickReplyScope.Personal, ChannelSessionFixture.Me, "/chao", "Chào", "x", false, 0, 0, []);
         ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
         await using (f.ConfigureAwait(true))
         {
@@ -227,7 +225,7 @@ public sealed class OmnichannelQuickReplyWiringTests
         {
             _ = f.Socket.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(
                 OpStatus.Ok,
-                [new QuickReplySnapshot(s_organizationId, QuickReplyScope.Organization, Guid.Empty, Guid.Empty, "/gia", "Giá", "x", false, 0, 0, [])]));
+                [new QuickReplySnapshot(s_organizationId, QuickReplyScope.Organization, Guid.Empty, "/gia", "Giá", "x", false, 0, 0, [])]));
             TaskCompletionSource<IReadOnlyList<QuickReplyTemplate>> raised = new(TaskCreationOptions.RunContinuationsAsynchronously);
             f.Session.QuickRepliesChanged += list => raised.TrySetResult(list);
 

@@ -402,7 +402,7 @@ internal sealed class ZaloOutboundSender
     /// </summary>
     internal static string ProviderFileName(string storedName, string sniffedContentType) => MediaFileName.Forced(storedName, sniffedContentType);
 
-    // Recall and react jobs reference the TARGET message; failures never touch the target message's delivery state.
+    // React jobs reference the TARGET message; failures never touch the target message's delivery state.
     private async Task DeliverActionAsync(OrganizationId organizationId, OutboundJobRecord job, ZaloSession session, DeliveryProgress progress, CancellationToken ct)
     {
         ActionDispatch? action = await _actions.GetActionDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
@@ -412,8 +412,15 @@ internal sealed class ZaloOutboundSender
             return;
         }
 
-        ZaloReactionType? mapped = action.Kind == OutboundJobKind.React ? ZaloReactionMap.TryMap(action.Reaction) : null;
-        if (action.Kind == OutboundJobKind.React && mapped is null)
+        // Agent recall was retired in prompt 186: only react jobs are delivered; a leftover recall job is failed, never sent.
+        if (action.Kind != OutboundJobKind.React)
+        {
+            await this.FailAsync(organizationId, job, "action_not_supported", false, ct).ConfigureAwait(false);
+            return;
+        }
+
+        ZaloReactionType? mapped = ZaloReactionMap.TryMap(action.Reaction);
+        if (mapped is null)
         {
             await this.FailAsync(organizationId, job, "reaction_not_supported", false, ct).ConfigureAwait(false);
             return;
@@ -427,22 +434,12 @@ internal sealed class ZaloOutboundSender
 
         try
         {
-            if (action.Kind == OutboundJobKind.Recall)
-            {
-                await this.CallProviderAsync(token => _api.UndoMessageAsync(session, action.ProviderThreadId, action.ProviderMessageId, action.ProviderCliMessageId, token), ct).ConfigureAwait(false);
-                _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
-                await _actions.CompleteActionJobAsync(organizationId, job.Id, ct).ConfigureAwait(false);
-                _ = await _states.MarkRecalledAsync(organizationId, action.MessageId, _time.GetUtcNow(), ct).ConfigureAwait(false);
-            }
-            else
-            {
-                await this.CallProviderAsync(token => _api.AddReactionAsync(session, action.ProviderThreadId, action.ProviderMessageId, action.ProviderCliMessageId, mapped!.Value, token), ct).ConfigureAwait(false);
-                _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
-                await _actions.CompleteActionJobAsync(organizationId, job.Id, ct).ConfigureAwait(false);
-                _ = await _states.SetReactionAsync(organizationId, action.MessageId, action.Reaction, false, ct).ConfigureAwait(false);
-            }
+            await this.CallProviderAsync(token => _api.AddReactionAsync(session, action.ProviderThreadId, action.ProviderMessageId, action.ProviderCliMessageId, mapped.Value, token), ct).ConfigureAwait(false);
+            _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+            await _actions.CompleteActionJobAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+            _ = await _states.SetReactionAsync(organizationId, action.MessageId, action.Reaction, false, ct).ConfigureAwait(false);
 
-            _logger.OutboundFinished(job.Id, action.Kind == OutboundJobKind.Recall ? "recalled" : "reacted");
+            _logger.OutboundFinished(job.Id, "reacted");
         }
         catch (ProviderCallTimedOutException)
         {

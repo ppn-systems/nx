@@ -156,25 +156,6 @@ public sealed class InMemoryTagStore : ITagStore
         }
     }
 
-    public Task<bool> ReorderAsync(OrganizationId organizationId, IReadOnlyList<Guid> orderedTagIds, DateTimeOffset now, CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(orderedTagIds);
-        lock (_gate)
-        {
-            if (orderedTagIds.Any(id => !_tags.ContainsKey((organizationId, id))))
-            {
-                return Task.FromResult(false);
-            }
-
-            for (int i = 0; i < orderedTagIds.Count; i++)
-            {
-                _tags[(organizationId, orderedTagIds[i])] = _tags[(organizationId, orderedTagIds[i])] with { SortOrder = i, UpdatedAt = now };
-            }
-
-            return Task.FromResult(true);
-        }
-    }
-
     public Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>> GetConversationTagIdsAsync(
         OrganizationId organizationId,
         IReadOnlyList<Guid> conversationIds,

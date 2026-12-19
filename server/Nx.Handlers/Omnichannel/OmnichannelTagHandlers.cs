@@ -185,22 +185,4 @@ public sealed class OmnichannelTagHandlers
             },
             ct).ConfigureAwait(false);
     }
-
-    /// <summary>Opcode <c>0x403A</c>. Reorders the tag catalog.</summary>
-    [PacketOpcode(OmnichannelOpCode.ReorderTags)]
-    [PacketPermission(PermissionLevel.GUEST)]
-    [PacketEncryption(true)]
-    [PacketRateLimit(20, 10)]
-    [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.OmnichannelConversationAssign)]
-    public ValueTask HandleReorderTagsAsync(IPacketContext<ReorderTags> context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        Guid[] tagIds = context.Packet.TagIds ?? [];
-        return PacketReplies.ExecuteAuthenticatedMutationAsync(
-            context,
-            _registry,
-            (_service, tagIds),
-            static (rc, state, ct) => state._service.ReorderAsync(rc, state.tagIds, ct));
-    }
 }

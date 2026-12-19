@@ -13,7 +13,6 @@ namespace Nx.Socket.Omnichannel;
 public sealed record SyncConversationOutcome(
     OpStatus Status,
     Guid ConversationId,
-    long HeadSeq,
     bool HasMore,
     IReadOnlyList<ChannelMessageSnapshot> Messages)
 {

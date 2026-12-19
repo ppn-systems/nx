@@ -32,14 +32,8 @@ internal interface IZaloSessionApi
     /// <summary>Sends text quoting another message; both provider ids of the quoted message are required.</summary>
     Task<ZaloSendResult> SendQuoteAsync(ZaloSession session, string threadId, string text, QuoteDispatch quote, CancellationToken ct);
 
-    /// <summary>Recalls (undoes) a message of the account.</summary>
-    Task UndoMessageAsync(ZaloSession session, string threadId, string msgId, string cliMsgId, CancellationToken ct);
-
     /// <summary>Reacts to a message.</summary>
     Task AddReactionAsync(ZaloSession session, string threadId, string msgId, string cliMsgId, ZaloReactionType reaction, CancellationToken ct);
-
-    /// <summary>Shows "typing" in the customer's thread.</summary>
-    Task SendTypingAsync(ZaloSession session, string threadId, CancellationToken ct);
 
     /// <summary>Marks the customer's thread seen up to a message.</summary>
     Task SendSeenAsync(ZaloSession session, string threadId, string lastMsgId, CancellationToken ct);
@@ -82,19 +76,10 @@ internal sealed class ZaloSessionApi : IZaloSessionApi
         return new ZaloSendResult(msgId, string.Empty);
     }
 
-    public Task UndoMessageAsync(ZaloSession session, string threadId, string msgId, string cliMsgId, CancellationToken ct)
-        => ZaloWebClient.UndoMessageAsync(session, threadId, msgId, cliMsgId, ZaloThreadType.User, ct);
-
     public Task AddReactionAsync(ZaloSession session, string threadId, string msgId, string cliMsgId, ZaloReactionType reaction, CancellationToken ct)
         => ZaloWebClient.AddReactionAsync(session, threadId, msgId, cliMsgId, ZaloThreadType.User, reaction, ct);
 
-    // Typing and seen are instance calls; the session carries the cookies, so a short-lived direct client suffices.
-    public async Task SendTypingAsync(ZaloSession session, string threadId, CancellationToken ct)
-    {
-        using ZaloWebClient client = new(null);
-        await client.SendTypingAsync(session, threadId, ZaloThreadType.User, ct).ConfigureAwait(false);
-    }
-
+    // Seen is an instance call; the session carries the cookies, so a short-lived direct client suffices.
     public async Task SendSeenAsync(ZaloSession session, string threadId, string lastMsgId, CancellationToken ct)
     {
         using ZaloWebClient client = new(null);

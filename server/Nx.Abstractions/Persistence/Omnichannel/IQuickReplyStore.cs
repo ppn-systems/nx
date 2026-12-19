@@ -11,14 +11,11 @@ using Nx.Domain.Omnichannel.QuickReplies;
 namespace Nx.Abstractions.Persistence.Omnichannel;
 
 /// <summary>
-/// Persistence for quick replies and their topics. Every operation is scoped by <see cref="OrganizationId"/>;
+/// Persistence for quick replies. Every operation is scoped by <see cref="OrganizationId"/>;
 /// personal rows are only returned to their owner.
 /// </summary>
 public interface IQuickReplyStore
 {
-    /// <summary>Lists topics ordered by <c>sort_order</c>, then name.</summary>
-    Task<IReadOnlyList<QuickReplyTopicRecord>> ListTopicsAsync(OrganizationId organizationId, CancellationToken ct = default);
-
     /// <summary>Lists organization rows plus the caller's personal rows.</summary>
     Task<IReadOnlyList<QuickReplyRecord>> ListVisibleAsync(OrganizationId organizationId, MemberId caller, CancellationToken ct = default);
 
@@ -37,17 +34,4 @@ public interface IQuickReplyStore
 
     /// <summary>Deletes a quick reply.</summary>
     Task<bool> DeleteAsync(OrganizationId organizationId, Guid quickReplyId, CancellationToken ct = default);
-
-    /// <summary>Gets one topic, or <see langword="null"/>.</summary>
-    Task<QuickReplyTopicRecord?> GetTopicAsync(OrganizationId organizationId, Guid topicId, CancellationToken ct = default);
-
-    /// <summary>Creates or updates a topic.</summary>
-    Task<QuickReplyTopicRecord> UpsertTopicAsync(
-        OrganizationId organizationId,
-        QuickReplyTopicRecord topic,
-        DateTimeOffset now,
-        CancellationToken ct = default);
-
-    /// <summary>Deletes a topic and sets <c>topic_id</c> to <see langword="null"/> on its quick replies.</summary>
-    Task<bool> DeleteTopicAsync(OrganizationId organizationId, Guid topicId, CancellationToken ct = default);
 }

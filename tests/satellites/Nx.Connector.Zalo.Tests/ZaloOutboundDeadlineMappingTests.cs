@@ -13,7 +13,6 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
-using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Xunit;
@@ -67,27 +66,6 @@ public sealed class ZaloOutboundDeadlineMappingTests
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
         _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task CallTimeout_RecallProviderWrapsOurCancellation_FailsAsOutcomeUnknown()
-    {
-        OutboundJobRecord job = this.QueueTextJob();
-        OutboundJobRecord action = job with { Kind = OutboundJobKind.Recall };
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([action]);
-        _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.Id, action.Kind, job.MessageId, "thread-9", "m-1", "cli-1", Reaction.Like));
-        TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _api.UndoMessageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(call => WrapVoidAsync(began, call.Arg<CancellationToken>()));
-
-        Task run = _sender.ProcessAccountAsync(_organization, _account, default);
-        await began.Task.WaitAsync(s_wait).ConfigureAwait(true);
-        _time.Advance(TimeSpan.FromSeconds(30));
-        await run.WaitAsync(s_wait).ConfigureAwait(true);
-
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
-        _ = _actions.DidNotReceiveWithAnyArgs().CompleteActionJobAsync(default, default, default);
     }
 
     [Fact]

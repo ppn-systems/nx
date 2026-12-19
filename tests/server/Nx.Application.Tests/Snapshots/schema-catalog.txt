@@ -312,16 +312,8 @@ column | omni_quick_reply.shortcut_folded text notnull=false gen=s ident= defaul
 column | omni_quick_reply.sort_order integer notnull=true gen= ident= default=0 collation=-
 column | omni_quick_reply.title text notnull=true gen= ident= default= collation="default"
 column | omni_quick_reply.title_folded text notnull=false gen=s ident= default=lower(nx_unaccent(title)) collation="default"
-column | omni_quick_reply.topic_id uuid notnull=false gen= ident= default= collation=-
 column | omni_quick_reply.updated_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | omni_quick_reply.updated_by uuid notnull=false gen= ident= default= collation=-
-column | omni_quick_reply_topic.color_argb bigint notnull=true gen= ident= default=0 collation=-
-column | omni_quick_reply_topic.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
-column | omni_quick_reply_topic.id uuid notnull=true gen= ident= default= collation=-
-column | omni_quick_reply_topic.name text notnull=true gen= ident= default= collation="default"
-column | omni_quick_reply_topic.organization_id uuid notnull=true gen= ident= default= collation=-
-column | omni_quick_reply_topic.sort_order integer notnull=true gen= ident= default=0 collation=-
-column | omni_quick_reply_topic.updated_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | omni_routing_agent.channel_account_id uuid notnull=true gen= ident= default= collation=-
 column | omni_routing_agent.last_assigned_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | omni_routing_agent.member_id uuid notnull=true gen= ident= default= collation=-
@@ -580,10 +572,7 @@ constraint | omni_outbound_job omni_outbound_job_organization_id_message_id_fkey
 constraint | omni_outbound_job omni_outbound_job_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | omni_quick_reply ck_omni_quick_reply_scope CHECK ((((scope = 1) AND (owner_member_id IS NULL)) OR ((scope = 2) AND (owner_member_id IS NOT NULL)))) deferrable=false validated=true
 constraint | omni_quick_reply omni_quick_reply_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
-constraint | omni_quick_reply omni_quick_reply_organization_id_topic_id_fkey FOREIGN KEY (organization_id, topic_id) REFERENCES omni_quick_reply_topic(organization_id, id) deferrable=false validated=true
 constraint | omni_quick_reply omni_quick_reply_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
-constraint | omni_quick_reply_topic omni_quick_reply_topic_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
-constraint | omni_quick_reply_topic omni_quick_reply_topic_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | omni_routing_agent omni_routing_agent_organization_id_channel_account_id_fkey FOREIGN KEY (organization_id, channel_account_id) REFERENCES omni_channel_account(organization_id, id) deferrable=false validated=true
 constraint | omni_routing_agent omni_routing_agent_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_routing_agent omni_routing_agent_pkey PRIMARY KEY (organization_id, channel_account_id, member_id) deferrable=false validated=true
@@ -1026,18 +1015,6 @@ grant-table | omni_quick_reply nx_app DELETE grantable=false
 grant-table | omni_quick_reply nx_app INSERT grantable=false
 grant-table | omni_quick_reply nx_app SELECT grantable=false
 grant-table | omni_quick_reply nx_app UPDATE grantable=false
-grant-table | omni_quick_reply_topic <owner> DELETE grantable=false
-grant-table | omni_quick_reply_topic <owner> INSERT grantable=false
-grant-table | omni_quick_reply_topic <owner> MAINTAIN grantable=false
-grant-table | omni_quick_reply_topic <owner> REFERENCES grantable=false
-grant-table | omni_quick_reply_topic <owner> SELECT grantable=false
-grant-table | omni_quick_reply_topic <owner> TRIGGER grantable=false
-grant-table | omni_quick_reply_topic <owner> TRUNCATE grantable=false
-grant-table | omni_quick_reply_topic <owner> UPDATE grantable=false
-grant-table | omni_quick_reply_topic nx_app DELETE grantable=false
-grant-table | omni_quick_reply_topic nx_app INSERT grantable=false
-grant-table | omni_quick_reply_topic nx_app SELECT grantable=false
-grant-table | omni_quick_reply_topic nx_app UPDATE grantable=false
 grant-table | omni_routing_agent <owner> DELETE grantable=false
 grant-table | omni_routing_agent <owner> INSERT grantable=false
 grant-table | omni_routing_agent <owner> MAINTAIN grantable=false
@@ -1301,7 +1278,6 @@ index | CREATE UNIQUE INDEX omni_inbound_event_pkey ON public.omni_inbound_event
 index | CREATE UNIQUE INDEX omni_message_pkey ON public.omni_message USING btree (organization_id, conversation_id, seq)
 index | CREATE UNIQUE INDEX omni_outbound_job_pkey ON public.omni_outbound_job USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_quick_reply_pkey ON public.omni_quick_reply USING btree (organization_id, id)
-index | CREATE UNIQUE INDEX omni_quick_reply_topic_pkey ON public.omni_quick_reply_topic USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_routing_agent_pkey ON public.omni_routing_agent USING btree (organization_id, channel_account_id, member_id)
 index | CREATE UNIQUE INDEX omni_routing_cycle_pkey ON public.omni_routing_cycle USING btree (organization_id, channel_account_id, member_id)
 index | CREATE UNIQUE INDEX omni_routing_settings_pkey ON public.omni_routing_settings USING btree (organization_id, channel_account_id)
@@ -1370,7 +1346,6 @@ policy | omni_inbound_event nx_omni_inbound_event_organization_isolation permiss
 policy | omni_message nx_omni_message_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_outbound_job nx_omni_outbound_job_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_quick_reply nx_omni_quick_reply_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
-policy | omni_quick_reply_topic nx_omni_quick_reply_topic_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_routing_agent nx_omni_routing_agent_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_routing_cycle nx_omni_routing_cycle_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_routing_settings nx_omni_routing_settings_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -1414,7 +1389,6 @@ table | omni_inbound_event kind=r rls=true force=true opts= owner=<owner>
 table | omni_message kind=r rls=true force=true opts= owner=<owner>
 table | omni_outbound_job kind=r rls=true force=true opts= owner=<owner>
 table | omni_quick_reply kind=r rls=true force=true opts= owner=<owner>
-table | omni_quick_reply_topic kind=r rls=true force=true opts= owner=<owner>
 table | omni_routing_agent kind=r rls=true force=true opts= owner=<owner>
 table | omni_routing_cycle kind=r rls=true force=true opts= owner=<owner>
 table | omni_routing_settings kind=r rls=true force=true opts= owner=<owner>

@@ -35,7 +35,6 @@ public sealed class SocketSessionChannelContactTests
             {
                 ContactId = id,
                 DisplayName = "Lan",
-                ProviderDisplayName = "Lan Zalo",
                 Phone = "+84901234567",
                 AvatarObjectId = avatar,
                 ConversationIds = [conv],
@@ -46,7 +45,6 @@ public sealed class SocketSessionChannelContactTests
         ChannelContactSnapshot snap = SocketSession.CopyChannelContact(rc.Contact);
         Assert.Equal(id, snap.ContactId);
         Assert.Equal("Lan", snap.DisplayName);
-        Assert.Equal("Lan Zalo", snap.ProviderDisplayName);
         Assert.Equal("+84901234567", snap.Phone);
         Assert.Equal(avatar, snap.AvatarObjectId);
         Assert.Equal(conv, Assert.Single(snap.ConversationIds));

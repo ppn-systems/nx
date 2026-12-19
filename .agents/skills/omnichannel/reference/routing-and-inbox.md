@@ -21,9 +21,9 @@
 
 ## Assignment & auto-distribution
 
-UX reference: Pancake-style auto distribution (per channel account). Settings live in `omni_routing_settings` / `omni_routing_agent` / `omni_routing_cycle` / `omni_agent_status` (baseline schema), all `organization_id`-first with forced RLS. Wire: opcodes `0x4020`–`0x402A` (Get/Set settings, List/Set agent availability, Take, Reset cycle); server code in `Nx.Application/Omnichannel/Routing`, store `PostgresOmniRoutingStore`.
+UX reference: Pancake-style auto distribution (per channel account). Settings live in `omni_routing_settings` / `omni_routing_agent` / `omni_routing_cycle` / `omni_agent_status` (baseline schema), all `organization_id`-first with forced RLS. Wire: opcodes `0x4020`–`0x402A` (Get/Set settings, List/Set agent availability, Reset cycle; `TakeConversation` retired in 186); server code in `Nx.Application/Omnichannel/Routing`, store `PostgresOmniRoutingStore`.
 
-- **Modes** (`RoutingMode`): `Manual` (queue; supervisors assign), `SelfClaim` (agents `Take`; optional `AutoAssignFirstReplier` claims on first reply), `RoundRobin` (weighted, persisted cycle), `LoadBalanced` (lowest unreplied load: conversations assigned to the agent whose latest customer message is unanswered, tie → oldest `last_assigned_at`).
+- **Modes** (`RoutingMode`): `Manual` (queue; supervisors assign), `SelfClaim` (agents claim; optional `AutoAssignFirstReplier` claims on first reply), `RoundRobin` (weighted, persisted cycle), `LoadBalanced` (lowest unreplied load: conversations assigned to the agent whose latest customer message is unanswered, tie → oldest `last_assigned_at`).
 - **Weighted cycle:** each pool agent has `Weight` 1–100; the cycle expands to `weight` slots (optionally shuffled per refill with `Random.Shared`, never `System.Security.Cryptography` in `server/`), is consumed one slot per assignment and persisted so it survives restarts. Saving settings keeps the remaining cycle unless `ApplyNewWeightsNow` / Reset is requested.
 - **Availability** (`AgentAvailability`): `Available`, `Away` (agent self-service), `Locked` (admin only). Only `Available` agents are candidates. Self-service cannot lift a `Locked` status.
 - **Online policy:** `IgnoreOnline`, `OnlineOnly`, `PreferOnline` (online candidates first, fall back to all). Presence = at least one live Nalix connection (`IOmniPresence`).
@@ -58,21 +58,19 @@ Each channel account has at most one optional manager (`omni_channel_account.man
 ## Quick replies (canned responses)
 
 - Scope: organization-wide (`omnichannel.quick_reply.manage`, ≤ 500) and personal (`omnichannel.conversation.handle`, ≤ 200 per member). The server forces `OwnerMemberId` to the caller and ignores the wire value; personal replies are listed only to their owner and a foreign id reads as not found. Scope cannot change after creation.
-- Fields: `shortcut` (trim, drop one leading `/`, lower-case; 1–32 of `[a-z0-9_-]`; unique per scope — per owner for personal, so `/chao` and `chao` are the same), `title` (1–80), `body` (≤ 4000) with the variables `{{contact.name}}`, `{{contact.first_name}}`, `{{agent.name}}`, `{{account.name}}` — any other `{{…}}` token is invalid (`QuickReplyTemplateRenderer.TryValidate` is the single source of truth), optional colored `topic` (organization-wide, ordered; deleting a topic keeps the replies and nulls `topic_id`).
+- Fields: `shortcut` (trim, drop one leading `/`, lower-case; 1–32 of `[a-z0-9_-]`; unique per scope — per owner for personal, so `/chao` and `chao` are the same), `title` (1–80), `body` (≤ 4000) with the variables `{{contact.name}}`, `{{contact.first_name}}`, `{{agent.name}}`, `{{account.name}}` — any other `{{…}}` token is invalid (`QuickReplyRules.TryValidate` is the single source of truth). Quick-reply topics were retired in prompt 186 (migration 0018 drops the table and `topic_id`).
 - Attachments (≤ 5): committed `storage_object`s of the same organization with an `image/*` content type; a body may be empty when an image is present. Outbound image sending arrives with the media prompt.
 - `SendImmediately` is a client-side hint only (submit the rendered template without editing). The server never auto-sends a quick reply; sending stays a normal `SendChannelMessage`. On Messenger outside 24 h the result is still subject to the window/`HUMAN_AGENT` rules (agent must press send).
-- Composer: `/` trigger with prefix + `unaccent` fuzzy search on the folded title (Vietnamese users type without diacritics); variables are rendered client-side by `QuickReplyTemplateRenderer.Render`.
+- Composer: `/` trigger with prefix + `unaccent` fuzzy search on the folded title (Vietnamese users type without diacritics); variables are rendered client-side (validation lives in `QuickReplyRules`).
 - Realtime: `QuickRepliesChangedEvent(scope)` — organization scope to every inbox reader, personal scope only to the owner's connections. Not synced with Zalo quick messages (`GetQuickMessagesAsync` etc. unused). Logs never carry bodies.
 
-## Bulk mark read
+## Mark read
 
-The inbox list is served by `SyncConversations`; there is no filtered query packet (`QueryConversations` was removed by prompt 126).
-
-`BulkMarkConversationsRead` (`0x4056`) accepts ≤ 100 ids; unknown or invisible ids are skipped (not an error) and `Updated` counts the conversations whose read position actually moved. Logs carry ids and counts only — never names or phones.
+The inbox list is served by `SyncConversations`; there is no filtered query packet (`QueryConversations` was removed by prompt 126). Read position moves one conversation at a time through `MarkConversationRead`; the bulk packet was retired in prompt 186. Logs carry ids and counts only — never names or phones.
 
 ## Typing, read state, unread
 
-- Agent typing → `SendTypingAsync` throttled (≥ 3 s between calls); best-effort.
+- Agent typing and Omnichannel recall packets were retired in prompt 186 (no client sender).
 - Customer messages marked seen on the provider only when an agent opens the conversation (`MarkSeenAsync`), never on mere receipt.
 - Per-agent unread counts per conversation stored server-side; mobile push contains only conversation id + inbox id + count, never text or contact name.
 

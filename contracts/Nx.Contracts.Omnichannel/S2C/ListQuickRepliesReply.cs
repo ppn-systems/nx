@@ -23,11 +23,7 @@ public sealed partial class ListQuickRepliesReply : PacketBase<ListQuickRepliesR
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
 
-    /// <summary>Topics.</summary>
-    [SerializeOrder(1)]
-    public QuickReplyTopicWire[] Topics { get; set; } = [];
-
     /// <summary>Quick replies.</summary>
-    [SerializeOrder(2)]
+    [SerializeOrder(1)]
     public QuickReplyWire[] QuickReplies { get; set; } = [];
 }
