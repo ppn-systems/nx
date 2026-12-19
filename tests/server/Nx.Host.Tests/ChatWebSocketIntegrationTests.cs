@@ -559,6 +559,60 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SetRoomNotifyLevel_MetadataUpdatedPushReachesTheCallersSecondSession()
+    {
+        SocketSession alice1 = this.CreateClient();
+        SocketSession alice2 = this.CreateClient();
+        SocketSession bob = this.CreateClient();
+        try
+        {
+            _ = await this.SignInAsync(alice1, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+            _ = await this.SignInAsync(alice2, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+            _ = await this.SignInAsync(bob, "sub-bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
+
+            TaskCompletionSource<ChatRoomListPush> alice2Tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            ConcurrentQueue<ChatRoomListPush> bobMetadata = new();
+            using IDisposable subAlice2 = alice2.SubscribeRoomListChanges(p =>
+            {
+                if (p.ChangeKind == RoomListChangeKind.MetadataUpdated)
+                {
+                    _ = alice2Tcs.TrySetResult(p);
+                }
+            });
+            using IDisposable subBob = bob.SubscribeRoomListChanges(p =>
+            {
+                if (p.ChangeKind == RoomListChangeKind.MetadataUpdated)
+                {
+                    bobMetadata.Enqueue(p);
+                }
+            });
+
+            OpenRoomOutcome dm = await alice1.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+            Assert.True(dm.IsOk);
+
+            Assert.Equal(OpStatus.Ok, await alice1.SetRoomNotifyLevelAsync(dm.RoomId, NotifyLevel.None).ConfigureAwait(true));
+
+            ChatRoomListPush push = await alice2Tcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            Assert.Equal(dm.RoomId, push.RoomId);
+            Assert.Equal(RoomListChangeKind.MetadataUpdated, push.ChangeKind);
+
+            SyncRoomsOutcome rooms = await alice2.SyncRoomsAsync().ConfigureAwait(true);
+            Assert.True(rooms.IsOk);
+            Assert.Equal(NotifyLevel.None, Assert.Single(rooms.Rooms, r => r.RoomId == dm.RoomId).NotifyLevel);
+
+            // A request round trip on bob's connection is ordered after any push already sent to it.
+            Assert.True((await bob.SyncRoomsAsync().ConfigureAwait(true)).IsOk);
+            Assert.Empty(bobMetadata);
+        }
+        finally
+        {
+            await alice1.DisposeAsync().ConfigureAwait(true);
+            await alice2.DisposeAsync().ConfigureAwait(true);
+            await bob.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task PermissionsAndCrossOrganizationIsolation_AreEnforcedOverWebSocket()
     {
         SocketSession alice = this.CreateClient();

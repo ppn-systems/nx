@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
@@ -33,6 +34,8 @@ public sealed class RoomActionsViewModelTests
 
         public LocalizationService Loc { get; } = new();
 
+        public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+
         public bool CanManage { get; set; } = true;
 
         public List<string> Log { get; } = [];
@@ -56,6 +59,7 @@ public sealed class RoomActionsViewModelTests
             this.Vm = new RoomActionsViewModel(
                 this.Session,
                 this.Loc,
+                this.Time,
                 this.Context,
                 () => this.CanManage,
                 room =>
@@ -217,5 +221,28 @@ public sealed class RoomActionsViewModelTests
 
         _ = await h.Session.Received(1).DeleteRoomAsync(s_roomId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal([$"remove:{s_roomId}"], h.Log);
+    }
+
+    [Fact]
+    public async Task TogglePin_ExpiredMute_SendsZeroMutedUntil()
+    {
+        Harness h = new();
+        h.Context.ActiveRoom = NewRoom(ConversationKind.PublicChannel) with { IsMuted = true, MutedUntilUtc = h.Time.GetUtcNow().AddMinutes(-5) };
+
+        await h.Vm.TogglePinCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = await h.Session.Received(1).SetRoomPreferenceAsync(s_roomId, true, 0L, false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ToggleHide_ActiveMute_SendsTheStoredTimestamp()
+    {
+        Harness h = new();
+        DateTimeOffset until = h.Time.GetUtcNow().AddHours(1);
+        h.Context.ActiveRoom = NewRoom(ConversationKind.PublicChannel) with { IsMuted = true, MutedUntilUtc = until };
+
+        await h.Vm.ToggleHideCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = await h.Session.Received(1).SetRoomPreferenceAsync(s_roomId, false, until.ToUnixTimeMilliseconds(), true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 }
