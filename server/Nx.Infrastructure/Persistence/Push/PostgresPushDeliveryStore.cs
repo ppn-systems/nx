@@ -300,6 +300,13 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
         }
     }
 
+    /// <inheritdoc />
+    public Task<int> ExpireStalePushJobsAsync(OrganizationId organizationId, TimeSpan maxAge, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxAge.TotalSeconds);
+        return this.ExecuteCountAsync(organizationId, PushSql.ExpireStalePushJobs, ct, maxAge.TotalSeconds);
+    }
+
     private async Task<int> ExecuteCountAsync(OrganizationId organizationId, string sql, CancellationToken ct, params object[] args)
     {
         OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
