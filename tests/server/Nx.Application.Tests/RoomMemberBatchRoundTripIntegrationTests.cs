@@ -80,7 +80,7 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
 
         _output.WriteLine($"MEASURED CreateChannel turns: 2 members = {small}, 50 members = {large}");
         Assert.True(small == large, $"MEASURED CreateChannel turns: 2 members = {small}, 50 members = {large}");
-        Assert.Fail($"PROBE CreateChannel turns = {small}");
+        Assert.Equal(3, small);
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
 
         _output.WriteLine($"MEASURED AddRoomMembers turns: 2 members = {small}, 50 members = {large}");
         Assert.True(small == large, $"MEASURED AddRoomMembers turns: 2 members = {small}, 50 members = {large}");
-        Assert.Fail($"PROBE AddRoomMembers turns = {small}");
+        Assert.Equal(5, small);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
 
         _output.WriteLine($"MEASURED ClearRoomHistoryForMembers turns: 2 members = {small}, 50 members = {large}");
         Assert.True(small == large, $"MEASURED ClearRoomHistoryForMembers turns: 2 members = {small}, 50 members = {large}");
-        Assert.Fail($"PROBE ClearRoomHistoryForMembers turns = {small}");
+        Assert.Equal(2, small);
     }
 
     private async Task WarmUpAsync(OrganizationId org, MemberId owner)
