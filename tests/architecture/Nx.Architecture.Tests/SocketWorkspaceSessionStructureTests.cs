@@ -20,14 +20,14 @@ public sealed partial class SocketWorkspaceSessionStructureTests
     // Measured after prompt 85 (lines counted as '\n'); lower these when you extract more, never raise them.
     private static readonly Dictionary<string, int> s_partialLines = new(StringComparer.Ordinal)
     {
-        ["SocketWorkspaceSession.cs"] = 579,
+        ["SocketWorkspaceSession.cs"] = 559,
         ["SocketWorkspaceSession.ChannelContacts.cs"] = 24,
         ["SocketWorkspaceSession.ChannelGuards.cs"] = 26,
         ["SocketWorkspaceSession.Connection.cs"] = 81,
         ["SocketWorkspaceSession.Contacts.cs"] = 56,
         ["SocketWorkspaceSession.LocalCache.cs"] = 85,
         ["SocketWorkspaceSession.Management.cs"] = 189,
-        ["SocketWorkspaceSession.Omnichannel.cs"] = 423,
+        ["SocketWorkspaceSession.Omnichannel.cs"] = 360,
         ["SocketWorkspaceSession.QuickReplies.cs"] = 42,
         ["SocketWorkspaceSession.Tags.cs"] = 39,
     };
@@ -35,16 +35,17 @@ public sealed partial class SocketWorkspaceSessionStructureTests
     // Measured line counts; keys use '/' for sub-folders of the services folder.
     private static readonly Dictionary<string, int> s_collaboratorLines = new(StringComparer.Ordinal)
     {
-        ["QuickReplySessionService.cs"] = 260,
+        ["QuickReplySessionService.cs"] = 270,
         ["ContactSessionService.cs"] = 107,
         ["ProfileSessionService.cs"] = 105,
         ["RoomManagementSessionService.cs"] = 293,
         ["SocketCallGuard.cs"] = 38,
         ["Abstractions/IWorkspaceSessionState.cs"] = 22,
         ["ChannelRoomStore.cs"] = 113,
-        ["TagSessionService.cs"] = 274,
+        ["TagSessionService.cs"] = 278,
         ["ChannelContactSessionService.cs"] = 111,
         ["ChannelAccountRegistry.cs"] = 122,
+        ["MemberDirectoryService.cs"] = 118,
         ["OmnichannelColorMapper.cs"] = 52,
     };
 

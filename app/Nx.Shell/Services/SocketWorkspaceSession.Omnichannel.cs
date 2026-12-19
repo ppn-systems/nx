@@ -18,9 +18,6 @@ public sealed partial class SocketWorkspaceSession
     private const int ConversationSyncLimit = 200;
     private const int MaxPages = 5;
 
-    private readonly Lock _namesLock = new();
-    private IReadOnlyDictionary<Guid, string>? _memberNames;
-
     /// <inheritdoc />
     public event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged
     {
@@ -54,7 +51,7 @@ public sealed partial class SocketWorkspaceSession
     {
         ArgumentNullException.ThrowIfNull(assigneeMemberIds);
 
-        IReadOnlyDictionary<Guid, string> names = await this.GetMemberNamesAsync(assigneeMemberIds, ct).ConfigureAwait(false);
+        IReadOnlyDictionary<Guid, string> names = await _memberDirectory.GetMemberNamesAsync(assigneeMemberIds, ct).ConfigureAwait(false);
         List<Guid> requestedIds = [];
         List<Guid> resolvedIds = [];
         List<string> resolvedNames = [];
@@ -129,7 +126,7 @@ public sealed partial class SocketWorkspaceSession
                     assigneeIds.AddRange(outcome.Conversations[i].AssigneeMemberIds);
                 }
 
-                IReadOnlyDictionary<Guid, string> names = await this.GetMemberNamesAsync(assigneeIds, ct).ConfigureAwait(false);
+                IReadOnlyDictionary<Guid, string> names = await _memberDirectory.GetMemberNamesAsync(assigneeIds, ct).ConfigureAwait(false);
                 await _channelAccounts.RefreshAsync(ct).ConfigureAwait(false);
                 Dictionary<Guid, string> knownPhones = [];
                 foreach (KeyValuePair<Guid, ConversationRoomItem> previous in _channelRoomStore.Entries)
@@ -212,7 +209,7 @@ public sealed partial class SocketWorkspaceSession
                         senderIds.Add(outcome.Messages[i].SenderMemberId);
                     }
 
-                    IReadOnlyDictionary<Guid, string> names = await this.GetMemberNamesAsync(senderIds, ct).ConfigureAwait(false);
+                    IReadOnlyDictionary<Guid, string> names = await _memberDirectory.GetMemberNamesAsync(senderIds, ct).ConfigureAwait(false);
                     List<StoredMessage> stored = new(outcome.Messages.Count);
                     for (int i = 0; i < outcome.Messages.Count; i++)
                     {
@@ -307,58 +304,6 @@ public sealed partial class SocketWorkspaceSession
         }
     }
 
-    /// <summary>Returns member id to display name, refreshing the cached directory when an id is unknown.</summary>
-    private async Task<IReadOnlyDictionary<Guid, string>> GetMemberNamesAsync(IReadOnlyList<Guid> neededIds, CancellationToken ct)
-    {
-        IReadOnlyDictionary<Guid, string>? current;
-        lock (_namesLock)
-        {
-            current = _memberNames;
-        }
-
-        if (current is not null)
-        {
-            bool allKnown = true;
-            for (int i = 0; i < neededIds.Count; i++)
-            {
-                if (neededIds[i] != Guid.Empty && !current.ContainsKey(neededIds[i]))
-                {
-                    allKnown = false;
-                    break;
-                }
-            }
-
-            if (allKnown)
-            {
-                return current;
-            }
-        }
-
-        try
-        {
-            IReadOnlyList<ConversationMemberItem> directory = await this.LoadOrganizationDirectoryAsync(ct).ConfigureAwait(false);
-            Dictionary<Guid, string> map = new(directory.Count + 1)
-            {
-                [this.Account.MemberId] = this.Account.DisplayName,
-            };
-            for (int i = 0; i < directory.Count; i++)
-            {
-                map[directory[i].MemberId] = directory[i].DisplayName;
-            }
-
-            lock (_namesLock)
-            {
-                _memberNames = map;
-            }
-
-            return map;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return current ?? new Dictionary<Guid, string> { [this.Account.MemberId] = this.Account.DisplayName };
-        }
-    }
-
     private void OnChannelMessagePush(ChannelMessageSnapshot push)
     {
         if (!_channelRoomStore.TryGet(push.ConversationId, out ConversationRoomItem? room))
@@ -367,11 +312,7 @@ public sealed partial class SocketWorkspaceSession
             return;
         }
 
-        IReadOnlyDictionary<Guid, string> names;
-        lock (_namesLock)
-        {
-            names = _memberNames ?? new Dictionary<Guid, string>();
-        }
+        IReadOnlyDictionary<Guid, string> names = _memberDirectory.CachedNames();
 
         ChatMessageItem item = OmnichannelModelMapper.MapMessage(push, room, this.Account.MemberId, this.Account.DisplayName, names);
         _ = this.PersistPushAsync(new StoredMessage(item, 0, 0));
@@ -380,11 +321,7 @@ public sealed partial class SocketWorkspaceSession
 
     private void OnConversationPush(ConversationSnapshot push)
     {
-        IReadOnlyDictionary<Guid, string> names;
-        lock (_namesLock)
-        {
-            names = _memberNames ?? new Dictionary<Guid, string>();
-        }
+        IReadOnlyDictionary<Guid, string> names = _memberDirectory.CachedNames();
 
         // The server zeroes LastReadSeq/UnreadCount on group pushes: read state stays local.
         ConversationRoomItem mapped = OmnichannelModelMapper.MapConversation(push, names, _loc, _channelAccounts.IsSendUnavailable(push.ChannelAccountId));

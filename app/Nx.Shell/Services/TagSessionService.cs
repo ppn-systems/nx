@@ -41,6 +41,7 @@ internal sealed class TagSessionService
     /// <summary>Raises <see cref="OmnichannelLabelsChanged"/>; the labels are built only when somebody subscribed.</summary>
     internal void RaiseLabelsChanged() => this.OmnichannelLabelsChanged?.Invoke(this.BuildLabels());
 
+    /// <summary>Loads organization-shared omnichannel labels.</summary>
     public async Task<IReadOnlyList<ConversationLabelItem>> LoadOmnichannelLabelsAsync(CancellationToken ct = default)
     {
         if (!_state.OmnichannelPermissions.CanRead)
@@ -71,6 +72,7 @@ internal sealed class TagSessionService
         return this.BuildLabels();
     }
 
+    /// <summary>Creates or updates an organization-shared omnichannel label and its assigned conversation IDs.</summary>
     public async Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertOmnichannelLabelAsync(
         Guid labelId,
         string name,
@@ -154,6 +156,7 @@ internal sealed class TagSessionService
         return (OpStatus.Ok, item);
     }
 
+    /// <summary>Archives an omnichannel label and removes it from every room.</summary>
     public async Task<OpStatus> DeleteOmnichannelLabelAsync(Guid labelId, CancellationToken ct = default)
     {
         if (!_state.OmnichannelPermissions.CanAssign)
@@ -184,6 +187,7 @@ internal sealed class TagSessionService
         return OpStatus.Ok;
     }
 
+    /// <summary>Replaces the labels of one omnichannel conversation.</summary>
     public async Task<OpStatus> SetOmnichannelRoomLabelsAsync(
         Guid roomId,
         IReadOnlyList<Guid> labelIds,

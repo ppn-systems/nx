@@ -53,6 +53,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly TagSessionService _tags;
     private readonly ChannelContactSessionService _channelContacts;
     private readonly ChannelAccountRegistry _channelAccounts;
+    private readonly MemberDirectoryService _memberDirectory;
     private readonly PushRegistrationCoordinator? _push;
     private bool _disposed;
 
@@ -85,6 +86,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _tags = new TagSessionService(socket, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket, this, _channelRoomStore);
         _channelAccounts = new ChannelAccountRegistry(socket, this, _channelRoomStore);
+        _memberDirectory = new MemberDirectoryService(socket, this);
 
         _timelineSub = _socket.SubscribeRoomTimeline(this.OnTimelinePush);
         _listSub = _socket.SubscribeRoomListChanges(this.OnListPush);
@@ -407,30 +409,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ConversationMemberItem>> LoadOrganizationDirectoryAsync(CancellationToken ct = default)
-    {
-        (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await _socket
-            .ListOrganizationMembersAsync(ct)
-            .ConfigureAwait(false);
-        if (status != OpStatus.Ok || members.Count == 0)
-        {
-            return [];
-        }
-
-        List<ConversationMemberItem> result = new(members.Count);
-        for (int i = 0; i < members.Count; i++)
-        {
-            OrganizationMemberSnapshot member = members[i];
-            if (member.MemberId == this.Account.MemberId)
-            {
-                continue;
-            }
-
-            result.Add(WorkspaceModelMapper.MapDirectoryMember(member));
-        }
-
-        return result;
-    }
+    public Task<IReadOnlyList<ConversationMemberItem>> LoadOrganizationDirectoryAsync(CancellationToken ct = default)
+        => _memberDirectory.LoadOrganizationDirectoryAsync(ct);
 
     /// <inheritdoc />
     public async Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default)

@@ -23,6 +23,7 @@ internal sealed class QuickReplySessionService
     private readonly Lock _lock = new();
     private IReadOnlyList<QuickReplyTemplate> _view = [];
     private Dictionary<Guid, QuickReplySnapshot> _snapshots = [];
+
     public QuickReplySessionService(ISocketSession socket, IWorkspaceSessionState state)
     {
         ArgumentNullException.ThrowIfNull(socket);
@@ -30,8 +31,11 @@ internal sealed class QuickReplySessionService
         _socket = socket;
         _state = state;
     }
+
+    /// <summary>Raised when the quick-reply catalog changed on the server and was re-listed.</summary>
     public event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged;
 
+    /// <summary>Loads omnichannel quick replies triggered by <c>/</c>.</summary>
     public async Task<LoadQuickRepliesResult> LoadQuickRepliesAsync(CancellationToken ct = default)
     {
         if (!_state.OmnichannelPermissions.CanRead)
@@ -43,6 +47,10 @@ internal sealed class QuickReplySessionService
         return new LoadQuickRepliesResult(status, this.CurrentQuickReplies());
     }
 
+    /// <summary>
+    /// Creates (<see cref="Guid.Empty"/> id) or updates a canned omnichannel quick reply. Returns the re-fetched
+    /// list on success and the unchanged list otherwise.
+    /// </summary>
     public async Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> UpsertQuickReplyAsync(
         Guid id,
         QuickReplyScope scope,
@@ -115,6 +123,7 @@ internal sealed class QuickReplySessionService
         return (OpStatus.Ok, this.CurrentQuickReplies());
     }
 
+    /// <summary>Deletes a canned omnichannel quick reply template by id.</summary>
     public async Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> DeleteQuickReplyAsync(
         Guid id,
         CancellationToken ct = default)
@@ -215,6 +224,7 @@ internal sealed class QuickReplySessionService
         return OpStatus.Ok;
     }
 
+    /// <summary>Handles the server hint that a quick-reply catalog changed: relists and raises <see cref="QuickRepliesChanged"/>.</summary>
     internal void OnChangedHint(QuickReplyScope scope)
     {
         _ = scope;
