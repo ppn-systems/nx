@@ -143,6 +143,7 @@ internal static class WorkspaceModelMapper
             UnreadCount = s.UnreadCountCapped,
             MentionCount = s.MentionCount + s.AllMentionCountCapped,
             MemberCount = s.MemberCount,
+            ManagedUnitKind = s.ManagedUnitKind,
             LastActivityAtUtc = nowUtc,
         };
     }

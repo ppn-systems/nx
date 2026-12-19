@@ -1499,4 +1499,13 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>ComposerMentionAllHint</c>.</summary>
     public string ComposerMentionAllHint => this.Get(nameof(this.ComposerMentionAllHint));
+
+    /// <summary>Localized string <c>Room_UnitBadge_Class</c>.</summary>
+    public string Room_UnitBadge_Class => this.Get(nameof(this.Room_UnitBadge_Class));
+
+    /// <summary>Localized string <c>Room_UnitBadge_Campus</c>.</summary>
+    public string Room_UnitBadge_Campus => this.Get(nameof(this.Room_UnitBadge_Campus));
+
+    /// <summary>Localized string <c>Room_UnitBadge_Team</c>.</summary>
+    public string Room_UnitBadge_Team => this.Get(nameof(this.Room_UnitBadge_Team));
 }

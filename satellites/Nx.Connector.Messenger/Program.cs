@@ -19,6 +19,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Security;
 using Nx.Satellites.Http;
+using Nx.Satellites.Media;
 
 namespace Nx.Connector.Messenger;
 
@@ -109,7 +110,7 @@ public static class Program
                 logger.MediaNotConfigured();
             }
 
-            S3MediaBlobStore? blobs = mediaOptions is null ? null : new S3MediaBlobStore(mediaOptions);
+            S3MediaBlobStore? blobs = mediaOptions is null ? null : new S3MediaBlobStore(mediaOptions.ToS3Settings());
             using S3MediaBlobStore? blobsScope = blobs;
             GuardedMediaDownloader? downloader = mediaOptions is null
                 ? null

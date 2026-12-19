@@ -1881,4 +1881,13 @@
   <data name="ComposerMentionAllHint" xml:space="preserve">
     <value>Notify everyone in this room</value>
   </data>
+  <data name="Room_UnitBadge_Class" xml:space="preserve">
+    <value>Class</value>
+  </data>
+  <data name="Room_UnitBadge_Campus" xml:space="preserve">
+    <value>Campus</value>
+  </data>
+  <data name="Room_UnitBadge_Team" xml:space="preserve">
+    <value>Team</value>
+  </data>
 </root>

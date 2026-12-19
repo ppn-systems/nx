@@ -3,6 +3,7 @@
 
 using System;
 using Nalix.Abstractions.Serialization;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Chat;
 
@@ -107,4 +108,8 @@ public sealed partial class RoomSummaryWire
     /// <summary>Preview text of the latest pinned message.</summary>
     [SerializeOrder(22)]
     public string PinnedMessagePreview { get; set; } = string.Empty;
+
+    /// <summary>Organization unit kind when the room is managed from an organization unit, otherwise <see cref="OrgUnitKind.None"/>. Server-populated only.</summary>
+    [SerializeOrder(23)]
+    public OrgUnitKind ManagedUnitKind { get; set; } = OrgUnitKind.None;
 }
