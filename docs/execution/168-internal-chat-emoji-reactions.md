@@ -15,6 +15,7 @@
 >   - edit architecture test files only to register new type names.
 > - **Wire contracts:** if Nalix cannot serialise `ReactionWire[]` inside `MessageWire`, use the parallel-array fallback. `WireProtocol.Version` stays 1, and the golden manifest is updated in the same PR.
 > - **The "genuinely new" unread/notification fix is required,** with regression tests.
+> - **Retention purge tombstones messages and does not delete them (finding from prompt 171), so `ON DELETE CASCADE` never fires for purged messages.** Both 158 purge tombstone statements in `RetentionSql` must also delete their victims' `message_reaction` rows explicitly, in the same transaction. Add the test `RetentionPurge_TombstonedMessages_LoseTheirReactions` (real PG). The recall path also deletes reactions explicitly, as the prompt already says. `RetentionSql` and its test file are approved extra paths.
 > - **Merging:** merge origin/master often and never rebase.
 
 
