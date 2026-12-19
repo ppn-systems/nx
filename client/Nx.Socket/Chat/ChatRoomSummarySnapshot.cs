@@ -3,6 +3,7 @@
 
 using System;
 using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
 
 namespace Nx.Socket.Chat;
 
@@ -32,4 +33,6 @@ public sealed record ChatRoomSummarySnapshot(
     bool AllowNewMemberHistory = true,
     int DisappearingSeconds = 0,
     Guid PinnedMessageId = default,
-    string PinnedMessagePreview = "");
+    string PinnedMessagePreview = "",
+    OrgUnitKind ManagedUnitKind = OrgUnitKind.None,
+    NotifyLevel NotifyLevel = NotifyLevel.Default);

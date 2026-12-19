@@ -12,6 +12,7 @@ using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 
 namespace Nx.Server.TestDoubles;
 
@@ -24,6 +25,7 @@ public sealed partial class InMemoryChatStore :
     IRoomPreferenceStore,
     IMessagePinStore,
     IMessageMutationStore,
+    IMessageReactionStore,
     IMessageSearchStore,
     IRoomBoardStore,
     IDirectMessagePolicyStore,
@@ -519,6 +521,26 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
+    public Task<bool> SetRoomNotifyLevelAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        NotifyLevel level,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? member))
+            {
+                return Task.FromResult(false);
+            }
+
+            _members[(organizationId, roomId, memberId)] = member with { NotifyLevel = level };
+            return Task.FromResult(true);
+        }
+    }
+
     public Task<IReadOnlyList<RoomSummaryRecord>> SyncRoomsAsync(
         OrganizationId organizationId,
         MemberId memberId,
@@ -595,6 +617,8 @@ public sealed partial class InMemoryChatStore :
                     DisappearingSeconds = room.DisappearingSeconds,
                     PinnedMessageId = latestPinned?.Id,
                     PinnedMessagePreview = latestPinned?.Body ?? string.Empty,
+                    ManagedUnitKind = OrgUnitRules.KindFromManagedSource(room.ManagedSource),
+                    NotifyLevel = membership.NotifyLevel,
                 });
             }
 
@@ -641,7 +665,7 @@ public sealed partial class InMemoryChatStore :
                 ? [.. all.OrderByDescending(static m => m.RoomSeq).Take(limit).Reverse()]
                 : delta;
 
-            return Task.FromResult((headSeq, limited, result));
+            return Task.FromResult((headSeq, limited, this.AttachReactions(organizationId, roomId, memberId, result)));
         }
     }
 
@@ -673,7 +697,7 @@ public sealed partial class InMemoryChatStore :
             }
 
             page.Reverse();
-            return Task.FromResult<(bool HasMore, IReadOnlyList<MessageRecord> Messages)>((hasMore, page));
+            return Task.FromResult<(bool HasMore, IReadOnlyList<MessageRecord> Messages)>((hasMore, this.AttachReactions(organizationId, roomId, memberId, page)));
         }
     }
 

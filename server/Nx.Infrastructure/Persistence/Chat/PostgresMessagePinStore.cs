@@ -78,6 +78,7 @@ public sealed class PostgresMessagePinStore : IMessagePinStore
                 return null;
             }
 
+            updated = await ReactionAggregateReader.AttachNeutralAsync(session, organizationId, updated, ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return updated;
         }

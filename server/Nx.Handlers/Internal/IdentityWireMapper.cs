@@ -77,6 +77,36 @@ internal static class IdentityWireMapper
         return wireRoles;
     }
 
+    public static OrgUnitWire[] ToWireOrgUnits(IReadOnlyList<OrgUnitRecord> units)
+    {
+        OrgUnitWire[] wires = new OrgUnitWire[units.Count];
+        for (int i = 0; i < units.Count; i++)
+        {
+            OrgUnitRecord unit = units[i];
+            wires[i] = new OrgUnitWire
+            {
+                UnitId = unit.UnitId,
+                Kind = unit.Kind,
+                Name = unit.Name,
+                RoomId = unit.RoomId.Value,
+                MemberCount = unit.MemberCount,
+            };
+        }
+
+        return wires;
+    }
+
+    public static Guid[] ToWireMemberIds(IReadOnlyList<MemberId> memberIds)
+    {
+        Guid[] ids = new Guid[memberIds.Count];
+        for (int i = 0; i < memberIds.Count; i++)
+        {
+            ids[i] = memberIds[i].Value;
+        }
+
+        return ids;
+    }
+
     public static bool TryToAuditLogQuery(ListAuditLog packet, out AuditLogQuery query)
     {
         query = new AuditLogQuery();

@@ -52,7 +52,11 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         _refreshConversationList = refreshConversationList;
         _historyCleared = historyCleared;
         _removeFromList = removeFromList;
+        this.NotifyLevel = new RoomNotifyLevelViewModel(session, localization, room, applyRoom, refreshConversationList);
     }
+
+    /// <summary>Per-room notification level modal.</summary>
+    public RoomNotifyLevelViewModel NotifyLevel { get; }
 
     /// <summary>True when the active room is pinned in the sidebar.</summary>
     [ObservableProperty]

@@ -48,6 +48,18 @@ internal static partial class Logging
     public static partial void MessageRecalled(this ILogger logger, Guid organizationId, Guid roomId, Guid messageId, long modSeq);
 
     [LoggerMessage(
+        EventId = 2105,
+        Level = LogLevel.Debug,
+        Message = "Reaction set OrganizationId={OrganizationId}, RoomId={RoomId}, MessageId={MessageId}, ModSeq={ModSeq}.")]
+    public static partial void ReactionSet(this ILogger logger, Guid organizationId, Guid roomId, Guid messageId, long modSeq);
+
+    [LoggerMessage(
+        EventId = 2106,
+        Level = LogLevel.Debug,
+        Message = "Reaction removed OrganizationId={OrganizationId}, RoomId={RoomId}, MessageId={MessageId}, ModSeq={ModSeq}.")]
+    public static partial void ReactionRemoved(this ILogger logger, Guid organizationId, Guid roomId, Guid messageId, long modSeq);
+
+    [LoggerMessage(
         EventId = 2201,
         Level = LogLevel.Information,
         Message = "Storage pending sweep removed {Count} abandoned upload(s) for organization {OrganizationId}.")]
@@ -89,4 +101,10 @@ internal static partial class Logging
         Level = LogLevel.Warning,
         Message = "Retention purge failed OrganizationId={OrganizationId}, ExceptionType={ExceptionType}.")]
     public static partial void RetentionOrganizationFailed(this ILogger logger, Guid organizationId, string exceptionType);
+
+    [LoggerMessage(
+        EventId = 2301,
+        Level = LogLevel.Warning,
+        Message = "Organization unit realtime fan-out failed OrganizationId={OrganizationId}, UnitId={UnitId}, MemberId={MemberId}.")]
+    public static partial void OrgUnitRealtimeFanOutFailed(this ILogger logger, Exception exception, Guid organizationId, Guid unitId, Guid memberId);
 }

@@ -1,0 +1,195 @@
+@page "/units"
+@implements IDisposable
+@inject AdminSession Session
+@inject UpdateBridge Updates
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Common
+@using Nx.Socket.Abstractions
+
+<div class="page-header">
+    <h1>@L["Units_Title"]</h1>
+    @if (_screen.CanManage)
+    {
+        <div class="page-header__actions">
+            <button id="units-new" class="btn btn--primary" type="button" @onclick="_screen.OpenCreate">@L["Units_New"]</button>
+        </div>
+    }
+</div>
+
+<div class="toolbar">
+    <div class="field">
+        <label class="field__label visually-hidden" for="units-kind-filter">@L["Units_Kind"]</label>
+        <select id="units-kind-filter" @onchange="OnKindFilter">
+            <option value="0">@L["Units_KindAll"]</option>
+            <option value="1">@L["UnitKind_Class"]</option>
+            <option value="2">@L["UnitKind_Campus"]</option>
+            <option value="3">@L["UnitKind_Team"]</option>
+        </select>
+    </div>
+</div>
+
+<div class="table-wrap">
+    <table class="grid" id="units-table">
+        <thead>
+            <tr><th>@L["Units_Name"]</th><th>@L["Units_Kind"]</th><th>@L["Units_Members"]</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var unit in _screen.Units)
+            {
+                <tr>
+                    <td class="unit-name"><a href="units/@unit.UnitId">@unit.Name</a></td>
+                    <td><span class="badge badge--neutral">@L[unit.KindKey]</span></td>
+                    <td class="cell-num">@unit.MemberCount</td>
+                    <td class="actions">
+                        @if (_screen.CanManage)
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.OpenEdit(unit)">@L["Units_Rename"]</button>
+                            <button type="button" class="btn btn--danger btn--sm act-delete" @onclick="() => _screen.RequestDelete(unit)">@L["Common_Delete"]</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_screen.IsLoading && _screen.Units.Count == 0)
+    {
+        <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
+            <span class="skeleton skeleton--row"></span>
+            <span class="skeleton skeleton--row"></span>
+        </div>
+    }
+    else if (_screen.ListErrorKey is not null)
+    {
+        <div class="state state--error" role="alert">
+            <p class="state__title">@L[_screen.ListErrorKey]</p>
+            <button type="button" class="btn btn--secondary btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button>
+        </div>
+    }
+    else if (!_screen.IsLoading && _screen.Units.Count == 0)
+    {
+        <div class="state state--empty">
+            <p class="state__title">@L["Units_Empty"]</p>
+        </div>
+    }
+</div>
+
+@if (_screen.Draft is { } draft)
+{
+    <div class="backdrop">
+        <form class="dialog" role="dialog" aria-modal="true" aria-labelledby="unit-title" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+            <div class="dialog__header"><h2 id="unit-title">@L[draft.IsEdit ? "Units_EditTitle" : "Units_NewTitle"]</h2></div>
+            <div class="dialog__body">
+                <div class="field">
+                    <label class="field__label" for="unit-kind">@L["Units_Kind"]</label>
+                    <select id="unit-kind" disabled="@draft.IsEdit" @onchange="e => OnDraftKind(draft, e)">
+                        <option value="1" selected="@(draft.Kind == OrgUnitKind.Class)">@L["UnitKind_Class"]</option>
+                        <option value="2" selected="@(draft.Kind == OrgUnitKind.Campus)">@L["UnitKind_Campus"]</option>
+                        <option value="3" selected="@(draft.Kind == OrgUnitKind.Team)">@L["UnitKind_Team"]</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="unit-name">@L["Units_Name"]</label>
+                    <input id="unit-name" type="text" maxlength="100" @bind="draft.Name" @bind:event="oninput" />
+                </div>
+                @if (_screen.EditorErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[_screen.EditorErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" @onclick="_screen.CloseEditor">@L["Common_Cancel"]</button>
+                <button id="unit-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
+            </div>
+        </form>
+    </div>
+}
+
+@if (_screen.PendingDelete is { } pending)
+{
+    <div class="backdrop">
+        <div class="dialog dialog--sm dialog--confirm" role="alertdialog" aria-modal="true" aria-labelledby="unit-delete-text">
+            <div class="dialog__body">
+                <p id="unit-delete-text">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Units_DeleteConfirm"].Value, pending.Name)</p>
+                @if (_screen.DeleteErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[_screen.DeleteErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" @onclick="_screen.CancelDelete">@L["Common_Cancel"]</button>
+                <button class="@("btn btn--danger btn--solid" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="button" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")" @onclick="DeleteAsync">@L["Common_Delete"]</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private OrgUnitsScreen _screen = default!;
+    private bool _wasOffline;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new OrgUnitsScreen(() => Session.Client as IOrgUnitSocketClient, Session.Can);
+        Session.Changed += OnSessionChanged;
+        await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+        => await Updates.SetBusyAsync("units", _screen.HasOpenDialog || _screen.IsBusy || _screen.PendingDelete is not null);
+
+    private void OnKindFilter(ChangeEventArgs e)
+        => _screen.KindFilter = int.TryParse(e.Value?.ToString(), out int v) && v is >= 1 and <= 3 ? (OrgUnitKind)v : OrgUnitKind.None;
+
+    private static void OnDraftKind(OrgUnitDraft draft, ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int v) && v is >= 1 and <= 3)
+        {
+            draft.Kind = (OrgUnitKind)v;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        await _screen.SaveAsync();
+        StateHasChanged();
+    }
+
+    private async Task DeleteAsync()
+    {
+        bool deleted = await _screen.ConfirmDeleteAsync();
+        if (deleted)
+        {
+            Toasts.Show(ToastKind.Success, "Toast_UnitDeleted");
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task RetryAsync()
+    {
+        await _screen.LoadAsync();
+        StateHasChanged();
+    }
+
+    private void OnSessionChanged()
+    {
+        bool reconnected = _wasOffline && !Session.IsOffline && Session.State == AdminState.SignedIn;
+        _wasOffline = Session.IsOffline;
+        _ = InvokeAsync(async () =>
+        {
+            if (reconnected)
+            {
+                await _screen.LoadAsync();
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        _ = Updates.SetBusyAsync("units", false);
+    }
+}

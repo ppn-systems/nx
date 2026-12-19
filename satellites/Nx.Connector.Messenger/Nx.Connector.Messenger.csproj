@@ -16,12 +16,12 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="AWSSDK.S3" />
         <PackageReference Include="Microsoft.Extensions.Logging.Console" />
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\Nx.Satellites.Http\Nx.Satellites.Http.csproj" />
+        <ProjectReference Include="..\Nx.Satellites.Media\Nx.Satellites.Media.csproj" />
         <ProjectReference Include="..\..\server\Nx.Domain\Nx.Domain.csproj" />
         <ProjectReference Include="..\..\server\Nx.Abstractions\Nx.Abstractions.csproj" />
         <ProjectReference Include="..\..\server\Nx.Infrastructure\Nx.Infrastructure.csproj" />

@@ -24,7 +24,7 @@ public sealed partial class WorkspaceViewModelStructureTests
     private static readonly Dictionary<string, int> s_measuredFileLines = new(StringComparer.Ordinal)
     {
         ["WorkspaceViewModel.Avatars.cs"] = 31,
-        ["WorkspaceViewModel.Composer.cs"] = 588,
+        ["WorkspaceViewModel.Composer.cs"] = 575,
         ["WorkspaceViewModel.Connection.cs"] = 75,
         ["WorkspaceViewModel.Contacts.cs"] = 304,
         ["WorkspaceViewModel.Details.cs"] = 297,
@@ -32,18 +32,20 @@ public sealed partial class WorkspaceViewModelStructureTests
         ["WorkspaceViewModel.Omnichannel.cs"] = 293,
         ["WorkspaceViewModel.RoomModals.cs"] = 298,
         ["WorkspaceViewModel.Sidebar.cs"] = 277,
-        ["WorkspaceViewModel.Timeline.cs"] = 360,
+        ["WorkspaceViewModel.Timeline.cs"] = 349,
         ["WorkspaceViewModel.cs"] = 1201,
     };
 
     private static readonly string[] s_collaboratorFiles =
     [
         "MessageJumpCoordinator.cs",
+        "ComposerMentionTracker.cs",
         "QuickReplyLibraryViewModel.cs",
         "OverseeViewModel.cs",
         "AddRoomMembersModalViewModel.cs",
         "WorkspacePreferences.cs",
         "MuteConversationModalViewModel.cs",
+        "RoomNotifyLevelViewModel.cs",
         "EditRoomProfileModalViewModel.cs",
         "CreateGroupModalViewModel.cs",
         "NewDirectChatModalViewModel.cs",

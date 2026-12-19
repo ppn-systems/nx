@@ -1473,6 +1473,28 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized privacy notice sign out button label.</summary>
     public string PrivacyNoticeSignOut => this.Get(nameof(this.PrivacyNoticeSignOut));
+
+    /// <summary>Localized QuickActionNotifyLabel text.</summary>
+    public string QuickActionNotifyLabel => this.Get(nameof(this.QuickActionNotifyLabel));
+
+    /// <summary>Localized NotifyLevelModalTitle text.</summary>
+    public string NotifyLevelModalTitle => this.Get(nameof(this.NotifyLevelModalTitle));
+
+    /// <summary>Localized NotifyLevelModalPrompt text.</summary>
+    public string NotifyLevelModalPrompt => this.Get(nameof(this.NotifyLevelModalPrompt));
+
+    /// <summary>Localized NotifyLevelOptionDefault text.</summary>
+    public string NotifyLevelOptionDefault => this.Get(nameof(this.NotifyLevelOptionDefault));
+
+    /// <summary>Localized NotifyLevelOptionAll text.</summary>
+    public string NotifyLevelOptionAll => this.Get(nameof(this.NotifyLevelOptionAll));
+
+    /// <summary>Localized NotifyLevelOptionMentions text.</summary>
+    public string NotifyLevelOptionMentions => this.Get(nameof(this.NotifyLevelOptionMentions));
+
+    /// <summary>Localized NotifyLevelOptionNone text.</summary>
+    public string NotifyLevelOptionNone => this.Get(nameof(this.NotifyLevelOptionNone));
+
     /// <summary>Localized string <c>MessageActionEdit</c>.</summary>
     public string MessageActionEdit => this.Get(nameof(this.MessageActionEdit));
 
@@ -1496,4 +1518,16 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>MessageActionFailed</c>.</summary>
     public string MessageActionFailed => this.Get(nameof(this.MessageActionFailed));
+
+    /// <summary>Localized string <c>ComposerMentionAllHint</c>.</summary>
+    public string ComposerMentionAllHint => this.Get(nameof(this.ComposerMentionAllHint));
+
+    /// <summary>Localized string <c>Room_UnitBadge_Class</c>.</summary>
+    public string Room_UnitBadge_Class => this.Get(nameof(this.Room_UnitBadge_Class));
+
+    /// <summary>Localized string <c>Room_UnitBadge_Campus</c>.</summary>
+    public string Room_UnitBadge_Campus => this.Get(nameof(this.Room_UnitBadge_Campus));
+
+    /// <summary>Localized string <c>Room_UnitBadge_Team</c>.</summary>
+    public string Room_UnitBadge_Team => this.Get(nameof(this.Room_UnitBadge_Team));
 }

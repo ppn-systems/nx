@@ -16,4 +16,7 @@ public enum RoomTimelineEventKind : byte
 
     /// <summary>A message was recalled; the push carries a tombstone snapshot with no body or attachment.</summary>
     MessageRecalled = 3,
+
+    /// <summary>The reactions of a message changed; the push carries the full viewer-neutral message snapshot with its new modification sequence.</summary>
+    MessageReactionsChanged = 4,
 }

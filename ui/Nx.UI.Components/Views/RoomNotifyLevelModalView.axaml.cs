@@ -1,0 +1,25 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using Avalonia.Controls;
+using Avalonia.Input;
+using Nx.UI.ViewModels.Workspace;
+
+namespace Nx.UI.Components.Views;
+
+/// <summary>
+/// Modal dialog for selecting the per-room notification level.
+/// </summary>
+public sealed partial class RoomNotifyLevelModalView : UserControl
+{
+    /// <summary>Initializes a new <see cref="RoomNotifyLevelModalView"/>.</summary>
+    public RoomNotifyLevelModalView() => this.InitializeComponent();
+
+    private void OnBackdropPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, sender) && this.DataContext is RoomNotifyLevelViewModel vm)
+        {
+            vm.CloseCommand.Execute(null);
+        }
+    }
+}

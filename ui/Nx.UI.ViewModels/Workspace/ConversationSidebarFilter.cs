@@ -4,8 +4,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Nx.Contracts.Chat;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Services;
 using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -61,8 +63,9 @@ internal static class ConversationSidebarFilter
             ConversationRoomItem r = allRooms[i];
             if (r.Section == WorkspaceSection.InternalChat)
             {
-                internalUnread += r.UnreadCount;
-                priorityBadges += r.MentionCount + (r.Kind == ConversationKind.Direct ? r.UnreadCount : 0);
+                bool silenced = RoomNotifyLevelDefaults.Resolve(r.Kind, r.NotifyLevel) == NotifyLevel.None;
+                internalUnread += silenced ? 0 : r.UnreadCount;
+                priorityBadges += r.MentionCount + (r.Kind == ConversationKind.Direct && !silenced ? r.UnreadCount : 0);
                 if (r.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel && r.UnreadCount > 0)
                 {
                     plainUnread = true;
