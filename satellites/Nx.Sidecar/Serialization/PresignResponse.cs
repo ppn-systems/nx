@@ -8,4 +8,6 @@ namespace Nx.Sidecar.Serialization;
 internal sealed record PresignResponse(
     [property: JsonPropertyName("url")] string Url,
     [property: JsonPropertyName("method")] string Method,
-    [property: JsonPropertyName("expiresAtUnixMs")] long ExpiresAtUnixMs);
+    [property: JsonPropertyName("expiresAtUnixMs")] long ExpiresAtUnixMs,
+    [property: JsonPropertyName("contentType")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ContentType = null);

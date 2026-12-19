@@ -5,6 +5,7 @@ using System;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
+using Nx.Domain.Storage;
 using Nx.Sidecar.Configuration;
 
 namespace Nx.Sidecar.Storage;
@@ -16,8 +17,10 @@ namespace Nx.Sidecar.Storage;
 public sealed class AwsS3ObjectUrlPresigner : IObjectUrlPresigner, IDisposable
 {
     private readonly AmazonS3Client _client;
+    private readonly AmazonS3Client _internalClient;
     private readonly string _bucket;
     private readonly Protocol _protocol;
+    private readonly Protocol _internalProtocol;
 
     /// <summary>Creates a presigner from sidecar options.</summary>
     internal AwsS3ObjectUrlPresigner(SidecarOptions options)
@@ -27,52 +30,88 @@ public sealed class AwsS3ObjectUrlPresigner : IObjectUrlPresigner, IDisposable
             options.S3Region,
             options.S3AccessKey!,
             options.S3SecretKey!,
-            options.S3ForcePathStyle)
+            options.S3ForcePathStyle,
+            options.S3Endpoint)
     {
     }
 
     /// <summary>Creates a presigner from explicit settings.</summary>
     public AwsS3ObjectUrlPresigner(
-        string publicEndpoint, string bucket, string region, string accessKey, string secretKey, bool forcePathStyle)
+        string publicEndpoint, string bucket, string region, string accessKey, string secretKey, bool forcePathStyle,
+        string? internalEndpoint = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(publicEndpoint);
         ArgumentException.ThrowIfNullOrWhiteSpace(bucket);
 
         _bucket = bucket;
         _protocol = publicEndpoint.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? Protocol.HTTP : Protocol.HTTPS;
-        _client = new AmazonS3Client(
+        _client = CreateClient(publicEndpoint, region, accessKey, secretKey, forcePathStyle);
+
+        // HEAD and DELETE are consumed by the Host inside the deployment network, never by a client.
+        string hostEndpoint = string.IsNullOrWhiteSpace(internalEndpoint) ? publicEndpoint : internalEndpoint;
+        _internalClient = CreateClient(hostEndpoint, region, accessKey, secretKey, forcePathStyle);
+        _internalProtocol = hostEndpoint.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? Protocol.HTTP : Protocol.HTTPS;
+    }
+
+    private static AmazonS3Client CreateClient(string endpoint, string region, string accessKey, string secretKey, bool forcePathStyle)
+        => new(
             new BasicAWSCredentials(accessKey, secretKey),
             new AmazonS3Config
             {
-                ServiceURL = publicEndpoint,
+                ServiceURL = endpoint,
                 ForcePathStyle = forcePathStyle,
                 AuthenticationRegion = region,
             });
-    }
 
     /// <inheritdoc />
-    public string CreatePresignedUrl(string method, string objectKey, DateTimeOffset nowUtc, TimeSpan lifetime)
+    public string CreatePresignedUrl(StoragePresignTicket ticket, DateTimeOffset nowUtc, TimeSpan lifetime)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(method);
-        ArgumentException.ThrowIfNullOrWhiteSpace(objectKey);
+        ArgumentNullException.ThrowIfNull(ticket);
+        ArgumentException.ThrowIfNullOrWhiteSpace(ticket.Method);
+        ArgumentException.ThrowIfNullOrWhiteSpace(ticket.ObjectKey);
 
-        HttpVerb verb = method.Trim().ToUpperInvariant() switch
+        HttpVerb verb = ticket.Method.Trim().ToUpperInvariant() switch
         {
             "PUT" => HttpVerb.PUT,
             "GET" => HttpVerb.GET,
-            _ => throw new ArgumentOutOfRangeException(nameof(method), method, "Unsupported presign method."),
+            "HEAD" => HttpVerb.HEAD,
+            "DELETE" => HttpVerb.DELETE,
+            _ => throw new ArgumentOutOfRangeException(nameof(ticket), ticket.Method, "Unsupported presign method."),
         };
 
-        return _client.GetPreSignedURL(new GetPreSignedUrlRequest
+        bool hostOnly = verb is HttpVerb.HEAD or HttpVerb.DELETE;
+        GetPreSignedUrlRequest request = new()
         {
             BucketName = _bucket,
-            Key = objectKey.TrimStart('/'),
+            Key = ticket.ObjectKey.TrimStart('/'),
             Verb = verb,
             Expires = (nowUtc + lifetime).UtcDateTime,
-            Protocol = _protocol,
-        });
+            Protocol = hostOnly ? _internalProtocol : _protocol,
+        };
+
+        if (verb == HttpVerb.PUT)
+        {
+            // Both are part of the signature: a PUT with a different type (or length) is rejected by the object store.
+            request.ContentType = ticket.ContentType;
+            request.Headers.ContentLength = ticket.SizeBytes;
+        }
+        else if (verb == HttpVerb.GET)
+        {
+            // Never let the file origin render user-controlled markup: only raster/video types may be shown inline.
+            request.ResponseHeaderOverrides.ContentType = ticket.ContentType;
+            if (!StorageDomainPolicy.IsInlineSafeContentType(ticket.ContentType))
+            {
+                request.ResponseHeaderOverrides.ContentDisposition = "attachment";
+            }
+        }
+
+        return (hostOnly ? _internalClient : _client).GetPreSignedURL(request);
     }
 
     /// <inheritdoc />
-    public void Dispose() => _client.Dispose();
+    public void Dispose()
+    {
+        _client.Dispose();
+        _internalClient.Dispose();
+    }
 }

@@ -11,7 +11,8 @@ internal sealed record SidecarPresignRequest(
 internal sealed record SidecarPresignResponse(
     [property: JsonPropertyName("url")] string Url,
     [property: JsonPropertyName("method")] string Method,
-    [property: JsonPropertyName("expiresAtUnixMs")] long ExpiresAtUnixMs);
+    [property: JsonPropertyName("expiresAtUnixMs")] long ExpiresAtUnixMs,
+    [property: JsonPropertyName("contentType")] string? ContentType = null);
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
