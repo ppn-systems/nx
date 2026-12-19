@@ -30,7 +30,7 @@ public sealed class ZaloMediaKindTests
     private const string Url = "https://cdn.zadn.vn/f/abc";
     private const string OtherUrl = "https://cdn.zadn.vn/f/def";
 
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
     private readonly FakeBlobStore _blobs = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
@@ -51,7 +51,7 @@ public sealed class ZaloMediaKindTests
     private static ScriptedHandler Serving(byte[] body) => new ScriptedHandler().Route(Url, () => MediaBytes.Ok(body));
 
     private Task<ZaloInboundAttachment> RehostAsync(ZaloMediaRehoster rehoster, string type, string name = "file")
-        => rehoster.RehostAttachmentAsync(_org, new ZaloAttachment(Url, name, type), default);
+        => rehoster.RehostAttachmentAsync(_organization, new ZaloAttachment(Url, name, type), default);
 
     private static void AssertPlaceholder(ZaloInboundAttachment attachment)
     {
@@ -63,7 +63,7 @@ public sealed class ZaloMediaKindTests
     public async Task Rehost_VideoMp4_StoredAsVideoMp4()
     {
         StorageObjectRecord? stored = null;
-        await _media.InsertOmniMediaObjectAsync(_org, Arg.Do<StorageObjectRecord>(r => stored = r), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await _media.InsertOmniMediaObjectAsync(_organization, Arg.Do<StorageObjectRecord>(r => stored = r), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
         ZaloInboundAttachment result = await this.RehostAsync(this.Rehoster(Serving(MediaBytes.Mp4)), "chat.video.msg").ConfigureAwait(true);
 
@@ -79,7 +79,7 @@ public sealed class ZaloMediaKindTests
     public async Task Rehost_VoiceAac_StoredAsAudioAac()
     {
         StorageObjectRecord? stored = null;
-        await _media.InsertOmniMediaObjectAsync(_org, Arg.Do<StorageObjectRecord>(r => stored = r), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await _media.InsertOmniMediaObjectAsync(_organization, Arg.Do<StorageObjectRecord>(r => stored = r), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
         ZaloInboundAttachment result = await this.RehostAsync(this.Rehoster(Serving(MediaBytes.Aac)), "chat.voice", string.Empty).ConfigureAwait(true);
 
@@ -104,7 +104,7 @@ public sealed class ZaloMediaKindTests
     public async Task Rehost_SharedPdf_StoredAsApplicationPdf()
     {
         StorageObjectRecord? stored = null;
-        await _media.InsertOmniMediaObjectAsync(_org, Arg.Do<StorageObjectRecord>(r => stored = r), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await _media.InsertOmniMediaObjectAsync(_organization, Arg.Do<StorageObjectRecord>(r => stored = r), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
         ZaloInboundAttachment result = await this.RehostAsync(this.Rehoster(Serving(MediaBytes.Pdf)), "share.file", "bao-gia.pdf").ConfigureAwait(true);
 
@@ -160,7 +160,7 @@ public sealed class ZaloMediaKindTests
     [Fact]
     public async Task Rehost_Avatar_Mp4Bytes_IsRejectedNotStored()
     {
-        RehostedMedia? result = await this.Rehoster(Serving(MediaBytes.Mp4)).RehostAvatarAsync(_org, Url, default).ConfigureAwait(true);
+        RehostedMedia? result = await this.Rehoster(Serving(MediaBytes.Mp4)).RehostAvatarAsync(_organization, Url, default).ConfigureAwait(true);
 
         Assert.Null(result);
         Assert.Empty(_blobs.Objects);
@@ -170,7 +170,7 @@ public sealed class ZaloMediaKindTests
     [Fact]
     public async Task Rehost_Avatar_PngBytes_StoredAsImagePng()
     {
-        RehostedMedia? result = await this.Rehoster(Serving(MediaBytes.Png)).RehostAvatarAsync(_org, Url, default).ConfigureAwait(true);
+        RehostedMedia? result = await this.Rehoster(Serving(MediaBytes.Png)).RehostAvatarAsync(_organization, Url, default).ConfigureAwait(true);
 
         Assert.NotNull(result);
         Assert.Equal("image/png", result.ContentType);
@@ -219,8 +219,8 @@ public sealed class ZaloMediaKindTests
         ZaloMediaRehoster rehoster = this.Rehoster(handler);
 
         ZaloInboundAttachment[] results = await Task.WhenAll(
-            rehoster.RehostAttachmentAsync(_org, new ZaloAttachment(Url, "a", "chat.video.msg"), default),
-            rehoster.RehostAttachmentAsync(_org, new ZaloAttachment(OtherUrl, "b", "chat.video.msg"), default)).ConfigureAwait(true);
+            rehoster.RehostAttachmentAsync(_organization, new ZaloAttachment(Url, "a", "chat.video.msg"), default),
+            rehoster.RehostAttachmentAsync(_organization, new ZaloAttachment(OtherUrl, "b", "chat.video.msg"), default)).ConfigureAwait(true);
 
         Assert.All(results, r => Assert.NotEqual(Guid.Empty, r.ObjectId));
         Assert.Equal(2, handler.Requested.Count);
@@ -234,7 +234,7 @@ public sealed class ZaloMediaKindTests
         ScriptedHandler handler = new ScriptedHandler().Route("https://x.zadn.vn/secret/token", () => MediaBytes.Ok(MediaBytes.Pdf));
 
         _ = await this.Rehoster(handler, logger: logger)
-            .RehostAttachmentAsync(_org, new ZaloAttachment("https://x.zadn.vn/secret/token", "secret-name.pdf", "share.file"), default).ConfigureAwait(true);
+            .RehostAttachmentAsync(_organization, new ZaloAttachment("https://x.zadn.vn/secret/token", "secret-name.pdf", "share.file"), default).ConfigureAwait(true);
 
         string all = string.Join('\n', logger.Lines);
         Assert.NotEmpty(logger.Lines);
