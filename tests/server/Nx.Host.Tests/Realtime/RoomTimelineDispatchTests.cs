@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.S2C;
+using Nx.Contracts.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Handlers.Realtime;
 using Xunit;
@@ -52,7 +53,7 @@ public sealed class RoomTimelineDispatchTests
         List<Task> pending = [];
         for (int seq = 1; seq <= 50; seq++)
         {
-            pending.Add(dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, seq), null, CancellationToken.None));
+            pending.Add(dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, seq), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None));
         }
 
         Assert.Empty(reader.Received);
@@ -79,7 +80,7 @@ public sealed class RoomTimelineDispatchTests
             List<Task> pending = [];
             for (int seq = 1; seq <= 100; seq++)
             {
-                pending.Add(dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, seq), null, CancellationToken.None));
+                pending.Add(dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, seq), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None));
             }
 
             await Task.WhenAll(pending).ConfigureAwait(false);
@@ -104,8 +105,8 @@ public sealed class RoomTimelineDispatchTests
         await using RoomTimelineDispatch dispatch = this.Create();
         this.Gate(org, roomA);
 
-        Task taskA = dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, roomA, 1), null, CancellationToken.None);
-        Task taskB = dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, roomB, 1), null, CancellationToken.None);
+        Task taskA = dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, roomA, 1), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None);
+        Task taskB = dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, roomB, 1), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None);
 
         await taskB.WaitAsync(s_bound);
         Assert.False(taskA.IsCompleted);
@@ -128,8 +129,8 @@ public sealed class RoomTimelineDispatchTests
         await using RoomTimelineDispatch dispatch = this.Create();
         this.Gate(orgA, room);
 
-        Task taskA = dispatch.EnqueueAsync(orgA, RealtimeHelpers.Message(orgA, room, 1), null, CancellationToken.None);
-        Task taskB = dispatch.EnqueueAsync(orgB, RealtimeHelpers.Message(orgB, room, 1), null, CancellationToken.None);
+        Task taskA = dispatch.EnqueueAsync(orgA, RealtimeHelpers.Message(orgA, room, 1), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None);
+        Task taskB = dispatch.EnqueueAsync(orgB, RealtimeHelpers.Message(orgB, room, 1), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None);
 
         await taskB.WaitAsync(s_bound);
         Assert.False(taskA.IsCompleted);
@@ -150,9 +151,9 @@ public sealed class RoomTimelineDispatchTests
         await using RoomTimelineDispatch dispatch = this.Create();
 
         _kit.Broadcaster.ThrowOnMulticast = true;
-        await dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, 1), null, CancellationToken.None).WaitAsync(s_bound);
+        await dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, 1), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None).WaitAsync(s_bound);
         _kit.Broadcaster.ThrowOnMulticast = false;
-        await dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, 2), null, CancellationToken.None).WaitAsync(s_bound);
+        await dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, 2), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None).WaitAsync(s_bound);
 
         Assert.Equal([2L], Seqs(reader));
     }
@@ -167,7 +168,7 @@ public sealed class RoomTimelineDispatchTests
         this.Gate(org, room);
         using CancellationTokenSource cts = new();
 
-        Task task = dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, 1), null, cts.Token);
+        Task task = dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, 1), RoomTimelineEventKind.MessageCreated, null, cts.Token);
         await cts.CancelAsync();
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task.WaitAsync(s_bound));
         Assert.True(task.IsCanceled);
@@ -189,7 +190,7 @@ public sealed class RoomTimelineDispatchTests
 
         for (int seq = 1; seq <= 5; seq++)
         {
-            _ = dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, seq), null, CancellationToken.None);
+            _ = dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, seq), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None);
         }
 
         Task dispose = dispatch.DisposeAsync().AsTask();
@@ -197,7 +198,7 @@ public sealed class RoomTimelineDispatchTests
         await dispose.WaitAsync(s_bound);
 
         Assert.Equal(Enumerable.Range(1, 5).Select(i => (long)i), Seqs(reader));
-        Task late = dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, 6), null, CancellationToken.None);
+        Task late = dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, 6), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None);
         Assert.True(late.IsCanceled);
         Assert.Equal(0, dispatch.ActiveRoomCount);
         await dispatch.DisposeAsync();
@@ -212,7 +213,7 @@ public sealed class RoomTimelineDispatchTests
         for (int i = 0; i < 2000; i++)
         {
             RoomId room = RoomId.NewVersion7();
-            await dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, 1), null, CancellationToken.None).WaitAsync(s_bound);
+            await dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, 1), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None).WaitAsync(s_bound);
         }
 
         Assert.Equal(0, dispatch.ActiveRoomCount);
@@ -225,7 +226,7 @@ public sealed class RoomTimelineDispatchTests
         await using RoomTimelineDispatch dispatch = this.Create();
 
         Task[] all = [.. Enumerable.Range(0, 500).Select(_ => Task.Run(() =>
-            dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, RoomId.NewVersion7(), 1), null, CancellationToken.None)))];
+            dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, RoomId.NewVersion7(), 1), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None)))];
         await Task.WhenAll(all).WaitAsync(s_bound);
 
         Assert.Equal(0, dispatch.ActiveRoomCount);
@@ -243,7 +244,7 @@ public sealed class RoomTimelineDispatchTests
         }
 
         _kit.Broadcaster.BeforeMulticast = group => _gates.TryGetValue(group, out TaskCompletionSource? g) ? g.Task : Task.CompletedTask;
-        Task[] pending = [.. rooms.Select(room => dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, 1), null, CancellationToken.None))];
+        Task[] pending = [.. rooms.Select(room => dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, 1), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None))];
 
         Assert.Equal(25, dispatch.ActiveRoomCount);
         foreach (RoomId room in rooms)
@@ -270,9 +271,9 @@ public sealed class RoomTimelineDispatchTests
             long seq = 0;
             for (int i = 0; i < 200; i++)
             {
-                pending.Add(dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, ++seq), null, CancellationToken.None));
+                pending.Add(dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, ++seq), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None));
                 await Task.Yield();
-                pending.Add(dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, ++seq), null, CancellationToken.None));
+                pending.Add(dispatch.EnqueueAsync(org, RealtimeHelpers.Message(org, room, ++seq), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None));
                 cts.Token.ThrowIfCancellationRequested();
             }
 

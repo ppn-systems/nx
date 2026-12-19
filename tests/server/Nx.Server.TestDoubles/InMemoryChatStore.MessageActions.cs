@@ -23,6 +23,34 @@ public sealed partial class InMemoryChatStore
         }
     }
 
+    /// <summary>Seeds an already committed message (and raises the room head to at least its sequences) without going through the send path.</summary>
+    public void SeedMessage(MessageRecord message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        lock (_gate)
+        {
+            (OrganizationId, RoomId) key = (message.OrganizationId, message.RoomId);
+            _messages[key].Add(message);
+            RoomRecord room = _rooms[key];
+            long head = Math.Max(message.RoomSeq, message.ModSeq);
+            if (room.LastSeq < head)
+            {
+                _rooms[key] = room with { LastSeq = head };
+            }
+        }
+    }
+
+    /// <summary>Returns the stored row of a message, or <see langword="null"/> when unknown.</summary>
+    public MessageRecord? GetStoredMessage(OrganizationId organizationId, RoomId roomId, MessageId messageId)
+    {
+        lock (_gate)
+        {
+            return _messages.TryGetValue((organizationId, roomId), out List<MessageRecord>? msgs)
+                ? msgs.Find(m => m.Id == messageId)
+                : null;
+        }
+    }
+
     /// <inheritdoc />
     public Task<MessageMutationResult> EditMessageAsync(
         OrganizationId organizationId,
