@@ -260,7 +260,7 @@ public static class Program
                     omnichannelStores.Conversations,
                     omnichannelStores.Messages,
                     omnichannelStores.MessageStates,
-                    new PostgresNotificationListener(options.PostgresConnectionString),
+                    new PostgresNotificationListener(options.PostgresConnectionString, errorObserver: OmnichannelHostLogging.ListenerErrorObserver(loggerFactory.CreateLogger<OmnichannelInboundWorker>(), "inbound")),
                     omnichannelNotifier,
                     TimeProvider.System,
                     TimeSpan.FromSeconds(30),
@@ -277,7 +277,7 @@ public static class Program
                     omnichannelStores.Accounts,
                     omnichannelStores.Commands,
                     omnichannelStores.Messages,
-                    new PostgresNotificationListener(options.PostgresConnectionString),
+                    new PostgresNotificationListener(options.PostgresConnectionString, errorObserver: OmnichannelHostLogging.ListenerErrorObserver(loggerFactory.CreateLogger<OmnichannelEventRelay>(), "relay")),
                     omnichannelNotifier,
                     loggerFactory.CreateLogger<OmnichannelEventRelay>());
                 Task inboundTask = inboundWorker.RunAsync(cts.Token);
