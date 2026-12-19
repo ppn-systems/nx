@@ -12,8 +12,10 @@ using Nx.Contracts.Common;
 using Nx.Shell.Services;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Storage.LocalStore;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -26,9 +28,10 @@ public sealed class RoomListPushServiceTests
 
     private sealed class Rig : IDisposable
     {
-        public Rig()
+        public Rig(ILocalWorkspaceStore? store = null)
         {
-            this.Service = new RoomListPushService(this.Socket, new LocalizationService(), this.Time, (id, seq, mentions) => this.ReadState.Add((id, seq, mentions)));
+            this.Store = new InMemoryLocalWorkspaceStore(time: this.Time);
+            this.Service = new RoomListPushService(this.Socket, new LocalizationService(), this.Time, store ?? this.Store, (id, seq, mentions) => this.ReadState.Add((id, seq, mentions)));
             this.Service.PreferencesChanged += rooms =>
             {
                 this.Rooms.Add(rooms);
@@ -45,6 +48,8 @@ public sealed class RoomListPushServiceTests
         public SignalingTimeProvider Time { get; } = new(s_now);
 
         public IChatSocketClient Socket { get; } = Substitute.For<IChatSocketClient>();
+
+        public InMemoryLocalWorkspaceStore Store { get; }
 
         public RoomListPushService Service { get; }
 
@@ -215,6 +220,109 @@ public sealed class RoomListPushServiceTests
         Assert.Equal(0, r.SyncCalls.Count);
         Assert.Empty(r.ReadState);
         Assert.Empty(r.Rooms);
+    }
+
+    private static ConversationRoomItem RoomItem(Guid id) => new()
+    {
+        RoomId = id,
+        Section = WorkspaceSection.InternalChat,
+        Kind = ConversationKind.PublicChannel,
+        Title = "kenh",
+        LastActivityAtUtc = s_now,
+    };
+
+    private static StoredMessage StoredMsg(Guid roomId) => new(
+        new ChatMessageItem
+        {
+            MessageId = Guid.NewGuid(),
+            RoomId = roomId,
+            RoomSeq = 1,
+            SenderId = Guid.NewGuid(),
+            SenderName = "An",
+            Body = "hi",
+            CreatedAtUtc = s_now,
+        },
+        1,
+        0);
+
+    private static async Task SeedAsync(Rig r, Guid roomId)
+    {
+        await r.Store.UpsertRoomAsync(RoomItem(roomId)).ConfigureAwait(true);
+        await r.Store.UpsertMessagesAsync(roomId, [StoredMsg(roomId)]).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task OnPush_Left_RemovesRoomFromLocalStore_AndDoesNotSyncRooms()
+    {
+        using Rig r = new();
+        await SeedAsync(r, s_room).ConfigureAwait(true);
+
+        r.Service.OnPush(Push(RoomListChangeKind.Left));
+        r.Time.Advance(TimeSpan.FromSeconds(5));
+
+        Assert.Empty(await r.Store.LoadRoomsAsync().ConfigureAwait(true));
+        Assert.Empty(await r.Store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true));
+        Assert.Equal(0, r.SyncCalls.Count);
+        Assert.Equal(0, r.Time.TimersCreated);
+    }
+
+    [Fact]
+    public async Task OnPush_RoomDeleted_RemovesRoomFromLocalStore()
+    {
+        using Rig r = new();
+        await SeedAsync(r, s_room).ConfigureAwait(true);
+
+        r.Service.OnPush(Push(RoomListChangeKind.RoomDeleted));
+        r.Time.Advance(TimeSpan.FromSeconds(5));
+
+        Assert.Empty(await r.Store.LoadRoomsAsync().ConfigureAwait(true));
+        Assert.Empty(await r.Store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true));
+        Assert.Equal(0, r.SyncCalls.Count);
+        Assert.Equal(0, r.Time.TimersCreated);
+    }
+
+    [Fact]
+    public async Task OnPush_LeftForOtherRoom_KeepsUnrelatedRoom()
+    {
+        using Rig r = new();
+        Guid other = Guid.Parse("01930000-0000-7000-8000-00000000e002");
+        await SeedAsync(r, s_room).ConfigureAwait(true);
+        await SeedAsync(r, other).ConfigureAwait(true);
+
+        r.Service.OnPush(Push(RoomListChangeKind.Left));
+
+        ConversationRoomItem kept = Assert.Single(await r.Store.LoadRoomsAsync().ConfigureAwait(true));
+        Assert.Equal(other, kept.RoomId);
+        _ = Assert.Single(await r.Store.LoadMessagesAsync(other, 10).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task OnPush_ReadStateAndMetadata_DoNotTouchLocalStore()
+    {
+        using Rig r = new();
+        await SeedAsync(r, s_room).ConfigureAwait(true);
+
+        r.Service.OnPush(Push(RoomListChangeKind.ReadStateUpdated));
+        r.Service.OnPush(Push(RoomListChangeKind.MetadataUpdated));
+        r.Time.Advance(RoomListPushService.CoalesceDelay);
+        await r.IdleSignal.WaitAsync(1).ConfigureAwait(true);
+
+        Assert.Equal(s_room, Assert.Single(await r.Store.LoadRoomsAsync().ConfigureAwait(true)).RoomId);
+        _ = Assert.Single(await r.Store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public void OnPush_Left_StoreThrows_IsSwallowed()
+    {
+        ILocalWorkspaceStore store = Substitute.For<ILocalWorkspaceStore>();
+        _ = store.RemoveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InvalidOperationException("disk")));
+        using Rig r = new(store);
+
+        Exception? ex = Record.Exception(() => r.Service.OnPush(Push(RoomListChangeKind.Left)));
+
+        Assert.Null(ex);
+        _ = store.Received(1).RemoveRoomAsync(s_room, Arg.Any<CancellationToken>());
     }
 
     [Fact]
