@@ -295,6 +295,8 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public bool ThrowOnUpsertRoom { get; set; }
 
+    public bool CancelOnUpsertRoom { get; set; }
+
     public string ScopeKey => _inner.ScopeKey;
 
     public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default) => _inner.LoadRoomsAsync(ct);
@@ -304,6 +306,11 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
     public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
     {
         this.Sink?.Invoke("UpsertRoom");
+        if (this.CancelOnUpsertRoom)
+        {
+            throw new OperationCanceledException();
+        }
+
         return this.ThrowOnUpsertRoom ? throw new InvalidOperationException("store failed") : _inner.UpsertRoomAsync(room, ct);
     }
 
