@@ -53,9 +53,9 @@ public sealed class RoomListPushServiceTests
 
         public async Task SettleAsync()
         {
-            for (int i = 0; i < 200; i++)
+            for (int i = 0; i < 25; i++)
             {
-                await Task.Yield();
+                await Task.Delay(2).ConfigureAwait(true);
             }
         }
     }

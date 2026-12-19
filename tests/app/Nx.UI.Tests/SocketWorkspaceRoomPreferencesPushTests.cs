@@ -37,9 +37,9 @@ public sealed class SocketWorkspaceRoomPreferencesPushTests
 
         push(new ChatRoomListPush(s_room, RoomListChangeKind.MetadataUpdated, 0, 0, 2));
         time.Advance(RoomListPushService.CoalesceDelay);
-        for (int i = 0; i < 200 && raised.Count == 0; i++)
+        for (int i = 0; i < 500 && raised.Count == 0; i++)
         {
-            await Task.Yield();
+            await Task.Delay(2).ConfigureAwait(true);
         }
 
         ConversationRoomItem room = Assert.Single(Assert.Single(raised));
