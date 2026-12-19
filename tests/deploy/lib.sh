@@ -29,6 +29,7 @@ install_stubs() {
   cat > "$SANDBOX/bin/pg_dump" <<'STUB'
 #!/usr/bin/env bash
 echo "pg_dump host=${PGHOST:-} user=${PGUSER:-} db=${PGDATABASE:-}" >> "$SANDBOX/calls.log"
+if [ -n "${STUB_PG_DUMP_DELAY:-}" ]; then sleep "$STUB_PG_DUMP_DELAY"; fi
 if [ -n "${STUB_PG_DUMP_RC:-}" ]; then printf 'FAKE'; exit "$STUB_PG_DUMP_RC"; fi
 printf 'FAKEDUMP'
 STUB
@@ -105,7 +106,7 @@ backup_env() {
   export NX_BACKUP_IDENTITY_DIR="$SANDBOX/identity"
   export TMPDIR="$SANDBOX"
   unset NX_BACKUP_KEEP_DAILY NX_BACKUP_KEEP_WEEKLY NX_BACKUP_KEEP_MONTHLY NX_BACKUP_KEEP_PREDEPLOY \
-    STUB_PG_DUMP_RC STUB_AGE_RC STUB_AWS_FAIL STUB_AWS_SIZE_LIE
+    STUB_PG_DUMP_RC STUB_PG_DUMP_DELAY STUB_AGE_RC STUB_AWS_FAIL STUB_AWS_SIZE_LIE
 }
 
 # run_backup <args...>: runs backup.sh; sets RC and OUT (stdout+stderr).
