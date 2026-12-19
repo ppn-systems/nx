@@ -14,6 +14,7 @@
     {
         <div class="page-header__actions">
             <button id="channels-add" class="btn btn--primary" type="button" @onclick="OpenAdd">@L["Channels_AddZalo"]</button>
+            <button id="channels-add-fb" class="btn btn--primary" type="button" @onclick="OpenAddFacebook">@L["Channels_AddFacebook"]</button>
         </div>
     }
 </div>
@@ -74,6 +75,10 @@
                         {
                             <p class="field__help">@L[reasonKey]</p>
                         }
+                        @if (row.Kind == ChannelKind.FacebookPage && row.State == ChannelAccountState.NeedsRelogin)
+                        {
+                            <p class="field__help">@L["Channels_Fb_TokenRejectedHint"]</p>
+                        }
                         @if (ChannelAccountsScreen.NeedsUnavailableRelogin(row))
                         {
                             <p class="field__help">@L["Channels_ReloginUnavailable"]</p>
@@ -88,6 +93,10 @@
                         @if (Screen.CanManage && ChannelAccountsScreen.CanReconnect(row))
                         {
                             <button type="button" class="btn btn--secondary btn--sm act-reconnect" disabled="@Screen.IsBusy" @onclick="() => ReconnectAsync(row)">@L["Channels_Reconnect"]</button>
+                        }
+                        @if (Screen.CanManage && ChannelAccountsScreen.CanUpdateToken(row))
+                        {
+                            <button type="button" class="@((row.State == ChannelAccountState.NeedsRelogin ? "btn btn--primary" : "btn btn--secondary") + " btn--sm act-fb-token")" disabled="@Screen.IsBusy" @onclick="() => OpenUpdateFacebook(row)">@L["Channels_Fb_UpdateToken"]</button>
                         }
                         <a class="btn btn--secondary btn--sm act-routing" href="@("channels/" + row.ChannelAccountId.ToString("D") + "/routing")">@L["Channels_Routing"]</a>
                         @if (Screen.CanManage && ChannelAccountsScreen.CanDisconnect(row))
@@ -134,6 +143,10 @@
         <div class="dialog dialog--sm dialog--confirm" role="alertdialog" aria-modal="true" aria-labelledby="channel-disconnect-text">
             <div class="dialog__body">
                 <p id="channel-disconnect-text">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Disconnect_Confirm"].Value, pending.DisplayName)</p>
+                @if (pending.Kind == ChannelKind.FacebookPage)
+                {
+                    <p class="field__help">@L["Channels_Fb_Disconnect_Note"]</p>
+                }
             </div>
             <div class="dialog__footer">
                 <button type="button" class="btn btn--secondary" @onclick="() => _pendingDisconnect = null">@L["Common_Cancel"]</button>
@@ -144,6 +157,7 @@
 }
 
 <ZaloLoginDialog />
+<FacebookPageDialog />
 <ChannelManagerDialog Picker="_picker" />
 
 @code {
@@ -173,7 +187,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        await Updates.SetBusyAsync("channels", Screen.IsBusy || Screen.ZaloLogin.IsOpen || _picker.IsOpen || _picker.IsBusy);
+        await Updates.SetBusyAsync("channels", Screen.IsBusy || Screen.ZaloLogin.IsOpen || Screen.FacebookPage.IsOpen || _picker.IsOpen || _picker.IsBusy);
         if (_pickerWasOpen && !_picker.IsOpen)
         {
             // Focus goes back to the button that opened the dialog (the row may be gone after a reload).
@@ -203,6 +217,10 @@
 
     private void OpenAdd() => Screen.ZaloLogin.Open(Guid.Empty, string.Empty);
 
+    private void OpenAddFacebook() => Screen.FacebookPage.OpenNew();
+
+    private void OpenUpdateFacebook(ChannelAccountSnapshot row) => Screen.FacebookPage.OpenUpdate(row);
+
     private void OpenRelogin(ChannelAccountSnapshot row) => Screen.ZaloLogin.Open(row.ChannelAccountId, row.DisplayName);
 
     private async Task ReconnectAsync(ChannelAccountSnapshot row) => _ = await Screen.ReconnectAsync(row);
@@ -225,6 +243,7 @@
         _picker.Close();
         _picker.Dispose();
         _ = Screen.ZaloLogin.CloseAsync();
+        Screen.FacebookPage.Close();
         _ = Updates.SetBusyAsync("channels", false);
     }
 }

@@ -546,4 +546,59 @@ public sealed class ChannelAccountsScreenTests
             screen.Changed -= OnChanged;
         }
     }
+
+    [Fact]
+    public void CanReconnect_FacebookDegraded_IsFalse()
+        => Assert.False(ChannelAccountsScreen.CanReconnect(ChannelTestSupport.Account("F", ChannelAccountState.Degraded, kind: ChannelKind.FacebookPage)));
+
+    [Fact]
+    public void CanUpdateToken_OnlyFacebook()
+    {
+        Assert.True(ChannelAccountsScreen.CanUpdateToken(ChannelTestSupport.Account("F", ChannelAccountState.Disabled, kind: ChannelKind.FacebookPage)));
+        Assert.False(ChannelAccountsScreen.CanUpdateToken(ChannelTestSupport.Account("Z", ChannelAccountState.Active)));
+    }
+
+    [Theory]
+    [InlineData("auth_expired")]
+    [InlineData("page_token_missing")]
+    [InlineData("page_token_unreadable")]
+    public void ReasonKey_AuthExpiredAndPageTokenReasons_AreKnown(string reason)
+        => Assert.Equal("Channels_Reason_" + reason, ChannelAccountsScreen.ReasonKey(reason));
+
+    [Fact]
+    public async Task Disconnect_FacebookRow_CallsDisconnectChannelAccountOnly()
+    {
+        ChannelAccountSnapshot row = ChannelTestSupport.Account("F", ChannelAccountState.Active, kind: ChannelKind.FacebookPage);
+        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(row);
+        using ChannelAccountsScreen screen = NewScreen(client, new FakeTimeProvider());
+        await screen.SyncAsync();
+
+        _ = await screen.DisconnectAsync(row);
+
+        _ = await client.Received(1).DisconnectChannelAccountAsync(row.ChannelAccountId, Arg.Any<CancellationToken>());
+        _ = await client.DidNotReceive().ReconnectChannelAccountAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _ = await client.DidNotReceive().ConnectFacebookPageAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Sync_NewClient_NotifiesFacebookFlowOfReplacedConnection()
+    {
+        IOmnichannelSocketClient first = ChannelTestSupport.ClientWithAccounts();
+        IOmnichannelSocketClient second = ChannelTestSupport.ClientWithAccounts();
+        TaskCompletionSource<OpStatus> gate = new();
+        _ = first.ConnectFacebookPageAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(gate.Task);
+        IOmnichannelSocketClient current = first;
+        using ChannelAccountsScreen screen = new(() => current, node => node == AdminPermissions.ChannelAccountManage, new FakeTimeProvider());
+        await screen.SyncAsync();
+        screen.FacebookPage.OpenNew();
+        Task<bool> pending = screen.FacebookPage.SubmitAsync("1", "A", "tok");
+
+        current = second;
+        await screen.SyncAsync();
+
+        Assert.Equal(FacebookPagePhase.Editing, screen.FacebookPage.Phase);
+        Assert.Equal("Error_Network", screen.FacebookPage.ErrorKey);
+        gate.SetResult(OpStatus.Ok);
+        _ = await pending.ConfigureAwait(true);
+    }
 }
