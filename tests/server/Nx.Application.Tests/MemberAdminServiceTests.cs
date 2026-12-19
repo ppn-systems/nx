@@ -346,7 +346,7 @@ public sealed class MemberAdminServiceTests
                     OwnerPassword = "Owner-Password-123!",
                 }).ConfigureAwait(false);
 
-            MemberPermissionResolver resolver = new(store, store, realtime, time);
+            MemberPermissionResolver resolver = new(store, store, store, realtime, time);
             MemberAdminService service = new(store, store, store, resolver, realtime, time);
             Fixture fixture = new(store, service, realtime, default);
             RequestContext owner = await fixture.ContextForAsync(orgId, ownerId, SystemRoleCatalog.OwnerSlug).ConfigureAwait(false);

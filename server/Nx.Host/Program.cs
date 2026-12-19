@@ -166,7 +166,7 @@ public static class Program
                     OrganizationRbacService rbacService = new(
                         identity.Roles,
                         store,
-                        new MemberPermissionResolver(identity.Roles, store, realtime, TimeProvider.System),
+                        new MemberPermissionResolver(identity.Roles, identity.RoleBatch, store, realtime, TimeProvider.System),
                         realtime,
                         TimeProvider.System);
                     MemberAccountService memberAccountService = new(
@@ -237,7 +237,7 @@ public static class Program
                     store,
                     identity.Administration,
                     identity.Sessions,
-                    new MemberPermissionResolver(identity.Roles, store, realtime, TimeProvider.System),
+                    new MemberPermissionResolver(identity.Roles, identity.RoleBatch, store, realtime, TimeProvider.System),
                     realtime,
                     TimeProvider.System,
                     pushStore),

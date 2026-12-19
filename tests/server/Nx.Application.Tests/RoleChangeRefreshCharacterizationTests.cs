@@ -203,7 +203,7 @@ public sealed class RoleChangeRefreshCharacterizationTests
 }
 
 /// <summary>Forwards to the in-memory store, counts calls, and can fail the n-th summary update.</summary>
-internal sealed class CountingRoleStore(IOrganizationRoleStore inner) : IOrganizationRoleStore
+internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganizationRoleStore, IMemberRoleBatchStore
 {
     public int ListMemberRoleAssignmentsCalls { get; private set; }
 
@@ -385,7 +385,7 @@ internal sealed class RoleChangeHarness
         InMemoryIdentityStore store = new();
         CountingRoleStore counting = new(store);
         RecordingRealtime realtime = new();
-        MemberPermissionResolver resolver = new(counting, store, realtime, time);
+        MemberPermissionResolver resolver = new(counting, counting, store, realtime, time);
         OrganizationRbacService rbac = new(counting, store, resolver, realtime, time);
         ServerBootstrapService bootstrap = new(store, store, store, store, time);
 

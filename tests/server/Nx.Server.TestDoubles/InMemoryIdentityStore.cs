@@ -15,7 +15,7 @@ using Nx.Domain.Identity;
 
 namespace Nx.Server.TestDoubles;
 
-public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectoryReader, IMemberCredentialStore, IMemberAdministrationStore, IDeviceSessionStore, IOrganizationRoleStore, IIdentityAuditReader
+public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectoryReader, IMemberCredentialStore, IMemberAdministrationStore, IDeviceSessionStore, IOrganizationRoleStore, IMemberRoleBatchStore, IIdentityAuditReader
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<OrganizationId, OrganizationRecord> _organizations = new();

@@ -20,6 +20,7 @@ namespace Nx.Application.Identity;
 public sealed class MemberPermissionResolver : IMemberPermissionResolver
 {
     private readonly IOrganizationRoleStore _roleStore;
+    private readonly IMemberRoleBatchStore _batchStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly ISessionRealtimeControl _realtimeControl;
     private readonly TimeProvider _timeProvider;
@@ -27,16 +28,19 @@ public sealed class MemberPermissionResolver : IMemberPermissionResolver
     /// <summary>Initializes a new <see cref="MemberPermissionResolver"/>.</summary>
     public MemberPermissionResolver(
         IOrganizationRoleStore roleStore,
+        IMemberRoleBatchStore batchStore,
         IMemberDirectoryReader memberDirectory,
         ISessionRealtimeControl realtimeControl,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(roleStore);
+        ArgumentNullException.ThrowIfNull(batchStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(realtimeControl);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _roleStore = roleStore;
+        _batchStore = batchStore;
         _memberDirectory = memberDirectory;
         _realtimeControl = realtimeControl;
         _timeProvider = timeProvider;
@@ -127,7 +131,7 @@ public sealed class MemberPermissionResolver : IMemberPermissionResolver
             return [];
         }
 
-        IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)> rows = await _roleStore
+        IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)> rows = await _batchStore
             .ListMemberRoleAssignmentsForMembersAsync(organizationId, memberIds, ct)
             .ConfigureAwait(false);
 
@@ -164,7 +168,7 @@ public sealed class MemberPermissionResolver : IMemberPermissionResolver
             updates[i] = new MemberRoleSummaryUpdate(memberIds[i], next.ToSummaryRole(), next.ToSummaryCapabilities());
         }
 
-        IReadOnlyList<(MemberId MemberId, int PermissionEpoch)> epochs = await _roleStore
+        IReadOnlyList<(MemberId MemberId, int PermissionEpoch)> epochs = await _batchStore
             .UpdateMemberRoleSummariesAndBumpEpochAsync(organizationId, updates, ct)
             .ConfigureAwait(false);
 

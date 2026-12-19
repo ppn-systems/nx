@@ -277,7 +277,7 @@ public sealed class IdentitySessionServiceTests
             TestPbkdf2Config.EnsureFastIterations();
             this.Time = new FakeTimeProvider(start);
             ConnectionAuthThrottle authThrottle = new();
-            OrganizationRbacService rbac = new(this.Store, this.Store, new MemberPermissionResolver(this.Store, this.Store, this.Realtime, this.Time), this.Realtime, this.Time);
+            OrganizationRbacService rbac = new(this.Store, this.Store, new MemberPermissionResolver(this.Store, this.Store, this.Store, this.Realtime, this.Time), this.Realtime, this.Time);
             this.Service = new IdentitySessionService(
                 this.Store,
                 this.Store,

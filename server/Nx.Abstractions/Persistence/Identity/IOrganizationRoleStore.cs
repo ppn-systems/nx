@@ -33,15 +33,6 @@ public interface IOrganizationRoleStore
         MemberId memberId,
         CancellationToken ct = default);
 
-    /// <summary>
-    /// Lists all RBAC role assignments for every member in <paramref name="memberIds"/> inside <paramref name="organizationId"/> in one read.
-    /// Empty input returns an empty list without touching the store.
-    /// </summary>
-    Task<IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)>> ListMemberRoleAssignmentsForMembersAsync(
-        OrganizationId organizationId,
-        IReadOnlyList<MemberId> memberIds,
-        CancellationToken ct = default);
-
     /// <summary>Lists distinct member identifiers in <paramref name="organizationId"/> holding a live assignment to any role in <paramref name="roleIds"/>.</summary>
     Task<IReadOnlyList<MemberId>> ListMembersByRolesAsync(
         OrganizationId organizationId,
@@ -55,15 +46,6 @@ public interface IOrganizationRoleStore
         MemberId memberId,
         OrganizationRole summaryRole,
         OrganizationCapabilities summaryCapabilities,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Updates the summary role/capabilities of every member in <paramref name="updates"/> and bumps each <c>permission_epoch</c> in one write.
-    /// Returns one entry per updated row; a member id that matches no row is absent. Empty input returns an empty list without touching the store.
-    /// </summary>
-    Task<IReadOnlyList<(MemberId MemberId, int PermissionEpoch)>> UpdateMemberRoleSummariesAndBumpEpochAsync(
-        OrganizationId organizationId,
-        IReadOnlyList<MemberRoleSummaryUpdate> updates,
         CancellationToken ct = default);
 
     /// <summary>Creates or updates a custom RBAC role inside <paramref name="organizationId"/>.</summary>

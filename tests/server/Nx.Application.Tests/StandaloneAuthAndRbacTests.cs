@@ -78,7 +78,7 @@ public sealed class StandaloneAuthAndRbacTests
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
         RecordingRealtimePublisher realtime = new();
-        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, realtime, time), realtime, time);
+        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, store, realtime, time), realtime, time);
         IdentitySessionService identity = new(
             store,
             store,
@@ -250,7 +250,7 @@ public sealed class StandaloneAuthAndRbacTests
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
         RecordingRealtimePublisher realtime = new();
-        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, realtime, time), realtime, time);
+        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, store, realtime, time), realtime, time);
         ServerBootstrapService bootstrap = new(store, store, store, store, time);
         IdentitySessionService identity = new(
             store,
@@ -411,7 +411,7 @@ public sealed class StandaloneAuthAndRbacTests
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
         RecordingRealtimePublisher realtime = new();
-        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, realtime, time), realtime, time);
+        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, store, realtime, time), realtime, time);
         ServerBootstrapService bootstrap = new(store, store, store, store, time);
         IdentitySessionService identity = new(
             store,
