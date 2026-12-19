@@ -128,6 +128,24 @@ public sealed class LocalStoreEncryptionTests : IDisposable
         Assert.Equal(key, await new FileScopeKeyStore(root, Xor, Xor).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task KeyStoreUnavailable_DoesNotMoveDatabaseAside()
+    {
+        string root = Path.Combine(this._dir, "scopes");
+        string keyFile = Path.Combine(root, ScopeKey, "db.key");
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(keyFile)!);
+        await File.WriteAllBytesAsync(keyFile, [1, 2, 3, 4, 5]).ConfigureAwait(true);
+        byte[] dbBytes = [9, 8, 7, 6];
+        _ = Directory.CreateDirectory(this._dir);
+        await File.WriteAllBytesAsync(this.DbPath, dbBytes).ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAsync<ScopeKeyUnavailableException>(async () => await new FileScopeKeyStore(root).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true)).ConfigureAwait(true);
+
+        Assert.Equal(dbBytes, await File.ReadAllBytesAsync(this.DbPath).ConfigureAwait(true));
+        Assert.Empty(Directory.GetFiles(this._dir, "workspace.db.unreadable-*"));
+        Assert.Equal([1, 2, 3, 4, 5], await File.ReadAllBytesAsync(keyFile).ConfigureAwait(true));
+    }
+
     private static byte[] NewKey() => RandomNumberGenerator.GetBytes(32);
 
     private bool HasPlainHeader()

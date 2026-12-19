@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -18,11 +19,19 @@ namespace Nx.Shell.Platform;
 /// <summary>
 /// File-backed <see cref="ISessionTokenVault"/>: one file holds the installation's device id and every stored session.
 /// The whole file passes through the optional <c>protect</c> transform (DPAPI on Windows); elsewhere it is an owner-only file.
-/// A missing, unreadable or corrupt file reads as an empty vault and never throws or logs.
+/// A missing file reads as an empty vault. A file that exists but cannot be read throws <see cref="SessionVaultUnavailableException"/>
+/// and is never overwritten; a corrupt file is restored from the previous-generation <c>.bak</c> or renamed to <c>.corrupt-&lt;ms&gt;</c>.
+/// Nothing is logged and no message contains file contents.
 /// </summary>
 public sealed class FileSessionTokenVault : ISessionTokenVault
 {
+    private const int ReadAttempts = 3;
+    private const int MaxQuarantined = 3;
+    private static readonly TimeSpan s_firstRetryDelay = TimeSpan.FromMilliseconds(25);
+    private static readonly TimeSpan s_secondRetryDelay = TimeSpan.FromMilliseconds(100);
+
     private readonly string _path;
+    private readonly Action<TimeSpan> _retryDelay;
     private readonly Func<byte[], byte[]>? _protect;
     private readonly Func<byte[], byte[]>? _unprotect;
     private readonly Lock _gate = new();
@@ -31,8 +40,10 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     /// <param name="filePath">Vault file; defaults to <see cref="ClientStoragePaths.SessionVaultFilePath"/>.</param>
     /// <param name="protect">Transforms the plaintext before it is written.</param>
     /// <param name="unprotect">Reverses <paramref name="protect"/> after the file is read.</param>
-    public FileSessionTokenVault(string? filePath = null, Func<byte[], byte[]>? protect = null, Func<byte[], byte[]>? unprotect = null)
+    /// <param name="retryDelay">Waits between read attempts; defaults to <see cref="Thread.Sleep(TimeSpan)"/>.</param>
+    public FileSessionTokenVault(string? filePath = null, Func<byte[], byte[]>? protect = null, Func<byte[], byte[]>? unprotect = null, Action<TimeSpan>? retryDelay = null)
     {
+        _retryDelay = retryDelay ?? Thread.Sleep;
         _path = filePath ?? ClientStoragePaths.SessionVaultFilePath;
         _protect = protect;
         _unprotect = unprotect;
@@ -43,7 +54,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     {
         lock (_gate)
         {
-            SessionVaultFile file = this.Load();
+            SessionVaultFile file = this.Load().File;
             return ValueTask.FromResult(file.Entries.Find(e => e.Key == key));
         }
     }
@@ -54,7 +65,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
         lock (_gate)
         {
             SessionVaultEntry? best = null;
-            foreach (SessionVaultEntry entry in this.Load().Entries)
+            foreach (SessionVaultEntry entry in this.Load().File.Entries)
             {
                 if (best is null || entry.LastUsedAtUnixMs > best.LastUsedAtUnixMs)
                 {
@@ -72,10 +83,11 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
         ArgumentNullException.ThrowIfNull(entry);
         lock (_gate)
         {
-            SessionVaultFile file = this.Load();
+            LoadedVault loaded = this.Load();
+            SessionVaultFile file = loaded.File;
             _ = file.Entries.RemoveAll(e => e.Key == entry.Key);
             file.Entries.Add(entry);
-            this.Save(file);
+            this.Save(file, loaded.PrimaryIsGood);
         }
 
         return ValueTask.CompletedTask;
@@ -86,10 +98,11 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     {
         lock (_gate)
         {
-            SessionVaultFile file = this.Load();
+            LoadedVault loaded = this.Load();
+            SessionVaultFile file = loaded.File;
             if (file.Entries.RemoveAll(e => e.Key == key) > 0)
             {
-                this.Save(file);
+                this.Save(file, loaded.PrimaryIsGood);
             }
         }
 
@@ -101,36 +114,100 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     {
         lock (_gate)
         {
-            SessionVaultFile file = this.Load();
+            LoadedVault loaded = this.Load();
+            SessionVaultFile file = loaded.File;
             if (file.DeviceId != Guid.Empty)
             {
                 return ValueTask.FromResult(file.DeviceId);
             }
 
             SessionVaultFile created = file with { DeviceId = Guid.CreateVersion7() };
-            this.Save(created);
+            this.Save(created, loaded.PrimaryIsGood);
             return ValueTask.FromResult(created.DeviceId);
         }
     }
 
-    private SessionVaultFile Load()
+    /// <summary>
+    /// Loads the vault. A missing file is an empty vault; a file that cannot be read throws and is never replaced by a save.
+    /// A permanently corrupt primary falls back to the previous generation, otherwise it is quarantined (renamed, never deleted).
+    /// </summary>
+    private LoadedVault Load()
     {
+        ReadKind kind = this.TryLoadFile(_path, out SessionVaultFile? file);
+        if (kind == ReadKind.Loaded)
+        {
+            return new LoadedVault(file!, PrimaryIsGood: true);
+        }
+
+        if (kind == ReadKind.Absent)
+        {
+            return new LoadedVault(Empty(), PrimaryIsGood: true);
+        }
+
+        // Permanent corruption of the primary: the previous generation is the only recovery path.
+        if (this.TryLoadFile(this.BackupPath, out SessionVaultFile? backup) == ReadKind.Loaded)
+        {
+            return new LoadedVault(backup!, PrimaryIsGood: false);
+        }
+
+        this.Quarantine();
+        return new LoadedVault(Empty(), PrimaryIsGood: true);
+    }
+
+    private ReadKind TryLoadFile(string path, out SessionVaultFile? file)
+    {
+        file = null;
+        byte[]? stored = null;
         byte[]? plain = null;
         try
         {
-            if (!File.Exists(_path))
+            for (int attempt = 1; ; attempt++)
             {
-                return Empty();
+                try
+                {
+                    stored = File.ReadAllBytes(path);
+                    plain = _unprotect is null ? stored : _unprotect(stored);
+                    break;
+                }
+                catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    return ReadKind.Absent;
+                }
+                catch (Exception ex) when (ex is CryptographicException or ArgumentException or NotSupportedException)
+                {
+                    return ReadKind.Permanent;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    if (attempt >= ReadAttempts)
+                    {
+                        throw new SessionVaultUnavailableException(
+                            "The session vault could not be read (" + ex.GetType().Name + "); it was left untouched.",
+                            ex,
+                            isPermanent: false);
+                    }
+
+                    _retryDelay(attempt == 1 ? s_firstRetryDelay : s_secondRetryDelay);
+                }
             }
 
-            byte[] stored = File.ReadAllBytes(_path);
-            plain = _unprotect is null ? stored : _unprotect(stored);
-            SessionVaultFile? file = JsonSerializer.Deserialize(plain, SessionVaultJsonContext.Default.SessionVaultFile);
-            return file is null ? Empty() : file with { Entries = file.Entries ?? [] };
-        }
-        catch (Exception ex) when (ex is CryptographicException or JsonException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return Empty();
+            SessionVaultFile? parsed;
+            try
+            {
+                parsed = JsonSerializer.Deserialize(plain, SessionVaultJsonContext.Default.SessionVaultFile);
+            }
+            catch (JsonException)
+            {
+                return ReadKind.Permanent;
+            }
+
+            if (parsed is null)
+            {
+                return ReadKind.Permanent;
+            }
+
+            file = parsed with { Entries = parsed.Entries ?? [] };
+            return ReadKind.Loaded;
         }
         finally
         {
@@ -138,14 +215,63 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
             {
                 CryptographicOperations.ZeroMemory(plain);
             }
+
+            if (stored is not null && !ReferenceEquals(stored, plain))
+            {
+                CryptographicOperations.ZeroMemory(stored);
+            }
         }
     }
 
-    private void Save(SessionVaultFile file)
+    private void Quarantine()
+    {
+        try
+        {
+            string target = _path + ".corrupt-" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
+            File.Move(_path, target, overwrite: false);
+            this.PruneQuarantine();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new SessionVaultUnavailableException(
+                "The corrupt session vault could not be set aside; it was left untouched.",
+                ex,
+                isPermanent: false);
+        }
+    }
+
+    private void PruneQuarantine()
+    {
+        string? directory = Path.GetDirectoryName(Path.GetFullPath(_path));
+        if (directory is null)
+        {
+            return;
+        }
+
+        string prefix = Path.GetFileName(_path) + ".corrupt-";
+        List<(long Stamp, string Path)> found = [];
+        foreach (string candidate in Directory.GetFiles(directory, prefix + "*"))
+        {
+            string suffix = Path.GetFileName(candidate)[prefix.Length..];
+            if (long.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out long stamp))
+            {
+                found.Add((stamp, candidate));
+            }
+        }
+
+        found.Sort(static (x, y) => y.Stamp.CompareTo(x.Stamp));
+        for (int i = MaxQuarantined; i < found.Count; i++)
+        {
+            TryDelete(found[i].Path);
+        }
+    }
+
+    private void Save(SessionVaultFile file, bool backupPrimary)
     {
         byte[] plain = JsonSerializer.SerializeToUtf8Bytes(file, SessionVaultJsonContext.Default.SessionVaultFile);
         byte[]? toWrite = null;
         string temp = _path + ".tmp";
+        string backupTemp = this.BackupPath + ".tmp";
         try
         {
             toWrite = _protect is null ? plain : _protect(plain);
@@ -160,30 +286,29 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
                 }
             }
 
-            // A stale temp keeps its old mode (UnixCreateMode applies only on creation), so never reuse one.
-            File.Delete(temp);
-            FileStreamOptions options = new()
+            if (backupPrimary && File.Exists(_path))
             {
-                Mode = FileMode.Create,
-                Access = FileAccess.Write,
-            };
-            if (!OperatingSystem.IsWindows())
-            {
-                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+                // Keep the previous generation (same protected form) so a corrupt primary can be recovered.
+                byte[] previous = File.ReadAllBytes(_path);
+                try
+                {
+                    WriteOwnerOnly(backupTemp, previous);
+                    File.Move(backupTemp, this.BackupPath, overwrite: true);
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(previous);
+                }
             }
 
-            using (FileStream stream = new(temp, options))
-            {
-                stream.Write(toWrite);
-                stream.Flush(flushToDisk: true);
-            }
-
+            WriteOwnerOnly(temp, toWrite);
             File.Move(temp, _path, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Never leave the protected (on Unix: plaintext) temp file behind after a failed write.
             TryDelete(temp);
+            TryDelete(backupTemp);
             throw;
         }
         finally
@@ -195,6 +320,27 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
             }
         }
     }
+
+    private static void WriteOwnerOnly(string temp, byte[] content)
+    {
+        // A stale temp keeps its old mode (UnixCreateMode applies only on creation), so never reuse one.
+        File.Delete(temp);
+        FileStreamOptions options = new()
+        {
+            Mode = FileMode.Create,
+            Access = FileAccess.Write,
+        };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        using FileStream stream = new(temp, options);
+        stream.Write(content);
+        stream.Flush(flushToDisk: true);
+    }
+
+    private string BackupPath => _path + ".bak";
 
     private static void TryDelete(string path)
     {
@@ -209,4 +355,13 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     }
 
     private static SessionVaultFile Empty() => new(Guid.Empty, new List<SessionVaultEntry>());
+
+    private enum ReadKind
+    {
+        Absent,
+        Loaded,
+        Permanent,
+    }
+
+    private readonly record struct LoadedVault(SessionVaultFile File, bool PrimaryIsGood);
 }
