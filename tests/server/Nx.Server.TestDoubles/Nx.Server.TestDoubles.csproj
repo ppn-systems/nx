@@ -8,6 +8,8 @@
     <ItemGroup>
         <PackageReference Include="Nalix.Codec" />
         <PackageReference Include="Nalix.Environment" />
+        <PackageReference Include="Npgsql" />
+        <PackageReference Include="Testcontainers.PostgreSql" />
     </ItemGroup>
 
     <ItemGroup>
@@ -16,6 +18,7 @@
         <ProjectReference Include="..\..\..\contracts\Nx.Contracts.Chat\Nx.Contracts.Chat.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Abstractions\Nx.Abstractions.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Domain\Nx.Domain.csproj" />
+        <ProjectReference Include="..\..\..\server\Nx.Infrastructure\Nx.Infrastructure.csproj" />
     </ItemGroup>
 
 </Project>

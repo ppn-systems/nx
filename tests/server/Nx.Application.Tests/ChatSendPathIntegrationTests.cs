@@ -27,6 +27,7 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Server.TestDoubles;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -35,10 +36,10 @@ namespace Nx.Application.Tests;
 /// <summary>Shared PostgreSQL container, runtime-role data source and seeding helpers for the chat send-path integration tests.</summary>
 internal sealed class SendPathHarness : IAsyncDisposable
 {
-    private readonly PostgreSqlContainer _postgres;
+    private readonly Func<ValueTask> _disposePostgres;
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
 
-    private SendPathHarness(PostgreSqlContainer postgres) => _postgres = postgres;
+    private SendPathHarness(Func<ValueTask> disposePostgres) => _disposePostgres = disposePostgres;
 
     internal DateTimeOffset Now => _time.GetUtcNow();
 
@@ -62,17 +63,30 @@ internal sealed class SendPathHarness : IAsyncDisposable
 
     internal static async Task<SendPathHarness> StartAsync(bool withStatements = false)
     {
-        PostgreSqlBuilder builder = new PostgreSqlBuilder().WithImage("postgres:17-alpine");
+        Func<ValueTask> dispose;
+        string adminConnStr;
         if (withStatements)
         {
-            builder = builder.WithCommand("-c", "shared_preload_libraries=pg_stat_statements");
+            // Dedicated container: pg_stat_statements preload and cluster-wide reset must not share a server with parallel classes.
+            PostgreSqlContainer container = new PostgreSqlBuilder()
+                .WithImage("postgres:17-alpine")
+                .WithCommand("-c", "shared_preload_libraries=pg_stat_statements")
+                .Build();
+            await container.StartAsync().ConfigureAwait(false);
+            dispose = container.DisposeAsync;
+            adminConnStr = container.GetConnectionString();
+        }
+        else
+        {
+#pragma warning disable CA2000 // ownership passes to the harness, which disposes it
+            PostgresTestDatabase database = new();
+#pragma warning restore CA2000
+            await database.StartAsync().ConfigureAwait(false);
+            dispose = database.DisposeAsync;
+            adminConnStr = database.GetConnectionString();
         }
 
-        PostgreSqlContainer container = builder.Build();
-        await container.StartAsync().ConfigureAwait(false);
-        SendPathHarness harness = new(container);
-        string adminConnStr = container.GetConnectionString();
-        harness.Admin = PostgresDataSourceFactory.Create(adminConnStr);
+        SendPathHarness harness = new(dispose) { Admin = PostgresDataSourceFactory.Create(adminConnStr) };
         await SqlMigrationRunner.MigrateAsync(harness.Admin).ConfigureAwait(false);
 
         await harness.ExecAdminAsync(
@@ -117,7 +131,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
             await this.Admin.DisposeAsync().ConfigureAwait(false);
         }
 
-        await _postgres.DisposeAsync().ConfigureAwait(false);
+        await _disposePostgres().ConfigureAwait(false);
     }
 
     internal async Task ExecAdminAsync(string sql)
@@ -849,7 +863,7 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
                 Task<ChatStoreAppendResult> send = _db.Timeline.AppendMessageAsync(org, _db.Request(room, sender));
 
                 using CancellationTokenSource cts = new(s_bound);
-                while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%' AND usename = 'nx_runtime'").ConfigureAwait(true) == 0)
+                while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%' AND usename = 'nx_runtime'").ConfigureAwait(true) == 0)
                 {
                     cts.Token.ThrowIfCancellationRequested();
                     await Task.Yield();

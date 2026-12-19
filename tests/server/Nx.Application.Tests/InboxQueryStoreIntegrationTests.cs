@@ -14,7 +14,7 @@ using Nx.Domain.Omnichannel.Routing;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
-using Testcontainers.PostgreSql;
+using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -25,9 +25,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
     private static readonly MemberId s_m1 = MemberId.NewVersion7();
     private static readonly MemberId s_m2 = MemberId.NewVersion7();
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
-        .Build();
+    private readonly PostgresTestDatabase _postgres = new();
 
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;

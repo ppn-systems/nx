@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Infrastructure.Persistence;
-using Testcontainers.PostgreSql;
+using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -18,9 +18,7 @@ public sealed class PostgresNotificationListenerIntegrationTests : IAsyncLifetim
     private const string Channel = "nx_listener_test";
     private const string ListenerAppName = "nx-listener-test";
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
-        .Build();
+    private readonly PostgresTestDatabase _postgres = new(empty: true);
 
     private NpgsqlDataSource? _adminDataSource;
     private string _listenerConnectionString = string.Empty;
@@ -107,7 +105,7 @@ public sealed class PostgresNotificationListenerIntegrationTests : IAsyncLifetim
         await using (admin.ConfigureAwait(true))
         {
             using NpgsqlCommand kill = new(
-                "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE application_name = $1 AND pid <> pg_backend_pid();",
+                "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = current_database() AND application_name = $1 AND pid <> pg_backend_pid();",
                 admin);
             _ = kill.Parameters.AddWithValue(ListenerAppName);
             long killed = (long)(await kill.ExecuteScalarAsync().ConfigureAwait(true))!;

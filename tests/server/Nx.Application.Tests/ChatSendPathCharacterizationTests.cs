@@ -260,7 +260,7 @@ public sealed class ChatSendPathCharacterizationTests : IAsyncLifetime
                 Task<ChatStoreAppendResult> queued = _db.Timeline.AppendMessageAsync(org, _db.Request(roomA, members[1]));
 
                 using CancellationTokenSource cts = new(s_bound);
-                while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%' AND usename = 'nx_runtime'").ConfigureAwait(true) == 0)
+                while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%' AND usename = 'nx_runtime'").ConfigureAwait(true) == 0)
                 {
                     cts.Token.ThrowIfCancellationRequested();
                     await Task.Yield();
