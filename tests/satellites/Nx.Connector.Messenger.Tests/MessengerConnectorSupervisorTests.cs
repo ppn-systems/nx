@@ -31,7 +31,6 @@ public sealed class MessengerConnectorSupervisorTests
     private readonly IChannelRegistryStore _registry = Substitute.For<IChannelRegistryStore>();
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
-    private readonly MessengerOutboundDispatcher _dispatcher;
     private readonly IMessengerMediaSignal _mediaSignal = Substitute.For<IMessengerMediaSignal>();
     private readonly MessengerConnectorSupervisor _supervisor;
 
@@ -39,13 +38,11 @@ public sealed class MessengerConnectorSupervisorTests
     {
         FakeTimeProvider time = new();
         MessengerOutboundSender sender = new(_jobs, _accounts, Substitute.For<IMessengerGraphClient>(), TestData.Options(), time, NullLogger.Instance);
-        _dispatcher = new MessengerOutboundDispatcher(sender, NullLogger.Instance);
         _supervisor = new MessengerConnectorSupervisor(
             _registry,
             _accounts,
             Substitute.For<IPostgresNotificationListener>(),
             sender,
-            _dispatcher,
             _mediaSignal,
             TimeSpan.FromSeconds(30),
             time,
@@ -61,7 +58,7 @@ public sealed class MessengerConnectorSupervisorTests
         Guid degraded = this.Register(ChannelAccountState.Degraded);
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
-        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+        await _supervisor.Dispatcher.WhenIdleAsync().ConfigureAwait(true);
 
         _ = _registry.Received(1).ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>());
         _ = _jobs.Received(1).ReclaimStaleOutboundJobsAsync(_organization, active, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
@@ -135,12 +132,12 @@ public sealed class MessengerConnectorSupervisorTests
     {
         _ = this.Register(ChannelAccountState.Active);
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
-        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+        await _supervisor.Dispatcher.WhenIdleAsync().ConfigureAwait(true);
         _jobs.ClearReceivedCalls();
         Guid stranger = Guid.CreateVersion7();
 
         await _supervisor.OnNotificationAsync("nx_omni_outbound", $"{_organization.Value}:{Guid.CreateVersion7()}:{stranger}", default).ConfigureAwait(true);
-        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+        await _supervisor.Dispatcher.WhenIdleAsync().ConfigureAwait(true);
 
         _ = _jobs.DidNotReceiveWithAnyArgs().ReclaimStaleOutboundJobsAsync(default, default, default, default, default, default);
     }
@@ -153,11 +150,11 @@ public sealed class MessengerConnectorSupervisorTests
     {
         _ = this.Register(ChannelAccountState.Active);
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
-        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+        await _supervisor.Dispatcher.WhenIdleAsync().ConfigureAwait(true);
         _jobs.ClearReceivedCalls();
 
         await _supervisor.OnNotificationAsync("nx_omni_outbound", payload, default).ConfigureAwait(true);
-        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+        await _supervisor.Dispatcher.WhenIdleAsync().ConfigureAwait(true);
 
         _ = _jobs.DidNotReceiveWithAnyArgs().ReclaimStaleOutboundJobsAsync(default, default, default, default, default, default);
     }
@@ -186,7 +183,7 @@ public sealed class MessengerConnectorSupervisorTests
 
         Assert.True(handled.IsCompletedSuccessfully);
         release.SetResult();
-        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+        await _supervisor.Dispatcher.WhenIdleAsync().ConfigureAwait(true);
         Assert.Equal(2, Volatile.Read(ref claims));
     }
 
@@ -200,7 +197,7 @@ public sealed class MessengerConnectorSupervisorTests
         _ = _accounts.GetChannelAccountAsync(_organization, broken, Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("boom"));
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
-        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+        await _supervisor.Dispatcher.WhenIdleAsync().ConfigureAwait(true);
 
         _ = _jobs.Received(1).ReclaimStaleOutboundJobsAsync(_organization, healthy, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
