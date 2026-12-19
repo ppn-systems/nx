@@ -1,0 +1,87 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading.Tasks;
+using Nx.Web.ViewModels.Abstractions;
+
+namespace Nx.Web.ViewModels.Session;
+
+/// <summary>
+/// The only writer of the vault. When browser storage refuses a write, the newest token is kept in memory (and the
+/// stored one retired) so the session stays signed in; the "not saved" notice is raised until storage recovers.
+/// </summary>
+internal sealed class SessionVaultKeeper
+{
+    private readonly ISessionVault _vault;
+    private readonly ICrossTabLock _lock;
+    private readonly Action _changed;
+    private VaultEntry? _unsaved;
+
+    /// <summary>Initializes the keeper.</summary>
+    /// <param name="vault">Browser storage for the session entry.</param>
+    /// <param name="crossTabLock">Cross-tab lock guarding token rotation.</param>
+    /// <param name="changed">Raised when <see cref="SessionNotSaved"/> flips.</param>
+    internal SessionVaultKeeper(ISessionVault vault, ICrossTabLock crossTabLock, Action changed)
+    {
+        _vault = vault;
+        _lock = crossTabLock;
+        _changed = changed;
+    }
+
+    /// <summary>Gets a value indicating whether the newest token could not be written to browser storage.</summary>
+    internal bool SessionNotSaved { get; private set; }
+
+    /// <summary>Reads the entry a restore presents: the in-memory newest token after a refused write, else the vault.</summary>
+    internal async ValueTask<VaultEntry?> ReadForRestoreAsync()
+        // After a refused write the newest token lives only in memory; the stored one is retired and never presented.
+        => _unsaved ?? await _vault.ReadAsync().ConfigureAwait(false);
+
+    /// <summary>Stores <paramref name="entry"/> under the cross-tab lock.</summary>
+    internal async Task StoreAsync(VaultEntry entry)
+    {
+        _ = await _lock.RunExclusiveAsync(AdminSession.LockName, async () =>
+        {
+            _ = await this.PersistAsync(entry).ConfigureAwait(false);
+            return true;
+        }).ConfigureAwait(false);
+    }
+
+    // Writes the entry; when storage refuses it the retired stored token is cleared (it must never be presented
+    // again) and the newest token is kept in memory, flagging the "not saved" notice.
+    internal async Task<bool> PersistAsync(VaultEntry entry)
+    {
+        if (await _vault.WriteAsync(entry).ConfigureAwait(false))
+        {
+            bool changed = this.SessionNotSaved;
+            _unsaved = null;
+            this.SessionNotSaved = false;
+            if (changed)
+            {
+                _changed();
+            }
+
+            return true;
+        }
+
+        _unsaved = entry;
+        this.SessionNotSaved = true;
+        await _vault.ClearAsync().ConfigureAwait(false);
+        _changed();
+        return false;
+    }
+
+    /// <summary>Clears the vault and forgets the in-memory token.</summary>
+    internal async Task ClearAllAsync()
+    {
+        await _vault.ClearAsync().ConfigureAwait(false);
+        this.ClearUnsaved();
+    }
+
+    /// <summary>Forgets the in-memory token and the "not saved" notice.</summary>
+    internal void ClearUnsaved()
+    {
+        _unsaved = null;
+        this.SessionNotSaved = false;
+    }
+}

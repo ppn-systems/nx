@@ -1,0 +1,49 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Socket.Abstractions;
+using Nx.Web.ViewModels.Abstractions;
+using Nx.Socket.Session;
+
+namespace Nx.Web.ViewModels.Session;
+
+/// <summary>Opens a socket session and negotiates the wire protocol version.</summary>
+internal sealed class SessionConnector(ISocketSessionFactory factory, Action updateRequired)
+{
+    /// <summary>Connects and negotiates; on failure the session is disposed and the problem is returned.</summary>
+    internal async Task<(ISocketSession? Session, SignInProblem Problem)> ConnectAsync(CancellationToken ct)
+    {
+        ISocketSession session = factory.Create();
+        try
+        {
+            WireHelloOutcome hello = await session.ConnectAndNegotiateAsync(ct).ConfigureAwait(false);
+            if (hello.IsOk)
+            {
+                return (session, SignInProblem.None);
+            }
+
+            await session.DisposeAsync().ConfigureAwait(false);
+            if (hello.Status == WireHelloStatus.VersionMismatch)
+            {
+                updateRequired();
+                return (null, SignInProblem.UpdateRequired);
+            }
+
+            return (null, SignInProblem.Unreachable);
+        }
+        catch (OperationCanceledException)
+        {
+            await session.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+        catch (Exception ex) when (SessionTransport.IsTransportFailure(ex))
+        {
+            await session.DisposeAsync().ConfigureAwait(false);
+            return (null, SignInProblem.Unreachable);
+        }
+    }
+}
