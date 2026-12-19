@@ -134,8 +134,9 @@ internal sealed class RoomStateCache
                 _pendingRows[roomId] = pending;
             }
         }
-        else if (_pendingRows.Remove(roomId, out List<ChatMessageItem>? carried))
+        else if (_pendingRows.Remove(roomId, out List<ChatMessageItem>? carried) && next.Count > 0)
         {
+            // An empty replace of a loaded room is an explicit clear (history cleared): the carry-over dies with it.
             MergePending(next, carried);
         }
 

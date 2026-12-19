@@ -197,6 +197,51 @@ public sealed class RoomOpenAfterPushTests
         }
     }
 
+    [Fact]
+    public async Task PushToNeverOpenedRoom_EmptyStoreLoad_ThenHistoryCleared_StaysEmpty()
+    {
+        SeedData seed = Seed();
+        ChatMessageItem push = Message(s_roomB, 3, "đẩy", _time.GetUtcNow());
+        IWorkspaceSession session = this.CreateSession(seed, Task.FromResult(seed.Rooms));
+        _ = session.LoadCachedMessagesAsync(s_roomB, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
+        _ = session.LoadMessagesAsync(s_roomB, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
+        _ = session.ClearRoomHistoryAsync(s_roomB, Arg.Any<long>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Nx.Contracts.Common.OpStatus.Ok));
+        WorkspaceViewModel vm = this.Create(session);
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.InitializeAsync().ConfigureAwait(true);
+            session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(push);
+            await vm.SelectRoomAsync(s_roomB).ConfigureAwait(true);
+            Assert.Equal([push.MessageId], Ids(vm));
+
+            await vm.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Empty(Ids(vm));
+        }
+    }
+
+    [Fact]
+    public async Task PushToNeverOpenedRoom_FirstLoadThenNetworkReplace_KeepsPushedRow()
+    {
+        SeedData seed = Seed();
+        ChatMessageItem push = Message(s_roomB, 3, "đẩy", _time.GetUtcNow());
+        IWorkspaceSession session = this.CreateSession(seed, Task.FromResult(seed.Rooms));
+        WorkspaceViewModel vm = this.Create(session);
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.InitializeAsync().ConfigureAwait(true);
+            session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(push);
+            await vm.SelectRoomAsync(s_roomB).ConfigureAwait(true);
+
+            // Cache-first read and network replace both lack the push; it must survive both.
+            Assert.Equal(push.MessageId, Ids(vm).Last());
+            _ = await session.Received(1).LoadMessagesAsync(s_roomB, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
     private static int CountLoads(IWorkspaceSession session, Guid roomId)
         => session.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IWorkspaceSession.LoadMessagesAsync)
             && (Guid)c.GetArguments()[0]! == roomId);
