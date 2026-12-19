@@ -40,7 +40,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `FACEBOOK_APP_SECRET` | Secret | Optional (omnichannel) | sidecar | Meta for Developers → App settings → Basic | hex 32 ký tự |
 | `FACEBOOK_APP_SECRET_PREVIOUS` | Secret | Optional (omnichannel) | sidecar | Bí mật cũ giữ trong lúc xoay vòng; xóa sau khi Meta đã chuyển sang bí mật mới | hex 32 ký tự |
 | `FACEBOOK_VERIFY_TOKEN` | Secret | Optional (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
-| `NX_MESSENGER_PAGE_TOKENS` | Secret | Optional (omnichannel) | connector-messenger | Định dạng `<pageId>=<token>,...` trên một dòng; tạm thời cho tới khi có luồng kết nối Page lưu token mã hóa (xem `messenger-webhook.md`) | `123456789=EAAEXAMPLE` |
+| `NX_PAGE_TOKEN_KEY` | Secret | Optional (omnichannel); bắt buộc khi `NX_OMNICHANNEL_CONNECTORS` có `messenger` | host, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY`; đổi khóa thì token Page đã lưu không đọc được, phải kết nối lại từng Page | base64 44 ký tự |
 | `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `APNS_AUTH_KEY_P8_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `WNS_CLIENT_SECRET` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
@@ -126,7 +126,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `FACEBOOK_APP_SECRET` | Secret | Optional (omnichannel) | sidecar | Meta for Developers → App settings → Basic | hex 32 ký tự |
 | `FACEBOOK_APP_SECRET_PREVIOUS` | Secret | Optional (omnichannel) | sidecar | Bí mật cũ giữ trong lúc xoay vòng; xóa sau khi Meta đã chuyển sang bí mật mới | hex 32 ký tự |
 | `FACEBOOK_VERIFY_TOKEN` | Secret | Optional (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
-| `NX_MESSENGER_PAGE_TOKENS` | Secret | Optional (omnichannel) | connector-messenger | Định dạng `<pageId>=<token>,...` trên một dòng; tạm thời cho tới khi có luồng kết nối Page lưu token mã hóa (xem `messenger-webhook.md`) | `123456789=EAAEXAMPLE` |
+| `NX_PAGE_TOKEN_KEY` | Secret | Optional (omnichannel); bắt buộc khi `NX_OMNICHANNEL_CONNECTORS` có `messenger` | host, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY`; đổi khóa thì token Page đã lưu không đọc được, phải kết nối lại từng Page | base64 44 ký tự |
 | `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `APNS_AUTH_KEY_P8_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `WNS_CLIENT_SECRET` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
@@ -135,6 +135,8 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_BACKUP_AGE_RECIPIENT` | Secret | Required now (production) | db-backup, deploy/backup/check-config.sh | Chạy `age-keygen -o nx-backup.key` trên máy offline của chủ sở hữu; chỉ dán dòng `age1…` (public key, 1–3 giá trị cách nhau bằng dấu phẩy) vào đây. **Khóa riêng `AGE-SECRET-KEY-…` không bao giờ được đưa lên GitHub hay server** (guard từ chối). Là Secret có chủ đích để không ai dán nhầm khóa riêng vào Variable hiển thị công khai | `age1exampleexampleexample…` |
 | `NX_BACKUP_S3_ACCESS_KEY` | Secret | Required now (production) | db-backup | Access key của token **chỉ có quyền trên bucket sao lưu**, khác hoàn toàn token `NX_S3_*` của media (guard so sánh và từ chối nếu trùng) | `b1c2…` |
 | `NX_BACKUP_S3_SECRET_KEY` | Secret | Required now (production) | db-backup | Cùng bước tạo access key sao lưu; khác `NX_S3_SECRET_KEY` | chuỗi 64 hex |
+
+> `NX_PAGE_TOKEN_KEY` được tạo một lần cho mỗi GitHub Environment (staging và production dùng khóa khác nhau) và phải được sao lưu cùng các secret khác; mất khóa thì token Page đã lưu không đọc được và phải kết nối lại từng Page.
 
 ### Variables
 

@@ -30,6 +30,11 @@ internal sealed class MessengerInboundHandler : InboundChannelHandler
     /// <inheritdoc />
     public override async Task<InboundHandling> HandleAsync(OrganizationId organizationId, InboundEventRecord inbound, CancellationToken ct)
     {
+        if (!MessengerInboundTranslator.AcceptsInbound(inbound))
+        {
+            return InboundHandling.Dropped();
+        }
+
         MessengerInboundPayload? payload = MessengerInboundTranslator.TryParse(inbound, out string error);
         if (payload is null)
         {

@@ -3,6 +3,7 @@
 
 using System;
 using System.Text.Json;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
 
@@ -25,6 +26,17 @@ internal static class MessengerInboundTranslator
 
     /// <summary>Body placeholder for a message with neither text nor attachment (sticker, location and so on).</summary>
     public const string MessagePlaceholder = "[message]";
+
+    /// <summary>
+    /// Returns whether the event's account accepts inbound events. Only a <c>Disabled</c> (disconnected) Page drops events;
+    /// <c>NeedsRelogin</c>, <c>Degraded</c> and <c>Connecting</c> still deliver real customer messages that Meta will not
+    /// redeliver, so they are kept and routed normally.
+    /// </summary>
+    public static bool AcceptsInbound(InboundEventRecord inbound)
+    {
+        ArgumentNullException.ThrowIfNull(inbound);
+        return inbound.AccountState != ChannelAccountState.Disabled;
+    }
 
     /// <summary>Parses and validates one event payload; returns <see langword="null"/> and an error code on failure.</summary>
     public static MessengerInboundPayload? TryParse(InboundEventRecord inbound, out string error)

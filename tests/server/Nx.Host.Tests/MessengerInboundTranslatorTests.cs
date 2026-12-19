@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using Microsoft.Extensions.Time.Testing;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Host.Omnichannel;
@@ -18,6 +19,21 @@ public sealed class MessengerInboundTranslatorTests
 {
     private const string CdnUrl = "https://cdn.example.com/secret-token/image.jpg";
     private const long Timestamp = 1_800_000_000_000;
+
+    [Fact]
+    public void AcceptsInbound_ActiveAccount_ReturnsTrue()
+        => Assert.True(MessengerInboundTranslator.AcceptsInbound(Event(Payload()) with { AccountState = ChannelAccountState.Active }));
+
+    [Fact]
+    public void AcceptsInbound_DisabledAccount_ReturnsFalse()
+        => Assert.False(MessengerInboundTranslator.AcceptsInbound(Event(Payload()) with { AccountState = ChannelAccountState.Disabled }));
+
+    [Theory]
+    [InlineData(ChannelAccountState.Connecting)]
+    [InlineData(ChannelAccountState.Degraded)]
+    [InlineData(ChannelAccountState.NeedsRelogin)]
+    public void AcceptsInbound_ConnectingDegradedNeedsRelogin_ReturnsTrue(ChannelAccountState state)
+        => Assert.True(MessengerInboundTranslator.AcceptsInbound(Event(Payload()) with { AccountState = state }));
 
     [Fact]
     public void TryParse_ValidMessage_ReturnsPayload()

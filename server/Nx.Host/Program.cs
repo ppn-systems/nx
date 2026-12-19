@@ -133,6 +133,8 @@ public static class Program
                 ? null
                 : new HmacKeccakStorageTicketSigner(storageSecret);
             IPageTokenProtector? pageTokenProtector = OmnichannelComposition.CreatePageTokenProtector(options.PageTokenKey, logger);
+            // Zeroes the Page-token working key after the runtime and workers have stopped.
+            using IDisposable? pageTokenProtectorScope = pageTokenProtector as IDisposable;
             using System.Net.Http.HttpClient sidecarHttp = new();
             Nx.Abstractions.Storage.IStoredObjectInspector? storageInspector = storageSigner is null
                 ? null

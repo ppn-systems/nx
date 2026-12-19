@@ -24,7 +24,7 @@ CATALOG=(
   "secret|FACEBOOK_APP_SECRET|optional"
   "secret|FACEBOOK_APP_SECRET_PREVIOUS|optional"
   "secret|FACEBOOK_VERIFY_TOKEN|optional"
-  "secret|NX_MESSENGER_PAGE_TOKENS|optional"
+  "secret|NX_PAGE_TOKEN_KEY|optional"
   "secret|FCM_SERVICE_ACCOUNT_JSON_B64|reserved"
   "secret|APNS_AUTH_KEY_P8_B64|reserved"
   "secret|WNS_CLIENT_SECRET|reserved"

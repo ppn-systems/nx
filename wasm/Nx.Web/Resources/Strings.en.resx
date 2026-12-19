@@ -179,7 +179,7 @@
   <data name="Toast_RoleDeleted" xml:space="preserve"><value>Role deleted.</value></data>
   <data name="Nav_Channels" xml:space="preserve"><value>Channels</value></data>
   <data name="Nav_Channels_Badge" xml:space="preserve"><value>Accounts that need a new login</value></data>
-  <data name="Layout_ReloginNotice" xml:space="preserve"><value>{0} Zalo account(s) were logged out and are not receiving messages.</value></data>
+  <data name="Layout_ReloginNotice" xml:space="preserve"><value>{0} channel account(s) need to log in again and are not receiving messages.</value></data>
   <data name="Layout_ReloginNotice_Action" xml:space="preserve"><value>Log in again</value></data>
   <data name="Channels_Title" xml:space="preserve"><value>Channel accounts</value></data>
   <data name="Channels_AddZalo" xml:space="preserve"><value>Add a Zalo account</value></data>
@@ -211,7 +211,7 @@
   <data name="Channels_ReloginUnavailable" xml:space="preserve"><value>This server cannot log in an existing account again yet.</value></data>
   <data name="Channels_Disconnect_Confirm" xml:space="preserve"><value>Disconnect “{0}”? Conversations of this account stop being received until it is logged in again.</value></data>
   <data name="Channels_Empty" xml:space="preserve"><value>No channel accounts yet</value></data>
-  <data name="Channels_Empty_Hint" xml:space="preserve"><value>Add a Zalo account to start receiving customer messages.</value></data>
+  <data name="Channels_Empty_Hint" xml:space="preserve"><value>Add a Zalo account or a Facebook Page (Messenger) to start receiving customer messages.</value></data>
   <data name="Channels_Login_TitleAdd" xml:space="preserve"><value>Add a Zalo account</value></data>
   <data name="Channels_Login_TitleRelogin" xml:space="preserve"><value>Log in “{0}” again</value></data>
   <data name="Channels_Login_Warning_1" xml:space="preserve"><value>You are logging in a personal Zalo account with a QR code. Zalo offers no official interface for this.</value></data>
@@ -304,4 +304,33 @@
   <data name="Audit_Sentence_17" xml:space="preserve"><value>appointed {0} as manager of a channel account</value></data>
   <data name="Audit_Sentence_18" xml:space="preserve"><value>removed {0} as manager of a channel account</value></data>
   <data name="Channels_Manager_Assigned" xml:space="preserve"><value>Manager appointed</value></data>
+  <data name="Channels_AddFacebook" xml:space="preserve"><value>Add Facebook Page</value></data>
+  <data name="Channels_Fb_TitleAdd" xml:space="preserve"><value>Add a Facebook Page</value></data>
+  <data name="Channels_Fb_TitleUpdate" xml:space="preserve"><value>Update token for “{0}”</value></data>
+  <data name="Channels_Fb_Help" xml:space="preserve"><value>Paste a long-lived Page access token from Meta’s token tool. It is stored encrypted on the server and never shown again.</value></data>
+  <data name="Channels_Fb_PageId" xml:space="preserve"><value>Page ID</value></data>
+  <data name="Channels_Fb_PageId_Help" xml:space="preserve"><value>Digits only, for example 123456789012345.</value></data>
+  <data name="Channels_Fb_Name" xml:space="preserve"><value>Display name</value></data>
+  <data name="Channels_Fb_Name_Help" xml:space="preserve"><value>The name used in Nx. Leave empty when updating the token to keep the current name.</value></data>
+  <data name="Channels_Fb_Token" xml:space="preserve"><value>Page access token</value></data>
+  <data name="Channels_Fb_Token_Help" xml:space="preserve"><value>Nx only checks the format; Facebook rejects a wrong token on the first send.</value></data>
+  <data name="Channels_Fb_Submit" xml:space="preserve"><value>Save</value></data>
+  <data name="Channels_Fb_Sending" xml:space="preserve"><value>Sending…</value></data>
+  <data name="Channels_Fb_Connected" xml:space="preserve"><value>Facebook Page connected.</value></data>
+  <data name="Channels_Fb_Updated" xml:space="preserve"><value>Page token updated.</value></data>
+  <data name="Channels_Fb_UpdateToken" xml:space="preserve"><value>Update token</value></data>
+  <data name="Channels_Fb_TokenRejectedHint" xml:space="preserve"><value>Paste a new Page token to receive messages again.</value></data>
+  <data name="Channels_Fb_RetypeHint" xml:space="preserve"><value>For security, paste the token again and retry.</value></data>
+  <data name="Channels_Fb_Disconnect_Note" xml:space="preserve"><value>The stored token is erased; connecting again needs a new token.</value></data>
+  <data name="Channels_Fb_Err_PageId" xml:space="preserve"><value>The Page ID must be 1–32 digits.</value></data>
+  <data name="Channels_Fb_Err_Name" xml:space="preserve"><value>The display name must be 1–100 characters without control characters.</value></data>
+  <data name="Channels_Fb_Err_Token" xml:space="preserve"><value>The token may only contain letters, digits and . _ ~ - (up to 512 characters).</value></data>
+  <data name="Channels_Fb_Err_Invalid" xml:space="preserve"><value>The Page ID or token is not valid. Check the format.</value></data>
+  <data name="Channels_Fb_Err_Conflict" xml:space="preserve"><value>This Page is already connected elsewhere.</value></data>
+  <data name="Channels_Fb_Err_NotConfigured" xml:space="preserve"><value>The server has no token encryption key configured, so Pages cannot be connected yet. Contact the system administrator.</value></data>
+  <data name="Channels_Fb_Err_NoPermission" xml:space="preserve"><value>You do not have permission to manage channel accounts.</value></data>
+  <data name="Channels_Fb_Err_NotFound" xml:space="preserve"><value>This channel account was not found.</value></data>
+  <data name="Channels_Reason_auth_expired" xml:space="preserve"><value>Facebook rejected the token. Paste a new Page token.</value></data>
+  <data name="Channels_Reason_page_token_missing" xml:space="preserve"><value>No Page token is stored. Paste a new Page token.</value></data>
+  <data name="Channels_Reason_page_token_unreadable" xml:space="preserve"><value>The stored Page token cannot be read. Paste a new Page token.</value></data>
 </root>
