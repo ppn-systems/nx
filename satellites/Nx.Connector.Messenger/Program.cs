@@ -90,9 +90,6 @@ public static class Program
             }
 
             using ChaChaPageTokenProtector? pageTokensScope = pageTokens;
-            MessengerOutboundSender sender = new(outboundJobs, accounts, graph, options, TimeProvider.System, logger, pageTokens);
-            MessengerOutboundDispatcher dispatcher = new(sender, logger);
-
             // Inbound attachments are re-hosted here (never in Nx.Host or the Sidecar); without a bucket they degrade to placeholders.
             MessengerMediaOptions? mediaOptions;
             try
@@ -112,6 +109,8 @@ public static class Program
 
             S3MediaBlobStore? blobs = mediaOptions is null ? null : new S3MediaBlobStore(mediaOptions.ToS3Settings());
             using S3MediaBlobStore? blobsScope = blobs;
+            MessengerOutboundSender sender = new(outboundJobs, accounts, graph, options, TimeProvider.System, logger, pageTokens, new PostgresMediaObjectStore(dataSource), blobs);
+            MessengerOutboundDispatcher dispatcher = new(sender, logger);
             GuardedMediaDownloader? downloader = mediaOptions is null
                 ? null
                 : new GuardedMediaDownloader(mediaOptions.HostSuffixes, mediaOptions.MaxBytes, mediaOptions.DownloadTimeout, MediaSniffer.SniffContentType);

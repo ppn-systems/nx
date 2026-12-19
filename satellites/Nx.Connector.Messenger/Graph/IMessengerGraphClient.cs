@@ -15,9 +15,15 @@ namespace Nx.Connector.Messenger.Graph;
 /// <param name="ErrorSubcode">Graph error subcode, or 0.</param>
 internal readonly record struct GraphSendResult(bool Delivered, string MessageId, int HttpStatus, int ErrorCode, int ErrorSubcode);
 
-/// <summary>Sends a text message to a Facebook Page conversation through the Graph Send API.</summary>
+/// <summary>Sends a text message or one file to a Facebook Page conversation through the Graph Send API.</summary>
 internal interface IMessengerGraphClient
 {
     /// <summary>Sends <paramref name="text"/> from <paramref name="pageId"/> to the user <paramref name="psid"/>.</summary>
     Task<GraphSendResult> SendTextAsync(string pageId, string pageAccessToken, string psid, string text, Guid jobId, CancellationToken ct);
+
+    /// <summary>
+    /// Uploads <paramref name="bytes"/> and sends them as one attachment in a single multipart call. <paramref name="fileName"/> must be
+    /// ASCII-only and <paramref name="contentType"/> the sniffed type; the file is never reusable on Meta.
+    /// </summary>
+    Task<GraphSendResult> SendAttachmentAsync(string pageId, string pageAccessToken, string psid, bool isImage, byte[] bytes, string fileName, string contentType, Guid jobId, CancellationToken ct);
 }

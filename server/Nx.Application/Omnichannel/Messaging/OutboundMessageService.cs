@@ -158,6 +158,16 @@ public sealed class OutboundMessageService : IOutboundMessageService
             return Failed(OpStatus.Unavailable);
         }
 
+        // The channel decides which attachment kinds, sizes and captions it can deliver; refuse before the claim side effect.
+        if (attachment is not null)
+        {
+            ChannelAttachmentRule? rule = ChannelAttachmentCapabilities.Find(account.Kind, attachment.ContentType);
+            if (rule is null || attachment.SizeBytes > rule.MaxBytes || (body.Length > 0 && !rule.AllowsCaption))
+            {
+                return Failed(OpStatus.Invalid);
+            }
+        }
+
         if (needsClaim)
         {
             OpStatus claimed = await ConversationClaim
