@@ -121,12 +121,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized details toggle tooltip.</summary>
     public string DetailsTooltip => this.Get(nameof(this.DetailsTooltip));
 
-    /// <summary>Localized public reply mode button.</summary>
-    public string PublicReplyModeButton => this.Get(nameof(this.PublicReplyModeButton));
-
-    /// <summary>Localized internal note mode button.</summary>
-    public string InternalNoteModeButton => this.Get(nameof(this.InternalNoteModeButton));
-
     /// <summary>Localized quote-reply prefix.</summary>
     public string QuotingPrefix => this.Get(nameof(this.QuotingPrefix));
 
@@ -160,20 +154,11 @@ public sealed partial class LocalizationService
     /// <summary>Localized details assignee header.</summary>
     public string DetailsAssigneeHeader => this.Get(nameof(this.DetailsAssigneeHeader));
 
-    /// <summary>Localized details tags header.</summary>
-    public string DetailsTagsHeader => this.Get(nameof(this.DetailsTagsHeader));
-
-    /// <summary>Localized details quick-replies header.</summary>
-    public string DetailsQuickRepliesHeader => this.Get(nameof(this.DetailsQuickRepliesHeader));
-
     /// <summary>Localized rail settings tooltip.</summary>
     public string RailSettingsTooltip => this.Get(nameof(this.RailSettingsTooltip));
 
     /// <summary>Localized language menu label.</summary>
     public string MenuLanguageLabel => this.Get(nameof(this.MenuLanguageLabel));
-
-    /// <summary>Localized details drawer header title.</summary>
-    public string DetailsHeaderTitle => this.Get(nameof(this.DetailsHeaderTitle));
 
     /// <summary>Localized display name of the active language.</summary>
     public string CurrentLanguageDisplayName => this.Get(nameof(this.CurrentLanguageDisplayName));
@@ -519,9 +504,6 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized clipboard link insert button label.</summary>
     public string ClipboardInsertLinkButton => this.Get(nameof(this.ClipboardInsertLinkButton));
-
-    /// <summary>Localized pending attachment prefix.</summary>
-    public string PendingAttachmentPrefix => this.Get(nameof(this.PendingAttachmentPrefix));
 
     /// <summary>Localized profile modal title.</summary>
     public string ProfileModalTitle => this.Get(nameof(this.ProfileModalTitle));
@@ -1156,9 +1138,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized assign-to-me action label.</summary>
     public string OmnichannelAssignToMeButton => this.Get(nameof(this.OmnichannelAssignToMeButton));
 
-    /// <summary>Localized unassign agent action label.</summary>
-    public string OmnichannelUnassignButton => this.Get(nameof(this.OmnichannelUnassignButton));
-
     /// <summary>Localized search placeholder in the agent assignee picker.</summary>
     public string OmnichannelAssigneeSearchPlaceholder => this.Get(nameof(this.OmnichannelAssigneeSearchPlaceholder));
 
@@ -1171,47 +1150,11 @@ public sealed partial class LocalizationService
     /// <summary>Localized tooltip for copying customer handle.</summary>
     public string OmnichannelCopyHandleTooltip => this.Get(nameof(this.OmnichannelCopyHandleTooltip));
 
-    /// <summary>Localized tooltip for editing customer profile info.</summary>
-    public string OmnichannelEditCustomerTooltip => this.Get(nameof(this.OmnichannelEditCustomerTooltip));
-
     /// <summary>Localized placeholder for editing customer display name.</summary>
     public string OmnichannelCustomerNamePlaceholder => this.Get(nameof(this.OmnichannelCustomerNamePlaceholder));
 
     /// <summary>Localized placeholder for editing customer handle.</summary>
     public string OmnichannelCustomerHandlePlaceholder => this.Get(nameof(this.OmnichannelCustomerHandlePlaceholder));
-
-    /// <summary>Localized add-tag button label.</summary>
-    public string OmnichannelAddTagButton => this.Get(nameof(this.OmnichannelAddTagButton));
-
-    /// <summary>Localized custom tag input placeholder.</summary>
-    public string OmnichannelCustomTagPlaceholder => this.Get(nameof(this.OmnichannelCustomTagPlaceholder));
-
-    /// <summary>Localized empty tags hint.</summary>
-    public string OmnichannelNoTagsHint => this.Get(nameof(this.OmnichannelNoTagsHint));
-
-    /// <summary>Localized remove-tag tooltip.</summary>
-    public string OmnichannelRemoveTagTooltip => this.Get(nameof(this.OmnichannelRemoveTagTooltip));
-
-    /// <summary>Localized preset VIP tag.</summary>
-    public string OmnichannelPresetTagVip => this.Get(nameof(this.OmnichannelPresetTagVip));
-
-    /// <summary>Localized preset Quote tag.</summary>
-    public string OmnichannelPresetTagQuote => this.Get(nameof(this.OmnichannelPresetTagQuote));
-
-    /// <summary>Localized preset Enterprise tag.</summary>
-    public string OmnichannelPresetTagEnterprise => this.Get(nameof(this.OmnichannelPresetTagEnterprise));
-
-    /// <summary>Localized preset Priority tag.</summary>
-    public string OmnichannelPresetTagPriority => this.Get(nameof(this.OmnichannelPresetTagPriority));
-
-    /// <summary>Localized preset Service Inquiry tag.</summary>
-    public string OmnichannelPresetTagServiceInquiry => this.Get(nameof(this.OmnichannelPresetTagServiceInquiry));
-
-    /// <summary>Localized preset Escalation tag.</summary>
-    public string OmnichannelPresetTagEscalation => this.Get(nameof(this.OmnichannelPresetTagEscalation));
-
-    /// <summary>Localized preset Contacted tag.</summary>
-    public string OmnichannelPresetTagCalled => this.Get(nameof(this.OmnichannelPresetTagCalled));
 
     /// <summary>Localized tooltip for adding a quick reply template.</summary>
     public string OmnichannelAddQuickReplyTooltip => this.Get(nameof(this.OmnichannelAddQuickReplyTooltip));
@@ -1251,9 +1194,6 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized remove individual assignee tooltip.</summary>
     public string OmnichannelRemoveAssigneeTooltip => this.Get(nameof(this.OmnichannelRemoveAssigneeTooltip));
-
-    /// <summary>Localized assign organization label button text.</summary>
-    public string OmnichannelAssignLabelButton => this.Get(nameof(this.OmnichannelAssignLabelButton));
 
     /// <summary>Localized quick replies toolbar flyout header.</summary>
     public string QuickReplyFlyoutTitle => this.Get(nameof(this.QuickReplyFlyoutTitle));

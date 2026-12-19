@@ -70,6 +70,47 @@ public sealed partial class CspGuardTests
     }
 
     [Fact]
+    public void Headers_ConnectSrc_AllowsOnlySelfAndLoopbackWebSocket()
+    {
+        string headers = PortalAssets.ReadWwwroot("_headers");
+        Match directive = ConnectSrcDirective().Match(headers);
+
+        Assert.True(directive.Success, "connect-src directive missing");
+        string[] tokens = directive.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(s_allowedConnectSources, tokens.OrderBy(t => t, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Headers_CspHasFormActionSelfAndFrameAncestorsNone()
+    {
+        string headers = PortalAssets.ReadWwwroot("_headers");
+
+        Assert.Contains("form-action 'self'", headers, StringComparison.Ordinal);
+        Assert.Contains("frame-ancestors 'none'", headers, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Headers_HasPermissionsPolicyAndCrossOriginIsolation()
+    {
+        string headers = PortalAssets.ReadWwwroot("_headers");
+
+        Assert.Contains("Permissions-Policy:", headers, StringComparison.Ordinal);
+        Assert.Contains("Cross-Origin-Opener-Policy: same-origin", headers, StringComparison.Ordinal);
+        Assert.Contains("Cross-Origin-Resource-Policy: same-origin", headers, StringComparison.Ordinal);
+        Assert.Contains("X-Content-Type-Options: nosniff", headers, StringComparison.Ordinal);
+        Assert.Contains("Referrer-Policy: no-referrer", headers, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Headers_CspStillAllowsWasmCompilationOnly()
+    {
+        string headers = PortalAssets.ReadWwwroot("_headers");
+
+        Assert.Contains("script-src 'self' 'wasm-unsafe-eval'", headers, StringComparison.Ordinal);
+        Assert.DoesNotContain("'unsafe-eval'", headers, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NoThirdPartyHostsInWwwroot()
     {
         foreach (string name in new[] { "index.html", "manifest.webmanifest" })
@@ -81,6 +122,11 @@ public sealed partial class CspGuardTests
             }
         }
     }
+
+    private static readonly string[] s_allowedConnectSources = ["'self'", "ws://localhost:*"];
+
+    [GeneratedRegex(@"connect-src ([^;\r\n]*)")]
+    private static partial Regex ConnectSrcDirective();
 
     [GeneratedRegex(@"<script\b[^>]*>")]
     private static partial Regex ScriptTag();

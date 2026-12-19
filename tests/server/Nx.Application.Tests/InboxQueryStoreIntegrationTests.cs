@@ -3,10 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Reflection;
-using System.Text;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Omnichannel;
@@ -83,33 +80,6 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         }
 
         await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
-
-    [Fact]
-    public async Task Migration0007_AppliesTwice_Idempotent_AndKeepsForcedRls()
-    {
-        string sql = ReadMigration0007();
-        for (int i = 0; i < 2; i++)
-        {
-            await this.ExecAsync(sql).ConfigureAwait(true);
-        }
-
-        foreach (string table in new[] { "omni_contact", "omni_message", "omni_conversation" })
-        {
-            Assert.True(await this.ScalarAsync<bool>($"SELECT relforcerowsecurity FROM pg_class WHERE relname = '{table}';").ConfigureAwait(true), table);
-        }
-
-        Assert.Equal(
-            4L,
-            await this.ScalarAsync<long>(
-                """
-                SELECT count(*) FROM information_schema.columns
-                WHERE table_name = 'omni_contact'
-                  AND column_name IN ('display_name_override', 'provider_display_name', 'phone_source', 'phone_digits');
-                """).ConfigureAwait(true));
-        Assert.Equal(
-            1L,
-            await this.ScalarAsync<long>("SELECT count(*) FROM pg_indexes WHERE indexname = 'ix_omni_message_body_trgm';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -577,15 +547,6 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
             SentAt = at,
         };
 
-    private static string ReadMigration0007()
-    {
-        Assembly infra = typeof(SqlMigrationRunner).Assembly;
-        using Stream stream = infra.GetManifestResourceStream("Nx.Infrastructure.Migrations.Scripts.0007_omnichannel_inbox_query.sql")
-            ?? throw new InvalidOperationException("Missing 0007 migration resource.");
-        using StreamReader reader = new(stream, Encoding.UTF8);
-        return reader.ReadToEnd();
-    }
-
     private async Task<Fixture> SeedFixtureAsync(string slug)
     {
         OrganizationId org = await this.SeedOrgAsync(slug).ConfigureAwait(false);
@@ -668,17 +629,6 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         {
             using NpgsqlCommand cmd = new(sql, conn);
             _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-    }
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            object? value = await cmd.ExecuteScalarAsync().ConfigureAwait(false);
-            return (T)value!;
         }
     }
 

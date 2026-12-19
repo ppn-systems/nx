@@ -18,6 +18,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <EmbeddedResource Include="Snapshots\schema-catalog.txt" LogicalName="schema-catalog.txt" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\..\..\contracts\Nx.Contracts.Common\Nx.Contracts.Common.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Abstractions\Nx.Abstractions.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Application\Nx.Application.csproj" />

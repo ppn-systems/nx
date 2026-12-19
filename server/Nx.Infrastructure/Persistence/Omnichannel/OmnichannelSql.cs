@@ -363,7 +363,7 @@ internal static class OmnichannelSql
         WHERE j.organization_id = $1 AND j.id = $2;
         """;
 
-    // ---- Media re-hosting (migration 0008) ----
+    // ---- Media re-hosting ----
 
     internal const string GetMediaObject = $"""
         SELECT organization_id, id, uploader_id, room_id, purpose, object_key, original_file_name, content_type, size_bytes,
@@ -514,7 +514,7 @@ internal static class OmnichannelSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
-    // ---- Message actions: quote, recall, reaction (migration 0009) ----
+    // ---- Message actions: quote, recall, reaction ----
 
     // Recall is idempotent through ux_omni_outbound_job_recall; the target must be an outbound message of the conversation.
     internal const string InsertRecallJob = $"""
@@ -656,7 +656,7 @@ internal static class OmnichannelSql
         LIMIT $4;
         """;
 
-    // ---- Member inbox, read position, assignment, state (migration 0004) ----
+    // ---- Member inbox, read position, assignment, state ----
 
     private const string SummarySelect = $"""
         SELECT c.organization_id, c.id, c.channel_account_id, c.contact_id, c.provider_thread_id, c.state, c.last_seq,

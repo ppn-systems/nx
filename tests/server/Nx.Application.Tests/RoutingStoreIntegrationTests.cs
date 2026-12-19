@@ -3,10 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Reflection;
-using System.Text;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Omnichannel;
@@ -81,21 +78,6 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         }
 
         await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
-
-    [Fact]
-    public async Task Migration0005_AppliesTwice_Idempotent()
-    {
-        string sql = ReadMigration0005();
-        for (int i = 0; i < 2; i++)
-        {
-            await this.ExecAsync(sql).ConfigureAwait(true);
-        }
-
-        foreach (string table in new[] { "omni_routing_settings", "omni_routing_agent", "omni_routing_cycle", "omni_agent_status" })
-        {
-            Assert.True(await this.ScalarAsync<bool>($"SELECT relforcerowsecurity FROM pg_class WHERE relname = '{table}';").ConfigureAwait(true), table);
-        }
     }
 
     [Fact]
@@ -385,15 +367,6 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
             SentAt = sentAt ?? At(0),
         };
 
-    private static string ReadMigration0005()
-    {
-        Assembly infra = typeof(SqlMigrationRunner).Assembly;
-        using Stream stream = infra.GetManifestResourceStream("Nx.Infrastructure.Migrations.Scripts.0005_omnichannel_routing.sql")
-            ?? throw new InvalidOperationException("Missing 0005 migration resource.");
-        using StreamReader reader = new(stream, Encoding.UTF8);
-        return reader.ReadToEnd();
-    }
-
     private async Task ConfigureAsync(OrganizationId org, Guid account, params Guid[] agents)
     {
         List<RoutingAgent> pool = [];
@@ -444,17 +417,6 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         {
             using NpgsqlCommand cmd = new(sql, conn);
             _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-    }
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            object? value = await cmd.ExecuteScalarAsync().ConfigureAwait(false);
-            return (T)value!;
         }
     }
 
