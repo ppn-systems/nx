@@ -76,4 +76,10 @@ internal static partial class Logging
         Level = LogLevel.Critical,
         Message = "Migration failed ({ExceptionType}); exiting.")]
     public static partial void MigrationFailed(this ILogger logger, string exceptionType);
+
+    [LoggerMessage(
+        EventId = 12,
+        Level = LogLevel.Warning,
+        Message = "NX_SIDECAR_INTERNAL_URL (or NX_STORAGE_TICKET_SECRET) is not configured: object uploads cannot be completed and abandoned uploads are not swept until it is set.")]
+    public static partial void StorageVerificationUnconfigured(this ILogger logger);
 }

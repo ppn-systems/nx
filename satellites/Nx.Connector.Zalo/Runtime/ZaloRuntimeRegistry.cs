@@ -61,9 +61,6 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
 
     public bool IsManaged(Guid channelAccountId) => _entries.ContainsKey(channelAccountId);
 
-    public bool IsRunning(Guid channelAccountId)
-        => _entries.TryGetValue(channelAccountId, out Entry? entry) && !entry.Runtime.IsStopped;
-
     public ZaloSession? GetSession(Guid channelAccountId)
         => _entries.TryGetValue(channelAccountId, out Entry? entry) ? entry.Runtime.Session : null;
 

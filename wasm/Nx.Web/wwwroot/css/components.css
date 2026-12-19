@@ -41,7 +41,6 @@ summary:focus-visible, [tabindex]:focus-visible {
 .cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .cluster--end { justify-content: flex-end; }
 .cluster--between { justify-content: space-between; }
-.grow { flex: 1 1 auto; }
 
 /* Page chrome. */
 .page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-5); }
@@ -60,7 +59,7 @@ summary:focus-visible, [tabindex]:focus-visible {
 .brand-mark--lg { width: 64px; height: 64px; border-radius: var(--radius-lg); }
 
 /* Buttons. */
-.btn, button.primary, button.danger, button.link {
+.btn {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -113,9 +112,8 @@ summary:focus-visible, [tabindex]:focus-visible {
 .field { display: flex; flex-direction: column; gap: var(--space-1); margin: 0 0 var(--space-4); }
 .field__label, label.field__label { font-size: var(--text-sm); font-weight: 600; color: var(--fg); margin: 0; }
 .field__help { font-size: var(--text-xs); color: var(--muted); margin: 0; }
-.field__error, p.error { font-size: var(--text-sm); color: var(--danger); margin: 0; }
+p.error { font-size: var(--text-sm); color: var(--danger); margin: 0; }
 p.error { padding: var(--space-2) var(--space-3); background: var(--danger-bg); border: 1px solid var(--danger); border-radius: var(--radius-sm); margin: 0 0 var(--space-3); }
-.field__error { padding: 0; background: none; border: 0; }
 
 input[type="text"], input[type="email"], input[type="password"], input[type="search"], input[type="number"], input[type="date"], select, textarea {
     width: 100%;
@@ -172,7 +170,6 @@ table.grid tr.audit-detail td { background: var(--surface-2); color: var(--fg); 
 /* State blocks. */
 .state { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-7) var(--space-4); text-align: center; color: var(--muted); }
 .state__title { margin: 0; font-size: var(--text-md); font-weight: 650; color: var(--fg); }
-.state__text { margin: 0; font-size: var(--text-sm); }
 .state--error .state__title { color: var(--danger); }
 .state--loading { padding: var(--space-4); align-items: stretch; text-align: left; }
 
@@ -210,7 +207,6 @@ table.grid tr.audit-detail td { background: var(--surface-2); color: var(--fg); 
 
 /* Pager / load more. */
 .pager { display: flex; align-items: center; justify-content: center; gap: var(--space-3); padding: var(--space-4); }
-.pager__info { font-size: var(--text-sm); color: var(--muted); }
 
 /* Banner (offline). */
 .banner { padding: var(--space-2) var(--space-4); background: var(--banner-bg); color: var(--banner-fg); text-align: center; font-size: var(--text-sm); font-weight: 600; }

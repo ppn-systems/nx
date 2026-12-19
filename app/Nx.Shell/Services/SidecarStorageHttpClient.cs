@@ -45,15 +45,18 @@ public sealed class SidecarStorageHttpClient : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(presignTicket);
         ArgumentNullException.ThrowIfNull(data);
 
-        string? presignedUrl = await this.RequestPresignedUrlAsync(sidecarBaseUrl, presignTicket, ct)
+        SidecarPresignResponse? presigned = await this.RequestPresignAsync(sidecarBaseUrl, presignTicket, ct)
             .ConfigureAwait(false);
+        string? presignedUrl = presigned?.Url;
         if (string.IsNullOrWhiteSpace(presignedUrl))
         {
             return false;
         }
 
+        // The sidecar signs the server-normalized content type into the URL; the PUT must send exactly that value.
+        string signedContentType = string.IsNullOrWhiteSpace(presigned?.ContentType) ? contentType : presigned.ContentType;
         using ByteArrayContent content = new(data);
-        content.Headers.ContentType = MediaTypeHeaderValue.TryParse(contentType, out MediaTypeHeaderValue? parsed)
+        content.Headers.ContentType = MediaTypeHeaderValue.TryParse(signedContentType, out MediaTypeHeaderValue? parsed)
             ? parsed
             : new MediaTypeHeaderValue("application/octet-stream");
 
@@ -115,6 +118,12 @@ public sealed class SidecarStorageHttpClient : IDisposable
         string sidecarBaseUrl,
         string presignTicket,
         CancellationToken ct)
+        => (await this.RequestPresignAsync(sidecarBaseUrl, presignTicket, ct).ConfigureAwait(false))?.Url;
+
+    private async Task<SidecarPresignResponse?> RequestPresignAsync(
+        string sidecarBaseUrl,
+        string presignTicket,
+        CancellationToken ct)
     {
         string endpoint = sidecarBaseUrl.TrimEnd('/') + "/storage/presign";
         using HttpResponseMessage response = await _http.PostAsJsonAsync(
@@ -128,11 +137,9 @@ public sealed class SidecarStorageHttpClient : IDisposable
             return null;
         }
 
-        SidecarPresignResponse? payload = await response.Content.ReadFromJsonAsync(
+        return await response.Content.ReadFromJsonAsync(
             SidecarClientJsonContext.Default.SidecarPresignResponse,
             ct).ConfigureAwait(false);
-
-        return payload?.Url;
     }
 
     /// <inheritdoc />

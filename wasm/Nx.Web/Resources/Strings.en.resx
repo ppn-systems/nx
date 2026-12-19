@@ -59,7 +59,6 @@
   <data name="Common_Save" xml:space="preserve"><value>Save</value></data>
   <data name="Common_Delete" xml:space="preserve"><value>Delete</value></data>
   <data name="Common_Close" xml:space="preserve"><value>Close</value></data>
-  <data name="Common_Loading" xml:space="preserve"><value>Loading…</value></data>
   <data name="Members_Title" xml:space="preserve"><value>Members</value></data>
   <data name="Members_Filter" xml:space="preserve"><value>Search by name or email</value></data>
   <data name="Members_Name" xml:space="preserve"><value>Name</value></data>

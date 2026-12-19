@@ -26,21 +26,6 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
         _dataSource = dataSource;
     }
 
-    /// <inheritdoc />
-    public async Task<bool> AreFriendsAsync(
-        OrganizationId organizationId,
-        MemberId memberA,
-        MemberId memberB,
-        CancellationToken ct = default)
-    {
-        OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
-            .ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            return await AreFriendsCoreAsync(session, organizationId, memberA, memberB, ct).ConfigureAwait(false);
-        }
-    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<FriendContactRecord>> ListFriendsAsync(
