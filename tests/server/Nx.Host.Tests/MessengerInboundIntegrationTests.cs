@@ -210,8 +210,8 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Worker_CrossOrganization_NeverMixesRowsOrQuotes()
     {
-        (OrganizationId orgA, Guid pageA) = await this.SeedAsync("x-a", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
-        (OrganizationId orgB, Guid pageB) = await this.SeedAsync("x-b", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
+        (OrganizationId orgA, Guid pageA) = await this.SeedAsync("x-a", ChannelKind.FacebookPage, "page-xa").ConfigureAwait(true);
+        (OrganizationId orgB, Guid pageB) = await this.SeedAsync("x-b", ChannelKind.FacebookPage, "page-xb").ConfigureAwait(true);
         await this.StageAsync(orgA, pageA, Payload("psid-1", "mid-1")).ConfigureAwait(true);
         await this.StageAsync(orgB, pageB, Payload("psid-1", "mid-1") with { ReplyToMid = "mid-1" }).ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
