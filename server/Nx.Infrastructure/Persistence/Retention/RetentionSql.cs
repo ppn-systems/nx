@@ -1,0 +1,163 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
+namespace Nx.Infrastructure.Persistence.Retention;
+
+/// <summary>
+/// Hand-written SQL of the retention purge. Every statement is scoped by <c>organization_id</c>, skips organizations and rooms under
+/// legal hold, and takes its clock as a parameter (never <c>now()</c>). Messages are tombstoned, never deleted, so <c>seq</c>
+/// continuity and reply foreign keys stay valid.
+/// </summary>
+internal static class RetentionSql
+{
+    internal const string SetStatementTimeout = "SELECT set_config('statement_timeout', '30s', true);";
+
+    internal const string ListOrganizationRetentionState = """
+        SELECT id, legal_hold FROM organization ORDER BY id;
+        """;
+
+    internal const string TombstoneExpiredMessages = """
+        WITH victims AS (
+            SELECT m.id, m.room_id, m.seq, m.attachment_object_id
+            FROM message m
+            JOIN room r ON r.organization_id = m.organization_id AND r.id = m.room_id
+            WHERE m.organization_id = $1::uuid
+              AND m.expires_at <= $2::timestamptz
+              AND r.legal_hold = false
+              AND (m.body IS NOT NULL OR m.attachment_object_id IS NOT NULL)
+              AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = m.organization_id AND o.legal_hold)
+            ORDER BY m.expires_at, m.id
+            LIMIT $3::integer
+            FOR UPDATE OF m SKIP LOCKED
+        ), tomb AS (
+            UPDATE message t
+            SET body = NULL,
+                attachment_object_id = NULL,
+                attachment_file_name = '',
+                attachment_content_type = '',
+                attachment_size_bytes = 0,
+                attachment_width = 0,
+                attachment_height = 0,
+                attachment_count = 0
+            FROM victims v
+            WHERE t.organization_id = $1::uuid AND t.id = v.id
+            RETURNING v.attachment_object_id AS attachment_object_id
+        ), mentions AS (
+            DELETE FROM message_mention mm
+            USING victims v
+            WHERE mm.organization_id = $1::uuid AND mm.room_id = v.room_id AND mm.seq = v.seq
+            RETURNING 1
+        )
+        SELECT attachment_object_id FROM tomb;
+        """;
+
+    internal const string TombstoneClearedMessages = """
+        WITH victims AS (
+            SELECT m.id, m.room_id, m.seq, m.attachment_object_id
+            FROM message m
+            JOIN room r ON r.organization_id = m.organization_id AND r.id = m.room_id
+            WHERE m.organization_id = $1::uuid
+              AND m.room_id = $2::uuid
+              AND m.seq > $3::bigint
+              AND m.seq <= $4::bigint
+              AND r.legal_hold = false
+              AND r.allow_new_member_history = false
+              AND $4::bigint <= (
+                  SELECT MIN(rm.cleared_before_seq)
+                  FROM room_member rm
+                  WHERE rm.organization_id = $1::uuid AND rm.room_id = $2::uuid)
+              AND (m.body IS NOT NULL OR m.attachment_object_id IS NOT NULL)
+              AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = m.organization_id AND o.legal_hold)
+            ORDER BY m.seq
+            LIMIT $5::integer
+            FOR UPDATE OF m SKIP LOCKED
+        ), tomb AS (
+            UPDATE message t
+            SET body = NULL,
+                attachment_object_id = NULL,
+                attachment_file_name = '',
+                attachment_content_type = '',
+                attachment_size_bytes = 0,
+                attachment_width = 0,
+                attachment_height = 0,
+                attachment_count = 0
+            FROM victims v
+            WHERE t.organization_id = $1::uuid AND t.id = v.id
+            RETURNING v.attachment_object_id AS attachment_object_id
+        ), mentions AS (
+            DELETE FROM message_mention mm
+            USING victims v
+            WHERE mm.organization_id = $1::uuid AND mm.room_id = v.room_id AND mm.seq = v.seq
+            RETURNING 1
+        )
+        SELECT attachment_object_id FROM tomb;
+        """;
+
+    // Runs as a second statement in the tombstone transaction so the NOT EXISTS checks already see the cleared message rows.
+    internal const string QueueUnreferencedChatAttachments = $"""
+        UPDATE storage_object s
+        SET status = {StorageObjectStatusPendingDelete},
+            purge_requested_at = $3::timestamptz,
+            purge_attempts = 0,
+            purge_next_attempt_at = $3::timestamptz
+        WHERE s.organization_id = $1::uuid
+          AND s.purpose = {StorageObjectPurposeChatAttachment}
+          AND s.status = {StorageObjectStatusCommitted}
+          AND s.id = ANY($2::uuid[])
+          AND NOT EXISTS (SELECT 1 FROM message x WHERE x.organization_id = $1::uuid AND x.attachment_object_id = s.id)
+          AND NOT EXISTS (SELECT 1 FROM omni_message o WHERE o.organization_id = $1::uuid AND o.attachment_object_id = s.id);
+        """;
+
+    internal const string ListClearedHistoryRooms = """
+        SELECT r.id, MIN(rm.cleared_before_seq) AS min_cleared, r.purged_below_seq
+        FROM room r
+        JOIN room_member rm ON rm.organization_id = r.organization_id AND rm.room_id = r.id
+        WHERE r.organization_id = $1::uuid
+          AND r.legal_hold = false
+          AND r.allow_new_member_history = false
+          AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = r.organization_id AND o.legal_hold)
+        GROUP BY r.organization_id, r.id, r.purged_below_seq
+        HAVING MIN(rm.cleared_before_seq) > r.purged_below_seq
+        ORDER BY r.id
+        LIMIT $2::integer;
+        """;
+
+    // Advances only up to the lowest still-readable seq in the range. A row skipped by SKIP LOCKED keeps its body, and this plain
+    // read (not blocked by row locks) sees it, so the watermark never passes a message that was not tombstoned.
+    internal const string AdvanceRoomPurgeWatermark = """
+        UPDATE room r
+        SET purged_below_seq = GREATEST(
+            r.purged_below_seq,
+            LEAST(
+                $3::bigint,
+                COALESCE(
+                    (SELECT MIN(m.seq) - 1
+                     FROM message m
+                     WHERE m.organization_id = $1::uuid
+                       AND m.room_id = $2::uuid
+                       AND m.seq > r.purged_below_seq
+                       AND m.seq <= $3::bigint
+                       AND (m.body IS NOT NULL OR m.attachment_object_id IS NOT NULL)),
+                    $3::bigint)))
+        WHERE r.organization_id = $1::uuid AND r.id = $2::uuid;
+        """;
+
+    internal const string PurgeAuditLog = """
+        SELECT nx_purge_audit_log($1::uuid, $2::timestamptz, $3::timestamptz, $4::integer);
+        """;
+
+    internal const string PurgeDeviceSessions = """
+        DELETE FROM device_session
+        WHERE organization_id = $1::uuid
+          AND id IN (
+              SELECT d.id
+              FROM device_session d
+              WHERE d.organization_id = $1::uuid
+                AND ((d.revoked_at IS NOT NULL AND d.revoked_at < $2::timestamptz) OR d.absolute_expires_at < $2::timestamptz)
+                AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = d.organization_id AND o.legal_hold)
+              ORDER BY d.absolute_expires_at
+              LIMIT $3::integer);
+        """;
+}

@@ -19,6 +19,7 @@ public sealed class InMemoryStorageObjectStore : IStorageObjectStore
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<(OrganizationId OrgId, StorageObjectId ObjectId), StorageObjectRecord> _objects = [];
+    private readonly Dictionary<(OrganizationId OrgId, StorageObjectId ObjectId), (int Attempts, DateTimeOffset NextAttemptAt)> _deletionQueue = [];
 
     /// <inheritdoc />
     public Task CreatePendingObjectAsync(
@@ -125,6 +126,85 @@ public sealed class InMemoryStorageObjectStore : IStorageObjectStore
             }
 
             return Task.FromResult(false);
+        }
+    }
+
+    /// <summary>Test helper: queues a committed object for deletion the way the retention purge does.</summary>
+    public void QueueForDeletion(OrganizationId organizationId, StorageObjectId objectId, DateTimeOffset nextAttemptAt)
+    {
+        lock (_gate)
+        {
+            if (_objects.TryGetValue((organizationId, objectId), out StorageObjectRecord? record))
+            {
+                _objects[(organizationId, objectId)] = record with { Status = StorageObjectStatus.PendingDelete };
+                _deletionQueue[(organizationId, objectId)] = (0, nextAttemptAt);
+            }
+        }
+    }
+
+    /// <summary>Test helper: failed attempts and next due time of a queued object, or <see langword="null"/> when it is not queued.</summary>
+    public (int Attempts, DateTimeOffset NextAttemptAt)? GetDeletionState(OrganizationId organizationId, StorageObjectId objectId)
+    {
+        lock (_gate)
+        {
+            return _deletionQueue.TryGetValue((organizationId, objectId), out (int Attempts, DateTimeOffset NextAttemptAt) state) ? state : null;
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<PendingObjectDeletion>> ListObjectsPendingDeletionAsync(
+        OrganizationId organizationId,
+        DateTimeOffset nowUtc,
+        int limit,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            IReadOnlyList<PendingObjectDeletion> items = [.. _objects
+                .Where(kv => kv.Key.OrgId == organizationId
+                    && kv.Value.Status == StorageObjectStatus.PendingDelete
+                    && _deletionQueue.TryGetValue(kv.Key, out (int Attempts, DateTimeOffset NextAttemptAt) state)
+                    && state.NextAttemptAt <= nowUtc)
+                .Take(limit)
+                .Select(kv => new PendingObjectDeletion(kv.Value.Id, kv.Value.ObjectKey, _deletionQueue[kv.Key].Attempts))];
+            return Task.FromResult(items);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<bool> CompleteObjectDeletionAsync(OrganizationId organizationId, StorageObjectId objectId, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (_objects.TryGetValue((organizationId, objectId), out StorageObjectRecord? record)
+                && record.Status == StorageObjectStatus.PendingDelete)
+            {
+                _ = _deletionQueue.Remove((organizationId, objectId));
+                return Task.FromResult(_objects.Remove((organizationId, objectId)));
+            }
+
+            return Task.FromResult(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task RecordObjectDeletionFailureAsync(
+        OrganizationId organizationId,
+        StorageObjectId objectId,
+        DateTimeOffset nextAttemptUtc,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (_deletionQueue.TryGetValue((organizationId, objectId), out (int Attempts, DateTimeOffset NextAttemptAt) state))
+            {
+                _deletionQueue[(organizationId, objectId)] = (state.Attempts + 1, nextAttemptUtc);
+            }
+
+            return Task.CompletedTask;
         }
     }
 }

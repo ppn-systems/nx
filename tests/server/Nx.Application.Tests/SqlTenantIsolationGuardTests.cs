@@ -23,6 +23,9 @@ public sealed class SqlTenantIsolationGuardTests
         ["OmnichannelSql.ListOrganizationIds"] = "Global organization registry read used by satellite fallback sweeps; returns ids only.",
         ["PushSql.ListOrganizationIds"] = "Global organization registry read used by the Nx.FCM push sweep; returns ids only (notification_outbox is RLS-forced and needs a tenant GUC).",
         ["StorageSql.ListOrganizationIds"] = "Global organization registry read used by the storage pending-object sweep; returns ids only (storage_object is RLS-forced and needs a tenant GUC).",
+        ["RetentionSql.ListOrganizationRetentionState"] = "Global organization registry read returning ids and the hold flag only; organization has no organization_id column.",
+        ["RetentionSql.PurgeAuditLog"] = "Calls the SECURITY DEFINER function that itself enforces organization_id equals the transaction GUC.",
+        ["RetentionSql.SetStatementTimeout"] = "Transaction-local statement timeout; reads and writes no tenant rows.",
         ["RoutingSql.AdvisoryLock"] = "Transaction-scoped advisory lock keyed by organization and channel account ids; it reads and writes no tenant rows.",
         ["OmnichannelSql.InsertRegistryRow"] = "Global omni_channel_account_registry insert (ids only) written in the same transaction as the tenant account row.",
     };

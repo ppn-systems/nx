@@ -1,0 +1,274 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Persistence.Retention;
+using Nx.Abstractions.Storage;
+using Nx.Application.Internal;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Retention;
+
+namespace Nx.Application.Retention;
+
+/// <summary>Counts of one organization purge pass (no identifiers, no content).</summary>
+/// <param name="MessagesTombstoned">Messages whose body and attachment columns were cleared.</param>
+/// <param name="ObjectsQueued">Attachment objects queued for physical deletion.</param>
+/// <param name="ObjectsDeleted">Queued objects confirmed deleted (row removed).</param>
+/// <param name="ObjectsDeferred">Queued objects whose deletion failed or could not be attempted.</param>
+/// <param name="AuditRowsDeleted">Audit rows removed.</param>
+/// <param name="DeviceSessionsDeleted">Device session rows removed.</param>
+public readonly record struct RetentionPassResult(
+    int MessagesTombstoned,
+    int ObjectsQueued,
+    int ObjectsDeleted,
+    int ObjectsDeferred,
+    int AuditRowsDeleted,
+    int DeviceSessionsDeleted);
+
+/// <summary>
+/// Applies the retention policy: tombstones expired and cleared messages, deletes their stored objects through a durable retry queue
+/// (the row is removed only after the object is confirmed gone), and ages out sign-in and audit records. Organizations under legal hold
+/// are skipped. Logs carry only the organization id and counts.
+/// </summary>
+public sealed class RetentionPurgeService
+{
+    /// <summary>Messages, audit rows and sessions handled per batch is configurable; this is the default message batch.</summary>
+    public const int DefaultBatchSize = 500;
+
+    /// <summary>Default cap on batches per phase and organization per pass.</summary>
+    public const int DefaultMaxBatchesPerCall = 20;
+
+    /// <summary>Audit rows and device sessions deleted per batch.</summary>
+    public const int RecordBatchSize = 1000;
+
+    /// <summary>Queued objects deleted per organization per pass.</summary>
+    public const int ObjectsPerPass = 100;
+
+    /// <summary>Cleared-history rooms handled per organization per pass.</summary>
+    public const int RoomsPerPass = 20;
+
+    private static readonly TimeSpan s_maxObjectBackoff = TimeSpan.FromHours(6);
+
+    private readonly IRetentionStore _retention;
+    private readonly IStorageObjectStore _objects;
+    private readonly IStoredObjectInspector? _inspector;
+    private readonly IRetentionPolicyProvider _policies;
+    private readonly TimeProvider _time;
+    private readonly ILogger _logger;
+    private readonly int _batchSize;
+    private readonly int _maxBatches;
+
+    /// <summary>Initializes a new <see cref="RetentionPurgeService"/>; a <see langword="null"/> <paramref name="inspector"/> defers object deletion.</summary>
+    public RetentionPurgeService(
+        IRetentionStore retention,
+        IStorageObjectStore objects,
+        IStoredObjectInspector? inspector,
+        IRetentionPolicyProvider policies,
+        TimeProvider time,
+        ILogger logger,
+        int batchSize = DefaultBatchSize,
+        int maxBatchesPerCall = DefaultMaxBatchesPerCall)
+    {
+        ArgumentNullException.ThrowIfNull(retention);
+        ArgumentNullException.ThrowIfNull(objects);
+        ArgumentNullException.ThrowIfNull(policies);
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(logger);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBatchesPerCall);
+
+        _retention = retention;
+        _objects = objects;
+        _inspector = inspector;
+        _policies = policies;
+        _time = time;
+        _logger = logger;
+        _batchSize = batchSize;
+        _maxBatches = maxBatchesPerCall;
+    }
+
+    /// <summary>Runs one pass over every organization not under legal hold; one failing organization never stops the others.</summary>
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "One organization failing must not block the others.")]
+    public async Task PurgeAllAsync(CancellationToken ct)
+    {
+        IReadOnlyList<OrganizationRetentionState> organizations = await _retention.ListOrganizationRetentionStateAsync(ct).ConfigureAwait(false);
+        for (int i = 0; i < organizations.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            OrganizationRetentionState state = organizations[i];
+            if (state.LegalHold)
+            {
+                continue;
+            }
+
+            try
+            {
+                _ = await this.PurgeOrganizationAsync(state.OrganizationId, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+            {
+                _logger.RetentionOrganizationFailed(state.OrganizationId.Value, ex.GetType().Name);
+            }
+        }
+    }
+
+    /// <summary>Runs one pass for <paramref name="organizationId"/> (the caller has already excluded legal-hold organizations; every statement also enforces the hold).</summary>
+    public async Task<RetentionPassResult> PurgeOrganizationAsync(OrganizationId organizationId, CancellationToken ct)
+    {
+        RetentionPolicy policy = await _policies.GetAsync(organizationId, ct).ConfigureAwait(false);
+        DateTimeOffset now = _time.GetUtcNow();
+
+        int tombstoned = 0;
+        int queued = 0;
+
+        // 1. Disappearing messages past their grace.
+        DateTimeOffset expiredBefore = now - policy.ExpiredMessageGrace;
+        for (int batch = 0; batch < _maxBatches; batch++)
+        {
+            TombstoneBatchResult result = await _retention
+                .TombstoneExpiredMessagesAsync(organizationId, expiredBefore, now, _batchSize, ct)
+                .ConfigureAwait(false);
+            tombstoned += result.MessagesTombstoned;
+            queued += result.ObjectsQueued;
+            if (result.MessagesTombstoned < _batchSize)
+            {
+                break;
+            }
+        }
+
+        // 2. History every member has cleared (opt-in policy).
+        if (policy.PurgeClearedHistory)
+        {
+            (int clearedMessages, int clearedObjects) = await this.PurgeClearedHistoryAsync(organizationId, now, ct).ConfigureAwait(false);
+            tombstoned += clearedMessages;
+            queued += clearedObjects;
+        }
+
+        // 3. Sign-in records and audit rows.
+        int sessionsDeleted = 0;
+        DateTimeOffset signInCutoff = now - policy.SignInRecordRetention;
+        for (int batch = 0; batch < _maxBatches; batch++)
+        {
+            int deleted = await _retention.PurgeDeviceSessionsAsync(organizationId, signInCutoff, RecordBatchSize, ct).ConfigureAwait(false);
+            sessionsDeleted += deleted;
+            if (deleted < RecordBatchSize)
+            {
+                break;
+            }
+        }
+
+        int auditDeleted = 0;
+        DateTimeOffset auditCutoff = now - policy.AuditRetention;
+        for (int batch = 0; batch < _maxBatches; batch++)
+        {
+            int deleted = await _retention.PurgeAuditLogAsync(organizationId, signInCutoff, auditCutoff, RecordBatchSize, ct).ConfigureAwait(false);
+            auditDeleted += deleted;
+            if (deleted < RecordBatchSize)
+            {
+                break;
+            }
+        }
+
+        // 4. Stored objects of tombstoned messages.
+        (int objectsDeleted, int objectsDeferred) = await this.DeleteQueuedObjectsAsync(organizationId, now, ct).ConfigureAwait(false);
+
+        RetentionPassResult pass = new(tombstoned, queued, objectsDeleted, objectsDeferred, auditDeleted, sessionsDeleted);
+        if (tombstoned + queued + objectsDeleted + auditDeleted + sessionsDeleted > 0)
+        {
+            _logger.RetentionPassCompleted(organizationId.Value, tombstoned, queued, objectsDeleted, auditDeleted, sessionsDeleted);
+        }
+
+        if (objectsDeferred > 0)
+        {
+            _logger.RetentionObjectDeletionDeferred(organizationId.Value, objectsDeferred);
+        }
+
+        return pass;
+    }
+
+    private async Task<(int Messages, int Objects)> PurgeClearedHistoryAsync(OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)
+    {
+        IReadOnlyList<ClearedHistoryRoom> rooms = await _retention.ListClearedHistoryRoomsAsync(organizationId, RoomsPerPass, ct).ConfigureAwait(false);
+        int messages = 0;
+        int objects = 0;
+        int budget = _maxBatches;
+        for (int i = 0; i < rooms.Count && budget > 0; i++)
+        {
+            ClearedHistoryRoom room = rooms[i];
+            while (budget > 0)
+            {
+                budget--;
+                TombstoneBatchResult result = await _retention
+                    .TombstoneClearedMessagesAsync(organizationId, room.RoomId, room.PurgedBelowSeq, room.MinClearedBeforeSeq, now, _batchSize, ct)
+                    .ConfigureAwait(false);
+                messages += result.MessagesTombstoned;
+                objects += result.ObjectsQueued;
+                if (result.MessagesTombstoned < _batchSize)
+                {
+                    // Everything up to the minimum member watermark is now cleared; a full batch leaves the watermark alone so the
+                    // next pass continues (tombstoned rows no longer match, so nothing is skipped or repeated).
+                    await _retention.AdvanceRoomPurgeWatermarkAsync(organizationId, room.RoomId, room.MinClearedBeforeSeq, ct).ConfigureAwait(false);
+                    break;
+                }
+            }
+        }
+
+        return (messages, objects);
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "One failing object must not stop deletion of the others; the failure is recorded and retried.")]
+    private async Task<(int Deleted, int Deferred)> DeleteQueuedObjectsAsync(OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)
+    {
+        IReadOnlyList<PendingObjectDeletion> due = await _objects.ListObjectsPendingDeletionAsync(organizationId, now, ObjectsPerPass, ct).ConfigureAwait(false);
+        if (_inspector is null)
+        {
+            return (0, due.Count);
+        }
+
+        int deleted = 0;
+        int deferred = 0;
+        for (int i = 0; i < due.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            PendingObjectDeletion item = due[i];
+            bool confirmed;
+            try
+            {
+                confirmed = await _inspector.DeleteAsync(organizationId, item.Id, item.ObjectKey, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+            {
+                confirmed = false;
+            }
+
+            if (confirmed)
+            {
+                // The row goes only after the stored object is confirmed gone, so an object is never orphaned silently.
+                if (await _objects.CompleteObjectDeletionAsync(organizationId, item.Id, ct).ConfigureAwait(false))
+                {
+                    deleted++;
+                }
+
+                continue;
+            }
+
+            deferred++;
+            await _objects.RecordObjectDeletionFailureAsync(organizationId, item.Id, now + Backoff(item.Attempts + 1), ct).ConfigureAwait(false);
+        }
+
+        return (deleted, deferred);
+    }
+
+    /// <summary>Backoff after <paramref name="failedAttempts"/> failures: 2^n minutes, capped at six hours.</summary>
+    public static TimeSpan Backoff(int failedAttempts)
+    {
+        int exponent = Math.Clamp(failedAttempts, 1, 16);
+        TimeSpan delay = TimeSpan.FromMinutes(Math.Pow(2, exponent));
+        return delay > s_maxObjectBackoff ? s_maxObjectBackoff : delay;
+    }
+}
