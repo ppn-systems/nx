@@ -1,0 +1,136 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Identity;
+using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Session;
+using Xunit;
+
+namespace Nx.Web.Tests;
+
+public sealed class DataRequestsScreenTests
+{
+    private static readonly DateTimeOffset s_now = new(2026, 12, 19, 10, 0, 0, TimeSpan.Zero);
+    private static readonly Guid s_member = Guid.CreateVersion7();
+
+    private static long Ms(TimeSpan offset) => (s_now + offset).ToUnixTimeMilliseconds();
+
+    private static DataSubjectRequestSnapshot Item(DataSubjectRequestKind kind, DataSubjectRequestStatus status, TimeSpan requested, long expires = 0, bool overdue = false)
+        => new(Guid.CreateVersion7(), kind, status, s_member, Guid.Empty, Guid.CreateVersion7(), Ms(requested), Ms(TimeSpan.FromDays(15) + requested), 0, expires, 0, 0, overdue);
+
+    private static (IIdentitySocketClient Client, DataRequestsScreen Screen) NewScreen(params DataSubjectRequestSnapshot[] items)
+    {
+        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        _ = client.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)items)));
+        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<AdminMemberSnapshot>)[new(s_member, "An", "an@acme.vn", MemberStatus.Active, false, [], 0, 0, 0)])));
+        return (client, new DataRequestsScreen(() => client, static _ => true, new FakeTimeProvider(s_now)));
+    }
+
+    [Fact]
+    public async Task List_RendersQueue_NewestFirst_WithOverdueBadge()
+    {
+        DataSubjectRequestSnapshot newest = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Queued, TimeSpan.Zero);
+        DataSubjectRequestSnapshot older = Item(DataSubjectRequestKind.MemberErasure, DataSubjectRequestStatus.Running, TimeSpan.FromDays(-20), overdue: true);
+        (_, DataRequestsScreen screen) = NewScreen(newest, older);
+
+        await screen.LoadAsync();
+
+        Assert.Equal([newest.RequestId, older.RequestId], [.. System.Linq.Enumerable.Select(screen.Items, static i => i.RequestId)]);
+        Assert.False(screen.Items[0].IsOverdue);
+        Assert.True(screen.Items[1].IsOverdue);
+        Assert.Equal("An", screen.SubjectName(newest));
+    }
+
+    [Fact]
+    public async Task Download_OnlyEnabledForCompletedUnexpiredExports()
+    {
+        DataSubjectRequestSnapshot ready = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.Zero, Ms(TimeSpan.FromDays(3)));
+        DataSubjectRequestSnapshot expiredByClock = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.Zero, Ms(TimeSpan.FromDays(-1)));
+        DataSubjectRequestSnapshot queued = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Queued, TimeSpan.Zero);
+        DataSubjectRequestSnapshot expired = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Expired, TimeSpan.Zero, Ms(TimeSpan.FromDays(-1)));
+        DataSubjectRequestSnapshot erasure = Item(DataSubjectRequestKind.MemberErasure, DataSubjectRequestStatus.Completed, TimeSpan.Zero, Ms(TimeSpan.FromDays(3)));
+        (IIdentitySocketClient client, DataRequestsScreen screen) = NewScreen(ready, expiredByClock, queued, expired, erasure);
+        _ = client.GetDataSubjectExportDownloadAsync(ready.RequestId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (DataSubjectExportDownloadSnapshot?)new DataSubjectExportDownloadSnapshot("https://example.test/x", 1, "f.zip"))));
+        await screen.LoadAsync();
+
+        Assert.True(screen.CanDownload(ready));
+        Assert.False(screen.CanDownload(expiredByClock));
+        Assert.False(screen.CanDownload(queued));
+        Assert.False(screen.CanDownload(expired));
+        Assert.False(screen.CanDownload(erasure));
+        Assert.Equal("https://example.test/x", await screen.GetDownloadUrlAsync(ready));
+        Assert.Null(await screen.GetDownloadUrlAsync(queued));
+    }
+
+    [Fact]
+    public async Task Download_NotFound_ShowsExportGoneError()
+    {
+        DataSubjectRequestSnapshot ready = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.Zero, Ms(TimeSpan.FromDays(3)));
+        (IIdentitySocketClient client, DataRequestsScreen screen) = NewScreen(ready);
+        _ = client.GetDataSubjectExportDownloadAsync(ready.RequestId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.NotFound, (DataSubjectExportDownloadSnapshot?)null)));
+        await screen.LoadAsync();
+
+        Assert.Null(await screen.GetDownloadUrlAsync(ready));
+        Assert.Equal("Dsr_Error_ExportGone", screen.ErrorKey);
+    }
+
+    [Fact]
+    public async Task Polling_StopsWhenNothingIsActive()
+    {
+        (IIdentitySocketClient client, DataRequestsScreen screen) = NewScreen(Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Running, TimeSpan.Zero));
+        await screen.LoadAsync();
+        Assert.True(screen.ShouldPoll);
+
+        _ = client.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)[Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.Zero, Ms(TimeSpan.FromDays(3)))])));
+        await screen.LoadAsync();
+
+        Assert.False(screen.ShouldPoll);
+    }
+
+    [Fact]
+    public async Task Refresh_KeepsOlderLoadedPages()
+    {
+        List<DataSubjectRequestSnapshot> page = [];
+        for (int i = 0; i < 50; i++)
+        {
+            page.Add(Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.FromMinutes(-i)));
+        }
+
+        DataSubjectRequestSnapshot older = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.FromDays(-30));
+        (IIdentitySocketClient client, DataRequestsScreen screen) = NewScreen([.. page]);
+        await screen.LoadAsync();
+        Assert.True(screen.HasMore);
+        _ = client.ListDataSubjectRequestsAsync(Arg.Any<int>(), page[^1].RequestId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)[older])));
+        await screen.LoadMoreAsync();
+        Assert.Equal(51, screen.Items.Count);
+
+        await screen.LoadAsync();
+
+        Assert.Equal(51, screen.Items.Count);
+        Assert.Equal(older.RequestId, screen.Items[^1].RequestId);
+    }
+
+    [Fact]
+    public void View_RequiresExportOrErasePermission()
+    {
+        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+
+        Assert.False(new DataRequestsScreen(() => client, static _ => false).CanView);
+        Assert.True(new DataRequestsScreen(() => client, static n => n == AdminPermissions.EraseMember).CanView);
+    }
+}

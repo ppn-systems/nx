@@ -102,6 +102,20 @@ public sealed class MessengerMediaRehosterTests
         Assert.Equal("video/mp4", result.Attachment!.ContentType);
     }
 
+    [Fact]
+    public async Task Rehost_AacAudio_IsStoredAsAudioAacNamedAudioAac()
+    {
+        byte[] aac = new byte[16];
+        new byte[] { 0xFF, 0xF1, 0x50, 0x80, 0x00, 0x1F, 0xFC }.CopyTo(aac, 0);
+        ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(aac));
+
+        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_org, "audio", Url, default).ConfigureAwait(true);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("audio/aac", result.Attachment!.ContentType);
+        Assert.Equal("audio.aac", result.Attachment.FileName);
+    }
+
     [Theory]
     [InlineData("location")]
     [InlineData("template")]

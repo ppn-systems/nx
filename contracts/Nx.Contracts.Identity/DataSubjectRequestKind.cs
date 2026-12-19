@@ -1,0 +1,17 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Contracts.Identity;
+
+/// <summary>Kind of a data-subject request.</summary>
+public enum DataSubjectRequestKind : byte
+{
+    /// <summary>Export of one member's personal data as a zip of JSON files.</summary>
+    Export = 1,
+
+    /// <summary>Irreversible erasure of one member's personal data (authored messages stay anonymised).</summary>
+    MemberErasure = 2,
+
+    /// <summary>Irreversible erasure of one customer contact's personal data.</summary>
+    ContactErasure = 3,
+}

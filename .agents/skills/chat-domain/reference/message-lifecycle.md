@@ -59,14 +59,17 @@ Rules for everything that happens to a message after send, plus per-member state
 
 ## Reactions
 
-- Set semantics per `(message, emoji, member)`; `ToggleReaction` is an individual per-verb
-  C2S write packet returning `MutationResult` (`Status`, `RequestOpCode`). No-op does
-  not consume a seq.
-- Limits (TBD): ≤ 20 distinct emojis per message, ≤ 3 per member per message. Emoji
-  normalized (strip skin-tone variation only if product decides — TBD), validated
-  against an allowlist of Unicode emoji sequences; custom org emoji later.
-- No reactions on recalled/system messages. Reactions do not notify by default (TBD:
-  notify author in DMs).
+- One reaction per member per message (replace semantics). Six-emoji allowlist: 👍 ❤️ 😆 😮 😭 😡
+  (`ReactionEmoji.Allowed`); anything else is `Invalid`.
+- `SetReaction` (`0x2074`, requires `chat.message.post`) and `RemoveReaction` (`0x2076`) are
+  idempotent per-verb C2S writes returning `MutationResult`. An effective change allocates a room
+  seq, bumps `message.mod_seq` and publishes `RoomTimelineEventKind.MessageReactionsChanged` after
+  commit; a no-op or denied request rolls the seq back.
+- Pushed snapshots are viewer-neutral; the client derives "mine" from `ReactionWire.ReactorIds`
+  (capped at 100, so a chip with `Count > ReactorIds.Length` keeps the previous flag).
+- Allowed in read-only rooms; refused (`Conflict`) for archived rooms and recalled, system or
+  expired messages. Recall and retention purge delete the reactions.
+- Reactions never notify and never raise unread.
 
 ## Pins
 

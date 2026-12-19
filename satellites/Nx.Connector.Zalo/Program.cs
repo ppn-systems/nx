@@ -92,11 +92,11 @@ public static class Program
             {
                 ZaloSessionApi sessionApi = new();
                 using GuardedMediaDownloader? downloader = options.Media is { } media
-                    ? new GuardedMediaDownloader(media.HostSuffixes, media.MaxBytes, media.DownloadTimeout, MediaSniffer.SniffImageContentType) // image-only sniffing keeps Zalo stored content types unchanged
+                    ? new GuardedMediaDownloader(media.HostSuffixes, media.DownloadCeilingBytes, media.DownloadTimeout, MediaSniffer.SniffContentType) // per-kind caps and type checks live in the rehoster
                     : null;
                 using S3MediaBlobStore? blobs = options.Media is { } s3 ? new S3MediaBlobStore(s3.ToS3Settings()) : null;
-                ZaloMediaRehoster? rehoster = downloader is not null && blobs is not null
-                    ? new ZaloMediaRehoster(downloader, blobs, mediaObjects, TimeProvider.System, logger)
+                using ZaloMediaRehoster? rehoster = downloader is not null && blobs is not null
+                    ? new ZaloMediaRehoster(downloader, blobs, mediaObjects, TimeProvider.System, logger, options.Media!.MaxBytes, ZaloMediaOptions.VideoMaxBytes)
                     : null;
                 ZaloAvatarRefresher? avatars = rehoster is not null
                     ? new ZaloAvatarRefresher(contactAvatars, sessionApi, rehoster, TimeProvider.System, logger)

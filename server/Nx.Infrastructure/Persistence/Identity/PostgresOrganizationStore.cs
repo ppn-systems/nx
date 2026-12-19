@@ -85,6 +85,7 @@ public sealed class PostgresOrganizationStore : IOrganizationStore
             _ = cmd.Parameters.AddWithValue(organization.PermissionEpoch);
             _ = cmd.Parameters.AddWithValue((object?)organization.HomeWebSocketUrl ?? DBNull.Value);
             _ = cmd.Parameters.AddWithValue(organization.CreatedAt);
+            _ = cmd.Parameters.AddWithValue(organization.ChatReceiptsEnabled);
             _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
     }

@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Nx.Connector.Zalo.Configuration;
+using Nx.Connector.Zalo.Media;
 using Xunit;
 
 namespace Nx.Connector.Zalo.Tests;
@@ -54,5 +55,44 @@ public sealed class ZaloConnectorOptionsTests
         Assert.Contains(Variable, ex.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("41", ex.Message, StringComparison.Ordinal);
         Assert.Equal(TimeSpan.FromSeconds(40), ZaloConnectorOptions.Load(Env("40")).CallTimeout);
+    }
+
+    private static ZaloMediaOptions Media(string? maxBytes = null)
+        => ZaloMediaOptions.Load(name => name switch
+        {
+            "NX_S3_BUCKET" => "bucket",
+            "NX_S3_ACCESS_KEY" => "access",
+            "NX_S3_SECRET_KEY" => "secret",
+            "NX_ZALO_MEDIA_MAX_BYTES" => maxBytes,
+            _ => null,
+        })!;
+
+    [Fact]
+    public void MediaOptions_MaxBytesAbove50MiB_Throws()
+    {
+        ZaloConfigurationException ex = Assert.Throws<ZaloConfigurationException>(() => Media("52428801"));
+
+        Assert.Equal("NX_ZALO_MEDIA_MAX_BYTES must be at most 52428800.", ex.Message);
+        Assert.Equal(52428800, Media("52428800").MaxBytes);
+    }
+
+    [Fact]
+    public void MediaOptions_Defaults_ImageCap25MiB_VideoCap50MiB_Ceiling50MiB()
+    {
+        ZaloMediaOptions options = Media();
+
+        Assert.Equal(26214400, options.MaxBytes);
+        Assert.Equal(52428800, ZaloMediaOptions.VideoMaxBytes);
+        Assert.Equal(26214400, ZaloMediaOptions.OutboundDocumentMaxBytes);
+        Assert.Equal(52428800, options.DownloadCeilingBytes);
+    }
+
+    [Fact]
+    public void MediaOptions_MaxBytes30MiB_CeilingStill50MiB()
+    {
+        ZaloMediaOptions options = Media((30 * 1024 * 1024).ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        Assert.Equal(30 * 1024 * 1024, options.MaxBytes);
+        Assert.Equal(52428800, options.DownloadCeilingBytes);
     }
 }

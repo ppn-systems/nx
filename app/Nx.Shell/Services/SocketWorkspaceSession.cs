@@ -52,7 +52,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly ChannelRoomStore _channelRoomStore;
     private readonly TagSessionService _tags;
     private readonly ChannelContactSessionService _channelContacts;
-    private readonly ChannelReactionSessionService _channelReactions;
+    private readonly ReactionSessionService _reactions;
     private readonly ChannelAccountRegistry _channelAccounts;
     private readonly MemberDirectoryService _memberDirectory;
     private readonly PushRegistrationCoordinator? _push;
@@ -84,7 +84,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _channelRoomStore = new ChannelRoomStore(_store);
         _tags = new TagSessionService(socket, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket, this, _channelRoomStore);
-        _channelReactions = new ChannelReactionSessionService(socket, _channelRoomStore, _store, CachedMessageLimit);
+        _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket, _channelRoomStore, _store, CachedMessageLimit), new ChatReactionSessionService(socket, _store, CachedMessageLimit), _channelRoomStore);
         _channelAccounts = new ChannelAccountRegistry(socket, this, _channelRoomStore);
         _memberDirectory = new MemberDirectoryService(socket, this);
         _messageActions = new MessageActionSessionService(socket);
@@ -100,6 +100,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _channelQuickRepliesSub = _socket.SubscribeQuickRepliesChanged(_quickReplies.OnChangedHint);
         _channelContactSub = _socket.SubscribeChannelContactChanged(_channelContacts.OnPush);
         _permissionsSub = _socket.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush);
+        this.Presence = new RoomPresenceBridge(socket, account.MemberId);
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
 
         // Push registration starts only now, after authentication; it never blocks and never throws into the UI.
@@ -121,6 +122,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public ServerAccountDescriptor Account { get; private set; }
+
+    /// <inheritdoc />
+    public IRoomPresenceSource Presence { get; }
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
@@ -358,7 +362,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ReactionSummaryItem>> ToggleReactionAsync(Guid roomId, Guid messageId, string emoji, CancellationToken ct = default)
-        => _channelReactions.ToggleAsync(roomId, messageId, emoji, ct);
+        => _reactions.ToggleAsync(roomId, messageId, emoji, ct);
 
     /// <inheritdoc />
     public async Task MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
@@ -374,12 +378,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
-    {
-        _ = roomId;
-        _ = isTyping;
-        _ = ct;
-        return Task.CompletedTask;
-    }
+        => this.Presence.SendTypingAsync(roomId, isTyping, ct);
 
     /// <inheritdoc />
     public async Task<ConversationRoomItem> CreateChannelAsync(
@@ -514,6 +513,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _channelQuickRepliesSub.Dispose();
         _channelContactSub.Dispose();
         _permissionsSub.Dispose();
+        this.Presence.Dispose();
         _objectTransfer.Dispose();
         if (_push is not null)
         {

@@ -149,4 +149,22 @@ public static class IdentityOpCode
 
     /// <summary>Unsolicited server push updating the live connection's effective RBAC permissions.</summary>
     public const ushort MemberPermissionsChangedEvent = 0x1202;
+
+    /// <summary>Client request creating a data-subject request (member data export, member erasure or contact erasure).</summary>
+    public const ushort CreateDataSubjectRequest = 0x104A;
+
+    /// <summary>Server reply carrying the created (or already active) data-subject request identifier.</summary>
+    public const ushort CreateDataSubjectRequestReply = 0x104B;
+
+    /// <summary>Client request listing data-subject requests of the organization.</summary>
+    public const ushort ListDataSubjectRequests = 0x104C;
+
+    /// <summary>Server reply carrying one page of data-subject requests.</summary>
+    public const ushort ListDataSubjectRequestsReply = 0x104D;
+
+    /// <summary>Client request for a short-lived download URL of a completed member data export.</summary>
+    public const ushort GetDataSubjectExportDownload = 0x104E;
+
+    /// <summary>Server reply carrying the export download URL.</summary>
+    public const ushort GetDataSubjectExportDownloadReply = 0x104F;
 }

@@ -47,7 +47,7 @@ internal static class WorkspaceModelMapper
             SenderId = s.SenderId,
             SenderName = isMine
                 ? currentDisplayName
-                : loc.Format("FallbackColleagueNameFormat", s.SenderId.ToString("N")[..4]),
+                : (s.SenderErased ? loc.Get("ErasedMemberName") : loc.Format("FallbackColleagueNameFormat", s.SenderId.ToString("N")[..4])),
             SenderColorIndex = AvatarPalette.FromId(s.SenderId),
             IsMine = isMine,
             IsSystem = s.Kind == MessageKind.System,
@@ -78,7 +78,36 @@ internal static class WorkspaceModelMapper
                     s.AttachmentHeight),
             DeliveryState = MessageDeliveryState.Seen,
             CreatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(s.CreatedAtUnixMs),
+            Reactions = MapReactions(s.Reactions, currentMemberId),
         };
+    }
+
+    private static List<ReactionSummaryItem> MapReactions(IReadOnlyList<ChatReactionSnapshot>? reactions, Guid currentMemberId)
+    {
+        List<ReactionSummaryItem> chips = [];
+        if (reactions is null)
+        {
+            return chips;
+        }
+
+        for (int i = 0; i < reactions.Count; i++)
+        {
+            ChatReactionSnapshot r = reactions[i];
+            if (r.Count <= 0)
+            {
+                continue;
+            }
+
+            bool mine = r.ReactedByMe;
+            for (int j = 0; !mine && j < r.ReactorIds.Count; j++)
+            {
+                mine = r.ReactorIds[j] == currentMemberId;
+            }
+
+            chips.Add(new ReactionSummaryItem(r.Emoji, r.Count, mine) { ReactorIds = r.ReactorIds });
+        }
+
+        return chips;
     }
 
     public static ConversationRoomItem MapMutualGroup(MutualGroupSnapshot g, DateTimeOffset nowUtc)

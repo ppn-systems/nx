@@ -24,7 +24,7 @@ namespace Nx.Application.Tests;
 public sealed class SqlEnumValuesPinTests
 {
     // Every fragment currently declared; a smaller number means fields were dropped or not discovered.
-    private const int MinimumFragments = 44;
+    private const int MinimumFragments = 45;
 
     [Fact]
     public void EveryFragment_NamesAnEnumMemberAndEqualsItsNumericValue()

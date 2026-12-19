@@ -136,6 +136,29 @@ public interface IIdentitySocketClient
     /// <summary>Records that the caller read and accepted privacy-notice <paramref name="version"/>.</summary>
     Task<OpStatus> AcknowledgePrivacyNoticeAsync(int version, CancellationToken ct = default);
 
+    /// <summary>
+    /// Creates a data-subject request: export (<paramref name="kind"/> 1) or member erasure (2) for <paramref name="targetMemberId"/>,
+    /// or customer-contact erasure (3) for <paramref name="targetContactId"/>. <paramref name="confirmation"/> is the typed
+    /// confirmation for erasure kinds and is never stored by the client.
+    /// </summary>
+    Task<(OpStatus Status, Guid RequestId)> CreateDataSubjectRequestAsync(
+        DataSubjectRequestKind kind,
+        Guid targetMemberId,
+        Guid targetContactId,
+        string confirmation,
+        CancellationToken ct = default);
+
+    /// <summary>Lists data-subject requests, newest first; pass the last request id as <paramref name="beforeRequestId"/> for the next page.</summary>
+    Task<(OpStatus Status, IReadOnlyList<DataSubjectRequestSnapshot> Items)> ListDataSubjectRequestsAsync(
+        int limit,
+        Guid beforeRequestId,
+        CancellationToken ct = default);
+
+    /// <summary>Requests a short-lived download URL of a completed export; <see langword="null"/> on a non-<c>Ok</c> status.</summary>
+    Task<(OpStatus Status, DataSubjectExportDownloadSnapshot? Download)> GetDataSubjectExportDownloadAsync(
+        Guid requestId,
+        CancellationToken ct = default);
+
     /// <summary>Subscribes to server pushes that revoke this device session.</summary>
     IDisposable SubscribeSessionRevoked(Action<SessionRevokeReason> callback);
 
