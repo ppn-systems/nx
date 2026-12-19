@@ -106,9 +106,9 @@ internal sealed class QuickReplySessionService
             }
         }
 
-        UpsertQuickReplyOutcome outcome = await SocketCallGuard.OutcomeAsync(
-            () => _socket.UpsertQuickReplyAsync(draft, ct),
-            new UpsertQuickReplyOutcome(OpStatus.Fault, Guid.Empty)).ConfigureAwait(false);
+        UpsertQuickReplyTemplateOutcome outcome = await SocketCallGuard.OutcomeAsync(
+            () => _socket.UpsertQuickReplyTemplateAsync(draft, ct),
+            new UpsertQuickReplyTemplateOutcome(OpStatus.Fault, Guid.Empty)).ConfigureAwait(false);
         if (!outcome.IsOk)
         {
             return (outcome.Status, this.CurrentQuickReplies());
@@ -146,7 +146,7 @@ internal sealed class QuickReplySessionService
             return (id == Guid.Empty ? OpStatus.Invalid : OpStatus.Forbidden, this.CurrentQuickReplies());
         }
 
-        OpStatus status = await SocketCallGuard.StatusAsync(() => _socket.DeleteQuickReplyAsync(id, ct)).ConfigureAwait(false);
+        OpStatus status = await SocketCallGuard.StatusAsync(() => _socket.DeleteQuickReplyTemplateAsync(id, ct)).ConfigureAwait(false);
         if (status != OpStatus.Ok)
         {
             return (status, this.CurrentQuickReplies());

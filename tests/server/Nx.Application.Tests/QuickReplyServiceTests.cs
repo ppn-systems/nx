@@ -85,7 +85,7 @@ public sealed class QuickReplyServiceTests
         Assert.Empty((await service.ListAsync(AgentCtx(s_a2)).ConfigureAwait(true)).QuickReplies);
         Assert.Empty((await service.ListAsync(AdminCtx).ConfigureAwait(true)).QuickReplies);
 
-        UpsertQuickReplyCommand edit = Command("secret", QuickReplyScope.Personal) with { QuickReplyId = created.QuickReplyId, Body = "hijacked" };
+        UpsertQuickReplyTemplateCommand edit = Command("secret", QuickReplyScope.Personal) with { QuickReplyId = created.QuickReplyId, Body = "hijacked" };
         Assert.Equal(OpStatus.NotFound, (await service.UpsertAsync(AgentCtx(s_a2), edit).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, await service.DeleteAsync(AgentCtx(s_a2), created.QuickReplyId).ConfigureAwait(true));
         Assert.Equal("Xin chào {{contact.name}}", (await service.ListAsync(AgentCtx(s_a1)).ConfigureAwait(true)).QuickReplies.Single().Body);
@@ -170,7 +170,7 @@ public sealed class QuickReplyServiceTests
         Guid pending = await this.SeedObjectAsync(s_org, "image/png", commit: false).ConfigureAwait(true);
         Guid foreign = await this.SeedObjectAsync(s_otherOrg, "image/png", commit: true).ConfigureAwait(true);
 
-        UpsertQuickReplyCommand template = Command("pic", QuickReplyScope.Organization);
+        UpsertQuickReplyTemplateCommand template = Command("pic", QuickReplyScope.Organization);
         Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, template with { AttachmentObjectIds = [pdf] }).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, template with { AttachmentObjectIds = [pending] }).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, template with { AttachmentObjectIds = [foreign] }).ConfigureAwait(true)).Status);
@@ -237,7 +237,7 @@ public sealed class QuickReplyServiceTests
         Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(foreign, Command("shared", QuickReplyScope.Organization)).ConfigureAwait(true)).Status);
     }
 
-    private static UpsertQuickReplyCommand Command(string shortcut, QuickReplyScope scope)
+    private static UpsertQuickReplyTemplateCommand Command(string shortcut, QuickReplyScope scope)
         => new()
         {
             Scope = scope,
@@ -320,7 +320,7 @@ public sealed class QuickReplyServiceTests
         QuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
         Guid colleague = await this.SeedUploadAsync(s_a2, StorageObjectPurpose.ChatAttachment, null).ConfigureAwait(true);
         Guid foreign = await this.SeedObjectAsync(s_otherOrg, "image/png", commit: true).ConfigureAwait(true);
-        UpsertQuickReplyCommand template = Command("p1", QuickReplyScope.Personal);
+        UpsertQuickReplyTemplateCommand template = Command("p1", QuickReplyScope.Personal);
 
         OpStatus colleagueStatus = (await service.UpsertAsync(AgentCtx(s_a1), template with { AttachmentObjectIds = [colleague] }).ConfigureAwait(true)).Status;
         OpStatus unknownStatus = (await service.UpsertAsync(AgentCtx(s_a1), template with { AttachmentObjectIds = [Guid.CreateVersion7()] }).ConfigureAwait(true)).Status;
@@ -342,7 +342,7 @@ public sealed class QuickReplyServiceTests
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, created.Status);
         RequestContext otherManager = Ctx(s_a2, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelQuickReplyManage);
-        UpsertQuickReplyCommand edit = Command("o1", QuickReplyScope.Organization) with { QuickReplyId = created.QuickReplyId, Title = "Tiêu đề mới" };
+        UpsertQuickReplyTemplateCommand edit = Command("o1", QuickReplyScope.Organization) with { QuickReplyId = created.QuickReplyId, Title = "Tiêu đề mới" };
 
         Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(otherManager, edit with { AttachmentObjectIds = [adminsUpload] }).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(otherManager, edit with { AttachmentObjectIds = [adminsUpload, thirdUpload] }).ConfigureAwait(true)).Status);
