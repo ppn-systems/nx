@@ -12,6 +12,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Media;
+using Nx.Satellites.Http;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
@@ -30,7 +31,7 @@ public sealed class MessengerMediaRehosterTests
 
     private MessengerMediaRehoster Rehoster(ScriptedHandler handler, Microsoft.Extensions.Logging.ILogger? logger = null)
         => new(
-            new MessengerMediaDownloader(["fbcdn.net", "fbsbx.com"], 1024 * 1024, TimeSpan.FromSeconds(5), handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
+            new GuardedMediaDownloader(["fbcdn.net", "fbsbx.com"], 1024 * 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
             _blobs,
             _media,
             _time,

@@ -10,55 +10,14 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.Connector.Messenger.Media;
-
-/// <summary>Why a media download was refused or failed. Codes only: URLs carry tokens and are never logged.</summary>
-internal enum MediaDownloadFailure
-{
-    None = 0,
-    InvalidUrl,
-    SchemeNotAllowed,
-    HostNotAllowed,
-    PrivateAddress,
-    TooLarge,
-    HttpStatus,
-    TooManyRedirects,
-    Timeout,
-    Transport,
-    TypeMismatch,
-    EmptyBody,
-    UnsupportedType,
-}
-
-/// <summary>Outcome of one download: the bytes (with a sniffed content type) or a failure code.</summary>
-internal sealed record MediaDownloadResult(MediaDownloadFailure Failure, byte[] Bytes, string ContentType, int HttpStatusCode = 0)
-{
-    public bool IsSuccess => this.Failure == MediaDownloadFailure.None;
-
-    /// <summary>
-    /// Gets whether a later attempt can succeed: timeouts, transport errors and HTTP 408/429/5xx. Everything else (bad URL, blocked host or
-    /// address, size, redirects, other 4xx, type mismatch, empty body) is permanent.
-    /// </summary>
-    public bool IsTransient => this.Failure switch
-    {
-        MediaDownloadFailure.Timeout or MediaDownloadFailure.Transport => true,
-        MediaDownloadFailure.HttpStatus => this.HttpStatusCode is 408 or 429 or >= 500,
-        MediaDownloadFailure.None or MediaDownloadFailure.InvalidUrl or MediaDownloadFailure.SchemeNotAllowed
-            or MediaDownloadFailure.HostNotAllowed or MediaDownloadFailure.PrivateAddress or MediaDownloadFailure.TooLarge
-            or MediaDownloadFailure.TooManyRedirects or MediaDownloadFailure.TypeMismatch or MediaDownloadFailure.EmptyBody
-            or MediaDownloadFailure.UnsupportedType => false,
-        _ => false,
-    };
-
-    public static MediaDownloadResult Fail(MediaDownloadFailure failure, int httpStatus = 0) => new(failure, [], string.Empty, httpStatus);
-}
+namespace Nx.Satellites.Http;
 
 /// <summary>
-/// Downloads provider media with an SSRF guard: HTTPS only, host must end with an allowlisted Meta CDN suffix on every redirect hop,
+/// Downloads provider media with an SSRF guard: HTTPS only, host must end with a caller-supplied allowlisted suffix on every redirect hop,
 /// every resolved address must be public, the body is streamed under a hard size cap and the whole request has a timeout.
 /// Redirects are followed manually so each hop is validated; the production handler also re-validates the address at connect time.
 /// </summary>
-internal sealed class MessengerMediaDownloader : IDisposable
+public sealed class GuardedMediaDownloader : IDisposable
 {
     private const int MaxRedirects = 3;
 
@@ -66,17 +25,28 @@ internal sealed class MessengerMediaDownloader : IDisposable
     private readonly IReadOnlyList<string> _hostSuffixes;
     private readonly long _maxBytes;
     private readonly TimeSpan _timeout;
+    private readonly ContentTypeSniffer _sniffer;
     private readonly Func<string, CancellationToken, Task<IPAddress[]>> _resolver;
 
-    public MessengerMediaDownloader(
+    /// <summary>Initializes a new instance of the <see cref="GuardedMediaDownloader"/> class.</summary>
+    /// <param name="hostSuffixes">Allowed host suffixes, matched on a label boundary at every hop.</param>
+    /// <param name="maxBytes">Maximum body size.</param>
+    /// <param name="timeout">Whole-request timeout.</param>
+    /// <param name="sniffer">Maps downloaded bytes to a content type.</param>
+    /// <param name="handler">Optional handler (tests); the guarded handler is used when null.</param>
+    /// <param name="resolver">Optional DNS resolver (tests).</param>
+    public GuardedMediaDownloader(
         IReadOnlyList<string> hostSuffixes,
         long maxBytes,
         TimeSpan timeout,
+        ContentTypeSniffer sniffer,
         HttpMessageHandler? handler = null,
         Func<string, CancellationToken, Task<IPAddress[]>>? resolver = null)
     {
         ArgumentNullException.ThrowIfNull(hostSuffixes);
+        ArgumentNullException.ThrowIfNull(sniffer);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxBytes, 0);
+        _sniffer = sniffer;
         _hostSuffixes = hostSuffixes;
         _maxBytes = maxBytes;
         _timeout = timeout;
@@ -90,6 +60,9 @@ internal sealed class MessengerMediaDownloader : IDisposable
     public long MaxBytes => _maxBytes;
 
     /// <summary>Downloads <paramref name="url"/> within the guard; never throws for provider-side failures.</summary>
+    /// <param name="url">The absolute HTTPS URL.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The bytes or a failure code.</returns>
     public async Task<MediaDownloadResult> DownloadAsync(string url, CancellationToken ct)
     {
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -118,6 +91,8 @@ internal sealed class MessengerMediaDownloader : IDisposable
     /// 255.255.255.255). IPv6: ::/128, ::1, IPv4-mapped (checked as IPv4), IPv4-compatible, 64:ff9b::/96, fc00::/7, fe80::/10,
     /// ff00::/8, 2001:db8::/32.
     /// </summary>
+    /// <param name="address">The address to test.</param>
+    /// <returns><see langword="true"/> when the address is forbidden.</returns>
     public static bool IsForbiddenAddress(IPAddress address)
     {
         ArgumentNullException.ThrowIfNull(address);
@@ -158,6 +133,9 @@ internal sealed class MessengerMediaDownloader : IDisposable
     }
 
     /// <summary>Returns whether <paramref name="host"/> equals or is a subdomain of one of <paramref name="suffixes"/>.</summary>
+    /// <param name="host">The host to test.</param>
+    /// <param name="suffixes">The allowlisted suffixes.</param>
+    /// <returns><see langword="true"/> when the host is allowed.</returns>
     public static bool IsAllowedHost(string host, IReadOnlyList<string> suffixes)
     {
         ArgumentNullException.ThrowIfNull(host);
@@ -175,6 +153,7 @@ internal sealed class MessengerMediaDownloader : IDisposable
         return false;
     }
 
+    /// <inheritdoc />
     public void Dispose() => _http.Dispose();
 
     // SocketsHttpHandler wraps what the connect callback throws, so look through the inner exceptions.
@@ -299,7 +278,7 @@ internal sealed class MessengerMediaDownloader : IDisposable
                 return MediaDownloadResult.Fail(MediaDownloadFailure.EmptyBody);
             }
 
-            return new MediaDownloadResult(MediaDownloadFailure.None, bytes, MediaSniffer.SniffContentType(bytes));
+            return new MediaDownloadResult(MediaDownloadFailure.None, bytes, _sniffer(bytes));
         }
     }
 
@@ -367,13 +346,4 @@ internal sealed class MessengerMediaDownloader : IDisposable
             ConnectTimeout = TimeSpan.FromSeconds(10),
             ConnectCallback = static async (context, ct) => await ConnectGuardedAsync(context.DnsEndPoint, ResolveAsync, ct).ConfigureAwait(false),
         };
-}
-
-/// <summary>Raised by the connect-time guard when a host resolves to a forbidden address; never retried.</summary>
-internal sealed class BlockedAddressException : HttpRequestException
-{
-    public BlockedAddressException()
-        : base("Blocked address.")
-    {
-    }
 }
