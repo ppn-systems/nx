@@ -59,31 +59,22 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        List<string> knownMentionNames = new(_cache.ActiveMembers.Count + 1);
-        for (int i = 0; i < _cache.ActiveMembers.Count; i++)
-        {
-            knownMentionNames.Add(_cache.ActiveMembers[i].DisplayName);
-        }
-
-        if (!string.IsNullOrWhiteSpace(this.Account.DisplayName))
-        {
-            knownMentionNames.Add(this.Account.DisplayName);
-        }
+        IReadOnlyDictionary<Guid, string> mentionDirectory = MentionSpanResolver.BuildDirectory(_cache.ActiveMembers, this.Account.MemberId, this.Account.DisplayName);
 
         List<TimelineEntryViewModel> entries = TimelineEntryProjector.Project(
             room,
-            messages,
+            this.Presence.ApplySeen(room, messages),
             _time.GetUtcNow(),
             _loc,
             _prefs.AutoPreloadMediaOnSync,
             _cache.ManuallyLoadedAttachments,
             this.ToggleReactionCoreAsync,
             this.StartQuoteReply, this.JumpToMessage, _cache.MarkAttachmentLoaded, this.GetAdminSenderIdSet(), this.TogglePinMessageCoreAsync, this.DownloadAttachmentAsync,
-            _onOpenMemberProfile, knownMentionNames, _cache.StarredMessages, this.OpenShareMessageModalCore, this.CopyMessageTextCoreAsync, this.ToggleStarMessageCore,
+            _onOpenMemberProfile, mentionDirectory, _cache.StarredMessages, this.OpenShareMessageModalCore, this.CopyMessageTextCoreAsync, this.ToggleStarMessageCore,
             this.MessageDetails.Show, this.DeleteMessageForMeCore, this.OpenPhotoViewer, room.AvatarBytes ?? this.ActiveRoomAvatarBytes,
             () => this.AddMembersModal.OpenCommand.Execute(null), this.DownloadMessageAttachmentAsync, this.OpenAttachmentFolderAsync,
             msgId => _cache.TryGetSavedAttachmentPath(msgId, out string? saved) ? saved : null,
-            _session.IsObjectCachedLocally, id => _session.DownloadObjectBytesAsync(id), _videoPlayback, this.MessageActions.BeginEdit, this.MessageActions.BeginRecall);
+            _session.IsObjectCachedLocally, id => _session.DownloadObjectBytesAsync(id), _videoPlayback, this.MessageActions.BeginEdit, this.MessageActions.BeginRecall, this.Presence.SeenByLabel);
 
         this.TimelineEntries.ReplaceAll(entries);
 

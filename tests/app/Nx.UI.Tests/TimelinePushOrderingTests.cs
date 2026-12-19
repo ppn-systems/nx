@@ -87,6 +87,7 @@ public sealed class TimelinePushOrderingTests
                     Arg.Any<QuoteReplyPreview?>(),
                     Arg.Any<bool>(),
                     Arg.Any<IReadOnlyList<Guid>>(),
+                    Arg.Any<bool>(),
                     Arg.Any<CancellationToken>())
                 .Returns(ci => Task.FromResult(Msg(5, "mine", isMine: true, clientMessageId: ci.ArgAt<Guid>(1))));
             h.Raise(Msg(6));

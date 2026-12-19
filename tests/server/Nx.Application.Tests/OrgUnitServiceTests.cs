@@ -56,7 +56,7 @@ internal sealed class OrgUnitHarness
 
     internal ChatRoomService ChatService { get; }
 
-    internal void SeedMember(OrganizationId orgId, MemberId memberId, string displayName, OrganizationRole role)
+    internal void SeedMember(OrganizationId orgId, MemberId memberId, string displayName, OrganizationRole role, MemberStatus status = MemberStatus.Active)
     {
         DateTimeOffset now = this.Time.GetUtcNow();
         this.Identity.UpsertOrganizationAsync(new OrganizationRecord
@@ -80,7 +80,7 @@ internal sealed class OrgUnitHarness
                 DisplayName = displayName,
                 EmailNormalized = $"{memberId.Value:N}@nx.vn",
                 Role = role,
-                Status = MemberStatus.Active,
+                Status = status,
                 PasswordHash = "test-hash",
                 CreatedAt = now,
             },
@@ -405,6 +405,30 @@ public sealed class OrgUnitServiceTests
 
         _ = Assert.Single(await this._h.Chat.ListRoomMembersAsync(this._orgA, roomId).ConfigureAwait(true));
         Assert.Equal(1, this._h.Units.AuditEntries.Count(e => e.Action == AuditAction.OrgUnitMembersChanged));
+    }
+
+    [Fact]
+    public async Task SetMembers_DisabledNotYetAssigned_IsInvalid_AlreadyAssignedDisabled_IsTolerated_InvitedIsAssignable()
+    {
+        MemberId disabledNew = MemberId.NewVersion7();
+        MemberId invited = MemberId.NewVersion7();
+        this._h.SeedMember(this._orgA, disabledNew, "Disabled New", OrganizationRole.Member);
+        this._h.SeedMember(this._orgA, invited, "Invited", OrganizationRole.Member, MemberStatus.Invited);
+        _ = await this._h.Identity.DisableMemberAsync(this._orgA, disabledNew, SessionRevokeReason.AccountDisabled, OrgUnitHarness.Start, new AuditLogEntry { OrganizationId = this._orgA, Id = Guid.CreateVersion7(), ActorMemberId = this._a, TargetMemberId = disabledNew, Action = AuditAction.MemberDisabled, CreatedAt = OrgUnitHarness.Start }).ConfigureAwait(true);
+        (_, Guid unitId, _) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrgUnitKind.Class, "10A2").ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, (await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a, disabledNew]).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a, invited]).ConfigureAwait(true)).Status);
+
+        // Already assigned, then disabled later: a full-list resend still succeeds (tolerated), omitting it removes it.
+        _ = await this._h.Identity.DisableMemberAsync(this._orgA, invited, SessionRevokeReason.AccountDisabled, OrgUnitHarness.Start, new AuditLogEntry { OrganizationId = this._orgA, Id = Guid.CreateVersion7(), ActorMemberId = this._a, TargetMemberId = invited, Action = AuditAction.MemberDisabled, CreatedAt = OrgUnitHarness.Start }).ConfigureAwait(true);
+        (OpStatus resend, int added, int removed) = await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a, invited]).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, resend);
+        Assert.Equal(0, added);
+        Assert.Equal(0, removed);
+        (OpStatus drop, _, int dropped) = await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a]).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, drop);
+        Assert.Equal(1, dropped);
     }
 
     [Fact]

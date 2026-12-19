@@ -21,7 +21,7 @@ namespace Nx.Infrastructure.Persistence.OrgUnits;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IOrgUnitStore"/>. Every mutation is a single transaction under forced row-level security;
-/// lock order is always the <c>org_unit</c> row first, then its <c>room</c> row, so concurrent mutations cannot deadlock.
+/// lock order is always the <c>org_unit</c> row, then its <c>room</c> row, then <c>member</c> rows <c>FOR SHARE</c> ordered by id, so concurrent mutations cannot deadlock.
 /// </summary>
 public sealed class PostgresOrgUnitStore : IOrgUnitStore
 {
@@ -265,9 +265,10 @@ public sealed class PostgresOrgUnitStore : IOrgUnitStore
 
             if (desired.Length > 0)
             {
-                using NpgsqlCommand countCmd = new(OrgUnitSql.CountExistingMembers, db.Connection, db.Transaction);
+                using NpgsqlCommand countCmd = new(OrgUnitSql.CountAcceptableMembers, db.Connection, db.Transaction);
                 _ = countCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = countCmd.Parameters.Add(UuidArray(desired));
+                _ = countCmd.Parameters.AddWithValue(unitId);
                 int existing = Convert.ToInt32(await countCmd.ExecuteScalarAsync(ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
                 if (existing != desired.Length)
                 {
@@ -323,7 +324,7 @@ public sealed class PostgresOrgUnitStore : IOrgUnitStore
                 _ = await countRoomCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            if (added + removed > 0)
+            if (added + removed + roomAdded.Count + roomRemoved.Count > 0)
             {
                 await AuditLogWriter.InsertAuditLogAsync(
                     db,
@@ -333,7 +334,7 @@ public sealed class PostgresOrgUnitStore : IOrgUnitStore
                         actorId,
                         AuditAction.OrgUnitMembersChanged,
                         nowUtc,
-                        detailJson: string.Create(CultureInfo.InvariantCulture, $"{{\"added\":{added},\"removed\":{removed}}}"),
+                        detailJson: string.Create(CultureInfo.InvariantCulture, $"{{\"added\":{added},\"removed\":{removed},\"roomAdded\":{roomAdded.Count},\"roomRemoved\":{roomRemoved.Count}}}"),
                         targetKind: AuditTargetKind.OrgUnit,
                         targetId: unitId),
                     ct).ConfigureAwait(false);

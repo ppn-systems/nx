@@ -539,6 +539,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
 
             IReadOnlyList<MessageRecord> hydrated = await ChatSessionQueries.AttachMentionsAsync(session, organizationId, roomId, page, ct)
                 .ConfigureAwait(false);
+            hydrated = await ReactionAggregateReader.AttachAsync(session, organizationId, roomId, hydrated, memberId, ct).ConfigureAwait(false);
 
             return (headSeq, limited, hydrated);
         }
@@ -587,6 +588,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
 
             IReadOnlyList<MessageRecord> hydrated = await ChatSessionQueries.AttachMentionsAsync(session, organizationId, roomId, rows, ct)
                 .ConfigureAwait(false);
+            hydrated = await ReactionAggregateReader.AttachAsync(session, organizationId, roomId, hydrated, memberId, ct).ConfigureAwait(false);
 
             return (hasMore, hydrated);
         }

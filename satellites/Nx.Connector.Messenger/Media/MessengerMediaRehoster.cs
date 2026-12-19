@@ -151,6 +151,7 @@ internal sealed class MessengerMediaRehoster
             "audio/mp4" => "audio.m4a",
             "audio/mpeg" => "audio.mp3",
             "audio/ogg" => "audio.ogg",
+            "audio/aac" => "audio.aac",
             "audio/wav" => "audio.wav",
             "application/pdf" => "file.pdf",
             _ => "file.bin",

@@ -39,7 +39,7 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
   `mod_seq = n` on the affected row(s). The room event stream is therefore **gapless**
   (rollback also rolls back the counter), which is what makes gap detection exact.
 - **Per-verb C2S write packets and typed replies.** Every write is an individual per-verb
-  C2S packet (`SendMessage`, `EditMessage`, `RecallMessage`, `ToggleReaction`,
+  C2S packet (`SendMessage`, `EditMessage`, `RecallMessage`, `SetReaction`/`RemoveReaction`,
   `MarkRoomRead`, etc.) — never a multiplexed `ChatCommand`. Status-only writes return
   minimal `MutationResult` (`Status`, `RequestOpCode`); writes returning created `Guid`
   IDs or `long RoomSeq` return dedicated `*Reply` packets (`SendMessageReply`,
@@ -59,6 +59,16 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
   buffer briefly, then `SyncRoom(since = cursor)`. See `reference/sync-protocol.md`.
 - **Ephemeral stays in memory.** Typing and presence live only in the owning node's
   memory with TTLs. Never write typing to the DB; persist only coarse `last_seen_at`.
+- **Typing (prompt 170).** `SetTyping` (`0x2080`) is a pure ephemeral signal: the server
+  keeps no state and fans a `RoomTypingEvent` (`0x2804`) to the `r:` group only when
+  `MemberCount <= 50` (`ChatReceiptPolicy.TypingMaxRoomMembers`); throttling is Nalix
+  `[PacketRateLimit]` only, receivers expire an entry 6 s after the last `true`.
+- **Read receipts (prompt 170).** They reuse `room_member.last_read_seq` (no new table
+  or cursor). Rooms with `MemberCount <= 20` push `RoomReadReceiptEvent` (`0x2805`) on
+  every advance and `GetRoomReadStates` (`0x2082`) returns member ids ("Seen by A, B +N");
+  larger rooms never push and return an aggregate (positions only, no ids; "Seen by N" in
+  message details). One org switch `organization.chat_receipts_enabled` governs typing and
+  receipts together (no per-member opt-out; the member's own cursor always advances).
 - **Push payloads never contain message text** (or file names, or sender-written room
   names). Only ids + a generic reason; the client fetches content after wake.
 - **Privileged reads are audited before data is returned.** Oversee mode is read-only,
@@ -77,7 +87,7 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
 | One counter per room (`room.last_seq`) serialized by the room row lock | Gapless per-room stream; commit order == seq order; chat write rates per room are low. |
 | Inline quote-replies (`reply_to_message_id` / `ReplyToMessageId`) in the main timeline | Zalo/Telegram style; one timeline and one cursor per room with no child thread rooms or separate thread sync/unread state. |
 | `Guid` (`Guid.CreateVersion7()`) PK on all entities + per-room monotonic `long RoomSeq` (1, 2, 3...) | Time-ordered, globally unique PKs safe to expose; `(room_id, seq)` unique index serves hot-path range scans. |
-| Individual per-verb C2S write packets (`SendMessage`, `EditMessage`, `RecallMessage`, `ToggleReaction`, `MarkRoomRead`, etc.) | Explicit typed contracts and opcode routing; never a multiplexed `ChatCommand`. |
+| Individual per-verb C2S write packets (`SendMessage`, `EditMessage`, `RecallMessage`, `SetReaction`/`RemoveReaction`, `MarkRoomRead`, etc.) | Explicit typed contracts and opcode routing; never a multiplexed `ChatCommand`. |
 | `MutationResult` (`Status`, `RequestOpCode`) vs dedicated `*Reply` packets | Minimal `MutationResult` for status-only writes; dedicated `SendMessageReply` / `OpenRoomReply` when returning created `Guid` IDs or `long RoomSeq`. |
 | DM = room with `(dm_low, dm_high)` + partial unique index | Exactly one DM per pair; create = insert-on-conflict then select. |
 | "Group chat" = private channel | One model. Auto-groups = **managed channels** (membership synced from directory, users cannot leave). |

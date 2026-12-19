@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Nx.Contracts.Chat;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
@@ -31,17 +32,11 @@ internal static class WorkspaceModelMapper
         LocalizationService loc)
     {
         bool isMine = s.SenderId == currentMemberId;
-        bool mentionsMe = s.MentionAll;
-        bool mentionsMeDirectly = false;
-        for (int i = 0; i < s.MentionIds.Count; i++)
-        {
-            if (s.MentionIds[i] == currentMemberId)
-            {
-                mentionsMe = true;
-                mentionsMeDirectly = true;
-                break;
-            }
-        }
+        // One source for every mention flag; a recalled message is redacted, so nothing about it mentions anyone.
+        IReadOnlyList<Guid> mentionedIds = s.IsRecalled ? [] : [.. s.MentionIds];
+        bool mentionAll = !s.IsRecalled && s.MentionAll;
+        bool mentionsMeDirectly = mentionedIds.Contains(currentMemberId);
+        bool mentionsMe = mentionsMeDirectly || mentionAll;
 
         return new ChatMessageItem
         {
@@ -52,7 +47,7 @@ internal static class WorkspaceModelMapper
             SenderId = s.SenderId,
             SenderName = isMine
                 ? currentDisplayName
-                : loc.Format("FallbackColleagueNameFormat", s.SenderId.ToString("N")[..4]),
+                : (s.SenderErased ? loc.Get("ErasedMemberName") : loc.Format("FallbackColleagueNameFormat", s.SenderId.ToString("N")[..4])),
             SenderColorIndex = AvatarPalette.FromId(s.SenderId),
             IsMine = isMine,
             IsSystem = s.Kind == MessageKind.System,
@@ -64,6 +59,8 @@ internal static class WorkspaceModelMapper
                     loc.Get("QuoteOriginalAuthorFallback"),
                     loc.Get("QuoteOriginalSnippetFallback")),
             MentionsMe = mentionsMe,
+            MentionedMemberIds = mentionedIds,
+            MentionAll = mentionAll,
             MentionsMeDirectly = mentionsMeDirectly,
             IsEdited = s.EditedAtUnixMs > 0,
             ModSeq = s.ModSeq,
@@ -81,7 +78,36 @@ internal static class WorkspaceModelMapper
                     s.AttachmentHeight),
             DeliveryState = MessageDeliveryState.Seen,
             CreatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(s.CreatedAtUnixMs),
+            Reactions = MapReactions(s.Reactions, currentMemberId),
         };
+    }
+
+    private static List<ReactionSummaryItem> MapReactions(IReadOnlyList<ChatReactionSnapshot>? reactions, Guid currentMemberId)
+    {
+        List<ReactionSummaryItem> chips = [];
+        if (reactions is null)
+        {
+            return chips;
+        }
+
+        for (int i = 0; i < reactions.Count; i++)
+        {
+            ChatReactionSnapshot r = reactions[i];
+            if (r.Count <= 0)
+            {
+                continue;
+            }
+
+            bool mine = r.ReactedByMe;
+            for (int j = 0; !mine && j < r.ReactorIds.Count; j++)
+            {
+                mine = r.ReactorIds[j] == currentMemberId;
+            }
+
+            chips.Add(new ReactionSummaryItem(r.Emoji, r.Count, mine) { ReactorIds = r.ReactorIds });
+        }
+
+        return chips;
     }
 
     public static ConversationRoomItem MapMutualGroup(MutualGroupSnapshot g, DateTimeOffset nowUtc)

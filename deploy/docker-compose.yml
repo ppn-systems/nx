@@ -181,6 +181,10 @@ services:
       NX_RETENTION_SIGN_IN_DAYS: ${NX_RETENTION_SIGN_IN_DAYS:-}
       NX_RETENTION_AUDIT_DAYS: ${NX_RETENTION_AUDIT_DAYS:-}
       NX_RETENTION_PURGE_CLEARED_HISTORY: ${NX_RETENTION_PURGE_CLEARED_HISTORY:-}
+      NX_DSR_DUE_DAYS: ${NX_DSR_DUE_DAYS:-}
+      NX_DSR_EXPORT_TTL_DAYS: ${NX_DSR_EXPORT_TTL_DAYS:-}
+      NX_DSR_EXPORT_MAX_BYTES: ${NX_DSR_EXPORT_MAX_BYTES:-}
+      NX_DSR_POLL_SECONDS: ${NX_DSR_POLL_SECONDS:-}
       NX_BOOTSTRAP_ORG_SLUG: ${NX_BOOTSTRAP_ORG_SLUG:-}
       NX_BOOTSTRAP_ORG_NAME: ${NX_BOOTSTRAP_ORG_NAME:-}
       NX_BOOTSTRAP_OWNER_EMAIL: ${NX_BOOTSTRAP_OWNER_EMAIL:-}
@@ -214,6 +218,7 @@ services:
   connector-zalo:
     <<: *satellite
     profiles: ["omnichannel", "connector-zalo"]
+    mem_limit: 512m # one buffered 50 MiB video peaks near 150 MiB plus the AOT runtime
     image: ghcr.io/ppn-systems/nx-connector-zalo:${NX_IMAGE_TAG:?}
     depends_on:
       postgres:

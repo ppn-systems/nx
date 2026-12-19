@@ -115,9 +115,9 @@ public sealed class ZaloOutboundSenderTests
 
     [Theory]
     [InlineData("video/mp4")]
-    [InlineData("application/pdf")]
-    [InlineData("application/octet-stream")]
-    public async Task NonImageJob_FailsWithAttachmentKindNotSupported(string contentType)
+    [InlineData("audio/ogg")]
+    [InlineData("application/zip")]
+    public async Task VideoAndAudioJobs_FailAttachmentKindNotSupported(string contentType)
     {
         FakeBlobStore blobs = new();
         ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs);
@@ -131,6 +131,101 @@ public sealed class ZaloOutboundSenderTests
         _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
     }
+
+    private (ZaloOutboundSender Sender, OutboundJobRecord Job) QueueAttachmentJob(byte[] bytes, string storedName, string declaredType, string body = "", long? sizeBytes = null)
+    {
+        FakeBlobStore blobs = new();
+        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs);
+        blobs.Objects["org/omni-media/obj"] = (bytes, declaredType);
+        OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: Guid.CreateVersion7(), body);
+        _ = _media.GetOutboundAttachmentAsync(_org, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new OutboundAttachment("org/omni-media/obj", storedName, declaredType, sizeBytes ?? bytes.Length));
+        _ = _api.SendImageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(new ZaloSendResult("zalo-file-1", "cli-file-1"));
+        return (sender, job);
+    }
+
+    [Fact]
+    public async Task PdfJob_IsSentThroughSendImageWithPdfExtension()
+    {
+        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob(MediaBytes.Pdf, "Báo giá.PNG", "application/pdf");
+
+        await sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<byte[]>(), "Báo giá.pdf", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_org, job.Id, "zalo-file-1", "cli-file-1", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ImageJob_WithNonImageStoredName_IsSentWithImageExtension()
+    {
+        (ZaloOutboundSender sender, _) = this.QueueAttachmentJob(MediaBytes.Png, "a.dat", "image/png");
+
+        await sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<byte[]>(), "a.png", Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PdfJob_WithCaption_FailsAttachmentCaptionNotSupportedAndNeverCallsProvider()
+    {
+        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob(MediaBytes.Pdf, "a.pdf", "application/pdf", body: "xin chào");
+
+        await sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "attachment_caption_not_supported", null, Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task PdfJob_BytesAreHtml_FailsAttachmentContentMismatchAndNeverCallsProvider()
+    {
+        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob(MediaBytes.Html, "a.pdf", "application/pdf");
+
+        await sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "attachment_content_mismatch", null, Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
+    }
+
+    [Fact]
+    public async Task ImageJob_BytesArePdf_FailsAttachmentContentMismatch()
+    {
+        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob(MediaBytes.Pdf, "a.png", "image/png");
+
+        await sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "attachment_content_mismatch", null, Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
+    }
+
+    [Fact]
+    public async Task PdfJob_Over25MiB_FailsAttachmentTooLarge()
+    {
+        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob(MediaBytes.Pdf, "a.pdf", "application/pdf", sizeBytes: 26214401);
+
+        await sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "attachment_too_large", null, Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
+    }
+
+    [Theory]
+    [InlineData("", "application/pdf", "file.pdf")]
+    [InlineData(".png", "application/pdf", "file.pdf")]
+    [InlineData("a.png", "application/pdf", "a.pdf")]
+    [InlineData("a.dat", "image/png", "a.png")]
+    [InlineData("a", "image/jpeg", "a.jpg")]
+    [InlineData("x.tar.gz", "image/webp", "x.tar.webp")]
+    [InlineData("../../etc/passwd", "image/gif", "passwd.gif")]
+    [InlineData("C:\\dir\\sub\\photo.JPG", "image/jpeg", "photo.jpg")]
+    public void ProviderFileName_ForcesTheExtensionFromTheSniffedType(string stored, string sniffed, string expected)
+        => Assert.Equal(expected, ZaloOutboundSender.ProviderFileName(stored, sniffed));
+
+    [Fact]
+    public void ProviderFileName_CapsAThreeHundredCharStemAtOneHundred()
+        => Assert.Equal(new string('a', 100) + ".pdf", ZaloOutboundSender.ProviderFileName(new string('a', 300) + ".png", "application/pdf"));
 
     [Fact]
     public async Task ImageJob_WithoutConfiguredBucket_FailsWithoutCallingZalo()
@@ -249,7 +344,7 @@ public sealed class ZaloOutboundSenderTests
         return accountB;
     }
 
-    private OutboundJobRecord QueueJob(int attempts, Guid? attachment)
+    private OutboundJobRecord QueueJob(int attempts, Guid? attachment, string body = "xin chào")
     {
         OutboundJobRecord job = new()
         {
@@ -264,7 +359,7 @@ public sealed class ZaloOutboundSenderTests
         _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns([job]);
         _ = _jobs.GetOutboundDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "xin chào", attachment));
+            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", body, attachment));
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloSendResult("zalo-msg-1", "cli-1"));
         return job;

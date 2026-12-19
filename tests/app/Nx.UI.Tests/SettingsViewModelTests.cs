@@ -510,8 +510,9 @@ public sealed class SettingsViewModelTests
             QuoteReplyPreview? quoteReply,
             bool isInternalNote,
             System.Collections.Generic.IReadOnlyList<Guid> mentionIds,
+            bool mentionAll = false,
             CancellationToken ct = default)
-            => _inner.SendMessageAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, mentionIds, ct);
+            => _inner.SendMessageAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, mentionIds, mentionAll, ct);
 
         public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ReactionSummaryItem>> ToggleReactionAsync(
             Guid roomId,
@@ -522,6 +523,8 @@ public sealed class SettingsViewModelTests
 
         public System.Threading.Tasks.Task MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
             => _inner.MarkReadAsync(roomId, upToRoomSeq, ct);
+
+        public Nx.UI.Core.Abstractions.IRoomPresenceSource Presence => _inner.Presence;
 
         public System.Threading.Tasks.Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
             => _inner.SendTypingAsync(roomId, isTyping, ct);

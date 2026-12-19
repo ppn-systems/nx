@@ -43,21 +43,7 @@ public sealed partial class WorkspaceViewModel
         Guid clientMsgId = Guid.CreateVersion7();
         QuoteReplyPreview? quote = this.ActiveQuoteReply;
         bool isNote = this.IsInternalNoteMode;
-        List<Guid> mentions = [.. _pendingMentionIds];
-        for (int i = 0; i < _cache.ActiveMembers.Count; i++)
-        {
-            ConversationMemberItem member = _cache.ActiveMembers[i];
-            if (member.MemberId == Guid.Empty || string.IsNullOrWhiteSpace(member.DisplayName))
-            {
-                continue;
-            }
-
-            if (normalizedBody.Contains("@" + member.DisplayName, StringComparison.OrdinalIgnoreCase)
-                && !mentions.Contains(member.MemberId))
-            {
-                mentions.Add(member.MemberId);
-            }
-        }
+        ComposerMentionTracker.MentionResolution mentions = _mentions.Resolve(normalizedBody, _cache.ActiveMembers, this.Account.MemberId, allowAll: this.IsGroupOrChannel && !this.IsOmnichannelRoom);
 
         this.ComposerText = string.Empty;
         this.PendingAttachments.Clear();
@@ -68,14 +54,14 @@ public sealed partial class WorkspaceViewModel
         this.IsMobileToolsOpen = false;
         this.IsMobileQuickRepliesOpen = false;
         this.IsMobileStickerOpen = false;
-        _pendingMentionIds.Clear();
+        _mentions.Clear();
         _draftStore.Remove(room.RoomId);
         _ = _session.SaveDraftAsync(room.RoomId, null, CancellationToken.None);
 
         if (queued.Count == 0)
         {
             ChatMessageItem sent = await _session
-                .SendMessageAsync(room.RoomId, clientMsgId, normalizedBody, quote, isNote, mentions, ct)
+                .SendMessageAsync(room.RoomId, clientMsgId, normalizedBody, quote, isNote, mentions.MemberIds, mentions.MentionAll, ct)
                 .ConfigureAwait(true);
             if (sent.DeliveryState == MessageDeliveryState.Failed && room.IsStranger)
             {
@@ -107,7 +93,8 @@ public sealed partial class WorkspaceViewModel
                             string.IsNullOrEmpty(itemBody) ? item.FileName : itemBody,
                             itemQuote,
                             isNote,
-                            i == 0 ? mentions : [],
+                            i == 0 ? mentions.MemberIds : [],
+                            i == 0 && mentions.MentionAll,
                             ct)
                         .ConfigureAwait(true);
 
@@ -414,9 +401,9 @@ public sealed partial class WorkspaceViewModel
             int atIndex = this.ComposerText.LastIndexOf('@');
             string prefix = atIndex >= 0 ? this.ComposerText[..atIndex] : this.ComposerText;
             this.ComposerText = prefix + suggestion.ReplacementText + " ";
-            if (suggestion.TargetMemberId is { } memberId && !_pendingMentionIds.Contains(memberId))
+            if (suggestion.TargetMemberId is { } memberId)
             {
-                _pendingMentionIds.Add(memberId);
+                _mentions.Pick(memberId, suggestion.ReplacementText);
             }
         }
 
@@ -472,10 +459,7 @@ public sealed partial class WorkspaceViewModel
                     : mentionToken + " " + this.ComposerText;
             }
 
-            if (!_pendingMentionIds.Contains(senderId))
-            {
-                _pendingMentionIds.Add(senderId);
-            }
+            _mentions.Pick(senderId, mentionToken);
         }
 
         this.FocusComposerRequested?.Invoke();
@@ -489,21 +473,21 @@ public sealed partial class WorkspaceViewModel
             && !string.IsNullOrWhiteSpace(this.ComposerText);
 
         this.IsShowingTypingIndicator = shouldBeTyping;
-        if (_lastSentTypingState == shouldBeTyping && _lastTypingRoomId == this.ActiveRoomId)
+        if (!shouldBeTyping && _lastSentTypingState == shouldBeTyping && _lastTypingRoomId == this.ActiveRoomId)
         {
             return;
         }
 
         if (_lastSentTypingState && _lastTypingRoomId != Guid.Empty && _lastTypingRoomId != this.ActiveRoomId)
         {
-            _ = _session.SendTypingAsync(_lastTypingRoomId, false);
+            this.Presence.SendTyping(_lastTypingRoomId, false);
         }
 
         if (this.ActiveRoomId != Guid.Empty && (shouldBeTyping || _lastSentTypingState))
         {
             _lastSentTypingState = shouldBeTyping;
             _lastTypingRoomId = this.ActiveRoomId;
-            _ = _session.SendTypingAsync(this.ActiveRoomId, shouldBeTyping);
+            this.Presence.SendTyping(this.ActiveRoomId, shouldBeTyping);
         }
         else
         {
@@ -520,7 +504,10 @@ public sealed partial class WorkspaceViewModel
             _prefs.EnableQuickReplySuggestions,
             _prefs.EnableMentionSuggestions,
             _cache.QuickReplies,
-            _cache.ActiveMembers);
+            _cache.ActiveMembers,
+            this.Account.MemberId,
+            this.IsGroupOrChannel && !this.IsOmnichannelRoom,
+            _loc.Get("ComposerMentionAllHint"));
 
         if (matches.Count == 0)
         {
@@ -569,7 +556,7 @@ public sealed partial class WorkspaceViewModel
 
         this.HasSuggestions = false;
         this.Suggestions.Clear();
-        _pendingMentionIds.Clear();
+        _mentions.Clear();
     }
 
     private RateLimitBannerViewModel? _rateLimit;

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -11,11 +12,14 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Identity;
+using Nx.Abstractions.Persistence.OrgUnits;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.C2S;
+using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
@@ -32,6 +36,7 @@ public sealed class OrgUnitWebSocketIntegrationTests : IAsyncLifetime
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _store = new();
     private InMemoryChatStore _chat = null!;
+    private CountingOrganizationUnitStore _units = null!;
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57370/ws/");
@@ -84,7 +89,11 @@ public sealed class OrgUnitWebSocketIntegrationTests : IAsyncLifetime
                     NullLogger<IdentitySessionService>.Instance);
                 return (service, rbac, authThrottle.ClearConnection);
             },
-            orgUnitFactory: realtime => new OrgUnitService(new InMemoryOrgUnitStore(_chat, _store), realtime, realtime, _time, NullLogger.Instance),
+            orgUnitFactory: realtime =>
+            {
+                _units = new CountingOrganizationUnitStore(new InMemoryOrgUnitStore(_chat, _store));
+                return new OrgUnitService(_units, realtime, realtime, _time, NullLogger.Instance);
+            },
             chatFactory: realtime => ChatComposition.CreateChatRoomService(
                 new ChatStores
                 {
@@ -94,6 +103,7 @@ public sealed class OrgUnitWebSocketIntegrationTests : IAsyncLifetime
                     Moderation = _chat,
                     Preferences = _chat,
                     Pins = _chat,
+                    Reactions = _chat,
                     Search = _chat,
                     Board = _chat,
                     DirectMessagePolicy = _chat,
@@ -185,6 +195,67 @@ public sealed class OrgUnitWebSocketIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task SetOrganizationUnitMembers_AboveWireCap_IsRejectedBeforeHandler_StoreNeverCalled()
+    {
+        SocketSession owner = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "owner@unit.vn", "Owner-Password-123!").ConfigureAwait(true);
+            (OpStatus createStatus, Guid unitId, _) = await owner.UpsertOrgUnitAsync(Guid.Empty, OrgUnitKind.Class, "Cap").ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, createStatus);
+
+            Guid[] tooMany = new Guid[SetOrgUnitMembers.MaxMemberIds + 1];
+            for (int i = 0; i < tooMany.Length; i++)
+            {
+                tooMany[i] = Guid.NewGuid();
+            }
+
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(3));
+            // The dispatcher answers a FAIL directive (MALFORMED_PACKET), never a SetOrgUnitMembersReply, so the request cannot complete normally.
+            Exception? failure = await Record.ExceptionAsync(() => owner.SetOrgUnitMembersAsync(unitId, tooMany, cts.Token)).ConfigureAwait(true);
+            bool gotReply = failure is null;
+
+            Assert.False(gotReply, "An oversized request must not produce a SetOrgUnitMembersReply.");
+            Assert.Equal(0, _units.SetCalls);
+
+            (OpStatus status, int added, int _) = await owner.SetOrgUnitMembersAsync(unitId, [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()]).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Invalid, status);
+            Assert.Equal(0, added);
+            Assert.Equal(1, _units.SetCalls);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SetOrganizationUnitMembers_ExactlyMax_PassesValidator()
+    {
+        SocketSession owner = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "owner@unit.vn", "Owner-Password-123!").ConfigureAwait(true);
+            (_, Guid unitId, _) = await owner.UpsertOrgUnitAsync(Guid.Empty, OrgUnitKind.Class, "Max").ConfigureAwait(true);
+
+            Guid[] atMax = new Guid[SetOrgUnitMembers.MaxMemberIds];
+            for (int i = 0; i < atMax.Length; i++)
+            {
+                atMax[i] = Guid.NewGuid();
+            }
+
+            (OpStatus status, _, _) = await owner.SetOrgUnitMembersAsync(unitId, atMax).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Invalid, status);
+            Assert.Equal(1, _units.SetCalls);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
     private static bool HasPush(ConcurrentQueue<ChatRoomListPush> pushes, Guid roomId, RoomListChangeKind kind)
     {
         foreach (ChatRoomListPush p in pushes)
@@ -234,4 +305,33 @@ public sealed class OrgUnitWebSocketIntegrationTests : IAsyncLifetime
         listener.Stop();
         return port;
     }
+}
+
+/// <summary>Delegating org-unit store that counts <see cref="IOrgUnitStore.SetUnitMembersAsync"/> calls.</summary>
+internal sealed class CountingOrganizationUnitStore(IOrgUnitStore inner) : IOrgUnitStore
+{
+    private int _setCalls;
+
+    public int SetCalls => Volatile.Read(ref this._setCalls);
+
+    public Task<IReadOnlyList<OrgUnitRecord>> ListUnitsAsync(OrganizationId organizationId, CancellationToken ct = default)
+        => inner.ListUnitsAsync(organizationId, ct);
+
+    public Task<(OpStatus Status, IReadOnlyList<MemberId> MemberIds)> ListUnitMembersAsync(OrganizationId organizationId, Guid unitId, CancellationToken ct = default)
+        => inner.ListUnitMembersAsync(organizationId, unitId, ct);
+
+    public Task<OrgUnitMutationOutcome> CreateUnitAsync(OrganizationId organizationId, MemberId actorId, OrgUnitKind kind, string name, DateTimeOffset nowUtc, CancellationToken ct = default)
+        => inner.CreateUnitAsync(organizationId, actorId, kind, name, nowUtc, ct);
+
+    public Task<OrgUnitMutationOutcome> RenameUnitAsync(OrganizationId organizationId, MemberId actorId, Guid unitId, string name, DateTimeOffset nowUtc, CancellationToken ct = default)
+        => inner.RenameUnitAsync(organizationId, actorId, unitId, name, nowUtc, ct);
+
+    public Task<OrgUnitMutationOutcome> SetUnitMembersAsync(OrganizationId organizationId, MemberId actorId, Guid unitId, IReadOnlyList<MemberId> desiredMemberIds, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        _ = Interlocked.Increment(ref this._setCalls);
+        return inner.SetUnitMembersAsync(organizationId, actorId, unitId, desiredMemberIds, nowUtc, ct);
+    }
+
+    public Task<OrgUnitMutationOutcome> DeleteUnitAsync(OrganizationId organizationId, MemberId actorId, Guid unitId, DateTimeOffset nowUtc, CancellationToken ct = default)
+        => inner.DeleteUnitAsync(organizationId, actorId, unitId, nowUtc, ct);
 }

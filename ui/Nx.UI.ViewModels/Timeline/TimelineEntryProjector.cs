@@ -36,7 +36,7 @@ internal static class TimelineEntryProjector
         Func<Guid, bool, Task>? togglePinAsync = null,
         Func<Guid, string, Task>? downloadAttachmentAsync = null,
         Func<Guid, Task>? openSenderProfileAsync = null,
-        IReadOnlyList<string>? knownMentionNames = null,
+        IReadOnlyDictionary<Guid, string>? mentionDirectory = null,
         IReadOnlySet<Guid>? starredMessageIds = null,
         Action<ChatMessageItem>? openShareModal = null,
         Func<string, Task>? copyMessageTextAsync = null,
@@ -53,7 +53,8 @@ internal static class TimelineEntryProjector
         Func<Guid, Task<byte[]?>>? downloadObjectBytes = null,
         IVideoPlaybackService? videoPlayback = null,
         Action<ChatMessageItem>? beginEditMessage = null,
-        Action<Guid>? beginRecallMessage = null)
+        Action<Guid>? beginRecallMessage = null,
+        Func<Guid, string?>? seenByLabelOf = null)
     {
         Dictionary<Guid, ChatMessageItem> byId = new(messages.Count);
         for (int k = 0; k < messages.Count; k++)
@@ -161,10 +162,7 @@ internal static class TimelineEntryProjector
                     new AsyncRelayCommand(() => toggleReactionAsync(capturedRoomId, capturedMsgId, capturedEmoji))));
             }
 
-            bool hasReactionPicker = room.ExternalChannel == ExternalChannelKind.ZaloPersonal
-                && !msg.IsInternalNote
-                && !msg.IsRecalled
-                && msg.DeliveryState == MessageDeliveryState.Sent;
+            bool hasReactionPicker = ReactionBarBuilder.OffersPicker(room, msg);
 
             string recalledShort = loc.Get("MessageRecalledShort");
             string accessibleSummary = string.Create(
@@ -188,10 +186,10 @@ internal static class TimelineEntryProjector
             bool showTimestamp = isLastInGroup || msg.IsEdited || msg.IsPinned || isStarred;
             IReadOnlyList<MessageTextSpan> bodySpans = msg.IsRecalled || string.IsNullOrEmpty(msg.Body)
                 ? []
-                : MessageRichTextTokenizer.Tokenize(msg.Body, knownMentionNames);
+                : MentionSpanResolver.Tokenize(msg, room, mentionDirectory);
             string? initialLocalPath = msg.Attachment is null ? null : resolveSavedAttachmentPath?.Invoke(msg.MessageId);
             bool hasBottomDeliveryPill = msg.MessageId == lastOutgoingMessageId;
-            string bottomDeliveryPillText = hasBottomDeliveryPill ? FormatBottomDeliveryLabel(msg, loc) : string.Empty;
+            string bottomDeliveryPillText = hasBottomDeliveryPill ? seenByLabelOf?.Invoke(msg.MessageId) ?? FormatBottomDeliveryLabel(msg, loc) : string.Empty;
             ChatMessageItem capturedMessage = msg;
             string capturedBody = msg.Body;
 
@@ -329,7 +327,7 @@ internal static class TimelineEntryProjector
                 HasReactionPicker = hasReactionPicker,
                 IsReactionPickerEnabled = !room.IsExternalSendUnavailable,
                 ReactionPickerAccessibleName = loc.Get("ReactionPickerAccessibleName"),
-                ReactionChoices = hasReactionPicker ? BuildReactionChoices(room.RoomId, msg, loc, toggleReactionAsync) : [],
+                ReactionChoices = hasReactionPicker ? ReactionBarBuilder.BuildChoices(room.RoomId, msg, loc, toggleReactionAsync) : [],
                 CanEditMessage = canEdit,
                 CanRecallMessage = canRecall,
                 EditActionLabel = loc.Get("MessageActionEdit"),
@@ -342,36 +340,6 @@ internal static class TimelineEntryProjector
         }
 
         return entries;
-    }
-
-    private static List<ReactionChoiceViewModel> BuildReactionChoices(
-        Guid roomId,
-        ChatMessageItem msg,
-        LocalizationService loc,
-        Func<Guid, Guid, string, Task> toggleReactionAsync)
-    {
-        string mine = string.Empty;
-        for (int i = 0; i < msg.Reactions.Count; i++)
-        {
-            if (msg.Reactions[i].ReactedByMe)
-            {
-                mine = msg.Reactions[i].Emoji;
-            }
-        }
-
-        Guid messageId = msg.MessageId;
-        List<ReactionChoiceViewModel> choices = new(ZaloReactionCatalog.Choices.Count);
-        foreach (ZaloReactionChoice choice in ZaloReactionCatalog.Choices)
-        {
-            string emoji = choice.Emoji;
-            choices.Add(new ReactionChoiceViewModel(
-                emoji,
-                loc.Get(choice.NameKey),
-                string.Equals(mine, emoji, StringComparison.Ordinal),
-                new AsyncRelayCommand(() => toggleReactionAsync(roomId, messageId, emoji))));
-        }
-
-        return choices;
     }
 
     private static string FormatDeliveryGlyph(ChatMessageItem msg)
