@@ -23,10 +23,9 @@ public sealed record QuoteDispatch(
     public const int MaxQuoteContentLength = 200;
 }
 
-/// <summary>What a connector needs to react to a message.</summary>
+/// <summary>What a connector needs to react to a message; the job is always a react job.</summary>
 public sealed record ActionDispatch(
     Guid JobId,
-    OutboundJobKind Kind,
     Guid MessageId,
     string ProviderThreadId,
     string ProviderMessageId,

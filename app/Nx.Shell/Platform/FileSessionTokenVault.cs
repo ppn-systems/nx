@@ -42,6 +42,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     private readonly Func<byte[], byte[]>? _protect;
     private readonly Func<byte[], byte[]>? _unprotect;
     private readonly Func<byte[], bool>? _isCurrentFormat;
+    private readonly TimeProvider _time;
     private readonly Lock _gate = new();
     private bool _upgradeAttempted;
 
@@ -51,8 +52,10 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     /// <param name="unprotect">Reverses <paramref name="protect"/> after the file is read.</param>
     /// <param name="retryDelay">Waits between read attempts; defaults to <see cref="Thread.Sleep(TimeSpan)"/>.</param>
     /// <param name="isCurrentFormat">Returns <see langword="false"/> for stored bytes that should be rewritten in the current format; <see langword="null"/> never upgrades.</param>
-    public FileSessionTokenVault(string? filePath = null, Func<byte[], byte[]>? protect = null, Func<byte[], byte[]>? unprotect = null, Action<TimeSpan>? retryDelay = null, Func<byte[], bool>? isCurrentFormat = null)
+    /// <param name="timeProvider">Clock for the quarantine file name; defaults to <see cref="TimeProvider.System"/>.</param>
+    public FileSessionTokenVault(string? filePath = null, Func<byte[], byte[]>? protect = null, Func<byte[], byte[]>? unprotect = null, Action<TimeSpan>? retryDelay = null, Func<byte[], bool>? isCurrentFormat = null, TimeProvider? timeProvider = null)
     {
+        _time = timeProvider ?? TimeProvider.System;
         _isCurrentFormat = isCurrentFormat;
         _retryDelay = retryDelay ?? Thread.Sleep;
         _path = filePath ?? ClientStoragePaths.SessionVaultFilePath;
@@ -286,7 +289,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     {
         try
         {
-            string target = _path + ".corrupt-" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
+            string target = _path + ".corrupt-" + _time.GetUtcNow().ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
             File.Move(_path, target, overwrite: false);
             this.PruneQuarantine();
         }

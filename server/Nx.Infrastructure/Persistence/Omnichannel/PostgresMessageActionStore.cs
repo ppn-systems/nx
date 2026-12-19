@@ -81,12 +81,11 @@ public sealed class PostgresMessageActionStore : IMessageActionStore
 
                 return new ActionDispatch(
                     reader.GetGuid(0),
-                    (OutboundJobKind)reader.GetInt16(1),
-                    reader.GetGuid(2),
+                    reader.GetGuid(1),
+                    reader.GetString(2),
                     reader.GetString(3),
                     reader.GetString(4),
-                    reader.GetString(5),
-                    (Reaction)(byte)reader.GetInt16(6));
+                    (Reaction)(byte)reader.GetInt16(5));
             }
         }
     }

@@ -148,7 +148,7 @@ public sealed class ZaloOutboundTimeoutTests
                 OutboundJobRecord action = job with { Kind = OutboundJobKind.React };
                 _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([action]);
                 _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-                    .Returns(new ActionDispatch(job.Id, action.Kind, job.MessageId, "thread-9", "m-1", "cli-1", Reaction.Like));
+                    .Returns(new ActionDispatch(job.Id, job.MessageId, "thread-9", "m-1", "cli-1", Reaction.Like));
                 _ = _api.AddReactionAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ZaloReactionType>(), Arg.Any<CancellationToken>())
                     .Returns(c => HangVoidAsync(began, c.Arg<CancellationToken>()));
                 break;

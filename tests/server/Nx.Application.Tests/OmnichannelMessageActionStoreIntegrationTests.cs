@@ -171,7 +171,6 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         Assert.Null(await _stores.MessageActions.EnqueueReactionAsync(s.Organization, Guid.CreateVersion7(), reply.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true));
 
         ActionDispatch action = (await _stores.MessageActions.GetActionDispatchAsync(s.Organization, first.JobId).ConfigureAwait(true))!;
-        Assert.Equal(OutboundJobKind.React, action.Kind);
         Assert.Equal("prov-out-1", action.ProviderMessageId);
         Assert.Equal("cli-out-1", action.ProviderCliMessageId);
         Assert.Equal(reply.MessageId, action.MessageId);
@@ -206,7 +205,6 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         Seeded s = await this.SeedConversationAsync("react").ConfigureAwait(true);
         EnqueueActionResult job = (await _stores!.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, s.InboundMessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
         ActionDispatch action = (await _stores.MessageActions.GetActionDispatchAsync(s.Organization, job.JobId).ConfigureAwait(true))!;
-        Assert.Equal(OutboundJobKind.React, action.Kind);
         Assert.Equal(Reaction.Heart, action.Reaction);
 
         NpgsqlConnection listener = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);

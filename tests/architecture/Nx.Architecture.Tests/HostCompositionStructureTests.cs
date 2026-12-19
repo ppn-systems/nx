@@ -63,6 +63,17 @@ public sealed class HostCompositionStructureTests
     }
 
     [Fact]
+    public void HostWorkers_Start_ValidatesRoutingBeforeConstructingInboundWorker()
+    {
+        string workers = Read("Composition/HostWorkers.cs");
+        int validation = workers.IndexOf("ArgumentNullException.ThrowIfNull(routing", StringComparison.Ordinal);
+        int inboundConstruction = workers.IndexOf("OmnichannelInboundWorker inboundWorker = new(", StringComparison.Ordinal);
+        Assert.True(validation >= 0 && inboundConstruction >= 0, "Start must validate routing and construct the inbound worker.");
+        Assert.True(validation < inboundConstruction, "Every throwing validation must run before the inbound worker is constructed.");
+        Assert.DoesNotContain("?? throw", workers[inboundConstruction..], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PostgresHost_KeepsStartupSideEffectOrder()
     {
         string host = Read("Composition/PostgresHost.cs");
