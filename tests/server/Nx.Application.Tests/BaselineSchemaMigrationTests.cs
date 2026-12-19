@@ -64,7 +64,7 @@ public sealed class BaselineSchemaMigrationTests
     ];
 
     [Fact]
-    public void EmbeddedMigrations_OnlyTheBaseline_IsPresent()
+    public void EmbeddedMigrations_ExactlyTheKnownSet_ArePresent()
     {
         string[] sqlResources =
         [
@@ -73,7 +73,7 @@ public sealed class BaselineSchemaMigrationTests
                 .OrderBy(static name => name, StringComparer.Ordinal),
         ];
 
-        Assert.Equal([BaselineResourceName], sqlResources);
+        Assert.Equal([BaselineResourceName, "Nx.Infrastructure.Migrations.Scripts.0002_registry_external_account_uid.sql"], sqlResources);
     }
 
     [Fact]
