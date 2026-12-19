@@ -1356,10 +1356,23 @@
 
                 <!-- 9. Search in Chat Sub-Pane -->
                 <StackPanel IsVisible="{Binding DetailsDrawer.IsSearchInChat}" Spacing="10" Margin="14,12">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <RadioButton GroupName="InChatSearchScope"
+                                     Content="{Binding L.SearchScopeThisChat}"
+                                     IsChecked="{Binding InChatSearch.IsThisChatScope, Mode=TwoWay}" />
+                        <RadioButton GroupName="InChatSearchScope"
+                                     Content="{Binding L.SearchScopeAllChats}"
+                                     IsChecked="{Binding InChatSearch.IsAllChatsScope, Mode=TwoWay}" />
+                    </StackPanel>
                     <Grid ColumnDefinitions="*,6,Auto">
-                        <TextBox Grid.Column="0"
+                        <TextBox x:Name="InChatSearchBox"
+                                 Grid.Column="0"
                                  Text="{Binding InChatSearch.Query, Mode=TwoWay}"
-                                 PlaceholderText="{Binding L.SearchInChatPlaceholder}" />
+                                 PlaceholderText="{Binding L.SearchInChatPlaceholder}">
+                            <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding InChatSearch.ExecuteCommand}" />
+                            </TextBox.KeyBindings>
+                        </TextBox>
                         <Button Grid.Column="2"
                                 Command="{Binding InChatSearch.ExecuteCommand}"
                                 Padding="10,6"
@@ -1368,11 +1381,36 @@
                             <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="14" Height="14" Foreground="#FFFFFF" />
                         </Button>
                     </Grid>
+                    <TextBlock Text="{Binding L.SearchMinLengthHint}"
+                               IsVisible="{Binding InChatSearch.ShowMinLengthHint}"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock Text="{Binding L.SearchSearching}"
+                               IsVisible="{Binding InChatSearch.IsSearching}"
+                               FontSize="12"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock Text="{Binding L.SearchNoResults}"
+                               IsVisible="{Binding InChatSearch.HasNoResults}"
+                               FontSize="12.5"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock Text="{Binding InChatSearch.Notice}"
+                               IsVisible="{Binding InChatSearch.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               FontSize="12.5"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextSecondary}" />
                     <ItemsControl ItemsSource="{Binding InChatSearch.Results}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:RoomSearchHitViewModel">
                                 <Button Command="{Binding JumpCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
                                     <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding RoomTitle}"
+                                                   IsVisible="{Binding RoomTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                   FontSize="11.5"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource Nx.Accent}" />
                                         <Grid ColumnDefinitions="*,Auto">
                                             <TextBlock Text="{Binding SenderName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <TextBlock Grid.Column="1" Text="{Binding TimestampText}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
@@ -1383,6 +1421,14 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <Button Command="{Binding InChatSearch.LoadMoreCommand}"
+                            IsVisible="{Binding InChatSearch.CanLoadMore}"
+                            Content="{Binding L.SearchLoadMore}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Padding="8,7"
+                            CornerRadius="8"
+                            Background="{DynamicResource Nx.Surface}" />
                 </StackPanel>
             </Grid>
         </ScrollViewer>

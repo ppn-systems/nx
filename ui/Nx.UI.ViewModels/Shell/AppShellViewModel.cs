@@ -34,6 +34,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private readonly IdleLockMonitor _idleLockMonitor;
     private readonly Func<IWorkspaceSession>? _showcaseSessionFactory;
     private readonly IFilePickerService _filePickerService;
+    private readonly IVideoPlaybackService? _videoPlayback;
     private readonly IScreenCaptureService _screenCaptureService;
     private readonly IClipboardService _clipboardService;
     private readonly IServerConnectionGateway _gateway;
@@ -56,8 +57,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         IFilePickerService filePickerService,
         TimeProvider? time = null,
         TimeSpan? idleLockTimeout = null,
-        Func<IWorkspaceSession>? showcaseSessionFactory = null)
+        Func<IWorkspaceSession>? showcaseSessionFactory = null,
+        IVideoPlaybackService? videoPlayback = null)
     {
+        _videoPlayback = videoPlayback;
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(connectionGateway);
         ArgumentNullException.ThrowIfNull(localization);
@@ -262,7 +265,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             text => _clipboardService.SetTextAsync(text),
             () => _clipboardService.GetMediaFilesAsync(),
             includeWindow => this.CaptureScreenAsync(includeWindow),
-            bytes => _clipboardService.SetImageAsync(bytes));
+            bytes => _clipboardService.SetImageAsync(bytes),
+            _videoPlayback);
         workspace.ApplyPreferences(this.Settings.ToPreferences());
         workspace.SetCompactLayout(this.IsCompactLayout);
 
@@ -465,6 +469,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         bool wasActive = ReferenceEquals(this.ActiveWorkspace, workspace);
         _ = _scopes.Remove(scopeKey);
+        _videoPlayback?.SweepTemporaryCopies();
 
         // Explicit sign-out only: stop pushes to this device and tell the server before the socket closes. A session ended
         // by the server, and app quit (which disposes workspaces elsewhere), send nothing.

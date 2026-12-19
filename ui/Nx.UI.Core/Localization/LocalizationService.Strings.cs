@@ -1365,4 +1365,34 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>ReactionPickerAccessibleName</c>.</summary>
     public string ReactionPickerAccessibleName => this.Get(nameof(this.ReactionPickerAccessibleName));
+
+    /// <summary>Localized string <c>SearchScopeThisChat</c>.</summary>
+    public string SearchScopeThisChat => this.Get(nameof(this.SearchScopeThisChat));
+
+    /// <summary>Localized string <c>SearchScopeAllChats</c>.</summary>
+    public string SearchScopeAllChats => this.Get(nameof(this.SearchScopeAllChats));
+
+    /// <summary>Localized string <c>SearchNoResults</c>.</summary>
+    public string SearchNoResults => this.Get(nameof(this.SearchNoResults));
+
+    /// <summary>Localized string <c>SearchLoadMore</c>.</summary>
+    public string SearchLoadMore => this.Get(nameof(this.SearchLoadMore));
+
+    /// <summary>Localized string <c>SearchMinLengthHint</c>.</summary>
+    public string SearchMinLengthHint => this.Get(nameof(this.SearchMinLengthHint));
+
+    /// <summary>Localized string <c>SearchMessageUnavailable</c>.</summary>
+    public string SearchMessageUnavailable => this.Get(nameof(this.SearchMessageUnavailable));
+
+    /// <summary>Localized string <c>SearchSearching</c>.</summary>
+    public string SearchSearching => this.Get(nameof(this.SearchSearching));
+
+    /// <summary>Localized string <c>AttachmentTooLarge</c>.</summary>
+    public string AttachmentTooLarge => this.Get(nameof(this.AttachmentTooLarge));
+
+    /// <summary>Localized string <c>AttachmentVideoOpening</c>.</summary>
+    public string AttachmentVideoOpening => this.Get(nameof(this.AttachmentVideoOpening));
+
+    /// <summary>Localized string <c>AttachmentVideoFailed</c>.</summary>
+    public string AttachmentVideoFailed => this.Get(nameof(this.AttachmentVideoFailed));
 }

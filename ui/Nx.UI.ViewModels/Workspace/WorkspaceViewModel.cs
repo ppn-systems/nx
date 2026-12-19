@@ -31,6 +31,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly Action? _onBadgeCountsChanged;
     private readonly Action<Guid, string, string>? _onIncomingNotificationCandidate;
     private readonly IFilePickerService _filePickerService;
+    private readonly IVideoPlaybackService? _videoPlayback;
     private readonly Func<Guid, Task>? _onOpenMemberProfile;
     private readonly Func<string, Task>? _clipboardTextWriter;
     private readonly Func<Task<IReadOnlyList<PickedMediaFile>>>? _clipboardMediaProvider;
@@ -63,7 +64,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         Func<string, Task>? clipboardTextWriter = null,
         Func<Task<IReadOnlyList<PickedMediaFile>>>? clipboardMediaProvider = null,
         Func<bool, Task>? captureScreenRequested = null,
-        Func<byte[], Task>? clipboardImageWriter = null)
+        Func<byte[], Task>? clipboardImageWriter = null,
+        IVideoPlaybackService? videoPlayback = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(dispatcher);
@@ -78,6 +80,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _clipboardTextProvider = clipboardTextProvider;
         _onIncomingNotificationCandidate = onIncomingNotificationCandidate;
         _filePickerService = filePickerService;
+        _videoPlayback = videoPlayback;
         _onOpenMemberProfile = onOpenMemberProfile;
         _clipboardTextWriter = clipboardTextWriter;
         _clipboardMediaProvider = clipboardMediaProvider;
@@ -184,14 +187,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.TryGetAvatar);
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
         this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(_session, _loc, this, () => this.Account, () => this.ShowSelfOnlineStatus, () => this.CanAssignOmnichannel, _cache.UpdateRoom);
-        this.SharedMedia = new RoomSharedMediaViewModel(
-            _loc,
-            _time,
-            roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null,
-            this.JumpToMessage,
-            this.DownloadAttachmentAsync,
-            this.OpenPhotoViewer,
-            url => this.OpenExternalUriRequested?.Invoke(url));
+        this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null, this.JumpToMessage, this.DownloadAttachmentAsync, this.OpenPhotoViewer, url => this.OpenExternalUriRequested?.Invoke(url));
         this.Board = new RoomBoardViewModel(_session, _loc, _time, this);
         this.QuickBoardModal = new QuickBoardModalViewModel(
             _session,
@@ -211,7 +207,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.MessageDetails = new MessageDetailsModalViewModel(
             _loc,
             roomId => _cache.FindRoom(roomId)?.Title ?? this.ActiveRoomTitle);
-        this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, this, this.JumpToMessage);
+        this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, this, new MessageJumpCoordinator(this, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync, id => _cache.FindRoom(id)?.Title));
         this.Management = new RoomManagementViewModel(
             _session,
             this,

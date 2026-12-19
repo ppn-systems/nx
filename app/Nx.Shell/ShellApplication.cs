@@ -55,7 +55,9 @@ public sealed class ShellApplication : Application
         LocalStorageUsageService storageService = new();
         DesktopStartupRegistrationService startupService = new();
         DesktopNotificationService notificationService = new();
-        DesktopFilePickerService filePickerService = new(() => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView));
+        DesktopFilePickerService filePickerService = new(() => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView), tooLargeMessage: () => localization.AttachmentTooLarge);
+        Nx.Shell.Services.VideoPlaybackService videoPlayback = Nx.Shell.Services.VideoPlaybackService.CreateForShell(() => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView));
+        videoPlayback.SweepTemporaryCopies();
         DesktopScreenCaptureService screenCaptureService = new(() => _mainWindow, localization);
         ClipboardService clipboardService = new(() => (Visual?)_rootView ?? _mainWindow);
         _shellViewModel = new AppShellViewModel(
@@ -69,7 +71,8 @@ public sealed class ShellApplication : Application
             screenCaptureService,
             clipboardService,
             filePickerService,
-            showcaseSessionFactory: ShowcaseHost.SessionFactory);
+            showcaseSessionFactory: ShowcaseHost.SessionFactory,
+            videoPlayback: videoPlayback);
         if (ShowcaseHost.SessionFactory is { } createShowcase)
         {
             _ = _shellViewModel.AttachSessionAsync(createShowcase());

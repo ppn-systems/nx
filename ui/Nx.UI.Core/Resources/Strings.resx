@@ -1746,4 +1746,34 @@
   <data name="ReactionPickerAccessibleName" xml:space="preserve">
     <value>Chọn cảm xúc</value>
   </data>
+  <data name="SearchScopeThisChat" xml:space="preserve">
+    <value>Trong cuộc trò chuyện này</value>
+  </data>
+  <data name="SearchScopeAllChats" xml:space="preserve">
+    <value>Tất cả cuộc trò chuyện</value>
+  </data>
+  <data name="SearchNoResults" xml:space="preserve">
+    <value>Không tìm thấy tin nhắn phù hợp.</value>
+  </data>
+  <data name="SearchLoadMore" xml:space="preserve">
+    <value>Tải thêm kết quả</value>
+  </data>
+  <data name="SearchMinLengthHint" xml:space="preserve">
+    <value>Nhập ít nhất 2 ký tự rồi nhấn Enter để tìm.</value>
+  </data>
+  <data name="SearchMessageUnavailable" xml:space="preserve">
+    <value>Tin nhắn này không còn khả dụng.</value>
+  </data>
+  <data name="SearchSearching" xml:space="preserve">
+    <value>Đang tìm…</value>
+  </data>
+  <data name="AttachmentTooLarge" xml:space="preserve">
+    <value>Tệp vượt quá giới hạn 50 MB.</value>
+  </data>
+  <data name="AttachmentVideoOpening" xml:space="preserve">
+    <value>Đang mở video…</value>
+  </data>
+  <data name="AttachmentVideoFailed" xml:space="preserve">
+    <value>Không mở được video</value>
+  </data>
 </root>

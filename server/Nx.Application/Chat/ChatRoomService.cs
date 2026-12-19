@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
@@ -258,8 +259,9 @@ public sealed class ChatRoomService : IChatRoomService
         DateTimeOffset? fromUtc,
         DateTimeOffset? toUtc,
         int limit,
+        SearchCursor? before = null,
         CancellationToken ct = default)
-        => _preferences.SearchRoomMessagesAsync(context, roomId, query, senderMemberId, fromUtc, toUtc, limit, ct);
+        => _preferences.SearchRoomMessagesAsync(context, roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct);
 
     /// <inheritdoc />
     public Task<(OpStatus Status, IReadOnlyList<RoomSummaryRecord> Rooms)> ListMutualGroupsAsync(
