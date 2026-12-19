@@ -171,6 +171,15 @@ public static class ChatOpCode
     /// <summary>Server reply carrying a page of oversee room history.</summary>
     public const ushort ReadOverseeRoomHistoryReply = 0x2073;
 
+    /// <summary>Client request announcing that the caller started or stopped typing in a room. Replies with <c>MutationResult</c>.</summary>
+    public const ushort SetTyping = 0x2080;
+
+    /// <summary>Client request loading the other members' read positions for a room.</summary>
+    public const ushort GetRoomReadStates = 0x2082;
+
+    /// <summary>Server reply carrying the other members' read positions for a room.</summary>
+    public const ushort GetRoomReadStatesReply = 0x2083;
+
     /// <summary>Unsolicited server push delivering a committed room timeline change.</summary>
     public const ushort RoomTimelineEvent = 0x2800;
 
@@ -182,4 +191,10 @@ public static class ChatOpCode
 
     /// <summary>Unsolicited server push notifying a member of friend, request, invitation, or privacy changes.</summary>
     public const ushort ContactsChangedEvent = 0x2803;
+
+    /// <summary>Unsolicited ephemeral server push telling room members that another member started or stopped typing.</summary>
+    public const ushort RoomTypingEvent = 0x2804;
+
+    /// <summary>Unsolicited server push telling members of a small room that another member advanced their read position.</summary>
+    public const ushort RoomReadReceiptEvent = 0x2805;
 }
