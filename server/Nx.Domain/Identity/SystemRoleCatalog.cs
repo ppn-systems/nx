@@ -22,7 +22,7 @@ public static class SystemRoleCatalog
     /// <summary>Slug of the organization administrator role.</summary>
     public const string AdminSlug = "admin";
 
-    /// <summary>Slug of the omnichannel/chat supervisor role.</summary>
+    /// <summary>Slug of the omnichannel supervisor role (member-level chat; no chat moderation).</summary>
     public const string SupervisorSlug = "supervisor";
 
     /// <summary>Slug of the audited read-only oversee role (must be granted explicitly).</summary>
@@ -96,7 +96,16 @@ public static class SystemRoleCatalog
                     Permissions.PasswordChangeOwn,
                     Permissions.OrganizationMemberRead,
                     Permissions.OrganizationRoleRead,
-                    "chat.*",
+                    Permissions.ChatDirectOpen,
+                    Permissions.ChatChannelJoinPublic,
+                    Permissions.ChatChannelCreatePublic,
+                    Permissions.ChatChannelCreatePrivate,
+                    Permissions.ChatMessagePost,
+                    Permissions.ChatMessageEditOwn,
+                    Permissions.ChatMessageDeleteOwn,
+                    Permissions.ChatMessagePin,
+                    Permissions.ChatMentionAll,
+                    Permissions.ChatRoomManageMembers,
                     "omnichannel.*",
                 ],
                 CreatedAt = createdAtUtc,

@@ -44,6 +44,9 @@ public static class ComposerLimits
     /// <summary>Maximum source contacts merged into one contact.</summary>
     public const int MaxMergeSources = MergeContacts.MaxSourceContactIds;
 
+    /// <summary>Maximum tags on one omnichannel conversation.</summary>
+    public const int MaxTagsPerConversation = SetConversationTags.MaxTagIds;
+
     /// <summary>Maximum conversation labels on one room.</summary>
     public const int MaxLabelsPerRoom = SetRoomConversationLabels.MaxLabelIds;
 

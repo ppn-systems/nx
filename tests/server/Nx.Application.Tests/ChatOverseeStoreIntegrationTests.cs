@@ -193,6 +193,48 @@ public sealed class ChatOverseeStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(0, await _db.AdminScalarAsync<int>("SELECT count(*)::int FROM room_member WHERE organization_id = $1 AND member_id = $2", organization.Value, members[0].Value).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task ReadOverseeHistory_ReturnsReactionChips_ViewerNeutral()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("ovsx", 3).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[1], [members[1], members[2]]).ConfigureAwait(true);
+        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[1], "co phan ung")).ConfigureAwait(true);
+        await this.InsertReactionAsync(organization, room, sent.Message!.Id, members[1], 2).ConfigureAwait(true);
+        await this.InsertReactionAsync(organization, room, sent.Message.Id, members[2], 1).ConfigureAwait(true);
+
+        OverseeReadOutcome outcome = await _store.ReadOverseeHistoryAsync(organization, members[0], room, long.MaxValue, 50, _db.Now).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, outcome.Status);
+        MessageReactionSummary chip = Assert.Single(Assert.Single(outcome.Messages).Reactions);
+        Assert.Equal(2, chip.Count);
+        Assert.False(chip.ReactedByMe);
+        Assert.Equal([members[1], members[2]], [.. chip.ReactorIds]);
+        Assert.Equal(1, await this.AuditCountAsync(organization, AuditAction.ChatOverseeRoomRead).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ReadOverseeHistory_WithReactions_LeavesRoomAndReactionsUntouched()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("ovsy", 3).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[1], [members[1], members[2]]).ConfigureAwait(true);
+        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[1], "doc thoi")).ConfigureAwait(true);
+        await this.InsertReactionAsync(organization, room, sent.Message!.Id, members[2], 1).ConfigureAwait(true);
+
+        const string Snapshot = "SELECT (SELECT count(*) FROM message_reaction WHERE organization_id = $1)::text || '/' || (SELECT last_seq FROM room WHERE id = $2)::text || '/' || coalesce((SELECT string_agg(mod_seq::text, ',' ORDER BY seq) FROM message WHERE organization_id = $1), '')";
+        List<object?[]> before = await _db.AdminRowsAsync(Snapshot, organization.Value, room.Value).ConfigureAwait(true);
+
+        OverseeReadOutcome outcome = await _store.ReadOverseeHistoryAsync(organization, members[0], room, long.MaxValue, 50, _db.Now).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, outcome.Status);
+        List<object?[]> after = await _db.AdminRowsAsync(Snapshot, organization.Value, room.Value).ConfigureAwait(true);
+        Assert.Equal(before.Single()[0], after.Single()[0]);
+        Assert.Equal(1, await this.AuditCountAsync(organization, AuditAction.ChatOverseeRoomRead).ConfigureAwait(true));
+    }
+
+    private Task InsertReactionAsync(OrganizationId organization, RoomId room, MessageId message, MemberId member, int secondsAgo)
+        => _db.ExecAdminAsync(
+            $"INSERT INTO message_reaction (organization_id, room_id, message_id, member_id, emoji, created_at) VALUES ('{organization.Value}', '{room.Value}', '{message.Value}', '{member.Value}', '{"\U0001F44D"}', now() - interval '{secondsAgo} seconds')");
+
     private async Task<string> StateFingerprintAsync(OrganizationId organization)
     {
         List<object?[]> members = await _db.AdminRowsAsync(

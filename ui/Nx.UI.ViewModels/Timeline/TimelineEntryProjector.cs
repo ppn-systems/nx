@@ -159,7 +159,7 @@ internal static class TimelineEntryProjector
                     r.Emoji,
                     r.Count,
                     r.ReactedByMe,
-                    new AsyncRelayCommand(() => toggleReactionAsync(capturedRoomId, capturedMsgId, capturedEmoji))));
+                    new AsyncRelayCommand(() => toggleReactionAsync(capturedRoomId, capturedMsgId, capturedEmoji), () => !room.IsOverseeReadOnly)));
             }
 
             bool hasReactionPicker = ReactionBarBuilder.OffersPicker(room, msg);

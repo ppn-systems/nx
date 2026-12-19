@@ -1944,4 +1944,7 @@
   <data name="LabelRoomLimitExceededFormat" xml:space="preserve">
     <value>A tag can cover at most {0} conversations.</value>
   </data>
+  <data name="MentionLimitExceededFormat" xml:space="preserve">
+    <value>A message can mention at most {0} people.</value>
+  </data>
 </root>
