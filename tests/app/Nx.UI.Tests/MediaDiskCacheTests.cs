@@ -3,6 +3,8 @@
 
 using System;
 using System.IO;
+using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Storage;
@@ -13,6 +15,7 @@ namespace Nx.UI.Tests;
 public sealed class MediaDiskCacheTests : IDisposable
 {
     private const string Scope = "0123456789abcdef";
+    private static readonly string[] s_expectedSurface = [".ctor", "Contains", "GetPath", "TryReadAsync", "WriteAsync"];
     private readonly string _root = Path.Combine(Path.GetTempPath(), "nx-media-" + Guid.NewGuid().ToString("N"));
 
     public void Dispose()
@@ -98,6 +101,69 @@ public sealed class MediaDiskCacheTests : IDisposable
         Assert.Equal(
             UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
             File.GetUnixFileMode(Path.Combine(_root, Scope)));
+    }
+
+    [Fact]
+    public void PublicSurface_IsPinned()
+    {
+        string[] names =
+        [
+            .. typeof(MediaDiskCache)
+                .GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Select(static m => m.Name)
+                .Distinct()
+                .Order(StringComparer.Ordinal),
+        ];
+
+        Assert.Equal(s_expectedSurface, names);
+        Assert.DoesNotContain(names, static n => n.StartsWith("Delete", StringComparison.Ordinal) || n.StartsWith("Clear", StringComparison.Ordinal) || n.StartsWith("Wipe", StringComparison.Ordinal) || n.StartsWith("Purge", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WriteAsync_Overwrite_ReturnsNewestBytes()
+    {
+        MediaDiskCache cache = new(Scope, _root);
+        Guid id = Guid.CreateVersion7();
+
+        await cache.WriteAsync(id, [1, 1, 1]);
+        await cache.WriteAsync(id, [2, 2, 2, 2]);
+
+        Assert.Equal(new byte[] { 2, 2, 2, 2 }, await cache.TryReadAsync(id));
+    }
+
+    [Fact]
+    public async Task TryReadAsync_UnknownId_ReturnsNull()
+    {
+        MediaDiskCache cache = new(Scope, _root);
+
+        Assert.Null(await cache.TryReadAsync(Guid.CreateVersion7()));
+    }
+
+    [Fact]
+    public async Task TwoScopes_AreIsolated()
+    {
+        MediaDiskCache a = new("0123456789abcdef", _root);
+        MediaDiskCache b = new("fedcba9876543210", _root);
+        Guid id = Guid.CreateVersion7();
+
+        await a.WriteAsync(id, [1, 2, 3]);
+        Assert.False(b.Contains(id));
+        await b.WriteAsync(id, [4, 5, 6]);
+
+        Assert.Equal(new byte[] { 1, 2, 3 }, await a.TryReadAsync(id));
+        Assert.Equal(new byte[] { 4, 5, 6 }, await b.TryReadAsync(id));
+    }
+
+    [Fact]
+    public async Task WriteAsync_CurrentlyStoresPlaintext()
+    {
+        MediaDiskCache cache = new(Scope, _root);
+        Guid id = Guid.CreateVersion7();
+        byte[] marker = "Secret-Media-Marker"u8.ToArray();
+
+        await cache.WriteAsync(id, marker);
+
+        Assert.Equal(marker, await File.ReadAllBytesAsync(cache.GetPath(id)));
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "Response ownership passes to HttpClient.")]
