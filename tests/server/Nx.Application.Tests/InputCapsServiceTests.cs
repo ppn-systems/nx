@@ -39,7 +39,7 @@ public sealed class InputCapsServiceTests
 
     private readonly FakeTimeProvider _time = new(s_now);
     private readonly InMemoryIdentityStore _identity = new();
-    private readonly InMemoryChatStore _chat = new();
+    private readonly InMemoryChatStore _chat;
     private readonly IRealtimePublisher _realtime = Substitute.For<IRealtimePublisher>();
     private readonly ChatRoomService _service;
     private readonly ConversationLabelService _labels;
@@ -51,6 +51,7 @@ public sealed class InputCapsServiceTests
 
     public InputCapsServiceTests()
     {
+        _chat = new InMemoryChatStore(_time);
         _service = ChatRoomServiceComposer.Create(_chat, _identity, _realtime, _time);
         _labels = new ConversationLabelService(_chat, _identity, _realtime, _time);
         this.SeedMember(_orgA, _alice);

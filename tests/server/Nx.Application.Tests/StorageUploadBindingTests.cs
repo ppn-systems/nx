@@ -25,14 +25,18 @@ namespace Nx.Application.Tests;
 public sealed class StorageUploadBindingTests
 {
     private readonly InMemoryIdentityStore _identityStore = new();
-    private readonly InMemoryChatStore _chatStore = new();
+    private readonly InMemoryChatStore _chatStore;
     private readonly InMemoryStorageObjectStore _storageStore = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero));
     private readonly HmacKeccakStorageTicketSigner _ticketSigner = new("unit-test-storage-secret-key-2026");
     private readonly OrganizationId _org = OrganizationId.NewVersion7();
     private readonly MemberId _alice = MemberId.NewVersion7();
 
-    public StorageUploadBindingTests() => this.SeedMember(_org, _alice, "Alice", OrganizationRole.Owner);
+    public StorageUploadBindingTests()
+    {
+        _chatStore = new InMemoryChatStore(_time);
+        this.SeedMember(_org, _alice, "Alice", OrganizationRole.Owner);
+    }
 
     [Fact]
     public async Task CompleteUpload_WithoutInspector_CommitsWithoutAnyObjectCheck()
