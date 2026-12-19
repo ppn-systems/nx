@@ -1,6 +1,6 @@
 # Cloudflare Tunnel
 
-Không mở cổng inbound nào trên host. Mỗi environment có **một tunnel riêng**.
+Không mở cổng web nào trên host (`ws.`/`files.` đi qua tunnel); cổng inbound duy nhất là SSH cho deploy, xem `host-hardening.md`. Mỗi environment có **một tunnel riêng**.
 
 ## 1. Tạo tunnel
 
@@ -13,38 +13,14 @@ Zero Trust → Networks → Tunnels → Create tunnel (Cloudflared) → đặt t
 | `ws.<domain>` | `http://host:57300` (bật WebSockets; đổi cổng nếu đặt `NX_WS_PORT`) |
 | `files.<domain>` | `http://sidecar:8080` |
 | `files-<env>.<domain>` | `http://object-storage:8333` (chỉ khi self-host storage; **không** ghi đè `httpHostHeader`; **không** đặt Cloudflare Access cho hostname này vì presigned URL chính là cơ chế xác thực) |
-| `ssh-<env>.<domain>` | **Không** cấu hình trên tunnel của compose. Dùng một `cloudflared` cài trực tiếp trên host (service systemd, tunnel riêng hoặc cùng tunnel nhưng chạy ở host) với ingress `ssh://localhost:22` (xem bước 3) |
 
-Container `cloudflared` trong compose truy cập `host`/`sidecar` theo tên service nên không cần `ports:`; nhưng `localhost` trong container đó là chính nó, không phải sshd của host. Vì vậy hostname SSH phải do connector chạy trên host phục vụ (`cloudflared service install <token>` với tunnel dành cho SSH). Đặt hostname vào variable `DEPLOY_SSH_HOST`.
-
-## 3. Access cho SSH
-
-Zero Trust → Access → Applications → Self-hosted, domain `ssh-<env>.<domain>`. Policy: **Service Auth** chỉ cho service token bên dưới.
-
-## 4. Service token
-
-Access → Service Auth → Create Service Token. `Client ID` → `CF_ACCESS_CLIENT_ID`, `Client Secret` → `CF_ACCESS_CLIENT_SECRET` (chỉ hiện một lần).
-
-## 5. Bootstrap host
-
-```bash
-curl -fsSL https://get.docker.com | sh
-useradd -m -s /bin/bash -G docker deploy
-mkdir -p /opt/nx && chown deploy: /opt/nx
-install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
-echo '<public key>' >> /home/deploy/.ssh/authorized_keys
-```
-
-Đặt `DEPLOY_SSH_USER=deploy`, `DEPLOY_PATH=/opt/nx`.
-
-## 6. Kiểm tra
+## 3. Kiểm tra
 
 - Tunnel `Healthy` trong dashboard.
-- `ssh -o ProxyCommand="cloudflared access ssh --hostname %h --id $CF_ACCESS_CLIENT_ID --secret $CF_ACCESS_CLIENT_SECRET" deploy@ssh-<env>.<domain>`.
 - Sau deploy: `curl -fsS https://files.<domain>/healthz` trả 200.
-- Sau deploy, kiểm tra IP thật của client (xem mục 7): mở WebSocket từ hai mạng khác nhau; host không còn thấy một địa chỉ duy nhất. Nếu kết nối từ nhiều người dùng vẫn bị giới hạn như một peer, kiểm tra địa chỉ container `cloudflared` có đúng `172.30.77.2` không (`docker inspect`).
+- Sau deploy, kiểm tra IP thật của client (xem mục 4): mở WebSocket từ hai mạng khác nhau; host không còn thấy một địa chỉ duy nhất. Nếu kết nối từ nhiều người dùng vẫn bị giới hạn như một peer, kiểm tra địa chỉ container `cloudflared` có đúng `172.30.77.2` không (`docker inspect`).
 
-## 7. IP thật của client
+## 4. IP thật của client
 
 Toàn bộ lưu lượng công khai đi vào qua container `cloudflared`, nên nếu không cấu hình gì thì `Nx.Host` chỉ thấy một địa chỉ (của `cloudflared`) và các giới hạn theo IP của Nalix (số kết nối mỗi IP, tốc độ kết nối) áp dụng chung cho mọi người dùng.
 
@@ -55,7 +31,7 @@ Toàn bộ lưu lượng công khai đi vào qua container `cloudflared`, nên n
 - Danh sách được ghi vào `nx_trusted_proxies.txt` trong thư mục cấu hình Nalix (`NALIX_CONFIG_PATH=/tmp/nx-nalix-config` trong compose) mỗi lần host khởi động; khi `NX_TRUSTED_PROXIES` rỗng file được ghi rỗng.
 - **Lần deploy đầu tiên** sau thay đổi này: Docker tạo lại mạng `nx_default` vì subnet được ghim, các container khởi động lại ngắn.
 
-## 8. Webhook Messenger
+## 5. Webhook Messenger
 
 - URL callback Meta: `https://files.<domain>/webhooks/facebook`, đi qua entry sẵn có `files.<domain>` → `http://sidecar:8080`. Không thêm hostname hay ingress mới.
 - **Không** áp Cloudflare Access cho `files.<domain>` tại đường dẫn `/webhooks/facebook`: Meta không qua được Access; `X-Hub-Signature-256` (và verify token ở `GET`) là cơ chế xác thực.
