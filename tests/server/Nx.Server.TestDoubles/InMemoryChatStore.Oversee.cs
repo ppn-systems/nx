@@ -164,7 +164,7 @@ public sealed partial class InMemoryChatStore
                 targetKind: AuditTargetKind.Room,
                 targetId: roomId.Value));
 
-            return Task.FromResult(new OverseeReadOutcome(OpStatus.Ok, hasMore, page));
+            return Task.FromResult(new OverseeReadOutcome(OpStatus.Ok, hasMore, this.AttachReactions(organizationId, viewer: null, page)));
         }
     }
 

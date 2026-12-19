@@ -65,6 +65,8 @@ Rules for everything that happens to a message after send, plus per-member state
   idempotent per-verb C2S writes returning `MutationResult`. An effective change allocates a room
   seq, bumps `message.mod_seq` and publishes `RoomTimelineEventKind.MessageReactionsChanged` after
   commit; a no-op or denied request rolls the seq back.
+- Search results and the audited oversee read carry the same aggregates (search viewer-aware, oversee
+  viewer-neutral with `ReactedByMe = false`, both capped at 100 reactors per chip).
 - Pushed snapshots are viewer-neutral; the client derives "mine" from `ReactionWire.ReactorIds`
   (capped at 100, so a chip with `Count > ReactorIds.Length` keeps the previous flag).
 - Allowed in read-only rooms; refused (`Conflict`) for archived rooms and recalled, system or
@@ -90,8 +92,9 @@ Rules for everything that happens to a message after send, plus per-member state
 
 - Mentions travel structured: `SendMessage.MentionIds[]` (member ids) plus a `MentionAll` flag.
   The server never parses the body for `@Name` text and does not check that a token exists in it
-  (D3); the client sends only ids whose `@DisplayName` token is still in the final text, at most
-  50 (`ChatDomainPolicy.MaxMentionsPerMessage`, above that the server answers `Invalid`).
+  (D3); the client sends only ids whose `@DisplayName` token is still in the final text. The composer
+  refuses a send above 50 distinct mentions (`ChatDomainPolicy.MaxMentionsPerMessage`) and shows
+  `MentionLimitExceededFormat`; the server answers `Invalid`.
 - Validation on send, all scoped by `organization_id` (fail closed):
   - an unknown or other-organization id fails the whole send with `Invalid` and writes nothing;
   - a disabled member is dropped and the send succeeds;
