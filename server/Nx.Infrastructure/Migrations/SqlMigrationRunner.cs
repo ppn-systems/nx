@@ -23,6 +23,7 @@ public static class SqlMigrationRunner
 {
     private const long MigrationAdvisoryLockId = 78_880_001L;
     private const string ScriptResourcePrefix = "Nx.Infrastructure.Migrations.Scripts.";
+    private const string BaselineVersion = "0001_baseline.sql";
 
     /// <summary>
     /// Applies any pending embedded <c>.sql</c> migrations to the target PostgreSQL database.
@@ -62,6 +63,14 @@ public static class SqlMigrationRunner
                 }
 
                 Dictionary<string, byte[]> applied = await LoadAppliedMigrationsAsync(conn, ct).ConfigureAwait(false);
+
+                // Fail closed before any script runs: a history without the baseline was produced by the pre-baseline
+                // scripts and cannot be adopted safely (CREATE TABLE IF NOT EXISTS never adds missing columns).
+                if (applied.Count > 0 && !applied.ContainsKey(BaselineVersion))
+                {
+                    throw new LegacyMigrationHistoryException(
+                        "schema_migrations records migrations but not '0001_baseline.sql': this database was created by the pre-baseline migration scripts and cannot be upgraded in place. Recreate the database (see docs/deploy/README.md, section 'Gộp migration thành một baseline').");
+                }
 
                 for (int i = 0; i < scripts.Count; i++)
                 {

@@ -15,7 +15,7 @@ using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>Migration 0011 and the claim-lease recovery operations of omni_outbound_job and omni_connector_command (real PostgreSQL, forced RLS).</summary>
+/// <summary>The claim-lease recovery operations of omni_outbound_job and omni_connector_command (real PostgreSQL, forced RLS).</summary>
 [Trait("Category", "Integration")]
 public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifetime
 {
