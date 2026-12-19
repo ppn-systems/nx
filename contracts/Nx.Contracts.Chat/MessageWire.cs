@@ -103,4 +103,8 @@ public sealed partial class MessageWire
     /// <summary>Expiration timestamp in UTC Unix milliseconds for disappearing messages, or <c>0</c>.</summary>
     [SerializeOrder(21)]
     public long ExpiresAtUnixMs { get; set; }
+
+    /// <summary>True when the sender's personal data was erased; clients show a localized "deleted user" label.</summary>
+    [SerializeOrder(22)]
+    public bool SenderErased { get; set; }
 }

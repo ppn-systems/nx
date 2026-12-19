@@ -79,4 +79,22 @@ public enum AuditAction : byte
 
     /// <summary>An auditor read a page of a non-member channel's history in read-only oversee mode.</summary>
     ChatOverseeRoomRead = 26,
+
+    /// <summary>An administrator requested a member data export.</summary>
+    DataSubjectExportRequested = 35,
+
+    /// <summary>A member data export zip was generated.</summary>
+    DataSubjectExportGenerated = 36,
+
+    /// <summary>An administrator obtained a download URL for a member data export.</summary>
+    DataSubjectExportDownloaded = 37,
+
+    /// <summary>A member's personal data was irreversibly erased (messages stay anonymised).</summary>
+    MemberErased = 38,
+
+    /// <summary>A customer contact's personal data was irreversibly erased.</summary>
+    ContactErased = 39,
+
+    /// <summary>An erasure request was blocked by an organization legal hold.</summary>
+    DataSubjectRequestBlocked = 40,
 }
