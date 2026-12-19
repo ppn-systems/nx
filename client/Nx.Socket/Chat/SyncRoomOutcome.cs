@@ -14,7 +14,7 @@ public sealed record SyncRoomOutcome(
     OpStatus Status,
     Guid RoomId,
     long HeadSeq,
-    bool Limited,
+    bool HasMore,
     IReadOnlyList<ChatMessageSnapshot> Messages)
 {
     /// <summary>Gets a value indicating whether the sync succeeded.</summary>

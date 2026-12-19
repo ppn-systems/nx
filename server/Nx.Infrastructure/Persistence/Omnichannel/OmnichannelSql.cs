@@ -149,7 +149,8 @@ internal static class OmnichannelSql
               ORDER BY c.received_at, c.id
               LIMIT $2
               FOR UPDATE SKIP LOCKED)
-        RETURNING e.organization_id, e.id, e.channel_account_id, e.provider_event_key, e.payload::text, e.received_at, e.attempts;
+        RETURNING e.organization_id, e.id, e.channel_account_id, e.provider_event_key, e.payload::text, e.received_at, e.attempts,
+            (SELECT a.channel_kind FROM omni_channel_account AS a WHERE a.organization_id = e.organization_id AND a.id = e.channel_account_id) AS channel_kind;
         """;
 
     internal const string MarkInboundEventProcessed = """
@@ -236,12 +237,15 @@ internal static class OmnichannelSql
         FOR UPDATE;
         """;
 
-    internal const string InsertProviderMessage = """
+    internal const string InsertProviderMessage = $"""
         INSERT INTO omni_message (
             organization_id, conversation_id, seq, id, direction, provider_message_id, body,
             attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes,
-            delivery_state, created_at, provider_cli_message_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+            delivery_state, created_at, provider_cli_message_id, quoted_message_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+                (SELECT q.id
+                 FROM omni_message AS q
+                 WHERE q.organization_id = $1 AND q.conversation_id = $2 AND q.provider_message_id = $15::text AND q.direction <> {MessageDirectionInternalNote}))
         ON CONFLICT (organization_id, conversation_id, provider_message_id) WHERE provider_message_id IS NOT NULL DO NOTHING
         RETURNING seq;
         """;

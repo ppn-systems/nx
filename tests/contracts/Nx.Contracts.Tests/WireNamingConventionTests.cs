@@ -16,9 +16,6 @@ public sealed class WireNamingConventionTests
     // Generic frozen acknowledgement shared by every mutation (documented exception to the suffix rule).
     private static readonly string[] s_s2cExceptions = ["MutationResult"];
 
-    // Only the two QuickReply requests remain allow-listed (they name the quick-reply feature, not a reply packet); prompt 127 renames them.
-    private static readonly string[] s_c2sExceptions = ["DeleteQuickReply", "UpsertQuickReply"];
-
     [Fact]
     public void S2C_PacketNames_EndWithReplyOrEvent()
     {
@@ -35,9 +32,8 @@ public sealed class WireNamingConventionTests
     public void C2S_PacketNames_DoNotEndWithReplyOrEvent()
     {
         string[] offenders = [.. PacketTypes(".C2S")
-            .Where(static t => (t.Name.EndsWith("Reply", StringComparison.Ordinal)
+            .Where(static t => t.Name.EndsWith("Reply", StringComparison.Ordinal)
                 || t.Name.EndsWith("Event", StringComparison.Ordinal))
-                && !s_c2sExceptions.Contains(t.Name))
             .Select(static t => t.FullName!)];
 
         Assert.True(offenders.Length == 0, "C2S packets must not end with Reply or Event: " + string.Join(", ", offenders));
@@ -77,6 +73,37 @@ public sealed class WireNamingConventionTests
         }
 
         Assert.True(offenders.Count == 0, "Removed Identity wire members came back: " + string.Join(", ", offenders));
+    }
+
+    [Fact]
+    public void RetiredChatWireMemberNames_StayRetired()
+    {
+        string[] retired = ["SenderId", "AuthorId", "Limited"];
+        List<string> offenders = [];
+        foreach (Type type in ContractReflection.GetPackets().Concat(ContractReflection.GetWireDtos()))
+        {
+            foreach (string name in retired)
+            {
+                if (type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance) is not null)
+                {
+                    offenders.Add(type.Name + "." + name);
+                }
+            }
+        }
+
+        Assert.True(offenders.Count == 0, "Retired wire member names came back: " + string.Join(", ", offenders));
+    }
+
+    [Fact]
+    public void SyncReplies_ExposeBooleanHasMore()
+    {
+        foreach (string typeName in new[] { "SyncRoomReply", "SyncConversationReply", "GetRoomHistoryReply" })
+        {
+            Type type = PacketTypes(".S2C").Single(t => t.Name == typeName);
+            PropertyInfo? property = type.GetProperty("HasMore", BindingFlags.Public | BindingFlags.Instance);
+            Assert.NotNull(property);
+            Assert.Equal(typeof(bool), property.PropertyType);
+        }
     }
 
     private static void Collect(List<string> offenders, string typeName, string[] forbidden)

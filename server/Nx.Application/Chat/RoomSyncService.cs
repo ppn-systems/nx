@@ -135,7 +135,7 @@ public sealed class RoomSyncService : IRoomSyncService
             Status = OpStatus.Ok,
             RoomId = roomId,
             HeadSeq = headSeq,
-            Limited = limited,
+            HasMore = limited,
             Messages = ChatDomainPolicy.FilterVisibleMessages(
                 membership,
                 ChatDomainPolicy.SanitizeRecalledMessages(messages),

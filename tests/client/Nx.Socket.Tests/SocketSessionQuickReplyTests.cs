@@ -65,17 +65,17 @@ public sealed class SocketSessionQuickReplyTests
     [Fact]
     public void UpsertQuickReply_PopulatesEveryFieldAndMapsReply()
     {
-        Assert.Equal(OmnichannelOpCode.UpsertQuickReply, UpsertQuickReply.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.UpsertQuickReplyReply, UpsertQuickReplyReply.StaticOpCode);
+        Assert.Equal(OmnichannelOpCode.UpsertQuickReplyTemplate, UpsertQuickReplyTemplate.StaticOpCode);
+        Assert.Equal(OmnichannelOpCode.UpsertQuickReplyTemplateReply, UpsertQuickReplyTemplateReply.StaticOpCode);
 
         Guid id = Guid.CreateVersion7();
         Guid owner = Guid.CreateVersion7();
         Guid topic = Guid.CreateVersion7();
         Guid att = Guid.CreateVersion7();
         QuickReplySnapshot draft = new(id, QuickReplyScope.Organization, owner, topic, "/gia", "Giá", "Bảng giá", true, 5, 7, [att]);
-        using UpsertQuickReply req = new();
-        SocketSession.PopulateUpsertQuickReply(req, draft);
-        using UpsertQuickReply copy = UpsertQuickReply.Deserialize(req.Serialize());
+        using UpsertQuickReplyTemplate req = new();
+        SocketSession.PopulateUpsertQuickReplyTemplate(req, draft);
+        using UpsertQuickReplyTemplate copy = UpsertQuickReplyTemplate.Deserialize(req.Serialize());
         QuickReplyWire w = copy.QuickReply;
         Assert.Equal(id, w.QuickReplyId);
         Assert.Equal(QuickReplyScope.Organization, w.Scope);
@@ -90,8 +90,8 @@ public sealed class SocketSessionQuickReplyTests
         Assert.Equal(7, w.UpdatedAtUnixMs);
 
         Guid newId = Guid.CreateVersion7();
-        using UpsertQuickReplyReply reply = new() { Status = OpStatus.Conflict, QuickReplyId = newId };
-        using UpsertQuickReplyReply rc = UpsertQuickReplyReply.Deserialize(reply.Serialize());
+        using UpsertQuickReplyTemplateReply reply = new() { Status = OpStatus.Conflict, QuickReplyId = newId };
+        using UpsertQuickReplyTemplateReply rc = UpsertQuickReplyTemplateReply.Deserialize(reply.Serialize());
         Assert.Equal(OpStatus.Conflict, rc.Status);
         Assert.Equal(newId, rc.QuickReplyId);
     }
@@ -99,11 +99,11 @@ public sealed class SocketSessionQuickReplyTests
     [Fact]
     public void DeleteQuickReply_Populates()
     {
-        Assert.Equal(OmnichannelOpCode.DeleteQuickReply, DeleteQuickReply.StaticOpCode);
+        Assert.Equal(OmnichannelOpCode.DeleteQuickReplyTemplate, DeleteQuickReplyTemplate.StaticOpCode);
         Guid id = Guid.CreateVersion7();
-        using DeleteQuickReply req = new();
-        SocketSession.PopulateDeleteQuickReply(req, id);
-        using DeleteQuickReply copy = DeleteQuickReply.Deserialize(req.Serialize());
+        using DeleteQuickReplyTemplate req = new();
+        SocketSession.PopulateDeleteQuickReplyTemplate(req, id);
+        using DeleteQuickReplyTemplate copy = DeleteQuickReplyTemplate.Deserialize(req.Serialize());
         Assert.Equal(id, copy.QuickReplyId);
     }
 

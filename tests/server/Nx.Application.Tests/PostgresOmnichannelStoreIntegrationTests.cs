@@ -418,7 +418,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         string columns = await this.ScalarAsync<string>(
             "SELECT string_agg(column_name, ',' ORDER BY column_name) FROM information_schema.columns WHERE table_name = 'omni_channel_account_registry';")
             .ConfigureAwait(true);
-        Assert.Equal("channel_account_id,channel_kind,created_at,organization_id", columns);
+        Assert.Equal("channel_account_id,channel_kind,created_at,external_account_uid,organization_id", columns);
     }
 
     [Fact]

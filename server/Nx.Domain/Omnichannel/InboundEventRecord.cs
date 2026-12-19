@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Omnichannel;
@@ -29,4 +30,10 @@ public sealed record InboundEventRecord
 
     /// <summary>Processing attempts so far.</summary>
     public int Attempts { get; init; }
+
+    /// <summary>
+    /// Kind of the channel account the event belongs to. The claim sets it from the channel account row; the default exists
+    /// only for hand-built records.
+    /// </summary>
+    public ChannelKind ChannelKind { get; init; } = ChannelKind.ZaloPersonal;
 }

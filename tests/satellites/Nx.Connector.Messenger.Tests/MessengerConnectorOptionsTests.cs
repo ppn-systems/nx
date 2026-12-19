@@ -93,4 +93,95 @@ public sealed class MessengerConnectorOptionsTests
 
         Assert.DoesNotContain("SECRET-TOKEN-VALUE", options.ToString(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void PageAccessToken_ReadsFromPageTokensList()
+    {
+        Dictionary<string, string> values = Valid();
+        values["NX_MESSENGER_PAGE_TOKENS"] = "123=tokA,456=tokB";
+        MessengerConnectorOptions options = Load(values);
+
+        Assert.Equal("tokA", options.PageAccessToken("123"));
+        Assert.Equal("tokB", options.PageAccessToken("456"));
+        Assert.Null(options.PageAccessToken("789"));
+    }
+
+    [Fact]
+    public void PageAccessToken_PerPageVariableWinsOverList()
+    {
+        Dictionary<string, string> values = Valid();
+        values["NX_MESSENGER_PAGE_TOKENS"] = "123=fromList";
+        values["NX_MESSENGER_PAGE_TOKEN_123"] = "fromVariable";
+
+        Assert.Equal("fromVariable", Load(values).PageAccessToken("123"));
+    }
+
+    [Fact]
+    public void PageAccessToken_ListNeverMatchesAPrefixOfAnId()
+    {
+        Dictionary<string, string> values = Valid();
+        values["NX_MESSENGER_PAGE_TOKENS"] = "123=tok";
+        MessengerConnectorOptions options = Load(values);
+
+        Assert.Null(options.PageAccessToken("12"));
+        Assert.Null(options.PageAccessToken("1234"));
+    }
+
+    [Theory]
+    [InlineData("123")]
+    [InlineData("123=")]
+    [InlineData("=tok")]
+    [InlineData("12a=tok")]
+    [InlineData("123=tok,")]
+    [InlineData(",123=tok")]
+    [InlineData("123=tok,123=other")]
+    [InlineData("123=to k")]
+    [InlineData("123=to'k")]
+    public void Load_RejectsMalformedPageTokensList(string list)
+    {
+        Dictionary<string, string> values = Valid();
+        values["NX_MESSENGER_PAGE_TOKENS"] = list;
+
+        MessengerConfigurationException ex = Assert.Throws<MessengerConfigurationException>(() => Load(values));
+
+        Assert.Contains("NX_MESSENGER_PAGE_TOKENS", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(list, ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Load_RejectsOversizedIdOrTokenInPageTokensList()
+    {
+        Dictionary<string, string> values = Valid();
+
+        values["NX_MESSENGER_PAGE_TOKENS"] = new string('1', 33) + "=tok";
+        _ = Assert.Throws<MessengerConfigurationException>(() => Load(values));
+
+        values["NX_MESSENGER_PAGE_TOKENS"] = "123=" + new string('a', 513);
+        _ = Assert.Throws<MessengerConfigurationException>(() => Load(values));
+    }
+
+    [Fact]
+    public void Load_AcceptsEmptyAndAbsentPageTokensList()
+    {
+        Dictionary<string, string> values = Valid();
+        Assert.Null(Load(values).PageAccessToken("123"));
+
+        values["NX_MESSENGER_PAGE_TOKENS"] = string.Empty;
+        Assert.Null(Load(values).PageAccessToken("123"));
+    }
+
+    [Fact]
+    public void ToString_NeverContainsTokenFromList()
+    {
+        Dictionary<string, string> values = Valid();
+        values["NX_MESSENGER_PAGE_TOKENS"] = "123=SECRET-TOKEN-VALUE";
+        MessengerConnectorOptions options = Load(values);
+
+        Assert.Equal("SECRET-TOKEN-VALUE", options.PageAccessToken("123"));
+        Assert.DoesNotContain("SECRET-TOKEN-VALUE", options.ToString(), StringComparison.Ordinal);
+
+        values["NX_MESSENGER_PAGE_TOKENS"] = "123=SECRET-TOKEN-VALUE,123=SECRET-TOKEN-VALUE";
+        MessengerConfigurationException ex = Assert.Throws<MessengerConfigurationException>(() => Load(values));
+        Assert.DoesNotContain("SECRET-TOKEN-VALUE", ex.Message, StringComparison.Ordinal);
+    }
 }

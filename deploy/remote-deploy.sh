@@ -36,6 +36,17 @@ profile_args=()
 if grep -Eq "^NX_SELF_HOST_STORAGE='?true'?$" .env; then
   profile_args=(--profile self-host-storage)
 fi
+# Optional connectors: NX_OMNICHANNEL_CONNECTORS='zalo,messenger' in .env (one profile per connector).
+connectors="$(grep '^NX_OMNICHANNEL_CONNECTORS=' .env | tail -n1 | cut -d= -f2- | tr -d "'" || true)"
+IFS=',' read -r -a connector_items <<<"$connectors"
+for item in ${connector_items[@]+"${connector_items[@]}"}; do
+  item="${item// /}"
+  case "$item" in
+    '') ;;
+    zalo|messenger) profile_args+=(--profile "connector-$item") ;;
+    *) echo "Unknown NX_OMNICHANNEL_CONNECTORS item" >&2; exit 1 ;;
+  esac
+done
 compose() { docker compose -f docker-compose.yml --env-file .env ${profile_args[@]+"${profile_args[@]}"} "$@"; }
 
 healthy() {

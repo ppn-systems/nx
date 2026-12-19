@@ -14,7 +14,7 @@ Namespaces are unchanged (`Nx.Contracts.Omnichannel`, `.C2S`, `.S2C`); folders (
 | `BulkMarkOmniConversationsReadReply` | `BulkMarkConversationsReadReply` |  |
 | `BulkTagOmniConversations` | `BulkTagConversations` |  |
 | `BulkTagOmniConversationsReply` | `BulkTagConversationsReply` |  |
-| `DeleteOmniQuickReply` | `DeleteQuickReply` |  |
+| `DeleteOmniQuickReply` | `DeleteQuickReplyTemplate` | renamed in prompt 127; opcode unchanged |
 | `DeleteOmniQuickReplyTopic` | `DeleteQuickReplyTopic` |  |
 | `GetOmniContact` | `GetContact` |  |
 | `GetOmniContactReply` | `GetContactReply` |  |
@@ -83,8 +83,8 @@ Namespaces are unchanged (`Nx.Contracts.Omnichannel`, `.C2S`, `.S2C`); folders (
 | `SyncOmniConversationsReply` | `SyncConversationsReply` |  |
 | `TakeOmniConversation` | `TakeConversation` |  |
 | `UpdateOmniContact` | `UpdateContact` |  |
-| `UpsertOmniQuickReply` | `UpsertQuickReply` |  |
-| `UpsertOmniQuickReplyReply` | `UpsertQuickReplyReply` |  |
+| `UpsertOmniQuickReply` | `UpsertQuickReplyTemplate` | renamed in prompt 127; opcode unchanged |
+| `UpsertOmniQuickReplyReply` | `UpsertQuickReplyTemplateReply` | renamed in prompt 127; opcode unchanged |
 | `UpsertOmniQuickReplyTopic` | `UpsertQuickReplyTopic` |  |
 | `UpsertOmniQuickReplyTopicReply` | `UpsertQuickReplyTopicReply` |  |
 | `UpsertOmniTag` | `UpsertTag` |  |

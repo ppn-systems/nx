@@ -12,11 +12,11 @@ namespace Nx.Abstractions.Omnichannel;
 /// <param name="Status">Operation status.</param>
 /// <param name="ConversationId">The conversation.</param>
 /// <param name="HeadSeq">The conversation head sequence.</param>
-/// <param name="Limited">Whether more messages exist beyond the returned page.</param>
+/// <param name="HasMore">Whether more messages exist beyond the returned page.</param>
 /// <param name="Messages">Messages with <c>seq &gt; afterSeq</c> in ascending order.</param>
 public readonly record struct SyncConversationResult(
     OpStatus Status,
     Guid ConversationId,
     long HeadSeq,
-    bool Limited,
+    bool HasMore,
     IReadOnlyList<ChannelMessageRecord> Messages);

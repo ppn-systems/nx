@@ -302,10 +302,10 @@ public sealed class OmnichannelServiceTests
         SyncConversationResult foreign = await service.SyncConversationAsync(reader, s_foreignConversationId, 0, 5).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, firstPage.Status);
-        Assert.True(firstPage.Limited);
+        Assert.True(firstPage.HasMore);
         Assert.Equal(2, firstPage.HeadSeq);
         Assert.Equal([1L], [.. Seqs(firstPage.Messages)]);
-        Assert.False(secondPage.Limited);
+        Assert.False(secondPage.HasMore);
         Assert.Equal([2L], [.. Seqs(secondPage.Messages)]);
         Assert.Equal(OpStatus.NotFound, foreign.Status);
         Assert.Empty(foreign.Messages);

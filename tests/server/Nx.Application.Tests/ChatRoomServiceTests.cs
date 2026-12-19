@@ -357,12 +357,12 @@ public sealed class ChatRoomServiceTests
             Assert.Equal(i, sent.RoomSeq);
         }
 
-        // Delta limit = 2 when 5 changes exist -> Limited = true, returns newest 2 (seq 4, 5) in ascending order.
+        // Delta limit = 2 when 5 changes exist -> HasMore = true, returns newest 2 (seq 4, 5) in ascending order.
         SyncRoomResult limitedSync = await _service
             .SyncRoomAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 101), channel.RoomId, sinceModSeq: 0, limit: 2)
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, limitedSync.Status);
-        Assert.True(limitedSync.Limited);
+        Assert.True(limitedSync.HasMore);
         Assert.Equal(5L, limitedSync.HeadSeq);
         Assert.Equal([4L, 5L], [.. limitedSync.Messages.Select(static m => m.RoomSeq)]);
 

@@ -92,7 +92,7 @@ public sealed class QuickReplyService : IQuickReplyService
     }
 
     /// <inheritdoc />
-    public async Task<QuickReplyUpsertOutcome> UpsertAsync(RequestContext context, UpsertQuickReplyCommand command, CancellationToken ct = default)
+    public async Task<QuickReplyUpsertOutcome> UpsertAsync(RequestContext context, UpsertQuickReplyTemplateCommand command, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -277,7 +277,7 @@ public sealed class QuickReplyService : IQuickReplyService
 
     private async Task<OpStatus> ValidateAsync(
         RequestContext context,
-        UpsertQuickReplyCommand command,
+        UpsertQuickReplyTemplateCommand command,
         IReadOnlyCollection<Guid> alreadyAttached,
         CancellationToken ct)
     {

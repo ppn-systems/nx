@@ -85,7 +85,7 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
 | Unread = capped count (`99+`) computed from index; mentions denormalized | Exact counts in big rooms are expensive; mention badges must be exact. `@all` is not denormalized per member (see message-lifecycle). |
 | Edit and recall create `message_revision` rows (restricted) | Members see current state; admins/overseers + retention see history. |
 | Sync is state-based (`mod_seq > since`) not event-replay | Converges after any gap in one query; intermediate edits need not be replayed. |
-| Large gap → `limited=true` + newest page, backfill lazily | Matrix `/sync` lesson: never block reconnect on huge history. |
+| Large gap → `hasMore=true` (a "limited" sync) + newest page, backfill lazily | Matrix `/sync` lesson: never block reconnect on huge history. |
 | Fan-out via Nalix in-memory groups on the org's node | Single node per org; no backplane. Keep `IChatFanout` / `IPresenceStore` seams for a future Valkey backplane. |
 | FTS with custom config `nx_vi` (simple + unaccent) | No Vietnamese stemmer exists; syllables are space-separated; diacritic-insensitive match is the requirement. |
 

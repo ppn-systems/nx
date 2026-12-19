@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nalix.Abstractions.Networking;
+using Nalix.Abstractions.Security;
 using Nalix.Framework.Injection;
 using Nalix.Framework.Injection.DI;
 using Nalix.Network.RateLimiting;
@@ -49,6 +50,13 @@ public sealed class ClientAddressForwardingWebSocketIntegrationTests
     {
         string? address = await this.ConnectAsync(new ClientAddressOptions(), Forwarded).ConfigureAwait(true);
         Assert.Equal("127.0.0.1", address);
+    }
+
+    [Fact]
+    public async Task ClientAddressHost_Disposed_LeavesNoConnectionGuardRegistered()
+    {
+        _ = await this.ConnectAsync(new ClientAddressOptions(), null).ConfigureAwait(true);
+        Assert.Null(SingletonBase<InstanceManager>.Instance.GetExistingInstance<IConnectionGuard>());
     }
 
     private async Task<string?> ConnectAsync(ClientAddressOptions clientAddress, string? forwardedFor)
@@ -105,6 +113,11 @@ public sealed class ClientAddressForwardingWebSocketIntegrationTests
         {
             await runtime.Application.DeactivateAsync(CancellationToken.None).ConfigureAwait(false);
             await runtime.DisposeAsync().ConfigureAwait(false);
+
+            // Do not leave the 16-connection guard registered for the next host in the process.
+            _ = SingletonBase<InstanceManager>.Instance.RemoveInstance(typeof(IConnectionGuard));
+            _ = SingletonBase<InstanceManager>.Instance.RemoveInstance(typeof(ConnectionGuard));
+            _ = SingletonBase<InstanceManager>.Instance.RemoveInstance(typeof(IProofOfWorkPolicy));
             try
             {
                 Directory.Delete(dir, recursive: true);

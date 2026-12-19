@@ -31,8 +31,8 @@ public readonly record struct QuickReplyUpsertOutcome(OpStatus Status, Guid Quic
 /// <param name="TopicId">The topic id, or <see cref="Guid.Empty"/> on failure.</param>
 public readonly record struct QuickReplyTopicUpsertOutcome(OpStatus Status, Guid TopicId);
 
-/// <summary>Input for creating or updating a quick reply. The owner is always the caller for personal scope.</summary>
-public sealed record UpsertQuickReplyCommand
+/// <summary>Input for creating or updating a quick reply template. The owner is always the caller for personal scope.</summary>
+public sealed record UpsertQuickReplyTemplateCommand
 {
     /// <summary>Existing id, or <see cref="Guid.Empty"/> to create.</summary>
     public Guid QuickReplyId { get; init; }
@@ -69,7 +69,7 @@ public interface IQuickReplyService
     Task<QuickReplyListResult> ListAsync(RequestContext context, CancellationToken ct = default);
 
     /// <summary>Creates or updates a quick reply.</summary>
-    Task<QuickReplyUpsertOutcome> UpsertAsync(RequestContext context, UpsertQuickReplyCommand command, CancellationToken ct = default);
+    Task<QuickReplyUpsertOutcome> UpsertAsync(RequestContext context, UpsertQuickReplyTemplateCommand command, CancellationToken ct = default);
 
     /// <summary>Deletes a quick reply.</summary>
     Task<OpStatus> DeleteAsync(RequestContext context, Guid quickReplyId, CancellationToken ct = default);
