@@ -46,12 +46,15 @@ internal static class CallerRoomAccessGuard
         return caller is null ? (OpStatus.Forbidden, null) : (OpStatus.Ok, caller);
     }
 
-    public static async Task<RoomAccessCheck> RequireRoomMemberAsync(
+    /// <summary>
+    /// Resolves the active caller, the room, and the caller's membership (which may be <see langword="null"/>).
+    /// A missing membership is not mapped to a status so callers such as organization Admin/Owner can still be authorized.
+    /// </summary>
+    public static async Task<RoomAccessCheck> RequireRoomActorAsync(
         IMemberDirectoryReader memberDirectory,
         IRoomStore roomStore,
         RequestContext context,
         RoomId roomId,
-        bool requireActiveRoom = false,
         CancellationToken ct = default)
     {
         if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
@@ -83,16 +86,35 @@ internal static class CallerRoomAccessGuard
         RoomMemberRecord? membership = await roomStore
             .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
             .ConfigureAwait(false);
-        if (membership is null)
+        return new RoomAccessCheck(OpStatus.Ok, caller, room, membership);
+    }
+
+    public static async Task<RoomAccessCheck> RequireRoomMemberAsync(
+        IMemberDirectoryReader memberDirectory,
+        IRoomStore roomStore,
+        RequestContext context,
+        RoomId roomId,
+        bool requireActiveRoom = false,
+        CancellationToken ct = default)
+    {
+        RoomAccessCheck actor = await RequireRoomActorAsync(memberDirectory, roomStore, context, roomId, ct)
+            .ConfigureAwait(false);
+        if (!actor.IsOk)
         {
-            return new RoomAccessCheck(ChatDomainPolicy.ResolveNonMemberStatus(room.Kind), caller, room, null);
+            return actor;
+        }
+
+        RoomRecord room = actor.Room!;
+        if (actor.Membership is null)
+        {
+            return new RoomAccessCheck(ChatDomainPolicy.ResolveNonMemberStatus(room.Kind), actor.Caller, room, null);
         }
 
         if (requireActiveRoom && room.ArchivedAt is not null)
         {
-            return new RoomAccessCheck(OpStatus.Forbidden, caller, room, membership);
+            return new RoomAccessCheck(OpStatus.Forbidden, actor.Caller, room, actor.Membership);
         }
 
-        return new RoomAccessCheck(OpStatus.Ok, caller, room, membership);
+        return actor;
     }
 }

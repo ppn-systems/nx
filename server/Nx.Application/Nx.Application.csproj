@@ -7,6 +7,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="Nx.Application.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\Nx.Domain\Nx.Domain.csproj" />
         <ProjectReference Include="..\Nx.Abstractions\Nx.Abstractions.csproj" />
     </ItemGroup>
