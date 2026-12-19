@@ -183,6 +183,15 @@ public static class ChatOpCode
     /// <summary>Client request removing the caller's reaction from a message.</summary>
     public const ushort RemoveReaction = 0x2076;
 
+    /// <summary>Client request announcing that the caller started or stopped typing in a room. Replies with <c>MutationResult</c>.</summary>
+    public const ushort SetTyping = 0x2080;
+
+    /// <summary>Client request loading the other members' read positions for a room.</summary>
+    public const ushort GetRoomReadStates = 0x2082;
+
+    /// <summary>Server reply carrying the other members' read positions for a room.</summary>
+    public const ushort GetRoomReadStatesReply = 0x2083;
+
     /// <summary>Client request updating the caller's per-room notification level.</summary>
     public const ushort SetRoomNotifyLevel = 0x2090;
 
@@ -197,4 +206,10 @@ public static class ChatOpCode
 
     /// <summary>Unsolicited server push notifying a member of friend, request, invitation, or privacy changes.</summary>
     public const ushort ContactsChangedEvent = 0x2803;
+
+    /// <summary>Unsolicited ephemeral server push telling room members that another member started or stopped typing.</summary>
+    public const ushort RoomTypingEvent = 0x2804;
+
+    /// <summary>Unsolicited server push telling members of a small room that another member advanced their read position.</summary>
+    public const ushort RoomReadReceiptEvent = 0x2805;
 }

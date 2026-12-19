@@ -14,12 +14,10 @@ internal sealed record RealtimeCollaborators(
     ConnectionGroupMembership Membership,
     ChatRealtimeNotifier Chat,
     SessionRealtimeControl Sessions,
-    OmnichannelRealtimeNotifier Omnichannel)
+    OmnichannelRealtimeNotifier Omnichannel,
+    RoomPresenceNotifier Presence)
 {
-    [SuppressMessage(
-        "Reliability",
-        "CA2000:Dispose objects before losing scope",
-        Justification = "The chat notifier is owned by the RealtimePublisher facade, which disposes it.")]
+    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The chat notifier is owned by the RealtimePublisher facade, which disposes it.")]
     internal static RealtimeCollaborators Create(
         IConnectionHub hub,
         IConnectionBroadcaster broadcaster,
@@ -44,6 +42,7 @@ internal sealed record RealtimeCollaborators(
             membership,
             new ChatRealtimeNotifier(hub, broadcaster, groups, registry, failures),
             new SessionRealtimeControl(registry, membership, failures),
-            new OmnichannelRealtimeNotifier(broadcaster, groups, registry, fanOut, failures));
+            new OmnichannelRealtimeNotifier(broadcaster, groups, registry, fanOut, failures),
+            new RoomPresenceNotifier(hub, broadcaster, groups, failures));
     }
 }

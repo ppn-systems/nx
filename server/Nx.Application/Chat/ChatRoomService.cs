@@ -19,7 +19,7 @@ namespace Nx.Application.Chat;
 /// Composite facade implementing <see cref="IChatRoomService"/> by delegating to its injected collaborators:
 /// <see cref="IRoomLifecycleService"/>, <see cref="IRoomMessagingService"/>, <see cref="IRoomSyncService"/>,
 /// <see cref="IConversationLabelService"/>, <see cref="IRoomModerationService"/>, <see cref="IRoomPreferenceService"/>,
-/// <see cref="IRoomBoardService"/>, <see cref="IContactRelationshipService"/>, <see cref="IRoomOverseeService"/>, <see cref="IRoomMessageActionService"/>, and <see cref="IRoomReactionService"/>.
+/// <see cref="IRoomBoardService"/>, <see cref="IContactRelationshipService"/>, <see cref="IRoomOverseeService"/>, <see cref="IRoomPresenceService"/>, <see cref="IRoomMessageActionService"/>, and <see cref="IRoomReactionService"/>.
 /// </summary>
 public sealed class ChatRoomService : IChatRoomService
 {
@@ -33,6 +33,7 @@ public sealed class ChatRoomService : IChatRoomService
     private readonly IRoomBoardService _board;
     private readonly IContactRelationshipService _contacts;
     private readonly IRoomOverseeService _oversee;
+    private readonly IRoomPresenceService _presence;
     private readonly IRoomMessageActionService _messageActions;
     private readonly IRoomReactionService _reactions;
 
@@ -48,6 +49,7 @@ public sealed class ChatRoomService : IChatRoomService
         IRoomBoardService board,
         IContactRelationshipService contacts,
         IRoomOverseeService oversee,
+        IRoomPresenceService presence,
         IRoomMessageActionService messageActions,
         IRoomReactionService reactions)
     {
@@ -61,6 +63,7 @@ public sealed class ChatRoomService : IChatRoomService
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(contacts);
         ArgumentNullException.ThrowIfNull(oversee);
+        ArgumentNullException.ThrowIfNull(presence);
         ArgumentNullException.ThrowIfNull(messageActions);
         ArgumentNullException.ThrowIfNull(reactions);
 
@@ -74,6 +77,7 @@ public sealed class ChatRoomService : IChatRoomService
         _board = board;
         _contacts = contacts;
         _oversee = oversee;
+        _presence = presence;
         _messageActions = messageActions;
         _reactions = reactions;
     }
@@ -426,4 +430,20 @@ public sealed class ChatRoomService : IChatRoomService
         int limit,
         CancellationToken ct = default)
         => _oversee.ReadOverseeRoomHistoryAsync(context, roomId, beforeRoomSeq, limit, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetTypingAsync(
+        RequestContext context,
+        RoomId roomId,
+        bool isTyping,
+        ulong? sourceConnectionKey,
+        CancellationToken ct = default)
+        => _presence.SetTypingAsync(context, roomId, isTyping, sourceConnectionKey, ct);
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, RoomReadStates States)> GetRoomReadStatesAsync(
+        RequestContext context,
+        RoomId roomId,
+        CancellationToken ct = default)
+        => _presence.GetRoomReadStatesAsync(context, roomId, ct);
 }

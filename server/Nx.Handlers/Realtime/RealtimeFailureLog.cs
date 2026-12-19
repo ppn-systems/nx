@@ -30,9 +30,9 @@ internal enum RealtimeOperation
     ChannelContactChanged,
     QuickRepliesChanged,
     AudienceResolution,
-    AudienceFanOutManagers,
-    AudienceFanOutAssignee,
+    AudienceFanOutManagers, AudienceFanOutAssignee,
     AudienceResolverMissing,
+    RoomTyping, RoomReadReceipt,
 }
 
 /// <summary>

@@ -26,6 +26,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
     private readonly Dictionary<Guid, List<ConversationMemberItem>> _members = [];
     private readonly List<QuickReplyTemplate> _quickReplies = [];
     private readonly List<(Guid RoomId, bool IsTyping)> _typingHistory = [];
+    private ShowcaseRoomPresence? _presence;
     private readonly List<(Guid RoomId, long UpToRoomSeq)> _markedReadHistory = [];
     private readonly List<ConversationLabelItem> _labels = [];
     private readonly InMemoryLocalWorkspaceStore _localStore = new();
@@ -72,6 +73,12 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
 
     /// <summary>Recorded typing indicator calls for verification in tests.</summary>
     public IReadOnlyList<(Guid RoomId, bool IsTyping)> TypingHistory => _typingHistory;
+
+    /// <inheritdoc />
+    public IRoomPresenceSource Presence => this.ShowcasePresence;
+
+    /// <summary>In-memory presence source tests and the showcase can drive directly.</summary>
+    public ShowcaseRoomPresence ShowcasePresence => _presence ??= new ShowcaseRoomPresence((roomId, isTyping) => _typingHistory.Add((roomId, isTyping)));
 
     /// <summary>Recorded read-receipt calls for verification in tests.</summary>
     public IReadOnlyList<(Guid RoomId, long UpToRoomSeq)> MarkReadHistory => _markedReadHistory;
@@ -721,5 +728,53 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
             SortOrder = 3,
             RoomIds = internalRoomIds.Count > 3 ? [internalRoomIds[3]] : [],
         });
+    }
+}
+
+/// <summary>In-memory <see cref="IRoomPresenceSource"/> whose events and read states are driven by the caller.</summary>
+public sealed class ShowcaseRoomPresence(Action<Guid, bool>? onSent = null) : IRoomPresenceSource
+{
+    /// <inheritdoc />
+    public event Action<Guid, Guid, bool>? TypingChanged;
+
+    /// <inheritdoc />
+    public event Action<Guid, Guid, long>? ReadReceived;
+
+    /// <summary>Summary returned by <see cref="LoadReadStatesAsync"/>.</summary>
+    public RoomReadReceiptSummary Summary { get; set; } = RoomReadReceiptSummary.Disabled;
+
+    /// <summary>Number of <see cref="LoadReadStatesAsync"/> calls so far.</summary>
+    public int LoadCount { get; private set; }
+
+    /// <summary>Typing states the local member sent, in order.</summary>
+    public List<(Guid RoomId, bool IsTyping)> Sent { get; } = [];
+
+    /// <summary>Raises <see cref="TypingChanged"/>.</summary>
+    public void RaiseTyping(Guid roomId, Guid memberId, bool isTyping) => this.TypingChanged?.Invoke(roomId, memberId, isTyping);
+
+    /// <summary>Raises <see cref="ReadReceived"/>.</summary>
+    public void RaiseRead(Guid roomId, Guid memberId, long lastReadSeq) => this.ReadReceived?.Invoke(roomId, memberId, lastReadSeq);
+
+    /// <inheritdoc />
+    public Task<RoomReadReceiptSummary> LoadReadStatesAsync(Guid roomId, CancellationToken ct)
+    {
+        _ = roomId;
+        _ = ct;
+        this.LoadCount++;
+        return Task.FromResult(this.Summary);
+    }
+
+    /// <inheritdoc />
+    public Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
+    {
+        _ = ct;
+        this.Sent.Add((roomId, isTyping));
+        onSent?.Invoke(roomId, isTyping);
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
     }
 }
