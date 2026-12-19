@@ -367,6 +367,169 @@ public sealed class ChannelAccountsScreenTests
         _ = Assert.Single(screen.Rows);
     }
 
+    // Like GatedClient, but a pending request honours the token it was sent with, the way the real client does.
+    private static (IOmnichannelSocketClient Client, List<TaskCompletionSource<ListChannelAccountsOutcome>> Gates) TokenAwareGatedClient(
+        params ChannelAccountSnapshot[] first)
+    {
+        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(first);
+        List<TaskCompletionSource<ListChannelAccountsOutcome>> gates = [];
+        int calls = 0;
+        _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                return Task.FromResult(Ok(first));
+            }
+
+            TaskCompletionSource<ListChannelAccountsOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            gates.Add(gate);
+            return gate.Task.WaitAsync(call.Arg<CancellationToken>());
+        });
+        return (client, gates);
+    }
+
+    private static void WaitForGates(List<TaskCompletionSource<ListChannelAccountsOutcome>> gates, int count)
+        => Assert.True(SpinWait.SpinUntil(() => gates.Count >= count, TimeSpan.FromSeconds(10)));
+
+    [Fact]
+    public async Task LoadAsync_CallerArrivingDuringFollowUp_GetsItsOwnLaterLoad()
+    {
+        FakeTimeProvider time = new();
+        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
+            GatedClient(ChannelTestSupport.Account("X", ChannelAccountState.Active));
+        using ChannelAccountsScreen screen = NewScreen(client, time);
+        await screen.SyncAsync();
+        Task running = screen.LoadAsync();
+        Task second = screen.LoadAsync();
+
+        gates[0].SetResult(Ok());
+        WaitForGates(gates, 2);
+        Task third = screen.LoadAsync();
+        Assert.False(third.IsCompleted);
+        gates[1].SetResult(Ok());
+        WaitForGates(gates, 3);
+        await second.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(third.IsCompleted);
+        gates[2].SetResult(Ok());
+
+        await Task.WhenAll(running, third).WaitAsync(TimeSpan.FromSeconds(10));
+        _ = await client.Received(4).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LoadAsync_FollowUpTransportFailure_SetsNetworkErrorForAllWaiters()
+    {
+        FakeTimeProvider time = new();
+        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
+            GatedClient(ChannelTestSupport.Account("X", ChannelAccountState.Active));
+        using ChannelAccountsScreen screen = NewScreen(client, time);
+        await screen.SyncAsync();
+        Task running = screen.LoadAsync();
+        Task second = screen.LoadAsync();
+
+        gates[0].SetResult(Ok(ChannelTestSupport.Account("X", ChannelAccountState.Active)));
+        WaitForGates(gates, 2);
+        gates[1].SetException(new System.Net.Http.HttpRequestException("down"));
+
+        await Task.WhenAll(running, second).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal("Error_Network", screen.ErrorKey);
+        Assert.Equal(["X"], screen.Rows.Select(r => r.DisplayName));
+    }
+
+    [Fact]
+    public async Task LoadAsync_NoToken_BehavesAsBefore()
+    {
+        FakeTimeProvider time = new();
+        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("X", ChannelAccountState.Active));
+        using ChannelAccountsScreen screen = NewScreen(client, time);
+
+        await screen.LoadAsync();
+
+        Assert.Equal(["X"], screen.Rows.Select(r => r.DisplayName));
+    }
+
+    [Fact]
+    public async Task LoadAsync_FirstCallerCancels_LaterCallerStillGetsFollowUp()
+    {
+        FakeTimeProvider time = new();
+        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
+            TokenAwareGatedClient(ChannelTestSupport.Account("X", ChannelAccountState.Active));
+        using ChannelAccountsScreen screen = NewScreen(client, time);
+        await screen.SyncAsync();
+        using CancellationTokenSource first = new();
+        Task t1 = screen.LoadAsync(first.Token);
+        Task t2 = screen.LoadAsync();
+
+        await first.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => t1);
+        Assert.False(t2.IsCompleted);
+        gates[0].SetResult(Ok(ChannelTestSupport.Account("Old", ChannelAccountState.Active)));
+        WaitForGates(gates, 2);
+        Assert.False(t2.IsCompleted);
+        gates[1].SetResult(Ok(ChannelTestSupport.Account("New", ChannelAccountState.Active)));
+
+        await t2.WaitAsync(TimeSpan.FromSeconds(10));
+        _ = await client.Received(3).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(["New"], screen.Rows.Select(r => r.DisplayName));
+    }
+
+    [Fact]
+    public async Task LoadAsync_CancelledWaiter_DoesNotCancelTheRunningLoad()
+    {
+        FakeTimeProvider time = new();
+        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
+            TokenAwareGatedClient(ChannelTestSupport.Account("X", ChannelAccountState.Active));
+        using ChannelAccountsScreen screen = NewScreen(client, time);
+        await screen.SyncAsync();
+        using CancellationTokenSource cts = new();
+        Task t1 = screen.LoadAsync(cts.Token);
+
+        await cts.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => t1);
+        await CompleteAsync(screen, gates[0], Ok(ChannelTestSupport.Account("Fresh", ChannelAccountState.Active)));
+
+        Assert.Equal(["Fresh"], screen.Rows.Select(r => r.DisplayName));
+        Assert.False(screen.IsLoading);
+    }
+
+    [Fact]
+    public async Task LoadAsync_WaiterCancelsItsOwnWait_OtherWaiterStillCompletesAfterOneFollowUp()
+    {
+        FakeTimeProvider time = new();
+        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
+            TokenAwareGatedClient(ChannelTestSupport.Account("X", ChannelAccountState.Active));
+        using ChannelAccountsScreen screen = NewScreen(client, time);
+        await screen.SyncAsync();
+        using CancellationTokenSource cts = new();
+        Task running = screen.LoadAsync();
+        Task a = screen.LoadAsync(cts.Token);
+        Task b = screen.LoadAsync();
+
+        await cts.CancelAsync();
+        gates[0].SetResult(Ok());
+        WaitForGates(gates, 2);
+        gates[1].SetResult(Ok());
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => a);
+        await Task.WhenAll(running, b).WaitAsync(TimeSpan.FromSeconds(10));
+        _ = await client.Received(3).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LoadAsync_TokenAlreadyCancelled_ThrowsWithoutSendingARequest()
+    {
+        FakeTimeProvider time = new();
+        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("X", ChannelAccountState.Active));
+        using ChannelAccountsScreen screen = NewScreen(client, time);
+        await screen.SyncAsync();
+        using CancellationTokenSource cts = new();
+        await cts.CancelAsync();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await screen.LoadAsync(cts.Token).ConfigureAwait(true));
+
+        _ = await client.Received(1).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
+    }
+
     // Completes a gated request and waits for the screen to publish the result (the load raises Changed last).
     private static async Task CompleteAsync(ChannelAccountsScreen screen, TaskCompletionSource<ListChannelAccountsOutcome> gate, ListChannelAccountsOutcome outcome)
     {

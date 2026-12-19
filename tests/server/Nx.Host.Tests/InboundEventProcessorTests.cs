@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,6 +21,7 @@ using Nx.Domain.Omnichannel.Inbox;
 using Nx.Host.Omnichannel;
 using Nx.Host.Tests.Realtime;
 using Nx.Infrastructure.Omnichannel;
+using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Host.Tests;
@@ -30,6 +30,8 @@ namespace Nx.Host.Tests;
 public sealed class InboundEventProcessorTests
 {
     private const string SecretText = "secret customer text";
+    private const string ContactName = "Khách Hàng";
+    private const string ContactPhone = "+84 900 000 123";
 
     private readonly OrganizationId _org = OrganizationId.NewVersion7();
     private readonly IInboundEventStore _events = Substitute.For<IInboundEventStore>();
@@ -327,8 +329,11 @@ public sealed class InboundEventProcessorTests
         LogEntry entry = Assert.Single(this._logger.Entries);
         Assert.Equal(LogLevel.Warning, entry.Level);
         Assert.DoesNotContain(SecretText, entry.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("Khách Hàng", entry.Message, StringComparison.Ordinal);
-        Assert.DoesNotMatch(new Regex(@"\d{9,}", RegexOptions.None, TimeSpan.FromSeconds(1)), entry.Message);
+        Assert.DoesNotContain(ContactName, entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(ContactPhone, entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("900 000 123", entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("900000123", LogPrivacy.StripIdentifiers(entry.Message).Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.False(LogPrivacy.ContainsDigitRun(entry.Message, 9), "Log message holds a phone-like digit run: " + LogPrivacy.StripIdentifiers(entry.Message));
         Assert.DoesNotContain(
             this._events.ReceivedCalls().SelectMany(c => c.GetArguments()),
             a => a is string s && s.Contains(SecretText, StringComparison.Ordinal));
@@ -375,7 +380,7 @@ public sealed class InboundEventProcessorTests
             ProviderThreadId = "thread-1",
             State = ConversationState.Open,
         };
-        this._contact = new ContactProfile { Id = contactId, DisplayName = "Khách Hàng", ConversationIds = [this._conversationId] };
+        this._contact = new ContactProfile { Id = contactId, DisplayName = ContactName, Phone = ContactPhone, ConversationIds = [this._conversationId] };
         _ = this._inboundMessages
             .ApplyInboundMessageAsync(this._org, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
             .Returns(new ApplyInboundResult(true, this._conversationId, 7, messageId, contactChanged));
@@ -391,7 +396,7 @@ public sealed class InboundEventProcessorTests
             });
         _ = this._conversations
             .GetConversationSummaryAsync(this._org, MemberId.Empty, this._conversationId, Arg.Any<CancellationToken>())
-            .Returns(new ConversationSummary { Conversation = conversation, ContactDisplayName = "Khách Hàng", LastMessagePreview = SecretText });
+            .Returns(new ConversationSummary { Conversation = conversation, ContactDisplayName = ContactName, LastMessagePreview = SecretText });
         _ = this._conversations
             .GetConversationAsync(this._org, this._conversationId, Arg.Any<CancellationToken>())
             .Returns(conversation);
