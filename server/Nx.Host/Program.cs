@@ -16,9 +16,11 @@ using Nx.Application.Omnichannel.Routing;
 using Nx.Application.Push;
 using Nx.Application.Retention;
 using Nx.Application.Storage;
+using Nx.Domain.Identity;
 using Nx.Domain.Storage;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
+using Nx.Host.DataSubjects;
 using Nx.Host.Internal;
 using Nx.Host.Omnichannel;
 using Nx.Host.Retention;
@@ -161,6 +163,10 @@ public static class Program
                     options.SidecarPublicUrl,
                     OmnichannelComposition.CreateMediaAccess(omnichannelStores, omniRoutingStores),
                     storageInspector);
+            Nx.Abstractions.Storage.IStoredObjectWriter storageWriter = storageSigner is not null && !string.IsNullOrWhiteSpace(options.SidecarInternalUrl)
+                ? new SidecarStoredObjectWriter(sidecarHttp, options.SidecarInternalUrl, storageSigner, TimeProvider.System)
+                : new UnavailableStoredObjectWriter();
+            DataSubjectSettings dataSubjectSettings = options.DataSubjects.ToSettings();
             ConnectionAuthThrottle authThrottle = new();
 
             if (!string.IsNullOrWhiteSpace(options.BootstrapOrganizationSlug)
@@ -265,7 +271,17 @@ public static class Program
                     new MemberPermissionResolver(identity.Roles, identity.RoleBatch, store, realtime, TimeProvider.System),
                     realtime,
                     TimeProvider.System,
-                    pushStore),
+                    pushStore,
+                    identity.DataSubjects),
+                dataSubjectFactory: realtime => new DataSubjectService(
+                    identity.DataSubjects,
+                    store,
+                    new MemberPermissionResolver(identity.Roles, identity.RoleBatch, store, realtime, TimeProvider.System),
+                    storageObjectStore,
+                    storageWriter,
+                    identity.AuditWriter,
+                    TimeProvider.System,
+                    dataSubjectSettings),
                 omniInboxFactory: notifier => OmnichannelComposition.CreateInboxService(
                     omniInboxQueryStore,
                     store,
@@ -333,6 +349,20 @@ public static class Program
                         TimeProvider.System,
                         loggerFactory.CreateLogger<RetentionPurgeWorker>()).RunAsync(cts.Token);
 
+                Task dataSubjectTask = new DataSubjectWorker(
+                    storageObjectStore,
+                    new DataSubjectJobRunner(
+                        identity.DataSubjects,
+                        new DataSubjectExportBuilder(identity.DataSubjects, TimeProvider.System),
+                        new DataSubjectErasureRunner(identity.DataSubjects, runtime.RealtimePublisher, TimeProvider.System),
+                        storageWriter,
+                        TimeProvider.System,
+                        dataSubjectSettings,
+                        loggerFactory.CreateLogger<DataSubjectJobRunner>()),
+                    options.DataSubjects,
+                    TimeProvider.System,
+                    loggerFactory.CreateLogger<DataSubjectWorker>()).RunAsync(cts.Token);
+
                 try
                 {
                     await RunRuntimeAsync(runtime, options, logger, cts.Token).ConfigureAwait(false);
@@ -340,7 +370,7 @@ public static class Program
                 finally
                 {
                     await cts.CancelAsync().ConfigureAwait(false);
-                    await Task.WhenAll(inboundTask, relayTask, routingTask, storageSweepTask, retentionTask).ConfigureAwait(false);
+                    await Task.WhenAll(inboundTask, relayTask, routingTask, storageSweepTask, retentionTask, dataSubjectTask).ConfigureAwait(false);
                 }
             }
         }

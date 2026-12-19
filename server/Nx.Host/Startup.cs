@@ -54,7 +54,8 @@ internal static class Startup
         IAuditLogService? auditLogService = null,
         Func<IRealtimePublisher, IMemberAdminService>? memberAdminFactory = null,
         Func<IOmnichannelRealtimeNotifier, IInboxService>? omniInboxFactory = null,
-        IPrivacyNoticeService? privacyNoticeService = null)
+        IPrivacyNoticeService? privacyNoticeService = null,
+        Func<IRealtimePublisher, IDataSubjectService>? dataSubjectFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -93,6 +94,7 @@ internal static class Startup
         ITagService? omniTagService = omniTagFactory is not null ? omniTagFactory(realtimePublisher) : null;
         IQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(realtimePublisher) : null;
         IInboxService? omniInboxService = omniInboxFactory is not null ? omniInboxFactory(realtimePublisher) : null;
+        IDataSubjectService? dataSubjectService = dataSubjectFactory is not null ? dataSubjectFactory(realtimePublisher) : null;
 
         NetworkApplication app = BuildCore(
             options,
@@ -113,7 +115,8 @@ internal static class Startup
             pushDeviceService,
             auditLogService,
             memberAdminService,
-            privacyNoticeService);
+            privacyNoticeService,
+            dataSubjectService);
 
         return new HostRuntime
         {
@@ -144,7 +147,8 @@ internal static class Startup
         IPushDeviceService? pushDeviceService,
         IAuditLogService? auditLogService,
         IMemberAdminService? memberAdminService,
-        IPrivacyNoticeService? privacyNoticeService)
+        IPrivacyNoticeService? privacyNoticeService,
+        IDataSubjectService? dataSubjectService)
     {
         string normalizedPath = HostOptions.NormalizeWebSocketPath(options.WebSocketPath);
 
@@ -203,6 +207,11 @@ internal static class Startup
         if (privacyNoticeService is not null)
         {
             _ = builder.MapHandlers(() => new PrivacyNoticeHandlers(privacyNoticeService, registry));
+        }
+
+        if (dataSubjectService is not null)
+        {
+            _ = builder.MapHandlers(() => new DataSubjectHandlers(dataSubjectService, registry));
         }
 
         if (memberAdminService is not null)
