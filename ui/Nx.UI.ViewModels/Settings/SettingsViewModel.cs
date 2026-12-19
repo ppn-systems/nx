@@ -428,7 +428,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     /// <summary>Opens the Settings modal on <paramref name="section"/>.</summary>
-    [RelayCommand]
     public void OpenAt(SettingsSection section)
     {
         this.ResetPasswordForm();
