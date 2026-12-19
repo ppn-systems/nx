@@ -43,7 +43,7 @@ public sealed class PostgresIdentityStores
     public PostgresPrivacyNoticeStore PrivacyNotices { get; }
 
     /// <summary>Gets the data-subject request store.</summary>
-    public PostgresDataSubjectStore DataSubjects { get; }
+    public PostgresDataSubjectStores DataSubjects { get; }
 
     /// <summary>Initializes a new <see cref="PostgresIdentityStores"/>.</summary>
     public PostgresIdentityStores(NpgsqlDataSource dataSource)
@@ -59,6 +59,6 @@ public sealed class PostgresIdentityStores
         this.Audit = new PostgresIdentityAuditReader(dataSource);
         this.AuditWriter = new PostgresIdentityAuditWriter(dataSource);
         this.PrivacyNotices = new PostgresPrivacyNoticeStore(dataSource);
-        this.DataSubjects = new PostgresDataSubjectStore(dataSource);
+        this.DataSubjects = new PostgresDataSubjectStores(dataSource);
     }
 }

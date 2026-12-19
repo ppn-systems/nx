@@ -547,7 +547,7 @@ public sealed class DataSubjectServiceTests
 
             MemberPermissionResolver resolver = new(store, store, store, realtime, time);
             IIdentityAuditWriter audit = failingAudit ? new FailingAuditWriter() : store;
-            DataSubjectService service = new(ds, store, resolver, objects, new InMemoryStoredObjectWriter(), audit, time);
+            DataSubjectService service = new(ds, ds, store, resolver, objects, new InMemoryStoredObjectWriter(), audit, time);
             MemberAdminService admin = new(store, store, store, resolver, realtime, time, null, ds);
             Fixture fixture = new(store, ds, objects, service, admin, time, realtime);
             fixture.Owner = await fixture.ContextForAsync(organizationId, ownerId, SystemRoleCatalog.OwnerSlug).ConfigureAwait(false);

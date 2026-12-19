@@ -29,7 +29,8 @@ public sealed class DataSubjectJobRunner
     private const string ExportContentType = "application/zip";
     private const int ExpiryBatch = 50;
 
-    private readonly IDataSubjectStore _store;
+    private readonly IDataSubjectRequestStore _requests;
+    private readonly IDataSubjectStateReader _state;
     private readonly DataSubjectExportBuilder _exportBuilder;
     private readonly DataSubjectErasureRunner _erasureRunner;
     private readonly IStoredObjectWriter _writer;
@@ -39,7 +40,8 @@ public sealed class DataSubjectJobRunner
 
     /// <summary>Initializes a new <see cref="DataSubjectJobRunner"/>.</summary>
     public DataSubjectJobRunner(
-        IDataSubjectStore store,
+        IDataSubjectRequestStore requests,
+        IDataSubjectStateReader state,
         DataSubjectExportBuilder exportBuilder,
         DataSubjectErasureRunner erasureRunner,
         IStoredObjectWriter writer,
@@ -47,14 +49,16 @@ public sealed class DataSubjectJobRunner
         DataSubjectSettings settings,
         ILogger logger)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(requests);
+        ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(exportBuilder);
         ArgumentNullException.ThrowIfNull(erasureRunner);
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(logger);
-        _store = store;
+        _requests = requests;
+        _state = state;
         _exportBuilder = exportBuilder;
         _erasureRunner = erasureRunner;
         _writer = writer;
@@ -91,7 +95,7 @@ public sealed class DataSubjectJobRunner
         DateTimeOffset now = _timeProvider.GetUtcNow();
         await this.ExpireExportsAsync(organizationId, now, ct).ConfigureAwait(false);
 
-        DataSubjectRequest? claimed = await _store
+        DataSubjectRequest? claimed = await _requests
             .ClaimNextAsync(organizationId, now, now + DataSubjectPolicy.LeaseDuration, ct)
             .ConfigureAwait(false);
         if (claimed is null)
@@ -131,7 +135,7 @@ public sealed class DataSubjectJobRunner
         string fileName = string.Create(CultureInfo.InvariantCulture, $"member-export-{request.Id:N}.zip");
 
         // An erased subject never gets a new export (the erasure also cancels exports already queued).
-        if (await _store.IsMemberErasedAsync(organization, subject, ct).ConfigureAwait(false))
+        if (await _state.IsMemberErasedAsync(organization, subject, ct).ConfigureAwait(false))
         {
             DataSubjectRequest cancelled = request with
             {
@@ -139,7 +143,7 @@ public sealed class DataSubjectJobRunner
                 LockedUntil = null,
                 FailureCode = (byte)DataSubjectFailureCode.Cancelled,
             };
-            _ = await _store.SaveAsync(cancelled, null, ct).ConfigureAwait(false);
+            _ = await _requests.SaveAsync(cancelled, null, ct).ConfigureAwait(false);
             return cancelled;
         }
 
@@ -166,7 +170,7 @@ public sealed class DataSubjectJobRunner
 
             DateTimeOffset now = _timeProvider.GetUtcNow();
             string key = StorageDomainPolicy.BuildObjectKey(organization, StorageObjectPurpose.DataExport, objectId);
-            await _store.EnsureExportObjectAsync(
+            await _requests.EnsureExportObjectAsync(
                 new StorageObjectRecord
                 {
                     OrganizationId = organization,
@@ -211,15 +215,15 @@ public sealed class DataSubjectJobRunner
                 detailJson: AuditDetail.DataSubjectRequestId(request.Id),
                 targetKind: AuditTargetKind.DataSubjectRequest,
                 targetId: request.Id);
-            bool changed = await _store.CompleteExportAsync(completed, audit, now, ct).ConfigureAwait(false);
+            bool changed = await _requests.CompleteExportAsync(completed, audit, now, ct).ConfigureAwait(false);
             if (!changed)
             {
                 // Refused by the compare-and-set (for example the subject was erased while the zip was being built): the zip
                 // must not stay reachable, so it is queued for deletion and the stored state is reported.
-                DataSubjectRequest? current = await _store.GetAsync(organization, request.Id, ct).ConfigureAwait(false);
+                DataSubjectRequest? current = await _requests.GetAsync(organization, request.Id, ct).ConfigureAwait(false);
                 if (current is null || current.Status != DataSubjectRequestStatus.Completed)
                 {
-                    _ = await _store.QueueObjectDeletionAsync(organization, objectId, now, ct).ConfigureAwait(false);
+                    _ = await _requests.QueueObjectDeletionAsync(organization, objectId, now, ct).ConfigureAwait(false);
                     return current ?? completed with { Status = DataSubjectRequestStatus.Failed, FailureCode = (byte)DataSubjectFailureCode.Cancelled };
                 }
             }
@@ -262,13 +266,13 @@ public sealed class DataSubjectJobRunner
             };
         }
 
-        _ = await _store.SaveAsync(next, null, ct).ConfigureAwait(false);
+        _ = await _requests.SaveAsync(next, null, ct).ConfigureAwait(false);
         return next;
     }
 
     private async Task ExpireExportsAsync(OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)
     {
-        IReadOnlyList<DataSubjectRequest> expired = await _store.ListExpiredExportsAsync(organizationId, now, ExpiryBatch, ct).ConfigureAwait(false);
+        IReadOnlyList<DataSubjectRequest> expired = await _requests.ListExpiredExportsAsync(organizationId, now, ExpiryBatch, ct).ConfigureAwait(false);
         for (int i = 0; i < expired.Count; i++)
         {
             DataSubjectRequest request = expired[i];
@@ -276,10 +280,10 @@ public sealed class DataSubjectJobRunner
             {
                 if (request.ResultObjectId is { } objectId)
                 {
-                    _ = await _store.QueueObjectDeletionAsync(organizationId, objectId, now, ct).ConfigureAwait(false);
+                    _ = await _requests.QueueObjectDeletionAsync(organizationId, objectId, now, ct).ConfigureAwait(false);
                 }
 
-                _ = await _store.SaveAsync(request with { Status = DataSubjectRequestStatus.Expired, LockedUntil = null }, null, ct).ConfigureAwait(false);
+                _ = await _requests.SaveAsync(request with { Status = DataSubjectRequestStatus.Expired, LockedUntil = null }, null, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
             {

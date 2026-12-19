@@ -1,0 +1,38 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Abstractions.Persistence.DataSubjects;
+
+/// <summary>Organization-scoped write port for the data-subject erasure phases (each call is one transaction and idempotent).</summary>
+public interface IDataSubjectErasureStore
+{
+    /// <summary>
+    /// Phase 1: scrubs the member's profile PII, disables the account, removes role assignments, revokes every device session,
+    /// clears token lookups and push devices. Returns the identifiers of sessions revoked by this call (for live disconnects).
+    /// </summary>
+    Task<IReadOnlyList<DeviceSessionId>> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, CancellationToken ct = default);
+
+    /// <summary>Phase 2: deletes up to <paramref name="limit"/> relation rows (friendships, requests, invitations, labels, notification outbox, reactions); returns the number deleted.</summary>
+    Task<int> DeleteMemberRelationsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default);
+
+    /// <summary>
+    /// Phase 2: removes up to <paramref name="limit"/> organization unit assignments of the member; returns the number removed.
+    /// Room memberships and messages are never touched (history and sequence accounting stay intact).
+    /// </summary>
+    Task<int> RemoveMemberOrganizationUnitAssignmentsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default);
+
+    /// <summary>Phase 3: queues the member's avatar and cover objects (never chat attachments) for deletion; returns the number queued.</summary>
+    Task<int> QueueMemberProfileObjectsAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default);
+
+    /// <summary>Phase 1: scrubs the contact (and contacts merged into it), replaces channel identities' provider ids and queues avatar objects.</summary>
+    Task ScrubContactAsync(OrganizationId organizationId, Guid contactId, DateTimeOffset nowUtc, CancellationToken ct = default);
+
+    /// <summary>Phase 2: blanks up to <paramref name="limit"/> inbound (customer-authored) messages and queues their media objects; returns the number blanked.</summary>
+    Task<int> BlankInboundMessagesBatchAsync(OrganizationId organizationId, Guid contactId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default);
+}

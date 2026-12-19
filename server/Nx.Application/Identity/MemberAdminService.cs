@@ -36,7 +36,7 @@ public sealed class MemberAdminService : IMemberAdminService
     private readonly ISessionRealtimeControl _realtimeControl;
     private readonly TimeProvider _timeProvider;
     private readonly IPushDeviceRegistry? _pushDevices;
-    private readonly IDataSubjectStore? _dataSubjects;
+    private readonly IDataSubjectStateReader? _dataSubjects;
 
     /// <summary>Initializes a new <see cref="MemberAdminService"/>.</summary>
     public MemberAdminService(
@@ -47,7 +47,7 @@ public sealed class MemberAdminService : IMemberAdminService
         ISessionRealtimeControl realtimeControl,
         TimeProvider timeProvider,
         IPushDeviceRegistry? pushDevices = null,
-        IDataSubjectStore? dataSubjects = null)
+        IDataSubjectStateReader? dataSubjects = null)
     {
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(administrationStore);
