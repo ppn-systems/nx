@@ -178,9 +178,6 @@ public sealed class ScreenSnipOverlayControl : Grid
     /// <summary>Raised when the user cancels snipping (<c>Esc</c> or Cancel button).</summary>
     public event Action? SnipCancelled;
 
-    /// <summary>Current logical selection rectangle.</summary>
-    public Rect SelectionRect => _selectionRect;
-
     /// <summary>True when a valid non-empty selection rectangle exists.</summary>
     public bool HasSelection => _hasSelection && _selectionRect.Width >= 4.0 && _selectionRect.Height >= 4.0;
 

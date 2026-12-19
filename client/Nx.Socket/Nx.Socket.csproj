@@ -7,7 +7,6 @@
 
     <ItemGroup>
         <PackageReference Include="Nalix.SDK" />
-        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     </ItemGroup>
 
     <ItemGroup>

@@ -4,7 +4,7 @@
 namespace Nx.Domain.Chat;
 
 /// <summary>
-/// Lifecycle status of a group or channel invitation, persisted in <c>room_invitation.status</c> (migration 0001).
+/// Lifecycle status of a group or channel invitation, persisted in <c>room_invitation.status</c> (baseline schema).
 /// Values must never be renumbered.
 /// </summary>
 public enum RoomInvitationStatus : short

@@ -73,7 +73,7 @@ Rules:
 - `WireProtocol.Version` (`public const ushort Version = 1;` in `Nx.Contracts.Common`) is compared strictly for **exact equality (`==`)** in `C2S/WireHello` (`ProtocolVersion`, `ClientPlatform`, `Build`) → `S2C/WireHelloReply` (`WireHelloStatus`, `RequiredVersion`), never `>=` or `min..max` ranges. `WireHello` is frozen forever.
 - On `VersionMismatch`, the server sends `WireHelloReply` with `RequiredVersion` and disconnects; repeat `WireHello` returns `WireHelloStatus.AlreadyNegotiated`. Auth runs only after `WireHello` succeeds (no `SessionToken` in `WireHello`).
 - Nalix wire format is positional → never reorder or retype fields; additive changes use new packets/opcodes in their module `*OpCode` band.
-- DB migrations: forward-only, numbered SQL, expand → deploy → contract across two releases; run at
+- DB migrations: forward-only, numbered SQL (first file `0001_baseline.sql`; next `0002_<slug>.sql`), expand → deploy → contract across two releases; run at
   server startup under `pg_advisory_lock`; sidecar waits for schema version. No downgrades after a
   migration — restore from backup instead.
 - Self-host upgrade procedure: backup → pull pinned images → `docker compose up -d` → health check.

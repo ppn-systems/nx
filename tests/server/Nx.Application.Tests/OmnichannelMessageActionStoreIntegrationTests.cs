@@ -3,9 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Reflection;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -19,7 +16,7 @@ using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>Migration 0009 and the store operations behind quote, recall, reactions and cli ids (real PostgreSQL, forced RLS).</summary>
+/// <summary>The store operations behind quote, recall, reactions and cli ids (real PostgreSQL, forced RLS).</summary>
 [Trait("Category", "Integration")]
 public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifetime
 {
@@ -65,28 +62,6 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         }
 
         await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
-
-    [Fact]
-    public async Task Migration0009_ReappliesIdempotently_AndAddsColumnsAndGuard()
-    {
-        Assembly infra = typeof(SqlMigrationRunner).Assembly;
-        using Stream stream = infra.GetManifestResourceStream("Nx.Infrastructure.Migrations.Scripts.0009_omnichannel_message_actions.sql")
-            ?? throw new InvalidOperationException("Missing 0009 migration resource.");
-        using StreamReader reader = new(stream, Encoding.UTF8);
-        string sql = await reader.ReadToEndAsync().ConfigureAwait(true);
-
-        for (int i = 0; i < 2; i++)
-        {
-            await this.ExecAsync(sql).ConfigureAwait(true);
-        }
-
-        Assert.Equal(5, await this.ScalarAsync<long>(
-            "SELECT count(*) FROM information_schema.columns WHERE table_name = 'omni_message' AND column_name IN ('provider_cli_message_id','quoted_message_id','recalled_at','customer_reaction','agent_reaction');").ConfigureAwait(true));
-        Assert.Equal(2, await this.ScalarAsync<long>(
-            "SELECT count(*) FROM information_schema.columns WHERE table_name = 'omni_outbound_job' AND column_name IN ('kind','reaction');").ConfigureAwait(true));
-        Assert.Equal(1, await this.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_omni_message_delivery_notify';").ConfigureAwait(true));
-        Assert.True(await this.ScalarAsync<bool>("SELECT relforcerowsecurity FROM pg_class WHERE relname = 'omni_outbound_job';").ConfigureAwait(true));
     }
 
     [Fact]

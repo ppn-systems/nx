@@ -44,7 +44,6 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         string deliveryGlyph,
         bool mentionsMe,
         string accessibleSummary,
-        string replyLabel,
         string quoteReplyTooltip,
         string quickReactAccessibleName,
         string internalNotePrefix,
@@ -53,8 +52,6 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         IRelayCommand<string> quickReactCommand,
         ChatAttachmentPreview? attachment = null,
         bool isAttachmentPreviewLoaded = false,
-        string loadPreviewButtonLabel = "",
-        string attachmentBadgeLabel = "",
         Action? onAttachmentLoaded = null,
         bool isPinned = false,
         bool showAdminKeyBadge = false,
@@ -116,7 +113,6 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         this.DeliveryGlyph = deliveryGlyph;
         this.MentionsMe = mentionsMe;
         this.AccessibleSummary = accessibleSummary;
-        this.ReplyLabel = replyLabel;
         this.QuoteReplyTooltip = quoteReplyTooltip;
         this.QuickReactAccessibleName = quickReactAccessibleName;
         this.InternalNotePrefix = internalNotePrefix;
@@ -127,15 +123,10 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         this.AttachmentFileName = attachment?.FileName ?? string.Empty;
         this.AttachmentDisplayFileName = FileBadgeClassifier.FormatMiddleEllipsis(this.AttachmentFileName, 34);
         this.AttachmentSizeLabel = attachment?.FileSizeLabel ?? string.Empty;
-        this.AttachmentPreviewTitle = attachment?.PreviewTitle ?? string.Empty;
-        this.AttachmentPreviewSummary = attachment?.PreviewSummary ?? string.Empty;
-        this.LoadPreviewButtonLabel = loadPreviewButtonLabel;
-        this.AttachmentBadgeLabel = attachmentBadgeLabel;
         this.IsAttachmentPreviewLoaded = attachment is not null && isAttachmentPreviewLoaded;
         this.IsPinned = isPinned;
         this.ShowAdminKeyBadge = showAdminKeyBadge;
         this.IsImageAttachment = attachment is { IsImage: true };
-        this.IsFileAttachment = attachment is { IsImage: false };
         (int attBadgeKind, string attBadgeText) = FileBadgeClassifier.Classify(this.AttachmentFileName, this.IsImageAttachment);
         this.AttachmentBadgeKind = attBadgeKind;
         this.AttachmentExtensionBadgeText = attBadgeText;
@@ -330,9 +321,6 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>Pre-composed accessible summary for screen readers.</summary>
     public string AccessibleSummary { get; }
 
-    /// <summary>Localized label for the inline reply button.</summary>
-    public string ReplyLabel { get; }
-
     /// <summary>Localized tooltip/accessible label for the quote-reply button.</summary>
     public string QuoteReplyTooltip { get; }
 
@@ -363,18 +351,6 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
     /// <summary>Attachment formatted size label.</summary>
     public string AttachmentSizeLabel { get; }
-
-    /// <summary>Attachment preview card title.</summary>
-    public string AttachmentPreviewTitle { get; }
-
-    /// <summary>Attachment preview card summary.</summary>
-    public string AttachmentPreviewSummary { get; }
-
-    /// <summary>Localized button label for manually loading an attachment preview.</summary>
-    public string LoadPreviewButtonLabel { get; }
-
-    /// <summary>Localized badge label on expanded image previews.</summary>
-    public string AttachmentBadgeLabel { get; }
 
     /// <summary>True when the attachment preview card is loaded and expanded.</summary>
     [ObservableProperty]
@@ -426,9 +402,6 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
     /// <summary>True when the attachment is an image.</summary>
     public bool IsImageAttachment { get; }
-
-    /// <summary>True when the attachment is a non-image file.</summary>
-    public bool IsFileAttachment { get; }
 
     /// <summary>Inline decoded image bytes when loaded.</summary>
     public byte[]? AttachmentImageBytes { get; }
