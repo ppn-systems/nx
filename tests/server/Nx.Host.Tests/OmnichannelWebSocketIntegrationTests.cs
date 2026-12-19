@@ -975,7 +975,6 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 p.Body = "note";
             }).ConfigureAwait(true);
             await ExpectForbiddenAsync<SetConversationAssignees>(plain, OmnichannelOpCode.SetConversationAssignees, p => p.ConversationId = id).ConfigureAwait(true);
-            await ExpectForbiddenAsync<SetConversationState>(plain, OmnichannelOpCode.SetConversationState, p => p.ConversationId = id).ConfigureAwait(true);
             await ExpectForbiddenAsync<MarkConversationRead>(plain, OmnichannelOpCode.MarkConversationRead, p => p.ConversationId = id).ConfigureAwait(true);
             await ExpectForbiddenAsync<RecallMessage>(plain, OmnichannelOpCode.RecallMessage, p =>
             {
@@ -1090,20 +1089,6 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 p.UpToSeq = 3;
             }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, read.Status);
-
-            using MutationResult state = await CallAsync<SetConversationState, MutationResult>(agent, p =>
-            {
-                p.ConversationId = conversation.Id;
-                p.State = ConversationState.Resolved;
-            }).ConfigureAwait(true);
-            Assert.Equal(OpStatus.Ok, state.Status);
-
-            using MutationResult badState = await CallAsync<SetConversationState, MutationResult>(agent, p =>
-            {
-                p.ConversationId = conversation.Id;
-                p.State = (WireOmni.ConversationState)99;
-            }).ConfigureAwait(true);
-            Assert.Equal(OpStatus.Invalid, badState.Status);
 
             // Owner: account lifecycle commands.
             using MutationResult disconnect = await CallAsync<DisconnectChannelAccount, MutationResult>(owner, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);

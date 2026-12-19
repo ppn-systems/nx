@@ -370,25 +370,6 @@ public sealed class OmnichannelHandlers
             static (rc, state, ct) => state._service.SetAssigneesAsync(rc, state.conversationId, state.assignees, ct));
     }
 
-    /// <summary>Opcode <c>0x401A</c>. Sets the open, pending or resolved state of a conversation.</summary>
-    [PacketOpcode(OmnichannelOpCode.SetConversationState)]
-    [PacketPermission(PermissionLevel.GUEST)]
-    [PacketEncryption(true)]
-    [PacketRateLimit(30, 10)]
-    [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public ValueTask HandleSetConversationStateAsync(IPacketContext<SetConversationState> context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        Guid conversationId = context.Packet.ConversationId;
-        ConversationState state = OmnichannelWireMapper.ToDomainState(context.Packet.State);
-        return PacketReplies.ExecuteAuthenticatedMutationAsync(
-            context,
-            _registry,
-            (_service, conversationId, state),
-            static (rc, args, ct) => args._service.SetStateAsync(rc, args.conversationId, args.state, ct));
-    }
-
     /// <summary>Opcode <c>0x401C</c>. Advances the caller's read cursor on a conversation.</summary>
     [PacketOpcode(OmnichannelOpCode.MarkConversationRead)]
     [PacketPermission(PermissionLevel.GUEST)]

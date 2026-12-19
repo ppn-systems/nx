@@ -93,7 +93,6 @@ internal sealed class ChannelSessionFixture : IAsyncDisposable
             contactId,
             "Khách",
             Guid.Empty,
-            ConversationState.Open,
             3,
             0,
             0,
@@ -143,7 +142,6 @@ internal static class ChannelVmFixture
             Title = "Lan",
             CustomerHandle = "0901234567",
             ChannelContactId = Contact,
-            ChannelState = ConversationState.Open,
             LastSeq = 1,
             LastActivityAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero),
         };

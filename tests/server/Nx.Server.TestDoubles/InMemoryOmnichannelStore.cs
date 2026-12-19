@@ -740,25 +740,6 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    public Task<bool> SetConversationStateAsync(
-        OrganizationId organizationId,
-        Guid conversationId,
-        ConversationState state,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        lock (_gate)
-        {
-            if (!_conversations.TryGetValue((organizationId, conversationId), out ConversationRecord? conversation))
-            {
-                return Task.FromResult(false);
-            }
-
-            _conversations[(organizationId, conversationId)] = conversation with { State = state };
-            return Task.FromResult(true);
-        }
-    }
-
     public Task<ChannelMessageRecord?> GetMessageBySeqAsync(
         OrganizationId organizationId,
         Guid conversationId,

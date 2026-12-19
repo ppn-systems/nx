@@ -1132,18 +1132,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized compact badge label when internal note mode is active.</summary>
     public string InternalNoteActiveChip => this.Get(nameof(this.InternalNoteActiveChip));
 
-    /// <summary>Localized support status section header.</summary>
-    public string OmnichannelStatusHeader => this.Get(nameof(this.OmnichannelStatusHeader));
-
-    /// <summary>Localized open support status label.</summary>
-    public string OmnichannelStatusOpen => this.Get(nameof(this.OmnichannelStatusOpen));
-
-    /// <summary>Localized pending support status label.</summary>
-    public string OmnichannelStatusPending => this.Get(nameof(this.OmnichannelStatusPending));
-
-    /// <summary>Localized resolved support status label.</summary>
-    public string OmnichannelStatusResolved => this.Get(nameof(this.OmnichannelStatusResolved));
-
     /// <summary>Localized unassigned agent label.</summary>
     public string OmnichannelUnassignedLabel => this.Get(nameof(this.OmnichannelUnassignedLabel));
 

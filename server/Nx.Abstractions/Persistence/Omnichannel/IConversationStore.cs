@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
@@ -57,12 +56,5 @@ public interface IConversationStore
         OrganizationId organizationId,
         Guid conversationId,
         IReadOnlyList<Guid> assigneeMemberIds,
-        CancellationToken ct = default);
-
-    /// <summary>Sets the conversation state; returns <see langword="false"/> when the conversation does not exist.</summary>
-    Task<bool> SetConversationStateAsync(
-        OrganizationId organizationId,
-        Guid conversationId,
-        ConversationState state,
         CancellationToken ct = default);
 }

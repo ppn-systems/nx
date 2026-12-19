@@ -366,7 +366,6 @@ internal static class ChannelSnapshots
             contact ?? Contact,
             "Khách",
             Guid.Empty,
-            ConversationState.Open,
             lastSeq,
             lastRead,
             0,
