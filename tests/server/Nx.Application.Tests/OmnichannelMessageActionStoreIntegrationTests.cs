@@ -75,7 +75,6 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         }
 
         // The store refuses the same way (the guard trigger fires inside the transaction).
-        _ = await Assert.ThrowsAsync<PostgresException>(() => _stores.MessageActions.EnqueueRecallAsync(s.Organization, s.ConversationId, note.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow)).ConfigureAwait(true);
         _ = await Assert.ThrowsAsync<PostgresException>(() => _stores.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, note.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow)).ConfigureAwait(true);
         Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_outbound_job WHERE message_id = '{note.MessageId}';").ConfigureAwait(true));
     }
@@ -153,51 +152,42 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     }
 
     [Fact]
-    public async Task Recall_IsIdempotent_DispatchesTargetIds_AndMarksRecalledOnce()
+    public async Task Reaction_DispatchesTargetIds_AndLeavesTheSendJobLookupUnaffected()
     {
-        Seeded s = await this.SeedConversationAsync("recall").ConfigureAwait(true);
+        Seeded s = await this.SeedConversationAsync("reactdispatch").ConfigureAwait(true);
         (AppendOutboundResult reply, OutboundJobRecord sendJob) = await this.ReplyAsync(s, null).ConfigureAwait(true);
         await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Organization, sendJob.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
 
-        EnqueueActionResult first = (await _stores.MessageActions.EnqueueRecallAsync(s.Organization, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
-        EnqueueActionResult second = (await _stores.MessageActions.EnqueueRecallAsync(s.Organization, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
+        EnqueueActionResult first = (await _stores.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
         Assert.True(first.Created);
-        Assert.False(second.Created);
-        Assert.Null(await _stores.MessageActions.EnqueueRecallAsync(s.Organization, Guid.CreateVersion7(), reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true));
+        Assert.Null(await _stores.MessageActions.EnqueueReactionAsync(s.Organization, Guid.CreateVersion7(), reply.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true));
 
         ActionDispatch action = (await _stores.MessageActions.GetActionDispatchAsync(s.Organization, first.JobId).ConfigureAwait(true))!;
-        Assert.Equal(OutboundJobKind.Recall, action.Kind);
+        Assert.Equal(OutboundJobKind.React, action.Kind);
         Assert.Equal("prov-out-1", action.ProviderMessageId);
         Assert.Equal("cli-out-1", action.ProviderCliMessageId);
         Assert.Equal(reply.MessageId, action.MessageId);
 
-        // The send job lookup is unaffected by the recall job on the same message.
+        // The send job lookup is unaffected by the reaction job on the same message.
         Assert.Equal(sendJob.Id, (await _stores.OutboundMessages.AppendOutboundMessageAsync(s.Organization, s.ConversationId, (await _stores.Messages.GetMessageAsync(s.Organization, reply.MessageId).ConfigureAwait(true))!.ClientMessageId!.Value, MemberId.NewVersion7(), "x", null).ConfigureAwait(true))!.Value.JobId);
 
         await _stores.MessageActions.CompleteActionJobAsync(s.Organization, first.JobId).ConfigureAwait(true);
-        Assert.True(await _stores.MessageStates.MarkRecalledAsync(s.Organization, reply.MessageId, DateTimeOffset.UtcNow).ConfigureAwait(true));
-        Assert.False(await _stores.MessageStates.MarkRecalledAsync(s.Organization, reply.MessageId, DateTimeOffset.UtcNow).ConfigureAwait(true));
-        ChannelMessageRecord recalled = (await _stores.Messages.GetMessageAsync(s.Organization, reply.MessageId).ConfigureAwait(true))!;
-        _ = Assert.NotNull(recalled.RecalledAt);
-        Assert.Equal("trả lời", recalled.Body);
-        Assert.Equal(DeliveryState.Sent, recalled.DeliveryState);
-        Assert.False(await _stores.MessageStates.MarkRecalledAsync(OrganizationId.NewVersion7(), reply.MessageId, DateTimeOffset.UtcNow).ConfigureAwait(true));
     }
 
     [Fact]
-    public async Task FailedRecallJob_NeverMarksTheTargetMessageFailed()
+    public async Task FailedReactionJob_NeverMarksTheTargetMessageFailed()
     {
-        Seeded s = await this.SeedConversationAsync("failrecall").ConfigureAwait(true);
+        Seeded s = await this.SeedConversationAsync("failreact").ConfigureAwait(true);
         (AppendOutboundResult reply, OutboundJobRecord sendJob) = await this.ReplyAsync(s, null).ConfigureAwait(true);
         await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Organization, sendJob.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
-        EnqueueActionResult recall = (await _stores.MessageActions.EnqueueRecallAsync(s.Organization, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
+        EnqueueActionResult reaction = (await _stores.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
 
         IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 10).ConfigureAwait(true);
-        _ = Assert.Single(claimed, j => j.Id == recall.JobId);
+        _ = Assert.Single(claimed, j => j.Id == reaction.JobId);
 
-        await _stores.OutboundJobs.FailOutboundJobAsync(s.Organization, recall.JobId, "zalo_api_error", null).ConfigureAwait(true);
+        await _stores.OutboundJobs.FailOutboundJobAsync(s.Organization, reaction.JobId, "zalo_api_error", null).ConfigureAwait(true);
 
-        Assert.Equal(4, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{recall.JobId}';").ConfigureAwait(true));
+        Assert.Equal(4, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{reaction.JobId}';").ConfigureAwait(true));
 
         Assert.Equal(DeliveryState.Sent, (await _stores.Messages.GetMessageAsync(s.Organization, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
     }

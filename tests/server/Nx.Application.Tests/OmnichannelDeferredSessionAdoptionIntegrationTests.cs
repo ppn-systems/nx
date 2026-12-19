@@ -170,21 +170,6 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     }
 
     [Fact]
-    public async Task MarkRecalled_DeferredStore_SavesOneRoundTripVersusOpenAsync()
-    {
-        DateTimeOffset at = DateTimeOffset.UtcNow;
-        void Bind(NpgsqlParameterCollection p)
-        {
-            _ = p.AddWithValue(_organizationA.Value);
-            _ = p.AddWithValue(_message);
-            _ = p.AddWithValue(at);
-        }
-
-        // The seeded message is inbound, so the recall marks it on the first call only; the SQL is the same either way.
-        await this.AssertSavesOneTurnAsync(OmnichannelSql.MarkRecalled, Bind, commit: true, () => _stores.MessageStates.MarkRecalledAsync(_organizationA, _message, at)).ConfigureAwait(true);
-    }
-
-    [Fact]
     public async Task GetObject_DeferredStore_SavesOneRoundTripVersusOpenAsync()
     {
         void Bind(NpgsqlParameterCollection p)
@@ -308,8 +293,8 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     }
 
     [Fact]
-    public async Task MarkRecalled_OtherOrganization_ReturnsFalse()
-        => Assert.False(await _stores.MessageStates.MarkRecalledAsync(_organizationB, _message, DateTimeOffset.UtcNow).ConfigureAwait(true));
+    public async Task MarkRecalledByProviderId_OtherOrganization_ReturnsFalse()
+        => Assert.False(await _stores.MessageStates.MarkRecalledByProviderIdAsync(_organizationB, _account, "def-thread", "def-msg-1", DateTimeOffset.UtcNow).ConfigureAwait(true));
 
     [Fact]
     public async Task GetMessage_OtherOrganization_ReturnsNull()

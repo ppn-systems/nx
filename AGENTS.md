@@ -36,7 +36,7 @@ There is `Nx.sln` at root containing production projects only (no `tests/`), plu
 - `client/`: `Nx.{Socket,Client.Sessions}`
 - `app/`: `Nx.{Shell,Desktop,Android,iOS}`
 - `wasm/`: `Nx.Web`, `Nx.Web.ViewModels`
-- `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.{Application,Host}.Tests`, `server/Nx.Server.TestDoubles` (shared in-memory fakes, not a test project), `satellites/Nx.{Sidecar,Connector.Zalo,Connector.Messenger,FCM,Satellites.Http,Satellites.Media,Satellites.Runtime}.Tests`, `deploy/*.test.sh` (shell tests), `client/Nx.{Socket,Client.Sessions}.Tests`, `app/Nx.UI.Tests`, `wasm/Nx.Web.Tests`
+- `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.{Application,Host}.Tests`, `server/Nx.Server.TestDoubles` and `satellites/Nx.Satellites.TestDoubles` (shared fakes, not test projects), `satellites/Nx.{Sidecar,Connector.Zalo,Connector.Messenger,FCM,Satellites.Http,Satellites.Media,Satellites.Runtime}.Tests`, `deploy/*.test.sh` (shell tests), `client/Nx.{Socket,Client.Sessions}.Tests`, `app/Nx.UI.Tests`, `wasm/Nx.Web.Tests`
 - `deploy/`: `docker-compose.yml` (production/staging stack), `docker-compose.dev.yml` (development dependencies only), `docker/*.Dockerfile`, `remote-deploy.sh`, `.env.example`, `seaweedfs/`
 - `scripts/`: repository administration scripts (GitHub Environments bootstrap)
 - `docs/`: `deploy/`, `execution/`, `assets/`

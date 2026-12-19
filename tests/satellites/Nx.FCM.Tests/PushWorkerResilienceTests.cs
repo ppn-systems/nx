@@ -59,9 +59,17 @@ public sealed class PushWorkerResilienceTests
     [Fact]
     public async Task Consumer_ClaimFaultsWithOperationCanceled_NextOrganizationStillProcessed()
     {
+        TaskCompletionSource noDevice = new(TaskCreationOptions.RunContinuationsAsynchronously);
         FakePushStore store = new() { ClaimFault = organization => organization == s_organizationA ? new TaskCanceledException("store timeout") : null };
         PushJob job = Job(s_organizationB, 1)[0];
         store.ClaimScript[s_organizationB.Value] = new Queue<IReadOnlyList<PushJob>>([[job]]);
+        store.OnChanged = () =>
+        {
+            if (store.NoDevice.Count == 1)
+            {
+                _ = noDevice.TrySetResult();
+            }
+        };
         PushWorker worker = NewWorker(store, new BlockingListener());
 
         using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
@@ -69,7 +77,7 @@ public sealed class PushWorkerResilienceTests
         worker.Enqueue(s_organizationB);
         Task run = worker.RunAsync(cts.Token);
 
-        await WaitUntilAsync(() => store.NoDevice.Count == 1, cts.Token).ConfigureAwait(true);
+        await noDevice.Task.WaitAsync(cts.Token).ConfigureAwait(true);
         Assert.False(run.IsCompleted);
         Assert.Equal(job.Entry.Id, store.NoDevice[0].Id);
 
@@ -88,6 +96,17 @@ public sealed class PushWorkerResilienceTests
             Job(s_organizationA, 1),
         ]);
         store.ClaimScript[s_organizationB.Value] = new Queue<IReadOnlyList<PushJob>>([Job(s_organizationB, 1)]);
+        TaskCompletionSource fourClaims = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.OnChanged = () =>
+        {
+            lock (store.ClaimedOrganizations)
+            {
+                if (store.ClaimedOrganizations.Count >= 4)
+                {
+                    _ = fourClaims.TrySetResult();
+                }
+            }
+        };
         PushWorker worker = NewWorker(store, new BlockingListener());
 
         using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
@@ -95,7 +114,7 @@ public sealed class PushWorkerResilienceTests
         worker.Enqueue(s_organizationB);
         Task run = worker.RunAsync(cts.Token);
 
-        await WaitUntilAsync(() => store.ClaimedOrganizations.Count >= 4, cts.Token).ConfigureAwait(true);
+        await fourClaims.Task.WaitAsync(cts.Token).ConfigureAwait(true);
         await cts.CancelAsync().ConfigureAwait(true);
         await run.ConfigureAwait(true);
 
@@ -160,10 +179,8 @@ public sealed class PushWorkerResilienceTests
 
         using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
         Task run = worker.RunAsync(cts.Token);
-        Task finished = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(5), cts.Token)).ConfigureAwait(true);
 
-        Assert.Same(run, finished);
-        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => run);
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => run.WaitAsync(cts.Token));
     }
 
     private static IReadOnlyList<PushJob> Job(OrganizationId organization, int count)
@@ -193,14 +210,6 @@ public sealed class PushWorkerResilienceTests
             NewDispatcher(store, new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))),
             new FakeTimeProvider(DateTimeOffset.UnixEpoch),
             NullLogger.Instance);
-
-    private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken ct)
-    {
-        while (!condition())
-        {
-            await Task.Delay(10, ct).ConfigureAwait(false);
-        }
-    }
 
     private sealed class BlockingListener : IPostgresNotificationListener
     {

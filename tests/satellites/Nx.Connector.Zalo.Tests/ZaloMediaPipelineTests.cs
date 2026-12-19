@@ -4,7 +4,6 @@
 #pragma warning disable CA2000 // Test doubles hand ownership of handlers and responses to the code under test.
 
 using System;
-using System.Linq;
 using System.Net;
 using System.Text.Json;
 using System.Threading;
@@ -23,6 +22,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Media;
+using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
 
@@ -188,10 +188,28 @@ public sealed class ZaloMediaPipelineTests
     public async Task Avatar_DatabaseFailure_DoesNotStopTheWorker()
     {
         IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
+        TaskCompletionSource bothSeen = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int seen = 0;
         _ = _avatars.GetContactAvatarStateAsync(_organization, _account, "peer-1", Arg.Any<CancellationToken>())
-            .Returns<Task<ContactAvatarState?>>(_ => throw new FakeDbException());
+            .Returns<Task<ContactAvatarState?>>(call =>
+            {
+                if (Interlocked.Increment(ref seen) == 2)
+                {
+                    _ = bothSeen.TrySetResult();
+                }
+
+                throw new FakeDbException();
+            });
         _ = _avatars.GetContactAvatarStateAsync(_organization, _account, "peer-2", Arg.Any<CancellationToken>())
-            .Returns(new ContactAvatarState(Guid.CreateVersion7(), "h"));
+            .Returns(call =>
+            {
+                if (Interlocked.Increment(ref seen) == 2)
+                {
+                    _ = bothSeen.TrySetResult();
+                }
+
+                return Task.FromResult<ContactAvatarState?>(new ContactAvatarState(Guid.CreateVersion7(), "h"));
+            });
         _ = api.GetUserProfileAsync(Arg.Any<ZaloSession>(), "peer-2", Arg.Any<CancellationToken>()).Returns(new ZaloUserProfile("peer-2", "Peer", string.Empty));
         ZaloAvatarRefresher refresher = new(_avatars, api, this.Rehoster(new ScriptedHandler()), _time, NullLogger.Instance);
         ZaloSession session = TestData.Session(TestData.Material());
@@ -200,21 +218,11 @@ public sealed class ZaloMediaPipelineTests
 
         Assert.True(refresher.Enqueue(_organization, _account, "peer-1", session));
         Assert.True(refresher.Enqueue(_organization, _account, "peer-2", session));
-        await WaitUntilAsync(() => _avatars.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IContactAvatarStore.GetContactAvatarStateAsync)) >= 2).ConfigureAwait(true);
+        await bothSeen.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         Assert.False(worker.IsCompleted);
         await stop.CancelAsync().ConfigureAwait(true);
         await worker.ConfigureAwait(true);
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        for (int i = 0; i < 200 && !condition(); i++)
-        {
-            await Task.Delay(25).ConfigureAwait(false);
-        }
-
-        Assert.True(condition());
     }
 
     private sealed class FakeDbException : System.Data.Common.DbException

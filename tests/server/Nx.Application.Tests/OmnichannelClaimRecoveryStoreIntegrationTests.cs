@@ -111,23 +111,21 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
     }
 
     [Fact]
-    public async Task StaleStartedRecallAndReaction_AreRequeued_NotFailed()
+    public async Task StaleStartedReaction_IsRequeued_NotFailed()
     {
         Seeded s = await this.SeedConversationAsync("actions").ConfigureAwait(true);
         (AppendOutboundResult reply, OutboundJobRecord sendJob) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
         await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Organization, sendJob.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
-        EnqueueActionResult recall = (await _stores.MessageActions.EnqueueRecallAsync(s.Organization, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
         EnqueueActionResult react = (await _stores.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
         IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 10).ConfigureAwait(true);
-        Assert.Equal(2, claimed.Count);
-        Assert.True(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(s.Organization, recall.JobId).ConfigureAwait(true));
+        _ = Assert.Single(claimed);
         Assert.True(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(s.Organization, react.JobId).ConfigureAwait(true));
 
         OutboundReclaimResult result = await _stores.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Organization, s.AccountId, s_zero, s_zero, 10).ConfigureAwait(true);
 
-        Assert.Equal(new OutboundReclaimResult(2, 0), result);
+        Assert.Equal(new OutboundReclaimResult(1, 0), result);
         Assert.Equal(DeliveryState.Sent, (await _stores.Messages.GetMessageAsync(s.Organization, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
-        Assert.Equal(2, (await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 10).ConfigureAwait(true)).Count);
+        _ = Assert.Single(await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 10).ConfigureAwait(true));
     }
 
     [Fact]

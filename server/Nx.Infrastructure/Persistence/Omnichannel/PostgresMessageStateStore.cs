@@ -12,7 +12,7 @@ using Nx.Domain.Identifiers;
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
-/// PostgreSQL implementation of <see cref="IMessageStateStore"/> for recall and reaction state of stored messages, using hand-written AOT-safe Npgsql commands
+/// PostgreSQL implementation of <see cref="IMessageStateStore"/> for recall (customer undo) and reaction state of stored messages, using hand-written AOT-safe Npgsql commands
 /// and transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
 /// </summary>
 public sealed class PostgresMessageStateStore : IMessageStateStore
@@ -25,16 +25,6 @@ public sealed class PostgresMessageStateStore : IMessageStateStore
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;
     }
-
-    /// <inheritdoc />
-    public Task<bool> MarkRecalledAsync(OrganizationId organizationId, Guid messageId, DateTimeOffset at, CancellationToken ct = default)
-        => OmnichannelSessionQueries.ExecuteFlagAsync(
-            _dataSource,
-            OmnichannelSql.MarkRecalled,
-            organizationId,
-            ct,
-            messageId,
-            at.ToUniversalTime());
 
     /// <inheritdoc />
     public Task<bool> SetReactionAsync(

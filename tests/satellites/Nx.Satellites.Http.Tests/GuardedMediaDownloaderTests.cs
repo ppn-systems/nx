@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Satellites.TestDoubles;
 using Xunit;
 
 #pragma warning disable CA2000 // The downloader owns the scripted handler.

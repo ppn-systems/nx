@@ -23,7 +23,7 @@ using Zalo.Net.Endpoints;
 
 namespace Nx.Connector.Zalo.Tests;
 
-/// <summary>Quote, recall, reaction, typing and seen reach the matching Zalo.Net calls (fake <see cref="IZaloSessionApi"/> seam).</summary>
+/// <summary>Quote, reaction and seen reach the matching Zalo.Net calls (fake <see cref="IZaloSessionApi"/> seam).</summary>
 public sealed class ZaloMessageActionTests : IDisposable
 {
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
@@ -100,7 +100,7 @@ public sealed class ZaloMessageActionTests : IDisposable
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "action_not_supported", null, Arg.Any<CancellationToken>());
         _ = _api.DidNotReceiveWithAnyArgs().AddReactionAsync(default!, default!, default!, default!, default, default);
-        _ = _states.DidNotReceiveWithAnyArgs().MarkRecalledAsync(default, default, default, default);
+        _ = _states.DidNotReceiveWithAnyArgs().SetReactionAsync(default, default, default, default, default);
     }
 
     [Theory]

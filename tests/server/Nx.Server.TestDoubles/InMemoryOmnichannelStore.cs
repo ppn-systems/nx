@@ -771,9 +771,6 @@ public sealed class InMemoryOmnichannelStore :
         CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
-    public Task<bool> MarkRecalledAsync(OrganizationId organizationId, Guid messageId, DateTimeOffset at, CancellationToken ct = default)
-        => Task.FromResult(this.Mutate(organizationId, messageId, m => m.RecalledAt is null ? m with { RecalledAt = at } : null));
-
     public Task<bool> SetReactionAsync(OrganizationId organizationId, Guid messageId, Reaction reaction, bool byCustomer, CancellationToken ct = default)
         => Task.FromResult(this.Mutate(
             organizationId,
@@ -802,15 +799,6 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    public Task<EnqueueActionResult?> EnqueueRecallAsync(
-        OrganizationId organizationId,
-        Guid conversationId,
-        Guid messageId,
-        MemberId requestedByMemberId,
-        DateTimeOffset now,
-        CancellationToken ct = default)
-        => Task.FromResult(this.EnqueueAction(organizationId, conversationId, messageId, OutboundJobKind.Recall, Reaction.None, now));
-
     public Task<EnqueueActionResult?> EnqueueReactionAsync(
         OrganizationId organizationId,
         Guid conversationId,
@@ -819,7 +807,7 @@ public sealed class InMemoryOmnichannelStore :
         Reaction reaction,
         DateTimeOffset now,
         CancellationToken ct = default)
-        => Task.FromResult(this.EnqueueAction(organizationId, conversationId, messageId, OutboundJobKind.React, reaction, now));
+        => Task.FromResult(this.EnqueueAction(organizationId, conversationId, messageId, reaction, now));
 
     /// <summary>Seeds a fully specified message and advances the conversation head.</summary>
     public ChannelMessageRecord SeedMessage(ChannelMessageRecord message)
@@ -1229,7 +1217,6 @@ public sealed class InMemoryOmnichannelStore :
         OrganizationId organizationId,
         Guid conversationId,
         Guid messageId,
-        OutboundJobKind kind,
         Reaction reaction,
         DateTimeOffset now)
     {
@@ -1242,18 +1229,9 @@ public sealed class InMemoryOmnichannelStore :
                 return null;
             }
 
-            bool allowed = kind == OutboundJobKind.Recall
-                ? message.Direction == MessageDirection.Outbound
-                : message.Direction != MessageDirection.InternalNote;
-            if (!allowed)
+            if (message.Direction == MessageDirection.InternalNote)
             {
                 throw new InvalidOperationException("check_violation: message cannot be the target of this job kind.");
-            }
-
-            if (kind == OutboundJobKind.Recall
-                && (message.RecalledAt is not null || _jobs.Any(j => j.MessageId == messageId && j.Kind == OutboundJobKind.Recall && j.State != OutboundJobState.Failed)))
-            {
-                return new EnqueueActionResult(false, Guid.Empty);
             }
 
             Guid jobId = Guid.CreateVersion7();
@@ -1266,7 +1244,7 @@ public sealed class InMemoryOmnichannelStore :
                 MessageId = messageId,
                 State = OutboundJobState.Pending,
                 DueAt = now,
-                Kind = kind,
+                Kind = OutboundJobKind.React,
                 Reaction = reaction,
             });
             return new EnqueueActionResult(true, jobId);

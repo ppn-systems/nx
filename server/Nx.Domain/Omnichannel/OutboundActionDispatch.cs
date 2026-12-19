@@ -23,7 +23,7 @@ public sealed record QuoteDispatch(
     public const int MaxQuoteContentLength = 200;
 }
 
-/// <summary>What a connector needs to recall or react to a message.</summary>
+/// <summary>What a connector needs to react to a message.</summary>
 public sealed record ActionDispatch(
     Guid JobId,
     OutboundJobKind Kind,
@@ -33,7 +33,7 @@ public sealed record ActionDispatch(
     string ProviderCliMessageId,
     Reaction Reaction);
 
-/// <summary>Result of queueing a recall or reaction job.</summary>
-/// <param name="Created">Whether this call created a new job (an existing live recall makes it <see langword="false"/>).</param>
+/// <summary>Result of queueing a reaction job.</summary>
+/// <param name="Created">Whether this call created a new job.</param>
 /// <param name="JobId">The job identifier, or <see cref="Guid.Empty"/> when none was created.</param>
 public readonly record struct EnqueueActionResult(bool Created, Guid JobId);

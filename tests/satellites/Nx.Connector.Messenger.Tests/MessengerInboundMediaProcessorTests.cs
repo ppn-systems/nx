@@ -23,6 +23,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Media;
+using Nx.Satellites.TestDoubles;
 using Xunit;
 
 namespace Nx.Connector.Messenger.Tests;
