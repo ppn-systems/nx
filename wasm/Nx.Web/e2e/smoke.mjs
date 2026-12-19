@@ -422,6 +422,12 @@ async function signIn(page, base, { remember = true } = {}) {
     check(`remember-me is ticked by default (${remember ? 'keep' : 'untick'})`, await box.isChecked());
     if (!remember) { await box.uncheck(); }
     await page.click('#login-submit');
+    // The privacy-notice gate (first sign-in of a member) must be acknowledged before any page loads.
+    const gate = await page.waitForSelector('#pn-accept, td.member-name', { timeout: 60000 }).catch(() => null);
+    if (gate && (await page.locator('#pn-accept').count())) {
+        await page.check('#pn-accept');
+        await page.click('#pn-continue');
+    }
 }
 
 async function main() {
