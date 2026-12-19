@@ -55,7 +55,7 @@
 0x1200 Nx.Contracts.Identity.S2C.SessionRevokedEvent | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReason
 0x1202 Nx.Contracts.Identity.S2C.MemberPermissionsChangedEvent | 0:RoleSlugs:String[] | 1:EffectivePermissions:String[] | 2:PermissionEpoch:Int32
 0x2000 Nx.Contracts.Chat.C2S.OpenDirectRoom | 0:PeerMemberId:Guid
-0x2001 Nx.Contracts.Chat.S2C.OpenRoomReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:Kind:RoomKind | 3:Created:Boolean | 4:LastSeq:Int64 | 5:MetadataVersion:Int32
+0x2001 Nx.Contracts.Chat.S2C.OpenRoomReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:Kind:RoomKind | 3:LastSeq:Int64
 0x2002 Nx.Contracts.Chat.C2S.CreateChannel | 0:Kind:RoomKind | 1:Name:String | 2:Topic:String | 3:PostPolicy:RoomPostPolicy | 4:InitialMemberIds:Guid[]
 0x2004 Nx.Contracts.Chat.C2S.JoinPublicChannel | 0:RoomId:Guid
 0x2006 Nx.Contracts.Chat.C2S.AddRoomMembers | 0:RoomId:Guid | 1:MemberIds:Guid[]
@@ -68,7 +68,7 @@
 0x2020 Nx.Contracts.Chat.C2S.SyncRooms | 
 0x2021 Nx.Contracts.Chat.S2C.SyncRoomsReply | 0:Status:OpStatus | 1:Rooms:RoomSummaryWire[]
 0x2022 Nx.Contracts.Chat.C2S.SyncRoom | 0:RoomId:Guid | 1:SinceModSeq:Int64 | 2:Limit:Int32
-0x2023 Nx.Contracts.Chat.S2C.SyncRoomReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:HeadSeq:Int64 | 3:HasMore:Boolean | 4:Messages:MessageWire[]
+0x2023 Nx.Contracts.Chat.S2C.SyncRoomReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:HasMore:Boolean | 3:Messages:MessageWire[]
 0x2024 Nx.Contracts.Chat.C2S.GetRoomHistory | 0:RoomId:Guid | 1:BeforeRoomSeq:Int64 | 2:Limit:Int32
 0x2025 Nx.Contracts.Chat.S2C.GetRoomHistoryReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:HasMore:Boolean | 3:Messages:MessageWire[]
 0x2030 Nx.Contracts.Chat.C2S.SyncConversationLabels | 

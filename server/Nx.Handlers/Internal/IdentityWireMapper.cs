@@ -67,7 +67,6 @@ internal static class IdentityWireMapper
                 Slug = role.Slug,
                 DisplayName = role.DisplayName,
                 Priority = role.Priority,
-                AuthorityTier = role.AuthorityTier,
                 IsSystem = role.IsSystem,
                 Permissions = [.. role.Permissions],
                 Inherits = [.. role.Inherits],

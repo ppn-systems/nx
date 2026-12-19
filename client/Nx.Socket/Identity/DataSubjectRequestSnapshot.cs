@@ -14,14 +14,10 @@ public sealed record DataSubjectRequestSnapshot(
     DataSubjectRequestKind Kind,
     DataSubjectRequestStatus Status,
     Guid SubjectMemberId,
-    Guid SubjectContactId,
-    Guid RequestedBy,
     long RequestedAtUnixMs,
     long DueAtUnixMs,
-    long CompletedAtUnixMs,
     long ExpiresAtUnixMs,
     long ResultSizeBytes,
-    byte FailureCode,
     bool IsOverdue);
 
 /// <summary>

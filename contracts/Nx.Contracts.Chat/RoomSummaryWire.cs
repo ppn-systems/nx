@@ -41,79 +41,75 @@ public sealed partial class RoomSummaryWire
     [SerializeOrder(5)]
     public long LastSeq { get; set; }
 
-    /// <summary>Monotonic room metadata version.</summary>
-    [SerializeOrder(6)]
-    public int MetadataVersion { get; set; }
-
     /// <summary>Current member count in the room.</summary>
-    [SerializeOrder(7)]
+    [SerializeOrder(6)]
     public int MemberCount { get; set; }
 
     /// <summary>Caller's role inside the room.</summary>
-    [SerializeOrder(8)]
+    [SerializeOrder(7)]
     public RoomMemberRole MyRole { get; set; } = RoomMemberRole.Member;
 
     /// <summary>Caller's highest read sequence in the room.</summary>
-    [SerializeOrder(9)]
+    [SerializeOrder(8)]
     public long LastReadSeq { get; set; }
 
     /// <summary>Direct <c>@user</c> mention count since <see cref="LastReadSeq"/>.</summary>
-    [SerializeOrder(10)]
+    [SerializeOrder(9)]
     public int MentionCount { get; set; }
 
     /// <summary>Capped unread message count (<c>0..100</c>, where <c>100</c> displays as <c>99+</c>).</summary>
-    [SerializeOrder(11)]
+    [SerializeOrder(10)]
     public int UnreadCountCapped { get; set; }
 
     /// <summary>Capped <c>@all</c> mention count since <see cref="LastReadSeq"/>.</summary>
-    [SerializeOrder(12)]
+    [SerializeOrder(11)]
     public int AllMentionCountCapped { get; set; }
 
     /// <summary>S3-backed group/channel avatar object identifier, or <see cref="Guid.Empty"/>.</summary>
-    [SerializeOrder(13)]
+    [SerializeOrder(12)]
     public Guid AvatarObjectId { get; set; }
 
     /// <summary>Whether the caller pinned this conversation to the top of their sidebar.</summary>
-    [SerializeOrder(14)]
+    [SerializeOrder(13)]
     public bool IsPinned { get; set; }
 
     /// <summary>UTC Unix milliseconds until notifications are muted, <c>-1</c> for indefinitely, or <c>0</c> if unmuted.</summary>
-    [SerializeOrder(15)]
+    [SerializeOrder(14)]
     public long MutedUntilUnixMs { get; set; }
 
     /// <summary>Whether the caller hid this conversation from the default sidebar.</summary>
-    [SerializeOrder(16)]
+    [SerializeOrder(15)]
     public bool IsHidden { get; set; }
 
     /// <summary>Member capability flags configured for the room.</summary>
-    [SerializeOrder(17)]
+    [SerializeOrder(16)]
     public RoomMemberPermissions MemberPermissions { get; set; } = RoomMemberPermissions.All;
 
     /// <summary>Whether messages from room owner/moderators are visually highlighted.</summary>
-    [SerializeOrder(18)]
+    [SerializeOrder(17)]
     public bool HighlightAdminMessages { get; set; } = true;
 
     /// <summary>Whether newly added members can read prior room history.</summary>
-    [SerializeOrder(19)]
+    [SerializeOrder(18)]
     public bool AllowNewMemberHistory { get; set; } = true;
 
     /// <summary>Disappearing message lifetime in seconds, or <c>0</c> when disabled.</summary>
-    [SerializeOrder(20)]
+    [SerializeOrder(19)]
     public int DisappearingSeconds { get; set; }
 
     /// <summary>Latest pinned message identifier in the room, or <see cref="Guid.Empty"/>.</summary>
-    [SerializeOrder(21)]
+    [SerializeOrder(20)]
     public Guid PinnedMessageId { get; set; }
 
     /// <summary>Preview text of the latest pinned message.</summary>
-    [SerializeOrder(22)]
+    [SerializeOrder(21)]
     public string PinnedMessagePreview { get; set; } = string.Empty;
 
     /// <summary>Organization unit kind when the room is managed from an organization unit, otherwise <see cref="OrganizationUnitKind.None"/>. Server-populated only.</summary>
-    [SerializeOrder(23)]
+    [SerializeOrder(22)]
     public OrganizationUnitKind ManagedUnitKind { get; set; } = OrganizationUnitKind.None;
 
     /// <summary>The caller's stored notification level for the room.</summary>
-    [SerializeOrder(24)]
+    [SerializeOrder(23)]
     public NotifyLevel NotifyLevel { get; set; } = NotifyLevel.Default;
 }

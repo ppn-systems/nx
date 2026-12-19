@@ -32,39 +32,23 @@ public sealed partial class DataSubjectRequestWire
     [SerializeOrder(3)]
     public Guid SubjectMemberId { get; set; }
 
-    /// <summary>Subject customer contact, or <see cref="Guid.Empty"/>.</summary>
-    [SerializeOrder(4)]
-    public Guid SubjectContactId { get; set; }
-
-    /// <summary>Administrator who created the request.</summary>
-    [SerializeOrder(5)]
-    public Guid RequestedBy { get; set; }
-
     /// <summary>Creation time as Unix milliseconds (UTC).</summary>
-    [SerializeOrder(6)]
+    [SerializeOrder(4)]
     public long RequestedAtUnixMs { get; set; }
 
     /// <summary>Response deadline as Unix milliseconds (UTC).</summary>
-    [SerializeOrder(7)]
+    [SerializeOrder(5)]
     public long DueAtUnixMs { get; set; }
 
-    /// <summary>Completion time as Unix milliseconds (UTC), or <c>0</c>.</summary>
-    [SerializeOrder(8)]
-    public long CompletedAtUnixMs { get; set; }
-
     /// <summary>Export expiry as Unix milliseconds (UTC), or <c>0</c>.</summary>
-    [SerializeOrder(9)]
+    [SerializeOrder(6)]
     public long ExpiresAtUnixMs { get; set; }
 
     /// <summary>Export size in bytes, or <c>0</c>.</summary>
-    [SerializeOrder(10)]
+    [SerializeOrder(7)]
     public long ResultSizeBytes { get; set; }
 
-    /// <summary>Failure code of a failed request, or <c>0</c>.</summary>
-    [SerializeOrder(11)]
-    public byte FailureCode { get; set; }
-
     /// <summary>True when the deadline passed while the request is still queued or running (server-computed).</summary>
-    [SerializeOrder(12)]
+    [SerializeOrder(8)]
     public bool IsOverdue { get; set; }
 }

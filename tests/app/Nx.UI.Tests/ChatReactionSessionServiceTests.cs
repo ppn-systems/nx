@@ -189,8 +189,8 @@ public sealed class SocketWorkspaceReactionTests
             .Returns(new Nx.Socket.Omnichannel.SyncConversationsOutcome(OpStatus.Forbidden, []));
         ChatMessageSnapshot original = Snap(1, 1, []);
         ChatMessageSnapshot reacted = Snap(2, 1, [new ChatReactionSnapshot(Like, 1, false, [s_me])]);
-        _ = socket.SyncRoomAsync(s_room, 0, 200, Arg.Any<CancellationToken>()).Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, 1, false, [original]));
-        _ = socket.SyncRoomAsync(s_room, 1, 200, Arg.Any<CancellationToken>()).Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, 2, false, [reacted]));
+        _ = socket.SyncRoomAsync(s_room, 0, 200, Arg.Any<CancellationToken>()).Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [original]));
+        _ = socket.SyncRoomAsync(s_room, 1, 200, Arg.Any<CancellationToken>()).Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [reacted]));
         InMemoryLocalWorkspaceStore store = new(ScopeKey);
         SocketWorkspaceSession session = new(
             new ServerAccountDescriptor

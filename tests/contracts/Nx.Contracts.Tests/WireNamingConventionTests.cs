@@ -95,6 +95,35 @@ public sealed class WireNamingConventionTests
     }
 
     [Fact]
+    public void RemovedUnreadFields_StayRemoved()
+    {
+        List<string> offenders = [];
+        Collect(offenders, "OpenRoomReply", ["Created", "MetadataVersion"]);
+        Collect(offenders, "SyncRoomReply", ["HeadSeq"]);
+
+        (string Type, string Member)[] dtoMembers =
+        [
+            ("RoomSummaryWire", "MetadataVersion"),
+            ("RoomMemberWire", "JoinedAtUnixMs"),
+            ("OrganizationRoleDefinitionWire", "AuthorityTier"),
+            ("DataSubjectRequestWire", "SubjectContactId"),
+            ("DataSubjectRequestWire", "RequestedBy"),
+            ("DataSubjectRequestWire", "CompletedAtUnixMs"),
+            ("DataSubjectRequestWire", "FailureCode"),
+        ];
+        foreach ((string typeName, string member) in dtoMembers)
+        {
+            Type dto = ContractReflection.GetWireDtos().Single(t => t.Name == typeName);
+            if (dto.GetProperty(member, BindingFlags.Public | BindingFlags.Instance) is not null)
+            {
+                offenders.Add(typeName + "." + member);
+            }
+        }
+
+        Assert.True(offenders.Count == 0, "Removed unread wire fields came back: " + string.Join(", ", offenders));
+    }
+
+    [Fact]
     public void SyncReplies_ExposeBooleanHasMore()
     {
         foreach (string typeName in new[] { "SyncRoomReply", "SyncConversationReply", "GetRoomHistoryReply" })

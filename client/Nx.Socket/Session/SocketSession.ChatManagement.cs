@@ -43,8 +43,7 @@ public sealed partial class SocketSession
                 w.MemberId,
                 w.DisplayName ?? string.Empty,
                 w.Role,
-                w.AvatarObjectId,
-                w.JoinedAtUnixMs);
+                w.AvatarObjectId);
         }
 
         return (reply.Status, snapshots);
