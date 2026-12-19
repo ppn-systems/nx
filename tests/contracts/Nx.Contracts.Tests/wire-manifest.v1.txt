@@ -109,11 +109,16 @@
 0x2073 Nx.Contracts.Chat.S2C.ReadOverseeRoomHistoryReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:HasMore:Boolean | 3:Messages:MessageWire[]
 0x2074 Nx.Contracts.Chat.C2S.SetReaction | 0:RoomId:Guid | 1:MessageId:Guid | 2:Emoji:String
 0x2076 Nx.Contracts.Chat.C2S.RemoveReaction | 0:RoomId:Guid | 1:MessageId:Guid
+0x2080 Nx.Contracts.Chat.C2S.SetTyping | 0:RoomId:Guid | 1:IsTyping:Boolean
+0x2082 Nx.Contracts.Chat.C2S.GetRoomReadStates | 0:RoomId:Guid
+0x2083 Nx.Contracts.Chat.S2C.GetRoomReadStatesReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:ReceiptsEnabled:Boolean | 3:IsAggregate:Boolean | 4:MemberIds:Guid[] | 5:ReadSeqs:Int64[]
 0x2090 Nx.Contracts.Chat.C2S.SetRoomNotifyLevel | 0:RoomId:Guid | 1:Level:NotifyLevel
 0x2800 Nx.Contracts.Chat.S2C.RoomTimelineEvent | 0:RoomId:Guid | 1:RoomSeq:Int64 | 2:Kind:RoomTimelineEventKind | 3:Message:MessageWire
 0x2801 Nx.Contracts.Chat.S2C.RoomListChangedEvent | 0:RoomId:Guid | 1:ChangeKind:RoomListChangeKind | 2:LastReadSeq:Int64 | 3:MentionCount:Int32 | 4:MetadataVersion:Int32
 0x2802 Nx.Contracts.Chat.S2C.ConversationLabelsChangedEvent | 0:Labels:ConversationLabelWire[]
 0x2803 Nx.Contracts.Chat.S2C.ContactsChangedEvent | 0:ChangeKind:ContactsChangeKind | 1:SubjectId:Guid
+0x2804 Nx.Contracts.Chat.S2C.RoomTypingEvent | 0:RoomId:Guid | 1:MemberId:Guid | 2:IsTyping:Boolean
+0x2805 Nx.Contracts.Chat.S2C.RoomReadReceiptEvent | 0:RoomId:Guid | 1:MemberId:Guid | 2:LastReadSeq:Int64
 0x4000 Nx.Contracts.Omnichannel.C2S.StartZaloQrLogin | 0:ChannelAccountId:Guid
 0x4001 Nx.Contracts.Omnichannel.S2C.StartZaloQrLoginReply | 0:Status:OpStatus | 1:LoginId:Guid
 0x4002 Nx.Contracts.Omnichannel.C2S.CancelZaloQrLogin | 0:LoginId:Guid

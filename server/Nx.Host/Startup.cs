@@ -55,6 +55,7 @@ internal static class Startup
         Func<IRealtimePublisher, IMemberAdminService>? memberAdminFactory = null,
         Func<IOmnichannelRealtimeNotifier, IInboxService>? omniInboxFactory = null,
         IPrivacyNoticeService? privacyNoticeService = null,
+        Func<IRealtimePublisher, IRoomPresenceNotifier, IChatRoomService>? chatPresenceFactory = null,
         Func<IRealtimePublisher, IDataSubjectService>? dataSubjectFactory = null,
         Func<IRealtimePublisher, IOrgUnitService>? orgUnitFactory = null)
     {
@@ -77,7 +78,8 @@ internal static class Startup
 
         Action<ulong>? onConnectionRemoved = null;
         ConnectionRegistry registry = new(connectionHub, id => onConnectionRemoved?.Invoke(id));
-        RealtimePublisher realtimePublisher = new(RealtimeCollaborators.Create(connectionHub, connectionHub, groupStore, registry, omniAudienceResolver, logger));
+        RealtimeCollaborators collaborators = RealtimeCollaborators.Create(connectionHub, connectionHub, groupStore, registry, omniAudienceResolver, logger);
+        RealtimePublisher realtimePublisher = new(collaborators);
 
         IIdentitySessionService? identityService = null;
         IOrganizationRbacService? rbacService = null;
@@ -86,7 +88,9 @@ internal static class Startup
             (identityService, rbacService, onConnectionRemoved) = identityFactory(realtimePublisher);
         }
 
-        IChatRoomService? chatService = chatFactory is not null ? chatFactory(realtimePublisher) : null;
+        IChatRoomService? chatService = chatPresenceFactory is not null
+            ? chatPresenceFactory(realtimePublisher, collaborators.Presence)
+            : chatFactory?.Invoke(realtimePublisher);
         IOmnichannelService? omnichannelService = omnichannelFactory is not null ? omnichannelFactory(realtimePublisher) : null;
         IMemberAdminService? memberAdminService = memberAdminFactory is not null ? memberAdminFactory(realtimePublisher) : null;
         IOrgUnitService? orgUnitService = orgUnitFactory is not null ? orgUnitFactory(realtimePublisher) : null;
