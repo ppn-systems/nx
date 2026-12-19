@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -41,7 +42,10 @@ public interface IRoomPreferenceService
         bool isPinned,
         CancellationToken ct = default);
 
-    /// <summary>Searches messages inside a room with optional sender and date filters.</summary>
+    /// <summary>
+    /// Searches messages inside a room with optional sender and date filters. An empty <paramref name="roomId"/>
+    /// searches every room the caller belongs to. <paramref name="before"/> is a newest-first keyset cursor.
+    /// </summary>
     Task<(OpStatus Status, IReadOnlyList<MessageRecord> Messages)> SearchRoomMessagesAsync(
         RequestContext context,
         RoomId roomId,
@@ -50,6 +54,7 @@ public interface IRoomPreferenceService
         DateTimeOffset? fromUtc,
         DateTimeOffset? toUtc,
         int limit,
+        SearchCursor? before = null,
         CancellationToken ct = default);
 
     /// <summary>Lists mutual groups shared with <paramref name="peerMemberId"/>.</summary>

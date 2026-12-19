@@ -12,6 +12,13 @@ using Nx.UI.Core.Models;
 namespace Nx.UI.Core.Abstractions;
 
 /// <summary>
+/// Keyset cursor for message-search paging: the next page holds only hits strictly older than this row.
+/// </summary>
+/// <param name="CreatedAtUtc">Creation time of the last hit of the previous page.</param>
+/// <param name="MessageId">Identifier of the last hit of the previous page.</param>
+public readonly record struct MessageSearchCursor(DateTimeOffset CreatedAtUtc, Guid MessageId);
+
+/// <summary>
 /// Segregated workspace session port for group/DM management, preferences, search, board items, mutual groups, and S3 attachments.
 /// </summary>
 public interface IRoomManagementWorkspaceSession :
@@ -57,14 +64,25 @@ public interface IRoomManagementWorkspaceSession :
     /// <summary>Pins or unpins a message in a room.</summary>
     Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default);
 
-    /// <summary>Searches messages inside a room.</summary>
+    /// <summary>
+    /// Searches messages inside a room, or every room the caller belongs to when <paramref name="roomId"/> is <see cref="Guid.Empty"/>.
+    /// Results are newest first; <paramref name="before"/> continues after the last row of the previous page.
+    /// </summary>
     Task<IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(
         Guid roomId,
         string query,
         Guid? senderMemberId = null,
         DateTimeOffset? fromUtc = null,
         DateTimeOffset? toUtc = null,
+        int limit = 30,
+        MessageSearchCursor? before = null,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Loads the messages around <paramref name="aroundRoomSeq"/> (a window of older neighbours plus a few newer ones) so a
+    /// search hit outside the cached timeline can be shown; empty when the server has nothing visible there.
+    /// </summary>
+    Task<IReadOnlyList<ChatMessageItem>> LoadMessageWindowAsync(Guid roomId, long aroundRoomSeq, CancellationToken ct = default);
 
     /// <summary>Lists mutual groups shared with <paramref name="peerMemberId"/>.</summary>
     Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(Guid peerMemberId, CancellationToken ct = default);

@@ -9,6 +9,7 @@ using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Storage;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
 namespace Nx.Shell.Services;
@@ -129,14 +130,12 @@ public sealed partial class SocketWorkspaceSession
         => _roomManagement.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(
-        Guid roomId,
-        string query,
-        Guid? senderMemberId = null,
-        DateTimeOffset? fromUtc = null,
-        DateTimeOffset? toUtc = null,
-        CancellationToken ct = default)
-        => _roomManagement.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, ct);
+    public Task<IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(Guid roomId, string query, Guid? senderMemberId = null, DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, int limit = 30, MessageSearchCursor? before = null, CancellationToken ct = default)
+        => _roomManagement.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ChatMessageItem>> LoadMessageWindowAsync(Guid roomId, long aroundRoomSeq, CancellationToken ct = default)
+        => _roomManagement.LoadMessageWindowAsync(roomId, aroundRoomSeq, ct);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(
