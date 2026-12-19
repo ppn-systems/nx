@@ -6,6 +6,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="Nx.UI.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\Nx.UI.Core\Nx.UI.Core.csproj" />
     </ItemGroup>
 
