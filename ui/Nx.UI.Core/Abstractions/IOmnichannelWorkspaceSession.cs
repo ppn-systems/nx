@@ -63,6 +63,12 @@ public interface IOmnichannelWorkspaceSession
         string customerPhone,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Folds the contacts <paramref name="sourceContactIds"/> into the contact of the omnichannel conversation
+    /// <paramref name="roomId"/> (the survivor). Conversations, tags and notes of the sources move to the survivor.
+    /// </summary>
+    Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default);
+
     /// <summary>Loads the agent-visible phone number of the contact of an omnichannel conversation.</summary>
     Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default);
 

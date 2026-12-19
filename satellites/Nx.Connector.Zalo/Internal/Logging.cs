@@ -54,7 +54,7 @@ internal static partial class Logging
     public static partial void ShutdownTimeout(this ILogger logger, Guid channelAccountId);
 
     [LoggerMessage(EventId = 5215, Level = LogLevel.Warning, Message = "Media download for a {Kind} was refused or failed ({Failure}).")]
-    public static partial void MediaDownloadFailed(this ILogger logger, string kind, Nx.Connector.Zalo.Media.MediaDownloadFailure failure);
+    public static partial void MediaDownloadFailed(this ILogger logger, string kind, Nx.Satellites.Http.MediaDownloadFailure failure);
 
     [LoggerMessage(EventId = 5216, Level = LogLevel.Warning, Message = "Media upload for a {Kind} failed.")]
     public static partial void MediaUploadFailed(this ILogger logger, string kind);

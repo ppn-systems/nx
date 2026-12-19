@@ -138,6 +138,101 @@
                                 </Grid>
                             </StackPanel>
                         </Border>
+
+                        <!-- Merge customers (Omnichannel): the open customer is the survivor -->
+                        <StackPanel IsVisible="{Binding IsOmnichannelRoom}" Spacing="8">
+                            <Button Command="{Binding OmnichannelMerge.OpenMergeCustomerCommand}"
+                                    IsVisible="{Binding CanEditCustomerInfo}"
+                                    AutomationProperties.Name="{Binding L.OmnichannelMergeCustomerButton}"
+                                    HorizontalAlignment="Center"
+                                    Padding="12,6"
+                                    CornerRadius="6"
+                                    Background="{DynamicResource Nx.SurfacePill}">
+                                <TextBlock Text="{Binding L.OmnichannelMergeCustomerButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </Button>
+                            <Border IsVisible="{Binding OmnichannelMerge.IsOpen}"
+                                    Background="{DynamicResource Nx.Surface}"
+                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="10">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{Binding L.OmnichannelMergePickerTitle}"
+                                               IsVisible="{Binding !OmnichannelMerge.IsConfirming}"
+                                               TextWrapping="Wrap"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBox Text="{Binding OmnichannelMerge.MergeSearchText, Mode=TwoWay}"
+                                             IsVisible="{Binding !OmnichannelMerge.IsConfirming}"
+                                             PlaceholderText="{Binding L.OmnichannelMergeSearchPlaceholder}"
+                                             AutomationProperties.Name="{Binding L.OmnichannelMergeSearchPlaceholder}"
+                                             FontSize="12.5"
+                                             Padding="8,6" />
+                                    <ItemsControl ItemsSource="{Binding OmnichannelMerge.MergeCandidates}"
+                                                  IsVisible="{Binding !OmnichannelMerge.IsConfirming}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:OmnichannelMergeCandidateViewModel">
+                                                <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).OmnichannelMerge.ToggleMergeCandidateCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        AutomationProperties.Name="{Binding DisplayName}"
+                                                        HorizontalAlignment="Stretch"
+                                                        HorizontalContentAlignment="Stretch"
+                                                        Padding="6,4"
+                                                        Background="Transparent">
+                                                    <Grid ColumnDefinitions="Auto,8,*,Auto">
+                                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=OneWay}" IsHitTestVisible="False" Focusable="False" />
+                                                        <StackPanel Grid.Column="2">
+                                                            <TextBlock Text="{Binding DisplayName}" FontSize="12.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                            <TextBlock Text="{Binding CountText}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="3" Text="{Binding ChannelBadgeText}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource Nx.Accent}" />
+                                                    </Grid>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding L.OmnichannelMergeSameAccountWarning}"
+                                               IsVisible="{Binding OmnichannelMerge.HasSameAccountWarning}"
+                                               TextWrapping="Wrap"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource Nx.TextSecondary}" />
+                                    <TextBlock Text="{Binding L.OmnichannelMergeConfirmText}"
+                                               IsVisible="{Binding OmnichannelMerge.IsConfirming}"
+                                               TextWrapping="Wrap"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Text="{Binding OmnichannelMerge.ErrorText}"
+                                               IsVisible="{Binding OmnichannelMerge.HasError}"
+                                               TextWrapping="Wrap"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource Nx.Danger}" />
+                                    <Grid ColumnDefinitions="*,6,*">
+                                        <Button Grid.Column="0"
+                                                Command="{Binding OmnichannelMerge.CancelMergeCustomersCommand}"
+                                                AutomationProperties.Name="{Binding L.CancelButton}"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Center"
+                                                Padding="8,6"
+                                                CornerRadius="6"
+                                                Background="{DynamicResource Nx.SurfacePill}">
+                                            <TextBlock Text="{Binding L.CancelButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                        </Button>
+                                        <Button Grid.Column="2"
+                                                Command="{Binding OmnichannelMerge.ConfirmMergeCustomersCommand}"
+                                                IsEnabled="{Binding OmnichannelMerge.CanConfirmMerge}"
+                                                AutomationProperties.Name="{Binding L.OmnichannelMergeConfirmButton}"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Center"
+                                                Padding="8,6"
+                                                CornerRadius="6"
+                                                Background="{DynamicResource Nx.Accent}">
+                                            <TextBlock Text="{Binding L.OmnichannelMergeConfirmButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                     </StackPanel>
 
                     <!-- Omnichannel Quick Actions Bar (Mute, Pin, Search) -->
@@ -1356,10 +1451,23 @@
 
                 <!-- 9. Search in Chat Sub-Pane -->
                 <StackPanel IsVisible="{Binding DetailsDrawer.IsSearchInChat}" Spacing="10" Margin="14,12">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <RadioButton GroupName="InChatSearchScope"
+                                     Content="{Binding L.SearchScopeThisChat}"
+                                     IsChecked="{Binding InChatSearch.IsThisChatScope, Mode=TwoWay}" />
+                        <RadioButton GroupName="InChatSearchScope"
+                                     Content="{Binding L.SearchScopeAllChats}"
+                                     IsChecked="{Binding InChatSearch.IsAllChatsScope, Mode=TwoWay}" />
+                    </StackPanel>
                     <Grid ColumnDefinitions="*,6,Auto">
-                        <TextBox Grid.Column="0"
+                        <TextBox x:Name="InChatSearchBox"
+                                 Grid.Column="0"
                                  Text="{Binding InChatSearch.Query, Mode=TwoWay}"
-                                 PlaceholderText="{Binding L.SearchInChatPlaceholder}" />
+                                 PlaceholderText="{Binding L.SearchInChatPlaceholder}">
+                            <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding InChatSearch.ExecuteCommand}" />
+                            </TextBox.KeyBindings>
+                        </TextBox>
                         <Button Grid.Column="2"
                                 Command="{Binding InChatSearch.ExecuteCommand}"
                                 Padding="10,6"
@@ -1368,11 +1476,36 @@
                             <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="14" Height="14" Foreground="#FFFFFF" />
                         </Button>
                     </Grid>
+                    <TextBlock Text="{Binding L.SearchMinLengthHint}"
+                               IsVisible="{Binding InChatSearch.ShowMinLengthHint}"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock Text="{Binding L.SearchSearching}"
+                               IsVisible="{Binding InChatSearch.IsSearching}"
+                               FontSize="12"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock Text="{Binding L.SearchNoResults}"
+                               IsVisible="{Binding InChatSearch.HasNoResults}"
+                               FontSize="12.5"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock Text="{Binding InChatSearch.Notice}"
+                               IsVisible="{Binding InChatSearch.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               FontSize="12.5"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextSecondary}" />
                     <ItemsControl ItemsSource="{Binding InChatSearch.Results}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:RoomSearchHitViewModel">
                                 <Button Command="{Binding JumpCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
                                     <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding RoomTitle}"
+                                                   IsVisible="{Binding RoomTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                   FontSize="11.5"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource Nx.Accent}" />
                                         <Grid ColumnDefinitions="*,Auto">
                                             <TextBlock Text="{Binding SenderName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <TextBlock Grid.Column="1" Text="{Binding TimestampText}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
@@ -1383,6 +1516,14 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <Button Command="{Binding InChatSearch.LoadMoreCommand}"
+                            IsVisible="{Binding InChatSearch.CanLoadMore}"
+                            Content="{Binding L.SearchLoadMore}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Padding="8,7"
+                            CornerRadius="8"
+                            Background="{DynamicResource Nx.Surface}" />
                 </StackPanel>
             </Grid>
         </ScrollViewer>

@@ -9,7 +9,8 @@ omni_channel_identity   (id, organization_id, contact_id, channel_account_id, ch
                          provider_user_id,          -- Zalo uid | Facebook PSID
                          provider_display_name, provider_avatar_media_id?, first_seen_at, last_seen_at,
                          unique (channel_account_id, provider_user_id))
-omni_contact_merge_log  (id, organization_id, survivor_id, merged_id, actor_user_id?, rule?, snapshot jsonb, created_at)
+omni_contact_merge_log  (organization_id, id, survivor_id, merged_id, actor_member_id?, identity_ids uuid[], conversation_ids uuid[], created_at)
+                        -- ids only, one row per merged source root; no names, phones or provider ids
 ```
 
 - A contact has 1..n channel identities; identities are unique per channel account (a PSID only means something for its Page; a Zalo uid is unique per Zalo but we still scope to the connected account to keep org boundaries trivial).
@@ -33,11 +34,15 @@ omni_contact_merge_log  (id, organization_id, survivor_id, merged_id, actor_user
 
 ## Merge rules
 
-- **Manual merge (v1 default):** agent with `omni.contacts.merge` permission picks survivor + merged; preview shows identities/conversations moving. Atomic transaction: move identities, repoint conversations' `contact_id`, union tags, append notes, keep survivor's edited fields (conflicts shown in preview), set `merged.merged_into_id = survivor`, soft-delete merged, write `omni_contact_merge_log` with a snapshot sufficient to unmerge.
+- **Manual merge (v1):** `MergeContacts` (`0x4058`, `TargetContactId` + up to 10 `SourceContactIds`, reply `MutationResult`), permission `omnichannel.conversation.handle` (the same node as `UpdateContact`; there is no `omni.contacts.merge` node). The current contact is always the survivor. The merge lives in the Avalonia customer details pane only; the admin portal stays administration-only.
+  - One organization-scoped transaction: lock the involved `omni_contact` rows ordered by id, resolve the target and every source to their roots (`merged_into_id IS NULL`), drop sources that resolve to the survivor, move `omni_channel_identity.contact_id` and `omni_conversation.contact_id` to the survivor, then `UPDATE omni_contact SET merged_into_id = survivor WHERE id = ANY(sourceRoots) OR merged_into_id = ANY(sourceRoots)` (**chain collapse**: A→B then B→C leaves A and B both pointing at C, depth 1).
+  - Tags (`omni_conversation_tag`) and internal notes hang off the conversation, so they follow it; nothing is copied, unioned or deleted and no `deleted_at` is added. The survivor keeps its own name and agent-edited fields; only a survivor without a phone takes the phone (and its `phone_source`) of the source with the highest `phone_source`.
+  - One `omni_contact_merge_log` row per merged source root (`identity_ids`, `conversation_ids`, `actor_member_id`) and one audit row `AuditAction.ContactsMerged = 27` (ids and counts only) in the same transaction.
+  - Unknown ids and ids of another organization are `NotFound`; nothing to merge after resolution, empty/duplicate ids or more than 10 sources are `Invalid`; a caller without the permission gets `Forbidden`. After commit the server pushes `ContactChangedEvent` (survivor) and one `ConversationChangedEvent` per moved conversation.
 - **Suggested merge:** system proposes (never auto-applies) when two contacts in the same org share a normalized phone/email, or identical name + avatar hash across channels. Show as a banner in the profile pane.
 - **Auto-merge:** TBD — only on a verified phone number match if/when a channel provides verified phones (Zalo OA may). Off in v1.
 - Never merge across orgs. Never merge two identities of the same channel account into one contact without warning (likely two people sharing a name).
-- **Unmerge:** restore from merge log snapshot (identities back, conversations repointed by identity). Required because wrong merges leak one customer's history to another customer's handling.
+- **Unmerge (deferred to a follow-up prompt):** the merge log keeps `identity_ids` and `conversation_ids` so a later unmerge can move them back, but it must also decide what happens to messages that arrived after the merge on moved identities. Not implemented yet; wrong merges leak one customer's history to another customer's handling, so it is required before wide rollout.
 - Clients holding a stale contact id follow `merged_into_id` (server resolves on read).
 
 ## Privacy / PDPL

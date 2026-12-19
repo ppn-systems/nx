@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -281,6 +283,292 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Assert.Empty(await _query.GetRowsAsync(f.Org, MemberId.Empty, [Guid.CreateVersion7()]).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task MergeContacts_MovesIdentitiesAndConversations_TagsAndNotesFollowConversation()
+    {
+        OrganizationId org = await this.SeedOrgAsync("merge-move").ConfigureAwait(true);
+        Guid zalo = await this.NewAccountAsync(org).ConfigureAwait(true);
+        Guid messenger = await this.NewAccountAsync(org, ChannelKind.FacebookPage).ConfigureAwait(true);
+        Guid zaloConversation = await this.ReceiveAsync(org, zalo, "tz", "uz", "Lan Zalo", "mz", "xin chào", At(0)).ConfigureAwait(true);
+        Guid messengerConversation = await this.ReceiveAsync(org, messenger, "tm", "um", "Lan Messenger", "mm", "alo", At(1)).ConfigureAwait(true);
+        Guid survivor = await this.ContactOfAsync(org, zaloConversation).ConfigureAwait(true);
+        Guid merged = await this.ContactOfAsync(org, messengerConversation).ConfigureAwait(true);
+        Guid tag = (await _tags!.UpsertAsync(org, Guid.Empty, "VIP", 0xFFFF0000, s_m1, 200, At(0)).ConfigureAwait(true)).Tag!.Id;
+        Assert.True(await _tags.SetConversationTagsAsync(org, messengerConversation, [tag], s_m1, At(2)).ConfigureAwait(true));
+        _ = await _stores!.OutboundMessages.AppendInternalNoteAsync(org, messengerConversation, Guid.CreateVersion7(), s_m1, "ghi chú nội bộ").ConfigureAwait(true);
+        long tagRows = await this.CountAsync($"SELECT count(*) FROM omni_conversation_tag WHERE organization_id = '{org.Value}'").ConfigureAwait(true);
+        long messageRows = await this.CountAsync($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}'").ConfigureAwait(true);
+
+        MergeContactsOutcome outcome = await _query!.MergeContactsAsync(org, s_m1, survivor, [merged], At(5)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, outcome.Status);
+        Assert.Equal(survivor, outcome.Survivor!.Id);
+        Assert.Equal(messengerConversation, Assert.Single(outcome.MovedConversationIds));
+        Assert.Equal(merged, Assert.Single(outcome.MergedContactIds));
+        Assert.Equal(2, await this.CountAsync($"SELECT count(*) FROM omni_channel_identity WHERE organization_id = '{org.Value}' AND contact_id = '{survivor}'").ConfigureAwait(true));
+        Assert.Equal(0, await this.CountAsync($"SELECT count(*) FROM omni_channel_identity WHERE organization_id = '{org.Value}' AND contact_id = '{merged}'").ConfigureAwait(true));
+        Assert.Equal(2, await this.CountAsync($"SELECT count(*) FROM omni_conversation WHERE organization_id = '{org.Value}' AND contact_id = '{survivor}'").ConfigureAwait(true));
+        Assert.Equal(tagRows, await this.CountAsync($"SELECT count(*) FROM omni_conversation_tag WHERE organization_id = '{org.Value}'").ConfigureAwait(true));
+        Assert.Equal(messageRows, await this.CountAsync($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}'").ConfigureAwait(true));
+        Assert.Equal(1, await this.CountAsync($"SELECT count(*) FROM omni_conversation_tag WHERE organization_id = '{org.Value}' AND conversation_id = '{messengerConversation}'").ConfigureAwait(true));
+        Assert.Equal(survivor, await this.MergedIntoAsync(org, merged).ConfigureAwait(true));
+        Assert.Null(await this.MergedIntoAsync(org, survivor).ConfigureAwait(true));
+        Assert.Equal(survivor, (await _query.GetContactAsync(org, merged).ConfigureAwait(true))!.Id);
+        Assert.Equal(2, (await _query.GetContactAsync(org, merged).ConfigureAwait(true))!.Identities.Count);
+    }
+
+    [Fact]
+    public async Task MergeContacts_ZaloToZaloDuplicates_Merge()
+    {
+        OrganizationId org = await this.SeedOrgAsync("merge-zz").ConfigureAwait(true);
+        Guid account = await this.NewAccountAsync(org).ConfigureAwait(true);
+        Guid c1 = await this.ReceiveAsync(org, account, "t1", "u1", "Lan", "m1", "a", At(0)).ConfigureAwait(true);
+        Guid c2 = await this.ReceiveAsync(org, account, "t2", "u2", "Lan (mới)", "m2", "b", At(1)).ConfigureAwait(true);
+        Guid a = await this.ContactOfAsync(org, c1).ConfigureAwait(true);
+        Guid b = await this.ContactOfAsync(org, c2).ConfigureAwait(true);
+
+        MergeContactsOutcome outcome = await _query!.MergeContactsAsync(org, s_m1, a, [b], At(3)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, outcome.Status);
+        ContactProfile profile = (await _query.GetContactAsync(org, b).ConfigureAwait(true))!;
+        Assert.Equal(a, profile.Id);
+        Assert.Equal(2, profile.Identities.Count);
+        Assert.Equal(new HashSet<Guid> { c1, c2 }, [.. profile.ConversationIds]);
+    }
+
+    [Fact]
+    public async Task MergeContacts_ChainA_B_C_CollapsesToDepthOne()
+    {
+        (OrganizationId org, Guid a, Guid b, Guid c) = await this.SeedThreeContactsAsync("merge-chain").ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, (await _query!.MergeContactsAsync(org, s_m1, b, [a], At(4)).ConfigureAwait(true)).Status);
+        Assert.Equal(b, await this.MergedIntoAsync(org, a).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, (await _query.MergeContactsAsync(org, s_m1, c, [b], At(5)).ConfigureAwait(true)).Status);
+
+        Assert.Equal(c, await this.MergedIntoAsync(org, a).ConfigureAwait(true));
+        Assert.Equal(c, await this.MergedIntoAsync(org, b).ConfigureAwait(true));
+        Assert.Null(await this.MergedIntoAsync(org, c).ConfigureAwait(true));
+        Assert.Equal(c, (await _query.GetContactAsync(org, a).ConfigureAwait(true))!.Id);
+    }
+
+    [Fact]
+    public async Task MergeContacts_TargetIsAlreadyMerged_ResolvesToRoot_NoCycle()
+    {
+        (OrganizationId org, Guid a, Guid b, Guid c) = await this.SeedThreeContactsAsync("merge-root").ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, (await _query!.MergeContactsAsync(org, s_m1, b, [a], At(4)).ConfigureAwait(true)).Status);
+
+        MergeContactsOutcome outcome = await _query.MergeContactsAsync(org, s_m1, a, [c], At(5)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, outcome.Status);
+        Assert.Equal(b, outcome.Survivor!.Id);
+        Assert.Equal(b, await this.MergedIntoAsync(org, a).ConfigureAwait(true));
+        Assert.Equal(b, await this.MergedIntoAsync(org, c).ConfigureAwait(true));
+        Assert.Null(await this.MergedIntoAsync(org, b).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task MergeContacts_SourceEqualsTarget_AfterResolution_IsInvalid()
+    {
+        (OrganizationId org, Guid a, Guid b, _) = await this.SeedThreeContactsAsync("merge-same").ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, (await _query!.MergeContactsAsync(org, s_m1, b, [a], At(4)).ConfigureAwait(true)).Status);
+        long logs = await this.CountAsync($"SELECT count(*) FROM omni_contact_merge_log WHERE organization_id = '{org.Value}'").ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, (await _query.MergeContactsAsync(org, s_m1, b, [a], At(5)).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await _query.MergeContactsAsync(org, s_m1, a, [b], At(5)).ConfigureAwait(true)).Status);
+
+        Assert.Equal(logs, await this.CountAsync($"SELECT count(*) FROM omni_contact_merge_log WHERE organization_id = '{org.Value}'").ConfigureAwait(true));
+        Assert.Null(await this.MergedIntoAsync(org, b).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task MergeContacts_FillsSurvivorPhoneOnlyWhenEmpty_KeepsAgentName()
+    {
+        OrganizationId org = await this.SeedOrgAsync("merge-phone").ConfigureAwait(true);
+        Guid account = await this.NewAccountAsync(org).ConfigureAwait(true);
+        Guid c1 = await this.ReceiveAsync(org, account, "t1", "u1", "Lan", "m1", "chào", At(0)).ConfigureAwait(true);
+        Guid c2 = await this.ReceiveAsync(org, account, "t2", "u2", "Lan 2", "m2", "gọi em 0912 345 678 nhé", At(1)).ConfigureAwait(true);
+        Guid c3 = await this.ReceiveAsync(org, account, "t3", "u3", "Lan 3", "m3", "số 0988 111 222", At(2)).ConfigureAwait(true);
+        Guid survivor = await this.ContactOfAsync(org, c1).ConfigureAwait(true);
+        Guid second = await this.ContactOfAsync(org, c2).ConfigureAwait(true);
+        Guid third = await this.ContactOfAsync(org, c3).ConfigureAwait(true);
+        _ = await _query!.UpdateContactAsync(org, survivor, "Chị Lan VIP", null, At(3)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, (await _query.MergeContactsAsync(org, s_m1, survivor, [second], At(4)).ConfigureAwait(true)).Status);
+        ContactProfile filled = (await _query.GetContactAsync(org, survivor).ConfigureAwait(true))!;
+        Assert.Equal("0912345678", filled.Phone);
+        Assert.Equal(1, filled.PhoneSource);
+        Assert.Equal("Chị Lan VIP", filled.DisplayName);
+
+        Assert.Equal(OpStatus.Ok, (await _query.MergeContactsAsync(org, s_m1, survivor, [third], At(5)).ConfigureAwait(true)).Status);
+        ContactProfile kept = (await _query.GetContactAsync(org, survivor).ConfigureAwait(true))!;
+        Assert.Equal("0912345678", kept.Phone);
+        Assert.Equal("Chị Lan VIP", kept.DisplayName);
+    }
+
+    [Fact]
+    public async Task MergeContacts_WritesMergeLogAndAuditWithIdsOnly()
+    {
+        OrganizationId org = await this.SeedOrgAsync("merge-audit").ConfigureAwait(true);
+        Guid account = await this.NewAccountAsync(org).ConfigureAwait(true);
+        Guid c1 = await this.ReceiveAsync(org, account, "t1", "u1", "Nguyễn Thị Hương", "m1", "chào", At(0)).ConfigureAwait(true);
+        Guid c2 = await this.ReceiveAsync(org, account, "t2", "u2", "Trần Văn Bình", "m2", "số 0912 345 678", At(1)).ConfigureAwait(true);
+        Guid survivor = await this.ContactOfAsync(org, c1).ConfigureAwait(true);
+        Guid merged = await this.ContactOfAsync(org, c2).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, (await _query!.MergeContactsAsync(org, s_m1, survivor, [merged], At(4)).ConfigureAwait(true)).Status);
+
+        Assert.Equal(1, await this.CountAsync($"SELECT count(*) FROM omni_contact_merge_log WHERE organization_id = '{org.Value}' AND survivor_id = '{survivor}' AND merged_id = '{merged}' AND actor_member_id = '{s_m1.Value}' AND cardinality(identity_ids) = 1 AND conversation_ids = ARRAY['{c2}']::uuid[]").ConfigureAwait(true));
+        string detail = await this.TextAsync($"SELECT detail_json::text FROM audit_log WHERE organization_id = '{org.Value}' AND action = {(short)Nx.Contracts.Identity.AuditAction.ContactsMerged}").ConfigureAwait(true);
+        Assert.Contains(survivor.ToString("D"), detail, StringComparison.Ordinal);
+        Assert.Contains(merged.ToString("D"), detail, StringComparison.Ordinal);
+        Assert.Contains("\"conversationCount\": 1", detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("Hương", detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("Bình", detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("0912", detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("u2", detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MergeContacts_CrossOrg_ReturnsNotFound_AndDoesNotChangeOrgB()
+    {
+        OrganizationId orgA = await this.SeedOrgAsync("merge-xa").ConfigureAwait(true);
+        OrganizationId orgB = await this.SeedOrgAsync("merge-xb").ConfigureAwait(true);
+        Guid accountA = await this.NewAccountAsync(orgA).ConfigureAwait(true);
+        Guid accountB = await this.NewAccountAsync(orgB).ConfigureAwait(true);
+        Guid a1 = await this.ContactOfAsync(orgA, await this.ReceiveAsync(orgA, accountA, "t1", "u1", "A1", "m1", "x", At(0)).ConfigureAwait(true)).ConfigureAwait(true);
+        Guid a2 = await this.ContactOfAsync(orgA, await this.ReceiveAsync(orgA, accountA, "t2", "u2", "A2", "m2", "y", At(1)).ConfigureAwait(true)).ConfigureAwait(true);
+        Guid b1 = await this.ContactOfAsync(orgB, await this.ReceiveAsync(orgB, accountB, "t1", "u1", "B1", "m1", "z", At(2)).ConfigureAwait(true)).ConfigureAwait(true);
+        string before = await this.SnapshotAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, (await _query!.MergeContactsAsync(orgA, s_m1, a1, [b1], At(5)).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, (await _query.MergeContactsAsync(orgA, s_m1, b1, [a1], At(5)).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, (await _query.MergeContactsAsync(orgA, s_m1, a1, [a2, b1], At(5)).ConfigureAwait(true)).Status);
+
+        Assert.Equal(before, await this.SnapshotAsync().ConfigureAwait(true));
+        Assert.Null(await this.MergedIntoAsync(orgB, b1).ConfigureAwait(true));
+        Assert.Null(await this.MergedIntoAsync(orgA, a2).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task MergeContacts_Concurrent_OppositeDirections_NoDeadlockNoCycle()
+    {
+        (OrganizationId org, Guid a, Guid b, _) = await this.SeedThreeContactsAsync("merge-race").ConfigureAwait(true);
+
+        Task<MergeContactsOutcome> forward = Task.Run(() => _query!.MergeContactsAsync(org, s_m1, b, [a], At(5)));
+        Task<MergeContactsOutcome> backward = Task.Run(() => _query!.MergeContactsAsync(org, s_m1, a, [b], At(5)));
+        MergeContactsOutcome[] results = await Task.WhenAll(forward, backward).ConfigureAwait(true);
+
+        Assert.Contains(results, static r => r.Status == OpStatus.Ok);
+        Assert.All(results, static r => Assert.True(r.Status is OpStatus.Ok or OpStatus.Invalid));
+        Guid? mergedA = await this.MergedIntoAsync(org, a).ConfigureAwait(true);
+        Guid? mergedB = await this.MergedIntoAsync(org, b).ConfigureAwait(true);
+        Assert.True((mergedA == b && mergedB is null) || (mergedB == a && mergedA is null), "exactly one root, no cycle");
+        Assert.Equal(1, await this.CountAsync($"SELECT count(*) FROM omni_contact_merge_log WHERE organization_id = '{org.Value}'").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task MergeContacts_NonRootSource_ResolvesToItsRoot_AndRepointsIt()
+    {
+        (OrganizationId org, Guid x, Guid r, Guid s) = await this.SeedThreeContactsAsync("merge-nonroot").ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, (await _query!.MergeContactsAsync(org, s_m1, r, [x], At(4)).ConfigureAwait(true)).Status);
+
+        MergeContactsOutcome outcome = await _query.MergeContactsAsync(org, s_m1, s, [x], At(5)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, outcome.Status);
+        Assert.Equal(r, Assert.Single(outcome.MergedContactIds));
+        Assert.Equal(s, await this.MergedIntoAsync(org, r).ConfigureAwait(true));
+        Assert.Equal(s, await this.MergedIntoAsync(org, x).ConfigureAwait(true));
+        Assert.Null(await this.MergedIntoAsync(org, s).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task MergeContacts_Concurrent_ChainedDirections_NoDeadlockNoCycle()
+    {
+        (OrganizationId org, Guid x, Guid r, Guid s) = await this.SeedThreeContactsAsync("merge-race2").ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, (await _query!.MergeContactsAsync(org, s_m1, r, [x], At(4)).ConfigureAwait(true)).Status);
+
+        Task<MergeContactsOutcome> first = Task.Run(() => _query.MergeContactsAsync(org, s_m1, r, [s], At(5)));
+        Task<MergeContactsOutcome> second = Task.Run(() => _query.MergeContactsAsync(org, s_m1, s, [x], At(5)));
+        MergeContactsOutcome[] results = await Task.WhenAll(first, second).ConfigureAwait(true);
+        Assert.All(results, static r => Assert.True(r.Status is OpStatus.Ok or OpStatus.Invalid or OpStatus.Conflict));
+        Assert.Contains(results, static r => r.Status == OpStatus.Ok);
+
+        // Every contact reaches one root in at most one hop; there is exactly one root.
+        Guid? mx = await this.MergedIntoAsync(org, x).ConfigureAwait(true);
+        Guid? mr = await this.MergedIntoAsync(org, r).ConfigureAwait(true);
+        Guid? ms = await this.MergedIntoAsync(org, s).ConfigureAwait(true);
+        Guid[] roots = [.. new[] { (x, mx), (r, mr), (s, ms) }.Where(static p => p.Item2 is null).Select(static p => p.Item1)];
+        _ = Assert.Single(roots);
+        Assert.All(new[] { mx, mr, ms }.Where(static m => m is not null), m => Assert.Equal(roots[0], m));
+    }
+
+    [Fact]
+    public async Task MergeContacts_InboundAfterMerge_LandsOnSurvivor()
+    {
+        OrganizationId org = await this.SeedOrgAsync("merge-inbound").ConfigureAwait(true);
+        Guid zalo = await this.NewAccountAsync(org).ConfigureAwait(true);
+        Guid messenger = await this.NewAccountAsync(org, ChannelKind.FacebookPage).ConfigureAwait(true);
+        Guid c1 = await this.ReceiveAsync(org, zalo, "tz", "uz", "Lan Zalo", "mz", "xin chào", At(0)).ConfigureAwait(true);
+        Guid c2 = await this.ReceiveAsync(org, messenger, "tm", "um", "Lan Messenger", "mm", "alo", At(1)).ConfigureAwait(true);
+        Guid survivor = await this.ContactOfAsync(org, c1).ConfigureAwait(true);
+        Guid merged = await this.ContactOfAsync(org, c2).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, (await _query!.MergeContactsAsync(org, s_m1, survivor, [merged], At(3)).ConfigureAwait(true)).Status);
+
+        Guid again = await this.ReceiveAsync(org, messenger, "tm", "um", "Lan Messenger", "mm-2", "còn đó không", At(4)).ConfigureAwait(true);
+
+        Assert.Equal(c2, again);
+        Assert.Equal(survivor, await this.ContactOfAsync(org, again).ConfigureAwait(true));
+        Assert.Equal(survivor, (await _query.GetContactAsync(org, merged).ConfigureAwait(true))!.Id);
+        Assert.Null(await this.MergedIntoAsync(org, survivor).ConfigureAwait(true));
+    }
+
+    private async Task<(OrganizationId Org, Guid A, Guid B, Guid C)> SeedThreeContactsAsync(string slug)
+    {
+        OrganizationId org = await this.SeedOrgAsync(slug).ConfigureAwait(false);
+        Guid account = await this.NewAccountAsync(org).ConfigureAwait(false);
+        Guid a = await this.ContactOfAsync(org, await this.ReceiveAsync(org, account, "t1", "u1", "A", "m1", "x", At(0)).ConfigureAwait(false)).ConfigureAwait(false);
+        Guid b = await this.ContactOfAsync(org, await this.ReceiveAsync(org, account, "t2", "u2", "B", "m2", "y", At(1)).ConfigureAwait(false)).ConfigureAwait(false);
+        Guid c = await this.ContactOfAsync(org, await this.ReceiveAsync(org, account, "t3", "u3", "C", "m3", "z", At(2)).ConfigureAwait(false)).ConfigureAwait(false);
+        return (org, a, b, c);
+    }
+
+    private async Task<Guid> ContactOfAsync(OrganizationId org, Guid conversation)
+        => (await _stores!.Conversations.GetConversationAsync(org, conversation).ConfigureAwait(false))!.ContactId;
+
+    private async Task<Guid?> MergedIntoAsync(OrganizationId org, Guid contact)
+    {
+        object? value = await this.ScalarAsync($"SELECT merged_into_id FROM omni_contact WHERE organization_id = '{org.Value}' AND id = '{contact}'").ConfigureAwait(false);
+        return value is Guid id ? id : null;
+    }
+
+    private async Task<long> CountAsync(string sql) => (long)(await this.ScalarAsync(sql).ConfigureAwait(false))!;
+
+    private async Task<string> TextAsync(string sql) => (string)(await this.ScalarAsync(sql).ConfigureAwait(false))!;
+
+    private Task<string> SnapshotAsync()
+        => this.TextAsync(
+            """
+            SELECT
+              (SELECT coalesce(string_agg(id::text || coalesce(merged_into_id::text, '-') || phone_source::text, ',' ORDER BY id), '') FROM omni_contact)
+              || '|' ||
+              (SELECT coalesce(string_agg(id::text || contact_id::text, ',' ORDER BY id), '') FROM omni_channel_identity)
+              || '|' ||
+              (SELECT coalesce(string_agg(id::text || contact_id::text, ',' ORDER BY id), '') FROM omni_conversation)
+              || '|' ||
+              (SELECT count(*)::text FROM omni_contact_merge_log)
+            """);
+
+    private async Task<object?> ScalarAsync(string sql)
+    {
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (conn.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(sql, conn);
+            object? value = await cmd.ExecuteScalarAsync().ConfigureAwait(false);
+            return value is DBNull ? null : value;
+        }
+    }
+
     private static void AssertConversationEqual(ConversationRecord e, ConversationRecord a)
     {
         Assert.Equal(e.OrganizationId, a.OrganizationId);
@@ -343,13 +631,13 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         return new Fixture(org, accountA, accountB, c1, c2, c3, c4, c5, tagVip, tagNew);
     }
 
-    private async Task<Guid> NewAccountAsync(OrganizationId org)
+    private async Task<Guid> NewAccountAsync(OrganizationId org, ChannelKind kind = ChannelKind.ZaloPersonal)
     {
         ChannelAccountRecord account = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
             OrganizationId = org,
             Id = Guid.CreateVersion7(),
-            Kind = ChannelKind.ZaloPersonal,
+            Kind = kind,
             DisplayName = "Zalo CSKH",
             State = ChannelAccountState.Active,
             CreatedByMemberId = MemberId.NewVersion7(),

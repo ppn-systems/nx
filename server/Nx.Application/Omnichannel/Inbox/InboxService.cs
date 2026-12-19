@@ -34,6 +34,14 @@ public sealed class InboxService : IInboxService
     /// <summary>Maximum characters of an agent-edited contact name.</summary>
     public const int MaxDisplayNameLength = 100;
 
+    /// <summary>Maximum contacts folded into a survivor by one merge.</summary>
+    public const int MaxMergeSources = 10;
+
+    private static readonly Action<ILogger, Guid, Guid, int, Exception?> s_contactsMerged = LoggerMessage.Define<Guid, Guid, int>(
+        LogLevel.Information,
+        new EventId(2234, "ContactsMerged"),
+        "Omnichannel contacts merged OrganizationId={OrganizationId}, SurvivorId={SurvivorId}, MergedCount={MergedCount}.");
+
     private readonly IInboxQueryStore _inbox;
     private readonly IMemberDirectoryReader _members;
     private readonly IOmnichannelRealtimeNotifier _realtime;
@@ -136,6 +144,43 @@ public sealed class InboxService : IInboxService
     }
 
     /// <inheritdoc />
+    public async Task<OpStatus> MergeContactsAsync(
+        RequestContext context,
+        Guid targetContactId,
+        IReadOnlyList<Guid> sourceContactIds,
+        CancellationToken ct = default)
+    {
+        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return gate;
+        }
+
+        if (targetContactId == Guid.Empty || sourceContactIds is null || sourceContactIds.Count == 0 || sourceContactIds.Count > MaxMergeSources)
+        {
+            return OpStatus.Invalid;
+        }
+
+        Guid[] sources = [.. sourceContactIds.Distinct()];
+        if (sources.Contains(Guid.Empty) || sources.Contains(targetContactId))
+        {
+            return OpStatus.Invalid;
+        }
+
+        MergeContactsOutcome outcome = await _inbox
+            .MergeContactsAsync(context.OrganizationId, context.MemberId, targetContactId, sources, _time.GetUtcNow(), ct)
+            .ConfigureAwait(false);
+        if (outcome.Status != OpStatus.Ok || outcome.Survivor is not { } survivor)
+        {
+            return outcome.Status == OpStatus.Ok ? OpStatus.NotFound : outcome.Status;
+        }
+
+        s_contactsMerged(_logger, context.OrganizationId.Value, survivor.Id, outcome.MergedContactIds.Count, null);
+        await this.PublishMergedAsync(context.OrganizationId, survivor, outcome.MovedConversationIds, ct).ConfigureAwait(false);
+        return OpStatus.Ok;
+    }
+
+    /// <inheritdoc />
     public async Task<BulkReadOutcome> BulkMarkReadAsync(
         RequestContext context,
         IReadOnlyList<Guid> conversationIds,
@@ -195,6 +240,25 @@ public sealed class InboxService : IInboxService
         }
 
         return false;
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Realtime push is best-effort; clients converge through GetContact and the sync operations.")]
+    private async Task PublishMergedAsync(OrganizationId organizationId, ContactProfile survivor, IReadOnlyList<Guid> movedConversationIds, CancellationToken ct)
+    {
+        try
+        {
+            IReadOnlyList<ConversationSummary> rows = await _inbox
+                .GetRowsAsync(organizationId, MemberId.Empty, movedConversationIds, ct)
+                .ConfigureAwait(false);
+            await _realtime.PublishChannelContactChangedAsync(organizationId, survivor, rows, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _logger.PublishFailed(ex, organizationId.Value, survivor.Id);
+        }
     }
 
     [SuppressMessage(

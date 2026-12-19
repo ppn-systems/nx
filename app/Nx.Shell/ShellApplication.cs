@@ -20,6 +20,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
 using Nx.UI.Storage;
 using Nx.UI.Storage.Preferences;
+using Nx.UI.Storage.Privacy;
 using Nx.UI.Storage.Trust;
 using Nx.UI.ViewModels.Shell;
 
@@ -52,10 +53,16 @@ public sealed class ShellApplication : Application
         ISessionTokenVault vault = SessionVaultHost.Vault ?? DesktopSessionTokenVault.Create();
         ServerConnectionGateway gateway = new(knownHosts, localization: localization, scopeKeyStore: DesktopScopeKeyStore.Create(), sessionVault: vault);
         JsonFileUserPreferencesStore preferencesStore = new();
+        JsonFilePrivacyAckStore privacyAckStore = new();
         LocalStorageUsageService storageService = new();
         DesktopStartupRegistrationService startupService = new();
         DesktopNotificationService notificationService = new();
-        DesktopFilePickerService filePickerService = new(() => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView));
+        DesktopFilePickerService filePickerService = new(
+            () => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView),
+            onFileRejected: message => Avalonia.Threading.Dispatcher.UIThread.Post(() => _shellViewModel?.NotifyFileRejected(message)),
+            tooLargeMessage: () => localization.AttachmentTooLarge);
+        Nx.Shell.Services.VideoPlaybackService videoPlayback = Nx.Shell.Services.VideoPlaybackService.CreateForShell(() => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView));
+        videoPlayback.SweepAllScopes();
         DesktopScreenCaptureService screenCaptureService = new(() => _mainWindow, localization);
         ClipboardService clipboardService = new(() => (Visual?)_rootView ?? _mainWindow);
         _shellViewModel = new AppShellViewModel(
@@ -69,7 +76,10 @@ public sealed class ShellApplication : Application
             screenCaptureService,
             clipboardService,
             filePickerService,
-            showcaseSessionFactory: ShowcaseHost.SessionFactory);
+            showcaseSessionFactory: ShowcaseHost.SessionFactory,
+            videoPlayback: videoPlayback,
+            privacyAckStore: privacyAckStore,
+            privacyNoticeClients: gateway);
         if (ShowcaseHost.SessionFactory is { } createShowcase)
         {
             _ = _shellViewModel.AttachSessionAsync(createShowcase());

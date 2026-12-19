@@ -1749,6 +1749,66 @@
   <data name="ReactionPickerAccessibleName" xml:space="preserve">
     <value>Chọn cảm xúc</value>
   </data>
+  <data name="SearchScopeThisChat" xml:space="preserve">
+    <value>Trong cuộc trò chuyện này</value>
+  </data>
+  <data name="SearchScopeAllChats" xml:space="preserve">
+    <value>Tất cả cuộc trò chuyện</value>
+  </data>
+  <data name="SearchNoResults" xml:space="preserve">
+    <value>Không tìm thấy tin nhắn phù hợp.</value>
+  </data>
+  <data name="SearchLoadMore" xml:space="preserve">
+    <value>Tải thêm kết quả</value>
+  </data>
+  <data name="SearchMinLengthHint" xml:space="preserve">
+    <value>Nhập ít nhất 2 ký tự rồi nhấn Enter để tìm.</value>
+  </data>
+  <data name="SearchMessageUnavailable" xml:space="preserve">
+    <value>Tin nhắn này không còn khả dụng.</value>
+  </data>
+  <data name="SearchSearching" xml:space="preserve">
+    <value>Đang tìm…</value>
+  </data>
+  <data name="AttachmentTooLarge" xml:space="preserve">
+    <value>Tệp vượt quá giới hạn 50 MB.</value>
+  </data>
+  <data name="AttachmentVideoOpening" xml:space="preserve">
+    <value>Đang mở video…</value>
+  </data>
+  <data name="AttachmentVideoFailed" xml:space="preserve">
+    <value>Không mở được video</value>
+  </data>
+  <data name="OmnichannelMergeCustomerButton" xml:space="preserve">
+    <value>Gộp khách hàng</value>
+  </data>
+  <data name="OmnichannelMergePickerTitle" xml:space="preserve">
+    <value>Chọn khách hàng cần gộp vào khách hàng này</value>
+  </data>
+  <data name="OmnichannelMergeSearchPlaceholder" xml:space="preserve">
+    <value>Tìm khách hàng</value>
+  </data>
+  <data name="OmnichannelMergeConversationCount" xml:space="preserve">
+    <value>{0} cuộc trò chuyện</value>
+  </data>
+  <data name="OmnichannelMergeSameAccountWarning" xml:space="preserve">
+    <value>Hai khách hàng cùng thuộc một tài khoản kênh, hãy kiểm tra kỹ trước khi gộp.</value>
+  </data>
+  <data name="OmnichannelMergeConfirmText" xml:space="preserve">
+    <value>Toàn bộ cuộc trò chuyện, thẻ và ghi chú của các khách hàng đã chọn sẽ chuyển sang khách hàng hiện tại. Thao tác này không thể hoàn tác trong ứng dụng.</value>
+  </data>
+  <data name="OmnichannelMergeConfirmButton" xml:space="preserve">
+    <value>Gộp</value>
+  </data>
+  <data name="OmnichannelMergeErrorForbidden" xml:space="preserve">
+    <value>Bạn không có quyền gộp khách hàng.</value>
+  </data>
+  <data name="OmnichannelMergeErrorNotFound" xml:space="preserve">
+    <value>Không tìm thấy một trong các khách hàng đã chọn.</value>
+  </data>
+  <data name="OmnichannelMergeErrorInvalid" xml:space="preserve">
+    <value>Chưa có khách hàng hợp lệ để gộp (tối đa 10 khách hàng).</value>
+  </data>
   <data name="OverseeEntryLabel" xml:space="preserve">
     <value>Tra cứu (chỉ đọc)</value>
   </data>
@@ -1760,5 +1820,41 @@
   </data>
   <data name="RateLimitedNotice" xml:space="preserve">
     <value>Quá nhiều yêu cầu, vui lòng thử lại sau giây lát</value>
+  </data>
+  <data name="AttachmentRejectedTitle" xml:space="preserve">
+    <value>Không thể đính kèm tệp</value>
+  </data>
+  <data name="PrivacyNoticeTitle" xml:space="preserve">
+    <value>Thông báo về quyền riêng tư</value>
+  </data>
+  <data name="PrivacyNoticeVersion" xml:space="preserve">
+    <value>Phiên bản {0}</value>
+  </data>
+  <data name="PrivacyNoticeBody" xml:space="preserve">
+    <value>Tổ chức của bạn xử lý dữ liệu cá nhân của bạn trong hệ thống này: thông tin tài khoản, tin nhắn, tệp đính kèm, cùng các sự kiện đăng nhập và bảo mật. Mục đích là phục vụ trao đổi nội bộ và hỗ trợ khách hàng của tổ chức. Chỉ các quản trị viên được ủy quyền của tổ chức mới có thể xem các dữ liệu này. Dữ liệu được lưu giữ theo chính sách lưu trữ của tổ chức. Bạn có quyền truy cập, chỉnh sửa, xoá dữ liệu và rút lại sự đồng ý; hãy liên hệ quản trị viên của tổ chức để thực hiện các quyền này.</value>
+  </data>
+  <data name="PrivacyNoticeAccept" xml:space="preserve">
+    <value>Tôi đã đọc và đồng ý</value>
+  </data>
+  <data name="PrivacyNoticeContinue" xml:space="preserve">
+    <value>Tiếp tục</value>
+  </data>
+  <data name="PrivacyNoticeError" xml:space="preserve">
+    <value>Không thể ghi nhận xác nhận. Vui lòng thử lại.</value>
+  </data>
+  <data name="PrivacyNoticeChecking" xml:space="preserve">
+    <value>Đang kiểm tra thông báo quyền riêng tư…</value>
+  </data>
+  <data name="PrivacyNoticeRetry" xml:space="preserve">
+    <value>Thử lại</value>
+  </data>
+  <data name="PrivacyNoticeUnavailable" xml:space="preserve">
+    <value>Không thể kiểm tra thông báo. Hãy kiểm tra kết nối và thử lại.</value>
+  </data>
+  <data name="PrivacyNoticeUpdateRequired" xml:space="preserve">
+    <value>Phiên bản ứng dụng này không thể hiển thị thông báo hiện hành. Hãy cập nhật ứng dụng.</value>
+  </data>
+  <data name="PrivacyNoticeSignOut" xml:space="preserve">
+    <value>Đăng xuất</value>
   </data>
 </root>

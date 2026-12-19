@@ -1749,6 +1749,66 @@
   <data name="ReactionPickerAccessibleName" xml:space="preserve">
     <value>Choose a reaction</value>
   </data>
+  <data name="SearchScopeThisChat" xml:space="preserve">
+    <value>This chat</value>
+  </data>
+  <data name="SearchScopeAllChats" xml:space="preserve">
+    <value>All chats</value>
+  </data>
+  <data name="SearchNoResults" xml:space="preserve">
+    <value>No matching messages found.</value>
+  </data>
+  <data name="SearchLoadMore" xml:space="preserve">
+    <value>Load more results</value>
+  </data>
+  <data name="SearchMinLengthHint" xml:space="preserve">
+    <value>Type at least 2 characters, then press Enter to search.</value>
+  </data>
+  <data name="SearchMessageUnavailable" xml:space="preserve">
+    <value>This message is no longer available.</value>
+  </data>
+  <data name="SearchSearching" xml:space="preserve">
+    <value>Searching…</value>
+  </data>
+  <data name="AttachmentTooLarge" xml:space="preserve">
+    <value>The file exceeds the 50 MB limit.</value>
+  </data>
+  <data name="AttachmentVideoOpening" xml:space="preserve">
+    <value>Opening video…</value>
+  </data>
+  <data name="AttachmentVideoFailed" xml:space="preserve">
+    <value>Could not open video</value>
+  </data>
+  <data name="OmnichannelMergeCustomerButton" xml:space="preserve">
+    <value>Merge customers</value>
+  </data>
+  <data name="OmnichannelMergePickerTitle" xml:space="preserve">
+    <value>Choose customers to merge into this customer</value>
+  </data>
+  <data name="OmnichannelMergeSearchPlaceholder" xml:space="preserve">
+    <value>Search customers</value>
+  </data>
+  <data name="OmnichannelMergeConversationCount" xml:space="preserve">
+    <value>{0} conversations</value>
+  </data>
+  <data name="OmnichannelMergeSameAccountWarning" xml:space="preserve">
+    <value>Both customers belong to the same channel account, double-check before merging.</value>
+  </data>
+  <data name="OmnichannelMergeConfirmText" xml:space="preserve">
+    <value>All conversations, tags and notes of the selected customers move to the current customer. This cannot be undone in the app.</value>
+  </data>
+  <data name="OmnichannelMergeConfirmButton" xml:space="preserve">
+    <value>Merge</value>
+  </data>
+  <data name="OmnichannelMergeErrorForbidden" xml:space="preserve">
+    <value>You do not have permission to merge customers.</value>
+  </data>
+  <data name="OmnichannelMergeErrorNotFound" xml:space="preserve">
+    <value>One of the selected customers was not found.</value>
+  </data>
+  <data name="OmnichannelMergeErrorInvalid" xml:space="preserve">
+    <value>There is no valid customer to merge (at most 10 customers).</value>
+  </data>
   <data name="OverseeEntryLabel" xml:space="preserve">
     <value>Oversee (read-only)</value>
   </data>
@@ -1760,5 +1820,41 @@
   </data>
   <data name="RateLimitedNotice" xml:space="preserve">
     <value>Too many requests, please try again shortly</value>
+  </data>
+  <data name="AttachmentRejectedTitle" xml:space="preserve">
+    <value>Can't attach file</value>
+  </data>
+  <data name="PrivacyNoticeTitle" xml:space="preserve">
+    <value>Privacy notice</value>
+  </data>
+  <data name="PrivacyNoticeVersion" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="PrivacyNoticeBody" xml:space="preserve">
+    <value>Your organization processes your personal data in this system: your account details, messages, files, and sign-in and security events. The purpose is internal communication and customer support for the organization. Only the organization's authorised administrators can see this data. It is kept according to the organization's retention policy. You have the right to access, correct and erase your data and to withdraw your consent; contact your organization's administrator to exercise these rights.</value>
+  </data>
+  <data name="PrivacyNoticeAccept" xml:space="preserve">
+    <value>I have read and accept</value>
+  </data>
+  <data name="PrivacyNoticeContinue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="PrivacyNoticeError" xml:space="preserve">
+    <value>Could not record your acknowledgement. Please try again.</value>
+  </data>
+  <data name="PrivacyNoticeChecking" xml:space="preserve">
+    <value>Checking the privacy notice…</value>
+  </data>
+  <data name="PrivacyNoticeRetry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="PrivacyNoticeUnavailable" xml:space="preserve">
+    <value>Could not check the notice. Check your connection and retry.</value>
+  </data>
+  <data name="PrivacyNoticeUpdateRequired" xml:space="preserve">
+    <value>This app version cannot show the current notice. Please update the app.</value>
+  </data>
+  <data name="PrivacyNoticeSignOut" xml:space="preserve">
+    <value>Sign out</value>
   </data>
 </root>
