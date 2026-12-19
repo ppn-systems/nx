@@ -43,6 +43,34 @@ public sealed class FileSessionTokenVaultTests : IDisposable
     }
 
     [Fact]
+    public async Task Characterize_TwoAccountsAndDeviceId_SurviveReopen()
+    {
+        FileSessionTokenVault vault = new(this.FilePath);
+        SessionVaultEntry a = Entry("a", "t1", 5);
+        SessionVaultEntry b = Entry("b", "t2", 6);
+        Guid deviceId = await vault.GetOrCreateDeviceIdAsync().ConfigureAwait(true);
+        await vault.WriteAsync(a).ConfigureAwait(true);
+        await vault.WriteAsync(b).ConfigureAwait(true);
+
+        FileSessionTokenVault reopened = new(this.FilePath);
+
+        Assert.Equal(a, await reopened.ReadAsync(a.Key).ConfigureAwait(true));
+        Assert.Equal(b, await reopened.ReadAsync(b.Key).ConfigureAwait(true));
+        Assert.Equal(deviceId, await reopened.GetOrCreateDeviceIdAsync().ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Characterize_MissingFile_ReadsEmptyAndCreatesDeviceIdFile()
+    {
+        FileSessionTokenVault vault = new(this.FilePath);
+
+        Assert.Null(await vault.ReadMostRecentAsync().ConfigureAwait(true));
+        Assert.False(File.Exists(this.FilePath));
+        Assert.NotEqual(Guid.Empty, await vault.GetOrCreateDeviceIdAsync().ConfigureAwait(true));
+        Assert.True(File.Exists(this.FilePath));
+    }
+
+    [Fact]
     public async Task DeviceId_IsCreatedOnceAndStable()
     {
         FileSessionTokenVault vault = new(this.FilePath);
