@@ -15,9 +15,8 @@ namespace Nx.UI.ViewModels.Workspace;
 
 public sealed partial class WorkspaceViewModel
 {
-    private OmnichannelMergeViewModel? _merge;
     /// <summary>"Merge customers" flow of the omnichannel details pane.</summary>
-    public OmnichannelMergeViewModel OmnichannelMerge => _merge ??= new(_session, _loc, this, () => _channelPermissions.CanHandle, () => _cache.Rooms);
+    public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, this, () => _channelPermissions.CanHandle, () => _cache.Rooms);
     [RelayCommand]
     private async Task HeaderEditOrProfileAsync()
     {
@@ -72,7 +71,6 @@ public sealed partial class WorkspaceViewModel
     }
 
     private int _pickerOpen;
-
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task PickAndSendImageAsync(CancellationToken ct)
     {
@@ -295,4 +293,6 @@ public sealed partial class WorkspaceViewModel
 
         return admins;
     }
+    /// <summary>Audited read-only oversee entry (inert unless the account holds the permission).</summary>
+    public OverseeViewModel Oversee => field ??= new(_session, _loc, this.ApplyOverseeRooms, id => this.SelectRoomAsync(id));
 }

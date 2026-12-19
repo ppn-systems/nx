@@ -204,4 +204,74 @@ public sealed class PostgresStorageObjectStore : IStorageObjectStore
             return scalar is not null;
         }
     }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<PendingObjectDeletion>> ListObjectsPendingDeletionAsync(
+        OrganizationId organizationId,
+        DateTimeOffset nowUtc,
+        int limit,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.ListObjectsPendingDeletion);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(nowUtc.ToUniversalTime());
+            _ = first.Parameters.AddWithValue(limit);
+
+            List<PendingObjectDeletion> items = [];
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    items.Add(new PendingObjectDeletion(new StorageObjectId(reader.GetGuid(0)), reader.GetString(1), reader.GetInt32(2)));
+                }
+            }
+
+            return items;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> CompleteObjectDeletionAsync(
+        OrganizationId organizationId,
+        StorageObjectId objectId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.CompleteObjectDeletion);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(objectId.Value);
+
+            object? scalar = await db.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return scalar is not null;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task RecordObjectDeletionFailureAsync(
+        OrganizationId organizationId,
+        StorageObjectId objectId,
+        DateTimeOffset nextAttemptUtc,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.RecordObjectDeletionFailure);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(objectId.Value);
+            _ = first.Parameters.AddWithValue(nextAttemptUtc.ToUniversalTime());
+
+            _ = await db.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
 }

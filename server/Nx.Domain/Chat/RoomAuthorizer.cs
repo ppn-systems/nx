@@ -311,4 +311,18 @@ public static class RoomAuthorizer
         return (callerMembership is not null && callerMembership.Role == RoomMemberRole.Owner)
             || callerOrgRole is OrganizationRole.Admin or OrganizationRole.Owner;
     }
+
+    /// <summary>Returns true when <paramref name="permissions"/> explicitly hold the audited oversee read permission.</summary>
+    public static bool CanOversee(EffectivePermissionSet permissions)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+        return permissions.HasPermission(Permissions.ComplianceOverseeRead);
+    }
+
+    /// <summary>Returns true when <paramref name="room"/> is a public or private channel (direct rooms are never overseeable).</summary>
+    public static bool IsOverseeable(RoomRecord room)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        return room.Kind is RoomKind.PublicChannel or RoomKind.PrivateChannel;
+    }
 }

@@ -74,6 +74,12 @@ public enum AuditAction : byte
     /// <summary>Repeated failures locked sign-in for an account key temporarily (automatic, not an administrator action).</summary>
     SignInLockedOut = 24,
 
+    /// <summary>An auditor listed non-member channels in read-only oversee mode.</summary>
+    ChatOverseeRoomsListed = 25,
+
+    /// <summary>An auditor read a page of a non-member channel's history in read-only oversee mode.</summary>
+    ChatOverseeRoomRead = 26,
+
     /// <summary>An agent merged one or more omnichannel contacts into a surviving contact.</summary>
     ContactsMerged = 27,
 }

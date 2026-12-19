@@ -54,6 +54,24 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5414, Level = LogLevel.Information, Message = "Failed {Count} pending outbound jobs of the inactive account {ChannelAccountId}.")]
     public static partial void PendingJobsFailed(this ILogger logger, Guid channelAccountId, int count);
 
+    [LoggerMessage(EventId = 5434, Level = LogLevel.Warning, Message = "Messenger media download failed (kind {Kind}, failure {Failure}).")]
+    public static partial void MediaDownloadFailed(this ILogger logger, string kind, Nx.Connector.Messenger.Media.MediaDownloadFailure failure);
+
+    [LoggerMessage(EventId = 5435, Level = LogLevel.Warning, Message = "Messenger media upload failed (kind {Kind}).")]
+    public static partial void MediaUploadFailed(this ILogger logger, string kind);
+
+    [LoggerMessage(EventId = 5436, Level = LogLevel.Information, Message = "Messenger media re-hosted (kind {Kind}, content type {ContentType}, {SizeBytes} bytes).")]
+    public static partial void MediaRehosted(this ILogger logger, string kind, string contentType, long sizeBytes);
+
+    [LoggerMessage(EventId = 5437, Level = LogLevel.Warning, Message = "Messenger attachment given up; the placeholder message is delivered (kind {Kind}, failure {Failure}).")]
+    public static partial void MediaDeadLettered(this ILogger logger, string kind, Nx.Connector.Messenger.Media.MediaDownloadFailure failure);
+
+    [LoggerMessage(EventId = 5438, Level = LogLevel.Warning, Message = "NX_S3_BUCKET is not set; Messenger attachments are not re-hosted and customers' media is delivered as placeholders.")]
+    public static partial void MediaNotConfigured(this ILogger logger);
+
+    [LoggerMessage(EventId = 5439, Level = LogLevel.Warning, Message = "Media pass for account {ChannelAccountId} failed ({ExceptionType}); the next signal or sweep retries.")]
+    public static partial void MediaPassFailed(this ILogger logger, Guid channelAccountId, string exceptionType);
+
     [LoggerMessage(EventId = 5430, Level = LogLevel.Warning, Message = "Database role {Role} is privileged (superuser={Super}, bypassrls={Bypass}); row-level security is NOT enforced; allowed only because NX_ENVIRONMENT=Development.")]
     public static partial void PrivilegedRoleAllowedInDevelopment(this ILogger logger, string role, bool super, bool bypass);
 

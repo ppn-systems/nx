@@ -63,6 +63,14 @@ internal static class OmnichannelHostLogging
         new EventId(3110, nameof(InboundPayloadsRedacted)),
         "Redacted processed inbound event payloads: organization {OrganizationId}, count {Count}.");
 
+    private static readonly Action<ILogger, Guid, Exception?> s_messengerMediaHoldExpired = LoggerMessage.Define<Guid>(
+        LogLevel.Warning,
+        new EventId(3111, nameof(MessengerMediaHoldExpired)),
+        "Messenger inbound event applied with its attachment still un-rehosted (connector down or slow) EventId={EventId}.");
+
+    public static void MessengerMediaHoldExpired(this ILogger logger, Guid eventId)
+        => s_messengerMediaHoldExpired(logger, eventId, null);
+
     public static void InboundPayloadsRedacted(this ILogger logger, Guid organizationId, int count)
         => s_inboundPayloadsRedacted(logger, organizationId, count, null);
 

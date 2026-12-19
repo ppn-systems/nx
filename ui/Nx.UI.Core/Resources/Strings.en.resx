@@ -1776,6 +1776,15 @@
   <data name="OmnichannelMergeErrorInvalid" xml:space="preserve">
     <value>There is no valid customer to merge (at most 10 customers).</value>
   </data>
+  <data name="OverseeEntryLabel" xml:space="preserve">
+    <value>Oversee (read-only)</value>
+  </data>
+  <data name="OverseeRoomListEmpty" xml:space="preserve">
+    <value>No rooms to review.</value>
+  </data>
+  <data name="OverseeAccessDenied" xml:space="preserve">
+    <value>You do not have oversee access.</value>
+  </data>
   <data name="RateLimitedNotice" xml:space="preserve">
     <value>Too many requests, please try again shortly</value>
   </data>

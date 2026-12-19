@@ -18,7 +18,7 @@ namespace Nx.Application.Chat;
 /// Composite facade implementing <see cref="IChatRoomService"/> by delegating to its injected collaborators:
 /// <see cref="IRoomLifecycleService"/>, <see cref="IRoomMessagingService"/>, <see cref="IRoomSyncService"/>,
 /// <see cref="IConversationLabelService"/>, <see cref="IRoomModerationService"/>, <see cref="IRoomPreferenceService"/>,
-/// <see cref="IRoomBoardService"/>, and <see cref="IContactRelationshipService"/>.
+/// <see cref="IRoomBoardService"/>, <see cref="IContactRelationshipService"/>, and <see cref="IRoomOverseeService"/>.
 /// </summary>
 public sealed class ChatRoomService : IChatRoomService
 {
@@ -31,6 +31,7 @@ public sealed class ChatRoomService : IChatRoomService
     private readonly IRoomPreferenceService _preferences;
     private readonly IRoomBoardService _board;
     private readonly IContactRelationshipService _contacts;
+    private readonly IRoomOverseeService _oversee;
 
     /// <summary>Initializes a new <see cref="ChatRoomService"/> from its collaborators.</summary>
     public ChatRoomService(
@@ -42,7 +43,8 @@ public sealed class ChatRoomService : IChatRoomService
         IRoomModerationService moderation,
         IRoomPreferenceService preferences,
         IRoomBoardService board,
-        IContactRelationshipService contacts)
+        IContactRelationshipService contacts,
+        IRoomOverseeService oversee)
     {
         ArgumentNullException.ThrowIfNull(roomBinder);
         ArgumentNullException.ThrowIfNull(lifecycle);
@@ -53,6 +55,7 @@ public sealed class ChatRoomService : IChatRoomService
         ArgumentNullException.ThrowIfNull(preferences);
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(contacts);
+        ArgumentNullException.ThrowIfNull(oversee);
 
         _roomBinder = roomBinder;
         _lifecycle = lifecycle;
@@ -63,6 +66,7 @@ public sealed class ChatRoomService : IChatRoomService
         _preferences = preferences;
         _board = board;
         _contacts = contacts;
+        _oversee = oversee;
     }
 
     /// <inheritdoc />
@@ -353,4 +357,21 @@ public sealed class ChatRoomService : IChatRoomService
         bool allowStrangerMessages,
         CancellationToken ct = default)
         => _contacts.SetStrangerMessagingPrivacyAsync(context, allowStrangerMessages, ct);
+
+    /// <inheritdoc />
+    public Task<OverseeRoomsResult> ListOverseeRoomsAsync(
+        RequestContext context,
+        RoomId afterRoomId,
+        int limit,
+        CancellationToken ct = default)
+        => _oversee.ListOverseeRoomsAsync(context, afterRoomId, limit, ct);
+
+    /// <inheritdoc />
+    public Task<OverseeHistoryResult> ReadOverseeRoomHistoryAsync(
+        RequestContext context,
+        RoomId roomId,
+        long beforeRoomSeq,
+        int limit,
+        CancellationToken ct = default)
+        => _oversee.ReadOverseeRoomHistoryAsync(context, roomId, beforeRoomSeq, limit, ct);
 }

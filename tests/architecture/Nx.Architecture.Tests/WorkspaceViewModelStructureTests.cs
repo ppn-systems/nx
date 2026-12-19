@@ -39,6 +39,7 @@ public sealed partial class WorkspaceViewModelStructureTests
     private static readonly string[] s_collaboratorFiles =
     [
         "QuickReplyLibraryViewModel.cs",
+        "OverseeViewModel.cs",
         "AddRoomMembersModalViewModel.cs",
         "WorkspacePreferences.cs",
         "MuteConversationModalViewModel.cs",

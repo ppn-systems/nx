@@ -13,4 +13,7 @@ public enum StorageObjectStatus : short
 
     /// <summary>Upload confirmed by the client and available for authorized download.</summary>
     Committed = 2,
+
+    /// <summary>Queued by the retention purge for physical deletion; never downloadable, removed once the stored object is confirmed gone.</summary>
+    PendingDelete = 3,
 }

@@ -1,0 +1,356 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence.Retention;
+using Nx.Abstractions.Storage;
+using Nx.Application.Retention;
+using Nx.Application.Storage;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Domain.Retention;
+using Nx.Domain.Storage;
+using Nx.Infrastructure.Storage;
+using Nx.Server.TestDoubles;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary>Orchestration of <see cref="RetentionPurgeService"/> over fake stores (no database).</summary>
+public sealed class RetentionPurgeServiceTests
+{
+    private const string Body = "secret-body-text";
+    private const string FileName = "secret-file-name.pdf";
+    private const string ObjectKey = "org/attachments/secret-object-key";
+
+    private readonly OrganizationId _orgA = OrganizationId.NewVersion7();
+    private readonly OrganizationId _orgB = OrganizationId.NewVersion7();
+    private readonly IRetentionStore _retention = Substitute.For<IRetentionStore>();
+    private readonly InMemoryStorageObjectStore _objects = new();
+    private readonly FakeStoredObjectInspector _inspector = new();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+    private readonly CapturingLogger _logger = new();
+
+    [Fact]
+    public async Task Pass_SkipsOrganizationOnLegalHold_AndCallsNoStoreMethod()
+    {
+        _ = _retention.ListOrganizationRetentionStateAsync(Arg.Any<CancellationToken>())
+            .Returns([new OrganizationRetentionState(_orgA, true)]);
+
+        await this.Service().PurgeAllAsync(CancellationToken.None).ConfigureAwait(true);
+
+        _ = await _retention.Received(1).ListOrganizationRetentionStateAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = Assert.Single(_retention.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Pass_UsesGraceCutoffFromTimeProvider()
+    {
+        _ = await this.Service().PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+
+        DateTimeOffset now = _time.GetUtcNow();
+        _ = await _retention.Received(1).TombstoneExpiredMessagesAsync(
+            _orgA,
+            now - TimeSpan.FromHours(1),
+            now,
+            RetentionPurgeService.DefaultBatchSize,
+            Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _retention.Received(1).PurgeAuditLogAsync(
+            _orgA,
+            now - TimeSpan.FromDays(365),
+            now - TimeSpan.FromDays(730),
+            RetentionPurgeService.RecordBatchSize,
+            Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _retention.Received(1).PurgeDeviceSessionsAsync(
+            _orgA, now - TimeSpan.FromDays(365), RetentionPurgeService.RecordBatchSize, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Pass_StopsBatchingWhenBatchIsShort()
+    {
+        _ = _retention.TombstoneExpiredMessagesAsync(_orgA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), 50, Arg.Any<CancellationToken>())
+            .Returns(new TombstoneBatchResult(50, 0), new TombstoneBatchResult(7, 0));
+
+        RetentionPassResult result = await this.Service(batchSize: 50).PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(57, result.MessagesTombstoned);
+        _ = await _retention.Received(2).TombstoneExpiredMessagesAsync(
+            _orgA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), 50, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Pass_CapsBatchesPerCall()
+    {
+        _ = _retention.TombstoneExpiredMessagesAsync(_orgA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), 50, Arg.Any<CancellationToken>())
+            .Returns(new TombstoneBatchResult(50, 0));
+
+        RetentionPassResult result = await this.Service(batchSize: 50, maxBatches: 3).PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(150, result.MessagesTombstoned);
+        _ = await _retention.Received(3).TombstoneExpiredMessagesAsync(
+            _orgA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), 50, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ClearedHistory_Disabled_NeverListsRooms_AndEnabled_AdvancesWatermarkWhenBatchIsShort()
+    {
+        _ = await this.Service().PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+        _ = await _retention.DidNotReceive().ListClearedHistoryRoomsAsync(Arg.Any<OrganizationId>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+        RoomId room = new(Guid.CreateVersion7());
+        _ = _retention.ListClearedHistoryRoomsAsync(_orgA, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([new ClearedHistoryRoom(room, 5, 0)]);
+        _ = _retention.TombstoneClearedMessagesAsync(_orgA, room, 0, 5, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new TombstoneBatchResult(3, 0));
+        RetentionPolicy policy = RetentionPolicy.Defaults with { PurgeClearedHistory = true };
+
+        RetentionPassResult result = await this.Service(policy: policy).PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(3, result.MessagesTombstoned);
+        await _retention.Received(1).AdvanceRoomPurgeWatermarkAsync(_orgA, room, 5, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ObjectDeletion_InspectorReturnsFalse_RecordsFailureWithBackoff_AndDoesNotCompleteRow()
+    {
+        StorageObjectId id = this.QueueObject(_orgA);
+        _inspector.DeleteResult = false;
+        RetentionPurgeService service = this.Service();
+
+        RetentionPassResult first = await service.PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(1, first.ObjectsDeferred);
+        Assert.NotNull(await _objects.GetObjectAsync(_orgA, id).ConfigureAwait(true));
+        (int attempts, DateTimeOffset next) = _objects.GetDeletionState(_orgA, id)!.Value;
+        Assert.Equal(1, attempts);
+        Assert.Equal(_time.GetUtcNow() + TimeSpan.FromMinutes(2), next);
+
+        _time.Advance(TimeSpan.FromMinutes(2));
+        _ = await service.PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+        (attempts, next) = _objects.GetDeletionState(_orgA, id)!.Value;
+        Assert.Equal(2, attempts);
+        Assert.Equal(_time.GetUtcNow() + TimeSpan.FromMinutes(4), next);
+    }
+
+    [Fact]
+    public async Task ObjectDeletion_NotYetDue_IsNotRetried()
+    {
+        StorageObjectId id = this.QueueObject(_orgA, due: _time.GetUtcNow() + TimeSpan.FromMinutes(5));
+
+        RetentionPassResult result = await this.Service().PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(0, result.ObjectsDeferred + result.ObjectsDeleted);
+        Assert.Empty(_inspector.DeletedKeys);
+        Assert.NotNull(await _objects.GetObjectAsync(_orgA, id).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public void Backoff_DoublesFromTwoMinutes_AndIsCappedAtSixHours()
+    {
+        Assert.Equal(TimeSpan.FromMinutes(2), RetentionPurgeService.Backoff(1));
+        Assert.Equal(TimeSpan.FromMinutes(4), RetentionPurgeService.Backoff(2));
+        Assert.Equal(TimeSpan.FromMinutes(256), RetentionPurgeService.Backoff(8));
+        Assert.Equal(TimeSpan.FromHours(6), RetentionPurgeService.Backoff(9));
+        Assert.Equal(TimeSpan.FromHours(6), RetentionPurgeService.Backoff(500));
+    }
+
+    [Fact]
+    public async Task ObjectDeletion_InspectorThrows_ContinuesWithNextObject()
+    {
+        StorageObjectId failing = this.QueueObject(_orgA, key: "key-fails");
+        StorageObjectId ok = this.QueueObject(_orgA, key: "key-ok");
+        FailingInspector inspector = new("key-fails");
+
+        RetentionPassResult result = await this.Service(inspector: inspector).PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(1, result.ObjectsDeleted);
+        Assert.Equal(1, result.ObjectsDeferred);
+        Assert.NotNull(await _objects.GetObjectAsync(_orgA, failing).ConfigureAwait(true));
+        Assert.Null(await _objects.GetObjectAsync(_orgA, ok).ConfigureAwait(true));
+        Assert.Equal(1, _objects.GetDeletionState(_orgA, failing)!.Value.Attempts);
+    }
+
+    [Fact]
+    public async Task ObjectDeletion_Success_CompletesRow()
+    {
+        StorageObjectId id = this.QueueObject(_orgA);
+
+        RetentionPassResult result = await this.Service().PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(1, result.ObjectsDeleted);
+        Assert.Null(await _objects.GetObjectAsync(_orgA, id).ConfigureAwait(true));
+        _ = Assert.Single(_inspector.DeletedKeys);
+    }
+
+    [Fact]
+    public async Task ObjectDeletion_NoInspector_KeepsRowQueued_AndReportsDeferred()
+    {
+        StorageObjectId id = this.QueueObject(_orgA);
+
+        RetentionPassResult result = await this.Service(noInspector: true).PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(1, result.ObjectsDeferred);
+        Assert.Equal(StorageObjectStatus.PendingDelete, (await _objects.GetObjectAsync(_orgA, id).ConfigureAwait(true))!.Status);
+        Assert.Equal(0, _objects.GetDeletionState(_orgA, id)!.Value.Attempts);
+        Assert.Contains(_logger.Messages, m => m.Contains("deferred", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task OneOrganizationFailing_DoesNotStopTheOthers()
+    {
+        _ = _retention.ListOrganizationRetentionStateAsync(Arg.Any<CancellationToken>())
+            .Returns([new OrganizationRetentionState(_orgA, false), new OrganizationRetentionState(_orgB, false)]);
+        _ = _retention.TombstoneExpiredMessagesAsync(_orgA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException(Body));
+
+        await this.Service().PurgeAllAsync(CancellationToken.None).ConfigureAwait(true);
+
+        _ = await _retention.Received(1).PurgeAuditLogAsync(
+            _orgB, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        string failure = Assert.Single(_logger.Messages, m => m.Contains("failed", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(_orgA.Value.ToString(), failure, StringComparison.Ordinal);
+        Assert.Contains(nameof(InvalidOperationException), failure, StringComparison.Ordinal);
+        Assert.DoesNotContain(Body, failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Logs_ContainNoBodyFileNameOrKey()
+    {
+        StorageObjectId id = this.QueueObject(_orgA, key: ObjectKey, fileName: FileName);
+        _ = _retention.TombstoneExpiredMessagesAsync(_orgA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new TombstoneBatchResult(4, 1));
+        _inspector.DeleteResult = false;
+
+        _ = await this.Service().PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+
+        string all = string.Join('\n', _logger.Messages);
+        Assert.Contains(_orgA.Value.ToString(), all, StringComparison.Ordinal);
+        Assert.DoesNotContain(Body, all, StringComparison.Ordinal);
+        Assert.DoesNotContain(FileName, all, StringComparison.Ordinal);
+        Assert.DoesNotContain(ObjectKey, all, StringComparison.Ordinal);
+        Assert.DoesNotContain(id.Value.ToString(), all, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Policy_Defaults_AreTheCoordinatorValues_AndClearedHistoryIsOff()
+    {
+        RetentionPolicy d = RetentionPolicy.Defaults;
+        Assert.Equal(TimeSpan.FromHours(1), d.ExpiredMessageGrace);
+        Assert.Equal(TimeSpan.FromDays(365), d.SignInRecordRetention);
+        Assert.Equal(TimeSpan.FromDays(730), d.AuditRetention);
+        Assert.False(d.PurgeClearedHistory);
+        d.Validate();
+    }
+
+    [Theory]
+    [InlineData(89)]
+    [InlineData(3651)]
+    public void Policy_Validate_RejectsOutOfRangeAuditDays(int days)
+        => _ = Assert.Throws<ArgumentOutOfRangeException>(() => (RetentionPolicy.Defaults with { AuditRetention = TimeSpan.FromDays(days) }).Validate());
+
+    [Fact]
+    public async Task PendingDeleteObject_DownloadRequest_ReturnsNotFound()
+    {
+        MemberId member = MemberId.NewVersion7();
+        InMemoryIdentityStore identity = new();
+        DateTimeOffset now = _time.GetUtcNow();
+        await identity.UpsertOrganizationAsync(new OrganizationRecord { Id = _orgA, Slug = "org-a", Name = "Org", Status = OrganizationStatus.Active, CreatedAt = now }).ConfigureAwait(true);
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_orgA, now);
+        await identity.EnsureSystemRolesSeededAsync(_orgA, roles).ConfigureAwait(true);
+        await identity.CreateProvisionedMemberAsync(
+            _orgA,
+            new MemberRecord { OrganizationId = _orgA, Id = member, DisplayName = "A", EmailNormalized = "a@example.com", Role = OrganizationRole.Owner, Status = MemberStatus.Active, PasswordHash = "h", CreatedAt = now },
+            [new MemberRoleAssignment(roles.First(r => string.Equals(r.Slug, SystemRoleCatalog.OwnerSlug, StringComparison.Ordinal)).Id, null)],
+            new AuditLogEntry { OrganizationId = _orgA, Id = Guid.CreateVersion7(), ActorMemberId = member, TargetMemberId = member, Action = AuditAction.MemberProvisioned, CreatedAt = now }).ConfigureAwait(true);
+        StorageObjectId id = this.QueueObject(_orgA);
+        StorageService storage = new(_objects, new InMemoryChatStore(_time), identity, new HmacKeccakStorageTicketSigner("unit-test-storage-secret-key-2026"), _time, "http://127.0.0.1:8080");
+        RequestContext context = new(
+            _orgA,
+            member,
+            DeviceSessionId.NewVersion7(),
+            Guid.NewGuid(),
+            OrganizationRole.Owner,
+            OrganizationCapabilities.None,
+            EffectivePermissionSet.FromDefinitions([.. roles.Where(r => string.Equals(r.Slug, SystemRoleCatalog.OwnerSlug, StringComparison.Ordinal))]),
+            1,
+            1,
+            CancellationToken.None);
+
+        RequestObjectDownloadOutcome outcome = await storage.RequestDownloadAsync(context, id).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, outcome.Status);
+    }
+
+    private StorageObjectId QueueObject(OrganizationId org, string key = "key", string fileName = "f.bin", DateTimeOffset? due = null)
+    {
+        StorageObjectId id = StorageObjectId.NewVersion7();
+        StorageObjectRecord record = new()
+        {
+            OrganizationId = org,
+            Id = id,
+            UploaderId = MemberId.NewVersion7(),
+            ObjectKey = key + "-" + id.Value.ToString("N"),
+            OriginalFileName = fileName,
+            ContentType = "application/pdf",
+            SizeBytes = 10,
+            Status = StorageObjectStatus.Committed,
+            CreatedAt = _time.GetUtcNow(),
+        };
+        _objects.CreatePendingObjectAsync(org, record).GetAwaiter().GetResult();
+        _objects.QueueForDeletion(org, id, due ?? _time.GetUtcNow());
+        return id;
+    }
+
+    private RetentionPurgeService Service(
+        int batchSize = 500,
+        int maxBatches = 20,
+        RetentionPolicy? policy = null,
+        IStoredObjectInspector? inspector = null,
+        bool noInspector = false)
+        => new(
+            _retention,
+            _objects,
+            noInspector ? null : inspector ?? _inspector,
+            new GlobalRetentionPolicyProvider(policy ?? RetentionPolicy.Defaults),
+            _time,
+            _logger,
+            batchSize,
+            maxBatches);
+
+    private sealed class FailingInspector(string failingKeyPrefix) : IStoredObjectInspector
+    {
+        public Task<StoredObjectProbe> HeadAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
+            => Task.FromResult(new StoredObjectProbe(StoredObjectProbeStatus.Missing, 0, string.Empty));
+
+        public Task<bool> DeleteAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
+            => objectKey.StartsWith(failingKeyPrefix, StringComparison.Ordinal)
+                ? throw new InvalidOperationException(objectKey)
+                : Task.FromResult(true);
+    }
+
+    private sealed class CapturingLogger : ILogger
+    {
+        private readonly List<string> _messages = [];
+
+        public IReadOnlyList<string> Messages => [.. _messages];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull
+            => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => _messages.Add(formatter(state, exception) + (exception is null ? string.Empty : "\n" + exception));
+    }
+}

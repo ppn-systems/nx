@@ -27,7 +27,8 @@ public sealed partial class InMemoryChatStore :
     IRoomBoardStore,
     IDirectMessagePolicyStore,
     IFriendshipStore,
-    IRoomInvitationStore
+    IRoomInvitationStore,
+    IRoomOverseeStore
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<(OrganizationId OrgId, RoomId RoomId), RoomRecord> _rooms = [];
