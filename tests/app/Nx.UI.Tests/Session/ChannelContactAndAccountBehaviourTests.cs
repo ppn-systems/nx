@@ -115,7 +115,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
             List<ConversationRoomItem> raised = [];
             h.Session.OmnichannelConversationChanged += raised.Add;
 
-            h.PushChannelContact(new ChannelContactSnapshot(ChannelSnapshots.Contact, "Mới", "Mới", "0901", Guid.Empty, [], 0));
+            h.PushChannelContact(new ChannelContactSnapshot(ChannelSnapshots.Contact, "Mới", "0901", Guid.Empty, [], 0));
 
             Assert.Equal(2, raised.Count);
             Assert.All(raised, r =>
@@ -127,7 +127,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
             Assert.Equal(2, h.Log.Count(e => e == "UpsertRoom"));
 
             raised.Clear();
-            h.PushChannelContact(new ChannelContactSnapshot(ChannelSnapshots.Contact, "  ", "x", "0902", Guid.Empty, [], 0));
+            h.PushChannelContact(new ChannelContactSnapshot(ChannelSnapshots.Contact, "  ", "0902", Guid.Empty, [], 0));
 
             Assert.Equal(2, raised.Count);
             Assert.All(raised, r =>

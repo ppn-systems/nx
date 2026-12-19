@@ -41,9 +41,6 @@ public interface ITagService
     /// <summary>Archives or restores a tag.</summary>
     Task<OpStatus> SetArchivedAsync(RequestContext context, Guid tagId, bool archived, CancellationToken ct = default);
 
-    /// <summary>Reorders the active tag catalog.</summary>
-    Task<OpStatus> ReorderAsync(RequestContext context, IReadOnlyList<Guid> orderedTagIds, CancellationToken ct = default);
-
     /// <summary>Replaces the tags of one conversation.</summary>
     Task<OpStatus> SetConversationTagsAsync(RequestContext context, Guid conversationId, IReadOnlyList<Guid> tagIds, CancellationToken ct = default);
 

@@ -68,7 +68,6 @@ public sealed class TagServiceTests
 
         Assert.Equal(OpStatus.Forbidden, (await service.UpsertAsync(handler, Guid.Empty, "Nope", 1).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, await service.SetArchivedAsync(handler, tag, true).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Forbidden, await service.ReorderAsync(handler, [tag]).ConfigureAwait(true));
 
         Assert.Equal(OpStatus.Forbidden, await service.SetConversationTagsAsync(reader, conversation, [tag]).ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, (await service.BulkTagAsync(reader, [conversation], [tag], []).ConfigureAwait(true)).Status);
@@ -109,26 +108,6 @@ public sealed class TagServiceTests
         }
 
         Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Guid.Empty, "one-too-many", 0).ConfigureAwait(true)).Status);
-    }
-
-    [Fact]
-    public async Task Reorder_Persists_AndPublishesCatalog()
-    {
-        TagService service = await this.CreateAsync().ConfigureAwait(true);
-        Guid a = await this.CreateTagAsync(service, "A").ConfigureAwait(true);
-        Guid b = await this.CreateTagAsync(service, "B").ConfigureAwait(true);
-        Guid c = await this.CreateTagAsync(service, "C").ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, await service.ReorderAsync(AdminCtx, [c, a, b]).ConfigureAwait(true));
-        TagListResult list = await service.ListAsync(AdminCtx, false).ConfigureAwait(true);
-        Assert.Equal([c, a, b], [.. list.Tags.Select(static t => t.Id)]);
-        Assert.Equal([0, 1, 2], [.. list.Tags.Select(static t => t.SortOrder)]);
-
-        Assert.Equal(OpStatus.Invalid, await service.ReorderAsync(AdminCtx, [a, a]).ConfigureAwait(true));
-        Assert.Equal(OpStatus.NotFound, await service.ReorderAsync(AdminCtx, [a, Guid.CreateVersion7()]).ConfigureAwait(true));
-        Assert.Equal([c, a, b], [.. (await service.ListAsync(AdminCtx, false).ConfigureAwait(true)).Tags.Select(static t => t.Id)]);
-        // Three creates plus one successful reorder; failed reorders publish nothing.
-        Assert.Equal(4, _realtime.TagCatalogs.Count);
     }
 
     [Fact]

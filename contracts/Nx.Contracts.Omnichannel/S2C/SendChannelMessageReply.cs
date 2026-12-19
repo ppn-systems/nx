@@ -15,10 +15,10 @@ namespace Nx.Contracts.Omnichannel.S2C;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class PostMessageReply : PacketBase<PostMessageReply>, IPacketStaticOpcode
+public sealed partial class SendChannelMessageReply : PacketBase<SendChannelMessageReply>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => OmnichannelOpCode.PostMessageReply;
+    public static ushort StaticOpCode => OmnichannelOpCode.SendChannelMessageReply;
 
     /// <summary>Operation outcome status.</summary>
     [SerializeOrder(0)]

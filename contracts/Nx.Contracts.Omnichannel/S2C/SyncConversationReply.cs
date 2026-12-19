@@ -28,15 +28,11 @@ public sealed partial class SyncConversationReply : PacketBase<SyncConversationR
     [SerializeOrder(1)]
     public Guid ConversationId { get; set; }
 
-    /// <summary>Latest conversation sequence.</summary>
-    [SerializeOrder(2)]
-    public long HeadSeq { get; set; }
-
     /// <summary>Whether more messages remain beyond <see cref="Messages"/>.</summary>
-    [SerializeOrder(3)]
+    [SerializeOrder(2)]
     public bool HasMore { get; set; }
 
     /// <summary>Messages in ascending sequence order.</summary>
-    [SerializeOrder(4)]
+    [SerializeOrder(3)]
     public ChannelMessageWire[] Messages { get; set; } = [];
 }

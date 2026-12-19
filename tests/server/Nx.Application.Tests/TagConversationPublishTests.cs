@@ -389,9 +389,6 @@ public sealed class TagConversationPublishTests
         public Task<TagWriteStatus> SetArchivedAsync(OrganizationId organizationId, Guid tagId, bool archived, int maxActive, DateTimeOffset now, CancellationToken ct = default)
             => inner.SetArchivedAsync(organizationId, tagId, archived, maxActive, now, ct);
 
-        public Task<bool> ReorderAsync(OrganizationId organizationId, IReadOnlyList<Guid> orderedTagIds, DateTimeOffset now, CancellationToken ct = default)
-            => inner.ReorderAsync(organizationId, orderedTagIds, now, ct);
-
         public Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>> GetConversationTagIdsAsync(OrganizationId organizationId, IReadOnlyList<Guid> conversationIds, CancellationToken ct = default)
         {
             this.TagIdReads++;
@@ -445,8 +442,5 @@ public sealed class TagConversationPublishTests
 
         public Task<MergeContactsOutcome> MergeContactsAsync(OrganizationId organizationId, MemberId actorMemberId, Guid targetContactId, IReadOnlyList<Guid> sourceContactIds, DateTimeOffset now, CancellationToken ct = default)
             => inner.MergeContactsAsync(organizationId, actorMemberId, targetContactId, sourceContactIds, now, ct);
-
-        public Task<IReadOnlyList<Guid>> BulkMarkReadAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<Guid> conversationIds, CancellationToken ct = default)
-            => inner.BulkMarkReadAsync(organizationId, memberId, conversationIds, ct);
     }
 }

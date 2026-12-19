@@ -32,7 +32,7 @@ public sealed class QuickReplySessionServiceTests
     }
 
     private static QuickReplySnapshot Snapshot(Guid id, QuickReplyScope scope = QuickReplyScope.Personal, Guid owner = default)
-        => new(id, scope, owner, Guid.Empty, "/chao", "Chào", "Xin chào", false, 0, 0, []);
+        => new(id, scope, owner, "/chao", "Chào", "Xin chào", false, 0, 0, []);
 
     [Fact]
     public async Task Load_WithoutRead_ReturnsForbiddenWithCachedListAndNeverCallsSocket()
@@ -78,9 +78,8 @@ public sealed class QuickReplySessionServiceTests
     [Fact]
     public async Task Upsert_ExistingId_EchoesLoadedSnapshotFields()
     {
-        Guid topic = Guid.CreateVersion7();
         Guid attachment = Guid.CreateVersion7();
-        QuickReplySnapshot loaded = new(s_id, QuickReplyScope.Personal, SessionHarness.Me, topic, "/chao", "Chào", "x", true, 4, 9, [attachment]);
+        QuickReplySnapshot loaded = new(s_id, QuickReplyScope.Personal, SessionHarness.Me, "/chao", "Chào", "x", true, 4, 9, [attachment]);
         (QuickReplySessionService service, ISocketSession socket, _) = Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
         _ = socket.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(OpStatus.Ok, [loaded]));
         _ = socket.UpsertQuickReplyTemplateAsync(Arg.Any<QuickReplySnapshot>(), Arg.Any<CancellationToken>()).Returns(new UpsertQuickReplyTemplateOutcome(OpStatus.Ok, s_id));
@@ -94,7 +93,6 @@ public sealed class QuickReplySessionServiceTests
         _ = await socket.Received(1).UpsertQuickReplyTemplateAsync(
             Arg.Is<QuickReplySnapshot>(d =>
                 d.Id == s_id
-                && d.TopicId == topic
                 && d.Shortcut == "/chao"
                 && d.Title == "Mới"
                 && d.Body == "Nội dung"

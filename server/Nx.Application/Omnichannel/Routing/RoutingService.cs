@@ -13,31 +13,27 @@ using Nx.Domain.Identifiers;
 namespace Nx.Application.Omnichannel.Routing;
 
 /// <summary>
-/// Thin facade over the omnichannel routing collaborators (settings, availability, self-claim and the distribution
+/// Thin facade over the omnichannel routing collaborators (settings, availability and the distribution
 /// engine), which are injected; it exposes them as one <see cref="IRoutingService"/> to the handlers and workers.
 /// </summary>
 public sealed class RoutingService : IRoutingService
 {
     private readonly IRoutingSettingsService _settings;
     private readonly IAgentAvailabilityService _availability;
-    private readonly IConversationTakeService _take;
     private readonly IRoutingEngine _engine;
 
     /// <summary>Initializes a new <see cref="RoutingService"/>.</summary>
     public RoutingService(
         IRoutingSettingsService settings,
         IAgentAvailabilityService availability,
-        IConversationTakeService take,
         IRoutingEngine engine)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(availability);
-        ArgumentNullException.ThrowIfNull(take);
         ArgumentNullException.ThrowIfNull(engine);
 
         _settings = settings;
         _availability = availability;
-        _take = take;
         _engine = engine;
     }
 
@@ -60,10 +56,6 @@ public sealed class RoutingService : IRoutingService
     /// <inheritdoc />
     public Task<OpStatus> SetAvailabilityAsync(RequestContext context, Guid memberId, AgentAvailability availability, CancellationToken ct = default)
         => _availability.SetAvailabilityAsync(context, memberId, availability, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> TakeConversationAsync(RequestContext context, Guid conversationId, CancellationToken ct = default)
-        => _take.TakeConversationAsync(context, conversationId, ct);
 
     /// <inheritdoc />
     public Task<MemberId?> RouteConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default)

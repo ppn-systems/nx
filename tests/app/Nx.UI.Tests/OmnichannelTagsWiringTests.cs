@@ -99,11 +99,7 @@ internal sealed class ChannelSessionFixture : IAsyncDisposable
             1_700_000_000_000,
             "preview",
             [],
-            0,
-            tagIds,
-            false,
-            0,
-            0);
+            tagIds);
 
     public void PushConversation(ConversationSnapshot snapshot) => _conversation!(snapshot);
 

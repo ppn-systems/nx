@@ -24,7 +24,7 @@ public sealed record MergeContactsOutcome(
     IReadOnlyList<Guid> MergedContactIds);
 
 /// <summary>
-/// Read and write port for inbox rows, the contact profile, and bulk read marking.
+/// Read and write port for inbox rows, and the contact profile.
 /// Every operation is scoped by <see cref="OrganizationId"/> (fail-closed) and never logs phones.
 /// </summary>
 public interface IInboxQueryStore
@@ -77,14 +77,5 @@ public interface IInboxQueryStore
         Guid targetContactId,
         IReadOnlyList<Guid> sourceContactIds,
         DateTimeOffset now,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Advances the member's read position to the head of each conversation and returns the ids whose position actually moved.
-    /// </summary>
-    Task<IReadOnlyList<Guid>> BulkMarkReadAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        IReadOnlyList<Guid> conversationIds,
         CancellationToken ct = default);
 }

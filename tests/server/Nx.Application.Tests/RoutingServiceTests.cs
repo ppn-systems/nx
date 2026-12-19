@@ -64,7 +64,6 @@ public sealed class RoutingServiceTests
         Assert.Equal(OpStatus.Forbidden, await service.ResetCycleAsync(readOnly, s_account).ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, (await service.ListAvailabilityAsync(none).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, await service.SetAvailabilityAsync(none, Guid.Empty, AgentAvailability.Away).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Forbidden, await service.TakeConversationAsync(readOnly, Guid.CreateVersion7()).ConfigureAwait(true));
 
         Assert.Empty(_realtime.RoutingSettingsChanges);
         Assert.Empty(_realtime.AvailabilityChanges);
@@ -333,39 +332,6 @@ public sealed class RoutingServiceTests
         Guid assigned = this.SeedAssigned(s_a2);
         Assert.Null(await service.RouteConversationAsync(s_organization, assigned).ConfigureAwait(true));
         Assert.Equal([s_a2.Value], (await this.GetAsync(assigned).ConfigureAwait(true)).AssigneeMemberIds);
-    }
-
-    [Fact]
-    public async Task Take_UnassignedIsClaimedOnce_IdempotentForTheOwner_ForbiddenForOthers()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        Guid conversation = this.SeedQueued();
-
-        Assert.Equal(OpStatus.Ok, await service.TakeConversationAsync(AgentCtx(s_a1), conversation).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Ok, await service.TakeConversationAsync(AgentCtx(s_a1), conversation).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Forbidden, await service.TakeConversationAsync(AgentCtx(s_a2), conversation).ConfigureAwait(true));
-        Assert.Equal([s_a1.Value], (await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
-
-        // The assign permission may take over an assigned conversation.
-        Assert.Equal(OpStatus.Ok, await service.TakeConversationAsync(AdminCtx, conversation).ConfigureAwait(true));
-        Assert.Equal([s_admin.Value], (await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
-        Assert.Equal(OpStatus.NotFound, await service.TakeConversationAsync(AgentCtx(s_a1), Guid.CreateVersion7()).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.TakeConversationAsync(AgentCtx(s_a1), Guid.Empty).ConfigureAwait(true));
-        Assert.NotEmpty(_realtime.Conversations);
-    }
-
-    [Fact]
-    public async Task Take_ConcurrentClaims_ProduceExactlyOneOwner()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        Guid conversation = this.SeedQueued();
-        MemberId[] members = [s_a1, s_a2, s_a3];
-
-        OpStatus[] results = await Task.WhenAll(members.Select(m => service.TakeConversationAsync(AgentCtx(m), conversation))).ConfigureAwait(true);
-
-        Assert.Single(results, OpStatus.Ok);
-        Assert.Equal(2, results.Count(r => r == OpStatus.Forbidden));
-        _ = Assert.Single((await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
     }
 
     [Fact]

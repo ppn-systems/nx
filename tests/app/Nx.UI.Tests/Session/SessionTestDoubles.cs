@@ -372,11 +372,7 @@ internal static class ChannelSnapshots
             1_700_000_000_000,
             "preview",
             assignees ?? [],
-            0,
-            tags ?? [],
-            false,
-            0,
-            0);
+            tags ?? []);
 
     public static ChannelMessageSnapshot Msg(Guid conversation, long seq, Guid sender = default, MessageDirection direction = MessageDirection.Inbound)
         => new(

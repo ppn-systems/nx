@@ -6,7 +6,7 @@ using static Nx.Infrastructure.Persistence.SqlEnumValues;
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
-/// Hand-written PostgreSQL statements for inbox rows, visibility, the contact profile and bulk read marking. Every
+/// Hand-written PostgreSQL statements for inbox rows, visibility and the contact profile. Every
 /// statement is a compile-time constant: user input only ever travels as a parameter, and every statement is scoped by
 /// <c>organization_id</c>.
 /// </summary>
@@ -113,21 +113,6 @@ internal static class InboxQuerySql
             phone_source = CASE WHEN $4::text IS NULL THEN {ContactPhoneSourceNone} ELSE {ContactPhoneSourceAgent} END,
             updated_at = $5
         WHERE organization_id = $1 AND id = $2 AND merged_into_id IS NULL;
-        """;
-
-    internal const string BulkMarkRead = """
-        INSERT INTO omni_conversation_read (organization_id, conversation_id, member_id, last_read_seq, updated_at)
-        SELECT c.organization_id, c.id, $3, c.last_seq, now()
-        FROM omni_conversation AS c
-        LEFT JOIN omni_conversation_read AS r
-          ON r.organization_id = c.organization_id AND r.conversation_id = c.id AND r.member_id = $3
-        WHERE c.organization_id = $1
-          AND c.id = ANY($2::uuid[])
-          AND c.last_seq > COALESCE(r.last_read_seq, 0)
-        ON CONFLICT (organization_id, conversation_id, member_id) DO UPDATE
-            SET last_read_seq = GREATEST(omni_conversation_read.last_read_seq, EXCLUDED.last_read_seq),
-                updated_at = now()
-        RETURNING conversation_id;
         """;
 
     // Merge (all organization scoped). LockContactsForMerge: $2 uuid[]; rows come back ordered by id so concurrent merges lock in one order.

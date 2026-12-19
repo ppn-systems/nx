@@ -132,31 +132,6 @@ public sealed class TagService : ITagService
     }
 
     /// <inheritdoc />
-    public async Task<OpStatus> ReorderAsync(RequestContext context, IReadOnlyList<Guid> orderedTagIds, CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(orderedTagIds);
-
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
-        if (gate != OpStatus.Ok)
-        {
-            return gate;
-        }
-
-        if (orderedTagIds.Count == 0 || orderedTagIds.Count > 2 * MaxActiveTags || orderedTagIds.Distinct().Count() != orderedTagIds.Count)
-        {
-            return OpStatus.Invalid;
-        }
-
-        if (!await _tags.ReorderAsync(context.OrganizationId, orderedTagIds, _time.GetUtcNow(), ct).ConfigureAwait(false))
-        {
-            return OpStatus.NotFound;
-        }
-
-        await this.PublishCatalogAsync(context.OrganizationId, ct).ConfigureAwait(false);
-        return OpStatus.Ok;
-    }
-
-    /// <inheritdoc />
     public async Task<OpStatus> SetConversationTagsAsync(
         RequestContext context,
         Guid conversationId,

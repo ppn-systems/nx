@@ -95,7 +95,6 @@ internal sealed class QuickReplySessionService
                     Guid.Empty,
                     scope,
                     Guid.Empty,
-                    Guid.Empty,
                     normalizedShortcut,
                     trimmedTitle,
                     trimmedContent,

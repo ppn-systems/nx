@@ -38,7 +38,7 @@ public sealed class OmnichannelQuickReplyHandlers
         _registry = registry;
     }
 
-    /// <summary>Opcode <c>0x4040</c>. Lists topics and the quick replies visible to the caller.</summary>
+    /// <summary>Opcode <c>0x4040</c>. Lists the quick replies visible to the caller.</summary>
     [PacketOpcode(OmnichannelOpCode.ListQuickReplies)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
@@ -70,7 +70,6 @@ public sealed class OmnichannelQuickReplyHandlers
                 reply.Status = state.Status;
                 if (state.Status == OpStatus.Ok)
                 {
-                    reply.Topics = OmnichannelWireMapper.ToWire(state.Topics);
                     reply.QuickReplies = OmnichannelWireMapper.ToWire(state.QuickReplies);
                 }
             },
@@ -129,61 +128,5 @@ public sealed class OmnichannelQuickReplyHandlers
             _registry,
             (_service, quickReplyId),
             static (rc, state, ct) => state._service.DeleteAsync(rc, state.quickReplyId, ct));
-    }
-
-    /// <summary>Opcode <c>0x4046</c>. Creates or updates a quick-reply topic.</summary>
-    [PacketOpcode(OmnichannelOpCode.UpsertQuickReplyTopic)]
-    [PacketPermission(PermissionLevel.GUEST)]
-    [PacketEncryption(true)]
-    [PacketRateLimit(20, 10)]
-    [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.OmnichannelQuickReplyManage)]
-    public async ValueTask HandleUpsertQuickReplyTopicAsync(IPacketContext<UpsertQuickReplyTopic> context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.ReplyAsync<UpsertQuickReplyTopicReply, OpStatus>(
-                sender,
-                OpStatus.Unauthorized,
-                static (reply, status) => reply.Status = status,
-                ct).ConfigureAwait(false);
-            return;
-        }
-
-        QuickReplyTopicWire topic = context.Packet.Topic;
-        QuickReplyTopicUpsertOutcome outcome = await _service
-            .UpsertTopicAsync(rc, topic.TopicId, topic.Name, topic.ColorArgb, topic.SortOrder, ct)
-            .ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<UpsertQuickReplyTopicReply, QuickReplyTopicUpsertOutcome>(
-            sender,
-            outcome,
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.TopicId = state.TopicId;
-            },
-            ct).ConfigureAwait(false);
-    }
-
-    /// <summary>Opcode <c>0x4048</c>. Deletes a quick-reply topic; its quick replies keep working without a topic.</summary>
-    [PacketOpcode(OmnichannelOpCode.DeleteQuickReplyTopic)]
-    [PacketPermission(PermissionLevel.GUEST)]
-    [PacketEncryption(true)]
-    [PacketRateLimit(20, 10)]
-    [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.OmnichannelQuickReplyManage)]
-    public ValueTask HandleDeleteQuickReplyTopicAsync(IPacketContext<DeleteQuickReplyTopic> context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        Guid topicId = context.Packet.TopicId;
-        return PacketReplies.ExecuteAuthenticatedMutationAsync(
-            context,
-            _registry,
-            (_service, topicId),
-            static (rc, state, ct) => state._service.DeleteTopicAsync(rc, state.topicId, ct));
     }
 }

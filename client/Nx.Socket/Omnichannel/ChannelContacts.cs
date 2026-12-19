@@ -11,7 +11,6 @@ namespace Nx.Socket.Omnichannel;
 public sealed record ChannelContactSnapshot(
     Guid ContactId,
     string DisplayName,
-    string ProviderDisplayName,
     string Phone,
     Guid AvatarObjectId,
     IReadOnlyList<Guid> ConversationIds,

@@ -147,24 +147,6 @@ public sealed class OmnichannelRoutingHandlers
             static (rc, state, ct) => state._service.SetAvailabilityAsync(rc, state.memberId, state.availability, ct));
     }
 
-    /// <summary>Opcode <c>0x4028</c>. Takes an unassigned conversation (self-claim).</summary>
-    [PacketOpcode(OmnichannelOpCode.TakeConversation)]
-    [PacketPermission(PermissionLevel.GUEST)]
-    [PacketEncryption(true)]
-    [PacketRateLimit(30, 10)]
-    [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.OmnichannelConversationHandle)]
-    public ValueTask HandleTakeConversationAsync(IPacketContext<TakeConversation> context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        Guid conversationId = context.Packet.ConversationId;
-        return PacketReplies.ExecuteAuthenticatedMutationAsync(
-            context,
-            _registry,
-            (_service, conversationId),
-            static (rc, state, ct) => state._service.TakeConversationAsync(rc, state.conversationId, ct));
-    }
-
     /// <summary>Opcode <c>0x402A</c>. Restarts the weighted distribution cycle with the current weights.</summary>
     [PacketOpcode(OmnichannelOpCode.ResetRoutingCycle)]
     [PacketPermission(PermissionLevel.GUEST)]

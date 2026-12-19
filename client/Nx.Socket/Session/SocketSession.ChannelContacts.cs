@@ -59,7 +59,6 @@ public sealed partial class SocketSession
         => new(
             w.ContactId,
             w.DisplayName ?? string.Empty,
-            w.ProviderDisplayName ?? string.Empty,
             w.Phone ?? string.Empty,
             w.AvatarObjectId,
             [.. w.ConversationIds ?? []],

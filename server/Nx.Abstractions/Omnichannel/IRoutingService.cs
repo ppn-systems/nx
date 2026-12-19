@@ -32,9 +32,6 @@ public interface IRoutingService
     /// <summary>Sets an agent's receive status (<see cref="Guid.Empty"/> means the caller).</summary>
     Task<OpStatus> SetAvailabilityAsync(RequestContext context, Guid memberId, AgentAvailability availability, CancellationToken ct = default);
 
-    /// <summary>Lets the caller take an unassigned conversation (or any conversation with the assign permission).</summary>
-    Task<OpStatus> TakeConversationAsync(RequestContext context, Guid conversationId, CancellationToken ct = default);
-
     /// <summary>Tries to distribute one unassigned conversation; returns the chosen member or <see langword="null"/>.</summary>
     Task<MemberId?> RouteConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default);
 

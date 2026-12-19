@@ -105,9 +105,9 @@ public sealed class SocketWorkspaceOmnichannelTests
         ArrangeChatRooms(socket);
         ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 3));
         _ = socket.SyncConversationAsync(s_omni, 0, Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new SyncConversationOutcome(OpStatus.Ok, s_omni, 3, true, [Msg(1, MessageDirection.Inbound), Msg(2, MessageDirection.Inbound)]));
+            .Returns(new SyncConversationOutcome(OpStatus.Ok, s_omni, true, [Msg(1, MessageDirection.Inbound), Msg(2, MessageDirection.Inbound)]));
         _ = socket.SyncConversationAsync(s_omni, 2, Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new SyncConversationOutcome(OpStatus.Ok, s_omni, 3, false, [Msg(3, MessageDirection.Inbound)]));
+            .Returns(new SyncConversationOutcome(OpStatus.Ok, s_omni, false, [Msg(3, MessageDirection.Inbound)]));
 
         SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
         await using (session.ConfigureAwait(true))
@@ -131,7 +131,6 @@ public sealed class SocketWorkspaceOmnichannelTests
             .Returns(new SyncConversationOutcome(
                 OpStatus.Ok,
                 s_omni,
-                3,
                 false,
                 [
                     Msg(1, MessageDirection.Inbound),
@@ -647,11 +646,7 @@ public sealed class SocketWorkspaceOmnichannelTests
             1_700_000_000_000,
             "preview",
             [],
-            0,
-            [],
-            false,
-            0,
-            0);
+            []);
 
     private static ChannelMessageSnapshot Msg(long seq, MessageDirection direction, Guid sender = default)
         => new(

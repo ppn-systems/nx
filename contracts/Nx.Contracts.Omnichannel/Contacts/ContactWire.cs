@@ -24,27 +24,19 @@ public sealed partial class ContactWire
     [SerializeOrder(1)]
     public string DisplayName { get; set; } = string.Empty;
 
-    /// <summary>Display name reported by the provider.</summary>
-    [SerializeOrder(2)]
-    public string ProviderDisplayName { get; set; } = string.Empty;
-
     /// <summary>Agent-entered phone, or empty.</summary>
-    [SerializeOrder(3)]
+    [SerializeOrder(2)]
     public string Phone { get; set; } = string.Empty;
 
     /// <summary>Avatar storage object, or <see cref="Guid.Empty"/>.</summary>
-    [SerializeOrder(4)]
+    [SerializeOrder(3)]
     public Guid AvatarObjectId { get; set; }
 
-    /// <summary>Channel identities.</summary>
-    [SerializeOrder(5)]
-    public ContactIdentityWire[] Identities { get; set; } = [];
-
     /// <summary>Conversations of this contact.</summary>
-    [SerializeOrder(6)]
+    [SerializeOrder(4)]
     public Guid[] ConversationIds { get; set; } = [];
 
     /// <summary>Last update time in Unix milliseconds.</summary>
-    [SerializeOrder(7)]
+    [SerializeOrder(5)]
     public long UpdatedAtUnixMs { get; set; }
 }
