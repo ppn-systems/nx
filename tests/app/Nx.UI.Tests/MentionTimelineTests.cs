@@ -109,7 +109,10 @@ public sealed class MentionTimelineTests
         Assert.False(recalled.MentionsMeDirectly);
         Assert.True(live.MentionsMeDirectly);
         Assert.False(other.MentionsMeDirectly);
-        foreach (ChatMessageItem item in new[] { live, other, recalled })
+        ChatMessageItem none = WorkspaceModelMapper.MapMessage(Snapshot([b], mentionAll: false, recalled: false), a, "Tôi", loc);
+        Assert.False(none.MentionsMe);
+        Assert.False(none.MentionsMeDirectly);
+        foreach (ChatMessageItem item in new[] { live, other, recalled, none })
         {
             Assert.Equal(item.MentionsMeDirectly || item.MentionAll, item.MentionsMe);
         }
