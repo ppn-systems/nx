@@ -67,7 +67,7 @@
 0x2052 Nx.Contracts.Chat.C2S.SearchRoomMessages | 0:RoomId:Guid | 1:Query:String | 2:SenderMemberId:Guid | 3:FromUnixMs:Int64 | 4:ToUnixMs:Int64 | 5:Limit:Int32
 0x2053 Nx.Contracts.Chat.S2C.SearchRoomMessagesReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:Messages:MessageWire[]
 0x2054 Nx.Contracts.Chat.C2S.ListMutualGroups | 0:PeerMemberId:Guid
-0x2055 Nx.Contracts.Chat.S2C.ListMutualGroupsReply | 0:Status:OpStatus | 1:PeerMemberId:Guid | 2:Rooms:RoomSummaryWire[]
+0x2055 Nx.Contracts.Chat.S2C.ListMutualGroupsReply | 0:Status:OpStatus | 1:PeerMemberId:Guid | 2:Rooms:MutualGroupWire[]
 0x2056 Nx.Contracts.Chat.C2S.ListRoomBoardItems | 0:RoomId:Guid
 0x2057 Nx.Contracts.Chat.S2C.ListRoomBoardItemsReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:Items:RoomBoardItemWire[]
 0x2058 Nx.Contracts.Chat.C2S.UpsertRoomBoardItem | 0:ItemId:Guid | 1:RoomId:Guid | 2:Kind:RoomBoardItemKind | 3:Title:String | 4:Content:String | 5:DueAtUnixMs:Int64 | 6:IsPinned:Boolean

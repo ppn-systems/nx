@@ -72,6 +72,30 @@ internal static class ChatWireMapper
         return result;
     }
 
+    public static MutualGroupWire[] ToWireMutualGroups(IReadOnlyList<RoomSummaryRecord> rooms)
+    {
+        if (rooms.Count == 0)
+        {
+            return [];
+        }
+
+        MutualGroupWire[] wires = new MutualGroupWire[rooms.Count];
+        for (int i = 0; i < rooms.Count; i++)
+        {
+            RoomSummaryRecord r = rooms[i];
+            wires[i] = new MutualGroupWire
+            {
+                RoomId = r.RoomId.Value,
+                Kind = r.Kind,
+                Name = r.Name,
+                AvatarObjectId = r.AvatarObjectId?.Value ?? Guid.Empty,
+                MemberCount = r.MemberCount,
+            };
+        }
+
+        return wires;
+    }
+
     public static RoomSummaryWire[] ToWireRoomSummaries(IReadOnlyList<RoomSummaryRecord> rooms)
     {
         if (rooms.Count == 0)

@@ -298,7 +298,7 @@ public sealed partial class ChatHandlers
             .ListMutualGroupsAsync(rc, peerId, ct)
             .ConfigureAwait(false);
 
-        RoomSummaryWire[] wires = status == OpStatus.Ok ? ChatWireMapper.ToWireRoomSummaries(rooms) : [];
+        MutualGroupWire[] wires = status == OpStatus.Ok ? ChatWireMapper.ToWireMutualGroups(rooms) : [];
         await SendMutualGroupsReplyAsync(sender, status, peerGuid, wires, ct).ConfigureAwait(false);
     }
 
@@ -434,9 +434,9 @@ public sealed partial class ChatHandlers
         IPacketSender sender,
         OpStatus status,
         Guid peerMemberId,
-        RoomSummaryWire[] rooms,
+        MutualGroupWire[] rooms,
         CancellationToken ct)
-        => PacketReplies.ReplyAsync<ListMutualGroupsReply, (OpStatus Status, Guid PeerMemberId, RoomSummaryWire[] Rooms)>(
+        => PacketReplies.ReplyAsync<ListMutualGroupsReply, (OpStatus Status, Guid PeerMemberId, MutualGroupWire[] Rooms)>(
             sender,
             (status, peerMemberId, rooms),
             static (reply, state) =>

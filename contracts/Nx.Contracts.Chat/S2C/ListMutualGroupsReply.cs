@@ -30,5 +30,5 @@ public sealed partial class ListMutualGroupsReply : PacketBase<ListMutualGroupsR
 
     /// <summary>Mutual group summaries.</summary>
     [SerializeOrder(2)]
-    public RoomSummaryWire[] Rooms { get; set; } = [];
+    public MutualGroupWire[] Rooms { get; set; } = [];
 }

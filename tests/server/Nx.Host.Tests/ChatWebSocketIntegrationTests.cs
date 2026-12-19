@@ -759,9 +759,9 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         OpenRoomOutcome dm = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
         Assert.True(dm.IsOk);
 
-        (OpStatus status, IReadOnlyList<ChatRoomSummarySnapshot> groups) = await alice.ListMutualGroupsAsync(_bobId.Value).ConfigureAwait(true);
+        (OpStatus status, IReadOnlyList<MutualGroupSnapshot> groups) = await alice.ListMutualGroupsAsync(_bobId.Value).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, status);
-        ChatRoomSummarySnapshot group = Assert.Single(groups);
+        MutualGroupSnapshot group = Assert.Single(groups);
         Assert.Equal(roomA.RoomId, group.RoomId);
         Assert.Equal("mutual-a", group.Name);
         Assert.Equal(2, group.MemberCount);
