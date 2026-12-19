@@ -131,6 +131,7 @@ jobs:
     needs: [plan, build]
     permissions:
       contents: read
+      packages: read
     uses: ./.github/workflows/deploy.yml
     with:
       target: staging

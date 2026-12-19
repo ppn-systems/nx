@@ -25,6 +25,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: deploy-${{ inputs.target }}
@@ -37,12 +38,12 @@ jobs:
     timeout-minutes: 20
     environment: ${{ inputs.target }}
     env:
-      CLOUDFLARED_RELEASE: "2025.11.1"
       VERSION: ${{ inputs.version }}
       # Secrets
-      DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
-      CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-      CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
       CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
       GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
       POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
@@ -60,9 +61,8 @@ jobs:
       APNS_AUTH_KEY_P8_B64: ${{ secrets.APNS_AUTH_KEY_P8_B64 }}
       WNS_CLIENT_SECRET: ${{ secrets.WNS_CLIENT_SECRET }}
       # Variables
-      DEPLOY_SSH_HOST: ${{ vars.DEPLOY_SSH_HOST }}
-      DEPLOY_SSH_USER: ${{ vars.DEPLOY_SSH_USER }}
       DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+      DEPLOY_SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
       CLOUDFLARED_VERSION: ${{ vars.CLOUDFLARED_VERSION }}
       NX_ENVIRONMENT: ${{ vars.NX_ENVIRONMENT }}
       NX_WS_PORT: ${{ vars.NX_WS_PORT }}
@@ -102,26 +102,55 @@ jobs:
       - name: Validate inputs and required configuration
         run: |
           set -euo pipefail
-          if ! grep -Eq '^[0-9A-Za-z][0-9A-Za-z._-]{0,127}$' <<<"$VERSION"; then
+          # Whole-string match (never per line): a value with a newline is rejected outright.
+          matches() { [[ $1 != *$'\n'* && $1 != *$'\r'* && $1 =~ $2 ]]; }
+          if ! matches "$VERSION" '^[0-9A-Za-z][0-9A-Za-z._-]{0,127}$'; then
             echo "::error::Invalid version"; exit 1
           fi
+          if [ "$VERSION" = "latest" ]; then
+            echo "::error::version must be one exact released tag, not 'latest'"; exit 1
+          fi
           missing=0
-          for name in DEPLOY_SSH_PRIVATE_KEY CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET \
-            CLOUDFLARE_TUNNEL_TOKEN GHCR_PULL_TOKEN POSTGRES_PASSWORD NX_DB_RUNTIME_PASSWORD NX_STORAGE_TICKET_SECRET \
-            NX_S3_ACCESS_KEY NX_S3_SECRET_KEY DEPLOY_SSH_HOST DEPLOY_SSH_USER DEPLOY_PATH \
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_PATH DEPLOY_SSH_KNOWN_HOSTS \
+            CLOUDFLARE_TUNNEL_TOKEN POSTGRES_PASSWORD NX_DB_RUNTIME_PASSWORD NX_STORAGE_TICKET_SECRET \
+            NX_S3_ACCESS_KEY NX_S3_SECRET_KEY \
             NX_SIDECAR_PUBLIC_URL NX_S3_ENDPOINT NX_S3_BUCKET; do
             if [ -z "${!name:-}" ]; then
               echo "::error::Missing required secret/variable $name"
               missing=1
             fi
           done
-          exit "$missing"
+          [ "$missing" -eq 0 ] || exit 1
+          # Strict formats: these values end up in an ssh config and known_hosts file.
+          # Values are never printed.
+          invalid() { echo "::error::$1 has an invalid format"; bad=1; }
+          bad=0
+          matches "$DEPLOY_HOST" '^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$' || invalid DEPLOY_HOST
+          if [ -n "${DEPLOY_PORT:-}" ]; then
+            if ! matches "$DEPLOY_PORT" '^[0-9]{1,5}$' || [ "$DEPLOY_PORT" -lt 1 ] || [ "$DEPLOY_PORT" -gt 65535 ]; then
+              invalid DEPLOY_PORT
+            fi
+          fi
+          matches "$DEPLOY_USER" '^[a-z_][a-z0-9_-]{0,31}$' || invalid DEPLOY_USER
+          if ! matches "$DEPLOY_PATH" '^/[A-Za-z0-9._/-]{1,200}$' || [[ $DEPLOY_PATH == *..* ]]; then
+            invalid DEPLOY_PATH
+          fi
+          # The key is multi-line by nature: first line is the BEGIN line, last line the matching END line.
+          key="${DEPLOY_SSH_KEY%$'\n'}"
+          if [[ $key != '-----BEGIN OPENSSH PRIVATE KEY-----'$'\n'* || $key != *$'\n''-----END OPENSSH PRIVATE KEY-----' ]]; then
+            invalid DEPLOY_SSH_KEY
+          fi
+          matches "$DEPLOY_SSH_KNOWN_HOSTS" '^ssh-ed25519 [A-Za-z0-9+/]{20,}={0,2}$' || invalid DEPLOY_SSH_KNOWN_HOSTS
+          exit "$bad"
 
       - name: Validate omnichannel configuration
         run: |
           set -euo pipefail
           bad=0
           zalo=false; messenger=false
+          if [[ ${NX_OMNICHANNEL_CONNECTORS:-} == *$'\n'* || ${NX_OMNICHANNEL_CONNECTORS:-} == *$'\r'* ]]; then
+            echo "::error::NX_OMNICHANNEL_CONNECTORS is invalid"; bad=1
+          fi
           IFS=',' read -r -a items <<<"${NX_OMNICHANNEL_CONNECTORS:-}"
           for item in ${items[@]+"${items[@]}"}; do
             item="${item// /}"
@@ -145,7 +174,8 @@ jobs:
             echo "::error::FACEBOOK_APP_SECRET is missing"; bad=1
           fi
           if [ -n "${NX_MESSENGER_PAGE_TOKENS:-}" ]; then
-            if ! grep -Eq '^[0-9]{1,32}=[A-Za-z0-9._~-]{1,512}(,[0-9]{1,32}=[A-Za-z0-9._~-]{1,512})*$' <<<"$NX_MESSENGER_PAGE_TOKENS"; then
+            tokens_re='^[0-9]{1,32}=[A-Za-z0-9._~-]{1,512}(,[0-9]{1,32}=[A-Za-z0-9._~-]{1,512})*$'
+            if [[ $NX_MESSENGER_PAGE_TOKENS == *$'\n'* || $NX_MESSENGER_PAGE_TOKENS == *$'\r'* || ! $NX_MESSENGER_PAGE_TOKENS =~ $tokens_re ]]; then
               echo "::error::NX_MESSENGER_PAGE_TOKENS is invalid"; bad=1
             elif [ -n "$(tr ',' '\n' <<<"$NX_MESSENGER_PAGE_TOKENS" | cut -d= -f1 | sort | uniq -d)" ]; then
               echo "::error::NX_MESSENGER_PAGE_TOKENS is invalid (duplicate Page id)"; bad=1
@@ -155,41 +185,61 @@ jobs:
           fi
           exit "$bad"
 
-      - name: Install cloudflared
-        run: |
-          set -euo pipefail
-          curl -fsSL -o cloudflared \
-            "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_RELEASE}/cloudflared-linux-amd64"
-          sudo install -m 0755 cloudflared /usr/local/bin/cloudflared
-          cloudflared --version
-
-      - name: Configure SSH over Cloudflare Access
+      - name: Configure SSH (pinned host key)
         run: |
           set -euo pipefail
           install -d -m 0700 ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 0600 ~/.ssh/deploy_key
-          cat > ~/.ssh/config <<CFG
+          # Host key comes from the DEPLOY_SSH_KNOWN_HOSTS variable (validated above), never from
+          # a run-time key scan: an unknown or changed key fails the deploy.
+          port="${DEPLOY_PORT:-22}"
+          if [ "$port" = "22" ]; then
+            known_host="$DEPLOY_HOST"
+          else
+            known_host="[${DEPLOY_HOST}]:${port}"
+          fi
+          printf '%s %s\n' "$known_host" "$DEPLOY_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 0600 ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<'CFG'
           Host nx-deploy
-            HostName ${DEPLOY_SSH_HOST}
-            User ${DEPLOY_SSH_USER}
+            HostName __HOST__
+            Port __PORT__
+            User __USER__
             IdentityFile ~/.ssh/deploy_key
             IdentitiesOnly yes
-            StrictHostKeyChecking accept-new
+            BatchMode yes
+            StrictHostKeyChecking yes
             UserKnownHostsFile ~/.ssh/known_hosts
-            ProxyCommand cloudflared access ssh --hostname %h --id ${CF_ACCESS_CLIENT_ID} --secret ${CF_ACCESS_CLIENT_SECRET}
+            GlobalKnownHostsFile /dev/null
+            UpdateHostKeys no
+            HostKeyAlgorithms ssh-ed25519
+            PasswordAuthentication no
+            ConnectTimeout 20
+            ServerAliveInterval 15
+            ServerAliveCountMax 4
           CFG
+          sed -i -e "s|__HOST__|${DEPLOY_HOST}|" -e "s|__PORT__|${port}|" -e "s|__USER__|${DEPLOY_USER}|" ~/.ssh/config
           chmod 0600 ~/.ssh/config
+
+      - name: Provision host (idempotent)
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2029
+          ssh nx-deploy "bash -s -- '${DEPLOY_PATH}'" < deploy/provision-host.sh
 
       - name: Upload stack files
         run: |
           set -euo pipefail
           # shellcheck disable=SC2029
           ssh nx-deploy "mkdir -p -- '${DEPLOY_PATH}' '${DEPLOY_PATH}/postgres'"
-          scp deploy/docker-compose.yml deploy/remote-deploy.sh "nx-deploy:${DEPLOY_PATH}/"
+          scp deploy/docker-compose.yml deploy/remote-deploy.sh deploy/deploy-lib.sh "nx-deploy:${DEPLOY_PATH}/"
           scp deploy/postgres/runtime-role.sql "nx-deploy:${DEPLOY_PATH}/postgres/"
 
       - name: Upload configuration (never echoed)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           umask 077
@@ -205,8 +255,16 @@ jobs:
             printf '%s=%s\n' "$key" "$value" >> "$fragment"
           done < deploy/.env.example
           printf 'NX_IMAGE_TAG=%s\n' "$VERSION" >> "$fragment"
-          printf "GHCR_USER='%s'\nGHCR_TOKEN='%s'\n" "${GITHUB_ACTOR}" \
-            "$(printf '%s' "$GHCR_PULL_TOKEN" | tr -d '\r\n')" > "$login"
+          # Short-lived GITHUB_TOKEN by default; GHCR_PULL_TOKEN is an optional fallback.
+          ghcr_token="${GHCR_PULL_TOKEN:-}"
+          [ -n "$ghcr_token" ] || ghcr_token="$GITHUB_TOKEN"
+          # The file is read on the host line by line, never sourced or evaluated.
+          for v in "$ghcr_token" "$GITHUB_ACTOR"; do
+            if [ -z "$v" ] || [[ $v == *[[:space:]\'\"\`]* ]]; then
+              echo "::error::registry credential has an invalid format"; exit 1
+            fi
+          done
+          printf 'GHCR_USER=%s\nGHCR_TOKEN=%s\n' "$GITHUB_ACTOR" "$ghcr_token" > "$login"
           scp -q "$fragment" "nx-deploy:${DEPLOY_PATH}/.env.fragment"
           scp -q "$login" "nx-deploy:${DEPLOY_PATH}/.ghcr-login"
           rm -f "$fragment" "$login"
@@ -217,6 +275,14 @@ jobs:
           # shellcheck disable=SC2029
           ssh nx-deploy "bash '${DEPLOY_PATH}/remote-deploy.sh' '${DEPLOY_PATH}' '${VERSION}'"
 
+      - name: Remove remote credential files
+        if: always()
+        run: |
+          # Tolerant: never fails the job, also when ssh itself is unreachable or was never configured.
+          [ -f ~/.ssh/config ] || exit 0
+          # shellcheck disable=SC2029
+          ssh -o ConnectTimeout=10 nx-deploy "rm -f -- '${DEPLOY_PATH}/.ghcr-login' '${DEPLOY_PATH}/.env.fragment'" >/dev/null 2>&1 || true
+
       - name: Remove SSH material
         if: always()
-        run: rm -rf ~/.ssh/deploy_key ~/.ssh/config
+        run: rm -rf ~/.ssh/deploy_key ~/.ssh/config ~/.ssh/known_hosts
