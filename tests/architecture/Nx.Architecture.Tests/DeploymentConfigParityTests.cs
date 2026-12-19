@@ -23,6 +23,14 @@ public sealed partial class DeploymentConfigParityTests
     // Keys read by deploy/remote-deploy.sh (compose profiles), never referenced in compose itself.
     private static readonly string[] s_scriptOnlyKeys = [SelfHostStorage, OmnichannelConnectors];
 
+    private static readonly string[] s_backupSecretKeys = ["NX_BACKUP_AGE_RECIPIENT", "NX_BACKUP_S3_ACCESS_KEY", "NX_BACKUP_S3_SECRET_KEY"];
+
+    private static readonly string[] s_backupVariableKeys =
+    [
+        "NX_BACKUP_S3_ENDPOINT", "NX_BACKUP_S3_BUCKET", "NX_BACKUP_S3_REGION", "NX_BACKUP_S3_PREFIX", "NX_BACKUP_AT_UTC",
+        "NX_BACKUP_KEEP_DAILY", "NX_BACKUP_KEEP_WEEKLY", "NX_BACKUP_KEEP_MONTHLY", "NX_BACKUP_KEEP_PREDEPLOY",
+    ];
+
     private static readonly string[] s_deployOnlyKeys =
     [
         "DEPLOY_SSH_KEY", "DEPLOY_HOST", "DEPLOY_PORT", "DEPLOY_USER", "DEPLOY_PATH", "DEPLOY_SSH_KNOWN_HOSTS", "GHCR_PULL_TOKEN",
@@ -103,5 +111,77 @@ public sealed partial class DeploymentConfigParityTests
         HashSet<string> workflow = Keys(WorkflowKey(), Read(".github/workflows/deploy.yml"));
         AssertNone(workflow.Where(k => !envExample.Contains(k) && !s_deployOnlyKeys.Contains(k)),
             "deploy.yml env keys that are neither in deploy/.env.example nor deploy-only keys");
+    }
+
+    [Fact]
+    public void BackupSecretKeys_AreSecretsInDeployWorkflow()
+    {
+        string workflow = Read(".github/workflows/deploy.yml");
+        foreach (string key in s_backupSecretKeys)
+        {
+            Assert.Contains($"{key}: ${{{{ secrets.{key} }}}}", workflow, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void BackupVariableKeys_AreVariablesInDeployWorkflow()
+    {
+        string workflow = Read(".github/workflows/deploy.yml");
+        foreach (string key in s_backupVariableKeys)
+        {
+            Assert.Contains($"{key}: ${{{{ vars.{key} }}}}", workflow, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void BackupKeys_AreExactlyTheTwelveInEnvExample()
+    {
+        HashSet<string> actual = EnvExampleKeys().Where(k => k.StartsWith("NX_BACKUP_", StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
+        HashSet<string> expected = [.. s_backupSecretKeys, .. s_backupVariableKeys];
+        Assert.Equal(12, expected.Count);
+        Assert.True(actual.SetEquals(expected), "NX_BACKUP_ keys in .env.example: " + string.Join(", ", actual.OrderBy(k => k, StringComparer.Ordinal)));
+    }
+
+    [Fact]
+    public void BackupKeys_AreDocumentedInBothEnvironmentSections()
+    {
+        string docs = Read("docs/deploy/secrets-and-variables.md");
+        foreach (string key in s_backupSecretKeys.Concat(s_backupVariableKeys))
+        {
+            int rows = DocKey().Matches(docs).Count(m => m.Groups[1].Value == key);
+            Assert.True(rows >= 2, key + " must have a row in the staging and the production section");
+        }
+    }
+
+    [Fact]
+    public void BackupSecretKeys_AreSecretTypeInDocs()
+    {
+        string[] lines = Read("docs/deploy/secrets-and-variables.md").Split('\n');
+        foreach (string key in s_backupSecretKeys)
+        {
+            foreach (string row in lines.Where(l => l.StartsWith($"| `{key}` |", StringComparison.Ordinal)))
+            {
+                Assert.Contains("| Secret |", row, StringComparison.Ordinal);
+            }
+        }
+
+        foreach (string key in s_backupVariableKeys)
+        {
+            foreach (string row in lines.Where(l => l.StartsWith($"| `{key}` |", StringComparison.Ordinal)))
+            {
+                Assert.Contains("| Variable |", row, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public void BackupKeys_HaveEmptyValuesInEnvExample()
+    {
+        string[] lines = Read("deploy/.env.example").Split('\n');
+        foreach (string key in s_backupSecretKeys.Concat(s_backupVariableKeys))
+        {
+            string line = lines.Single(l => l.StartsWith(key + "=", StringComparison.Ordinal)).TrimEnd('\r');
+            Assert.Equal(key + "=", line);
+        }
     }
 }

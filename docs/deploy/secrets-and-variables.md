@@ -4,6 +4,8 @@
 
 Nhập tự động bằng `scripts/gh-bootstrap-environments.sh` (xem `README.md`). `scripts/gh-bootstrap-environments.sh --list` in đúng danh sách tên dưới đây.
 
+**Sao lưu (`NX_BACKUP_*`, 12 khóa):** ba Secret (`NX_BACKUP_AGE_RECIPIENT`, `NX_BACKUP_S3_ACCESS_KEY`, `NX_BACKUP_S3_SECRET_KEY`) và chín Variable. `NX_BACKUP_AGE_RECIPIENT` chỉ chứa public key nhưng vẫn là **Secret có chủ đích**: một khóa riêng dán nhầm không được nằm trong Variable hiển thị công khai. Năm khóa bắt buộc (`…_AGE_RECIPIENT`, `…_S3_ENDPOINT`, `…_S3_BUCKET`, `…_S3_ACCESS_KEY`, `…_S3_SECRET_KEY`) **bật cả bộ hoặc bỏ cả bộ**: production bắt buộc đủ bộ (deploy từ chối trước khi SSH); staging có thể bỏ trống (không có dịch vụ `db-backup`, không sao lưu). Cửa sổ lưu giữ tối đa tính từ các khóa `NX_BACKUP_KEEP_*` (xem `restore.md`). Hướng dẫn khôi phục: `restore.md`.
+
 ## Repository
 
 | Name | Secret or Variable | Required now / Reserved (feature) | Used by (workflow/service) | How to obtain/generate | Example format |
@@ -46,6 +48,9 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `WNS_CLIENT_SECRET` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
 | `CLOUDFLARE_API_TOKEN` | Secret | Required for admin portal | deploy-admin.yml | Cloudflare → My Profile → API Tokens → chỉ quyền `Account · Cloudflare Pages · Edit` (xem `admin-portal.md`) | `xxxxxxxx…` (40 ký tự) |
 | `CLOUDFLARE_ACCOUNT_ID` | Secret | Required for admin portal | deploy-admin.yml | Cloudflare dashboard → Workers & Pages → Account ID | chuỗi hex 32 ký tự |
+| `NX_BACKUP_AGE_RECIPIENT` | Secret | Optional (bật cả bộ hoặc không bật) | db-backup, deploy/backup/check-config.sh | Chạy `age-keygen -o nx-backup.key` trên máy offline của chủ sở hữu; chỉ dán dòng `age1…` (public key, 1–3 giá trị cách nhau bằng dấu phẩy) vào đây. **Khóa riêng `AGE-SECRET-KEY-…` không bao giờ được đưa lên GitHub hay server** (guard từ chối). Là Secret có chủ đích để không ai dán nhầm khóa riêng vào Variable hiển thị công khai | `age1exampleexampleexample…` |
+| `NX_BACKUP_S3_ACCESS_KEY` | Secret | Optional (bật cả bộ hoặc không bật) | db-backup | Access key của token **chỉ có quyền trên bucket sao lưu**, khác hoàn toàn token `NX_S3_*` của media (guard so sánh và từ chối nếu trùng) | `b1c2…` |
+| `NX_BACKUP_S3_SECRET_KEY` | Secret | Optional (bật cả bộ hoặc không bật) | db-backup | Cùng bước tạo access key sao lưu; khác `NX_S3_SECRET_KEY` | chuỗi 64 hex |
 
 ### Variables
 
@@ -88,6 +93,15 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `ADMIN_WEBSOCKET_URL` | Variable | Required for admin portal | deploy-admin.yml | URL `wss://` công khai của `Nx.Host` qua tunnel (phải bắt đầu bằng `wss://`) | `wss://nx-staging.example.com/ws/` |
 | `ADMIN_SERVER_PUBLIC_KEY` | Variable | Required for admin portal | deploy-admin.yml | Khóa công khai X25519 của `Nx.Host` (64 ký tự hex, log khi khởi động); khác nhau theo environment | `0123456789abcdef…` (64 hex, ví dụ giả) |
 | `ADMIN_ORGANIZATION_SLUG` | Variable | Optional | deploy-admin.yml | Slug tổ chức điền sẵn ở form đăng nhập; bỏ trống thì form hỏi | `acme` |
+| `NX_BACKUP_S3_ENDPOINT` | Variable | Optional (bật cả bộ hoặc không bật) | db-backup | Endpoint S3 off-site, **chỉ `https://`** (ví dụ R2 của một tài khoản/bucket riêng); không được là `object-storage` trong stack | `https://<account>.r2.cloudflarestorage.com` |
+| `NX_BACKUP_S3_BUCKET` | Variable | Optional (bật cả bộ hoặc không bật) | db-backup | Bucket riêng cho sao lưu, **khác `NX_S3_BUCKET`** (guard từ chối nếu trùng); không public | `nx-backup-prod` |
+| `NX_BACKUP_S3_REGION` | Variable | Optional (bật cả bộ hoặc không bật) | db-backup | Region S3 (mặc định `auto`, đúng cho R2) | `auto` |
+| `NX_BACKUP_S3_PREFIX` | Variable | Optional (bật cả bộ hoặc không bật) | db-backup | Tiền tố object trong bucket, kết thúc bằng `/` (mặc định `nx/`) | `nx/` |
+| `NX_BACKUP_AT_UTC` | Variable | Optional (bật cả bộ hoặc không bật) | db-backup | Giờ UTC chạy sao lưu hằng ngày, dạng `HH:MM` (mặc định `19:00` = 02:00 giờ Việt Nam) | `19:00` |
+| `NX_BACKUP_KEEP_DAILY` | Variable | Optional (bật cả bộ hoặc không bật) | db-backup | Số ngày giữ bản sao lưu hằng ngày (mặc định 7, tối thiểu 1) | `7` |
+| `NX_BACKUP_KEEP_WEEKLY` | Variable | Optional (bật cả bộ hoặc không bật) | db-backup | Số bản hằng tuần giữ thêm (mặc định 4) | `4` |
+| `NX_BACKUP_KEEP_MONTHLY` | Variable | Optional (bật cả bộ hoặc không bật) | db-backup | Số bản hằng tháng giữ thêm (mặc định **0** để nằm trong cửa sổ 35 ngày của PDP; đặt lớn hơn là quyết định có chủ đích của vận hành, xem `restore.md`) | `0` |
+| `NX_BACKUP_KEEP_PREDEPLOY` | Variable | Optional (bật cả bộ hoặc không bật) | db-backup | Số bản sao lưu trước deploy giữ lại (mặc định 3, tối thiểu 1) | `3` |
 
 ## Environment `production`
 
@@ -119,6 +133,9 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `WNS_CLIENT_SECRET` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
 | `CLOUDFLARE_API_TOKEN` | Secret | Required for admin portal | deploy-admin.yml | Cloudflare → My Profile → API Tokens → chỉ quyền `Account · Cloudflare Pages · Edit` (xem `admin-portal.md`) | `xxxxxxxx…` (40 ký tự) |
 | `CLOUDFLARE_ACCOUNT_ID` | Secret | Required for admin portal | deploy-admin.yml | Cloudflare dashboard → Workers & Pages → Account ID | chuỗi hex 32 ký tự |
+| `NX_BACKUP_AGE_RECIPIENT` | Secret | Required now (production) | db-backup, deploy/backup/check-config.sh | Chạy `age-keygen -o nx-backup.key` trên máy offline của chủ sở hữu; chỉ dán dòng `age1…` (public key, 1–3 giá trị cách nhau bằng dấu phẩy) vào đây. **Khóa riêng `AGE-SECRET-KEY-…` không bao giờ được đưa lên GitHub hay server** (guard từ chối). Là Secret có chủ đích để không ai dán nhầm khóa riêng vào Variable hiển thị công khai | `age1exampleexampleexample…` |
+| `NX_BACKUP_S3_ACCESS_KEY` | Secret | Required now (production) | db-backup | Access key của token **chỉ có quyền trên bucket sao lưu**, khác hoàn toàn token `NX_S3_*` của media (guard so sánh và từ chối nếu trùng) | `b1c2…` |
+| `NX_BACKUP_S3_SECRET_KEY` | Secret | Required now (production) | db-backup | Cùng bước tạo access key sao lưu; khác `NX_S3_SECRET_KEY` | chuỗi 64 hex |
 
 ### Variables
 
@@ -161,6 +178,15 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `ADMIN_WEBSOCKET_URL` | Variable | Required for admin portal | deploy-admin.yml | URL `wss://` công khai của `Nx.Host` qua tunnel (phải bắt đầu bằng `wss://`) | `wss://nx-staging.example.com/ws/` |
 | `ADMIN_SERVER_PUBLIC_KEY` | Variable | Required for admin portal | deploy-admin.yml | Khóa công khai X25519 của `Nx.Host` (64 ký tự hex, log khi khởi động); khác nhau theo environment | `0123456789abcdef…` (64 hex, ví dụ giả) |
 | `ADMIN_ORGANIZATION_SLUG` | Variable | Optional | deploy-admin.yml | Slug tổ chức điền sẵn ở form đăng nhập; bỏ trống thì form hỏi | `acme` |
+| `NX_BACKUP_S3_ENDPOINT` | Variable | Required now (production) | db-backup | Endpoint S3 off-site, **chỉ `https://`** (ví dụ R2 của một tài khoản/bucket riêng); không được là `object-storage` trong stack | `https://<account>.r2.cloudflarestorage.com` |
+| `NX_BACKUP_S3_BUCKET` | Variable | Required now (production) | db-backup | Bucket riêng cho sao lưu, **khác `NX_S3_BUCKET`** (guard từ chối nếu trùng); không public | `nx-backup-prod` |
+| `NX_BACKUP_S3_REGION` | Variable | Required now (production) | db-backup | Region S3 (mặc định `auto`, đúng cho R2) | `auto` |
+| `NX_BACKUP_S3_PREFIX` | Variable | Required now (production) | db-backup | Tiền tố object trong bucket, kết thúc bằng `/` (mặc định `nx/`) | `nx/` |
+| `NX_BACKUP_AT_UTC` | Variable | Required now (production) | db-backup | Giờ UTC chạy sao lưu hằng ngày, dạng `HH:MM` (mặc định `19:00` = 02:00 giờ Việt Nam) | `19:00` |
+| `NX_BACKUP_KEEP_DAILY` | Variable | Required now (production) | db-backup | Số ngày giữ bản sao lưu hằng ngày (mặc định 7, tối thiểu 1) | `7` |
+| `NX_BACKUP_KEEP_WEEKLY` | Variable | Required now (production) | db-backup | Số bản hằng tuần giữ thêm (mặc định 4) | `4` |
+| `NX_BACKUP_KEEP_MONTHLY` | Variable | Required now (production) | db-backup | Số bản hằng tháng giữ thêm (mặc định **0** để nằm trong cửa sổ 35 ngày của PDP; đặt lớn hơn là quyết định có chủ đích của vận hành, xem `restore.md`) | `0` |
+| `NX_BACKUP_KEEP_PREDEPLOY` | Variable | Required now (production) | db-backup | Số bản sao lưu trước deploy giữ lại (mặc định 3, tối thiểu 1) | `3` |
 
 ### Biến đọc từ môi trường container nhưng cố ý không chuyển tiếp qua compose/workflow
 
