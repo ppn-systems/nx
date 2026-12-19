@@ -20,6 +20,7 @@ using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Handlers.Chat;
 using Nx.Handlers.Identity;
+using Nx.Handlers.Internal;
 using Nx.Handlers.Middleware;
 using Nx.Handlers.Omnichannel;
 using Nx.Handlers.Push;
@@ -167,6 +168,17 @@ internal static class Startup
 
         if (identityService is not null && realtimePublisher is not null)
         {
+            // Size the resume gate from the node. Only the untouched fallback gate is replaced, so a gate a test installed stays.
+            ResumeAdmissionGate current = IdentityHandlers.ResumeGate;
+            if (current.Capacity == ResumeAdmissionGate.DefaultMaxConcurrent && current.QueueWait == ResumeAdmissionGate.DefaultQueueWait)
+            {
+                int poolMax = ResumeAdmissionSizing.ResolvePoolMax(options.PostgresConnectionString);
+                int cpuCount = Environment.ProcessorCount;
+                int slots = ResumeAdmissionSizing.Compute(options.MaxConnections, poolMax, cpuCount, options.ResumeMaxConcurrent);
+                IdentityHandlers.ResumeGate = new ResumeAdmissionGate(slots, ResumeAdmissionGate.DefaultQueueWait, TimeProvider.System, logger);
+                logger.ResumeGateSized(slots, (int)ResumeAdmissionGate.DefaultQueueWait.TotalMilliseconds, options.ResumeMaxConcurrent.HasValue ? "override" : "derived", poolMax, options.MaxConnections, cpuCount);
+            }
+
             _ = builder.MapHandlers(() => new IdentityHandlers(identityService, registry, realtimePublisher, chatService));
         }
 
