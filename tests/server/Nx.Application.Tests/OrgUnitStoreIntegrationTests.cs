@@ -566,8 +566,7 @@ public sealed class OrgUnitStoreIntegrationTests : IAsyncLifetime
             }
 
             Task<OrgUnitMutationOutcome> set = Task.Run(() => this._units.SetUnitMembersAsync(org.Id, org.Admin, unit.UnitId, [a, b], s_now));
-            Task finished = await Task.WhenAny(set, Task.Delay(500)).ConfigureAwait(true);
-            Assert.NotSame(set, finished);
+            _ = await Assert.ThrowsAsync<TimeoutException>(() => set.WaitAsync(TimeSpan.FromMilliseconds(500))).ConfigureAwait(true);
 
             await disable.CommitAsync().ConfigureAwait(true);
 
