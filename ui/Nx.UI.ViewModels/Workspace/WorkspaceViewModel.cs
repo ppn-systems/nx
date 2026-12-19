@@ -38,6 +38,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly Func<bool, Task>? _captureScreenRequested;
 
     private readonly RoomStateCache _cache = new();
+    private readonly RoomMuteCoordinator _muteCoordinator;
     private readonly RoomDraftStore _draftStore = new();
     private readonly RoomPhotoViewerAdapter _photoViewer;
     private readonly ComposerMentionTracker _mentions = new();
@@ -85,6 +86,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _clipboardTextWriter = clipboardTextWriter;
         _clipboardMediaProvider = clipboardMediaProvider;
         _captureScreenRequested = captureScreenRequested;
+        _muteCoordinator = new RoomMuteCoordinator(_session, _cache, _time, _dispatcher.Post, this.OnRoomMuteStateChanged);
 
         _session.MessageReceived += this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated += this.OnSessionRoomReadStateUpdated;
@@ -214,7 +216,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.ApplyRoomManagementSaved);
         this.RoomActions = new RoomActionsViewModel(
             _session,
-            _loc,
+            _loc, _time,
             this,
             () => this.CanManageActiveRoom,
             _cache.UpdateRoom,
@@ -1115,6 +1117,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.ContactsChanged -= this.OnSessionContactsChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         this.Presence.Dispose();
+        _muteCoordinator.Dispose();
         await _session.DisposeAsync().ConfigureAwait(true);
     }
 

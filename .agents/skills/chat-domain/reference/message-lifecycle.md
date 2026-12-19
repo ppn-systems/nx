@@ -126,6 +126,8 @@ Rules for everything that happens to a message after send, plus per-member state
 
 - Defaults: `Default` (stored as `0`) resolves to `all` for DM and private channels and to `mentions` for public
   channels; a member changes it per room with `SetRoomNotifyLevel` (`0x2090`).
+  The caller's other sessions converge on `RoomListChangeKind.MetadataUpdated` through one coalesced `SyncRooms`
+  (client merges only pin, mute, hide and level); timed mutes are evaluated against the clock on the client.
 - Push only when the member has no foreground-active connection (presence ≠ active) or
   per device policy; desktop shows OS notification from the live connection instead.
 - Payload (D6): `{v, kind, org, room, seq, reason}` only, ids and a numeric reason with fixed

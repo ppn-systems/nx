@@ -2,10 +2,12 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
+using Nx.UI.Core.Models;
 
 namespace Nx.UI.Core.Abstractions;
 
@@ -14,6 +16,9 @@ namespace Nx.UI.Core.Abstractions;
 /// </summary>
 public interface IRoomPreferenceWorkspaceSession
 {
+    /// <summary>Raised with freshly synchronized internal rooms when another device of the caller changed a room preference.</summary>
+    event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged { add { } remove { } }
+
     /// <summary>Leaves a non-managed group or channel.</summary>
     Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default);
 

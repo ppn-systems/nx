@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Services;
 using Nx.UI.ViewModels.Collections;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -49,8 +50,13 @@ public sealed partial class WorkspaceViewModel
     public partial byte[]? ActiveRoomAvatarBytes { get; set; }
 
     /// <summary>True when notifications are muted for the active room.</summary>
-    [ObservableProperty]
-    public partial bool IsActiveRoomMuted { get; set; }
+    public bool IsActiveRoomMuted => _cache.FindRoom(this.ActiveRoomId) is { } room && RoomMuteState.IsActive(room, _time.GetUtcNow());
+
+    private void OnRoomMuteStateChanged()
+    {
+        this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
+        this.RefreshConversationList();
+    }
 
     /// <summary>Formatted mutual group count label.</summary>
     [ObservableProperty]
@@ -87,7 +93,7 @@ public sealed partial class WorkspaceViewModel
         this.DetailsDrawer.SubPane = DetailsSubPane.Overview;
         this.IsGroupOrChannel = room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel;
         this.RoomActions.IsPinned = room.IsPinned;
-        this.IsActiveRoomMuted = room.IsMuted;
+        this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
         this.RoomActions.IsHidden = room.IsHidden;
         this.RoomActions.DisappearingSeconds = room.DisappearingSeconds;
 
@@ -110,27 +116,19 @@ public sealed partial class WorkspaceViewModel
                 || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0;
 
         this.RoomMembers.ShowCount(room.MemberCount, members.Count);
-
         this.Management.Load(room);
-
         this.RoomMembers.Rebuild(members, callerIsAdmin);
         this.RebuildQuickRoomLabelsFromManager(room);
         await this.RefreshOmnichannelDetailsAsync(room, ct).ConfigureAwait(true);
         this.SharedMedia.Rebuild(room.RoomId);
-
         this.InChatSearch.Reset();
-
         await this.Board.ReloadAsync(room.RoomId, ct).ConfigureAwait(true);
 
         if (!this.IsGroupOrChannel && room.PeerMemberId != Guid.Empty)
         {
             IReadOnlyList<ConversationRoomItem> mutual = await _session.LoadMutualGroupsAsync(room.PeerMemberId, ct).ConfigureAwait(true);
             this.MutualGroups.ReplaceAll(mutual);
-            this.ActiveRoomMutualGroupsCountText = string.Format(
-                System.Globalization.CultureInfo.InvariantCulture,
-                "{0} {1}",
-                mutual.Count,
-                _loc.DetailsMutualGroupsHeaderTitle);
+            this.ActiveRoomMutualGroupsCountText = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1}", mutual.Count, _loc.DetailsMutualGroupsHeaderTitle);
         }
         else
         {

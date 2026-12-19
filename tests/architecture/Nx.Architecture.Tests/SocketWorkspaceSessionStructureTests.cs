@@ -55,6 +55,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         ["MessageActionSessionService.cs"] = 29,
         ["ChatReactionSessionService.cs"] = 124,
         ["ReactionSessionService.cs"] = 34,
+        ["RoomListPushService.cs"] = 133,
     };
 
     private static readonly string[] s_forbiddenInCollaborators =
