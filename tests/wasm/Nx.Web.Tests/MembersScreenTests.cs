@@ -52,15 +52,15 @@ public sealed class MembersScreenTests
         _ = client.ProvisionMemberAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Do<RoleGrantWire[]>(g => sent = g), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, Guid.Empty)));
         MembersScreen screen = new(() => client, static _ => true);
-        screen.OpenProvision();
-        screen.Draft.Email = "new@acme.vn";
-        screen.Draft.DisplayName = "New";
-        screen.Draft.InitialPassword = "Temp-Pass-1";
-        screen.Draft.RoleSlugs.Clear();
-        _ = screen.Draft.RoleSlugs.Add("member");
-        _ = screen.Draft.RoleSlugs.Add("auditor");
+        screen.Provision.Open();
+        screen.Provision.Draft.Email = "new@acme.vn";
+        screen.Provision.Draft.DisplayName = "New";
+        screen.Provision.Draft.InitialPassword = "Temp-Pass-1";
+        screen.Provision.Draft.RoleSlugs.Clear();
+        _ = screen.Provision.Draft.RoleSlugs.Add("member");
+        _ = screen.Provision.Draft.RoleSlugs.Add("auditor");
 
-        _ = await screen.SubmitProvisionAsync();
+        _ = await screen.Provision.SubmitAsync();
 
         Assert.NotNull(sent);
         Assert.Equal(["auditor", "member"], sent.Select(static g => g.Slug).Order(StringComparer.Ordinal));
@@ -74,18 +74,18 @@ public sealed class MembersScreenTests
         _ = client.ProvisionMemberAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, Guid.Empty)));
         MembersScreen screen = new(() => client, static _ => true);
-        screen.OpenProvision();
-        screen.Draft.Email = "new@acme.vn";
-        screen.Draft.DisplayName = "New";
-        screen.Draft.InitialPassword = "Temp-Pass-1";
+        screen.Provision.Open();
+        screen.Provision.Draft.Email = "new@acme.vn";
+        screen.Provision.Draft.DisplayName = "New";
+        screen.Provision.Draft.InitialPassword = "Temp-Pass-1";
 
-        bool ok = await screen.SubmitProvisionAsync();
+        bool ok = await screen.Provision.SubmitAsync();
 
         Assert.False(ok);
-        Assert.True(screen.IsProvisionOpen);
-        Assert.Equal("Error_Forbidden", screen.ProvisionErrorKey);
-        Assert.Equal(string.Empty, screen.Draft.InitialPassword);
-        Assert.True(screen.Draft.MustChangePassword);
+        Assert.True(screen.Provision.IsOpen);
+        Assert.Equal("Error_Forbidden", screen.Provision.ErrorKey);
+        Assert.Equal(string.Empty, screen.Provision.Draft.InitialPassword);
+        Assert.True(screen.Provision.Draft.MustChangePassword);
     }
 
     [Fact]
