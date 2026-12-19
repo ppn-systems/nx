@@ -81,7 +81,7 @@ public sealed partial class RealtimeStructureTests
         Assembly handlers = RepositoryLayout.Assemblies.Single(a => a.Project.AssemblyName == "Nx.Handlers").Assembly;
 
         AssertSurface(handlers, "ConnectionGroupMembership", ["IRealtimeGroupManager"], 4);
-        AssertSurface(handlers, "ChatRealtimeNotifier", ["IChatRealtimeNotifier"], 5);
+        AssertSurface(handlers, "ChatRealtimeNotifier", ["IChatRealtimeNotifier"], 6);
         AssertSurface(handlers, "SessionRealtimeControl", ["ISessionRealtimeControl"], 3);
         AssertSurface(handlers, "OmnichannelRealtimeNotifier", ["IOmnichannelRealtimeNotifier"], 10);
     }

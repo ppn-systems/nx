@@ -52,11 +52,10 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IAsyncDispos
         MessageRecord message,
         ulong? excludeConnectionKey = null,
         CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(message);
+        => this.PublishRoomMessageChangedAsync(organizationId, message, RoomTimelineEventKind.MessageCreated, excludeConnectionKey, ct);
 
-        return _timeline.EnqueueAsync(organizationId, message, excludeConnectionKey, ct);
-    }
+    public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+        => _timeline.EnqueueAsync(organizationId, message ?? throw new ArgumentNullException(nameof(message)), kind, excludeConnectionKey, ct);
 
     [SuppressMessage(
         "Design",

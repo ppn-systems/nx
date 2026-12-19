@@ -19,7 +19,7 @@ namespace Nx.Application.Chat;
 /// Composite facade implementing <see cref="IChatRoomService"/> by delegating to its injected collaborators:
 /// <see cref="IRoomLifecycleService"/>, <see cref="IRoomMessagingService"/>, <see cref="IRoomSyncService"/>,
 /// <see cref="IConversationLabelService"/>, <see cref="IRoomModerationService"/>, <see cref="IRoomPreferenceService"/>,
-/// <see cref="IRoomBoardService"/>, <see cref="IContactRelationshipService"/>, <see cref="IRoomOverseeService"/>, and <see cref="IRoomPresenceService"/>.
+/// <see cref="IRoomBoardService"/>, <see cref="IContactRelationshipService"/>, <see cref="IRoomOverseeService"/>, <see cref="IRoomPresenceService"/>, and <see cref="IRoomMessageActionService"/>.
 /// </summary>
 public sealed class ChatRoomService : IChatRoomService
 {
@@ -34,6 +34,7 @@ public sealed class ChatRoomService : IChatRoomService
     private readonly IContactRelationshipService _contacts;
     private readonly IRoomOverseeService _oversee;
     private readonly IRoomPresenceService _presence;
+    private readonly IRoomMessageActionService _messageActions;
 
     /// <summary>Initializes a new <see cref="ChatRoomService"/> from its collaborators.</summary>
     public ChatRoomService(
@@ -47,7 +48,8 @@ public sealed class ChatRoomService : IChatRoomService
         IRoomBoardService board,
         IContactRelationshipService contacts,
         IRoomOverseeService oversee,
-        IRoomPresenceService presence)
+        IRoomPresenceService presence,
+        IRoomMessageActionService messageActions)
     {
         ArgumentNullException.ThrowIfNull(roomBinder);
         ArgumentNullException.ThrowIfNull(lifecycle);
@@ -60,6 +62,7 @@ public sealed class ChatRoomService : IChatRoomService
         ArgumentNullException.ThrowIfNull(contacts);
         ArgumentNullException.ThrowIfNull(oversee);
         ArgumentNullException.ThrowIfNull(presence);
+        ArgumentNullException.ThrowIfNull(messageActions);
 
         _roomBinder = roomBinder;
         _lifecycle = lifecycle;
@@ -72,6 +75,7 @@ public sealed class ChatRoomService : IChatRoomService
         _contacts = contacts;
         _oversee = oversee;
         _presence = presence;
+        _messageActions = messageActions;
     }
 
     /// <inheritdoc />
@@ -257,6 +261,23 @@ public sealed class ChatRoomService : IChatRoomService
         bool isPinned,
         CancellationToken ct = default)
         => _preferences.SetMessagePinnedAsync(context, roomId, messageId, isPinned, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> EditMessageAsync(
+        RequestContext context,
+        RoomId roomId,
+        MessageId messageId,
+        string body,
+        CancellationToken ct = default)
+        => _messageActions.EditMessageAsync(context, roomId, messageId, body, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> RecallMessageAsync(
+        RequestContext context,
+        RoomId roomId,
+        MessageId messageId,
+        CancellationToken ct = default)
+        => _messageActions.RecallMessageAsync(context, roomId, messageId, ct);
 
     /// <inheritdoc />
     public Task<(OpStatus Status, IReadOnlyList<MessageRecord> Messages)> SearchRoomMessagesAsync(

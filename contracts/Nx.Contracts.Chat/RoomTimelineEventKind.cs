@@ -10,4 +10,10 @@ public enum RoomTimelineEventKind : byte
 {
     /// <summary>A new message was committed to the room timeline.</summary>
     MessageCreated = 1,
+
+    /// <summary>A message body was edited; the push carries the full message snapshot with its new modification sequence.</summary>
+    MessageEdited = 2,
+
+    /// <summary>A message was recalled; the push carries a tombstone snapshot with no body or attachment.</summary>
+    MessageRecalled = 3,
 }

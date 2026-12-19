@@ -699,6 +699,12 @@ public sealed class SettingsViewModelTests
         public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
             => _inner.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
 
+        public Task<OpStatus> EditMessageAsync(Guid roomId, Guid messageId, string body, CancellationToken ct = default)
+            => _inner.EditMessageAsync(roomId, messageId, body, ct);
+
+        public Task<OpStatus> RecallMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+            => _inner.RecallMessageAsync(roomId, messageId, ct);
+
         public Task<System.Collections.Generic.IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(
             Guid roomId,
             string query,

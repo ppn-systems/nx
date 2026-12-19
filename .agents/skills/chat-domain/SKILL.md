@@ -153,10 +153,10 @@ unread capped; fan-out batched through the room queue; announcement mode (post p
 
 ## Open (TBD)
 
-- TBD: edit window (proposed default: unlimited for edit, 24 h for recall; org-configurable).
-- TBD: whether members may view edit history (proposed: no, admins/overseers only).
-- TBD: whether recalled content is retained in `message_revision` until retention expiry
-  (compliance) or erased immediately (privacy) — needs legal review under Law 91/2025.
+- Decided (v1): edit has no window; author recall window is 24 h (`ChatDomainPolicy.AuthorRecallWindow`),
+  moderators/admins with `DeleteAny` have none and are audited. Owner confirmation of the 24 h value pending.
+- Decided (v1): no edit history (`message_revision` is not created); recall erases the body in the same
+  transaction. Legal review under Law 91/2025 pending if retention is ever required.
 - TBD: partitioning strategy for `message` (none / range by UUIDv7 id / hash by org).
 - PostgreSQL row-level security (`ENABLE ROW LEVEL SECURITY; FORCE ROW LEVEL SECURITY` on `organization_id = current_setting('nx.organization_id')::uuid`) is active in addition to app-level `organization_id` filtering.
 - TBD: "delete for me" (per-member hide) in v1 or later; self-DM ("notes to self").

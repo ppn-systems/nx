@@ -445,7 +445,7 @@
     <value>Tin nhắn đã được thu hồi</value>
   </data>
   <data name="MessageEditedLabel" xml:space="preserve">
-    <value>đã sửa</value>
+    <value>đã chỉnh sửa</value>
   </data>
   <data name="PreviewInternalNotePrefix" xml:space="preserve">
     <value>Ghi chú: </value>
@@ -1871,5 +1871,29 @@
   </data>
   <data name="SeenByCount" xml:space="preserve">
     <value>Đã xem bởi {0}</value>
+  </data>
+  <data name="MessageActionEdit" xml:space="preserve">
+    <value>Chỉnh sửa</value>
+  </data>
+  <data name="MessageActionRecall" xml:space="preserve">
+    <value>Thu hồi</value>
+  </data>
+  <data name="MessageEditDialogTitle" xml:space="preserve">
+    <value>Chỉnh sửa tin nhắn</value>
+  </data>
+  <data name="MessageEditSave" xml:space="preserve">
+    <value>Lưu</value>
+  </data>
+  <data name="MessageEditCancel" xml:space="preserve">
+    <value>Hủy</value>
+  </data>
+  <data name="MessageRecallConfirmTitle" xml:space="preserve">
+    <value>Thu hồi tin nhắn?</value>
+  </data>
+  <data name="MessageRecallConfirmBody" xml:space="preserve">
+    <value>Nội dung tin nhắn sẽ bị xóa đối với mọi người trong cuộc trò chuyện.</value>
+  </data>
+  <data name="MessageActionFailed" xml:space="preserve">
+    <value>Không thể thực hiện thao tác với tin nhắn này</value>
   </data>
 </root>

@@ -19,6 +19,8 @@ namespace Nx.UI.ViewModels.Timeline;
 /// </summary>
 internal static class TimelineEntryProjector
 {
+    private const int QuoteSnippetMaxLength = 120;
+
     public static List<TimelineEntryViewModel> Project(
         ConversationRoomItem room,
         IReadOnlyList<ChatMessageItem> messages,
@@ -50,8 +52,16 @@ internal static class TimelineEntryProjector
         Func<Guid, bool>? isObjectCachedLocally = null,
         Func<Guid, Task<byte[]?>>? downloadObjectBytes = null,
         IVideoPlaybackService? videoPlayback = null,
+        Action<ChatMessageItem>? beginEditMessage = null,
+        Action<Guid>? beginRecallMessage = null,
         Func<Guid, string?>? seenByLabelOf = null)
     {
+        Dictionary<Guid, ChatMessageItem> byId = new(messages.Count);
+        for (int k = 0; k < messages.Count; k++)
+        {
+            byId[messages[k].MessageId] = messages[k];
+        }
+
         bool isChannelOrOmni = room.Kind != ConversationKind.Direct;
         List<TimelineEntryViewModel> entries = [];
 
@@ -186,6 +196,22 @@ internal static class TimelineEntryProjector
             ChatMessageItem capturedMessage = msg;
             string capturedBody = msg.Body;
 
+            bool hasQuote = msg.QuoteReply is not null;
+            string quoteAuthor = msg.QuoteReply?.AuthorName ?? string.Empty;
+            string quoteSnippet = msg.QuoteReply?.Snippet ?? string.Empty;
+            if (msg.QuoteReply is { } quote && byId.TryGetValue(quote.TargetMessageId, out ChatMessageItem? quoteTargetMessage))
+            {
+                quoteAuthor = quoteTargetMessage.SenderName;
+                quoteSnippet = quoteTargetMessage.IsRecalled
+                    ? recalledShort
+                    : (quoteTargetMessage.Body.Length > QuoteSnippetMaxLength
+                        ? string.Concat(quoteTargetMessage.Body.AsSpan(0, QuoteSnippetMaxLength), "…")
+                        : quoteTargetMessage.Body);
+            }
+
+            bool canEdit = beginEditMessage is not null && MessageActionPolicy.CanEdit(room, msg);
+            bool canRecall = beginRecallMessage is not null && MessageActionPolicy.CanRecall(room, msg, nowUtc);
+
             MessageEntryViewModel? createdEntry = null;
             IRelayCommand? downloadCmd = msg.Attachment is null
                 ? null
@@ -236,13 +262,13 @@ internal static class TimelineEntryProjector
                 msg.Body,
                 msg.IsRecalled,
                 loc.Get("MessageRecalledTombstone"),
-                msg.QuoteReply is not null,
-                msg.QuoteReply?.AuthorName ?? string.Empty,
-                msg.QuoteReply?.Snippet ?? string.Empty,
+                hasQuote,
+                quoteAuthor,
+                quoteSnippet,
                 reactionVms,
                 clock,
                 msg.IsEdited,
-                loc.Get("MessageEditedLabel"),
+                string.Create(CultureInfo.InvariantCulture, $"({loc.Get("MessageEditedLabel")})"),
                 deliveryGlyph,
                 msg.MentionsMe,
                 accessibleSummary,
@@ -305,6 +331,12 @@ internal static class TimelineEntryProjector
                 IsReactionPickerEnabled = !room.IsExternalSendUnavailable,
                 ReactionPickerAccessibleName = loc.Get("ReactionPickerAccessibleName"),
                 ReactionChoices = hasReactionPicker ? BuildReactionChoices(room.RoomId, msg, loc, toggleReactionAsync) : [],
+                CanEditMessage = canEdit,
+                CanRecallMessage = canRecall,
+                EditActionLabel = loc.Get("MessageActionEdit"),
+                RecallActionLabel = loc.Get("MessageActionRecall"),
+                EditMessageCommand = canEdit ? new RelayCommand(() => beginEditMessage!(capturedMessage)) : null,
+                RecallMessageCommand = canRecall ? new RelayCommand(() => beginRecallMessage!(msgIdForActions)) : null,
             };
 
             entries.Add(createdEntry);

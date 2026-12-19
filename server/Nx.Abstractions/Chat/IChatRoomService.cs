@@ -16,6 +16,7 @@ public interface IChatRoomService
       IRoomManagementService,
       IContactRelationshipService,
       IRoomOverseeService,
-      IRoomPresenceService
+      IRoomPresenceService,
+      IRoomMessageActionService
 {
 }

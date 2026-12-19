@@ -76,9 +76,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _loc = localization ?? new LocalizationService();
         _time = time ?? TimeProvider.System;
         _store = localStore ?? new InMemoryLocalWorkspaceStore(account.ScopeKey, _time);
-        _objectTransfer = new WorkspaceObjectTransferService(
-            socket,
-            storageClient ?? new SidecarStorageHttpClient(account.ScopeKey));
+        _objectTransfer = new WorkspaceObjectTransferService(socket, storageClient ?? new SidecarStorageHttpClient(account.ScopeKey));
         _quickReplies = new QuickReplySessionService(socket, this);
         _contacts = new ContactSessionService(socket);
         _profile = new ProfileSessionService(socket, _objectTransfer, this);
@@ -89,6 +87,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _channelReactions = new ChannelReactionSessionService(socket, _channelRoomStore, _store, CachedMessageLimit);
         _channelAccounts = new ChannelAccountRegistry(socket, this, _channelRoomStore);
         _memberDirectory = new MemberDirectoryService(socket, this);
+        _messageActions = new MessageActionSessionService(socket);
 
         _timelineSub = _socket.SubscribeRoomTimeline(this.OnTimelinePush);
         _listSub = _socket.SubscribeRoomListChanges(this.OnListPush);
