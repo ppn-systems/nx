@@ -99,7 +99,7 @@
 0x4011 Nx.Contracts.Omnichannel.S2C.SyncConversationsReply | 0:Status:OpStatus | 1:Conversations:ConversationWire[]
 0x4012 Nx.Contracts.Omnichannel.C2S.SyncConversation | 0:ConversationId:Guid | 1:AfterSeq:Int64 | 2:Limit:Int32
 0x4013 Nx.Contracts.Omnichannel.S2C.SyncConversationReply | 0:Status:OpStatus | 1:ConversationId:Guid | 2:HeadSeq:Int64 | 3:Limited:Boolean | 4:Messages:ChannelMessageWire[]
-0x4014 Nx.Contracts.Omnichannel.C2S.SendReply | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String | 3:AttachmentObjectId:Guid | 4:QuotedMessageId:Guid
+0x4014 Nx.Contracts.Omnichannel.C2S.SendChannelMessage | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String | 3:AttachmentObjectId:Guid | 4:QuotedMessageId:Guid
 0x4015 Nx.Contracts.Omnichannel.S2C.PostMessageReply | 0:Status:OpStatus | 1:MessageId:Guid | 2:Seq:Int64 | 3:CreatedAtUnixMs:Int64
 0x4016 Nx.Contracts.Omnichannel.C2S.AddInternalNote | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String
 0x4018 Nx.Contracts.Omnichannel.C2S.SetConversationAssignees | 0:ConversationId:Guid | 1:AssigneeMemberIds:Guid[]
@@ -129,8 +129,6 @@
 0x4046 Nx.Contracts.Omnichannel.C2S.UpsertQuickReplyTopic | 0:Topic:QuickReplyTopicWire
 0x4047 Nx.Contracts.Omnichannel.S2C.UpsertQuickReplyTopicReply | 0:Status:OpStatus | 1:TopicId:Guid
 0x4048 Nx.Contracts.Omnichannel.C2S.DeleteQuickReplyTopic | 0:TopicId:Guid
-0x4050 Nx.Contracts.Omnichannel.C2S.QueryConversations | 0:Query:ConversationQueryWire | 1:CursorSortKeyUnixMs:Int64 | 2:CursorConversationId:Guid | 3:Limit:Int32
-0x4051 Nx.Contracts.Omnichannel.S2C.QueryConversationsReply | 0:Status:OpStatus | 1:Conversations:ConversationWire[] | 2:NextCursorSortKeyUnixMs:Int64 | 3:NextCursorConversationId:Guid | 4:HasMore:Boolean
 0x4052 Nx.Contracts.Omnichannel.C2S.GetContact | 0:ContactId:Guid
 0x4053 Nx.Contracts.Omnichannel.S2C.GetContactReply | 0:Status:OpStatus | 1:Contact:ContactWire
 0x4054 Nx.Contracts.Omnichannel.C2S.UpdateContact | 0:ContactId:Guid | 1:DisplayName:String | 2:Phone:String

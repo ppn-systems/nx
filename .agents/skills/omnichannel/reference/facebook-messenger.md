@@ -53,6 +53,8 @@ Outbound Meta Graph API calls run in the isolated `satellites/Nx.Connector.Messe
 - Recall: Messenger Send API has no unsend for Page messages — capability `Recall` is **off** for Messenger (verify in current docs).
 - Error handling: code 190 → `AuthExpired`/`needs_relogin`; codes indicating outside window / user unavailable (e.g., 10, 551, 2018xxx sub-codes — verify against docs) → non-retryable; throttling codes (4, 17, 32, 613) → retry with backoff. Keep a code→`ChannelError` table in one place.
 
+**Implementation status:** the outbound send is implemented in `satellites/Nx.Connector.Messenger` (text only, `messaging_type = RESPONSE`, Page token read from `NX_MESSENGER_PAGE_TOKEN_<pageId>`). `MESSAGE_TAG`/`HUMAN_AGENT`, the proactive `WindowClosed` check, attachments, the inbound webhook, the Page connect flow and the Page-token store are not implemented yet.
+
 ## Data deletion & privacy
 
 - Implement Meta's data deletion callback (signed request) on `satellites/Nx.Sidecar`: resolves PSID → contact identity in the owning org and triggers the org's contact-deletion workflow; return the required confirmation code/status URL.

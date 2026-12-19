@@ -233,7 +233,7 @@ public sealed partial class SocketWorkspaceSession
     {
         SendChannelMessageOutcome outcome = isInternalNote
             ? await _socket.AddInternalNoteAsync(roomId, clientMessageId, body, ct).ConfigureAwait(false)
-            : await _socket.SendReplyAsync(roomId, clientMessageId, body, ct).ConfigureAwait(false);
+            : await _socket.SendChannelMessageAsync(roomId, clientMessageId, body, ct).ConfigureAwait(false);
 
         ChatMessageItem sent = new()
         {

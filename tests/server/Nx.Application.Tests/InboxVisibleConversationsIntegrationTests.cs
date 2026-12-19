@@ -9,7 +9,6 @@ using Npgsql;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
-using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
@@ -19,7 +18,7 @@ namespace Nx.Application.Tests;
 
 /// <summary>
 /// PostgreSQL tests for <see cref="PostgresInboxQueryStore.ListVisibleConversationIdsAsync"/>: the set-based visibility
-/// statement agrees with <see cref="VisibilityPolicy"/> and with the inbox query, stays inside the organization, and costs
+/// statement agrees with <see cref="VisibilityPolicy"/> and with the inbox rows, stays inside the organization, and costs
 /// the same number of client-to-server turns for one id as for a hundred.
 /// </summary>
 [Trait("Category", "Integration")]
@@ -94,15 +93,18 @@ public sealed class InboxVisibleConversationsIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ListVisible_AgreesWithInboxQueryVisibility_ForEveryMember()
+    public async Task ListVisible_AgreesWithGetRowsAndVisibilityMode_ForEveryMember()
     {
         Matrix m = await this.SeedMatrixAsync("parity").ConfigureAwait(true);
 
         foreach (MemberId member in m.Members)
         {
+            HashSet<Guid> expected = [.. m.Rows.Where(r => VisibilityPolicy.CanSee(r.Mode, false, r.Assignees, member.Value)).Select(static r => r.Id)];
             IReadOnlyList<Guid> ids = await _query.ListVisibleConversationIdsAsync(m.Org, member, true, m.AllIds).ConfigureAwait(true);
-            InboxPage page = await _query.QueryAsync(m.Org, member, true, new InboxQuery(), 0, Guid.Empty, 100).ConfigureAwait(true);
-            Assert.Equal([.. page.Rows.Select(static r => r.Conversation.Id).Order()], [.. ids.Order()]);
+            Assert.Equal(expected, [.. ids]);
+
+            IReadOnlyList<ConversationSummary> rows = await _query.GetRowsAsync(m.Org, member, [.. ids]).ConfigureAwait(true);
+            Assert.Equal([.. ids.Order()], [.. rows.Select(static r => r.Conversation.Id).Order()]);
         }
     }
 

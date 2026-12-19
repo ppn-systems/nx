@@ -52,7 +52,7 @@ public sealed class InboxServiceTests
     private static RequestContext AgentCtx(MemberId member) => Ctx(member, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle);
 
     [Fact]
-    public async Task PermissionMatrix_QueryAndGetAndBulkNeedRead_UpdateNeedsHandle()
+    public async Task PermissionMatrix_GetAndBulkNeedRead_UpdateNeedsHandle()
     {
         InboxService service = await this.CreateAsync().ConfigureAwait(true);
         (Guid conversation, Guid contact) = this.Seed([]);
@@ -60,9 +60,6 @@ public sealed class InboxServiceTests
         RequestContext none = Ctx(s_a1);
         RequestContext reader = Ctx(s_a1, Permissions.OmnichannelConversationRead);
         RequestContext handler = AgentCtx(s_a1);
-
-        Assert.Equal(OpStatus.Forbidden, (await service.QueryAsync(none, new InboxQuery(), 0, Guid.Empty, 10).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Ok, (await service.QueryAsync(reader, new InboxQuery(), 0, Guid.Empty, 10).ConfigureAwait(true)).Status);
 
         Assert.Equal(OpStatus.Forbidden, (await service.GetContactAsync(none, contact).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Ok, (await service.GetContactAsync(reader, contact).ConfigureAwait(true)).Status);
@@ -73,42 +70,6 @@ public sealed class InboxServiceTests
         Assert.Equal(OpStatus.Forbidden, await service.UpdateContactAsync(none, contact, "A", "").ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, await service.UpdateContactAsync(reader, contact, "A", "").ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(handler, contact, "A", "").ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task Query_Validation_RejectsOversizedAndMalformedInput()
-    {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
-
-        async Task<OpStatus> RunAsync(InboxQuery query, long cursor = 0, Guid? cursorId = null)
-            => (await service.QueryAsync(AdminCtx, query, cursor, cursorId ?? Guid.Empty, 10).ConfigureAwait(true)).Status;
-
-        Assert.Equal(OpStatus.Ok, await RunAsync(new InboxQuery { ChannelAccountIds = [.. Enumerable.Range(0, 20).Select(static _ => Guid.NewGuid())] }).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await RunAsync(new InboxQuery { ChannelAccountIds = [.. Enumerable.Range(0, 21).Select(static _ => Guid.NewGuid())] }).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await RunAsync(new InboxQuery { TagIds = [.. Enumerable.Range(0, 21).Select(static _ => Guid.NewGuid())] }).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Ok, await RunAsync(new InboxQuery { Text = new string('a', 100) }).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await RunAsync(new InboxQuery { Text = new string('a', 101) }).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await RunAsync(new InboxQuery { From = _time.GetUtcNow(), To = _time.GetUtcNow().AddMinutes(-1) }).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Ok, await RunAsync(new InboxQuery { From = _time.GetUtcNow(), To = _time.GetUtcNow() }).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await RunAsync(new InboxQuery { Assignee = AssigneeFilter.Member }).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await RunAsync(new InboxQuery { Reply = (ReplyFilter)9 }).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await RunAsync(new InboxQuery { Sort = (ConversationSort)9 }).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await RunAsync(new InboxQuery { States = [(ConversationState)9] }).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await RunAsync(new InboxQuery(), -1).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await RunAsync(new InboxQuery(), 5, Guid.Empty).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task Query_AppliesVisibilityOnlyForCallersWithoutAssign_AndTrimsText()
-    {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
-
-        _ = await service.QueryAsync(AgentCtx(s_a1), new InboxQuery { Text = "  nguyen  " }, 0, Guid.Empty, 10).ConfigureAwait(true);
-        Assert.True(_inbox.LastApplyVisibility);
-        Assert.Equal("nguyen", _inbox.LastQuery!.Text);
-
-        _ = await service.QueryAsync(AdminCtx, new InboxQuery(), 0, Guid.Empty, 10).ConfigureAwait(true);
-        Assert.False(_inbox.LastApplyVisibility);
     }
 
     [Fact]

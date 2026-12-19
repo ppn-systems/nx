@@ -7,23 +7,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
-using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
 
 namespace Nx.Abstractions.Omnichannel;
-
-/// <summary>Result of a filtered inbox query.</summary>
-/// <param name="Status">Outcome.</param>
-/// <param name="Rows">Matching rows of this page, in sort order.</param>
-/// <param name="HasMore">Whether another page exists.</param>
-/// <param name="NextCursorSortKeyUnixMs">Cursor sort key of the last row (millisecond-truncated), or <c>0</c>.</param>
-/// <param name="NextCursorConversationId">Cursor conversation of the last row, or <see cref="Guid.Empty"/>.</param>
-public readonly record struct InboxQueryResult(
-    OpStatus Status,
-    IReadOnlyList<ConversationSummary> Rows,
-    bool HasMore,
-    long NextCursorSortKeyUnixMs,
-    Guid NextCursorConversationId);
 
 /// <summary>Result of reading a contact profile.</summary>
 /// <param name="Status">Outcome.</param>
@@ -36,20 +22,11 @@ public readonly record struct ContactResult(OpStatus Status, ContactProfile? Con
 public readonly record struct BulkReadOutcome(OpStatus Status, int Updated);
 
 /// <summary>
-/// The filtered inbox, contact profile, and bulk read marking. Every operation re-checks permissions and conversation
+/// The contact profile and bulk read marking. Every operation re-checks permissions and conversation
 /// visibility server-side and never logs search text or phone numbers.
 /// </summary>
 public interface IInboxService
 {
-    /// <summary>Runs a filtered, optionally text-searched query for the caller (<c>omnichannel.conversation.read</c>).</summary>
-    Task<InboxQueryResult> QueryAsync(
-        RequestContext context,
-        InboxQuery query,
-        long cursorSortKeyUnixMs,
-        Guid cursorConversationId,
-        int limit,
-        CancellationToken ct = default);
-
     /// <summary>Reads a contact profile (<c>omnichannel.conversation.read</c> plus visibility of one of its conversations, or assign).</summary>
     Task<ContactResult> GetContactAsync(RequestContext context, Guid contactId, CancellationToken ct = default);
 

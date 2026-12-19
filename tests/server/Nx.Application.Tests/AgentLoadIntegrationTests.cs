@@ -77,7 +77,7 @@ public sealed class AgentLoadIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetLoads_CountsOpenAssignedAndUnreplied_ForAgentsWithAndWithoutConversations()
+    public async Task GetLoads_CountsUnreplied_ForAgentsWithAndWithoutConversations()
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("loads-basic").ConfigureAwait(true);
         Guid a = Guid.CreateVersion7();
@@ -88,8 +88,8 @@ public sealed class AgentLoadIntegrationTests : IAsyncLifetime
 
         IReadOnlyList<AgentLoad> loads = await _availability!.GetLoadsAsync(org, [a, b]).ConfigureAwait(true);
 
-        Assert.Equal(new AgentLoad(a, 2, 1), loads.Single(l => l.MemberId == a));
-        Assert.Equal(new AgentLoad(b, 0, 0), loads.Single(l => l.MemberId == b));
+        Assert.Equal(new AgentLoad(a, 1), loads.Single(l => l.MemberId == a));
+        Assert.Equal(new AgentLoad(b, 0), loads.Single(l => l.MemberId == b));
     }
 
     [Fact]
@@ -166,7 +166,6 @@ public sealed class AgentLoadIntegrationTests : IAsyncLifetime
 
         AgentLoad load = Assert.Single(await _availability!.GetLoadsAsync(org, [a]).ConfigureAwait(true));
 
-        Assert.Equal(0, load.OpenAssigned);
         Assert.Equal(2, load.Unreplied);
     }
 
@@ -180,7 +179,7 @@ public sealed class AgentLoadIntegrationTests : IAsyncLifetime
             await this.ReplyAsync(org, await this.AssignedAsync(org, account, "t" + i, a).ConfigureAwait(true)).ConfigureAwait(true);
         }
 
-        Assert.Equal(new AgentLoad(a, 10, 0), Assert.Single(await _availability!.GetLoadsAsync(org, [a]).ConfigureAwait(true)));
+        Assert.Equal(new AgentLoad(a, 0), Assert.Single(await _availability!.GetLoadsAsync(org, [a]).ConfigureAwait(true)));
     }
 
     [Fact]
@@ -239,8 +238,8 @@ public sealed class AgentLoadIntegrationTests : IAsyncLifetime
         Guid member = Guid.CreateVersion7();
         _ = await this.AssignedAsync(orgA, accountA, "iso", member).ConfigureAwait(true);
 
-        Assert.Equal(new AgentLoad(member, 1, 1), Assert.Single(await _availability!.GetLoadsAsync(orgA, [member]).ConfigureAwait(true)));
-        Assert.Equal(new AgentLoad(member, 0, 0), Assert.Single(await _availability.GetLoadsAsync(orgB, [member]).ConfigureAwait(true)));
+        Assert.Equal(new AgentLoad(member, 1), Assert.Single(await _availability!.GetLoadsAsync(orgA, [member]).ConfigureAwait(true)));
+        Assert.Equal(new AgentLoad(member, 0), Assert.Single(await _availability.GetLoadsAsync(orgB, [member]).ConfigureAwait(true)));
     }
 
     private static DateTimeOffset At(int minutes) => new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero).AddMinutes(minutes);

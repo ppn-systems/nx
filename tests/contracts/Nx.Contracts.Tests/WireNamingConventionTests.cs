@@ -16,8 +16,8 @@ public sealed class WireNamingConventionTests
     // Generic frozen acknowledgement shared by every mutation (documented exception to the suffix rule).
     private static readonly string[] s_s2cExceptions = ["MutationResult"];
 
-    // SendReply: renamed by prompt 125. The QuickReply requests name the quick-reply feature, not a reply packet.
-    private static readonly string[] s_c2sExceptions = ["SendReply", "DeleteQuickReply", "UpsertQuickReply"];
+    // Only the two QuickReply requests remain allow-listed (they name the quick-reply feature, not a reply packet); prompt 127 renames them.
+    private static readonly string[] s_c2sExceptions = ["DeleteQuickReply", "UpsertQuickReply"];
 
     [Fact]
     public void S2C_PacketNames_EndWithReplyOrEvent()
