@@ -197,6 +197,212 @@ public sealed class ContactsFriendsProjectionTests
         Assert.Equal(ContactRelationshipKind.None, vm.GetRelationship(Id(799)).Kind);
     }
 
+    [Fact]
+    public async Task Search_IsDebounced_NoRebuildBefore150ms()
+    {
+        ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
+        int changes = 0;
+        vm.FriendRows.CollectionChanged += (_, _) => changes++;
+        int before = vm.FriendRows.Count;
+
+        Assert.Equal(TimeSpan.FromMilliseconds(150), ContactsViewModel.FriendsSearchDebounce);
+        vm.FriendsSearchQuery = "bao";
+        _time.Advance(TimeSpan.FromMilliseconds(149));
+
+        Assert.Equal(0, changes);
+        Assert.Equal(before, vm.FriendRows.Count);
+
+        _time.Advance(TimeSpan.FromMilliseconds(1));
+        await vm.FriendsSearchSettled.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        Assert.Equal(1, changes);
+        Assert.Equal([Bao], [.. vm.FriendRows.OfType<FriendContactItemViewModel>().Select(f => f.DisplayName)]);
+    }
+
+    [Fact]
+    public async Task Search_RapidTyping_RunsOneRebuild()
+    {
+        ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
+        int resets = 0;
+        vm.FriendRows.CollectionChanged += (_, _) => resets++;
+
+        vm.FriendsSearchQuery = "b";
+        _time.Advance(TimeSpan.FromMilliseconds(100));
+        vm.FriendsSearchQuery = "ba";
+        _time.Advance(TimeSpan.FromMilliseconds(100));
+        vm.FriendsSearchQuery = "bao";
+        _time.Advance(TimeSpan.FromMilliseconds(150));
+        await vm.FriendsSearchSettled.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        Assert.Equal(1, resets);
+        Assert.Equal([Bao], [.. vm.FriendRows.OfType<FriendContactItemViewModel>().Select(f => f.DisplayName)]);
+    }
+
+    [Fact]
+    public async Task Search_Cleared_AppliesImmediately()
+    {
+        ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
+        await this.ApplyQueryAsync(vm, "bao").ConfigureAwait(true);
+        _ = Assert.Single(vm.FriendRows.OfType<FriendContactItemViewModel>());
+
+        vm.FriendsSearchQuery = string.Empty;
+
+        Assert.Equal(MixedFriends().Count, vm.FriendRows.OfType<FriendContactItemViewModel>().Count());
+        Assert.True(vm.FriendsSearchSettled.IsCompleted);
+    }
+
+    [Fact]
+    public async Task Search_PendingDebounce_FlushedByRebuildViews()
+    {
+        ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
+        vm.FriendsSearchQuery = "bao";
+
+        vm.RebuildViews();
+
+        Assert.Equal([Bao], [.. vm.FriendRows.OfType<FriendContactItemViewModel>().Select(f => f.DisplayName)]);
+        int changes = 0;
+        vm.FriendRows.CollectionChanged += (_, _) => changes++;
+        _time.Advance(TimeSpan.FromMilliseconds(150));
+        await vm.FriendsSearchSettled.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
+    public async Task FriendItems_SameMember_SameInstance_AcrossRebuildAndRefresh()
+    {
+        List<FriendContactItem> friends = MixedFriends();
+        FriendsHolder holder = new(friends);
+        ContactsViewModel vm = this.CreateViewModel(holder, () => { }, null, null, [], []);
+        await vm.RefreshAsync().ConfigureAwait(true);
+        Dictionary<Guid, FriendContactItemViewModel> first = Snapshot(vm);
+
+        vm.RebuildViews();
+        vm.RebuildViews();
+        await vm.RefreshAsync().ConfigureAwait(true);
+        foreach (KeyValuePair<Guid, FriendContactItemViewModel> kv in first)
+        {
+            Assert.Same(kv.Value, Snapshot(vm)[kv.Key]);
+        }
+
+        List<FriendContactItem> renamed = [.. friends];
+        renamed[0] = renamed[0] with { DisplayName = "Đặng Văn An Khang" };
+        holder.Friends = renamed;
+        await vm.RefreshAsync().ConfigureAwait(true);
+        Dictionary<Guid, FriendContactItemViewModel> second = Snapshot(vm);
+        Assert.NotSame(first[friends[0].MemberId], second[friends[0].MemberId]);
+        Assert.Equal("Đặng Văn An Khang", second[friends[0].MemberId].DisplayName);
+        for (int i = 1; i < friends.Count; i++)
+        {
+            Assert.Same(first[friends[i].MemberId], second[friends[i].MemberId]);
+        }
+
+        holder.Friends = [.. friends.Skip(1)];
+        await vm.RefreshAsync().ConfigureAwait(true);
+        holder.Friends = friends;
+        await vm.RefreshAsync().ConfigureAwait(true);
+        Dictionary<Guid, FriendContactItemViewModel> third = Snapshot(vm);
+        Assert.NotSame(first[friends[0].MemberId], third[friends[0].MemberId]);
+        Assert.Same(first[friends[1].MemberId], third[friends[1].MemberId]);
+    }
+
+    [Fact]
+    public async Task RebuildViews_Unchanged_RaisesNoCollectionReset()
+    {
+        ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
+        int changes = 0;
+        vm.FriendRows.CollectionChanged += (_, _) => changes++;
+        vm.FriendGroups.CollectionChanged += (_, _) => changes++;
+        vm.AlphabetIndexLetters.CollectionChanged += (_, _) => changes++;
+
+        vm.RebuildViews();
+
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
+    public async Task AvatarRequests_OncePerInstance_AndOncePerRefresh()
+    {
+        List<FriendContactItem> friends = [];
+        for (int i = 1; i <= 500; i++)
+        {
+            friends.Add(new FriendContactItem
+            {
+                MemberId = Id(i),
+                DisplayName = $"Friend {i:D3}",
+                Email = $"f{i}@example.test",
+                AvatarObjectId = Id(10_000 + i),
+            });
+        }
+
+        int requests = 0;
+        List<Action<byte[]>> callbacks = [];
+        void Capture(Guid objectId, Action<byte[]> cb)
+        {
+            _ = objectId;
+            requests++;
+            callbacks.Add(cb);
+        }
+
+        ContactsViewModel vm = this.CreateViewModel(new ContactsSnapshot { Friends = friends }, () => { }, Capture, null, [], []);
+        await vm.RefreshAsync().ConfigureAwait(true);
+        Assert.Equal(500, requests);
+
+        vm.RebuildViews();
+        vm.RebuildViews();
+        vm.RebuildViews();
+        await this.ApplyQueryAsync(vm, "friend 00").ConfigureAwait(true);
+        Assert.Equal(500, requests);
+
+        vm.FriendsSearchQuery = string.Empty;
+        Assert.Equal(500, requests);
+
+        // A refresh is the retry trigger for rows that still have no avatar.
+        await vm.RefreshAsync().ConfigureAwait(true);
+        Assert.Equal(1000, requests);
+
+        // A friend whose bytes arrived must not be requested again on the next refresh.
+        callbacks[0]([1, 2, 3]);
+        await vm.RefreshAsync().ConfigureAwait(true);
+        Assert.Equal(1000 + 499, requests);
+    }
+
+    [Fact]
+    public async Task Sort_EqualFoldedNames_BreakTieByMemberId_BothDirections()
+    {
+        ContactsViewModel vm = await this.CreateAsync(
+        [
+            Friend(3, "Bảo"),
+            Friend(1, "Bao"),
+            Friend(2, "bao"),
+        ]).ConfigureAwait(true);
+
+        Assert.Equal([Id(1), Id(2), Id(3)], [.. vm.FriendRows.OfType<FriendContactItemViewModel>().Select(f => f.MemberId)]);
+
+        vm.ToggleFriendsSortCommand.Execute(null);
+
+        Assert.Equal([Id(1), Id(2), Id(3)], [.. vm.FriendRows.OfType<FriendContactItemViewModel>().Select(f => f.MemberId)]);
+    }
+
+    [Fact]
+    public async Task FriendRows_FlatListIsHeaderThenItems()
+    {
+        ContactsViewModel vm = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
+
+        string[] shape = [.. vm.FriendRows.Select(r => r is ContactAlphaHeaderRowViewModel h ? "H:" + h.Letter : "F:" + ((FriendContactItemViewModel)r).DisplayName)];
+
+        Assert.Equal(
+            ["H:#", "F:" + Minh123, "H:A", "F:" + An, "H:B", "F:" + Bao, "F:" + Binh, "H:D", "F:" + DangVanAn, "H:Z", "F:" + Zoe, "H:#", "F:" + Bracket],
+            shape);
+    }
+
+    private static Dictionary<Guid, FriendContactItemViewModel> Snapshot(ContactsViewModel vm)
+        => vm.FriendRows.OfType<FriendContactItemViewModel>().ToDictionary(f => f.MemberId);
+
+    private sealed class FriendsHolder(List<FriendContactItem> friends)
+    {
+        public List<FriendContactItem> Friends { get; set; } = friends;
+    }
+
     // ---- helpers ----------------------------------------------------------------------------
 
     private static Guid Id(int n) => new($"00000000-0000-0000-0000-{n:D12}");
@@ -235,6 +441,20 @@ public sealed class ContactsFriendsProjectionTests
     }
 
     private ContactsViewModel CreateViewModel(
+        FriendsHolder holder,
+        Action onSnapshotApplied,
+        Action<Guid, Action<byte[]>>? requestAvatar,
+        Func<Guid, byte[]?>? tryGetAvatar,
+        IReadOnlyList<ConversationRoomItem> rooms,
+        IReadOnlyList<ConversationLabelItem> labels)
+    {
+        IContactWorkspaceSession session = Substitute.For<IContactWorkspaceSession>();
+        _ = session.LoadContactsAsync(Arg.Any<System.Threading.CancellationToken>())
+            .Returns(_ => Task.FromResult(new ContactsSnapshot { Friends = holder.Friends }));
+        return this.Build(session, onSnapshotApplied, requestAvatar, tryGetAvatar, rooms, labels);
+    }
+
+    private ContactsViewModel CreateViewModel(
         ContactsSnapshot snapshot,
         Action onSnapshotApplied,
         Action<Guid, Action<byte[]>>? requestAvatar,
@@ -244,6 +464,17 @@ public sealed class ContactsFriendsProjectionTests
     {
         IContactWorkspaceSession session = Substitute.For<IContactWorkspaceSession>();
         _ = session.LoadContactsAsync(Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult(snapshot));
+        return this.Build(session, onSnapshotApplied, requestAvatar, tryGetAvatar, rooms, labels);
+    }
+
+    private ContactsViewModel Build(
+        IContactWorkspaceSession session,
+        Action onSnapshotApplied,
+        Action<Guid, Action<byte[]>>? requestAvatar,
+        Func<Guid, byte[]?>? tryGetAvatar,
+        IReadOnlyList<ConversationRoomItem> rooms,
+        IReadOnlyList<ConversationLabelItem> labels)
+    {
         return new ContactsViewModel(
             session,
             _loc,
@@ -259,9 +490,10 @@ public sealed class ContactsFriendsProjectionTests
             tryGetAvatar);
     }
 
-    private Task ApplyQueryAsync(ContactsViewModel vm, string query)
+    private async Task ApplyQueryAsync(ContactsViewModel vm, string query)
     {
         vm.FriendsSearchQuery = query;
-        return Task.CompletedTask;
+        _time.Advance(ContactsViewModel.FriendsSearchDebounce);
+        await vm.FriendsSearchSettled.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
     }
 }

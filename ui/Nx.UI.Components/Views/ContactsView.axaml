@@ -523,100 +523,124 @@
                     </Grid>
 
                     <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
-                        <ScrollViewer x:Name="FriendsScrollViewer" Grid.Column="0" VerticalScrollBarVisibility="Auto">
-                            <StackPanel Spacing="8" Margin="0,0,0,20">
-                                <TextBlock Text="{Binding L.ContactsFriendsEmptyText}"
-                                           IsVisible="{Binding Contacts.HasNoFilteredFriends}"
-                                           FontSize="13"
-                                           Margin="0,24"
-                                           HorizontalAlignment="Center"
-                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                        <Grid Grid.Column="0">
+                            <TextBlock Text="{Binding L.ContactsFriendsEmptyText}"
+                                       IsVisible="{Binding Contacts.HasNoFilteredFriends}"
+                                       FontSize="13"
+                                       Margin="0,24"
+                                       VerticalAlignment="Top"
+                                       HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource Nx.TextMuted}" />
 
-                                <ItemsControl x:Name="FriendsGroupsItemsControl" ItemsSource="{Binding Contacts.FriendGroups}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:ContactAlphaGroupViewModel">
-                                        <StackPanel Spacing="4" Margin="0,4,0,8">
+                            <ListBox x:Name="FriendsListBox"
+                                     ItemsSource="{Binding Contacts.FriendRows}"
+                                     SelectionMode="Single"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Padding="0,0,0,20"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.BringIntoViewOnFocusChange="False">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <VirtualizingStackPanel CacheLength="1.5" />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem">
+                                        <Setter Property="Padding" Value="0" />
+                                        <Setter Property="Margin" Value="0,2" />
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="Focusable" Value="False" />
+                                    </Style>
+                                    <Style Selector="ListBoxItem.friend">
+                                        <Setter Property="Focusable" Value="True" />
+                                    </Style>
+                                    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+                                        <Setter Property="Background" Value="Transparent" />
+                                    </Style>
+                                    <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                                        <Setter Property="Background" Value="Transparent" />
+                                    </Style>
+                                </ListBox.Styles>
+                                <ListBox.DataTemplates>
+                                    <DataTemplate x:DataType="vm:ContactAlphaHeaderRowViewModel">
+                                        <Border Margin="0,4,0,0">
                                             <TextBlock Text="{Binding Letter}"
                                                        FontSize="13.5"
                                                        FontWeight="Bold"
                                                        Margin="4,4,0,4"
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
-                                            <ItemsControl ItemsSource="{Binding Items}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:FriendContactItemViewModel">
-                                                        <Border CornerRadius="8" Padding="8,8" Background="Transparent">
-                                                            <Grid ColumnDefinitions="*,Auto">
-                                                                <Button Grid.Column="0"
-                                                                        Command="{Binding OpenChatCommand}"
-                                                                        HorizontalAlignment="Stretch"
-                                                                        HorizontalContentAlignment="Left"
-                                                                        Padding="0"
-                                                                        Background="Transparent">
-                                                                    <Grid ColumnDefinitions="Auto,12,*">
-                                                                        <controls:AvatarBadgeControl Grid.Column="0"
-                                                                                                     Initials="{Binding Initials}"
-                                                                                                     ColorIndex="{Binding ColorIndex}"
-                                                                                                     ImageBytes="{Binding AvatarBytes}"
-                                                                                                     AvatarSize="40"
-                                                                                                     InitialsFontSize="13" />
-                                                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
-                                                                            <TextBlock Text="{Binding DisplayName}"
-                                                                                       FontSize="14"
-                                                                                       FontWeight="SemiBold"
-                                                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
-                                                                            <TextBlock Text="{Binding Email}"
-                                                                                       FontSize="12"
-                                                                                       Foreground="{DynamicResource Nx.TextMuted}" />
-                                                                        </StackPanel>
-                                                                    </Grid>
-                                                                </Button>
-
-                                                                <Button Grid.Column="1"
-                                                                        Width="30"
-                                                                        Height="30"
-                                                                        Padding="0"
-                                                                        CornerRadius="6"
-                                                                        Background="Transparent"
-                                                                        Foreground="{DynamicResource Nx.TextMuted}">
-                                                                    <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="15" Height="15" />
-                                                                    <Button.Flyout>
-                                                                        <Flyout Placement="BottomEdgeAlignedRight"
-                                                                                VerticalOffset="4"
-                                                                                FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
-                                                                            <Border Width="180"
-                                                                                    Margin="4"
-                                                                                    Background="{DynamicResource Nx.SidebarBg}"
-                                                                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
-                                                                                    BorderThickness="1"
-                                                                                    CornerRadius="8"
-                                                                                    Padding="4">
-                                                                                <StackPanel Spacing="2">
-                                                                                    <Button Command="{Binding OpenChatCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="6" Background="Transparent">
-                                                                                        <TextBlock Text="{Binding L.ContactsActionMessage}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                                                                    </Button>
-                                                                                    <Button Command="{Binding ViewProfileCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="6" Background="Transparent">
-                                                                                        <TextBlock Text="{Binding L.ContactsActionViewProfile}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                                                                    </Button>
-                                                                                    <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2" />
-                                                                                    <Button Command="{Binding RemoveFriendCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="6" Background="Transparent">
-                                                                                        <TextBlock Text="{Binding L.ContactsActionRemoveFriend}" FontSize="13" Foreground="{DynamicResource Nx.Danger}" />
-                                                                                    </Button>
-                                                                                </StackPanel>
-                                                                            </Border>
-                                                                        </Flyout>
-                                                                    </Button.Flyout>
-                                                                </Button>
-                                                            </Grid>
-                                                        </Border>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
+                                        </Border>
                                     </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </ScrollViewer>
+                                    <DataTemplate x:DataType="vm:FriendContactItemViewModel">
+                <Border CornerRadius="8" Padding="8,8" Background="Transparent">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Button Grid.Column="0"
+                                Command="{Binding OpenChatCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Padding="0"
+                                Background="Transparent">
+                            <Grid ColumnDefinitions="Auto,12,*">
+                                <controls:AvatarBadgeControl Grid.Column="0"
+                                                             Initials="{Binding Initials}"
+                                                             ColorIndex="{Binding ColorIndex}"
+                                                             ImageBytes="{Binding AvatarBytes}"
+                                                             AvatarSize="40"
+                                                             InitialsFontSize="13" />
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                                    <TextBlock Text="{Binding DisplayName}"
+                                               FontSize="14"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Text="{Binding Email}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <Button Grid.Column="1"
+                                Width="30"
+                                Height="30"
+                                Padding="0"
+                                CornerRadius="6"
+                                Background="Transparent"
+                                Foreground="{DynamicResource Nx.TextMuted}">
+                            <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="15" Height="15" />
+                            <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedRight"
+                                        VerticalOffset="4"
+                                        FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                                    <Border Width="180"
+                                            Margin="4"
+                                            Background="{DynamicResource Nx.SidebarBg}"
+                                            BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="4">
+                                        <StackPanel Spacing="2">
+                                            <Button Command="{Binding OpenChatCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="6" Background="Transparent">
+                                                <TextBlock Text="{Binding L.ContactsActionMessage}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            </Button>
+                                            <Button Command="{Binding ViewProfileCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="6" Background="Transparent">
+                                                <TextBlock Text="{Binding L.ContactsActionViewProfile}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            </Button>
+                                            <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2" />
+                                            <Button Command="{Binding RemoveFriendCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="6" Background="Transparent">
+                                                <TextBlock Text="{Binding L.ContactsActionRemoveFriend}" FontSize="13" Foreground="{DynamicResource Nx.Danger}" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Border>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                    </Grid>
+                </Border>
+                                    </DataTemplate>
+                                </ListBox.DataTemplates>
+                            </ListBox>
+                        </Grid>
 
                         <!-- Mobile Right-Edge Alphabet Quick-Jump Index -->
                         <Border Grid.Column="1"
