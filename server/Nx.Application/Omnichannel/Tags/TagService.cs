@@ -41,7 +41,7 @@ public sealed class TagService : ITagService
 
     private readonly ITagStore _tags;
     private readonly IConversationStore _conversations;
-    private readonly IRoutingSettingsStore _routing;
+    private readonly IInboxQueryStore _inbox;
     private readonly IMemberDirectoryReader _members;
     private readonly IOmnichannelRealtimeNotifier _realtime;
     private readonly TimeProvider _time;
@@ -51,7 +51,7 @@ public sealed class TagService : ITagService
     public TagService(
         ITagStore tags,
         IConversationStore conversations,
-        IRoutingSettingsStore routing,
+        IInboxQueryStore inbox,
         IMemberDirectoryReader members,
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
@@ -59,7 +59,7 @@ public sealed class TagService : ITagService
     {
         ArgumentNullException.ThrowIfNull(tags);
         ArgumentNullException.ThrowIfNull(conversations);
-        ArgumentNullException.ThrowIfNull(routing);
+        ArgumentNullException.ThrowIfNull(inbox);
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(realtime);
         ArgumentNullException.ThrowIfNull(time);
@@ -67,7 +67,7 @@ public sealed class TagService : ITagService
 
         _tags = tags;
         _conversations = conversations;
-        _routing = routing;
+        _inbox = inbox;
         _members = members;
         _realtime = realtime;
         _time = time;
@@ -294,18 +294,18 @@ public sealed class TagService : ITagService
 
     private async Task<bool> AllVisibleAsync(RequestContext context, IReadOnlyList<Guid> conversationIds, CancellationToken ct)
     {
-        for (int i = 0; i < conversationIds.Count; i++)
-        {
-            ConversationRecord? conversation = await _conversations
-                .GetConversationAsync(context.OrganizationId, conversationIds[i], ct)
-                .ConfigureAwait(false);
-            if (conversation is null || !await ConversationAccess.CanSeeAsync(_routing, context, conversation, ct).ConfigureAwait(false))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        // Callers pass a de-duplicated list of at most MaxBulkConversations (100) ids. Assigners see every conversation of
+        // the organization (applyVisibility: false), but the existence check stays: an unknown id must still win over a tag
+        // catalog error (NotFound before Invalid), so it is not delegated to the write statement.
+        IReadOnlyList<Guid> visible = await _inbox
+            .ListVisibleConversationIdsAsync(
+                context.OrganizationId,
+                context.MemberId,
+                applyVisibility: !context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign),
+                conversationIds,
+                ct)
+            .ConfigureAwait(false);
+        return visible.Count == conversationIds.Count;
     }
 
     [SuppressMessage(

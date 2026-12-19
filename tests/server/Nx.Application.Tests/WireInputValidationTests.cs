@@ -212,9 +212,8 @@ public sealed class WireInputValidationTests
     public async Task InboxService_QueryAsync_WithCursorAboveMax_ReturnsInvalid_AndAtMaxIsNotInvalid()
     {
         Nx.Server.TestDoubles.InMemoryOmnichannelStore store = new();
-        InMemoryRoutingStore routing = new(store, _time);
         InMemoryInboxQueryStore inbox = new(store);
-        InboxService service = new(inbox, store, routing, _identity, new RecordingOmnichannelRealtimeNotifier(), _time, NullLogger<InboxService>.Instance);
+        InboxService service = new(inbox, _identity, new RecordingOmnichannelRealtimeNotifier(), _time, NullLogger<InboxService>.Instance);
         RequestContext ctx = PermCtx(_org, _alice, Permissions.OmnichannelConversationRead);
 
         InboxQueryResult above = await service.QueryAsync(ctx, new InboxQuery(), WireTimestamp.MaxUnixMs + 1, Guid.NewGuid(), 10).ConfigureAwait(true);
