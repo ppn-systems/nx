@@ -56,9 +56,6 @@ public sealed class SmoothWheelScrollBehavior
         }
     }
 
-    /// <summary>True while an interpolated mouse-wheel scroll animation is active.</summary>
-    public bool IsAnimating => _isAnimating;
-
     /// <summary>Stops any active scroll interpolation immediately.</summary>
     public void Cancel()
     {

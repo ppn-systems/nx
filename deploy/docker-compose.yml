@@ -49,10 +49,12 @@ services:
     tmpfs: [/tmp]
     mem_limit: 128m
 
-  # One-shot (owner): applies schema migrations as the owner role (migrations run DML on FORCE-RLS tables), then exits.
+  # One-shot (owner): applies schema migrations as the owner role (the baseline creates extensions, the nx_app role and tables, which needs owner rights; migrations carry no DML on FORCE-RLS tables), then exits.
   migrate-init:
     image: ghcr.io/ppn-systems/nx-host:${NX_IMAGE_TAG:?}
     restart: "no"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       postgres-roles-init:
         condition: service_completed_successfully
@@ -106,6 +108,8 @@ services:
   host:
     image: ghcr.io/ppn-systems/nx-host:${NX_IMAGE_TAG:?}
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -122,6 +126,7 @@ services:
       NX_WS_ALLOWED_ORIGINS: ${NX_WS_ALLOWED_ORIGINS:-}
       NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx_runtime;Password=${NX_DB_RUNTIME_PASSWORD?}
       NX_SIDECAR_PUBLIC_URL: ${NX_SIDECAR_PUBLIC_URL?}
+      NX_SIDECAR_INTERNAL_URL: http://sidecar:8080
       NX_STORAGE_TICKET_SECRET: ${NX_STORAGE_TICKET_SECRET?}
       NX_BOOTSTRAP_ORG_SLUG: ${NX_BOOTSTRAP_ORG_SLUG:-}
       NX_BOOTSTRAP_ORG_NAME: ${NX_BOOTSTRAP_ORG_NAME:-}
@@ -204,6 +209,8 @@ services:
   cloudflared:
     image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-2025.11.1}
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN?}

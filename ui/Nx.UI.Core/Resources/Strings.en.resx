@@ -258,12 +258,6 @@
   <data name="RailOmnichannelTooltip" xml:space="preserve">
     <value>Zalo / Facebook omnichannel inbox</value>
   </data>
-  <data name="RailToggleLocaleTooltip" xml:space="preserve">
-    <value>Switch language VI / EN</value>
-  </data>
-  <data name="RailToggleThemeTooltip" xml:space="preserve">
-    <value>Toggle Light / Dark theme</value>
-  </data>
   <data name="RailSignOutTooltip" xml:space="preserve">
     <value>Sign out</value>
   </data>
@@ -357,12 +351,6 @@
   <data name="DetailsTooltip" xml:space="preserve">
     <value>Conversation details</value>
   </data>
-  <data name="PublicReplyModeButton" xml:space="preserve">
-    <value>Reply to customer</value>
-  </data>
-  <data name="InternalNoteModeButton" xml:space="preserve">
-    <value>Internal note (Staff only)</value>
-  </data>
   <data name="QuotingPrefix" xml:space="preserve">
     <value>Replying to </value>
   </data>
@@ -399,14 +387,8 @@
   <data name="CreateChannelModalTitle" xml:space="preserve">
     <value>Create new group</value>
   </data>
-  <data name="ChannelNameLabel" xml:space="preserve">
-    <value>Group name</value>
-  </data>
   <data name="ChannelNamePlaceholder" xml:space="preserve">
     <value>Enter group name...</value>
-  </data>
-  <data name="ChannelTopicLabel" xml:space="preserve">
-    <value>Description (optional)</value>
   </data>
   <data name="ChannelTopicPlaceholder" xml:space="preserve">
     <value>Short description of this group</value>
@@ -426,41 +408,11 @@
   <data name="DetailsAssigneeHeader" xml:space="preserve">
     <value>Assigned staff</value>
   </data>
-  <data name="DetailsTagsHeader" xml:space="preserve">
-    <value>TAGS</value>
-  </data>
-  <data name="DetailsQuickRepliesHeader" xml:space="preserve">
-    <value>QUICK REPLIES (/)</value>
-  </data>
-  <data name="DetailsRoomMembersHeader" xml:space="preserve">
-    <value>ROOM MEMBERS</value>
-  </data>
   <data name="FilterAll" xml:space="preserve">
     <value>All</value>
   </data>
   <data name="FilterUnread" xml:space="preserve">
     <value>Unread</value>
-  </data>
-  <data name="FilterMentions" xml:space="preserve">
-    <value>Mentions</value>
-  </data>
-  <data name="FilterChannels" xml:space="preserve">
-    <value>Channels</value>
-  </data>
-  <data name="FilterDirect" xml:space="preserve">
-    <value>Direct</value>
-  </data>
-  <data name="FilterUnassigned" xml:space="preserve">
-    <value>Unassigned</value>
-  </data>
-  <data name="FilterMine" xml:space="preserve">
-    <value>Mine</value>
-  </data>
-  <data name="FilterZalo" xml:space="preserve">
-    <value>Zalo</value>
-  </data>
-  <data name="FilterMessenger" xml:space="preserve">
-    <value>Messenger</value>
   </data>
   <data name="ThemeSystemLabel" xml:space="preserve">
     <value>System</value>
@@ -510,14 +462,8 @@
   <data name="PresenceOffline" xml:space="preserve">
     <value>Offline</value>
   </data>
-  <data name="ReplyActionLabel" xml:space="preserve">
-    <value>Reply</value>
-  </data>
   <data name="QuoteReplyTooltip" xml:space="preserve">
     <value>Quote reply</value>
-  </data>
-  <data name="QuickReactHeartAccessibleName" xml:space="preserve">
-    <value>React with heart</value>
   </data>
   <data name="InternalNoteCardPrefix" xml:space="preserve">
     <value>INTERNAL NOTE · </value>
@@ -561,14 +507,8 @@
   <data name="RailSettingsTooltip" xml:space="preserve">
     <value>Settings</value>
   </data>
-  <data name="MenuAppearanceLabel" xml:space="preserve">
-    <value>Appearance</value>
-  </data>
   <data name="MenuLanguageLabel" xml:space="preserve">
     <value>Language</value>
-  </data>
-  <data name="DetailsHeaderTitle" xml:space="preserve">
-    <value>Conversation Info</value>
   </data>
   <data name="CurrentLanguageDisplayName" xml:space="preserve">
     <value>English</value>
@@ -695,9 +635,6 @@
   </data>
   <data name="SettingsPasswordChangeSuccess" xml:space="preserve">
     <value>Your password has been updated.</value>
-  </data>
-  <data name="SettingsAddWorkspaceButton" xml:space="preserve">
-    <value>Add another workspace</value>
   </data>
   <data name="SettingsPrivacyActivityHeader" xml:space="preserve">
     <value>Activity &amp; read status</value>
@@ -867,15 +804,6 @@
   <data name="LockScreenUnlockButton" xml:space="preserve">
     <value>Unlock workspace</value>
   </data>
-  <data name="PresenceHidden" xml:space="preserve">
-    <value>Status hidden</value>
-  </data>
-  <data name="AttachmentLoadPreviewButton" xml:space="preserve">
-    <value>Load image preview</value>
-  </data>
-  <data name="AttachmentImageBadge" xml:space="preserve">
-    <value>IMAGE PREVIEW</value>
-  </data>
   <data name="CapturedImagePreviewTitle" xml:space="preserve">
     <value>Captured screenshot</value>
   </data>
@@ -884,9 +812,6 @@
   </data>
   <data name="CapturedImageCleanSummary" xml:space="preserve">
     <value>Clean screenshot captured without window chrome</value>
-  </data>
-  <data name="CapturedImageDefaultBodyFormat" xml:space="preserve">
-    <value>Sent a screenshot ({0})</value>
   </data>
   <data name="ToastCaptureSavedTitle" xml:space="preserve">
     <value>Screenshot captured</value>
@@ -911,9 +836,6 @@
   </data>
   <data name="ClipboardInsertLinkButton" xml:space="preserve">
     <value>Insert</value>
-  </data>
-  <data name="PendingAttachmentPrefix" xml:space="preserve">
-    <value>Attached:</value>
   </data>
   <data name="ProfileModalTitle" xml:space="preserve">
     <value>Profile</value>
@@ -1059,12 +981,6 @@
   <data name="NoLinksSharedText" xml:space="preserve">
     <value>No Links shared in this conversation</value>
   </data>
-  <data name="MutualGroupsCountFormat" xml:space="preserve">
-    <value>{0} mutual groups</value>
-  </data>
-  <data name="ListingMembersCountFormat" xml:space="preserve">
-    <value>Listing members ({0})</value>
-  </data>
   <data name="RoleOwnerLabel" xml:space="preserve">
     <value>Owner</value>
   </data>
@@ -1185,38 +1101,14 @@
   <data name="SearchInChatPlaceholder" xml:space="preserve">
     <value>Type to search</value>
   </data>
-  <data name="SearchInChatEmptyHint" xml:space="preserve">
-    <value>Enter keywords to search messages and files in this conversation</value>
-  </data>
-  <data name="SearchFilterSenderAll" xml:space="preserve">
-    <value>All senders</value>
-  </data>
-  <data name="SearchFilterTimeAll" xml:space="preserve">
-    <value>All time</value>
-  </data>
-  <data name="SearchFilterTime7Days" xml:space="preserve">
-    <value>Last 7 days</value>
-  </data>
-  <data name="SearchFilterTime30Days" xml:space="preserve">
-    <value>Last 30 days</value>
-  </data>
   <data name="BoardAddNoteButton" xml:space="preserve">
     <value>+ Add note</value>
-  </data>
-  <data name="BoardAddReminderButton" xml:space="preserve">
-    <value>+ Add reminder</value>
   </data>
   <data name="BoardTitlePlaceholder" xml:space="preserve">
     <value>Title</value>
   </data>
   <data name="BoardContentPlaceholder" xml:space="preserve">
     <value>Details...</value>
-  </data>
-  <data name="BoardPinnedMessagesHeader" xml:space="preserve">
-    <value>Pinned messages</value>
-  </data>
-  <data name="BoardNoteKindLabel" xml:space="preserve">
-    <value>Note</value>
   </data>
   <data name="BoardReminderKindLabel" xml:space="preserve">
     <value>Reminder</value>
@@ -1230,29 +1122,17 @@
   <data name="WelcomeCardReplyPrompt" xml:space="preserve">
     <value>Press "Reply" to quote a message</value>
   </data>
-  <data name="MessagePinAction" xml:space="preserve">
-    <value>Pin</value>
-  </data>
-  <data name="MessageUnpinAction" xml:space="preserve">
-    <value>Unpin</value>
-  </data>
   <data name="ComposerAttachImageTooltip" xml:space="preserve">
     <value>Send photo</value>
   </data>
   <data name="ComposerAttachFileTooltip" xml:space="preserve">
     <value>Attach file</value>
   </data>
-  <data name="AttachmentSaveButton" xml:space="preserve">
-    <value>Download</value>
-  </data>
   <data name="HeaderLabelTagTooltip" xml:space="preserve">
     <value>Assign label</value>
   </data>
   <data name="HeaderSearchInChatTooltip" xml:space="preserve">
     <value>Search in chat</value>
-  </data>
-  <data name="AdminKeyBadgeTooltip" xml:space="preserve">
-    <value>Group admin</value>
   </data>
   <data name="ShareMessageTooltip" xml:space="preserve">
     <value>Share</value>
@@ -1650,9 +1530,6 @@
   <data name="OmnichannelAssignToMeButton" xml:space="preserve">
     <value>Assign to me</value>
   </data>
-  <data name="OmnichannelUnassignButton" xml:space="preserve">
-    <value>Unassign</value>
-  </data>
   <data name="OmnichannelAssigneeSearchPlaceholder" xml:space="preserve">
     <value>Search colleague...</value>
   </data>
@@ -1665,47 +1542,11 @@
   <data name="OmnichannelCopyHandleTooltip" xml:space="preserve">
     <value>Copy contact handle</value>
   </data>
-  <data name="OmnichannelEditCustomerTooltip" xml:space="preserve">
-    <value>Edit customer info</value>
-  </data>
   <data name="OmnichannelCustomerNamePlaceholder" xml:space="preserve">
     <value>Customer display name</value>
   </data>
   <data name="OmnichannelCustomerHandlePlaceholder" xml:space="preserve">
     <value>Phone number</value>
-  </data>
-  <data name="OmnichannelAddTagButton" xml:space="preserve">
-    <value>Add tag</value>
-  </data>
-  <data name="OmnichannelCustomTagPlaceholder" xml:space="preserve">
-    <value>New tag...</value>
-  </data>
-  <data name="OmnichannelNoTagsHint" xml:space="preserve">
-    <value>No tags assigned</value>
-  </data>
-  <data name="OmnichannelRemoveTagTooltip" xml:space="preserve">
-    <value>Remove tag</value>
-  </data>
-  <data name="OmnichannelPresetTagVip" xml:space="preserve">
-    <value>VIP</value>
-  </data>
-  <data name="OmnichannelPresetTagQuote" xml:space="preserve">
-    <value>Quote</value>
-  </data>
-  <data name="OmnichannelPresetTagEnterprise" xml:space="preserve">
-    <value>Enterprise</value>
-  </data>
-  <data name="OmnichannelPresetTagPriority" xml:space="preserve">
-    <value>Priority</value>
-  </data>
-  <data name="OmnichannelPresetTagServiceInquiry" xml:space="preserve">
-    <value>Service inquiry</value>
-  </data>
-  <data name="OmnichannelPresetTagEscalation" xml:space="preserve">
-    <value>Escalation</value>
-  </data>
-  <data name="OmnichannelPresetTagCalled" xml:space="preserve">
-    <value>Contacted</value>
   </data>
   <data name="OmnichannelAddQuickReplyTooltip" xml:space="preserve">
     <value>Add quick reply</value>
@@ -1745,9 +1586,6 @@
   </data>
   <data name="OmnichannelRemoveAssigneeTooltip" xml:space="preserve">
     <value>Remove assignee</value>
-  </data>
-  <data name="OmnichannelAssignLabelButton" xml:space="preserve">
-    <value>Assign label</value>
   </data>
   <data name="QuickReplyFlyoutTitle" xml:space="preserve">
     <value>Quick replies (/)</value>

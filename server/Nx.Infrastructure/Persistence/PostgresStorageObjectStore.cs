@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -124,6 +125,79 @@ public sealed class PostgresStorageObjectStore : IStorageObjectStore
             _ = first.Parameters.AddWithValue(objectId.Value);
             _ = first.Parameters.AddWithValue(uploaderId.Value);
             _ = first.Parameters.AddWithValue(committedAtUtc);
+
+            object? scalar = await db.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return scalar is not null;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default)
+    {
+        NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(StorageSql.ListOrganizationIds, connection);
+            List<OrganizationId> ids = [];
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    ids.Add(new OrganizationId(reader.GetGuid(0)));
+                }
+            }
+
+            return ids;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<PendingObjectRef>> ListExpiredPendingObjectsAsync(
+        OrganizationId organizationId,
+        DateTimeOffset createdBeforeUtc,
+        int limit,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.ListExpiredPendingObjects);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(createdBeforeUtc);
+            _ = first.Parameters.AddWithValue(limit);
+
+            List<PendingObjectRef> items = [];
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    items.Add(new PendingObjectRef(new StorageObjectId(reader.GetGuid(0)), reader.GetString(1)));
+                }
+            }
+
+            return items;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> DeleteExpiredPendingObjectAsync(
+        OrganizationId organizationId,
+        StorageObjectId objectId,
+        DateTimeOffset createdBeforeUtc,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.DeleteExpiredPendingObject);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(objectId.Value);
+            _ = first.Parameters.AddWithValue(createdBeforeUtc);
 
             object? scalar = await db.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             await db.CommitAsync(ct).ConfigureAwait(false);

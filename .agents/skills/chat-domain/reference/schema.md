@@ -16,7 +16,7 @@ belong to the auth domain and are only referenced here.
   they are painful to migrate).
 - Soft state columns (`recalled_at`, `archived_at`, `left_at`) instead of deletes where
   the seq stream or audit depends on the row.
-- Migrations: plain versioned `.sql` files embedded in `Nx.Infrastructure` and applied by `SqlMigrationRunner` (`pg_advisory_lock` + SHA-256 checksums in `schema_migrations`, 100% Native AOT-safe).
+- Migrations: `NNNN_<slug>.sql` files (four digits, ordinal order) embedded in `Nx.Infrastructure` and applied by `SqlMigrationRunner` (`pg_advisory_lock`; Keccak-256 checksums in `schema_migrations`; forward-only and idempotent; AOT-safe). `0001_baseline.sql` is the squash of the pre-release scripts; the next file is `0002_<slug>.sql`; recorded scripts are never edited; a history without the baseline is refused (`LegacyMigrationHistoryException`). Every schema change updates `tests/server/Nx.Application.Tests/Snapshots/schema-catalog.txt` in the same PR.
 
 ## Extensions and text search config
 

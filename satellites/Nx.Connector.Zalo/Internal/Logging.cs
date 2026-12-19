@@ -32,9 +32,6 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5206, Level = LogLevel.Warning, Message = "Failed to process inbound message for account {ChannelAccountId}.")]
     public static partial void InboundFailed(this ILogger logger, Exception exception, Guid channelAccountId);
 
-    [LoggerMessage(EventId = 5207, Level = LogLevel.Warning, Message = "Could not start a login for account {ChannelAccountId} ({Reason}).")]
-    public static partial void LoginFailed(this ILogger logger, Guid channelAccountId, string reason);
-
     [LoggerMessage(EventId = 5208, Level = LogLevel.Information, Message = "Zalo uid lease for account {ChannelAccountId} is held by another replica; not starting.")]
     public static partial void LeaseUnavailable(this ILogger logger, Guid channelAccountId);
 

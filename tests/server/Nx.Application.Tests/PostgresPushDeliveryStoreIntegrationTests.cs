@@ -3,10 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Reflection;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -86,19 +83,6 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         {
             await _postgres.DisposeAsync().ConfigureAwait(false);
         }
-    }
-
-    [Fact]
-    public async Task Migration0003_AppliesTwice_Idempotent()
-    {
-        string sql = ReadMigration0003();
-        for (int i = 0; i < 2; i++)
-        {
-            await this.ExecAsync(sql).ConfigureAwait(true);
-        }
-
-        Assert.True(await this.ScalarAsync<bool>("SELECT relforcerowsecurity FROM pg_class WHERE relname = 'push_device';").ConfigureAwait(true));
-        Assert.Equal(1, await this.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_notification_outbox_notify';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -320,15 +304,6 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         Platform = platform,
         Token = token,
     };
-
-    private static string ReadMigration0003()
-    {
-        Assembly infra = typeof(SqlMigrationRunner).Assembly;
-        using Stream stream = infra.GetManifestResourceStream("Nx.Infrastructure.Migrations.Scripts.0003_push_delivery.sql")
-            ?? throw new InvalidOperationException("Missing 0003 migration resource.");
-        using StreamReader reader = new(stream, Encoding.UTF8);
-        return reader.ReadToEnd();
-    }
 
     private async Task<(OrganizationId Org, MemberId Member, RoomId Room)> SeedOrganizationAsync(string slug)
     {

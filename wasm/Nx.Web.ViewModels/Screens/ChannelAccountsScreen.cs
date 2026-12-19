@@ -178,7 +178,12 @@ public sealed class ChannelAccountsScreen : IDisposable
     }
 
     /// <summary>Loads the account list.</summary>
-    public Task LoadAsync(CancellationToken ct = default) => this.LoadCoreAsync(this.Rows.Count == 0, ct, explicitLoad: true);
+    /// <param name="ct">Cancels only this caller's wait; the shared request keeps running for the screen.</param>
+    public Task LoadAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return this.LoadCoreAsync(this.Rows.Count == 0, ct, explicitLoad: true);
+    }
 
     /// <summary>Disconnects <paramref name="row"/>; the new state arrives from the server.</summary>
     public Task<bool> DisconnectAsync(ChannelAccountSnapshot row)
@@ -249,8 +254,10 @@ public sealed class ChannelAccountsScreen : IDisposable
     // At most one list request runs at a time. A poll never queues behind a running load; an explicit load
     // (sync, command reload, picker or Zalo callback) arriving meanwhile is answered by exactly one follow-up
     // load, so a command's reload is never lost.
+    // The shared request never carries a caller's token: a caller's token only ends that caller's own wait.
     private Task LoadCoreAsync(bool showSkeleton, CancellationToken ct, bool explicitLoad)
     {
+        Task shared;
         if (_loading)
         {
             if (!explicitLoad)
@@ -260,14 +267,18 @@ public sealed class ChannelAccountsScreen : IDisposable
 
             _rerun = true;
             _followUp ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            return _followUp.Task;
+            shared = _followUp.Task;
+        }
+        else
+        {
+            _loading = true;
+            shared = this.RunLoadsAsync(showSkeleton);
         }
 
-        _loading = true;
-        return this.RunLoadsAsync(showSkeleton, ct);
+        return ct.CanBeCanceled ? shared.WaitAsync(ct) : shared;
     }
 
-    private async Task RunLoadsAsync(bool showSkeleton, CancellationToken ct)
+    private async Task RunLoadsAsync(bool showSkeleton)
     {
         try
         {
@@ -278,7 +289,7 @@ public sealed class ChannelAccountsScreen : IDisposable
                 _rerun = false;
                 try
                 {
-                    await this.LoadOnceAsync(skeleton, ct).ConfigureAwait(false);
+                    await this.LoadOnceAsync(skeleton).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -304,7 +315,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         }
     }
 
-    private async Task LoadOnceAsync(bool showSkeleton, CancellationToken ct)
+    private async Task LoadOnceAsync(bool showSkeleton)
     {
         IOmnichannelSocketClient? client = _client();
         if (client is null)
@@ -321,7 +332,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         bool discarded = false;
         try
         {
-            ListChannelAccountsOutcome outcome = await client.ListChannelAccountsAsync(ct).ConfigureAwait(false);
+            ListChannelAccountsOutcome outcome = await client.ListChannelAccountsAsync(CancellationToken.None).ConfigureAwait(false);
             if (generation != _generation || !ReferenceEquals(client, _client()))
             {
                 // The connection was replaced while the request ran: the new connection's own load owns the state.
@@ -340,8 +351,9 @@ public sealed class ChannelAccountsScreen : IDisposable
                 this.IsForbidden = outcome.Status == OpStatus.Forbidden;
             }
         }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex) || ex is OperationCanceledException)
         {
+            // No caller token reaches the request, so a cancellation is a client-side time-out (as in RunPollAsync).
             if (generation != _generation)
             {
                 discarded = true;

@@ -41,13 +41,12 @@ internal static class PresignEndpoints
             if (presigner is not null)
             {
                 string presignedUrl = presigner.CreatePresignedUrl(
-                    ticket.Method,
-                    ticket.ObjectKey,
+                    ticket,
                     nowUtc,
                     StorageDomainPolicy.TicketLifetime);
 
                 logger.PresignUrlIssued(ticket.OrganizationId.Value, ticket.ObjectId.Value, ticket.Method);
-                return Results.Ok(new PresignResponse(presignedUrl, ticket.Method, ticket.ExpiresAtUnixMs));
+                return Results.Ok(new PresignResponse(presignedUrl, ticket.Method, ticket.ExpiresAtUnixMs, SignedContentType(ticket)));
             }
 
             if (!options.IsDevelopment)
@@ -60,7 +59,10 @@ internal static class PresignEndpoints
             string baseUrl = $"{httpRequest.Scheme}://{httpRequest.Host}";
             string devUrl = $"{baseUrl}/storage/objects/{ticket.OrganizationId.Value:N}/{ticket.ObjectId.Value:N}?ticket={encodedTicket}";
             logger.PresignUrlIssued(ticket.OrganizationId.Value, ticket.ObjectId.Value, ticket.Method);
-            return Results.Ok(new PresignResponse(devUrl, ticket.Method, ticket.ExpiresAtUnixMs));
+            return Results.Ok(new PresignResponse(devUrl, ticket.Method, ticket.ExpiresAtUnixMs, SignedContentType(ticket)));
         });
     }
+
+    private static string? SignedContentType(StoragePresignTicket ticket)
+        => string.Equals(ticket.Method, "PUT", StringComparison.Ordinal) ? ticket.ContentType : null;
 }

@@ -31,6 +31,10 @@ internal sealed class PgTurnCountingRelay : IAsyncDisposable
     private int _turns;
     private int _lastDirection = DirectionNone;
     private int _nextConnectionId;
+    private int _exchanges;
+    private int _connectionsAccepted;
+    private readonly Lock _traceGate = new();
+    private readonly System.Text.StringBuilder _trace = new();
 
     internal PgTurnCountingRelay(string upstreamHost, int upstreamPort)
     {
@@ -41,6 +45,24 @@ internal sealed class PgTurnCountingRelay : IAsyncDisposable
     internal int Port { get; private set; }
 
     internal int Turns => Volatile.Read(ref _turns);
+
+    /// <summary>PostgreSQL Sync + Query messages seen client-to-server since <see cref="Reset"/>, independent of socket slicing.</summary>
+    internal int Exchanges => Volatile.Read(ref _exchanges);
+
+    /// <summary>Connections accepted since the relay started (not cleared by <see cref="Reset"/>).</summary>
+    internal int ConnectionsAccepted => Volatile.Read(ref _connectionsAccepted);
+
+    /// <summary>Per-message protocol tags since <see cref="Reset"/> (newest 256), plus the current <see cref="Turns"/>.</summary>
+    internal string Trace
+    {
+        get
+        {
+            lock (_traceGate)
+            {
+                return $"turns={this.Turns} exchanges={this.Exchanges} tags={_trace}";
+            }
+        }
+    }
 
     internal void Start()
     {
@@ -54,6 +76,11 @@ internal sealed class PgTurnCountingRelay : IAsyncDisposable
     {
         _ = Interlocked.Exchange(ref _turns, 0);
         Volatile.Write(ref _lastDirection, DirectionNone);
+        _ = Interlocked.Exchange(ref _exchanges, 0);
+        lock (_traceGate)
+        {
+            _ = _trace.Clear();
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -91,7 +118,9 @@ internal sealed class PgTurnCountingRelay : IAsyncDisposable
                 await upstream.ConnectAsync(_upstreamHost, _upstreamPort, ct).ConfigureAwait(false);
                 int id = Interlocked.Increment(ref _nextConnectionId);
                 _connections[id] = (client, upstream);
-                _tasks.Add(Task.Run(() => this.PumpAsync(client, upstream, DirectionClientToServer, ct), ct));
+                _ = Interlocked.Increment(ref _connectionsAccepted);
+                PgFrameCounter counter = new(this.OnMessage);
+                _tasks.Add(Task.Run(() => this.PumpAsync(client, upstream, DirectionClientToServer, ct, counter), ct));
                 _tasks.Add(Task.Run(() => this.PumpAsync(upstream, client, DirectionServerToClient, ct), ct));
             }
         }
@@ -101,7 +130,24 @@ internal sealed class PgTurnCountingRelay : IAsyncDisposable
         }
     }
 
-    private async Task PumpAsync(TcpClient source, TcpClient target, int direction, CancellationToken ct)
+    private void OnMessage(char tag)
+    {
+        if (tag is 'S' or 'Q')
+        {
+            _ = Interlocked.Increment(ref _exchanges);
+        }
+
+        lock (_traceGate)
+        {
+            _ = _trace.Append(tag);
+            if (_trace.Length > PgFrameCounter.TraceCapacity)
+            {
+                _ = _trace.Remove(0, _trace.Length - PgFrameCounter.TraceCapacity);
+            }
+        }
+    }
+
+    private async Task PumpAsync(TcpClient source, TcpClient target, int direction, CancellationToken ct, PgFrameCounter? counter = null)
     {
         byte[] buffer = new byte[BufferSize];
         try
@@ -116,6 +162,7 @@ internal sealed class PgTurnCountingRelay : IAsyncDisposable
                     break;
                 }
 
+                counter?.Feed(buffer.AsSpan(0, read));
                 if (direction == DirectionClientToServer)
                 {
                     if (Interlocked.Exchange(ref _lastDirection, DirectionClientToServer) != DirectionClientToServer)

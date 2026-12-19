@@ -51,6 +51,9 @@ internal sealed class HostOptions
 
     public string SidecarPublicUrl { get; init; } = "http://localhost:57301";
 
+    /// <summary>In-network sidecar URL the Host uses for storage object verification and sweeping (no default).</summary>
+    public string? SidecarInternalUrl { get; init; }
+
     public string? StorageTicketSecret { get; init; }
 
     /// <summary>
@@ -109,6 +112,7 @@ internal sealed class HostOptions
             BootstrapOwnerDisplayName = ReadOptional("NX_BOOTSTRAP_OWNER_NAME"),
             BootstrapOwnerPassword = ReadOptional("NX_BOOTSTRAP_OWNER_PASSWORD"),
             SidecarPublicUrl = ReadOptional("NX_SIDECAR_PUBLIC_URL") ?? "http://localhost:57301",
+            SidecarInternalUrl = ReadOptional("NX_SIDECAR_INTERNAL_URL"),
             StorageTicketSecret = ReadOptional("NX_STORAGE_TICKET_SECRET"),
             WebSocketAllowedOrigins = ParseAllowedOrigins(Environment.GetEnvironmentVariable(AllowedOriginsVariable)),
         };
