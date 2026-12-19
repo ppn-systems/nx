@@ -4,6 +4,7 @@ Bản dump logic của PostgreSQL (`pg_dump -Fc`) được **mã hóa trên host
 
 - **Production bắt buộc** có đủ cấu hình sao lưu: thiếu hoặc sai thì `deploy.yml` dừng trước khi SSH (`deploy/backup/check-config.sh`) và `remote-deploy.sh` kiểm tra lại trên host.
 - **Staging tùy chọn:** bật cả bộ 5 khóa bắt buộc hoặc bỏ cả bộ (không có dịch vụ `db-backup`, không có file dump nào trên host).
+- Container `db-backup` chạy bằng uid 70 (`postgres`): các file trong volume `nx_host_identity` (mount `:ro` tại `/identity`) phải đọc được bởi uid 70, nếu không bản sao lưu định danh sẽ lỗi và log cảnh báo. Volume spool `nx_db_backup_spool` thuộc uid 70 nhờ `chown` trong image.
 - Release đầu tiên có `nx-db-backup` phải được build bởi `packages.yml` và deploy staging trước khi deploy production. **Không hỗ trợ rollback về tag cũ hơn bản 143**: image `nx-db-backup:<tag cũ>` không tồn tại.
 
 ## Phạm vi và RPO/RTO

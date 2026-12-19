@@ -17,7 +17,7 @@ Image **chỉ** được build khi publish một GitHub Release hoặc chạy ta
 
 ## Sao lưu
 
-`db-backup` (compose profile `backup`) tạo dump PostgreSQL mã hóa bằng `age` mỗi ngày và `remote-deploy.sh` chạy thêm một bản trước mỗi lần deploy, đẩy lên bucket S3 riêng (khác bucket media). **Production từ chối deploy nếu thiếu cấu hình sao lưu**; staging tùy chọn. Release đầu tiên chứa `nx-db-backup` phải được deploy staging trước production, và không thể rollback về tag cũ hơn. Chi tiết, quản lý khóa, khôi phục và diễn tập hằng quý: [restore.md](restore.md). Các khóa `NX_BACKUP_*`: [secrets-and-variables.md](secrets-and-variables.md).
+`db-backup` (compose profile `backup`) tạo dump PostgreSQL mã hóa bằng `age` mỗi ngày và `remote-deploy.sh` chạy thêm một bản trước mỗi lần deploy, đẩy lên bucket S3 riêng (khác bucket media). **Production từ chối deploy nếu thiếu cấu hình sao lưu**; staging tùy chọn. Release đầu tiên chứa `nx-db-backup` phải được deploy staging trước production, và không thể rollback về tag cũ hơn. `db-backup` chạy bằng uid 70: file định danh host mount `:ro` phải đọc được bởi uid 70. Chi tiết, quản lý khóa, khôi phục và diễn tập hằng quý: [restore.md](restore.md). Các khóa `NX_BACKUP_*`: [secrets-and-variables.md](secrets-and-variables.md).
 
 ## Self-host object storage (SeaweedFS)
 

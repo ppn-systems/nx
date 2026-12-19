@@ -376,8 +376,9 @@ case_production_without_backup_target_is_refused() {
 case_staging_without_backup_target_skips_backup() {
   local n=staging_without_backup_target_skips_backup; new_case $n; run_deploy
   [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
-  if has 'db-backup' "$C/docker.log"; then fail $n "db-backup touched"; return; fi
-  if has 'profile backup' "$C/docker.log"; then fail $n "backup profile enabled"; return; fi
+  # Only the cleanup `rm -sf db-backup` may mention it: never pulled, run or started.
+  if has 'pull db-backup|db-backup once|up -d.*backup' "$C/docker.log"; then fail $n "db-backup pulled/run"; return; fi
+  if grep 'profile backup' "$C/docker.log" | grep -qv 'profile backup rm -sf db-backup$'; then fail $n "backup profile enabled"; return; fi
   pass $n
 }
 
@@ -417,6 +418,18 @@ case_predeploy_backup_skipped_on_fresh_host() {
   DEPLOY_TARGET=production run_deploy STUB_NO_POSTGRES=1
   [ "$RC" = 1 ] || { fail $n "stopped postgres with a volume must fail, exit $RC"; return; }
   if has ' (pull$|up -d)' "$C/docker.log"; then fail $n "pull/up ran"; return; fi
+  pass $n
+}
+
+case_unconfigured_backup_removes_running_db_backup() {
+  local n=unconfigured_backup_removes_running_db_backup; new_case $n
+  run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
+  check $n "db-backup not removed" has 'profile backup rm -sf db-backup' "$C/docker.log" || return
+  new_case ${n}_configured; backup_fragment
+  DEPLOY_TARGET=production run_deploy
+  [ "$RC" = 0 ] || { fail $n "configured exit $RC"; return; }
+  if has 'rm -sf db-backup' "$C/docker.log"; then fail $n "configured backup was removed"; return; fi
   pass $n
 }
 

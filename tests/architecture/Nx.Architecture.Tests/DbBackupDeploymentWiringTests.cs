@@ -172,6 +172,9 @@ public sealed partial class DbBackupDeploymentWiringTests
         }
 
         Assert.Contains("USER 70:70", dockerfile, StringComparison.Ordinal);
+        int chown = dockerfile.IndexOf("chown 70:70 /spool", StringComparison.Ordinal);
+        Assert.True(chown >= 0 && chown < dockerfile.IndexOf("USER 70:70", StringComparison.Ordinal), "/spool must be owned by uid 70 before USER");
+        Assert.Contains("mkdir -p /spool /identity", dockerfile, StringComparison.Ordinal);
         Assert.DoesNotContain("ADD http", dockerfile, StringComparison.Ordinal);
     }
 

@@ -109,6 +109,11 @@ compose() { "${compose_base[@]}" ${profile_args[@]+"${profile_args[@]}"} "$@"; }
 # Only containers are removed: PostgreSQL inbox/outbox rows stay, re-enabling resumes.
 stop_deselected_connectors() {
   local name item selected
+  # Same for the backup service: when the (possibly rolled-back) configuration has no backup target,
+  # a running db-backup container must not keep running with the old settings.
+  if [ "$backup_enabled" -ne 1 ]; then
+    "${compose_base[@]}" --profile backup rm -sf db-backup || return 1
+  fi
   for name in "${all_connectors[@]}"; do
     selected=0
     for item in ${selected_connectors[@]+"${selected_connectors[@]}"}; do
