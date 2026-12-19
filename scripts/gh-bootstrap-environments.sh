@@ -25,6 +25,8 @@ CATALOG=(
   "secret|FCM_SERVICE_ACCOUNT_JSON_B64|reserved"
   "secret|APNS_AUTH_KEY_P8_B64|reserved"
   "secret|WNS_CLIENT_SECRET|reserved"
+  "secret|CLOUDFLARE_API_TOKEN|reserved"
+  "secret|CLOUDFLARE_ACCOUNT_ID|reserved"
   "variable|DEPLOY_SSH_HOST|required"
   "variable|DEPLOY_SSH_USER|required"
   "variable|DEPLOY_PATH|required"
@@ -47,6 +49,18 @@ CATALOG=(
   "variable|APNS_BUNDLE_ID|reserved"
   "variable|APNS_USE_SANDBOX|reserved"
   "variable|WNS_CLIENT_ID|reserved"
+  "variable|NX_WS_ALLOWED_ORIGINS|optional"
+  "variable|NX_S3_SSE|optional"
+  "variable|NX_ZALO_MEDIA_MAX_BYTES|optional"
+  "variable|NX_ZALO_MEDIA_HOST_SUFFIXES|optional"
+  "variable|NX_SELF_HOST_STORAGE|optional"
+  "variable|NX_MAX_CONNECTIONS|optional"
+  "variable|NX_TRUSTED_PROXIES|optional"
+  "variable|NX_CLIENT_IP_HEADER|optional"
+  "variable|ADMIN_PAGES_PROJECT|reserved"
+  "variable|ADMIN_WEBSOCKET_URL|reserved"
+  "variable|ADMIN_SERVER_PUBLIC_KEY|reserved"
+  "variable|ADMIN_ORGANIZATION_SLUG|optional"
 )
 # Not prompted here: set per repository (optional) / computed by the workflow.
 REPO_LEVEL=("secret|GH_PACKAGES_TOKEN|optional")
