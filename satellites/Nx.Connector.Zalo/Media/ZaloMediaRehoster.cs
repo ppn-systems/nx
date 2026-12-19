@@ -120,7 +120,7 @@ internal sealed class ZaloMediaRehoster : IDisposable
             }
 
             // The provider's declared type is only a claim: the sniffed bytes decide whether this kind accepts them.
-            if (!Accepts(kind, download.ContentType))
+            if (!IsKindSatisfiedBy(kind, download.ContentType))
             {
                 _logger.MediaDownloadFailed(kindName, MediaDownloadFailure.TypeMismatch);
                 return null;
@@ -141,15 +141,17 @@ internal sealed class ZaloMediaRehoster : IDisposable
         }
     }
 
-    private static bool Accepts(ZaloMediaKind kind, string sniffedType)
-        => kind switch
-        {
-            ZaloMediaKind.Image or ZaloMediaKind.Avatar => sniffedType.StartsWith("image/", StringComparison.Ordinal),
-            ZaloMediaKind.Video => sniffedType.StartsWith("video/", StringComparison.Ordinal),
-            ZaloMediaKind.Audio => sniffedType.StartsWith("audio/", StringComparison.Ordinal) || sniffedType == "video/mp4",
-            ZaloMediaKind.Document => true,
-            _ => false,
-        };
+    private static bool IsKindSatisfiedBy(ZaloMediaKind kind, string sniffedType)
+        => MediaSniffer.IsAcceptable(
+            sniffedType,
+            kind switch
+            {
+                ZaloMediaKind.Image or ZaloMediaKind.Avatar => MediaFamily.Image,
+                ZaloMediaKind.Video => MediaFamily.Video,
+                ZaloMediaKind.Audio => MediaFamily.Audio,
+                ZaloMediaKind.Document => MediaFamily.Any,
+                _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+            });
 
     private async Task<RehostedMedia?> StoreAsync(OrganizationId organizationId, MediaDownloadResult download, string fileName, string kindName, CancellationToken ct)
     {
@@ -198,22 +200,6 @@ internal sealed class ZaloMediaRehoster : IDisposable
             name = name[..StorageDomainPolicy.MaxFileNameLength];
         }
 
-        return name.Length > 0 ? name : contentType switch
-        {
-            "image/jpeg" => "image.jpg",
-            "image/png" => "image.png",
-            "image/gif" => "image.gif",
-            "image/webp" => "image.webp",
-            "video/mp4" => "video.mp4",
-            "video/quicktime" => "video.mov",
-            "video/webm" => "video.webm",
-            "audio/mp4" => "audio.m4a",
-            "audio/mpeg" => "audio.mp3",
-            "audio/aac" => "audio.aac",
-            "audio/ogg" => "audio.ogg",
-            "audio/wav" => "audio.wav",
-            "application/pdf" => "file.pdf",
-            _ => "file.bin",
-        };
+        return name.Length > 0 ? name : MediaFileName.DefaultFor(contentType);
     }
 }

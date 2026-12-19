@@ -107,10 +107,9 @@ public static class Program
                 logger.MediaNotConfigured();
             }
 
-            S3MediaBlobStore? blobs = mediaOptions is null ? null : new S3MediaBlobStore(mediaOptions.ToS3Settings());
+            S3MediaBlobStore? blobs = mediaOptions is null ? null : new S3MediaBlobStore(mediaOptions.S3);
             using S3MediaBlobStore? blobsScope = blobs;
             MessengerOutboundSender sender = new(outboundJobs, accounts, graph, options, TimeProvider.System, logger, pageTokens, new PostgresMediaObjectStore(dataSource), blobs);
-            MessengerOutboundDispatcher dispatcher = new(sender, logger);
             GuardedMediaDownloader? downloader = mediaOptions is null
                 ? null
                 : new GuardedMediaDownloader(mediaOptions.HostSuffixes, mediaOptions.MaxBytes, mediaOptions.DownloadTimeout, MediaSniffer.SniffContentType);
@@ -121,8 +120,8 @@ public static class Program
             using SemaphoreSlim mediaConcurrency = new(mediaOptions?.Concurrency ?? 1);
             PostgresInboundEventStore inboundEvents = new(dataSource);
             MessengerInboundMediaProcessor mediaProcessor = new(inboundEvents, new PostgresMessengerMediaEventStore(dataSource), accounts, rehoster, mediaConcurrency, logger);
-            MessengerMediaDispatcher mediaDispatcher = new(mediaProcessor, logger);
-            MessengerConnectorSupervisor supervisor = new(channelRegistry, accounts, listener, sender, dispatcher, mediaDispatcher, options.SweepInterval, TimeProvider.System, logger);
+            MessengerMediaPump mediaDispatcher = new(mediaProcessor, logger);
+            MessengerConnectorSupervisor supervisor = new(channelRegistry, accounts, listener, sender, mediaDispatcher, options.SweepInterval, TimeProvider.System, logger);
 
             logger.Started(options.Environment);
             await supervisor.RunAsync(shutdown.Token).ConfigureAwait(false);

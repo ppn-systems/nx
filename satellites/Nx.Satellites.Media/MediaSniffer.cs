@@ -6,9 +6,39 @@ using System.Buffers.Binary;
 
 namespace Nx.Satellites.Media;
 
+/// <summary>The media family a provider declares for an attachment; the sniffed type must belong to it.</summary>
+public enum MediaFamily
+{
+    /// <summary>Sniffed type must be <c>image/*</c>.</summary>
+    Image,
+
+    /// <summary>Sniffed type must be <c>video/*</c>.</summary>
+    Video,
+
+    /// <summary>Sniffed type must be <c>audio/*</c> or <c>video/mp4</c>.</summary>
+    Audio,
+
+    /// <summary>Any sniffed type is acceptable.</summary>
+    Any,
+}
+
 /// <summary>Content-type and dimension detection from magic bytes; the provider's declared type is never trusted.</summary>
 public static class MediaSniffer
 {
+    /// <summary>Returns whether <paramref name="sniffedContentType"/> agrees with the declared <paramref name="family"/>.</summary>
+    public static bool IsAcceptable(string sniffedContentType, MediaFamily family)
+    {
+        ArgumentNullException.ThrowIfNull(sniffedContentType);
+        return family switch
+        {
+            MediaFamily.Image => sniffedContentType.StartsWith("image/", StringComparison.Ordinal),
+            MediaFamily.Video => sniffedContentType.StartsWith("video/", StringComparison.Ordinal),
+            MediaFamily.Audio => sniffedContentType.StartsWith("audio/", StringComparison.Ordinal) || sniffedContentType == "video/mp4",
+            MediaFamily.Any => true,
+            _ => false,
+        };
+    }
+
     /// <summary>Content type returned for unrecognised bytes.</summary>
     public const string OctetStream = "application/octet-stream";
 

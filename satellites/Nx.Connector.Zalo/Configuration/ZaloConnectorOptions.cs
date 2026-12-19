@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Globalization;
+using Nx.Satellites.Runtime;
 using Nx.Connector.Zalo.Media;
 
 namespace Nx.Connector.Zalo.Configuration;
@@ -48,8 +48,9 @@ internal sealed class ZaloConnectorOptions
     {
         ArgumentNullException.ThrowIfNull(lookup);
 
-        string connectionString = Require(lookup, PostgresVariable);
-        string keyText = Require(lookup, SecretKeyVariable);
+        EnvironmentReader reader = new(lookup, static message => new ZaloConfigurationException(message));
+        string connectionString = reader.Require(PostgresVariable);
+        string keyText = reader.Require(SecretKeyVariable);
 
         byte[] key = new byte[SecretKeyLength];
         if (!Convert.TryFromBase64String(keyText, key, out int written) || written != SecretKeyLength)
@@ -57,7 +58,7 @@ internal sealed class ZaloConnectorOptions
             throw new ZaloConfigurationException($"{SecretKeyVariable} must be the base64 encoding of exactly {SecretKeyLength} bytes.");
         }
 
-        int callTimeoutSeconds = ReadInt(lookup, "NX_ZALO_CALL_TIMEOUT_SECONDS", 30, 1);
+        int callTimeoutSeconds = reader.ReadInt("NX_ZALO_CALL_TIMEOUT_SECONDS", 30, 1);
         if (callTimeoutSeconds > MaxCallTimeoutSeconds)
         {
             throw new ZaloConfigurationException("Environment variable NX_ZALO_CALL_TIMEOUT_SECONDS must be an integer between 1 and 40.");
@@ -68,28 +69,11 @@ internal sealed class ZaloConnectorOptions
             ConnectionString = connectionString,
             SecretKey = key,
             Environment = lookup("NX_ENVIRONMENT") is { Length: > 0 } environment ? environment : "production",
-            SweepInterval = TimeSpan.FromSeconds(ReadInt(lookup, "NX_ZALO_SWEEP_SECONDS", 30, 1)),
-            MaxAccounts = ReadInt(lookup, "NX_ZALO_MAX_ACCOUNTS", 50, 1),
-            SendMinInterval = TimeSpan.FromMilliseconds(ReadInt(lookup, "NX_ZALO_SEND_MIN_INTERVAL_MS", 1500, 0)),
+            SweepInterval = TimeSpan.FromSeconds(reader.ReadInt("NX_ZALO_SWEEP_SECONDS", 30, 1)),
+            MaxAccounts = reader.ReadInt("NX_ZALO_MAX_ACCOUNTS", 50, 1),
+            SendMinInterval = TimeSpan.FromMilliseconds(reader.ReadInt("NX_ZALO_SEND_MIN_INTERVAL_MS", 1500, 0)),
             CallTimeout = TimeSpan.FromSeconds(callTimeoutSeconds),
             Media = ZaloMediaOptions.Load(lookup),
         };
-    }
-
-    internal static string Require(Func<string, string?> lookup, string name)
-        => lookup(name) is { Length: > 0 } value
-            ? value
-            : throw new ZaloConfigurationException($"Required environment variable {name} is not set.");
-
-    internal static int ReadInt(Func<string, string?> lookup, string name, int fallback, int minimum)
-    {
-        if (lookup(name) is not { Length: > 0 } text)
-        {
-            return fallback;
-        }
-
-        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int value) && value >= minimum
-            ? value
-            : throw new ZaloConfigurationException($"Environment variable {name} must be an integer >= {minimum}.");
     }
 }
