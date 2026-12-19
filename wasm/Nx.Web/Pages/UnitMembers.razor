@@ -12,7 +12,7 @@
         <a class="btn btn--secondary" href="units">@L["UnitMembers_Back"]</a>
         @if (_screen.CanManage)
         {
-            <button id="unit-members-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="button" disabled="@(!_screen.IsDirty || _screen.IsBusy)" @onclick="SaveAsync">@L["Common_Save"]</button>
+            <button id="unit-members-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="button" disabled="@(!_screen.CanSave || _screen.IsBusy)" @onclick="SaveAsync">@L["Common_Save"]</button>
         }
     </div>
 </div>

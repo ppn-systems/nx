@@ -1,9 +1,11 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Identity.C2S;
 
@@ -13,8 +15,17 @@ namespace Nx.Contracts.Identity.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class RegisterPushDevice : PacketBase<RegisterPushDevice>, IPacketStaticOpcode
+public sealed partial class RegisterPushDevice : PacketBase<RegisterPushDevice>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="Token"/>; must equal <c>PushDeviceService.MaxTokenLength</c>.</summary>
+    public const int MaxToken = 4096;
+
+    /// <summary>Wire-level bound for <see cref="AppId"/>; must equal <c>PushDeviceService.MaxAppIdLength</c>.</summary>
+    public const int MaxAppId = 200;
+
+    /// <summary>Wire-level bound for <see cref="Locale"/>; must equal a fixed product bound (no service limit).</summary>
+    public const int MaxLocale = 16;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.RegisterPushDevice;
 
@@ -37,4 +48,29 @@ public sealed partial class RegisterPushDevice : PacketBase<RegisterPushDevice>,
     /// <summary>Device locale (<c>vi-VN</c> or <c>en-US</c>).</summary>
     [SerializeOrder(4)]
     public string Locale { get; set; } = "vi-VN";
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.Token, MaxToken))
+        {
+            failureReason = "Token exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.Within(this.AppId, MaxAppId))
+        {
+            failureReason = "AppId exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.Within(this.Locale, MaxLocale))
+        {
+            failureReason = "Locale exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

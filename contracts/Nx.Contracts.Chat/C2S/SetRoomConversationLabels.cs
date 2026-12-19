@@ -2,9 +2,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Chat.C2S;
 
@@ -14,8 +16,11 @@ namespace Nx.Contracts.Chat.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class SetRoomConversationLabels : PacketBase<SetRoomConversationLabels>, IPacketStaticOpcode
+public sealed partial class SetRoomConversationLabels : PacketBase<SetRoomConversationLabels>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="LabelIds"/>; must equal ChatDomainPolicy.MaxLabelsPerMember.</summary>
+    public const int MaxLabelIds = 32;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => ChatOpCode.SetRoomConversationLabels;
 
@@ -26,4 +31,17 @@ public sealed partial class SetRoomConversationLabels : PacketBase<SetRoomConver
     /// <summary>Label identifiers to assign to the room.</summary>
     [SerializeOrder(1)]
     public Guid[] LabelIds { get; set; } = [];
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.LabelIds, MaxLabelIds))
+        {
+            failureReason = "LabelIds exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

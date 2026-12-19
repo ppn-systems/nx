@@ -337,6 +337,12 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
             }
         }
 
+        if (!Composer.ComposerLimits.SelectionFits(roomIds.Count, Composer.ComposerLimits.MaxRoomsPerLabel))
+        {
+            this.ValidationError = string.Format(System.Globalization.CultureInfo.CurrentCulture, _loc.Get("LabelRoomLimitExceededFormat"), Composer.ComposerLimits.MaxRoomsPerLabel);
+            return;
+        }
+
         int sortOrder = this.IsExistingLabel
             ? this.FindExistingSortOrder(_editingLabelId)
             : this.Items.Count;

@@ -3,6 +3,7 @@
 
 using System;
 using Nalix.Abstractions.Serialization;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Omnichannel;
 
@@ -13,6 +14,12 @@ namespace Nx.Contracts.Omnichannel;
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class RoutingSettingsWire
 {
+    /// <summary>Wire-level bound for <see cref="WorkingDays"/>; must equal <c>RoutingSettingsService.MaxWorkingDays</c>.</summary>
+    public const int MaxWorkingDays = 28;
+
+    /// <summary>Wire-level bound for <see cref="Agents"/>; must equal <c>RoutingSettingsService.MaxAgents</c>.</summary>
+    public const int MaxAgents = 200;
+
     /// <summary>Factory method required by Nalix <c>LiteSerializer.Fill</c>.</summary>
     public static RoutingSettingsWire Create() => new();
 
@@ -75,4 +82,37 @@ public sealed partial class RoutingSettingsWire
     /// <summary>Routing pool.</summary>
     [SerializeOrder(14)]
     public RoutingAgentWire[] Agents { get; set; } = [];
+
+    /// <summary>Returns <see langword="true"/> when every bounded member is within its wire bound.</summary>
+    /// <returns>Whether this instance is within bounds.</returns>
+    public bool IsWithinBounds()
+    {
+        if (!WireBounds.Within(this.WorkingDays, MaxWorkingDays))
+        {
+            return false;
+        }
+
+        for (int i = 0; i < this.WorkingDays.Length; i++)
+        {
+            if (this.WorkingDays[i] is null)
+            {
+                return false;
+            }
+        }
+
+        if (!WireBounds.Within(this.Agents, MaxAgents))
+        {
+            return false;
+        }
+
+        for (int i = 0; i < this.Agents.Length; i++)
+        {
+            if (this.Agents[i] is null)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 }

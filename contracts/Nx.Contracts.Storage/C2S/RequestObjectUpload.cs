@@ -2,9 +2,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Storage.C2S;
 
@@ -14,8 +16,14 @@ namespace Nx.Contracts.Storage.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class RequestObjectUpload : PacketBase<RequestObjectUpload>, IPacketStaticOpcode
+public sealed partial class RequestObjectUpload : PacketBase<RequestObjectUpload>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="OriginalFileName"/>; must equal <c>StorageDomainPolicy.MaxFileNameLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxOriginalFileName = 200 + WireBounds.TextSlack;
+
+    /// <summary>Wire-level bound for <see cref="ContentType"/>; must equal <c>StorageDomainPolicy.MaxContentTypeLength</c>.</summary>
+    public const int MaxContentType = 128;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => StorageOpCode.RequestObjectUpload;
 
@@ -46,4 +54,23 @@ public sealed partial class RequestObjectUpload : PacketBase<RequestObjectUpload
     /// <summary>Optional image pixel height, or <c>0</c> for non-image files.</summary>
     [SerializeOrder(6)]
     public int ImageHeight { get; set; }
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.OriginalFileName, MaxOriginalFileName))
+        {
+            failureReason = "OriginalFileName exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.Within(this.ContentType, MaxContentType))
+        {
+            failureReason = "ContentType exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

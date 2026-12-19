@@ -2,9 +2,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Identity.C2S;
 
@@ -14,8 +16,17 @@ namespace Nx.Contracts.Identity.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class UpdateOwnProfile : PacketBase<UpdateOwnProfile>, IPacketStaticOpcode
+public sealed partial class UpdateOwnProfile : PacketBase<UpdateOwnProfile>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="DisplayName"/>; must equal <c>IdentityValidationPolicy.MaxDisplayNameLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxDisplayName = 80 + WireBounds.TextSlack;
+
+    /// <summary>Wire-level bound for <see cref="BioDescription"/>; must equal <c>IdentityValidationPolicy.MaxBioDescriptionLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxBioDescription = 500 + WireBounds.TextSlack;
+
+    /// <summary>Wire-level bound for <see cref="PhoneNumber"/>; must equal <c>IdentityValidationPolicy.MaxPhoneNumberLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxPhoneNumber = 32 + WireBounds.TextSlack;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.UpdateOwnProfile;
 
@@ -54,4 +65,29 @@ public sealed partial class UpdateOwnProfile : PacketBase<UpdateOwnProfile>, IPa
     /// <summary>Committed S3 cover image object identifier, or <see cref="Guid.Empty"/> to clear.</summary>
     [SerializeOrder(8)]
     public Guid CoverObjectId { get; set; }
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.DisplayName, MaxDisplayName))
+        {
+            failureReason = "DisplayName exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.Within(this.BioDescription, MaxBioDescription))
+        {
+            failureReason = "BioDescription exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.Within(this.PhoneNumber, MaxPhoneNumber))
+        {
+            failureReason = "PhoneNumber exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

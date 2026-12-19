@@ -69,11 +69,11 @@
             <div class="dialog__body">
                 <div class="field">
                     <label class="field__label" for="role-slug">@L["Roles_Slug"]</label>
-                    <input id="role-slug" type="text" disabled="@draft.IsEdit" @bind="draft.Slug" @bind:event="oninput" />
+                    <input id="role-slug" type="text" maxlength="@RoleDraft.MaxSlugLength" disabled="@draft.IsEdit" @bind="draft.Slug" @bind:event="oninput" />
                 </div>
                 <div class="field">
                     <label class="field__label" for="role-name">@L["Roles_DisplayName"]</label>
-                    <input id="role-name" type="text" @bind="draft.DisplayName" @bind:event="oninput" />
+                    <input id="role-name" type="text" maxlength="@RoleDraft.MaxDisplayNameLength" @bind="draft.DisplayName" @bind:event="oninput" />
                 </div>
                 <div class="field">
                     <label class="field__label" for="role-priority">@L["Roles_Priority"]</label>
@@ -88,7 +88,7 @@
                             @foreach (string node in group.Nodes)
                             {
                                 <label class="check">
-                                    <input type="checkbox" checked="@draft.Permissions.Contains(node)" @onchange="e => Toggle(draft.Permissions, node, e)" />
+                                    <input type="checkbox" disabled="@(!draft.Permissions.Contains(node) && !draft.CanAddPermission)" checked="@draft.Permissions.Contains(node)" @onchange="e => Toggle(draft.Permissions, node, e)" />
                                     <span class="mono">@node</span>
                                 </label>
                             }
@@ -102,7 +102,7 @@
                         @if (role.Slug != draft.Slug)
                         {
                             <label class="check">
-                                <input type="checkbox" checked="@draft.Inherits.Contains(role.Slug)" @onchange="e => Toggle(draft.Inherits, role.Slug, e)" />
+                                <input type="checkbox" disabled="@(!draft.Inherits.Contains(role.Slug) && !draft.CanAddInherit)" checked="@draft.Inherits.Contains(role.Slug)" @onchange="e => Toggle(draft.Inherits, role.Slug, e)" />
                                 <span>@role.DisplayName</span>
                             </label>
                         }

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
@@ -13,8 +14,9 @@ namespace Nx.Contracts.Omnichannel.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class SetRoutingSettings : PacketBase<SetRoutingSettings>, IPacketStaticOpcode
+public sealed partial class SetRoutingSettings : PacketBase<SetRoutingSettings>, IPacketStaticOpcode, IPacketValidatable
 {
+
     /// <inheritdoc />
     public static ushort StaticOpCode => OmnichannelOpCode.SetRoutingSettings;
 
@@ -25,4 +27,17 @@ public sealed partial class SetRoutingSettings : PacketBase<SetRoutingSettings>,
     /// <summary>Restart the distribution cycle with the new weights.</summary>
     [SerializeOrder(1)]
     public bool ApplyNewWeightsNow { get; set; }
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (this.Settings is null || !this.Settings.IsWithinBounds())
+        {
+            failureReason = "Settings exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

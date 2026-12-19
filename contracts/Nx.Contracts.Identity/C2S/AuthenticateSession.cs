@@ -2,9 +2,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Identity.C2S;
 
@@ -14,8 +16,11 @@ namespace Nx.Contracts.Identity.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class AuthenticateSession : PacketBase<AuthenticateSession>, IPacketStaticOpcode
+public sealed partial class AuthenticateSession : PacketBase<AuthenticateSession>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="SessionToken"/>; must equal <c>SessionToken.MaxTokenLength</c>.</summary>
+    public const int MaxSessionToken = 128;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.AuthenticateSession;
 
@@ -26,4 +31,17 @@ public sealed partial class AuthenticateSession : PacketBase<AuthenticateSession
     /// <summary>Client device identifier bound to the session.</summary>
     [SerializeOrder(1)]
     public Guid DeviceId { get; set; }
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.SessionToken, MaxSessionToken))
+        {
+            failureReason = "SessionToken exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

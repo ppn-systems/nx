@@ -171,6 +171,12 @@ public sealed class RolesScreen
             return false;
         }
 
+        if (!draft.IsWithinLimits)
+        {
+            this.EditorErrorKey = ScreenErrors.ForStatus(OpStatus.Invalid);
+            return false;
+        }
+
         this.IsBusy = true;
         this.EditorErrorKey = null;
         try

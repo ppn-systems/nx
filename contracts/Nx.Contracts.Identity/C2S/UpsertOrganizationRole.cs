@@ -1,9 +1,11 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Identity.C2S;
 
@@ -13,8 +15,26 @@ namespace Nx.Contracts.Identity.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class UpsertOrganizationRole : PacketBase<UpsertOrganizationRole>, IPacketStaticOpcode
+public sealed partial class UpsertOrganizationRole : PacketBase<UpsertOrganizationRole>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="Slug"/>; must equal <c>IdentityValidationPolicy.MaxSlugLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxSlug = 48 + WireBounds.TextSlack;
+
+    /// <summary>Wire-level bound for <see cref="DisplayName"/>; must equal <c>IdentityValidationPolicy.MaxDisplayNameLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxDisplayName = 80 + WireBounds.TextSlack;
+
+    /// <summary>Wire-level bound for <see cref="Permissions"/>; must equal <c>RoleAuthorizationPolicy.MaxCustomRolePermissions</c>.</summary>
+    public const int MaxPermissions = 256;
+
+    /// <summary>Wire-level maximum length of one <see cref="Permissions"/> element (fixed product bound).</summary>
+    public const int MaxPermissionsItemLength = 64;
+
+    /// <summary>Wire-level bound for <see cref="Inherits"/>; must equal <c>RoleAuthorizationPolicy.MaxCustomRoleInherits</c>.</summary>
+    public const int MaxInherits = 16;
+
+    /// <summary>Wire-level maximum length of one <see cref="Inherits"/> element (fixed product bound).</summary>
+    public const int MaxInheritsItemLength = 64;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.UpsertOrganizationRole;
 
@@ -37,4 +57,35 @@ public sealed partial class UpsertOrganizationRole : PacketBase<UpsertOrganizati
     /// <summary>Optional parent role slugs inherited by this role.</summary>
     [SerializeOrder(4)]
     public string[] Inherits { get; set; } = [];
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.Slug, MaxSlug))
+        {
+            failureReason = "Slug exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.Within(this.DisplayName, MaxDisplayName))
+        {
+            failureReason = "DisplayName exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.WithinItems(this.Permissions, MaxPermissions, MaxPermissionsItemLength))
+        {
+            failureReason = "Permissions exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.WithinItems(this.Inherits, MaxInherits, MaxInheritsItemLength))
+        {
+            failureReason = "Inherits exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }
