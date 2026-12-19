@@ -13,25 +13,23 @@ namespace Nx.Architecture.Tests;
 
 /// <summary>
 /// Enforces the split realtime layer: a thin <c>RealtimePublisher</c> facade over four narrow collaborators,
-/// group-name formats centralised in one file, small files, and the Nalix layer rule for application code.
+/// group-name formats centralised in one file, and the Nalix layer rule for application code.
 /// </summary>
 public sealed partial class RealtimeStructureTests
 {
-    private const int FacadeMaxLines = 210;
-
-    private static readonly (string File, int MaxLines)[] s_collaboratorCaps =
+    private static readonly string[] s_collaboratorFiles =
     [
-        ("ConnectionGroupMembership.cs", 170),
-        ("ChatRealtimeNotifier.cs", 170),
-        ("RoomTimelineDispatch.cs", 100),
-        ("SessionRealtimeControl.cs", 140),
-        ("ConversationAudienceFanOut.cs", 130),
-        ("RealtimeGroupNames.cs", 30),
-        ("RealtimeCollaborators.cs", 50),
-        ("OmnichannelRealtimeNotifier.cs", 380),
-        ("RealtimeFailureLog.cs", 120),
-        ("ManagersOnlyAudienceResolver.cs", 40),
-        ("RoomPresenceNotifier.cs", 110),
+        "ConnectionGroupMembership.cs",
+        "ChatRealtimeNotifier.cs",
+        "RoomTimelineDispatch.cs",
+        "SessionRealtimeControl.cs",
+        "ConversationAudienceFanOut.cs",
+        "RealtimeGroupNames.cs",
+        "RealtimeCollaborators.cs",
+        "OmnichannelRealtimeNotifier.cs",
+        "RealtimeFailureLog.cs",
+        "ManagersOnlyAudienceResolver.cs",
+        "RoomPresenceNotifier.cs",
     ];
 
     private static readonly string[] s_facadeForbidden =
@@ -54,8 +52,6 @@ public sealed partial class RealtimeStructureTests
         Assert.True(File.Exists(facade), "RealtimePublisher.cs must exist.");
 
         string text = File.ReadAllText(facade);
-        int lines = File.ReadLines(facade).Count();
-        Assert.True(lines <= FacadeMaxLines, $"RealtimePublisher.cs has {lines} lines (max {FacadeMaxLines}).");
         Assert.False(TryOrCatchKeyword().IsMatch(text), "RealtimePublisher must not contain try/catch.");
         foreach (string word in s_facadeForbidden)
         {
@@ -64,14 +60,11 @@ public sealed partial class RealtimeStructureTests
     }
 
     [Fact]
-    public void RealtimeCollaborators_StaySmall()
+    public void RealtimeCollaborators_Exist()
     {
-        foreach ((string file, int max) in s_collaboratorCaps)
+        foreach (string file in s_collaboratorFiles)
         {
-            string path = Path.Combine(RealtimeFolder, file);
-            Assert.True(File.Exists(path), $"{file} must exist.");
-            int lines = File.ReadLines(path).Count();
-            Assert.True(lines <= max, $"{file} has {lines} lines (max {max}).");
+            Assert.True(File.Exists(Path.Combine(RealtimeFolder, file)), $"{file} must exist.");
         }
     }
 

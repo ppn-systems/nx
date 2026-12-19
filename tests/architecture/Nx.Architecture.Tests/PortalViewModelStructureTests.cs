@@ -12,30 +12,29 @@ namespace Nx.Architecture.Tests;
 
 /// <summary>
 /// Enforces the split of the admin portal view models: a session facade over narrow collaborators, a members screen
-/// over one view model per dialog, pinned line budgets, and the browser-side security invariants (vault writes confined
+/// over one view model per dialog, and the browser-side security invariants (vault writes confined
 /// to the session layer, restore under the cross-tab lock, no TOFU probe in the browser).
 /// </summary>
 public sealed partial class PortalViewModelStructureTests
 {
-    // Pinned to the measured size after the extraction; a budget is only ever lowered.
-    private static readonly (string File, int MaxLines)[] s_budgets =
+    private static readonly string[] s_portalFiles =
     [
-        ("Session/AdminSession.cs", 579),
-        ("Session/SessionTransport.cs", 40),
-        ("Session/SessionConnector.cs", 49),
-        ("Session/SessionVaultKeeper.cs", 87),
-        ("Session/SessionRestorer.cs", 125),
-        ("Session/ReconnectLoop.cs", 130),
-        ("Session/PendingSignIn.cs", 42),
-        ("Screens/MembersScreen.cs", 294),
-        ("Screens/MemberDialogGate.cs", 43),
-        ("Screens/MemberProvisionDialog.cs", 96),
-        ("Screens/MemberRoleAssignmentDialog.cs", 92),
-        ("Screens/MemberLockDialog.cs", 88),
-        ("Screens/MemberEditDialog.cs", 96),
-        ("Screens/MemberPasswordResetDialog.cs", 100),
-        ("Screens/MemberExportDialog.cs", 78),
-        ("Screens/MemberEraseDialog.cs", 93),
+        "Session/AdminSession.cs",
+        "Session/SessionTransport.cs",
+        "Session/SessionConnector.cs",
+        "Session/SessionVaultKeeper.cs",
+        "Session/SessionRestorer.cs",
+        "Session/ReconnectLoop.cs",
+        "Session/PendingSignIn.cs",
+        "Screens/MembersScreen.cs",
+        "Screens/MemberDialogGate.cs",
+        "Screens/MemberProvisionDialog.cs",
+        "Screens/MemberRoleAssignmentDialog.cs",
+        "Screens/MemberLockDialog.cs",
+        "Screens/MemberEditDialog.cs",
+        "Screens/MemberPasswordResetDialog.cs",
+        "Screens/MemberExportDialog.cs",
+        "Screens/MemberEraseDialog.cs",
     ];
 
     private static readonly string[] s_sessionCollaborators =
@@ -63,14 +62,11 @@ public sealed partial class PortalViewModelStructureTests
     private static string ViewModels => Path.Combine(RepositoryLayout.Root, "wasm", "Nx.Web.ViewModels");
 
     [Fact]
-    public void PortalViewModelFiles_StayWithinBudget()
+    public void PortalViewModelFiles_Exist()
     {
-        foreach ((string file, int max) in s_budgets)
+        foreach (string file in s_portalFiles)
         {
-            string path = Path.Combine(ViewModels, file);
-            Assert.True(File.Exists(path), $"{file} must exist.");
-            int lines = File.ReadLines(path).Count();
-            Assert.True(lines <= max, $"{file} has {lines} lines (max {max}).");
+            Assert.True(File.Exists(Path.Combine(ViewModels, file)), $"{file} must exist.");
         }
     }
 

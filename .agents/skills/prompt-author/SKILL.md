@@ -28,5 +28,6 @@ Execution prompts are often run unattended by a smaller model (`prompt-orchestra
    - `Declared paths` covers every file the tasks and tests will create or edit, and nothing more.
    - `Constraints` names the relevant Nx skills (`do-not-do`, `csharp-aot`, `nalix-core`, `chat-domain`, `omnichannel`, `avalonia-client`, `identity-and-deployment`, `testing`, `review-gates`) and calls out the most plausible wrong fix.
    - `Verification` commands target specific `.csproj` files sequentially (never `Nx.sln`, never parallel `dotnet` builds) and can fail on warnings (`-c Release`).
+   - Never write a task or Definition of Done item that pins, caps or lowers a file line count (no "budget" or "measured size" wording, no rule about raising or lowering a size); enforce the design with a structural assertion instead (forbidden references, dependency direction, required types, interface segregation, no new partials).
 6. **Commit** on branch `<type>/<N>-<slug>` cut from freshly fetched `origin/master`: `docs(execution): prompt <N> — <subject> [exec/<N>]`, and push the branch.
 7. **Never execute the prompt you wrote.** Report the prompt file path, a two-sentence summary, and what was explicitly left out of scope.

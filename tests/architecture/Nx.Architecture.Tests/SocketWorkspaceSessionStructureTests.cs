@@ -11,58 +11,57 @@ using Xunit;
 namespace Nx.Architecture.Tests;
 
 /// <summary>
-/// Caps the size of the <c>SocketWorkspaceSession</c> facade partials so extracted concerns cannot grow back, and
-/// keeps the extracted collaborators small and free of back-references to the facade. File-based on purpose: the
+/// Keeps the <c>SocketWorkspaceSession</c> facade to its allowed partial set so extracted concerns cannot grow back, and
+/// keeps the extracted collaborators free of back-references to the facade. File-based on purpose: the
 /// architecture project does not reference <c>Nx.Shell</c>.
 /// </summary>
 public sealed partial class SocketWorkspaceSessionStructureTests
 {
-    // Measured after prompt 85 (lines counted as '\n'); lower these when you extract more, never raise them.
-    private static readonly Dictionary<string, int> s_partialLines = new(StringComparer.Ordinal)
-    {
-        ["SocketWorkspaceSession.cs"] = 309,
-        ["SocketWorkspaceSession.ChannelContacts.cs"] = 24,
-        ["SocketWorkspaceSession.ChannelGuards.cs"] = 26,
-        ["SocketWorkspaceSession.Connection.cs"] = 81,
-        ["SocketWorkspaceSession.Contacts.cs"] = 56,
-        ["SocketWorkspaceSession.LocalCache.cs"] = 85,
-        ["SocketWorkspaceSession.Management.cs"] = 188,
-        ["SocketWorkspaceSession.MessageActions.cs"] = 22,
-        ["SocketWorkspaceSession.Omnichannel.cs"] = 86,
-        ["SocketWorkspaceSession.QuickReplies.cs"] = 42,
-        ["SocketWorkspaceSession.Tags.cs"] = 39,
-    };
+    private static readonly string[] s_allowedPartials =
+    [
+        "SocketWorkspaceSession.cs",
+        "SocketWorkspaceSession.ChannelContacts.cs",
+        "SocketWorkspaceSession.ChannelGuards.cs",
+        "SocketWorkspaceSession.Connection.cs",
+        "SocketWorkspaceSession.Contacts.cs",
+        "SocketWorkspaceSession.LocalCache.cs",
+        "SocketWorkspaceSession.Management.cs",
+        "SocketWorkspaceSession.MessageActions.cs",
+        "SocketWorkspaceSession.Omnichannel.cs",
+        "SocketWorkspaceSession.QuickReplies.cs",
+        "SocketWorkspaceSession.Tags.cs",
+    ];
 
-    // Measured line counts; keys use '/' for sub-folders of the services folder.
-    private static readonly Dictionary<string, int> s_collaboratorLines = new(StringComparer.Ordinal)
-    {
-        ["QuickReplySessionService.cs"] = 270,
-        ["OverseeSessionService.cs"] = 134,
-        ["ContactSessionService.cs"] = 107,
-        ["ProfileSessionService.cs"] = 105,
-        ["RoomManagementSessionService.cs"] = 217,
-        ["AttachmentSessionService.cs"] = 182,
-        ["MessageSearchSessionService.cs"] = 98,
-        ["SocketCallGuard.cs"] = 38,
-        ["Abstractions/IWorkspaceSessionState.cs"] = 22,
-        ["ChannelRoomStore.cs"] = 113,
-        ["TagSessionService.cs"] = 278,
-        ["ChannelContactSessionService.cs"] = 111,
-        ["ChannelContactMergeService.cs"] = 40,
-        ["ChannelReactionSessionService.cs"] = 117,
-        ["ChannelAccountRegistry.cs"] = 122,
-        ["MemberDirectoryService.cs"] = 118,
-        ["OmnichannelColorMapper.cs"] = 52,
-        ["MessageActionSessionService.cs"] = 29,
-        ["ChatReactionSessionService.cs"] = 124,
-        ["ReactionSessionService.cs"] = 34,
-        ["RoomListPushService.cs"] = 161,
-        ["RoomSyncSessionService.cs"] = 210,
-        ["ChatMessageSendService.cs"] = 144,
-        ["ConversationLabelSessionService.cs"] = 69,
-        ["OmnichannelRoomSessionService.cs"] = 223,
-        ["OmnichannelPushMapper.cs"] = 72,
-    };
+    // Keys use '/' for sub-folders of the services folder.
+    private static readonly string[] s_collaboratorFiles =
+    [
+        "QuickReplySessionService.cs",
+        "OverseeSessionService.cs",
+        "ContactSessionService.cs",
+        "ProfileSessionService.cs",
+        "RoomManagementSessionService.cs",
+        "AttachmentSessionService.cs",
+        "MessageSearchSessionService.cs",
+        "SocketCallGuard.cs",
+        "Abstractions/IWorkspaceSessionState.cs",
+        "ChannelRoomStore.cs",
+        "TagSessionService.cs",
+        "ChannelContactSessionService.cs",
+        "ChannelContactMergeService.cs",
+        "ChannelReactionSessionService.cs",
+        "ChannelAccountRegistry.cs",
+        "MemberDirectoryService.cs",
+        "OmnichannelColorMapper.cs",
+        "MessageActionSessionService.cs",
+        "ChatReactionSessionService.cs",
+        "ReactionSessionService.cs",
+        "RoomListPushService.cs",
+        "RoomSyncSessionService.cs",
+        "ChatMessageSendService.cs",
+        "ConversationLabelSessionService.cs",
+        "OmnichannelRoomSessionService.cs",
+        "OmnichannelPushMapper.cs",
+    ];
 
     private static readonly string[] s_forbiddenInCollaborators =
     [
@@ -91,42 +90,25 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         => Path.Combine(RepositoryLayout.Root, "app", "Nx.Shell", "Services");
 
     [Fact]
-    public void SocketWorkspaceSession_PartialsStayWithinMeasuredBudget()
+    public void SocketWorkspaceSession_HasNoPartialsBeyondTheAllowedSet()
     {
         List<string> violations = [];
         string[] onDisk = [.. Directory.GetFiles(ServicesFolder, "SocketWorkspaceSession*.cs")
             .Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal)];
 
-        int total = 0;
-        foreach (string name in onDisk)
+        foreach (string name in onDisk.Where(n => !s_allowedPartials.Contains(n, StringComparer.Ordinal)))
         {
-            if (!s_partialLines.TryGetValue(name, out int cap))
-            {
-                violations.Add($"{name}: not a pinned partial; extract into a collaborator instead of adding a partial.");
-                continue;
-            }
-
-            int lines = CountLines(File.ReadAllText(Path.Combine(ServicesFolder, name)));
-            total += lines;
-            if (lines > cap)
-            {
-                violations.Add($"{name}: {lines} lines exceeds the pinned {cap}.");
-            }
-        }
-
-        if (total > s_partialLines.Values.Sum())
-        {
-            violations.Add($"Total {total} exceeds the pinned sum {s_partialLines.Values.Sum()}.");
+            violations.Add($"{name}: not an allowed partial; extract into a collaborator instead of adding a partial.");
         }
 
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
     }
 
     [Fact]
-    public void Collaborators_AreSmallAndDoNotReferenceTheFacade()
+    public void Collaborators_DoNotReferenceTheFacade()
     {
         List<string> violations = [];
-        foreach ((string name, int cap) in s_collaboratorLines)
+        foreach (string name in s_collaboratorFiles)
         {
             string path = CollaboratorPath(name);
             if (!File.Exists(path))
@@ -136,12 +118,6 @@ public sealed partial class SocketWorkspaceSessionStructureTests
             }
 
             string text = File.ReadAllText(path);
-            int lines = CountLines(text);
-            if (lines > cap)
-            {
-                violations.Add($"{name}: {lines} lines exceeds the pinned {cap}.");
-            }
-
             foreach (string token in s_forbiddenInCollaborators.Where(t => text.Contains(t, StringComparison.Ordinal)))
             {
                 violations.Add($"{name}: contains forbidden token '{token}'.");
@@ -177,7 +153,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
     public void NewTypes_HaveNoNxOrCorePrefix()
     {
         List<string> violations = [];
-        foreach (string name in s_collaboratorLines.Keys)
+        foreach (string name in s_collaboratorFiles)
         {
             string text = File.ReadAllText(CollaboratorPath(name));
             foreach (Match match in DeclaredType().Matches(text))
@@ -431,8 +407,6 @@ public sealed partial class SocketWorkspaceSessionStructureTests
 
     private static string CollaboratorPath(string name)
         => Path.Combine(ServicesFolder, name.Replace('/', Path.DirectorySeparatorChar));
-
-    private static int CountLines(string text) => text.Count(c => c == '\n');
 
     [GeneratedRegex(@"\bLock\s+(?<name>_\w+)")]
     private static partial Regex LockDeclaration();

@@ -91,34 +91,24 @@ public sealed class DataSubjectPersistenceStructureTests
     }
 
     [Fact]
-    public void DataSubjectStoreFiles_StayWithinMeasuredBudget()
+    public void DataSubjectStoreFiles_Exist()
     {
         string folder = Path.Combine(RepositoryLayout.Root, "server", "Nx.Infrastructure", "Persistence", "DataSubjects");
-        (string File, int MaxLines)[] budgets =
+        string[] files =
         [
-            ("PostgresDataSubjectRequestStore.cs", 330),
-            ("PostgresDataSubjectStateReader.cs", 90),
-            ("PostgresDataSubjectExportReader.cs", 190),
-            ("PostgresDataSubjectErasureStore.cs", 230),
-            ("DataSubjectSql.cs", 140),
-            ("DataSubjectSql.Export.cs", 80),
-            ("DataSubjectSql.Erasure.cs", 260),
+            "PostgresDataSubjectRequestStore.cs",
+            "PostgresDataSubjectStateReader.cs",
+            "PostgresDataSubjectExportReader.cs",
+            "PostgresDataSubjectErasureStore.cs",
+            "DataSubjectSql.cs",
+            "DataSubjectSql.Export.cs",
+            "DataSubjectSql.Erasure.cs",
         ];
 
-        List<string> violations = [];
-        foreach ((string file, int maxLines) in budgets)
-        {
-            int lines = File.ReadLines(Path.Combine(folder, file)).Count();
-            if (lines > maxLines)
-            {
-                violations.Add($"{file} has {lines} lines (budget {maxLines}).");
-            }
-        }
-
-        Assert.Equal(7, budgets.Length);
+        List<string> violations = [.. files.Where(file => !File.Exists(Path.Combine(folder, file))).Select(file => $"{file} is missing.")];
         Assert.True(
             violations.Count == 0,
-            $"Data-subject store files must stay within their measured budgets:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+            $"Data-subject store files must exist:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
 
     private static Assembly AssemblyNamed(string name)

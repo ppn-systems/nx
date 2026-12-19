@@ -10,25 +10,24 @@ namespace Nx.Architecture.Tests;
 
 /// <summary>
 /// Enforces the split of the <c>Nx.Host</c> composition roots: <c>Program.Main</c> and <c>Startup.BuildCore</c> delegate
-/// to per-area composition classes, with pinned line budgets, a pinned startup side-effect order and no reflection service location.
+/// to per-area composition classes, with a pinned startup side-effect order and no reflection service location.
 /// </summary>
 public sealed class HostCompositionStructureTests
 {
-    // Pinned to the measured size after the split; a budget is only ever lowered.
-    private static readonly (string File, int MaxLines)[] s_budgets =
+    private static readonly string[] s_compositionFiles =
     [
-        ("Program.cs", 113),
-        ("Startup.cs", 187),
-        ("Composition/HostPreflight.cs", 42),
-        ("Composition/PostgresHost.cs", 156),
-        ("Composition/PostgresStores.cs", 79),
-        ("Composition/StorageComposition.cs", 64),
-        ("Composition/StorageServices.cs", 24),
-        ("Composition/HostWorkers.cs", 165),
-        ("Composition/HandlerRegistration.cs", 143),
-        ("Composition/HostServices.cs", 58),
-        ("Composition/DispatchPipeline.cs", 49),
-        ("Composition/ResumeGateComposition.cs", 31),
+        "Program.cs",
+        "Startup.cs",
+        "Composition/HostPreflight.cs",
+        "Composition/PostgresHost.cs",
+        "Composition/PostgresStores.cs",
+        "Composition/StorageComposition.cs",
+        "Composition/StorageServices.cs",
+        "Composition/HostWorkers.cs",
+        "Composition/HandlerRegistration.cs",
+        "Composition/HostServices.cs",
+        "Composition/DispatchPipeline.cs",
+        "Composition/ResumeGateComposition.cs",
     ];
 
     private static string Host => Path.Combine(RepositoryLayout.Root, "server", "Nx.Host");
@@ -36,14 +35,11 @@ public sealed class HostCompositionStructureTests
     private static string Read(string relative) => File.ReadAllText(Path.Combine(Host, relative));
 
     [Fact]
-    public void HostCompositionFiles_StayWithinBudget()
+    public void HostCompositionFiles_Exist()
     {
-        foreach ((string file, int max) in s_budgets)
+        foreach (string file in s_compositionFiles)
         {
-            string path = Path.Combine(Host, file);
-            Assert.True(File.Exists(path), $"{file} must exist.");
-            int lines = File.ReadLines(path).Count();
-            Assert.True(lines <= max, $"{file} has {lines} lines (max {max}).");
+            Assert.True(File.Exists(Path.Combine(Host, file)), $"{file} must exist.");
         }
     }
 
