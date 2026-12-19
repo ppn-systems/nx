@@ -27,6 +27,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         ["SocketWorkspaceSession.Contacts.cs"] = 56,
         ["SocketWorkspaceSession.LocalCache.cs"] = 85,
         ["SocketWorkspaceSession.Management.cs"] = 189,
+        ["SocketWorkspaceSession.MessageActions.cs"] = 22,
         ["SocketWorkspaceSession.Omnichannel.cs"] = 360,
         ["SocketWorkspaceSession.QuickReplies.cs"] = 42,
         ["SocketWorkspaceSession.Tags.cs"] = 39,
@@ -40,6 +41,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         ["ContactSessionService.cs"] = 107,
         ["ProfileSessionService.cs"] = 105,
         ["RoomManagementSessionService.cs"] = 293,
+        ["MessageSearchSessionService.cs"] = 98,
         ["SocketCallGuard.cs"] = 38,
         ["Abstractions/IWorkspaceSessionState.cs"] = 22,
         ["ChannelRoomStore.cs"] = 113,
@@ -50,6 +52,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         ["ChannelAccountRegistry.cs"] = 122,
         ["MemberDirectoryService.cs"] = 118,
         ["OmnichannelColorMapper.cs"] = 52,
+        ["MessageActionSessionService.cs"] = 29,
     };
 
     private static readonly string[] s_forbiddenInCollaborators =
@@ -72,6 +75,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         "SocketWorkspaceSession.Contacts.cs",
         "SocketWorkspaceSession.Tags.cs",
         "SocketWorkspaceSession.ChannelContacts.cs",
+        "SocketWorkspaceSession.MessageActions.cs",
     ];
 
     private static string ServicesFolder

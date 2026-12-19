@@ -41,6 +41,34 @@ SELECT m.room_id, m.seq, m.id, m.created_at,
 - Escalation path (TBD, only if measured need): external engine per shard (e.g.
   OpenSearch/Meilisearch) fed from a change outbox; PostgreSQL stays source of truth.
 
+### Search semantics (as implemented)
+
+- **Prefix matching:** each whitespace-separated query token has non-alphanumerics stripped
+  and becomes `tok:*`, AND-joined into one `to_tsquery('nx_vi', …)`. A query with no usable
+  token matches nothing. Token cleaning uses an explicit character class
+  (`0-9A-Za-z`, combining marks, Latin-1 Supplement/Extended-A/B and Latin Extended Additional),
+  so it does not depend on the database locale. The attachment file-name `LIKE` escapes
+  `%`, `_` and `\` so they match literally.
+- **Normalization:** the service trims, NFC-normalizes and caps the query at 200 characters;
+  `unaccent` in `nx_vi` also folds NFD input. Query text is never logged.
+- **Keyset paging:** newest first, ordered by `(date_trunc('milliseconds', created_at), id)`.
+  `SearchRoomMessages.BeforeUnixMs` + `BeforeMessageId` carry the last hit of the previous
+  page; there is no offset and no `HasMore` field (a short page means the end).
+- **Scope:** `RoomId == Guid.Empty` searches every room the caller is a member of
+  (membership join + `organization_id` in the query). It requires a non-empty query and
+  does not match attachment file names (room-scoped search still does). Mentions of all hits
+  are loaded in one batched query.
+- **Client jump:** the client cache is a 200-message window, so jumping to a hit outside it
+  loads a history window around the hit's `RoomSeq` before highlighting.
+
+### Video playback (v1)
+
+Videos are downloaded (50 MB attachment cap) and opened in the OS default player through
+Avalonia `ILauncher`; mobile heads fall back to the Save dialog. The plaintext temp copy
+lives under the scope's own client storage folder, `scopes/<scopeKey>/video-open/`, with owner-only
+permissions on Unix (`0700` folders, `0600` files). Signing out of a scope sweeps only that
+scope's folder; app start sweeps every scope's. Sign-out deletes nothing else locally.
+
 ## Retention, soft delete, purge
 
 Lifecycle of content:

@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Chat;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -35,12 +36,13 @@ internal sealed class RoomSerialDispatcher
     public bool TryEnqueue(
         OrganizationId organizationId,
         MessageRecord message,
+        RoomTimelineEventKind kind,
         ulong? excludeConnectionKey,
         CancellationToken ct,
         out Task completion)
     {
         TaskCompletionSource tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        RoomTimelineWorkItem item = new(organizationId, message, excludeConnectionKey, tcs);
+        RoomTimelineWorkItem item = new(organizationId, message, kind, excludeConnectionKey, tcs);
 
         lock (_gate)
         {

@@ -85,6 +85,9 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         CancellationToken ct = default)
         => this._chat.PublishRoomMessageCreatedAsync(organizationId, message, excludeConnectionKey, ct);
 
+    public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+        => this._chat.PublishRoomMessageChangedAsync(organizationId, message, kind, excludeConnectionKey, ct);
+
     public Task PublishRoomListChangedAsync(
         OrganizationId organizationId,
         MemberId memberId,
