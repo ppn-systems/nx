@@ -15,10 +15,9 @@ namespace Nx.Architecture.Tests;
 /// <summary>Locks the dead-code analyzers as build errors, forbids suppressing them, and fails on production declarations that nothing references.</summary>
 public sealed partial class DeadCodeGuardTests
 {
-    // CA1812 is deliberately not pinned yet: it fails 5 DI-instantiated classes in wasm/Nx.Web (see blocker issue). Add it here once that is resolved.
-    private static readonly string[] s_ruleIds = ["IDE0005", "IDE0051", "IDE0052", "IDE0060", "CA1823"];
+    private static readonly string[] s_ruleIds = ["IDE0005", "IDE0051", "IDE0052", "IDE0060", "CA1812", "CA1823"];
 
-    private static readonly string[] s_neverSuppressedIds = [.. s_ruleIds, "CA1812"];
+    private static readonly string[] s_neverSuppressedIds = s_ruleIds;
 
     private static readonly string[] s_skippedDirectories = [".git", "bin", "obj", "node_modules", "artifacts", "TestResults"];
 
