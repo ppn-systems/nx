@@ -240,13 +240,12 @@ public sealed class InputCapsServiceTests
     public async Task QueryAsync_States3_IsAccepted_And_States4_ReturnsInvalid()
     {
         InMemoryOmnichannelStore store = new();
-        InMemoryRoutingStore routing = new(store, _time);
         InMemoryInboxQueryStore inbox = new(store);
         InMemoryIdentityStore identity = new();
         OrganizationId org = OrganizationId.NewVersion7();
         MemberId admin = MemberId.NewVersion7();
         await SeedProvisionedAsync(identity, org, admin, _time).ConfigureAwait(true);
-        InboxService service = new(inbox, store, routing, identity, new RecordingOmnichannelRealtimeNotifier(), _time, NullLogger<InboxService>.Instance);
+        InboxService service = new(inbox, identity, new RecordingOmnichannelRealtimeNotifier(), _time, NullLogger<InboxService>.Instance);
         RequestContext ctx = OmniCtx(org, admin, Permissions.OmnichannelConversationRead);
 
         InboxQuery three = new() { States = [ConversationState.Open, ConversationState.Pending, ConversationState.Resolved] };

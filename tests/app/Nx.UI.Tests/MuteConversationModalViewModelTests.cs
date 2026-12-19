@@ -32,7 +32,13 @@ public sealed class MuteConversationModalViewModelTests
 
         public FakeTimeProvider Time { get; } = new(s_now);
 
-        public ConversationRoomItem? Room { get; set; } = NewRoom(isMuted: false);
+        public FakeActiveRoomContext Context { get; } = new() { ActiveRoom = NewRoom(isMuted: false) };
+
+        public ConversationRoomItem? Room
+        {
+            get => this.Context.ActiveRoom;
+            set => this.Context.ActiveRoom = value;
+        }
 
         public List<ConversationRoomItem> Applied { get; } = [];
 
@@ -46,7 +52,7 @@ public sealed class MuteConversationModalViewModelTests
                 this.Session,
                 new LocalizationService(),
                 this.Time,
-                () => this.Room,
+                this.Context,
                 this.Applied.Add);
         }
     }

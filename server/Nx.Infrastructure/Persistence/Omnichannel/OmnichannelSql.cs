@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
@@ -86,12 +88,12 @@ internal static class OmnichannelSql
         ORDER BY created_at, id;
         """;
 
-    internal const string SetChannelAccountState = """
+    internal const string SetChannelAccountState = $"""
         UPDATE omni_channel_account
         SET state = $3,
             state_reason = $4,
             updated_at = now(),
-            last_connected_at = CASE WHEN $3 = 2 THEN now() ELSE last_connected_at END
+            last_connected_at = CASE WHEN $3 = {ChannelAccountStateActive} THEN now() ELSE last_connected_at END
         WHERE organization_id = $1 AND id = $2;
         """;
 
@@ -196,10 +198,10 @@ internal static class OmnichannelSql
         """;
 
     // Detection never overwrites an agent-entered phone (phone_source = 2).
-    internal const string SetDetectedPhone = """
+    internal const string SetDetectedPhone = $"""
         UPDATE omni_contact
-        SET phone = $3, phone_source = 1, updated_at = $4
-        WHERE organization_id = $1 AND id = $2 AND phone_source <> 2 AND phone IS DISTINCT FROM $3;
+        SET phone = $3, phone_source = {ContactPhoneSourceDetected}, updated_at = $4
+        WHERE organization_id = $1 AND id = $2 AND phone_source <> {ContactPhoneSourceAgent} AND phone IS DISTINCT FROM $3;
         """;
 
     internal const string InsertIdentity = """
@@ -220,10 +222,10 @@ internal static class OmnichannelSql
         WHERE organization_id = $1 AND channel_account_id = $2 AND provider_user_id = $3;
         """;
 
-    internal const string InsertConversation = """
+    internal const string InsertConversation = $"""
         INSERT INTO omni_conversation (
             organization_id, id, channel_account_id, contact_id, provider_thread_id, state, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, 1, $6, $6)
+        VALUES ($1, $2, $3, $4, $5, {ConversationStateOpen}, $6, $6)
         ON CONFLICT (organization_id, channel_account_id, provider_thread_id) DO NOTHING;
         """;
 
@@ -245,11 +247,11 @@ internal static class OmnichannelSql
         """;
 
     // A replay (for example the account's own echo of a message Nx sent) back-fills a cli id the send did not return.
-    internal const string FillProviderCliMessageId = """
+    internal const string FillProviderCliMessageId = $"""
         UPDATE omni_message
         SET provider_cli_message_id = $4
         WHERE organization_id = $1 AND conversation_id = $2 AND provider_message_id = $3
-          AND provider_cli_message_id IS NULL AND direction <> 3;
+          AND provider_cli_message_id IS NULL AND direction <> {MessageDirectionInternalNote};
         """;
 
     internal const string FindMessageByProviderId = """
@@ -261,7 +263,7 @@ internal static class OmnichannelSql
     // $5 = customer inbound, $7 = answered by an agent or from the phone (clears waiting). Notes pass false for both.
     // A resolved conversation reopened by the customer remembers its agents and, under automatic distribution,
     // becomes unassigned so the routing worker can hand it back (returning customers stay with their agent).
-    internal const string UpdateConversationAfterMessage = """
+    internal const string UpdateConversationAfterMessage = $$"""
         UPDATE omni_conversation
         SET last_seq = $3,
             last_message_at = GREATEST(COALESCE(last_message_at, $4), $4),
@@ -272,19 +274,19 @@ internal static class OmnichannelSql
                 ELSE waiting_since END,
             last_outbound_at = CASE WHEN $7 THEN $4 ELSE last_outbound_at END,
             previous_assignee_member_ids = CASE
-                WHEN $5 AND state = 3 AND cardinality(assignee_member_ids) > 0 THEN assignee_member_ids
+                WHEN $5 AND state = {{ConversationStateResolved}} AND cardinality(assignee_member_ids) > 0 THEN assignee_member_ids
                 ELSE previous_assignee_member_ids END,
             assignee_member_ids = CASE
-                WHEN $5 AND state = 3 AND EXISTS (
+                WHEN $5 AND state = {{ConversationStateResolved}} AND EXISTS (
                     SELECT 1
                     FROM omni_routing_settings AS rs
                     WHERE rs.organization_id = $1
                       AND rs.channel_account_id = omni_conversation.channel_account_id
-                      AND rs.mode IN (3, 4))
+                      AND rs.mode IN ({{RoutingModeRoundRobin}}, {{RoutingModeLoadBalanced}}))
                 THEN '{}'::uuid[]
                 ELSE assignee_member_ids END,
-            escalation_count = CASE WHEN $5 AND state = 3 THEN 0 ELSE escalation_count END,
-            state = CASE WHEN $5 AND state = 3 THEN 1 ELSE state END,
+            escalation_count = CASE WHEN $5 AND state = {{ConversationStateResolved}} THEN 0 ELSE escalation_count END,
+            state = CASE WHEN $5 AND state = {{ConversationStateResolved}} THEN {{ConversationStateOpen}} ELSE state END,
             updated_at = $6
         WHERE organization_id = $1 AND id = $2;
         """;
@@ -298,7 +300,7 @@ internal static class OmnichannelSql
         FOR UPDATE;
         """;
 
-    internal const string InsertAuthoredMessage = """
+    internal const string InsertAuthoredMessage = $"""
         INSERT INTO omni_message (
             organization_id, conversation_id, seq, id, direction, client_message_id, sender_member_id, body,
             attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes,
@@ -306,7 +308,7 @@ internal static class OmnichannelSql
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
                 (SELECT q.id
                  FROM omni_message AS q
-                 WHERE q.organization_id = $1 AND q.conversation_id = $2 AND q.id = $15 AND q.direction <> 3))
+                 WHERE q.organization_id = $1 AND q.conversation_id = $2 AND q.id = $15 AND q.direction <> {MessageDirectionInternalNote}))
         ON CONFLICT (organization_id, conversation_id, client_message_id) WHERE client_message_id IS NOT NULL DO NOTHING
         RETURNING seq;
         """;
@@ -317,29 +319,29 @@ internal static class OmnichannelSql
         WHERE organization_id = $1 AND conversation_id = $2 AND client_message_id = $3;
         """;
 
-    internal const string FindJobIdForMessage = """
+    internal const string FindJobIdForMessage = $"""
         SELECT id
         FROM omni_outbound_job
-        WHERE organization_id = $1 AND message_id = $2 AND kind = 1;
+        WHERE organization_id = $1 AND message_id = $2 AND kind = {OutboundJobKindSend};
         """;
 
-    internal const string InsertOutboundJob = """
+    internal const string InsertOutboundJob = $"""
         INSERT INTO omni_outbound_job (
             organization_id, id, channel_account_id, conversation_id, message_id, state, due_at, created_at, updated_at,
             kind, reaction)
-        VALUES ($1, $2, $3, $4, $5, 1, $6, $6, $6, $7, $8);
+        VALUES ($1, $2, $3, $4, $5, {OutboundJobStatePending}, $6, $6, $6, $7, $8);
         """;
 
-    internal const string ClaimOutboundJobs = """
+    internal const string ClaimOutboundJobs = $"""
         UPDATE omni_outbound_job AS j
-        SET state = 2, attempts = j.attempts + 1, claimed_at = now(), send_started_at = NULL, updated_at = now()
+        SET state = {OutboundJobStateSending}, attempts = j.attempts + 1, claimed_at = now(), send_started_at = NULL, updated_at = now()
         WHERE j.organization_id = $1
           AND j.id IN (
               SELECT c.id
               FROM omni_outbound_job AS c
               WHERE c.organization_id = $1
                 AND c.channel_account_id = $2
-                AND c.state = 1
+                AND c.state = {OutboundJobStatePending}
                 AND c.due_at <= now()
               ORDER BY c.due_at, c.id
               LIMIT $3
@@ -361,18 +363,18 @@ internal static class OmnichannelSql
 
     // ---- Media re-hosting (migration 0008) ----
 
-    internal const string GetMediaObject = """
+    internal const string GetMediaObject = $"""
         SELECT organization_id, id, uploader_id, room_id, purpose, object_key, original_file_name, content_type, size_bytes,
                image_width, image_height, status, created_at, committed_at
         FROM storage_object
-        WHERE organization_id = $1 AND id = $2 AND purpose IN (4, 5) AND status = 2;
+        WHERE organization_id = $1 AND id = $2 AND purpose IN ({StorageObjectPurposeChatAttachment}, {StorageObjectPurposeOmniMedia}) AND status = {StorageObjectStatusCommitted};
         """;
 
-    internal const string InsertOmniMediaObject = """
+    internal const string InsertOmniMediaObject = $"""
         INSERT INTO storage_object (
             organization_id, id, uploader_id, room_id, purpose, object_key, original_file_name, content_type, size_bytes,
             image_width, image_height, status, created_at, committed_at)
-        VALUES ($1, $2, NULL, NULL, 5, $3, $4, $5, $6, $7, $8, 2, $9, $9)
+        VALUES ($1, $2, NULL, NULL, {StorageObjectPurposeOmniMedia}, $3, $4, $5, $6, $7, $8, {StorageObjectStatusCommitted}, $9, $9)
         ON CONFLICT (organization_id, id) DO NOTHING;
         """;
 
@@ -384,23 +386,23 @@ internal static class OmnichannelSql
         WHERE i.organization_id = $1 AND i.channel_account_id = $2 AND i.provider_user_id = $3;
         """;
 
-    internal const string SetContactAvatar = """
+    internal const string SetContactAvatar = $"""
         UPDATE omni_contact AS c
         SET avatar_object_id = o.id, avatar_source_hash = $4, updated_at = now()
         FROM storage_object AS o
         WHERE c.organization_id = $1 AND c.id = $2
-          AND o.organization_id = c.organization_id AND o.id = $3 AND o.purpose = 5 AND o.status = 2
+          AND o.organization_id = c.organization_id AND o.id = $3 AND o.purpose = {StorageObjectPurposeOmniMedia} AND o.status = {StorageObjectStatusCommitted}
         RETURNING c.id;
         """;
 
-    internal const string GetOutboundAttachment = """
+    internal const string GetOutboundAttachment = $"""
         SELECT o.object_key, o.original_file_name, o.content_type, o.size_bytes
         FROM omni_outbound_job AS j
         JOIN omni_message AS m
           ON m.organization_id = j.organization_id AND m.id = j.message_id
         JOIN storage_object AS o
           ON o.organization_id = m.organization_id AND o.id = m.attachment_object_id
-        WHERE j.organization_id = $1 AND j.id = $2 AND o.status = 2;
+        WHERE j.organization_id = $1 AND j.id = $2 AND o.status = {StorageObjectStatusCommitted};
         """;
 
     internal const string ListMediaReferences = """
@@ -418,16 +420,16 @@ internal static class OmnichannelSql
         LIMIT 200;
         """;
 
-    internal const string CompleteOutboundJob = """
+    internal const string CompleteOutboundJob = $"""
         UPDATE omni_outbound_job
-        SET state = 3, provider_message_id = $3, last_error = '', updated_at = now()
-        WHERE organization_id = $1 AND id = $2 AND kind = 1
+        SET state = {OutboundJobStateSent}, provider_message_id = $3, last_error = '', updated_at = now()
+        WHERE organization_id = $1 AND id = $2 AND kind = {OutboundJobKindSend}
         RETURNING message_id;
         """;
 
-    internal const string MarkMessageSent = """
+    internal const string MarkMessageSent = $"""
         UPDATE omni_message AS m
-        SET delivery_state = 2,
+        SET delivery_state = {DeliveryStateSent},
             provider_cli_message_id = COALESCE(NULLIF($4, ''), m.provider_cli_message_id),
             provider_message_id = CASE
                 WHEN EXISTS (
@@ -443,94 +445,94 @@ internal static class OmnichannelSql
         """;
 
     // A failure may only be reported for a job that is still claimed; a Sent, Failed or requeued job is left untouched.
-    internal const string FailOutboundJob = """
+    internal const string FailOutboundJob = $"""
         UPDATE omni_outbound_job
-        SET state = CASE WHEN $4::timestamptz IS NULL THEN 4 ELSE 1 END,
+        SET state = CASE WHEN $4::timestamptz IS NULL THEN {OutboundJobStateFailed} ELSE {OutboundJobStatePending} END,
             last_error = $3,
             due_at = COALESCE($4::timestamptz, due_at),
             claimed_at = NULL,
             send_started_at = NULL,
             updated_at = now()
-        WHERE organization_id = $1 AND id = $2 AND state = 2
+        WHERE organization_id = $1 AND id = $2 AND state = {OutboundJobStateSending}
         RETURNING message_id, state, kind;
         """;
 
-    internal const string MarkOutboundSendStarted = """
+    internal const string MarkOutboundSendStarted = $"""
         UPDATE omni_outbound_job
         SET send_started_at = now(), updated_at = now()
-        WHERE organization_id = $1 AND id = $2 AND state = 2 AND send_started_at IS NULL
+        WHERE organization_id = $1 AND id = $2 AND state = {OutboundJobStateSending} AND send_started_at IS NULL
         RETURNING id;
         """;
 
-    internal const string ReleaseUnstartedOutboundJobs = """
+    internal const string ReleaseUnstartedOutboundJobs = $"""
         UPDATE omni_outbound_job
-        SET state = 1, claimed_at = NULL, attempts = GREATEST(attempts - 1, 0), updated_at = now()
-        WHERE organization_id = $1 AND state = 2 AND send_started_at IS NULL AND id = ANY($2);
+        SET state = {OutboundJobStatePending}, claimed_at = NULL, attempts = GREATEST(attempts - 1, 0), updated_at = now()
+        WHERE organization_id = $1 AND state = {OutboundJobStateSending} AND send_started_at IS NULL AND id = ANY($2);
         """;
 
     // $1 org, $2 channel account, $3 claim lease seconds, $4 send lease seconds, $5 max attempts.
-    internal const string RequeueStaleOutboundJobs = """
+    internal const string RequeueStaleOutboundJobs = $"""
         UPDATE omni_outbound_job
-        SET state = 1, claimed_at = NULL, send_started_at = NULL, due_at = now(), last_error = 'lease_expired', updated_at = now()
-        WHERE organization_id = $1 AND channel_account_id = $2 AND state = 2 AND attempts < $5
+        SET state = {OutboundJobStatePending}, claimed_at = NULL, send_started_at = NULL, due_at = now(), last_error = 'lease_expired', updated_at = now()
+        WHERE organization_id = $1 AND channel_account_id = $2 AND state = {OutboundJobStateSending} AND attempts < $5
           AND ((send_started_at IS NULL AND COALESCE(claimed_at, updated_at) <= now() - make_interval(secs => $3))
-            OR (send_started_at IS NOT NULL AND kind IN (2, 3) AND send_started_at <= now() - make_interval(secs => $4)))
+            OR (send_started_at IS NOT NULL AND kind IN ({OutboundJobKindRecall}, {OutboundJobKindReact}) AND send_started_at <= now() - make_interval(secs => $4)))
         RETURNING id;
         """;
 
     // Runs after RequeueStaleOutboundJobs in the same transaction, so only the remainder is left.
-    internal const string FailStaleOutboundJobs = """
+    internal const string FailStaleOutboundJobs = $"""
         UPDATE omni_outbound_job
-        SET state = 4,
+        SET state = {OutboundJobStateFailed},
             last_error = CASE WHEN send_started_at IS NOT NULL THEN 'send_outcome_unknown' ELSE 'claim_expired' END,
             updated_at = now()
-        WHERE organization_id = $1 AND channel_account_id = $2 AND state = 2
+        WHERE organization_id = $1 AND channel_account_id = $2 AND state = {OutboundJobStateSending}
           AND ((send_started_at IS NULL AND COALESCE(claimed_at, updated_at) <= now() - make_interval(secs => $3))
             OR (send_started_at IS NOT NULL AND send_started_at <= now() - make_interval(secs => $4)))
         RETURNING message_id, kind;
         """;
 
-    internal const string MarkMessagesFailed = """
+    internal const string MarkMessagesFailed = $"""
         UPDATE omni_message
-        SET delivery_state = 3
-        WHERE organization_id = $1 AND id = ANY($2) AND delivery_state <> 2;
+        SET delivery_state = {DeliveryStateFailed}
+        WHERE organization_id = $1 AND id = ANY($2) AND delivery_state <> {DeliveryStateSent};
         """;
 
-    internal const string ExpireStaleConnectorCommands = """
+    internal const string ExpireStaleConnectorCommands = $$"""
         UPDATE omni_connector_command
-        SET state = 5, result = '{"status":"expired"}'::jsonb, updated_at = now()
-        WHERE organization_id = $1 AND channel_kind = $2 AND state IN (1, 2)
+        SET state = {{ConnectorCommandStateExpired}}, result = '{"status":"expired"}'::jsonb, updated_at = now()
+        WHERE organization_id = $1 AND channel_kind = $2 AND state IN ({{ConnectorCommandStatePending}}, {{ConnectorCommandStateRunning}})
           AND expires_at <= now() - make_interval(secs => $3)
         RETURNING id;
         """;
 
-    internal const string MarkMessageFailed = """
+    internal const string MarkMessageFailed = $"""
         UPDATE omni_message
-        SET delivery_state = 3
+        SET delivery_state = {DeliveryStateFailed}
         WHERE organization_id = $1 AND id = $2;
         """;
 
     // ---- Message actions: quote, recall, reaction (migration 0009) ----
 
     // Recall is idempotent through ux_omni_outbound_job_recall; the target must be an outbound message of the conversation.
-    internal const string InsertRecallJob = """
+    internal const string InsertRecallJob = $"""
         INSERT INTO omni_outbound_job (
             organization_id, id, channel_account_id, conversation_id, message_id, state, due_at, created_at, updated_at,
             kind, reaction, requested_by_member_id)
-        SELECT m.organization_id, $3, c.channel_account_id, c.id, m.id, 1, $4, $4, $4, 2, 0, $5
+        SELECT m.organization_id, $3, c.channel_account_id, c.id, m.id, {OutboundJobStatePending}, $4, $4, $4, {OutboundJobKindRecall}, {ReactionNone}, $5
         FROM omni_message AS m
         JOIN omni_conversation AS c
           ON c.organization_id = m.organization_id AND c.id = m.conversation_id
         WHERE m.organization_id = $1 AND m.conversation_id = $2 AND m.id = $6 AND m.recalled_at IS NULL
-        ON CONFLICT (organization_id, message_id) WHERE kind = 2 AND state IN (1, 2, 3) DO NOTHING
+        ON CONFLICT (organization_id, message_id) WHERE kind = {OutboundJobKindRecall} AND state IN ({OutboundJobStatePending}, {OutboundJobStateSending}, {OutboundJobStateSent}) DO NOTHING
         RETURNING id;
         """;
 
-    internal const string InsertReactionJob = """
+    internal const string InsertReactionJob = $"""
         INSERT INTO omni_outbound_job (
             organization_id, id, channel_account_id, conversation_id, message_id, state, due_at, created_at, updated_at,
             kind, reaction, requested_by_member_id)
-        SELECT m.organization_id, $3, c.channel_account_id, c.id, m.id, 1, $4, $4, $4, 3, $7, $5
+        SELECT m.organization_id, $3, c.channel_account_id, c.id, m.id, {OutboundJobStatePending}, $4, $4, $4, {OutboundJobKindReact}, $7, $5
         FROM omni_message AS m
         JOIN omni_conversation AS c
           ON c.organization_id = m.organization_id AND c.id = m.conversation_id
@@ -538,9 +540,9 @@ internal static class OmnichannelSql
         RETURNING id;
         """;
 
-    internal const string GetQuoteDispatch = """
+    internal const string GetQuoteDispatch = $"""
         SELECT j.id, c.provider_thread_id, q.provider_message_id, q.provider_cli_message_id,
-               CASE WHEN q.direction = 1 THEN c.provider_thread_id ELSE COALESCE(a.external_account_uid, '') END,
+               CASE WHEN q.direction = {MessageDirectionInbound} THEN c.provider_thread_id ELSE COALESCE(a.external_account_uid, '') END,
                left(q.body, 200),
                (extract(epoch FROM q.created_at) * 1000)::bigint
         FROM omni_outbound_job AS j
@@ -552,71 +554,71 @@ internal static class OmnichannelSql
           ON c.organization_id = j.organization_id AND c.id = j.conversation_id
         JOIN omni_channel_account AS a
           ON a.organization_id = j.organization_id AND a.id = j.channel_account_id
-        WHERE j.organization_id = $1 AND j.id = $2 AND j.kind = 1
-          AND q.direction <> 3
+        WHERE j.organization_id = $1 AND j.id = $2 AND j.kind = {OutboundJobKindSend}
+          AND q.direction <> {MessageDirectionInternalNote}
           AND q.provider_message_id IS NOT NULL AND q.provider_cli_message_id IS NOT NULL;
         """;
 
-    internal const string GetActionDispatch = """
+    internal const string GetActionDispatch = $"""
         SELECT j.id, j.kind, j.message_id, c.provider_thread_id, m.provider_message_id, m.provider_cli_message_id, j.reaction
         FROM omni_outbound_job AS j
         JOIN omni_message AS m
           ON m.organization_id = j.organization_id AND m.id = j.message_id
         JOIN omni_conversation AS c
           ON c.organization_id = j.organization_id AND c.id = j.conversation_id
-        WHERE j.organization_id = $1 AND j.id = $2 AND j.kind IN (2, 3)
-          AND m.direction <> 3
+        WHERE j.organization_id = $1 AND j.id = $2 AND j.kind IN ({OutboundJobKindRecall}, {OutboundJobKindReact})
+          AND m.direction <> {MessageDirectionInternalNote}
           AND m.provider_message_id IS NOT NULL AND m.provider_cli_message_id IS NOT NULL;
         """;
 
-    internal const string CompleteActionJob = """
+    internal const string CompleteActionJob = $"""
         UPDATE omni_outbound_job
-        SET state = 3, last_error = '', updated_at = now()
-        WHERE organization_id = $1 AND id = $2 AND kind IN (2, 3)
+        SET state = {OutboundJobStateSent}, last_error = '', updated_at = now()
+        WHERE organization_id = $1 AND id = $2 AND kind IN ({OutboundJobKindRecall}, {OutboundJobKindReact})
         RETURNING id;
         """;
 
-    internal const string MarkRecalled = """
+    internal const string MarkRecalled = $"""
         UPDATE omni_message
         SET recalled_at = $3
-        WHERE organization_id = $1 AND id = $2 AND direction <> 3 AND recalled_at IS NULL
+        WHERE organization_id = $1 AND id = $2 AND direction <> {MessageDirectionInternalNote} AND recalled_at IS NULL
         RETURNING id;
         """;
 
     // $4 = the customer's reaction (otherwise the agents'). A no-op update does not fire the delivery relay.
-    internal const string SetReaction = """
+    internal const string SetReaction = $"""
         UPDATE omni_message
         SET customer_reaction = CASE WHEN $4 THEN $3 ELSE customer_reaction END,
             agent_reaction = CASE WHEN $4 THEN agent_reaction ELSE $3 END
-        WHERE organization_id = $1 AND id = $2 AND direction <> 3
+        WHERE organization_id = $1 AND id = $2 AND direction <> {MessageDirectionInternalNote}
           AND (CASE WHEN $4 THEN customer_reaction ELSE agent_reaction END) <> $3
         RETURNING id;
         """;
 
-    internal const string MarkRecalledByProviderId = """
+    internal const string MarkRecalledByProviderId = $"""
         UPDATE omni_message AS m
         SET recalled_at = $5
         FROM omni_conversation AS c
         WHERE m.organization_id = $1 AND c.organization_id = m.organization_id AND c.id = m.conversation_id
           AND c.channel_account_id = $2 AND c.provider_thread_id = $3
-          AND m.provider_message_id = $4 AND m.direction <> 3 AND m.recalled_at IS NULL
+          AND m.provider_message_id = $4 AND m.direction <> {MessageDirectionInternalNote} AND m.recalled_at IS NULL
         RETURNING m.id;
         """;
 
-    internal const string SetCustomerReactionByProviderId = """
+    internal const string SetCustomerReactionByProviderId = $"""
         UPDATE omni_message AS m
         SET customer_reaction = $5
         FROM omni_conversation AS c
         WHERE m.organization_id = $1 AND c.organization_id = m.organization_id AND c.id = m.conversation_id
           AND c.channel_account_id = $2 AND c.provider_thread_id = $3
-          AND m.provider_message_id = $4 AND m.direction <> 3 AND m.customer_reaction <> $5
+          AND m.provider_message_id = $4 AND m.direction <> {MessageDirectionInternalNote} AND m.customer_reaction <> $5
         RETURNING m.id;
         """;
 
-    internal const string GetLatestInboundProviderMessageId = """
+    internal const string GetLatestInboundProviderMessageId = $"""
         SELECT provider_message_id
         FROM omni_message
-        WHERE organization_id = $1 AND conversation_id = $2 AND direction = 1
+        WHERE organization_id = $1 AND conversation_id = $2 AND direction = {MessageDirectionInbound}
           AND provider_message_id IS NOT NULL AND seq > $3 AND seq <= $4
         ORDER BY seq DESC
         LIMIT 1;
@@ -654,7 +656,7 @@ internal static class OmnichannelSql
 
     // ---- Member inbox, read position, assignment, state (migration 0004) ----
 
-    private const string SummarySelect = """
+    private const string SummarySelect = $"""
         SELECT c.organization_id, c.id, c.channel_account_id, c.contact_id, c.provider_thread_id, c.state, c.last_seq,
                c.last_message_at, c.last_inbound_at, c.assignee_member_ids, c.created_at, c.updated_at,
                ct.display_name, ct.avatar_object_id,
@@ -663,13 +665,13 @@ internal static class OmnichannelSql
                 FROM omni_message AS um
                 WHERE um.organization_id = c.organization_id
                   AND um.conversation_id = c.id
-                  AND um.direction = 1
+                  AND um.direction = {MessageDirectionInbound}
                   AND um.seq > COALESCE(r.last_read_seq, 0)),
                COALESCE((SELECT left(pm.body, 120)
                          FROM omni_message AS pm
                          WHERE pm.organization_id = c.organization_id
                            AND pm.conversation_id = c.id
-                           AND pm.direction <> 3
+                           AND pm.direction <> {MessageDirectionInternalNote}
                          ORDER BY pm.seq DESC
                          LIMIT 1), ''),
                c.waiting_since, c.previous_assignee_member_ids, c.escalation_count::int,
@@ -693,9 +695,9 @@ internal static class OmnichannelSql
           ON rs.organization_id = c.organization_id AND rs.channel_account_id = c.channel_account_id
         WHERE c.organization_id = $1
           AND (NOT $4
-               OR COALESCE(rs.visibility, 1) = 1
+               OR COALESCE(rs.visibility, {VisibilityModeAll}) = {VisibilityModeAll}
                OR c.assignee_member_ids @> ARRAY[$2]::uuid[]
-               OR (COALESCE(rs.visibility, 1) = 2 AND cardinality(c.assignee_member_ids) = 0))
+               OR (COALESCE(rs.visibility, {VisibilityModeAll}) = {VisibilityModeAssignedAndUnassigned} AND cardinality(c.assignee_member_ids) = 0))
         ORDER BY c.last_message_at DESC NULLS LAST, c.id
         LIMIT $3;
         """;
@@ -747,16 +749,16 @@ internal static class OmnichannelSql
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $9, $10);
         """;
 
-    internal const string ClaimConnectorCommands = """
+    internal const string ClaimConnectorCommands = $"""
         UPDATE omni_connector_command AS k
-        SET state = 2, updated_at = now()
+        SET state = {ConnectorCommandStateRunning}, updated_at = now()
         WHERE k.organization_id = $1
           AND k.id IN (
               SELECT c.id
               FROM omni_connector_command AS c
               WHERE c.organization_id = $1
                 AND c.channel_kind = $2
-                AND c.state = 1
+                AND c.state = {ConnectorCommandStatePending}
                 AND c.expires_at > now()
               ORDER BY c.created_at, c.id
               LIMIT $3

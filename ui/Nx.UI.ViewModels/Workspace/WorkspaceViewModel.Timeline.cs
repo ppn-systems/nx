@@ -3,9 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Threading.Tasks;
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Timeline;
@@ -16,34 +14,6 @@ public sealed partial class WorkspaceViewModel
 {
     private MessageMediaHydrator? _mediaHydrator;
     private bool _mediaRebuildPending;
-
-    /// <summary>True when the Message Details modal overlay is visible.</summary>
-    [ObservableProperty]
-    public partial bool IsMessageDetailsOpen { get; set; }
-
-    /// <summary>Sender display name shown in the Message Details modal.</summary>
-    [ObservableProperty]
-    public partial string MessageDetailsSenderName { get; set; } = string.Empty;
-
-    /// <summary>Conversation title shown in the Message Details modal.</summary>
-    [ObservableProperty]
-    public partial string MessageDetailsRoomTitle { get; set; } = string.Empty;
-
-    /// <summary>Formatted timestamp shown in the Message Details modal.</summary>
-    [ObservableProperty]
-    public partial string MessageDetailsSentAt { get; set; } = string.Empty;
-
-    /// <summary>Localized delivery status shown in the Message Details modal.</summary>
-    [ObservableProperty]
-    public partial string MessageDetailsStatus { get; set; } = string.Empty;
-
-    /// <summary>Message body preview shown in the Message Details modal.</summary>
-    [ObservableProperty]
-    public partial string MessageDetailsBody { get; set; } = string.Empty;
-
-    /// <summary>Closes the Message Details modal.</summary>
-    [RelayCommand]
-    private void CloseMessageDetails() => this.IsMessageDetailsOpen = false;
 
     /// <summary>Scrolls to the bottom of the timeline and clears the floating pill.</summary>
     [RelayCommand]
@@ -119,7 +89,7 @@ public sealed partial class WorkspaceViewModel
             this.OpenShareMessageModalCore,
             this.CopyMessageTextCoreAsync,
             this.ToggleStarMessageCore,
-            this.ViewMessageDetailsCore,
+            this.MessageDetails.Show,
             this.DeleteMessageForMeCore,
             this.OpenPhotoViewer,
             room.AvatarBytes ?? this.ActiveRoomAvatarBytes,
@@ -205,21 +175,6 @@ public sealed partial class WorkspaceViewModel
         {
             this.RebuildTimeline(room);
         }
-    }
-
-    private void ViewMessageDetailsCore(ChatMessageItem message)
-    {
-        ConversationRoomItem? room = _cache.FindRoom(message.RoomId);
-        this.MessageDetailsSenderName = message.SenderName;
-        this.MessageDetailsRoomTitle = room?.Title ?? this.ActiveRoomTitle;
-        this.MessageDetailsSentAt = message.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
-        this.MessageDetailsStatus = message.DeliveryState == MessageDeliveryState.Seen
-            ? _loc.MessageStatusSeen
-            : _loc.MessageStatusDelivered;
-        this.MessageDetailsBody = message.IsRecalled
-            ? _loc.Get("MessageRecalledTombstone")
-            : (!string.IsNullOrWhiteSpace(message.Body) ? message.Body : (message.Attachment?.FileName ?? string.Empty));
-        this.IsMessageDetailsOpen = true;
     }
 
     private void DeleteMessageForMeCore(Guid messageId)

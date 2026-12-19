@@ -147,7 +147,7 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             omniTagFactory: notifier => new TagService(
                 tagStore,
                 _omniStore,
-                routingStore,
+                new InMemoryInboxQueryStore(_omniStore),
                 _identityStore,
                 notifier,
                 _time,

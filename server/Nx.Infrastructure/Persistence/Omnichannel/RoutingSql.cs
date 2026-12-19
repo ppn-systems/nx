@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
@@ -120,10 +122,10 @@ internal static class RoutingSql
         ORDER BY member_id;
         """;
 
-    internal const string GetLoads = """
+    internal const string GetLoads = $"""
         SELECT m.member_id,
-               (COUNT(c.id) FILTER (WHERE c.state = 1))::int,
-               (COUNT(c.id) FILTER (WHERE c.state = 1 AND c.waiting_since IS NOT NULL))::int
+               (COUNT(c.id) FILTER (WHERE c.state = {ConversationStateOpen}))::int,
+               (COUNT(c.id) FILTER (WHERE c.state = {ConversationStateOpen} AND c.waiting_since IS NOT NULL))::int
         FROM unnest($2::uuid[]) AS m(member_id)
         LEFT JOIN omni_conversation AS c
           ON c.organization_id = $1 AND c.assignee_member_ids @> ARRAY[m.member_id]
@@ -149,22 +151,22 @@ internal static class RoutingSql
         FOR UPDATE;
         """;
 
-    internal const string AssignConversation = """
+    internal const string AssignConversation = $"""
         UPDATE omni_conversation
         SET assignee_member_ids = ARRAY[$3]::uuid[],
             previous_assignee_member_ids = ARRAY[$3]::uuid[],
             escalation_count = 0,
             updated_at = $4
-        WHERE organization_id = $1 AND id = $2 AND state = 1 AND cardinality(assignee_member_ids) = 0;
+        WHERE organization_id = $1 AND id = $2 AND state = {ConversationStateOpen} AND cardinality(assignee_member_ids) = 0;
         """;
 
-    internal const string AddEscalationAssignee = """
+    internal const string AddEscalationAssignee = $"""
         UPDATE omni_conversation
         SET assignee_member_ids = assignee_member_ids || ARRAY[$3]::uuid[],
             escalation_count = escalation_count + 1,
             last_escalated_at = $4,
             updated_at = $4
-        WHERE organization_id = $1 AND id = $2 AND state = 1 AND cardinality(assignee_member_ids) > 0
+        WHERE organization_id = $1 AND id = $2 AND state = {ConversationStateOpen} AND cardinality(assignee_member_ids) > 0
           AND NOT (assignee_member_ids @> ARRAY[$3]::uuid[]);
         """;
 
@@ -174,33 +176,33 @@ internal static class RoutingSql
         WHERE organization_id = $1 AND channel_account_id = $2 AND member_id = $3;
         """;
 
-    internal const string ListQueuedConversations = """
+    internal const string ListQueuedConversations = $"""
         SELECT id, channel_account_id, waiting_since
         FROM omni_conversation
         WHERE organization_id = $1
           AND channel_account_id = $2
-          AND state = 1
+          AND state = {ConversationStateOpen}
           AND cardinality(assignee_member_ids) = 0
           AND waiting_since IS NOT NULL
         ORDER BY waiting_since, id
         LIMIT $3;
         """;
 
-    internal const string ListAutoRoutedAccounts = """
+    internal const string ListAutoRoutedAccounts = $"""
         SELECT channel_account_id
         FROM omni_routing_settings
-        WHERE organization_id = $1 AND mode IN (3, 4)
+        WHERE organization_id = $1 AND mode IN ({RoutingModeRoundRobin}, {RoutingModeLoadBalanced})
         ORDER BY channel_account_id;
         """;
 
-    internal const string ListEscalationCandidates = """
+    internal const string ListEscalationCandidates = $"""
         SELECT c.id, c.channel_account_id, c.escalation_count::int
         FROM omni_conversation AS c
         JOIN omni_routing_settings AS s
           ON s.organization_id = c.organization_id AND s.channel_account_id = c.channel_account_id
         WHERE c.organization_id = $1
           AND s.escalate_unread_after_minutes > 0
-          AND c.state = 1
+          AND c.state = {ConversationStateOpen}
           AND cardinality(c.assignee_member_ids) > 0
           AND c.waiting_since IS NOT NULL
           AND c.escalation_count < s.escalation_max_extra_agents
@@ -215,7 +217,7 @@ internal static class RoutingSql
                 AND r.last_read_seq >= COALESCE((
                     SELECT MAX(m.seq)
                     FROM omni_message AS m
-                    WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id AND m.direction = 1), 0))
+                    WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id AND m.direction = {MessageDirectionInbound}), 0))
         ORDER BY c.waiting_since, c.id
         LIMIT $3;
         """;

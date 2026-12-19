@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Application.Omnichannel.Inbound;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
@@ -18,8 +19,7 @@ namespace Nx.Host.Omnichannel;
 
 /// <summary>
 /// Turns <c>omni_inbound_event</c> rows into conversations and messages and pushes them to agents.
-/// Wakes on <c>nx_omni_inbound</c> notifications and a periodic fallback sweep. Effects (realtime pushes) run only
-/// when the insert actually created the message, and only after the transaction committed.
+/// Wakes on <c>nx_omni_inbound</c> notifications and a periodic fallback sweep; post-commit effects live in the fan-out.
 /// </summary>
 internal sealed class OmnichannelInboundWorker : IDisposable
 {
@@ -69,7 +69,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         _time = time;
         _sweepInterval = sweepInterval;
         _logger = logger;
-        _processor = new InboundEventProcessor(inboundEvents, inboundMessages, media, conversations, messages, messageStates, realtime, time, logger, routing, inbox);
+        _processor = new InboundEventProcessor(inboundEvents, inboundMessages, media, messageStates, time, logger, new InboundMessageFanOut(conversations, messages, realtime, logger, routing, inbox));
     }
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled.</summary>

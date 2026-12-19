@@ -9,6 +9,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -18,31 +19,31 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
     private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
-    private readonly Func<ConversationRoomItem?> _activeRoom;
+    private readonly IActiveRoomContext _room;
     private readonly Action<ConversationRoomItem> _applyMuteChange;
 
     /// <summary>Initializes a new <see cref="MuteConversationModalViewModel"/>.</summary>
     /// <param name="session">Workspace session used to store the room preference.</param>
     /// <param name="localization">Localized resource accessor.</param>
     /// <param name="time">Clock used to compute the mute deadline.</param>
-    /// <param name="activeRoom">Returns the active room, or <see langword="null"/> when none is selected.</param>
+    /// <param name="room">Read-only view of the active room.</param>
     /// <param name="applyMuteChange">Invoked with the updated room after the server accepted the change.</param>
     public MuteConversationModalViewModel(
         IWorkspaceSession session,
         LocalizationService localization,
         TimeProvider time,
-        Func<ConversationRoomItem?> activeRoom,
+        IActiveRoomContext room,
         Action<ConversationRoomItem> applyMuteChange)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
-        ArgumentNullException.ThrowIfNull(activeRoom);
+        ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(applyMuteChange);
         _session = session;
         _loc = localization;
         _time = time;
-        _activeRoom = activeRoom;
+        _room = room;
         _applyMuteChange = applyMuteChange;
     }
 
@@ -60,7 +61,7 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
     [RelayCommand]
     private async Task OpenOrUnmuteAsync()
     {
-        ConversationRoomItem? room = _activeRoom();
+        ConversationRoomItem? room = _room.ActiveRoom;
         if (room is null)
         {
             return;
@@ -93,7 +94,7 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ConfirmAsync()
     {
-        ConversationRoomItem? room = _activeRoom();
+        ConversationRoomItem? room = _room.ActiveRoom;
         if (room is null)
         {
             this.IsOpen = false;

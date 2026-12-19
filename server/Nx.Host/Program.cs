@@ -218,7 +218,7 @@ public static class Program
                 omniTagFactory: notifier => OmnichannelComposition.CreateTagService(
                     omnichannelStores,
                     omniTagStore,
-                    omniRoutingStores,
+                    omniInboxQueryStore,
                     store,
                     notifier,
                     TimeProvider.System,
@@ -242,9 +242,7 @@ public static class Program
                     TimeProvider.System,
                     pushStore),
                 omniInboxFactory: notifier => OmnichannelComposition.CreateInboxService(
-                    omnichannelStores,
                     omniInboxQueryStore,
-                    omniRoutingStores,
                     store,
                     notifier,
                     TimeProvider.System,

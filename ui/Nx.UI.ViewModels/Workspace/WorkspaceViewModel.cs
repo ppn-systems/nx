@@ -130,6 +130,17 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             () => this.CanManageSharedQuickReplies,
             () => this.OmnichannelErrorText = string.Empty,
             status => this.FailOmnichannelAction(status, OmnichannelErrorKind.QuickReply));
+        this.RoomMembers = new RoomMembersViewModel(
+            _session,
+            _loc,
+            this,
+            () => this.Account.MemberId,
+            () => this.ShowSelfOnlineStatus,
+            () => this.CanManageActiveRoom,
+            this.OpenMemberProfileCoreAsync,
+            this.TryGetAvatar,
+            this.RequestAvatar,
+            _cache.SetActiveMembers);
         this.AddMembersModal = new AddRoomMembersModalViewModel(
             _session,
             _loc,
@@ -137,13 +148,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             () => this.ActiveRoomId,
             () => this.Account.MemberId,
             () => _cache.ActiveMembers,
-            async ct =>
-            {
-                IReadOnlyList<ConversationMemberItem> members = await this.ReloadActiveRoomMembersAsync(ct).ConfigureAwait(true);
-                this.ActiveRoomMemberCountText = _loc.FormatMemberCount(members.Count);
-            });
-        this.MuteModal = new MuteConversationModalViewModel(_session, _loc, _time, () => _cache.FindRoom(this.ActiveRoomId), this.ApplyRoomMuteChanged);
-        this.EditRoomProfileModal = new EditRoomProfileModalViewModel(_session, _loc, () => this.ActiveRoomId, () => _cache.FindRoom(this.ActiveRoomId), ct => _filePickerService.PickImageAsync(ct), this.ApplyRoomProfileSaved);
+            ct => this.RoomMembers.ReloadAndCountAsync(ct));
+        this.MuteModal = new MuteConversationModalViewModel(_session, _loc, _time, this, this.ApplyRoomMuteChanged);
+        this.EditRoomProfileModal = new EditRoomProfileModalViewModel(_session, _loc, this, ct => _filePickerService.PickImageAsync(ct), this.ApplyRoomProfileSaved);
         this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync);
         _avatars = new AvatarBytesHydrator(_session, _dispatcher);
         this.Contacts = new ContactsViewModel(
@@ -187,6 +194,39 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.OpenPhotoViewer,
             url => this.OpenExternalUriRequested?.Invoke(url));
         this.Board = new RoomBoardViewModel(_session, _loc, _time, this);
+        this.QuickBoardModal = new QuickBoardModalViewModel(
+            _session,
+            _loc,
+            _time,
+            this,
+            () => this.IsComposerVisible,
+            () => this.IsMobileToolsOpen = false,
+            roomId => this.Board.ReloadAsync(roomId),
+            this.SendPlainMessageDirectAsync);
+        this.SendContactModal = new SendContactModalViewModel(
+            _session,
+            _loc,
+            () => this.IsComposerVisible,
+            () => this.IsMobileToolsOpen = false,
+            this.SendPlainMessageDirectAsync);
+        this.MessageDetails = new MessageDetailsModalViewModel(
+            _loc,
+            roomId => _cache.FindRoom(roomId)?.Title ?? this.ActiveRoomTitle);
+        this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, this, this.JumpToMessage);
+        this.Management = new RoomManagementViewModel(
+            _session,
+            this,
+            () => this.CanManageActiveRoom,
+            this.ApplyRoomManagementSaved);
+        this.RoomActions = new RoomActionsViewModel(
+            _session,
+            _loc,
+            this,
+            () => this.CanManageActiveRoom,
+            _cache.UpdateRoom,
+            this.RefreshConversationList,
+            this.ApplyRoomHistoryCleared,
+            this.RemoveActiveRoomFromListAsync);
         this.PhotoViewer = new PhotoViewerViewModel(
             _loc,
             this.DownloadPhotoBytesForViewerAsync,
@@ -261,14 +301,32 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Group and 1-1 board of the active room: notes and reminders.</summary>
     public RoomBoardViewModel Board { get; }
 
+    /// <summary>Quick Reminder/Note composer-tool modal.</summary>
+    public QuickBoardModalViewModel QuickBoardModal { get; }
+
+    /// <summary>Send Contact Card composer-tool modal.</summary>
+    public SendContactModalViewModel SendContactModal { get; }
+
+    /// <summary>Message Details modal.</summary>
+    public MessageDetailsModalViewModel MessageDetails { get; }
+
+    /// <summary>In-chat search of the details drawer.</summary>
+    public RoomInChatSearchViewModel InChatSearch { get; }
+
+    /// <summary>Group-management switches of the details drawer.</summary>
+    public RoomManagementViewModel Management { get; }
+
+    /// <summary>Pin, hide, disappearing-messages, clear-history, leave and delete actions of the details drawer.</summary>
+    public RoomActionsViewModel RoomActions { get; }
+
+    /// <summary>Members sub-pane of the details drawer.</summary>
+    public RoomMembersViewModel RoomMembers { get; }
+
     /// <summary>Intra-organization Contacts, Joined Groups, Friend Requests &amp; Group Invitations controller.</summary>
     public ContactsViewModel Contacts { get; }
 
     /// <summary>Queued images or files staged in the composer tray.</summary>
     public ObservableRangeList<PendingAttachmentItemViewModel> PendingAttachments { get; } = [];
-
-    /// <summary>Colleagues available in the Send Contact Card modal.</summary>
-    public ObservableRangeList<DirectoryMemberItemViewModel> ContactCardCandidates { get; } = [];
 
     /// <summary>Signed-in account and server descriptor for this scope.</summary>
     public ServerAccountDescriptor Account => _session.Account;
@@ -537,31 +595,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [ObservableProperty]
     public partial bool PreferScreenshotWithWindow { get; set; } = true;
 
-    /// <summary>True when the Send Contact Card modal is open.</summary>
-    [ObservableProperty]
-    public partial bool IsSendContactOpen { get; set; }
-
-    /// <summary>True when the quick Reminder/Note board modal is open.</summary>
-    [ObservableProperty]
-    public partial bool IsQuickBoardModalOpen { get; set; }
-
-    /// <summary>True when the quick board modal is creating a reminder; false for note.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(QuickBoardModalTitle))]
-    public partial bool IsQuickBoardReminder { get; set; }
-
-    /// <summary>Title input for the quick Reminder/Note modal.</summary>
-    [ObservableProperty]
-    public partial string QuickBoardTitle { get; set; } = string.Empty;
-
-    /// <summary>Content input for the quick Reminder/Note modal.</summary>
-    [ObservableProperty]
-    public partial string QuickBoardContent { get; set; } = string.Empty;
-
-    /// <summary>Localized title for the quick Reminder/Note modal.</summary>
-    public string QuickBoardModalTitle
-        => this.IsQuickBoardReminder ? _loc.BoardQuickReminderTitle : _loc.BoardQuickNoteTitle;
-
     /// <summary>True when <see cref="ActiveSection"/> is <see cref="WorkspaceSection.InternalChat"/>.</summary>
     public bool IsInternalChatSection => this.ActiveSection == WorkspaceSection.InternalChat;
 
@@ -770,7 +803,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         if (onlineStatusChanged && _cache.ActiveMembers.Count > 0)
         {
-            this.RebuildDetailedMembers(_cache.ActiveMembers, this.CanManageActiveRoom);
+            this.RoomMembers.Rebuild(_cache.ActiveMembers, this.CanManageActiveRoom);
         }
 
         if (preloadChanged)

@@ -11,6 +11,7 @@ using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Shell.Push;
+using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
@@ -26,7 +27,7 @@ namespace Nx.Shell.Services;
 /// <summary>
 /// Live <see cref="IWorkspaceSession"/> wrapping a key-pinned <see cref="ISocketSession"/> over Nalix WebSocket.
 /// </summary>
-public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession
+public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState
 {
     private const int CachedMessageLimit = 200;
 
@@ -34,6 +35,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly WorkspaceObjectTransferService _objectTransfer;
+    private readonly QuickReplySessionService _quickReplies;
+    private readonly ContactSessionService _contacts;
+    private readonly ProfileSessionService _profile;
+    private readonly RoomManagementSessionService _roomManagement;
     private readonly ILocalWorkspaceStore _store;
     private readonly IDisposable _timelineSub;
     private readonly IDisposable _listSub;
@@ -73,16 +78,20 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _objectTransfer = new WorkspaceObjectTransferService(
             socket,
             storageClient ?? new SidecarStorageHttpClient(account.ScopeKey));
+        _quickReplies = new QuickReplySessionService(socket, this);
+        _contacts = new ContactSessionService(socket);
+        _profile = new ProfileSessionService(socket, _objectTransfer, this);
+        _roomManagement = new RoomManagementSessionService(socket, _objectTransfer, _loc, _time, this);
 
         _timelineSub = _socket.SubscribeRoomTimeline(this.OnTimelinePush);
         _listSub = _socket.SubscribeRoomListChanges(this.OnListPush);
         _labelsSub = _socket.SubscribeConversationLabelsChanged(this.OnLabelsPush);
-        _contactsSub = _socket.SubscribeContactsChanged(this.OnContactsPush);
+        _contactsSub = _socket.SubscribeContactsChanged(_contacts.OnPush);
         _channelMessagesSub = _socket.SubscribeChannelMessages(this.OnChannelMessagePush);
         _channelConversationsSub = _socket.SubscribeConversationChanges(this.OnConversationPush);
         _channelAccountsSub = _socket.SubscribeChannelAccountStatusChanges(this.OnChannelAccountPush);
         _channelTagsSub = _socket.SubscribeTagsChanged(this.OnTagsPush);
-        _channelQuickRepliesSub = _socket.SubscribeQuickRepliesChanged(this.OnQuickRepliesChangedHint);
+        _channelQuickRepliesSub = _socket.SubscribeQuickRepliesChanged(_quickReplies.OnChangedHint);
         _channelContactSub = _socket.SubscribeChannelContactChanged(this.OnChannelContactPush);
         _permissionsSub = _socket.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush);
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
@@ -106,6 +115,16 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public ServerAccountDescriptor Account { get; private set; }
+
+    ServerAccountDescriptor IWorkspaceSessionState.Account
+    {
+        get => this.Account;
+        set => this.Account = value;
+    }
+
+    OmnichannelPermissionSet IWorkspaceSessionState.OmnichannelPermissions => this.OmnichannelPermissions;
+
+    bool IWorkspaceSessionState.IsDisposed => _disposed;
 
     /// <inheritdoc />
     public event Action<ChatMessageItem>? MessageReceived;
