@@ -1,0 +1,150 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbox;
+
+namespace Nx.Application.Omnichannel.Inbound;
+
+/// <summary>Auto-assign trigger plus realtime publish of one committed inbound message (see <see cref="IInboundMessageFanOut"/>).</summary>
+public sealed class InboundMessageFanOut : IInboundMessageFanOut
+{
+    private readonly IConversationStore _conversations;
+    private readonly IMessageStore _messages;
+    private readonly IOmnichannelRealtimeNotifier _realtime;
+    private readonly ILogger _logger;
+    private readonly IRoutingService? _routing;
+    private readonly IInboxQueryStore? _inbox;
+
+    /// <summary>Initializes a new <see cref="InboundMessageFanOut"/>.</summary>
+    public InboundMessageFanOut(
+        IConversationStore conversations,
+        IMessageStore messages,
+        IOmnichannelRealtimeNotifier realtime,
+        ILogger logger,
+        IRoutingService? routing = null,
+        IInboxQueryStore? inbox = null)
+    {
+        ArgumentNullException.ThrowIfNull(conversations);
+        ArgumentNullException.ThrowIfNull(messages);
+        ArgumentNullException.ThrowIfNull(realtime);
+        ArgumentNullException.ThrowIfNull(logger);
+
+        _conversations = conversations;
+        _messages = messages;
+        _realtime = realtime;
+        _logger = logger;
+        _routing = routing;
+        _inbox = inbox;
+    }
+
+    /// <inheritdoc />
+    public async Task PublishCommittedAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct = default)
+    {
+        await this.RouteAsync(organizationId, result, ct).ConfigureAwait(false);
+        await this.PublishMessageAndSummaryAsync(organizationId, result, ct).ConfigureAwait(false);
+        if (result.ContactChanged)
+        {
+            await this.PublishContactAsync(organizationId, result, ct).ConfigureAwait(false);
+        }
+    }
+
+    // Automatic distribution runs only when this call created the inbound row (exactly-once effect); an already
+    // assigned conversation is left alone by the service, so replays and follow-up messages never re-route.
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "A routing failure must not stop inbound processing; the routing worker retries queued conversations.")]
+    private async Task RouteAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct)
+    {
+        if (_routing is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _ = await _routing.RouteConversationAsync(organizationId, result.ConversationId, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _logger.InboundFanOutFailed(ex, organizationId.Value, result.ConversationId, "route");
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Realtime push is best-effort; clients converge through the sync operations.")]
+    private async Task PublishMessageAndSummaryAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct)
+    {
+        try
+        {
+            ChannelMessageRecord? message = await _messages
+                .GetMessageBySeqAsync(organizationId, result.ConversationId, result.Seq, ct)
+                .ConfigureAwait(false);
+            if (message is not null)
+            {
+                await _realtime.PublishChannelMessageAsync(organizationId, message, ct).ConfigureAwait(false);
+            }
+
+            ConversationSummary? summary = await _conversations
+                .GetConversationSummaryAsync(organizationId, MemberId.Empty, result.ConversationId, ct)
+                .ConfigureAwait(false);
+            if (summary is not null)
+            {
+                await _realtime.PublishConversationChangedAsync(organizationId, summary, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _logger.InboundFanOutFailed(ex, organizationId.Value, result.ConversationId, "publish");
+        }
+    }
+
+    // Published once, after commit and after the message publish, only when this call changed the detected phone.
+    // Neither the phone nor any name reaches a log line.
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Realtime push is best-effort; clients converge through GetContact.")]
+    private async Task PublishContactAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct)
+    {
+        if (_inbox is null)
+        {
+            return;
+        }
+
+        try
+        {
+            ConversationRecord? conversation = await _conversations
+                .GetConversationAsync(organizationId, result.ConversationId, ct)
+                .ConfigureAwait(false);
+            ContactProfile? contact = conversation is null
+                ? null
+                : await _inbox.GetContactAsync(organizationId, conversation.ContactId, ct).ConfigureAwait(false);
+            if (contact is null)
+            {
+                return;
+            }
+
+            IReadOnlyList<ConversationSummary> rows = await _inbox
+                .GetRowsAsync(organizationId, MemberId.Empty, contact.ConversationIds, ct)
+                .ConfigureAwait(false);
+            await _realtime.PublishChannelContactChangedAsync(organizationId, contact, rows, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _logger.InboundFanOutFailed(ex, organizationId.Value, result.ConversationId, "contact_publish");
+        }
+    }
+}
