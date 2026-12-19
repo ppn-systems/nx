@@ -3,12 +3,40 @@
 # Functions sourced by deploy/remote-deploy.sh (ON the deploy host) and by deploy/remote-deploy.test.sh.
 # Needs `compose` (defined by the caller) for healthy/gate. Sets no shell options.
 
-# Remove dangling images, then images unused for NX_PRUNE_UNTIL_HOURS (default 7 days).
-# Always age-filtered; never a whole-system or volume prune. Docker keeps every image that a
-# container references, so the running (= rollback) stack survives as long as this runs before `up`.
+# NX_IMAGE_TAG recorded in <env_file> (empty when absent).
+rollback_tag_of() {
+  grep '^NX_IMAGE_TAG=' "${1:?env file}" | tail -n1 | cut -d= -f2- | tr -d "'" || true
+}
+
+# prune_unused_images [current_tag] [previous_tag]
+# 1. Dangling images (untagged, so never a rollback target).
+# 2. Tagged images older than NX_PRUNE_UNTIL_HOURS (default 7 days), removed one by ID, EXCEPT every
+#    ghcr.io/ppn-systems/nx-* image whose tag is the current or the previous (rollback) tag: stopped
+#    containers do not protect an image, so the rollback image is excluded explicitly. `image rm`
+#    without force also refuses images that a container still uses. Never a broad host cleanup.
 prune_unused_images() {
+  local current="${1:-}" previous="${2:-}" hours="${NX_PRUNE_UNTIL_HOURS:-168}"
+  local cutoff id ref created created_epoch protected_ids=" " line
   docker image prune -f >/dev/null || true
-  docker image prune -af --filter "until=${NX_PRUNE_UNTIL_HOURS:-168}h" >/dev/null || true
+  cutoff=$(( $(date +%s) - hours * 3600 ))
+  while read -r id ref; do
+    case "$ref" in
+      ghcr.io/ppn-systems/nx-*:*)
+        if { [ -n "$current" ] && [ "${ref##*:}" = "$current" ]; } || { [ -n "$previous" ] && [ "${ref##*:}" = "$previous" ]; }; then
+          protected_ids="$protected_ids$id "
+        fi ;;
+    esac
+  done < <(docker image ls --format '{{.ID}} {{.Repository}}:{{.Tag}}' 2>/dev/null || true)
+  while read -r id ref; do
+    case "$ref" in *"<none>"*|'') continue ;; esac
+    case "$protected_ids" in *" $id "*) continue ;; esac
+    created="$(docker image inspect -f '{{.Created}}' "$id" 2>/dev/null || true)"
+    created_epoch="$(date -d "$created" +%s 2>/dev/null || true)"
+    case "$created_epoch" in ''|*[!0-9]*) continue ;; esac
+    if [ "$created_epoch" -lt "$cutoff" ]; then
+      docker image rm -- "$id" >/dev/null 2>&1 || true
+    fi
+  done < <(docker image ls --format '{{.ID}} {{.Repository}}:{{.Tag}}' 2>/dev/null || true)
 }
 
 # check_free_space <docker_root> <min_kb>: returns 1 (message on stderr) when the volume has less free space.

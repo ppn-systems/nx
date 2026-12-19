@@ -102,7 +102,9 @@ jobs:
       - name: Validate inputs and required configuration
         run: |
           set -euo pipefail
-          if ! grep -Eq '^[0-9A-Za-z][0-9A-Za-z._-]{0,127}$' <<<"$VERSION"; then
+          # Whole-string match (never per line): a value with a newline is rejected outright.
+          matches() { [[ $1 != *$'\n'* && $1 != *$'\r'* && $1 =~ $2 ]]; }
+          if ! matches "$VERSION" '^[0-9A-Za-z][0-9A-Za-z._-]{0,127}$'; then
             echo "::error::Invalid version"; exit 1
           fi
           if [ "$VERSION" = "latest" ]; then
@@ -123,21 +125,22 @@ jobs:
           # Values are never printed.
           invalid() { echo "::error::$1 has an invalid format"; bad=1; }
           bad=0
-          grep -Eq '^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$' <<<"$DEPLOY_HOST" || invalid DEPLOY_HOST
+          matches "$DEPLOY_HOST" '^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$' || invalid DEPLOY_HOST
           if [ -n "${DEPLOY_PORT:-}" ]; then
-            if ! grep -Eq '^[0-9]{1,5}$' <<<"$DEPLOY_PORT" || [ "$DEPLOY_PORT" -lt 1 ] || [ "$DEPLOY_PORT" -gt 65535 ]; then
+            if ! matches "$DEPLOY_PORT" '^[0-9]{1,5}$' || [ "$DEPLOY_PORT" -lt 1 ] || [ "$DEPLOY_PORT" -gt 65535 ]; then
               invalid DEPLOY_PORT
             fi
           fi
-          grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' <<<"$DEPLOY_USER" || invalid DEPLOY_USER
-          if ! grep -Eq '^/[A-Za-z0-9._/-]{1,200}$' <<<"$DEPLOY_PATH" || grep -Fq '..' <<<"$DEPLOY_PATH"; then
+          matches "$DEPLOY_USER" '^[a-z_][a-z0-9_-]{0,31}$' || invalid DEPLOY_USER
+          if ! matches "$DEPLOY_PATH" '^/[A-Za-z0-9._/-]{1,200}$' || [[ $DEPLOY_PATH == *..* ]]; then
             invalid DEPLOY_PATH
           fi
-          case "$DEPLOY_SSH_KEY" in
-            '-----BEGIN OPENSSH PRIVATE KEY-----'*) ;;
-            *) invalid DEPLOY_SSH_KEY ;;
-          esac
-          grep -Eq '^ssh-ed25519 [A-Za-z0-9+/]{20,}={0,2}$' <<<"$DEPLOY_SSH_KNOWN_HOSTS" || invalid DEPLOY_SSH_KNOWN_HOSTS
+          # The key is multi-line by nature: first line is the BEGIN line, last line the matching END line.
+          key="${DEPLOY_SSH_KEY%$'\n'}"
+          if [[ $key != '-----BEGIN OPENSSH PRIVATE KEY-----'$'\n'* || $key != *$'\n''-----END OPENSSH PRIVATE KEY-----' ]]; then
+            invalid DEPLOY_SSH_KEY
+          fi
+          matches "$DEPLOY_SSH_KNOWN_HOSTS" '^ssh-ed25519 [A-Za-z0-9+/]{20,}={0,2}$' || invalid DEPLOY_SSH_KNOWN_HOSTS
           exit "$bad"
 
       - name: Validate omnichannel configuration
@@ -145,6 +148,9 @@ jobs:
           set -euo pipefail
           bad=0
           zalo=false; messenger=false
+          if [[ ${NX_OMNICHANNEL_CONNECTORS:-} == *$'\n'* || ${NX_OMNICHANNEL_CONNECTORS:-} == *$'\r'* ]]; then
+            echo "::error::NX_OMNICHANNEL_CONNECTORS is invalid"; bad=1
+          fi
           IFS=',' read -r -a items <<<"${NX_OMNICHANNEL_CONNECTORS:-}"
           for item in ${items[@]+"${items[@]}"}; do
             item="${item// /}"
@@ -168,7 +174,8 @@ jobs:
             echo "::error::FACEBOOK_APP_SECRET is missing"; bad=1
           fi
           if [ -n "${NX_MESSENGER_PAGE_TOKENS:-}" ]; then
-            if ! grep -Eq '^[0-9]{1,32}=[A-Za-z0-9._~-]{1,512}(,[0-9]{1,32}=[A-Za-z0-9._~-]{1,512})*$' <<<"$NX_MESSENGER_PAGE_TOKENS"; then
+            tokens_re='^[0-9]{1,32}=[A-Za-z0-9._~-]{1,512}(,[0-9]{1,32}=[A-Za-z0-9._~-]{1,512})*$'
+            if [[ $NX_MESSENGER_PAGE_TOKENS == *$'\n'* || $NX_MESSENGER_PAGE_TOKENS == *$'\r'* || ! $NX_MESSENGER_PAGE_TOKENS =~ $tokens_re ]]; then
               echo "::error::NX_MESSENGER_PAGE_TOKENS is invalid"; bad=1
             elif [ -n "$(tr ',' '\n' <<<"$NX_MESSENGER_PAGE_TOKENS" | cut -d= -f1 | sort | uniq -d)" ]; then
               echo "::error::NX_MESSENGER_PAGE_TOKENS is invalid (duplicate Page id)"; bad=1
@@ -251,8 +258,13 @@ jobs:
           # Short-lived GITHUB_TOKEN by default; GHCR_PULL_TOKEN is an optional fallback.
           ghcr_token="${GHCR_PULL_TOKEN:-}"
           [ -n "$ghcr_token" ] || ghcr_token="$GITHUB_TOKEN"
-          printf "GHCR_USER='%s'\nGHCR_TOKEN='%s'\n" "${GITHUB_ACTOR}" \
-            "$(printf '%s' "$ghcr_token" | tr -d '\r\n')" > "$login"
+          # The file is read on the host line by line, never sourced or evaluated.
+          for v in "$ghcr_token" "$GITHUB_ACTOR"; do
+            if [ -z "$v" ] || [[ $v == *[[:space:]\'\"\`]* ]]; then
+              echo "::error::registry credential has an invalid format"; exit 1
+            fi
+          done
+          printf 'GHCR_USER=%s\nGHCR_TOKEN=%s\n' "$GITHUB_ACTOR" "$ghcr_token" > "$login"
           scp -q "$fragment" "nx-deploy:${DEPLOY_PATH}/.env.fragment"
           scp -q "$login" "nx-deploy:${DEPLOY_PATH}/.ghcr-login"
           rm -f "$fragment" "$login"
@@ -262,6 +274,14 @@ jobs:
           set -euo pipefail
           # shellcheck disable=SC2029
           ssh nx-deploy "bash '${DEPLOY_PATH}/remote-deploy.sh' '${DEPLOY_PATH}' '${VERSION}'"
+
+      - name: Remove remote credential files
+        if: always()
+        run: |
+          # Tolerant: never fails the job, also when ssh itself is unreachable or was never configured.
+          [ -f ~/.ssh/config ] || exit 0
+          # shellcheck disable=SC2029
+          ssh -o ConnectTimeout=10 nx-deploy "rm -f -- '${DEPLOY_PATH}/.ghcr-login' '${DEPLOY_PATH}/.env.fragment'" >/dev/null 2>&1 || true
 
       - name: Remove SSH material
         if: always()

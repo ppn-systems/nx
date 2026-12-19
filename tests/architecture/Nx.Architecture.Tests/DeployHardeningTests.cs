@@ -3,7 +3,6 @@
 
 using System;
 using System.IO;
-using System.Linq;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
@@ -86,8 +85,12 @@ public sealed class DeployHardeningTests
     {
         string script = Read(RemoteDeploy);
         int trap = script.IndexOf("trap cleanup EXIT", StringComparison.Ordinal);
-        int firstRead = script.IndexOf(". ./.ghcr-login", StringComparison.Ordinal);
-        Assert.True(trap >= 0 && firstRead > trap);
+        int firstRead = script.IndexOf("< .ghcr-login", StringComparison.Ordinal);
+        int libSource = script.IndexOf(". ./deploy-lib.sh", StringComparison.Ordinal);
+        Assert.True(trap >= 0 && firstRead > trap && libSource > trap);
+        Assert.DoesNotContain(". ./.ghcr-login", script, StringComparison.Ordinal);
+        int cd = script.IndexOf("cd \"$deploy_path\"", StringComparison.Ordinal);
+        Assert.True(trap < cd);
         int start = script.IndexOf("cleanup() {", StringComparison.Ordinal);
         string body = script[start..script.IndexOf("\n}", start, StringComparison.Ordinal)];
         Assert.Contains("docker logout ghcr.io", body, StringComparison.Ordinal);
@@ -108,14 +111,38 @@ public sealed class DeployHardeningTests
     }
 
     [Fact]
-    public void DeployLib_PruneIsAlwaysAgeBounded()
+    public void DeployLib_PruneIsAgeBoundedAndProtectsRollbackTags()
     {
         string lib = Read("deploy/deploy-lib.sh");
         Assert.DoesNotContain("system prune", lib, StringComparison.Ordinal);
         Assert.DoesNotContain("--volumes", lib, StringComparison.Ordinal);
-        string[] aggressive = [.. lib.Split('\n').Where(l => l.Contains("image prune -a", StringComparison.Ordinal))];
-        Assert.NotEmpty(aggressive);
-        Assert.All(aggressive, l => Assert.Contains("--filter \"until=", l, StringComparison.Ordinal));
+        Assert.DoesNotContain("image prune -a", lib, StringComparison.Ordinal);
+        Assert.Contains("NX_PRUNE_UNTIL_HOURS", lib, StringComparison.Ordinal);
+        Assert.Contains("ghcr.io/ppn-systems/nx-*", lib, StringComparison.Ordinal);
+        Assert.Contains("docker image rm -- \"$id\"", lib, StringComparison.Ordinal);
+        Assert.DoesNotContain("image rm -f", lib, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DeployWorkflow_ValidatesWholeStrings_NotPerLine()
+    {
+        string workflow = Read(Workflow);
+        foreach (string line in workflow.Split('\n'))
+        {
+            bool herestringGrep = line.Contains("grep", StringComparison.Ordinal) && line.Contains("<<<", StringComparison.Ordinal);
+            if (!herestringGrep)
+            {
+                continue;
+            }
+
+            Assert.DoesNotContain("<<<\"$DEPLOY_", line, StringComparison.Ordinal);
+            Assert.DoesNotContain("<<<\"$VERSION", line, StringComparison.Ordinal);
+            Assert.DoesNotContain("<<<\"$NX_MESSENGER_PAGE_TOKENS", line, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("matches() { [[ $1 != *$'\\n'* && $1 != *$'\\r'* && $1 =~ $2 ]]; }", workflow, StringComparison.Ordinal);
+        Assert.Contains("remote credential files", workflow, StringComparison.Ordinal);
+        Assert.Contains("|| true", workflow, StringComparison.Ordinal);
     }
 
     [Fact]

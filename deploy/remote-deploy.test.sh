@@ -8,7 +8,7 @@ set -uo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(mktemp -d)"
-trap 'rm -rf "$ROOT"' EXIT
+trap '[ -n "${KEEP:-}" ] || rm -rf "$ROOT"' EXIT
 BIN="$ROOT/bin"
 mkdir -p "$BIN"
 SENTINEL="TOKEN-SENTINEL-123"
@@ -28,7 +28,13 @@ case "$1" in
   login) cat >/dev/null; [ "${STUB_LOGIN_FAIL:-0}" = 1 ] && exit 1; exit 0 ;;
   logout) exit 0 ;;
   info) echo "$STUB_LOG_DIR"; exit 0 ;;
-  image) exit 0 ;;
+  image)
+    # `image ls` / `image inspect` read $STUB_LOG_DIR/images.txt: "<id> <repo:tag> <created>".
+    case "$2" in
+      ls) [ -f "$STUB_LOG_DIR/images.txt" ] && awk '{print $1 " " $2}' "$STUB_LOG_DIR/images.txt"; exit 0 ;;
+      inspect) awk -v id="$5" '$1 == id {print $3}' "$STUB_LOG_DIR/images.txt"; exit 0 ;;
+    esac
+    exit 0 ;;
   run) [ "$scenario" = healthz_curl_fails ] && exit 1; exit 0 ;;
   inspect)
     case "$3" in
@@ -91,7 +97,7 @@ new_case() {
   printf "NX_IMAGE_TAG='1.0.0'\n" > "$C/.env"
   printf "NX_IMAGE_TAG='1.0.0'\n" > "$C/.env.previous"
   printf 'NX_IMAGE_TAG=2.0.0\n' > "$C/.env.fragment"
-  printf "GHCR_USER='ci'\nGHCR_TOKEN='%s'\n" "$SENTINEL" > "$C/.ghcr-login"
+  printf 'GHCR_USER=ci\nGHCR_TOKEN=%s\n' "$SENTINEL" > "$C/.ghcr-login"
   : > "$C/docker.log"
 }
 
@@ -128,7 +134,7 @@ case_healthy_all_running() {
   check $n ".env.previous != .env" cmp -s "$C/.env" "$C/.env.previous" || return
   check $n "files left" files_gone || return
   check $n "logout" logout_once_last || return
-  [ "$(count '^image prune' "$C/docker.log")" -ge 4 ] || { fail $n "post-success prune missing"; return; }
+  [ "$(count '^image prune -f$' "$C/docker.log")" = 2 ] || { fail $n "pre/post-success prune missing"; return; }
   pass $n
 }
 
@@ -212,11 +218,44 @@ case_low_disk_refuses_before_pull() {
 case_prune_is_bounded() {
   local n=prune_is_bounded; new_case $n; run_deploy
   check $n "dangling prune" has '^image prune -f$' "$C/docker.log" || return
-  check $n "aged prune" has '^image prune -af --filter until=168h$' "$C/docker.log" || return
-  if grep -E '^image prune' "$C/docker.log" | grep -vE '^image prune -f$|^image prune -af --filter until=[0-9]+h$' | grep -q .; then
-    fail $n "unbounded prune"; return
-  fi
-  if has 'system prune|--volumes' "$C/docker.log"; then fail $n "system/volume prune"; return; fi
+  # Aged images are removed one by ID; the broad prune -a / system prune / volume prune never appear.
+  if has 'image prune -a|system prune|--volumes' "$C/docker.log"; then fail $n "unbounded prune"; return; fi
+  pass $n
+}
+
+case_rollback_image_survives_prune() {
+  local n=rollback_image_survives_prune old recent
+  new_case $n
+  old="2020-01-01T00:00:00Z"; recent="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  printf '%s\n' \
+    "aaa111 ghcr.io/ppn-systems/nx-host:2.0.0 $old" \
+    "bbb222 ghcr.io/ppn-systems/nx-host:1.0.0 $old" \
+    "ccc333 ghcr.io/ppn-systems/nx-host:0.5.0 $old" \
+    "ddd444 ghcr.io/ppn-systems/nx-sidecar:1.0.0 $old" \
+    "eee555 ghcr.io/ppn-systems/nx-host:0.9.0 $recent" > "$C/images.txt"
+  # Gate fails: only the pre-deploy prune runs, while 1.0.0 is still the rollback target.
+  run_deploy STUB_SCENARIO=state_exited NX_GATE_ATTEMPTS=1
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  check $n "old unrelated tag not removed" has '^image rm -- ccc333$' "$C/docker.log" || return
+  if has '^image rm -- (aaa111|bbb222|ddd444|eee555)$' "$C/docker.log"; then fail $n "protected or recent image removed"; return; fi
+  pass $n
+}
+
+case_trap_precedes_lib_sourcing() {
+  local n=trap_precedes_lib_sourcing; new_case $n; rm -f "$C/deploy-lib.sh"
+  run_deploy
+  [ "$RC" != 0 ] || { fail $n "should fail without the lib"; return; }
+  check $n "files left" files_gone || return
+  check $n "logout" has '^logout ghcr.io$' "$C/docker.log" || return
+  pass $n
+}
+
+case_ghcr_login_is_never_evaluated() {
+  local n=ghcr_login_is_never_evaluated; new_case $n
+  printf 'GHCR_USER=ci\nGHCR_TOKEN=%s\n$(touch %s/pwned)\n`touch %s/pwned2`\n' "$SENTINEL" "$C" "$C" > "$C/.ghcr-login"
+  run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
+  [ ! -e "$C/pwned" ] && [ ! -e "$C/pwned2" ] || { fail $n "login file was evaluated"; return; }
   pass $n
 }
 

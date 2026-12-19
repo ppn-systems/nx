@@ -5,21 +5,22 @@
 set -euo pipefail
 
 deploy_path="${1:?usage: remote-deploy.sh <deploy_path> <version>}"
+
+# Installed before anything else can fail (version check, cd, sourcing the lib, login): runs on every
+# exit path so the registry credential and the config fragment never stay on the host.
+cleanup() {
+  local rc=$?
+  rm -f -- "$deploy_path/.env.fragment" "$deploy_path/.ghcr-login"
+  docker logout ghcr.io >/dev/null 2>&1 || true
+  return "$rc"
+}
+trap cleanup EXIT
+
 version="${2:?usage: remote-deploy.sh <deploy_path> <version>}"
 cd "$deploy_path"
 umask 077
 # shellcheck disable=SC1091
 . ./deploy-lib.sh
-
-# Runs on every exit path (login failure, gate failure, rollback, set -e abort): the registry
-# credential and the config fragment never stay on the host.
-cleanup() {
-  local rc=$?
-  rm -f .env.fragment .ghcr-login
-  docker logout ghcr.io >/dev/null 2>&1 || true
-  return "$rc"
-}
-trap cleanup EXIT
 
 touch .env
 # .env.previous always holds the last HEALTHY configuration: it is refreshed only
@@ -37,8 +38,16 @@ while IFS= read -r line || [ -n "$line" ]; do
   mv .env.tmp .env
 done < .env.fragment
 
-# shellcheck disable=SC1091
-. ./.ghcr-login
+# .ghcr-login holds two plain lines (GHCR_USER=, GHCR_TOKEN=); it is parsed, never sourced.
+GHCR_USER=""
+GHCR_TOKEN=""
+while IFS= read -r line || [ -n "$line" ]; do
+  case "$line" in
+    GHCR_USER=*) GHCR_USER="${line#GHCR_USER=}" ;;
+    GHCR_TOKEN=*) GHCR_TOKEN="${line#GHCR_TOKEN=}" ;;
+  esac
+done < .ghcr-login
+[ -n "$GHCR_USER" ] && [ -n "$GHCR_TOKEN" ] || { echo "Registry credential file is incomplete." >&2; exit 1; }
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin >/dev/null
 
 compose_base=(docker compose -f docker-compose.yml --env-file .env)
@@ -110,7 +119,7 @@ pre_deploy_checks() {
   local previous_tag
   previous_tag="$(rollback_target .env.previous "$version" || true)"
   echo "Previous healthy tag: ${previous_tag:-none}; deploying $version"
-  prune_unused_images
+  prune_unused_images "$(rollback_tag_of .env)" "$(rollback_tag_of .env.previous)"
   check_free_space "$(docker info -f '{{.DockerRootDir}}')" "${NX_DEPLOY_MIN_FREE_KB:-2097152}" || return 1
   pre_deploy_backup_hook
 }
@@ -119,7 +128,7 @@ pre_deploy_checks || exit 1
 
 if deploy_stack && gate; then
   cp .env .env.previous
-  prune_unused_images
+  prune_unused_images "$(rollback_tag_of .env)" "$(rollback_tag_of .env.previous)"
   echo "Deployed version $version: healthy."
   exit 0
 fi
