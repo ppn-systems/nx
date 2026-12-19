@@ -15,7 +15,7 @@ using Nx.Domain.Identity;
 
 namespace Nx.Server.TestDoubles;
 
-public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectoryReader, IMemberCredentialStore, IMemberAdministrationStore, IDeviceSessionStore, IOrganizationRoleStore, IMemberRoleBatchStore, IIdentityAuditReader
+public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectoryReader, IMemberCredentialStore, IMemberAdministrationStore, IDeviceSessionStore, IOrganizationRoleStore, IMemberRoleBatchStore, IIdentityAuditReader, IPrivacyNoticeStore, IIdentityAuditWriter
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<OrganizationId, OrganizationRecord> _organizations = new();
@@ -25,6 +25,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
     private readonly Dictionary<(OrganizationId Org, MemberId Member), List<MemberRoleAssignment>> _memberRoles = new();
     private readonly List<(string HashKey, OrganizationId Org, DeviceSessionId Session)> _tokenLookup = [];
     private readonly List<AuditLogEntry> _audits = [];
+    private readonly Dictionary<(OrganizationId Org, MemberId Member, int Version), DateTimeOffset> _privacyAcks = new();
 
     public Task<OrganizationRecord?> GetOrganizationAsync(OrganizationId organizationId, CancellationToken ct = default)
     {
@@ -567,6 +568,52 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         _ = left.TryWriteBytes(l, bigEndian: true, out _);
         _ = right.TryWriteBytes(r, bigEndian: true, out _);
         return l.SequenceCompareTo(r);
+    }
+
+    public Task AppendAsync(OrganizationId organizationId, AuditLogEntry entry, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        lock (_gate)
+        {
+            _audits.Add(entry with { OrganizationId = organizationId });
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<PrivacyAckRecord?> GetLatestAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            PrivacyAckRecord? latest = null;
+            foreach (KeyValuePair<(OrganizationId Org, MemberId Member, int Version), DateTimeOffset> pair in _privacyAcks)
+            {
+                if (pair.Key.Org == organizationId && pair.Key.Member == memberId
+                    && (latest is null || pair.Key.Version > latest.Version))
+                {
+                    latest = new PrivacyAckRecord(pair.Key.Version, pair.Value);
+                }
+            }
+
+            return Task.FromResult(latest);
+        }
+    }
+
+    public Task<bool> AcknowledgeAsync(OrganizationId organizationId, MemberId memberId, int version, DateTimeOffset at, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_privacyAcks.TryAdd((organizationId, memberId, version), at));
+        }
+    }
+
+    /// <summary>Snapshot of every audit entry appended so far, for assertions.</summary>
+    public IReadOnlyList<AuditLogEntry> AuditEntriesSnapshot()
+    {
+        lock (_gate)
+        {
+            return [.. _audits];
+        }
     }
 
     public Task<IReadOnlyList<AuditLogListItem>> ListAuditLogAsync(

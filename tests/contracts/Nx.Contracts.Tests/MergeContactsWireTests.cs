@@ -42,6 +42,6 @@ public sealed class MergeContactsWireTests
     }
 
     [Fact]
-    public void AuditAction_ContactsMerged_Is23()
-        => Assert.Equal((short)23, (short)AuditAction.ContactsMerged);
+    public void AuditAction_ContactsMerged_Is27()
+        => Assert.Equal((short)27, (short)AuditAction.ContactsMerged);
 }

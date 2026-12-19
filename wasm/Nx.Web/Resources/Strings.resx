@@ -307,12 +307,22 @@
   <data name="Audit_Name_20" xml:space="preserve"><value>Đã ngắt kết nối tài khoản kênh</value></data>
   <data name="Audit_Name_21" xml:space="preserve"><value>Đã đăng nhập lại tài khoản Zalo</value></data>
   <data name="Audit_Name_22" xml:space="preserve"><value>Đã thay token của trang Facebook</value></data>
-  <data name="Audit_Name_23" xml:space="preserve"><value>Gộp khách hàng</value></data>
   <data name="Audit_Sentence_19" xml:space="preserve"><value>đã kết nối một tài khoản kênh</value></data>
   <data name="Audit_Sentence_20" xml:space="preserve"><value>đã ngắt kết nối một tài khoản kênh</value></data>
   <data name="Audit_Sentence_21" xml:space="preserve"><value>đã đăng nhập lại một tài khoản Zalo</value></data>
   <data name="Audit_Sentence_22" xml:space="preserve"><value>đã thay token của một trang Facebook</value></data>
-  <data name="Audit_Sentence_23" xml:space="preserve"><value>đã gộp các khách hàng trong hộp thư đa kênh</value></data>
+  <data name="Audit_Name_23" xml:space="preserve"><value>Đăng nhập thất bại</value></data>
+  <data name="Audit_Sentence_23" xml:space="preserve"><value>đăng nhập thất bại</value></data>
+  <data name="Audit_Name_24" xml:space="preserve"><value>Tạm khoá đăng nhập (quá nhiều lần thử)</value></data>
+  <data name="Audit_Sentence_24" xml:space="preserve"><value>bị tạm khoá đăng nhập do nhập sai nhiều lần</value></data>
+  <data name="Audit_Name_27" xml:space="preserve"><value>Gộp khách hàng</value></data>
+  <data name="Audit_Sentence_27" xml:space="preserve"><value>đã gộp các khách hàng trong hộp thư đa kênh</value></data>
+  <data name="PrivacyNotice_Title" xml:space="preserve"><value>Thông báo về quyền riêng tư</value></data>
+  <data name="PrivacyNotice_Version" xml:space="preserve"><value>Phiên bản {0}</value></data>
+  <data name="PrivacyNotice_Body" xml:space="preserve"><value>Tổ chức của bạn xử lý dữ liệu cá nhân của bạn trong hệ thống này: thông tin tài khoản, tin nhắn, tệp đính kèm, cùng các sự kiện đăng nhập và bảo mật. Mục đích là phục vụ trao đổi nội bộ và hỗ trợ khách hàng của tổ chức. Chỉ các quản trị viên được ủy quyền của tổ chức mới có thể xem các dữ liệu này. Dữ liệu được lưu giữ theo chính sách lưu trữ của tổ chức. Bạn có quyền truy cập, chỉnh sửa, xoá dữ liệu và rút lại sự đồng ý; hãy liên hệ quản trị viên của tổ chức để thực hiện các quyền này.</value></data>
+  <data name="PrivacyNotice_Accept" xml:space="preserve"><value>Tôi đã đọc và đồng ý</value></data>
+  <data name="PrivacyNotice_Continue" xml:space="preserve"><value>Tiếp tục</value></data>
+  <data name="PrivacyNotice_Error" xml:space="preserve"><value>Không thể ghi nhận xác nhận. Vui lòng thử lại.</value></data>
   <data name="Channels_Manager_Assigned" xml:space="preserve"><value>Đã chỉ định người quản lý</value></data>
   <data name="Channels_AddFacebook" xml:space="preserve"><value>Thêm Trang Facebook</value></data>
   <data name="Channels_Fb_TitleAdd" xml:space="preserve"><value>Thêm Trang Facebook</value></data>

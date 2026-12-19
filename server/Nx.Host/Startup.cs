@@ -53,7 +53,8 @@ internal static class Startup
         IPushDeviceService? pushDeviceService = null,
         IAuditLogService? auditLogService = null,
         Func<IRealtimePublisher, IMemberAdminService>? memberAdminFactory = null,
-        Func<IOmnichannelRealtimeNotifier, IInboxService>? omniInboxFactory = null)
+        Func<IOmnichannelRealtimeNotifier, IInboxService>? omniInboxFactory = null,
+        IPrivacyNoticeService? privacyNoticeService = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -111,7 +112,8 @@ internal static class Startup
             configureExtraHandlers,
             pushDeviceService,
             auditLogService,
-            memberAdminService);
+            memberAdminService,
+            privacyNoticeService);
 
         return new HostRuntime
         {
@@ -141,7 +143,8 @@ internal static class Startup
         Action<INetworkApplicationBuilder>? configureExtraHandlers,
         IPushDeviceService? pushDeviceService,
         IAuditLogService? auditLogService,
-        IMemberAdminService? memberAdminService)
+        IMemberAdminService? memberAdminService,
+        IPrivacyNoticeService? privacyNoticeService)
     {
         string normalizedPath = HostOptions.NormalizeWebSocketPath(options.WebSocketPath);
 
@@ -195,6 +198,11 @@ internal static class Startup
         if (auditLogService is not null)
         {
             _ = builder.MapHandlers(() => new AuditLogHandlers(auditLogService, registry));
+        }
+
+        if (privacyNoticeService is not null)
+        {
+            _ = builder.MapHandlers(() => new PrivacyNoticeHandlers(privacyNoticeService, registry));
         }
 
         if (memberAdminService is not null)

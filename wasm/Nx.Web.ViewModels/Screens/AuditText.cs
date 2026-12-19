@@ -32,6 +32,8 @@ public static class AuditText
         AuditAction.ChannelAccountDisconnected,
         AuditAction.ChannelAccountRelogin,
         AuditAction.ChannelAccountTokenUpdated,
+        AuditAction.PasswordSignInFailed,
+        AuditAction.SignInLockedOut,
         AuditAction.ContactsMerged,
     ];
 
