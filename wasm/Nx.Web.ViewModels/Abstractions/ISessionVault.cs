@@ -15,8 +15,11 @@ public interface ISessionVault
     /// <summary>Reads the vault entry, preferring <c>localStorage</c> then <c>sessionStorage</c>; null when absent.</summary>
     ValueTask<VaultEntry?> ReadAsync();
 
-    /// <summary>Writes the entry to <c>localStorage</c> (persistent) or <c>sessionStorage</c> and removes it from the other.</summary>
-    ValueTask WriteAsync(VaultEntry entry);
+    /// <summary>
+    /// Writes the entry to <c>localStorage</c> (persistent) or <c>sessionStorage</c> and removes it from the other.
+    /// Returns true only when the entry is stored and reads back; false when storage refused it (never throws for a storage failure).
+    /// </summary>
+    ValueTask<bool> WriteAsync(VaultEntry entry);
 
     /// <summary>Removes the entry from both storages.</summary>
     ValueTask ClearAsync();

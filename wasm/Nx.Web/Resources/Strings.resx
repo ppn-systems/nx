@@ -9,6 +9,7 @@
   <data name="Nav_Roles" xml:space="preserve"><value>Vai trò</value></data>
   <data name="Layout_SignOut" xml:space="preserve"><value>Đăng xuất</value></data>
   <data name="Layout_Offline" xml:space="preserve"><value>Mất kết nối</value></data>
+  <data name="Layout_SessionNotSaved" xml:space="preserve"><value>Không thể lưu phiên đăng nhập trên trình duyệt này. Phiên vẫn hoạt động nhưng sẽ kết thúc khi bạn đóng tab.</value></data>
   <data name="Layout_Language" xml:space="preserve"><value>Ngôn ngữ</value></data>
   <data name="Splash_Starting" xml:space="preserve"><value>Đang khởi động…</value></data>
   <data name="Splash_Offline" xml:space="preserve"><value>Mất kết nối</value></data>

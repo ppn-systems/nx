@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -198,5 +199,188 @@ public sealed class ChannelAccountsScreenTests
         Assert.Null(ChannelAccountsScreen.ReasonKey(string.Empty));
         Assert.Equal("Channels_Reason_session_expired", ChannelAccountsScreen.ReasonKey("session_expired"));
         Assert.Equal("Channels_Reason_Other", ChannelAccountsScreen.ReasonKey("<script>alert(1)</script>"));
+    }
+
+    private static ListChannelAccountsOutcome Ok(params ChannelAccountSnapshot[] accounts) => new(OpStatus.Ok, accounts, true);
+
+    // Answers the first call at once with `first`; every later call returns the next gate in order.
+    private static (IOmnichannelSocketClient Client, List<TaskCompletionSource<ListChannelAccountsOutcome>> Gates) GatedClient(
+        params ChannelAccountSnapshot[] first)
+    {
+        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(first);
+        List<TaskCompletionSource<ListChannelAccountsOutcome>> gates = [];
+        int calls = 0;
+        _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                return Task.FromResult(Ok(first));
+            }
+
+            TaskCompletionSource<ListChannelAccountsOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            gates.Add(gate);
+            return gate.Task;
+        });
+        return (client, gates);
+    }
+
+    [Fact]
+    public async Task Poll_ResponseStartedBeforePush_DoesNotRevertPushedRow()
+    {
+        FakeTimeProvider time = new();
+        ChannelAccountSnapshot x = ChannelTestSupport.Account("X", ChannelAccountState.Active);
+        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) = GatedClient(x);
+        Action<ChannelAccountSnapshot>? callback = null;
+        _ = client.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
+            .Returns(Substitute.For<IDisposable>());
+        using ChannelAccountsScreen screen = NewScreen(client, time);
+        await screen.SyncAsync();
+        time.Advance(TimeSpan.FromSeconds(60));
+        callback!(x with { State = ChannelAccountState.NeedsRelogin });
+
+        await CompleteAsync(screen, gates[0], Ok(x));
+
+        Assert.Equal(ChannelAccountState.NeedsRelogin, Assert.Single(screen.Rows).State);
+        Assert.Equal(1, screen.NeedsReloginCount);
+    }
+
+    [Fact]
+    public async Task Poll_ResponseStartedAfterPush_AppliesServerState()
+    {
+        FakeTimeProvider time = new();
+        ChannelAccountSnapshot x = ChannelTestSupport.Account("X", ChannelAccountState.Active);
+        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) = GatedClient(x);
+        Action<ChannelAccountSnapshot>? callback = null;
+        _ = client.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
+            .Returns(Substitute.For<IDisposable>());
+        using ChannelAccountsScreen screen = NewScreen(client, time);
+        await screen.SyncAsync();
+        callback!(x with { State = ChannelAccountState.NeedsRelogin });
+
+        time.Advance(TimeSpan.FromSeconds(60));
+        await CompleteAsync(screen, gates[0], Ok(x));
+
+        Assert.Equal(ChannelAccountState.Active, Assert.Single(screen.Rows).State);
+        Assert.Equal(0, screen.NeedsReloginCount);
+    }
+
+    [Fact]
+    public async Task Poll_WhileLoadInFlight_DoesNotStartSecondRequest()
+    {
+        FakeTimeProvider time = new();
+        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
+            GatedClient(ChannelTestSupport.Account("X", ChannelAccountState.Active));
+        using ChannelAccountsScreen screen = NewScreen(client, time);
+        await screen.SyncAsync();
+
+        time.Advance(TimeSpan.FromSeconds(60));
+        time.Advance(TimeSpan.FromSeconds(60));
+
+        _ = await client.Received(2).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
+        await CompleteAsync(screen, gates[0], Ok());
+    }
+
+    [Fact]
+    public async Task LoadAsync_WhileLoadInFlight_RunsExactlyOneFollowUp()
+    {
+        FakeTimeProvider time = new();
+        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
+            GatedClient(ChannelTestSupport.Account("X", ChannelAccountState.Active));
+        using ChannelAccountsScreen screen = NewScreen(client, time);
+        await screen.SyncAsync();
+        Task running = screen.LoadAsync();
+        Task second = screen.LoadAsync();
+        Task third = screen.LoadAsync();
+        _ = await client.Received(2).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
+
+        gates[0].SetResult(Ok());
+        _ = SpinWait.SpinUntil(() => gates.Count == 2, TimeSpan.FromSeconds(10));
+        Assert.False(second.IsCompleted);
+        Assert.False(third.IsCompleted);
+        gates[1].SetResult(Ok());
+
+        await Task.WhenAll(running, second, third).WaitAsync(TimeSpan.FromSeconds(10));
+        _ = await client.Received(3).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Response_FromReplacedClient_IsDiscarded()
+    {
+        FakeTimeProvider time = new();
+        IOmnichannelSocketClient a = ChannelTestSupport.ClientWithAccounts();
+        TaskCompletionSource<ListChannelAccountsOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = a.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(_ => gate.Task);
+        IOmnichannelSocketClient b = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("FromB", ChannelAccountState.Active));
+        IOmnichannelSocketClient current = a;
+        using ChannelAccountsScreen screen = new(() => current, node => node == AdminPermissions.ChannelAccountManage, time);
+
+        Task syncA = screen.SyncAsync();
+        current = b;
+        Task syncB = screen.SyncAsync();
+        gate.SetResult(Ok(ChannelTestSupport.Account("Stale", ChannelAccountState.Active)));
+
+        await Task.WhenAll(syncA, syncB).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(["FromB"], screen.Rows.Select(r => r.DisplayName));
+        Assert.False(screen.IsLoading);
+    }
+
+    [Fact]
+    public async Task Poll_RequestThrowsTaskCanceled_SetsNetworkErrorAndKeepsRows()
+    {
+        FakeTimeProvider time = new();
+        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.Active));
+        using ChannelAccountsScreen screen = NewScreen(client, time);
+        await screen.SyncAsync();
+        _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+            .Returns<Task<ListChannelAccountsOutcome>>(_ => throw new TaskCanceledException());
+
+        time.Advance(TimeSpan.FromSeconds(60));
+
+        Assert.True(SpinWait.SpinUntil(() => screen.ErrorKey is not null, TimeSpan.FromSeconds(10)));
+        Assert.Equal("Error_Network", screen.ErrorKey);
+        Assert.False(screen.IsLoading);
+        _ = Assert.Single(screen.Rows);
+    }
+
+    [Fact]
+    public async Task Connected_ReloadThrowsTaskCanceled_KeepsRowsAndPhaseConnected()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 3, 10, 8, 0, 0, TimeSpan.Zero));
+        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.Active));
+        Action<ZaloQrLoginSnapshot>? emit = null;
+        Guid loginId = Guid.CreateVersion7();
+        _ = client.SubscribeZaloQrLoginUpdated(Arg.Do<Action<ZaloQrLoginSnapshot>>(cb => emit = cb)).Returns(Substitute.For<IDisposable>());
+        _ = client.StartZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new StartZaloQrLoginOutcome(OpStatus.Ok, loginId)));
+        _ = client.CancelZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        using ChannelAccountsScreen screen = NewScreen(client, time);
+        await screen.SyncAsync();
+        screen.ZaloLogin.Open(Guid.Empty, string.Empty);
+        screen.ZaloLogin.Acknowledged = true;
+        await screen.ZaloLogin.StartAsync();
+        _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+            .Returns<Task<ListChannelAccountsOutcome>>(_ => throw new TaskCanceledException());
+
+        emit!(new ZaloQrLoginSnapshot(loginId, ZaloQrLoginStatus.Connected, string.Empty, 0, Guid.Empty, "Zalo Shop"));
+
+        Assert.Equal(ZaloLoginPhase.Connected, screen.ZaloLogin.Phase);
+        _ = Assert.Single(screen.Rows);
+    }
+
+    // Completes a gated request and waits for the screen to publish the result (the load raises Changed last).
+    private static async Task CompleteAsync(ChannelAccountsScreen screen, TaskCompletionSource<ListChannelAccountsOutcome> gate, ListChannelAccountsOutcome outcome)
+    {
+        TaskCompletionSource<bool> published = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnChanged() => published.TrySetResult(true);
+        screen.Changed += OnChanged;
+        try
+        {
+            gate.SetResult(outcome);
+            _ = await published.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        }
+        finally
+        {
+            screen.Changed -= OnChanged;
+        }
     }
 }
