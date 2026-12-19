@@ -338,6 +338,49 @@ public sealed class AgentAvailabilityViewModelTests
     }
 
     [Fact]
+    public async Task Push_BurstForMemberWithoutAName_CausesOneRefreshAndNoRepeat()
+    {
+        Harness h = new(permissions: Supervisor);
+        SeedThree(h);
+        await h.Vm.StartAsync().ConfigureAwait(true);
+        h.Client.Gated = true;
+
+        h.Client.Callback!(Row(s_stranger, AgentAvailability.Away));
+        h.Client.Callback!(Row(s_stranger, AgentAvailability.Available));
+        h.Client.Callback!(Row(s_stranger, AgentAvailability.Away));
+        Assert.Equal(2, h.Client.ListCalls);
+        h.Client.Pending[0].SetResult((OpStatus.Ok, [Row(s_stranger, AgentAvailability.Away)]));
+        await Task.Yield();
+
+        h.Client.Callback!(Row(s_stranger, AgentAvailability.Available));
+
+        Assert.Equal(2, h.Client.ListCalls);
+    }
+
+    [Fact]
+    public async Task LateReadGrant_StartsAndRevokeStops()
+    {
+        Harness h = new();
+        h.Client.Rows.Add(Row(SessionHarness.Me, AgentAvailability.Away));
+        await h.Vm.StartAsync().ConfigureAwait(true);
+        Assert.Null(h.Client.Callback);
+        Assert.Equal(0, h.Client.ListCalls);
+
+        h.Permissions = OmnichannelPermissionSet.Create(Reader);
+        h.Session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(h.Permissions);
+
+        Assert.NotNull(h.Client.Callback);
+        Assert.Equal(1, h.Client.ListCalls);
+        Assert.Equal(AgentAvailability.Away, h.Vm.OwnAvailability);
+
+        h.Permissions = OmnichannelPermissionSet.Empty;
+        h.Session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(h.Permissions);
+
+        Assert.Equal(1, h.Client.Unsubscribed);
+        Assert.False(h.Vm.CanUse);
+    }
+
+    [Fact]
     public async Task Refresh_StaleResultIsIgnored()
     {
         Harness h = new(permissions: Reader);

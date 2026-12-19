@@ -39,7 +39,9 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
     private readonly IUIDispatcher _dispatcher;
     private readonly Dictionary<Guid, AgentAvailabilityItem> _items = [];
     private readonly Dictionary<Guid, string> _names = [];
+    private readonly HashSet<Guid> _unresolved = [];
     private IDisposable? _subscription;
+    private bool _listening;
     private bool _started;
     private bool _disposed;
     private bool _unknownRefreshPending;
@@ -104,26 +106,30 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
 
     private Guid SelfId => _session.Account?.MemberId ?? Guid.Empty;
 
-    /// <summary>Starts once: subscribes to pushes, permission and reconnect changes, then loads.</summary>
+    /// <summary>
+    /// Starts once: listens for permission and reconnect changes, and, while the member may use the feature,
+    /// subscribes to pushes and loads. A later grant starts it and a later revoke stops it.
+    /// </summary>
     [RelayCommand]
     public async Task StartAsync()
     {
-        IAgentAvailabilityClient? client = _session.AgentAvailabilityClient;
-        if (_started || _disposed || client is null || !this.CanUse)
+        if (_disposed || _listening || !this.IsSupported)
         {
             return;
         }
 
-        _started = true;
-        _lastCanViewTeam = this.CanViewTeam;
-        _subscription = client.Subscribe(item => _dispatcher.Post(() => this.Apply(item)));
+        _listening = true;
         _session.OmnichannelPermissionsChanged += this.OnPermissionsChanged;
         if (_session is ISessionConnectionWorkspaceSession connection)
         {
             connection.ConnectionStateChanged += this.OnConnectionStateChanged;
         }
 
-        await this.RefreshAsync().ConfigureAwait(true);
+        _lastCanViewTeam = this.CanViewTeam;
+        if (this.CanUse)
+        {
+            await this.BeginAsync().ConfigureAwait(true);
+        }
     }
 
     /// <summary>Reloads the own status and, for assign holders, the team. Only the latest call applies.</summary>
@@ -171,6 +177,28 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
         }
     }
 
+    private Task BeginAsync()
+    {
+        IAgentAvailabilityClient? client = _session.AgentAvailabilityClient;
+        if (_started || _disposed || client is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        _started = true;
+        _subscription = client.Subscribe(item => _dispatcher.Post(() => this.Apply(item)));
+        return this.RefreshAsync();
+    }
+
+    private void End()
+    {
+        _started = false;
+        _generation++;
+        _subscription?.Dispose();
+        _subscription = null;
+        this.ClearTeam();
+    }
+
     /// <summary>Sets the own status to Available.</summary>
     [RelayCommand(CanExecute = nameof(CanChangeOwn))]
     public Task SetAvailableAsync() => this.SetOwnAsync(AgentAvailability.Available);
@@ -190,10 +218,13 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
         _disposed = true;
         _subscription?.Dispose();
         _subscription = null;
-        _session.OmnichannelPermissionsChanged -= this.OnPermissionsChanged;
-        if (_session is ISessionConnectionWorkspaceSession connection)
+        if (_listening)
         {
-            connection.ConnectionStateChanged -= this.OnConnectionStateChanged;
+            _session.OmnichannelPermissionsChanged -= this.OnPermissionsChanged;
+            if (_session is ISessionConnectionWorkspaceSession connection)
+            {
+                connection.ConnectionStateChanged -= this.OnConnectionStateChanged;
+            }
         }
     }
 
@@ -283,6 +314,15 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
             return;
         }
 
+        _unresolved.Clear();
+        foreach (Guid id in _items.Keys)
+        {
+            if (!_names.ContainsKey(id))
+            {
+                _ = _unresolved.Add(id);
+            }
+        }
+
         List<AgentAvailabilityRowViewModel> rows = new(_items.Count);
         foreach (AgentAvailabilityItem item in _items.Values)
         {
@@ -336,7 +376,7 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
         this.Team.Insert(index, row);
         this.RecountTeam();
 
-        if (!_names.ContainsKey(item.MemberId) && !_unknownRefreshPending)
+        if (!_names.ContainsKey(item.MemberId) && !_unknownRefreshPending && _unresolved.Add(item.MemberId))
         {
             _unknownRefreshPending = true;
             _ = this.RefreshAsync();
@@ -355,17 +395,24 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
             this.OnPropertyChanged(nameof(this.CanViewTeam));
             this.NotifyChangeOwn();
             bool canViewTeam = this.CanViewTeam;
-            if (canViewTeam == _lastCanViewTeam)
-            {
-                return;
-            }
-
+            bool teamChanged = canViewTeam != _lastCanViewTeam;
             _lastCanViewTeam = canViewTeam;
-            if (canViewTeam)
+            if (!this.CanUse)
+            {
+                if (_started)
+                {
+                    this.End();
+                }
+            }
+            else if (!_started)
+            {
+                _ = this.BeginAsync();
+            }
+            else if (teamChanged && canViewTeam)
             {
                 _ = this.RefreshAsync();
             }
-            else
+            else if (teamChanged)
             {
                 this.ClearTeam();
             }
