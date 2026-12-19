@@ -477,7 +477,7 @@ public sealed class C2SBoundsTests
     }
 
     // Test-only fakes: their namespace has no ".C2S" segment, so the real enumeration never sees them.
-    private sealed class CanaryUnboundedPacket
+    private abstract class CanaryUnboundedPacket
     {
         [SerializeOrder(0)]
         public string Body { get; set; } = string.Empty;
@@ -486,7 +486,7 @@ public sealed class C2SBoundsTests
         public Guid[] Ids { get; set; } = [];
     }
 
-    private sealed class CanaryListPacket
+    private abstract class CanaryListPacket
     {
         [SerializeOrder(0)]
         public List<Guid> Values { get; set; } = [];
