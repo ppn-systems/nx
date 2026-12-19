@@ -43,7 +43,10 @@ internal static class SecretProtectorFactory
     /// <summary>Selects the protector for the running process.</summary>
     /// <returns>The selection.</returns>
     internal static SecretProtectorSelection Create()
-        => Create(CurrentPlatform(), static () => OperatingSystem.IsLinux() && LibsecretNative.IsAvailable(), DefaultProtectedDataExists, SecretProtectorHost.Protector);
+        => Create(CurrentPlatform(), ProbeLibsecret, DefaultProtectedDataExists, SecretProtectorHost.Protector);
+
+    private static bool ProbeLibsecret()
+        => OperatingSystem.IsLinux() && LibsecretNative.IsAvailable();
 
     /// <summary>Selects a protector from injected inputs (tests force each branch).</summary>
     /// <param name="platform">The operating system family.</param>

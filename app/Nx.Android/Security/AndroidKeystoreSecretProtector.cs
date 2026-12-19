@@ -3,7 +3,7 @@
 
 using System;
 using System.Security.Cryptography;
-using Android.OS;
+using System.Threading;
 using Android.Security.Keystore;
 using Java.Security;
 using Javax.Crypto;
@@ -11,6 +11,7 @@ using Javax.Crypto.Spec;
 using Nx.Client.Sessions.Abstractions;
 using Nx.Client.Sessions.Protection;
 using Nx.Shell.Platform.Protection;
+using JavaCipherMode = Javax.Crypto.CipherMode;
 
 namespace Nx.Android.Security;
 
@@ -30,7 +31,7 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
     private const int TagBits = 128;
     private const int IvLength = 12;
 
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
 
     /// <inheritdoc />
     public SecretScheme Scheme => SecretScheme.AndroidKeystore;
@@ -43,7 +44,7 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
         {
             ISecretKey key = this.GetOrCreateKey();
             Cipher cipher = Cipher.GetInstance(Transformation)!;
-            cipher.Init(CipherMode.EncryptMode, key);
+            cipher.Init(JavaCipherMode.EncryptMode, key);
             cipher.UpdateAAD(Header(purpose));
             byte[] iv = cipher.GetIV()!;
             byte[] sealedBytes = cipher.DoFinal(plain)!;
@@ -92,14 +93,11 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
         needsUpgrade = false;
         try
         {
-            ISecretKey? key = this.FindKey();
-            if (key is null)
-            {
-                throw new CryptographicException("The Keystore key is absent; it is never regenerated over existing data.");
-            }
+            ISecretKey key = this.FindKey()
+                ?? throw new CryptographicException("The Keystore key is absent; it is never regenerated over existing data.");
 
             Cipher cipher = Cipher.GetInstance(Transformation)!;
-            cipher.Init(CipherMode.DecryptMode, key, new GCMParameterSpec(TagBits, payload[..IvLength].ToArray()));
+            cipher.Init(JavaCipherMode.DecryptMode, key, new GCMParameterSpec(TagBits, payload[..IvLength].ToArray()));
             cipher.UpdateAAD(Header(purpose));
             return cipher.DoFinal(payload[IvLength..].ToArray())!;
         }
@@ -136,7 +134,7 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
     {
         lock (_gate)
         {
-            KeyStore store = OpenKeyStore();
+            using KeyStore store = OpenKeyStore();
             return store.ContainsAlias(KeyAlias) ? store.GetKey(KeyAlias, null) as ISecretKey : null;
         }
     }
@@ -175,13 +173,13 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
 
     private static ISecretKey Generate(bool strongBox)
     {
-        KeyGenParameterSpec.Builder builder = new(KeyAlias, KeyStorePurpose.Encrypt | KeyStorePurpose.Decrypt);
+        using KeyGenParameterSpec.Builder builder = new(KeyAlias, KeyStorePurpose.Encrypt | KeyStorePurpose.Decrypt);
         _ = builder.SetBlockModes(KeyProperties.BlockModeGcm);
         _ = builder.SetEncryptionPaddings(KeyProperties.EncryptionPaddingNone);
         _ = builder.SetKeySize(256);
         _ = builder.SetRandomizedEncryptionRequired(true);
         _ = builder.SetUserAuthenticationRequired(false);
-        if (strongBox && Build.VERSION.SdkInt >= BuildVersionCodes.P)
+        if (strongBox && OperatingSystem.IsAndroidVersionAtLeast(28))
         {
             _ = builder.SetIsStrongBoxBacked(true);
         }
