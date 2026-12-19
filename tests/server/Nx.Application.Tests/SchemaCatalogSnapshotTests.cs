@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -62,6 +63,16 @@ public sealed class SchemaCatalogSnapshotTests : IAsyncLifetime
                 + "\nIf the change is intended, replace Snapshots/schema-catalog.txt with the text between the markers (see docs/execution/87):\n<<<SCHEMA-CATALOG-BEGIN\n"
                 + string.Join("\n", actual) + "\nSCHEMA-CATALOG-END>>>");
         }
+    }
+
+    [Fact]
+    public async Task Dump_AfterMigrate_IsNotTruncatedToNameLength()
+    {
+        // A UNION column typed "name" silently truncates every line to 63 bytes; function and index definitions are far longer.
+        IReadOnlyList<string> actual = await SchemaCatalogDump.ReadAsync(_adminDataSource!).ConfigureAwait(true);
+
+        Assert.Contains(actual, static line => Encoding.UTF8.GetByteCount(line) > 200);
+        Assert.Contains(actual, static line => line.StartsWith("function | CREATE OR REPLACE FUNCTION public.nx_omni_outbound_job_guard", StringComparison.Ordinal) && line.Contains("only inbound or outbound messages can be reacted to", StringComparison.Ordinal));
     }
 
     [Fact]

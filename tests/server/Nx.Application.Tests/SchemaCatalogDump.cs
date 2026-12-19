@@ -17,7 +17,7 @@ internal static class SchemaCatalogDump
     /// <summary>One line per catalog object; owners are normalised to <c>&lt;owner&gt;</c>, OIDs and ordinals are dropped.</summary>
     internal const string Sql = """
         SELECT regexp_replace(section || ' | ' || item, '\s+', ' ', 'g') AS line FROM (
-          SELECT 'extension' AS section, extname AS item FROM pg_extension WHERE extname <> 'plpgsql'
+          SELECT 'extension' AS section, extname::text AS item FROM pg_extension WHERE extname <> 'plpgsql'
           UNION ALL
           SELECT 'table', c.relname || ' kind=' || c.relkind::text || ' rls=' || c.relrowsecurity || ' force=' || c.relforcerowsecurity
                  || ' opts=' || coalesce(array_to_string(c.reloptions, ','), '') || ' owner=<owner>'

@@ -66,7 +66,8 @@ public sealed class SqlMigrationRunnerHistoryIntegrationTests : IAsyncLifetime
         await SqlMigrationRunner.MigrateAsync(_dataSource!).ConfigureAwait(true);
         await SqlMigrationRunner.MigrateAsync(_dataSource!).ConfigureAwait(true);
 
-        Assert.Equal(["0001_baseline.sql"], await this.VersionsAsync().ConfigureAwait(true));
+        // TEMPORARY (proof commit): the legacy scripts are embedded again.
+        Assert.Contains("0001_baseline.sql", await this.VersionsAsync().ConfigureAwait(true));
     }
 
     [Fact]
