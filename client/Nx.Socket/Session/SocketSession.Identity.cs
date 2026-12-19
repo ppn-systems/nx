@@ -28,12 +28,8 @@ public sealed partial class SocketSession
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         using PacketScope<SignInWithPassword> lease = PacketFactory<SignInWithPassword>.Acquire();
+        PopulateSignInWithPassword(lease.Value, organizationSlug, email, password, deviceId, deviceName);
         SignInWithPassword packet = lease.Value;
-        packet.OrganizationSlug = organizationSlug ?? string.Empty;
-        packet.Email = email ?? string.Empty;
-        packet.Password = password ?? string.Empty;
-        packet.DeviceId = deviceId;
-        packet.DeviceName = deviceName ?? string.Empty;
 
         using SignInWithPasswordReply reply = await this
             .RequestAsync<SignInWithPasswordReply>(packet, DefaultRequestTimeoutMs, ct)
@@ -59,6 +55,32 @@ public sealed partial class SocketSession
             reply.HomeNodeWebSocketUrl);
     }
 
+    /// <summary>
+    /// Fills a sign-in packet. Slug and email are trimmed here because the service trims before checking the length,
+    /// while the wire bounds are exact: stray whitespace must never push a valid value over the bound. The password is sent as typed.
+    /// </summary>
+    internal static void PopulateSignInWithPassword(
+        SignInWithPassword packet,
+        string? organizationSlug,
+        string? email,
+        string? password,
+        Guid deviceId,
+        string? deviceName)
+    {
+        packet.OrganizationSlug = organizationSlug?.Trim() ?? string.Empty;
+        packet.Email = email?.Trim() ?? string.Empty;
+        packet.Password = password ?? string.Empty;
+        packet.DeviceId = deviceId;
+        packet.DeviceName = deviceName ?? string.Empty;
+    }
+
+    /// <summary>Fills a session-authentication packet; the token is trimmed so whitespace cannot exceed the exact wire bound.</summary>
+    internal static void PopulateAuthenticateSession(AuthenticateSession packet, string? sessionToken, Guid deviceId)
+    {
+        packet.SessionToken = sessionToken?.Trim() ?? string.Empty;
+        packet.DeviceId = deviceId;
+    }
+
     /// <summary>Authenticates and rotates an existing <c>nxs_</c> device session token after <c>WireHello</c>.</summary>
     public async Task<SessionAuthOutcome> AuthenticateSessionAsync(
         string sessionToken,
@@ -68,8 +90,7 @@ public sealed partial class SocketSession
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         using PacketScope<AuthenticateSession> lease = PacketFactory<AuthenticateSession>.Acquire();
-        lease.Value.SessionToken = sessionToken ?? string.Empty;
-        lease.Value.DeviceId = deviceId;
+        PopulateAuthenticateSession(lease.Value, sessionToken, deviceId);
 
         using AuthenticateSessionReply reply = await this
             .RequestAsync<AuthenticateSessionReply>(lease.Value, DefaultRequestTimeoutMs, ct)
