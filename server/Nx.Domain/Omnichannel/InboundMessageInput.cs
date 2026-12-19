@@ -29,6 +29,9 @@ public sealed record InboundMessageInput
     /// <summary>Provider client message identifier, needed later to quote, recall or react.</summary>
     public string ProviderCliMessageId { get; init; } = string.Empty;
 
+    /// <summary>Provider id of the message this one replies to; empty for none.</summary>
+    public string QuotedProviderMessageId { get; init; } = string.Empty;
+
     /// <summary>Message text.</summary>
     public string Body { get; init; } = string.Empty;
 

@@ -288,7 +288,9 @@ public sealed class InMemoryOmnichannelStore :
             [
                 .. _inboundEvents
                     .Where(e => !e.Processed && e.Event.OrganizationId == organizationId)
-                    .Select(static e => e.Event)
+                    .Select(e => _accounts.TryGetValue((organizationId, e.Event.ChannelAccountId), out ChannelAccountRecord? account)
+                        ? e.Event with { ChannelKind = account.Kind }
+                        : e.Event)
                     .Take(limit),
             ];
             return Task.FromResult(claimed);
@@ -357,9 +359,16 @@ public sealed class InMemoryOmnichannelStore :
                 return Task.FromResult(new ApplyInboundResult(false, conversation.Id, duplicate.Seq, duplicate.Id));
             }
 
+            Guid? quotedId = string.IsNullOrEmpty(input.QuotedProviderMessageId)
+                ? null
+                : list.FirstOrDefault(m =>
+                    m.Direction != MessageDirection.InternalNote
+                    && string.Equals(m.ProviderMessageId, input.QuotedProviderMessageId, StringComparison.Ordinal))?.Id;
+
             long seq = conversation.LastSeq + 1;
             ChannelMessageRecord message = new()
             {
+                QuotedMessageId = quotedId,
                 OrganizationId = organizationId,
                 ConversationId = conversation.Id,
                 Seq = seq,

@@ -1,0 +1,323 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
+using Npgsql;
+using Nx.Abstractions.Persistence;
+using Nx.Contracts.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Host.Composition;
+using Nx.Host.Omnichannel;
+using Nx.Host.Tests.Realtime;
+using Nx.Infrastructure.Migrations;
+using Nx.Infrastructure.Omnichannel;
+using Nx.Infrastructure.Persistence;
+using Nx.Server.TestDoubles;
+using Xunit;
+
+namespace Nx.Host.Tests;
+
+/// <summary>PostgreSQL-backed tests of the Messenger inbound path: claim by channel kind, translation, quotes and isolation.</summary>
+[Trait("Category", "Integration")]
+public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
+{
+    private static readonly TimeSpan s_sweepInterval = TimeSpan.FromMinutes(30);
+
+    private readonly PostgresTestDatabase _postgres = new();
+
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
+    private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
+
+    private NpgsqlDataSource? _adminDataSource;
+    private NpgsqlDataSource? _runtimeDataSource;
+    private OmnichannelStores? _stores;
+
+    public async Task InitializeAsync()
+    {
+        await _postgres.StartAsync().ConfigureAwait(false);
+        string admin = _postgres.GetConnectionString();
+        _adminDataSource = PostgresDataSourceFactory.Create(admin);
+        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
+        await this.ExecAsync(
+            """
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
+                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
+                END IF;
+            END
+            $$;
+            """).ConfigureAwait(false);
+        NpgsqlConnectionStringBuilder runtime = new(admin) { Username = "nx_runtime", Password = "nx_runtime_test" };
+        _runtimeDataSource = PostgresDataSourceFactory.Create(runtime.ConnectionString);
+        _stores = OmnichannelComposition.CreateStores(_runtimeDataSource);
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_runtimeDataSource is not null)
+        {
+            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (_adminDataSource is not null)
+        {
+            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
+        }
+
+        await _postgres.DisposeAsync().ConfigureAwait(false);
+    }
+
+    [Fact]
+    public async Task ClaimInboundEvents_FacebookAccount_ReturnsFacebookPageKind()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAsync("claim-fb", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
+        await this.StageAsync(org, account, Payload("psid-1", "mid-1")).ConfigureAwait(true);
+
+        IReadOnlyList<InboundEventRecord> claimed = await _stores!.InboundEvents.ClaimInboundEventsAsync(org, 10).ConfigureAwait(true);
+
+        Assert.Equal(ChannelKind.FacebookPage, Assert.Single(claimed).ChannelKind);
+    }
+
+    [Fact]
+    public async Task ClaimInboundEvents_ZaloAccount_ReturnsZaloPersonalKind()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAsync("claim-zalo", ChannelKind.ZaloPersonal, "uid-1").ConfigureAwait(true);
+        await this.StageAsync(org, account, Payload("psid-1", "mid-1")).ConfigureAwait(true);
+
+        IReadOnlyList<InboundEventRecord> claimed = await _stores!.InboundEvents.ClaimInboundEventsAsync(org, 10).ConfigureAwait(true);
+
+        Assert.Equal(ChannelKind.ZaloPersonal, Assert.Single(claimed).ChannelKind);
+    }
+
+    [Fact]
+    public async Task Worker_MessengerMessage_CreatesConversationContactIdentityAndMessage()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAsync("create", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
+        MessengerInboundPayload payload = Payload("psid-1", "mid-1");
+        await this.StageAsync(org, account, payload).ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
+
+        Assert.Equal(1, await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true));
+
+        string o = org.Value.ToString();
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_conversation WHERE organization_id = '{o}' AND provider_thread_id = 'psid-1' AND channel_account_id = '{account}';").ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT last_inbound_at IS NOT NULL AND state = {(short)ConversationState.Open} FROM omni_conversation WHERE organization_id = '{o}';").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{o}' AND provider_message_id = 'mid-1' AND body = 'hello' AND direction = {(short)MessageDirection.Inbound} AND created_at = to_timestamp({payload.TimestampMs} / 1000.0);").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_channel_identity WHERE organization_id = '{o}' AND provider_user_id = 'psid-1';").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_contact WHERE organization_id = '{o}';").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{o}' AND processed_at IS NOT NULL;").ConfigureAwait(true));
+        _ = Assert.Single(_realtime.Messages);
+    }
+
+    [Fact]
+    public async Task Worker_MessengerAttachmentOnly_StoresTypedPlaceholderAndNoUrl()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAsync("attach", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
+        MessengerInboundPayload payload = Payload("psid-1", "mid-1") with { Text = null, Attachments = [new MessengerInboundAttachment("image", "https://cdn.example.com/token/a.jpg")] };
+        await this.StageAsync(org, account, payload).ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
+
+        Assert.Equal(1, await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true));
+
+        Assert.Equal("[image]", await this.ScalarAsync<string>($"SELECT body FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT attachment_object_id IS NULL FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_message WHERE body LIKE '%https://%';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Worker_MessengerReplyToKnownMid_LinksQuotedMessage()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAsync("quote", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
+        await this.StageAsync(org, account, Payload("psid-1", "mid-1")).ConfigureAwait(true);
+        _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+        await this.StageAsync(org, account, Payload("psid-1", "mid-2") with { ReplyToMid = "mid-1" }).ConfigureAwait(true);
+        _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.True(await this.ScalarAsync<bool>(
+            $"SELECT m2.quoted_message_id = m1.id FROM omni_message m1, omni_message m2 WHERE m1.organization_id = '{org.Value}' AND m2.organization_id = '{org.Value}' AND m1.provider_message_id = 'mid-1' AND m2.provider_message_id = 'mid-2';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Worker_MessengerReplyToUnknownMid_LeavesQuoteNull()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAsync("quote-unknown", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
+        await this.StageAsync(org, account, Payload("psid-1", "mid-2") with { ReplyToMid = "never-staged" }).ConfigureAwait(true);
+
+        Assert.Equal(1, await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true));
+
+        Assert.True(await this.ScalarAsync<bool>($"SELECT quoted_message_id IS NULL FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Worker_MessengerReplyToMidOfAnotherConversation_LeavesQuoteNull()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAsync("quote-other", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
+        await this.StageAsync(org, account, Payload("psid-1", "mid-1")).ConfigureAwait(true);
+        _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+        await this.StageAsync(org, account, Payload("psid-2", "mid-2") with { ReplyToMid = "mid-1" }).ConfigureAwait(true);
+        _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT quoted_message_id IS NULL FROM omni_message WHERE organization_id = '{org.Value}' AND provider_message_id = 'mid-2';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Worker_DuplicateMid_IsIdempotent()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAsync("dup", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
+        MessengerInboundPayload payload = Payload("psid-1", "mid-1");
+        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "mid-1", Serialize(payload)).ConfigureAwait(true));
+        Assert.False(await _stores.InboundEvents.TryEnqueueInboundEventAsync(org, account, "mid-1", Serialize(payload)).ConfigureAwait(true));
+        Assert.Equal(1, await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true));
+
+        Assert.True(await _stores.InboundEvents.TryEnqueueInboundEventAsync(org, account, "history:mid-1", Serialize(payload)).ConfigureAwait(true));
+        Assert.Equal(0, await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true));
+
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{org.Value}' AND processed_at IS NOT NULL;").ConfigureAwait(true));
+        _ = Assert.Single(_realtime.Messages);
+    }
+
+    [Fact]
+    public async Task Worker_SamePsidOnTwoPages_CreatesTwoContactsAndConversations()
+    {
+        (OrganizationId org, Guid pageA) = await this.SeedAsync("two-pages", ChannelKind.FacebookPage, "page-a").ConfigureAwait(true);
+        Guid pageB = await this.AddAccountAsync(org, ChannelKind.FacebookPage, "page-b").ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
+        await this.StageAsync(org, pageA, Payload("psid-1", "mid-a")).ConfigureAwait(true);
+        await this.StageAsync(org, pageB, Payload("psid-1", "mid-b")).ConfigureAwait(true);
+
+        Assert.Equal(2, await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true));
+
+        string o = org.Value.ToString();
+        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_channel_identity WHERE organization_id = '{o}';").ConfigureAwait(true));
+        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_contact WHERE organization_id = '{o}';").ConfigureAwait(true));
+        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_conversation WHERE organization_id = '{o}';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Worker_CrossOrganization_NeverMixesRowsOrQuotes()
+    {
+        (OrganizationId orgA, Guid pageA) = await this.SeedAsync("x-a", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
+        (OrganizationId orgB, Guid pageB) = await this.SeedAsync("x-b", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
+        await this.StageAsync(orgA, pageA, Payload("psid-1", "mid-1")).ConfigureAwait(true);
+        await this.StageAsync(orgB, pageB, Payload("psid-1", "mid-1") with { ReplyToMid = "mid-1" }).ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
+
+        Assert.Equal(1, await worker.ProcessOrganizationAsync(orgB, CancellationToken.None).ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT processed_at IS NULL AND attempts = 0 FROM omni_inbound_event WHERE organization_id = '{orgA.Value}';").ConfigureAwait(true));
+        Assert.Equal(1, await worker.ProcessOrganizationAsync(orgA, CancellationToken.None).ConfigureAwait(true));
+
+        foreach (OrganizationId org in new[] { orgA, orgB })
+        {
+            string o = org.Value.ToString();
+            Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_conversation WHERE organization_id = '{o}';").ConfigureAwait(true));
+            Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{o}';").ConfigureAwait(true));
+            Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_contact WHERE organization_id = '{o}';").ConfigureAwait(true));
+        }
+
+        Assert.True(await this.ScalarAsync<bool>($"SELECT quoted_message_id IS NULL FROM omni_message WHERE organization_id = '{orgB.Value}';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Worker_UnknownKindInDatabase_DeadLettersWithUnsupportedChannelKind()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAsync("unknown-kind", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_channel_account SET channel_kind = 9 WHERE organization_id = '{org.Value}' AND id = '{account}';").ConfigureAwait(true);
+        await this.StageAsync(org, account, Payload("psid-1", "mid-1")).ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
+
+        Assert.Equal(0, await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true));
+
+        Assert.True(await this.ScalarAsync<bool>($"SELECT dead_lettered_at IS NOT NULL AND last_error = 'unsupported_channel_kind' FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+    }
+
+    private static MessengerInboundPayload Payload(string psid, string mid)
+        => new(MessengerInboundPayload.Version1, "page-1", psid, mid, 1_800_000_000_000, MessengerInboundPayload.KindMessage, "hello", []);
+
+    private static string Serialize(MessengerInboundPayload payload)
+        => JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.MessengerInboundPayload);
+
+    private async Task StageAsync(OrganizationId org, Guid account, MessengerInboundPayload payload)
+        => Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, payload.Mid, Serialize(payload)).ConfigureAwait(false));
+
+    private async Task<(OrganizationId Org, Guid AccountId)> SeedAsync(string slug, ChannelKind kind, string externalUid)
+    {
+        OrganizationId org = OrganizationId.NewVersion7();
+        await this.ExecAsync(
+            $"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);")
+            .ConfigureAwait(false);
+        return (org, await this.AddAccountAsync(org, kind, externalUid).ConfigureAwait(false));
+    }
+
+    private async Task<Guid> AddAccountAsync(OrganizationId org, ChannelKind kind, string externalUid)
+    {
+        Guid accountId = Guid.CreateVersion7();
+        _ = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
+        {
+            OrganizationId = org,
+            Id = accountId,
+            Kind = kind,
+            DisplayName = "Account",
+            ExternalAccountUid = externalUid,
+            State = ChannelAccountState.Active,
+            CreatedByMemberId = MemberId.NewVersion7(),
+        }).ConfigureAwait(false);
+        return accountId;
+    }
+
+    private OmnichannelInboundWorker CreateWorker(ILogger logger)
+        => new(
+            _stores!.Registry,
+            _stores.InboundEvents,
+            _stores.InboundMessages,
+            _stores.Media,
+            _stores.Conversations,
+            _stores.Messages,
+            _stores.MessageStates,
+            new IdleListener(), _realtime, _time, s_sweepInterval, logger);
+
+    private async Task ExecAsync(string sql)
+    {
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (conn.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(sql, conn);
+            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async Task<T> ScalarAsync<T>(string sql)
+    {
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (conn.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(sql, conn);
+            object? value = await cmd.ExecuteScalarAsync().ConfigureAwait(false);
+            return (T)value!;
+        }
+    }
+
+    private sealed class IdleListener : IPostgresNotificationListener
+    {
+        public Task RunAsync(
+            IReadOnlyList<string> channels,
+            Func<string, string, CancellationToken, Task> onNotification,
+            Func<CancellationToken, Task> onConnected,
+            CancellationToken ct)
+            => Task.Delay(Timeout.Infinite, ct);
+    }
+}
