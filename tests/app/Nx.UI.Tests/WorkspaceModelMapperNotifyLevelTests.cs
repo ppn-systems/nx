@@ -27,7 +27,6 @@ public sealed class WorkspaceModelMapperNotifyLevelTests
             string.Empty,
             Guid.Empty,
             1,
-            1,
             2,
             RoomMemberRole.Member,
             0,

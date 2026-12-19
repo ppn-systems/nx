@@ -13,5 +13,4 @@ public sealed record RoomMemberSnapshot(
     Guid MemberId,
     string DisplayName,
     RoomMemberRole Role,
-    Guid AvatarObjectId,
-    long JoinedAtUnixMs);
+    Guid AvatarObjectId);

@@ -13,7 +13,6 @@ namespace Nx.Socket.Chat;
 public sealed record SyncRoomOutcome(
     OpStatus Status,
     Guid RoomId,
-    long HeadSeq,
     bool HasMore,
     IReadOnlyList<ChatMessageSnapshot> Messages)
 {

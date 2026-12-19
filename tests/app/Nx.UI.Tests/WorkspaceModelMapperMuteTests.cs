@@ -17,7 +17,7 @@ public sealed class WorkspaceModelMapperMuteTests
 
     private static ConversationRoomItem Map(long mutedUntilUnixMs)
         => WorkspaceModelMapper.MapRoomSummary(
-            new ChatRoomSummarySnapshot(Guid.NewGuid(), RoomKind.PublicChannel, "kenh", string.Empty, Guid.Empty, 1, 1, 2, RoomMemberRole.Member, 0, 0, 0, 0, MutedUntilUnixMs: mutedUntilUnixMs),
+            new ChatRoomSummarySnapshot(Guid.NewGuid(), RoomKind.PublicChannel, "kenh", string.Empty, Guid.Empty, 1, 2, RoomMemberRole.Member, 0, 0, 0, 0, MutedUntilUnixMs: mutedUntilUnixMs),
             new LocalizationService(),
             s_now);
 
