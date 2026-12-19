@@ -25,6 +25,12 @@ public static class StorageDomainPolicy
     /// <summary>Maximum character length of a MIME content type.</summary>
     public const int MaxContentTypeLength = 128;
 
+    /// <summary>
+    /// Age after which a pending upload is abandoned: it can no longer be completed and the pending-object sweeper removes it.
+    /// More than 5x the longest a presigned PUT can still be valid (ticket plus presign lifetime).
+    /// </summary>
+    public static readonly TimeSpan PendingUploadRetention = TimeSpan.FromHours(1);
+
     /// <summary>Default lifetime of a presigned ticket (5 minutes).</summary>
     public static readonly TimeSpan TicketLifetime = TimeSpan.FromMinutes(5);
 
@@ -60,22 +66,77 @@ public static class StorageDomainPolicy
             safeName = safeName[..MaxFileNameLength];
         }
 
-        string mime = (rawContentType ?? string.Empty).Trim();
-        if (string.IsNullOrEmpty(mime) || mime.Length > MaxContentTypeLength || !mime.Contains('/', StringComparison.Ordinal))
-        {
-            mime = purpose == StorageObjectPurpose.ChatAttachment
+        string mime = TryNormalizeContentType(rawContentType, out string normalized)
+            ? normalized
+            : purpose == StorageObjectPurpose.ChatAttachment
                 ? "application/octet-stream"
                 : "image/png";
-        }
 
         if (purpose is StorageObjectPurpose.UserAvatar or StorageObjectPurpose.UserCover or StorageObjectPurpose.RoomAvatar
-            && !mime.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            && !mime.StartsWith("image/", StringComparison.Ordinal))
         {
             return false;
         }
 
         fileName = safeName;
         contentType = mime;
+        return true;
+    }
+
+    /// <summary>
+    /// Normalizes a MIME content type: trims, drops parameters after the first <c>;</c>, lower-cases invariantly and accepts only
+    /// <c>type/subtype</c> made of letters, digits and <c>. + _ -</c> (so no pipe, control character or whitespace can reach a signed header or ticket).
+    /// </summary>
+    public static bool TryNormalizeContentType(string? raw, out string normalized)
+    {
+        normalized = string.Empty;
+        if (string.IsNullOrWhiteSpace(raw) || raw.Length > MaxContentTypeLength)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> span = raw.AsSpan();
+        int semicolon = span.IndexOf(';');
+        if (semicolon >= 0)
+        {
+            span = span[..semicolon];
+        }
+
+        span = span.Trim();
+        int slash = span.IndexOf('/');
+        if (slash <= 0 || slash >= span.Length - 1 || !IsValidMimeToken(span[..slash]) || !IsValidMimeToken(span[(slash + 1)..]))
+        {
+            return false;
+        }
+
+        normalized = string.Create(span.Length, span.ToString(), static (dest, src) => src.AsSpan().ToLowerInvariant(dest));
+        return true;
+    }
+
+    /// <summary>
+    /// Returns <see langword="true"/> only for raster image and video types that are safe to render inline from the file origin;
+    /// every other type (including <c>image/svg+xml</c> and <c>text/html</c>) must be served as an attachment.
+    /// </summary>
+    public static bool IsInlineSafeContentType(string? contentType)
+        => contentType is "image/png" or "image/jpeg" or "image/gif" or "image/webp"
+            or "video/mp4" or "video/webm" or "video/quicktime";
+
+    private static bool IsValidMimeToken(ReadOnlySpan<char> token)
+    {
+        if (token.Length is 0 or > 64 || !char.IsAsciiLetterOrDigit(token[0]))
+        {
+            return false;
+        }
+
+        for (int i = 1; i < token.Length; i++)
+        {
+            char c = token[i];
+            if (!char.IsAsciiLetterOrDigit(c) && c is not ('.' or '+' or '_' or '-'))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
