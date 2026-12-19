@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Connector.Messenger.Inbound;
 using Nx.Connector.Messenger.Internal;
 using Nx.Connector.Messenger.Outbound;
 using Nx.Contracts.Omnichannel;
@@ -24,6 +25,7 @@ namespace Nx.Connector.Messenger.Runtime;
 internal sealed class MessengerConnectorSupervisor
 {
     public const string OutboundChannel = "nx_omni_outbound";
+    public const string InboundChannel = "nx_omni_inbound";
 
     private static readonly TimeSpan s_shutdownBudget = TimeSpan.FromSeconds(10);
 
@@ -32,10 +34,14 @@ internal sealed class MessengerConnectorSupervisor
     private readonly IPostgresNotificationListener _listener;
     private readonly MessengerOutboundSender _sender;
     private readonly MessengerOutboundDispatcher _dispatcher;
+    private readonly IMessengerMediaSignal _media;
     private readonly TimeSpan _sweepInterval;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private IReadOnlyDictionary<Guid, OrganizationId> _managed = new Dictionary<Guid, OrganizationId>();
+
+    // Accounts whose inbound attachments are re-hosted: every registered account that is not Disabled.
+    private IReadOnlyDictionary<Guid, OrganizationId> _mediaAccounts = new Dictionary<Guid, OrganizationId>();
 
     public MessengerConnectorSupervisor(
         IChannelRegistryStore registry,
@@ -43,6 +49,7 @@ internal sealed class MessengerConnectorSupervisor
         IPostgresNotificationListener listener,
         MessengerOutboundSender sender,
         MessengerOutboundDispatcher dispatcher,
+        IMessengerMediaSignal media,
         TimeSpan sweepInterval,
         TimeProvider time,
         ILogger logger)
@@ -52,6 +59,7 @@ internal sealed class MessengerConnectorSupervisor
         ArgumentNullException.ThrowIfNull(listener);
         ArgumentNullException.ThrowIfNull(sender);
         ArgumentNullException.ThrowIfNull(dispatcher);
+        ArgumentNullException.ThrowIfNull(media);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         _registry = registry;
@@ -59,6 +67,7 @@ internal sealed class MessengerConnectorSupervisor
         _listener = listener;
         _sender = sender;
         _dispatcher = dispatcher;
+        _media = media;
         _sweepInterval = sweepInterval;
         _time = time;
         _logger = logger;
@@ -74,7 +83,7 @@ internal sealed class MessengerConnectorSupervisor
     /// <summary>Runs until <paramref name="ct"/> is cancelled, then waits up to 10 seconds for running pumps.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
-        Task listen = _listener.RunAsync([OutboundChannel], this.OnNotificationAsync, this.SweepAsync, ct);
+        Task listen = _listener.RunAsync([OutboundChannel, InboundChannel], this.OnNotificationAsync, this.SweepAsync, ct);
         Task periodic = this.PeriodicSweepAsync(ct);
         try
         {
@@ -88,7 +97,7 @@ internal sealed class MessengerConnectorSupervisor
         {
             try
             {
-                await _dispatcher.WhenIdleAsync().WaitAsync(s_shutdownBudget, CancellationToken.None).ConfigureAwait(false);
+                await Task.WhenAll(_dispatcher.WhenIdleAsync(), _media.WhenIdleAsync()).WaitAsync(s_shutdownBudget, CancellationToken.None).ConfigureAwait(false);
             }
             catch (TimeoutException)
             {
@@ -101,7 +110,9 @@ internal sealed class MessengerConnectorSupervisor
     public async Task SweepAsync(CancellationToken ct)
     {
         IReadOnlyDictionary<Guid, OrganizationId> previous = _managed;
+        IReadOnlyDictionary<Guid, OrganizationId> previousMedia = _mediaAccounts;
         Dictionary<Guid, OrganizationId> next = [];
+        Dictionary<Guid, OrganizationId> nextMedia = [];
         IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> registered = await _registry
             .ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, ct)
             .ConfigureAwait(false);
@@ -110,6 +121,13 @@ internal sealed class MessengerConnectorSupervisor
             try
             {
                 ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+                if (account is not null and not { State: ChannelAccountState.Disabled })
+                {
+                    // Meta does not redeliver, so every non-Disabled account still gets its attachments re-hosted.
+                    nextMedia[accountId] = organizationId;
+                    _media.Signal(organizationId, accountId, ct);
+                }
+
                 if (account is { State: ChannelAccountState.Active })
                 {
                     next[accountId] = organizationId;
@@ -127,10 +145,16 @@ internal sealed class MessengerConnectorSupervisor
                 {
                     next[accountId] = known;
                 }
+
+                if (previousMedia.TryGetValue(accountId, out OrganizationId knownMedia))
+                {
+                    nextMedia[accountId] = knownMedia;
+                }
             }
         }
 
         _managed = next;
+        _mediaAccounts = nextMedia;
     }
 
     private async Task PeriodicSweepAsync(CancellationToken ct)
@@ -149,10 +173,16 @@ internal sealed class MessengerConnectorSupervisor
         }
     }
 
-    // Payloads are "<org>:<job>:<channelAccountId>"; they are routing hints only, the sweep re-reads the tables.
-    // Never awaits a send: the dispatcher runs the pump in the background.
+    // Outbound payloads are "<org>:<job>:<channelAccountId>"; inbound payloads are "<org>:<eventId>". They are routing hints only, the
+    // sweep re-reads the tables. Never awaits a send or a download: the dispatchers run the pumps in the background.
     internal Task OnNotificationAsync(string channel, string payload, CancellationToken ct)
     {
+        if (string.Equals(channel, InboundChannel, StringComparison.Ordinal))
+        {
+            this.SignalMediaForOrganization(payload, ct);
+            return Task.CompletedTask;
+        }
+
         if (!string.Equals(channel, OutboundChannel, StringComparison.Ordinal))
         {
             return Task.CompletedTask;
@@ -169,5 +199,23 @@ internal sealed class MessengerConnectorSupervisor
         }
 
         return Task.CompletedTask;
+    }
+
+    private void SignalMediaForOrganization(string payload, CancellationToken ct)
+    {
+        string[] parts = payload.Split(':');
+        if (parts.Length < 2 || !Guid.TryParse(parts[0], CultureInfo.InvariantCulture, out Guid org))
+        {
+            return;
+        }
+
+        OrganizationId organizationId = new(org);
+        foreach (KeyValuePair<Guid, OrganizationId> account in _mediaAccounts)
+        {
+            if (account.Value == organizationId)
+            {
+                _media.Signal(organizationId, account.Key, ct);
+            }
+        }
     }
 }

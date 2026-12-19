@@ -100,6 +100,7 @@ public sealed class OrgUnitWebSocketIntegrationTests : IAsyncLifetime
                     SendPrecheck = new InMemorySendPrecheckStore(_chat, _chat, _store),
                     Friendships = _chat,
                     Invitations = _chat,
+                    Oversee = _chat,
                 },
                 _store,
                 realtime,

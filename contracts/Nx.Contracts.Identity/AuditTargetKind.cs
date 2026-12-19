@@ -21,6 +21,9 @@ public enum AuditTargetKind : byte
     /// <summary>Omnichannel channel account.</summary>
     ChannelAccount = 4,
 
+    /// <summary>Chat room.</summary>
+    Room = 6,
+
     /// <summary>Organization unit.</summary>
     OrgUnit = 7,
 }

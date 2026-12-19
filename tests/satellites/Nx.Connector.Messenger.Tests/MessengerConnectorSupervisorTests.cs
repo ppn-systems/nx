@@ -12,6 +12,7 @@ using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Graph;
+using Nx.Connector.Messenger.Inbound;
 using Nx.Connector.Messenger.Outbound;
 using Nx.Connector.Messenger.Runtime;
 using Nx.Contracts.Omnichannel;
@@ -31,6 +32,7 @@ public sealed class MessengerConnectorSupervisorTests
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
     private readonly MessengerOutboundDispatcher _dispatcher;
+    private readonly IMessengerMediaSignal _mediaSignal = Substitute.For<IMessengerMediaSignal>();
     private readonly MessengerConnectorSupervisor _supervisor;
 
     public MessengerConnectorSupervisorTests()
@@ -44,6 +46,7 @@ public sealed class MessengerConnectorSupervisorTests
             Substitute.For<IPostgresNotificationListener>(),
             sender,
             _dispatcher,
+            _mediaSignal,
             TimeSpan.FromSeconds(30),
             time,
             NullLogger.Instance);
@@ -64,6 +67,54 @@ public sealed class MessengerConnectorSupervisorTests
         _ = _jobs.Received(1).ReclaimStaleOutboundJobsAsync(_org, active, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceive().ReclaimStaleOutboundJobsAsync(_org, relogin, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceive().ReclaimStaleOutboundJobsAsync(_org, degraded, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Sweep_SignalsMediaProcessorForNonDisabledAccounts()
+    {
+        Guid active = this.Register(ChannelAccountState.Active);
+        Guid relogin = this.Register(ChannelAccountState.NeedsRelogin);
+        Guid degraded = this.Register(ChannelAccountState.Degraded);
+        Guid disabled = this.Register(ChannelAccountState.Disabled);
+
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+
+        _mediaSignal.Received(1).Signal(_org, active, Arg.Any<CancellationToken>());
+        _mediaSignal.Received(1).Signal(_org, relogin, Arg.Any<CancellationToken>());
+        _mediaSignal.Received(1).Signal(_org, degraded, Arg.Any<CancellationToken>());
+        _mediaSignal.DidNotReceive().Signal(_org, disabled, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task InboundNotification_SignalsMediaProcessorForManagedAccountsOfThatOrgOnly()
+    {
+        Guid mine = this.Register(ChannelAccountState.Active);
+        OrganizationId otherOrg = OrganizationId.NewVersion7();
+        Guid theirs = Guid.CreateVersion7();
+        _registered.Add((otherOrg, theirs));
+        _ = _accounts.GetChannelAccountAsync(otherOrg, theirs, Arg.Any<CancellationToken>()).Returns(TestData.Account(otherOrg, theirs));
+        _ = _registry.ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>()).Returns([.. _registered]);
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        _mediaSignal.ClearReceivedCalls();
+
+        await _supervisor.OnNotificationAsync("nx_omni_inbound", $"{_org.Value}:{Guid.CreateVersion7()}", default).ConfigureAwait(true);
+
+        _mediaSignal.Received(1).Signal(_org, mine, Arg.Any<CancellationToken>());
+        _mediaSignal.DidNotReceive().Signal(otherOrg, theirs, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("garbage")]
+    [InlineData("not-a-guid:also-not")]
+    public async Task InboundNotification_MalformedPayload_IsIgnored(string payload)
+    {
+        _ = this.Register(ChannelAccountState.Active);
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        _mediaSignal.ClearReceivedCalls();
+
+        await _supervisor.OnNotificationAsync("nx_omni_inbound", payload, default).ConfigureAwait(true);
+
+        _mediaSignal.DidNotReceiveWithAnyArgs().Signal(default, default, default);
     }
 
     [Fact]

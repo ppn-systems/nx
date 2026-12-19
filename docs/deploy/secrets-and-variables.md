@@ -33,8 +33,8 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `POSTGRES_PASSWORD` | Secret | Required now | postgres, postgres-roles-init, migrate-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_DB_RUNTIME_PASSWORD` | Secret | Required now | host, sidecar, connector-zalo, connector-messenger, fcm, postgres-roles-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_STORAGE_TICKET_SECRET` | Secret | Required now | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
-| `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar, connector-zalo | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
-| `NX_S3_SECRET_KEY` | Secret | Required now | sidecar, connector-zalo | Cùng bước tạo access key | chuỗi 64 hex |
+| `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar, connector-zalo, connector-messenger | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
+| `NX_S3_SECRET_KEY` | Secret | Required now | sidecar, connector-zalo, connector-messenger | Cùng bước tạo access key | chuỗi 64 hex |
 | `NX_BOOTSTRAP_OWNER_PASSWORD` | Secret | Required now | host (bootstrap tổ chức đầu tiên) | Tự đặt, mạnh; đổi sau lần đăng nhập đầu | 16+ ký tự |
 | `NX_OMNI_SECRET_KEY` | Secret | Reserved (omnichannel); bắt buộc khi `NX_OMNICHANNEL_CONNECTORS` có `zalo` | connector-zalo | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
 | `FACEBOOK_APP_SECRET` | Secret | Optional (omnichannel) | sidecar | Meta for Developers → App settings → Basic | hex 32 ký tự |
@@ -57,13 +57,17 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `DEPLOY_PATH` | Variable | Required now | deploy.yml | Thư mục stack trên host | `/opt/nx` |
 | `DEPLOY_SSH_KNOWN_HOSTS` | Variable | Required now | deploy.yml | Đúng một dòng `ssh-ed25519 <base64>` (khóa công khai của host, không có cột host); lấy và kiểm tra vân tay theo `host-hardening.md`. Thiếu hoặc sai thì deploy dừng trước khi mở kết nối | `ssh-ed25519 AAAAC3Nza…` |
 | `NX_SIDECAR_PUBLIC_URL` | Variable | Required now | host | URL công khai của sidecar qua tunnel | `https://files.example.com` |
-| `NX_S3_ENDPOINT` | Variable | Required now | sidecar, connector-zalo | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
+| `NX_S3_ENDPOINT` | Variable | Required now | sidecar, connector-zalo, connector-messenger | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
 | `NX_S3_PUBLIC_ENDPOINT` | Variable | Required now | sidecar | Endpoint mà client dùng cho presigned URL (có thể trùng endpoint) | `https://<account>.r2.cloudflarestorage.com` |
-| `NX_S3_BUCKET` | Variable | Required now | sidecar, connector-zalo | Tên bucket private | `nx-staging` |
-| `NX_S3_REGION` | Variable | Required now | sidecar, connector-zalo | R2: `auto` | `auto` |
-| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar, connector-zalo | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
-| `NX_S3_SSE` | Variable | Optional | connector-zalo | Header mã hóa phía server khi connector ghi media (ví dụ `AES256`); bỏ trống nếu bucket đã mã hóa mặc định | `AES256` |
+| `NX_S3_BUCKET` | Variable | Required now | sidecar, connector-zalo, connector-messenger | Tên bucket private | `nx-staging` |
+| `NX_S3_REGION` | Variable | Required now | sidecar, connector-zalo, connector-messenger | R2: `auto` | `auto` |
+| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar, connector-zalo, connector-messenger | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
+| `NX_S3_SSE` | Variable | Optional | connector-zalo, connector-messenger | Header mã hóa phía server khi connector ghi media (ví dụ `AES256`); bỏ trống nếu bucket đã mã hóa mặc định | `AES256` |
 | `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước một file media tải về/gửi đi (mặc định 25 MB = 26214400) | `26214400` |
+| `NX_MESSENGER_MEDIA_MAX_BYTES` | Variable | Optional | connector-messenger | Giới hạn kích thước một attachment Messenger tải về (mặc định và tối đa 25 MB = 26214400) | `26214400` |
+| `NX_MESSENGER_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-messenger | Hậu tố host CDN của Meta được phép tải attachment, phân tách bằng dấu phẩy (mặc định `fbcdn.net,fbsbx.com`) | `fbcdn.net,fbsbx.com` |
+| `NX_MESSENGER_MEDIA_TIMEOUT_SECONDS` | Variable | Optional | connector-messenger | Thời gian tối đa cho một lần tải attachment, 1-60 giây (mặc định 30) | `30` |
+| `NX_MESSENGER_MEDIA_CONCURRENCY` | Variable | Optional | connector-messenger | Số attachment tải song song trong cả tiến trình, 1-4 (mặc định 2) | `2` |
 | `NX_ZALO_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-zalo | Danh sách hậu tố host CDN Zalo được phép tải media, phân tách bằng dấu phẩy (mặc định `zadn.vn,zdn.vn,zalo.me,zaloapp.com`) | `zadn.vn,zdn.vn,zalo.me,zaloapp.com` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
 | `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
@@ -121,8 +125,8 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `POSTGRES_PASSWORD` | Secret | Required now | postgres, postgres-roles-init, migrate-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_DB_RUNTIME_PASSWORD` | Secret | Required now | host, sidecar, connector-zalo, connector-messenger, fcm, postgres-roles-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_STORAGE_TICKET_SECRET` | Secret | Required now | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
-| `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar, connector-zalo | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
-| `NX_S3_SECRET_KEY` | Secret | Required now | sidecar, connector-zalo | Cùng bước tạo access key | chuỗi 64 hex |
+| `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar, connector-zalo, connector-messenger | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
+| `NX_S3_SECRET_KEY` | Secret | Required now | sidecar, connector-zalo, connector-messenger | Cùng bước tạo access key | chuỗi 64 hex |
 | `NX_BOOTSTRAP_OWNER_PASSWORD` | Secret | Required now | host (bootstrap tổ chức đầu tiên) | Tự đặt, mạnh; đổi sau lần đăng nhập đầu | 16+ ký tự |
 | `NX_OMNI_SECRET_KEY` | Secret | Reserved (omnichannel); bắt buộc khi `NX_OMNICHANNEL_CONNECTORS` có `zalo` | connector-zalo | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
 | `FACEBOOK_APP_SECRET` | Secret | Optional (omnichannel) | sidecar | Meta for Developers → App settings → Basic | hex 32 ký tự |
@@ -147,12 +151,12 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `DEPLOY_PATH` | Variable | Required now | deploy.yml | Thư mục stack trên host | `/opt/nx` |
 | `DEPLOY_SSH_KNOWN_HOSTS` | Variable | Required now | deploy.yml | Đúng một dòng `ssh-ed25519 <base64>` (khóa công khai của host, không có cột host); lấy và kiểm tra vân tay theo `host-hardening.md`. Thiếu hoặc sai thì deploy dừng trước khi mở kết nối | `ssh-ed25519 AAAAC3Nza…` |
 | `NX_SIDECAR_PUBLIC_URL` | Variable | Required now | host | URL công khai của sidecar qua tunnel | `https://files.example.com` |
-| `NX_S3_ENDPOINT` | Variable | Required now | sidecar, connector-zalo | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
+| `NX_S3_ENDPOINT` | Variable | Required now | sidecar, connector-zalo, connector-messenger | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
 | `NX_S3_PUBLIC_ENDPOINT` | Variable | Required now | sidecar | Endpoint mà client dùng cho presigned URL (có thể trùng endpoint) | `https://<account>.r2.cloudflarestorage.com` |
-| `NX_S3_BUCKET` | Variable | Required now | sidecar, connector-zalo | Tên bucket private | `nx-staging` |
-| `NX_S3_REGION` | Variable | Required now | sidecar, connector-zalo | R2: `auto` | `auto` |
-| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar, connector-zalo | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
-| `NX_S3_SSE` | Variable | Optional | connector-zalo | Header mã hóa phía server khi connector ghi media (ví dụ `AES256`); bỏ trống nếu bucket đã mã hóa mặc định | `AES256` |
+| `NX_S3_BUCKET` | Variable | Required now | sidecar, connector-zalo, connector-messenger | Tên bucket private | `nx-staging` |
+| `NX_S3_REGION` | Variable | Required now | sidecar, connector-zalo, connector-messenger | R2: `auto` | `auto` |
+| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar, connector-zalo, connector-messenger | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
+| `NX_S3_SSE` | Variable | Optional | connector-zalo, connector-messenger | Header mã hóa phía server khi connector ghi media (ví dụ `AES256`); bỏ trống nếu bucket đã mã hóa mặc định | `AES256` |
 | `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước một file media tải về/gửi đi (mặc định 25 MB = 26214400) | `26214400` |
 | `NX_ZALO_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-zalo | Danh sách hậu tố host CDN Zalo được phép tải media, phân tách bằng dấu phẩy (mặc định `zadn.vn,zdn.vn,zalo.me,zaloapp.com`) | `zadn.vn,zdn.vn,zalo.me,zaloapp.com` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
