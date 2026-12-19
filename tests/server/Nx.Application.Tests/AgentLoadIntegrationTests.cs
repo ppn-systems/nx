@@ -140,7 +140,7 @@ public sealed class AgentLoadIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task LoadBalancedPick_TodayRanksByOpenAssigned()
+    public async Task LoadBalancedPick_RanksByUnrepliedNotOpenCount()
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("pick-open").ConfigureAwait(true);
         (Guid a, Guid b) = await this.TwoAgentsAsync(org, account, RoutingMode.LoadBalanced).ConfigureAwait(true);
@@ -151,7 +151,69 @@ public sealed class AgentLoadIntegrationTests : IAsyncLifetime
 
         AutoAssignResult result = await _autoAssign!.TryAutoAssignAsync(org, queued, new AutoAssignRequest { Mode = RoutingMode.LoadBalanced, Candidates = [a, b] }).ConfigureAwait(true);
 
-        Assert.Equal(b, result.AssignedMemberId);
+        Assert.Equal(a, result.AssignedMemberId);
+    }
+
+    [Fact]
+    public async Task GetLoads_LegacyResolvedAndPendingRowsWithWaitingSince_CountAsUnreplied()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("loads-legacy").ConfigureAwait(true);
+        Guid a = Guid.CreateVersion7();
+        Guid resolved = await this.AssignedAsync(org, account, "resolved", a).ConfigureAwait(true);
+        Guid pending = await this.AssignedAsync(org, account, "pending", a).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_conversation SET state = {(short)ConversationState.Resolved} WHERE organization_id = '{org.Value}' AND id = '{resolved}';").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_conversation SET state = {(short)ConversationState.Pending} WHERE organization_id = '{org.Value}' AND id = '{pending}';").ConfigureAwait(true);
+
+        AgentLoad load = Assert.Single(await _availability!.GetLoadsAsync(org, [a]).ConfigureAwait(true));
+
+        Assert.Equal(0, load.OpenAssigned);
+        Assert.Equal(2, load.Unreplied);
+    }
+
+    [Fact]
+    public async Task GetLoads_AnsweredOpenConversations_NeverAccumulate()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("loads-accumulate").ConfigureAwait(true);
+        Guid a = Guid.CreateVersion7();
+        for (int i = 0; i < 10; i++)
+        {
+            await this.ReplyAsync(org, await this.AssignedAsync(org, account, "t" + i, a).ConfigureAwait(true)).ConfigureAwait(true);
+        }
+
+        Assert.Equal(new AgentLoad(a, 10, 0), Assert.Single(await _availability!.GetLoadsAsync(org, [a]).ConfigureAwait(true)));
+    }
+
+    [Fact]
+    public async Task LoadBalancedPick_AfterTheAgentAnswers_TheyBecomeTheLeastLoadedAgain()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("pick-answer").ConfigureAwait(true);
+        (Guid a, Guid b) = await this.TwoAgentsAsync(org, account, RoutingMode.LoadBalanced).ConfigureAwait(true);
+        Guid unanswered = await this.AssignedAsync(org, account, "a1", a).ConfigureAwait(true);
+        AutoAssignRequest request = new() { Mode = RoutingMode.LoadBalanced, Candidates = [a, b] };
+
+        Guid first = await this.NewConversationAsync(org, account, "q1").ConfigureAwait(true);
+        Assert.Equal(b, (await _autoAssign!.TryAutoAssignAsync(org, first, request).ConfigureAwait(true)).AssignedMemberId);
+
+        await this.ReplyAsync(org, unanswered).ConfigureAwait(true);
+
+        Guid second = await this.NewConversationAsync(org, account, "q2").ConfigureAwait(true);
+        Assert.Equal(a, (await _autoAssign.TryAutoAssignAsync(org, second, request).ConfigureAwait(true)).AssignedMemberId);
+    }
+
+    [Fact]
+    public async Task MaxUnrepliedCap_UsesTheSameCount_AndAnsweringFreesTheAgent()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("cap").ConfigureAwait(true);
+        (Guid a, _) = await this.TwoAgentsAsync(org, account, RoutingMode.RoundRobin).ConfigureAwait(true);
+        Guid unanswered = await this.AssignedAsync(org, account, "a1", a).ConfigureAwait(true);
+        AutoAssignRequest request = new() { Mode = RoutingMode.RoundRobin, Candidates = [a], MaxUnrepliedPerAgent = 1 };
+
+        Guid first = await this.NewConversationAsync(org, account, "q1").ConfigureAwait(true);
+        Assert.Null((await _autoAssign!.TryAutoAssignAsync(org, first, request).ConfigureAwait(true)).AssignedMemberId);
+
+        await this.ReplyAsync(org, unanswered).ConfigureAwait(true);
+
+        Assert.Equal(a, (await _autoAssign.TryAutoAssignAsync(org, first, request).ConfigureAwait(true)).AssignedMemberId);
     }
 
     [Fact]
