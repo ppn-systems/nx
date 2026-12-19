@@ -110,6 +110,22 @@ public sealed class ChatOverseeServiceTests
     }
 
     [Fact]
+    public async Task ReadOverseeRoomHistory_WildcardOwnerWithoutOversee_IsForbiddenAndWritesNoAudit()
+    {
+        MemberId owner = this.SeedMember(_org, "Owner");
+        (RoomId room, List<MemberId> members) = this.SeedRoom(_org, RoomKind.PublicChannel, "pub");
+        _ = await this.AppendAsync(room, members[0], "m").ConfigureAwait(true);
+
+        OverseeHistoryResult result = await _service
+            .ReadOverseeRoomHistoryAsync(this.Context(_org, owner, SystemRoleCatalog.OwnerSlug), room, 0, 10)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, result.Status);
+        Assert.Empty(result.Messages);
+        Assert.Empty(_chat.OverseeAuditSnapshot());
+    }
+
+    [Fact]
     public async Task ReadOverseeRoomHistory_PlainMember_IsForbiddenAndWritesNoAudit()
     {
         MemberId plain = this.SeedMember(_org, "Plain");
