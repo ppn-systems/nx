@@ -215,6 +215,40 @@ public sealed class ComposerLimitsTests
         }
     }
 
+    [Fact]
+    public async Task LabelManager_SaveWithOver1000Rooms_IsBlockedBeforeAnyPacket_1000Passes()
+    {
+        IConversationLabelWorkspaceSession session = Substitute.For<IConversationLabelWorkspaceSession>();
+        ConversationLabelManagerViewModel vm = new(session, new LocalizationService(), () => [], () => { })
+        {
+            DraftName = "Tag",
+        };
+
+        for (int i = 0; i < ComposerLimits.MaxRoomsPerLabel + 1; i++)
+        {
+            vm.AssignableRooms.Add(new LabelRoomOptionViewModel(Guid.NewGuid(), "r" + i, isAssigned: true));
+        }
+
+        await vm.SaveLabelCommand.ExecuteAsync(null);
+
+        Assert.True(vm.HasValidationError);
+        _ = await session.DidNotReceiveWithAnyArgs().UpsertLabelAsync(default, default!, default, default, default!, default);
+
+        vm.AssignableRooms[0].IsAssigned = false;
+        await vm.SaveLabelCommand.ExecuteAsync(null);
+
+        _ = await session.ReceivedWithAnyArgs(1).UpsertLabelAsync(default, default!, default, default, default!, default);
+    }
+
+    [Fact]
+    public void LabelLimits_MatchContracts()
+    {
+        Assert.Equal(32, ComposerLimits.MaxLabelsPerRoom);
+        Assert.Equal(1000, ComposerLimits.MaxRoomsPerLabel);
+        Assert.True(ComposerLimits.SelectionFits(32, ComposerLimits.MaxLabelsPerRoom));
+        Assert.False(ComposerLimits.SelectionFits(33, ComposerLimits.MaxLabelsPerRoom));
+    }
+
     private static string FindRepositoryRoot()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);
