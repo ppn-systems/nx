@@ -37,11 +37,8 @@ public sealed class AvatarHydrationTests
         private readonly HashSet<Guid> _cached = [];
         private int _downloadCalls;
         private int _failuresRemaining;
-        private readonly TaskCompletionSource _firstDownloadReturned = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _firstDownloadStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private TaskCompletionSource<byte[]?>? _held;
-
-        public Task FirstDownloadReturned => this._firstDownloadReturned.Task;
 
         public Task FirstDownloadStarted => this._firstDownloadStarted.Task;
 
@@ -69,7 +66,6 @@ public sealed class AvatarHydrationTests
             if (_failuresRemaining > 0)
             {
                 _failuresRemaining--;
-                _ = this._firstDownloadReturned.TrySetResult();
                 return Task.FromResult<byte[]?>(null);
             }
 
@@ -115,7 +111,7 @@ public sealed class AvatarHydrationTests
         AvatarBytesHydrator hydrator = new(storage, new SynchronousUIDispatcher());
         TaskCompletionSource<byte[]> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        hydrator.Request(s_avatar, b => tcs.TrySetResult(b));
+        _ = hydrator.RequestAsync(s_avatar, b => tcs.TrySetResult(b));
         byte[] bytes = await tcs.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         Assert.Equal<byte>([1, 2, 3], bytes);
@@ -135,10 +131,10 @@ public sealed class AvatarHydrationTests
 
         // Hold the single shared load until every requester has queued behind it.
         storage.HoldNextDownload();
-        hydrator.Request(s_avatar, b => room.TrySetResult(b));
+        _ = hydrator.RequestAsync(s_avatar, b => room.TrySetResult(b));
         await storage.FirstDownloadStarted.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
-        hydrator.Request(s_avatar, b => member.TrySetResult(b));
-        hydrator.Request(s_avatar, b => friend.TrySetResult(b));
+        _ = hydrator.RequestAsync(s_avatar, b => member.TrySetResult(b));
+        _ = hydrator.RequestAsync(s_avatar, b => friend.TrySetResult(b));
         storage.CompleteHeld([9, 9, 9]);
 
         _ = await friend.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
@@ -148,7 +144,7 @@ public sealed class AvatarHydrationTests
 
         // A late requester is served from the memo with no further download.
         byte[]? late = null;
-        hydrator.Request(s_avatar, b => late = b);
+        _ = hydrator.RequestAsync(s_avatar, b => late = b);
         Assert.NotNull(late);
         Assert.Equal(1, storage.DownloadCalls);
     }
@@ -160,30 +156,60 @@ public sealed class AvatarHydrationTests
         storage.FailNextDownloads(1);
         AvatarBytesHydrator hydrator = new(storage, new SynchronousUIDispatcher());
 
-        hydrator.Request(s_avatar, _ => Assert.Fail("failed load must not invoke callbacks"));
-        await storage.FirstDownloadReturned.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        Task failed = hydrator.RequestAsync(s_avatar, _ => Assert.Fail("failed load must not invoke callbacks"));
+        await failed.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         // A failed load never memoizes.
         Assert.False(hydrator.TryGet(s_avatar, out _));
+        Assert.Equal(1, storage.DownloadCalls);
 
-        // The hydrator clears its pending entry slightly after the fake returns. A Request made before that joins
-        // the failed load's waiter list and is dropped; the first Request after it starts the second download.
         TaskCompletionSource<byte[]> retried = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        DateTime deadline = DateTime.UtcNow.AddSeconds(10);
-        while (storage.DownloadCalls < 2)
-        {
-            if (DateTime.UtcNow >= deadline)
-            {
-                throw new TimeoutException("Retry download was not started in time.");
-            }
-
-            hydrator.Request(s_avatar, b => retried.TrySetResult(b));
-            await Task.Delay(10).ConfigureAwait(true);
-        }
-
+        Task retry = hydrator.RequestAsync(s_avatar, b => retried.TrySetResult(b));
+        await retry.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
         byte[] retriedBytes = await retried.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
         Assert.Equal(2, storage.DownloadCalls);
         Assert.Equal<byte>([9, 9, 9], retriedBytes);
+    }
+
+    [Fact]
+    public async Task RequestAsync_JoinedRequesters_ShareOneLoadTask()
+    {
+        FakeStorage storage = new();
+        AvatarBytesHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        TaskCompletionSource<byte[]> first = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<byte[]> second = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        storage.HoldNextDownload();
+        Task a = hydrator.RequestAsync(s_avatar, b => first.TrySetResult(b));
+        Task b2 = hydrator.RequestAsync(s_avatar, b => second.TrySetResult(b));
+        Assert.False(a.IsCompleted);
+        Assert.False(b2.IsCompleted);
+
+        storage.CompleteHeld([9, 9, 9]);
+        await a.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        await b2.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        Assert.Equal(1, storage.DownloadCalls);
+        byte[] firstBytes = await first.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        byte[] secondBytes = await second.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        Assert.Equal<byte>([9, 9, 9], firstBytes);
+        Assert.Equal<byte>([9, 9, 9], secondBytes);
+    }
+
+    [Fact]
+    public async Task RequestAsync_MemoizedAvatar_ReturnsCompletedTask()
+    {
+        FakeStorage storage = new();
+        AvatarBytesHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        await hydrator.RequestAsync(s_avatar, _ => { }).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        byte[]? got = null;
+        Task memoized = hydrator.RequestAsync(s_avatar, b => got = b);
+
+        Assert.True(memoized.IsCompletedSuccessfully);
+        Assert.NotNull(got);
+        Assert.Equal<byte>([9, 9, 9], got);
+        Assert.Equal(1, storage.DownloadCalls);
     }
 
     [Fact]

@@ -889,7 +889,8 @@ public sealed class InMemoryOmnichannelStore :
             _ = _sendStarted.Remove(jobId);
             if (permanent && job.Kind == OutboundJobKind.Send)
             {
-                this.UpdateMessage(organizationId, job.MessageId, m => m.DeliveryState == DeliveryState.Sent ? m : m with { DeliveryState = DeliveryState.Failed });
+                bool anySendPartSent = _jobs.Exists(j => j.OrganizationId == organizationId && j.MessageId == job.MessageId && j.Kind == OutboundJobKind.Send && j.State == OutboundJobState.Sent);
+                this.UpdateMessage(organizationId, job.MessageId, m => m.DeliveryState == DeliveryState.Sent ? m : m with { DeliveryState = anySendPartSent ? DeliveryState.PartiallySent : DeliveryState.Failed });
                 if (this.PartOf(jobId) == OutboundPart.Attachment)
                 {
                     for (int i = 0; i < _jobs.Count; i++)

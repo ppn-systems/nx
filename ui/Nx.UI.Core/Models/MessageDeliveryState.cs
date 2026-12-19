@@ -16,4 +16,7 @@ public enum MessageDeliveryState
 
     /// <summary>Non-retryable failure requiring manual retry or delete.</summary>
     Failed = 3,
+
+    /// <summary>Some parts were delivered and a later part failed permanently.</summary>
+    PartiallySent = 4,
 }

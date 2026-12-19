@@ -1303,6 +1303,9 @@ public sealed partial class LocalizationService
     /// <summary>Localized delivery status pill text while a message is sending.</summary>
     public string DeliveryPillSendingLabel => this.Get(nameof(this.DeliveryPillSendingLabel));
 
+    /// <summary>Localized delivery status pill text when only some parts of a message were delivered.</summary>
+    public string DeliveryPillPartiallySentLabel => this.Get(nameof(this.DeliveryPillPartiallySentLabel));
+
     /// <summary>Localized omnichannel string <c>OmnichannelErrorGeneric</c>.</summary>
     public string OmnichannelErrorGeneric => this.Get(nameof(this.OmnichannelErrorGeneric));
 

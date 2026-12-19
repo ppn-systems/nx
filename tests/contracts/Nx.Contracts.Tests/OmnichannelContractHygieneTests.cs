@@ -29,6 +29,14 @@ public sealed class OmnichannelContractHygieneTests
     }
 
     [Fact]
+    public void DeliveryState_PartiallySent_HasWireValue4AndKeepsExistingValues()
+    {
+        Assert.Equal((byte)4, (byte)DeliveryState.PartiallySent);
+        Assert.Equal((byte)2, (byte)DeliveryState.Sent);
+        Assert.Equal((byte)3, (byte)DeliveryState.Failed);
+    }
+
+    [Fact]
     public void OmnichannelContractsHaveNoLogicClasses()
     {
         string[] staticClasses = [.. s_contractsAssembly

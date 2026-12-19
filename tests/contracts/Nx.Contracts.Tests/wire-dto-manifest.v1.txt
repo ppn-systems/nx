@@ -61,7 +61,7 @@ enum Nx.Contracts.Omnichannel.AgentAvailability : Byte | Available=1 | Away=2 | 
 enum Nx.Contracts.Omnichannel.ChannelAccountState : Byte | Connecting=1 | Active=2 | Degraded=3 | NeedsRelogin=4 | Disabled=5
 enum Nx.Contracts.Omnichannel.ChannelKind : Byte | ZaloPersonal=1 | FacebookPage=2
 enum Nx.Contracts.Omnichannel.ConversationState : Byte | Open=1 | Pending=2 | Resolved=3
-enum Nx.Contracts.Omnichannel.DeliveryState : Byte | None=0 | Pending=1 | Sent=2 | Failed=3
+enum Nx.Contracts.Omnichannel.DeliveryState : Byte | None=0 | Pending=1 | Sent=2 | Failed=3 | PartiallySent=4
 enum Nx.Contracts.Omnichannel.MessageDirection : Byte | Inbound=1 | Outbound=2 | InternalNote=3
 enum Nx.Contracts.Omnichannel.OffHoursPolicy : Byte | AssignAnyway=1 | OnlineOnly=2 | Queue=3
 enum Nx.Contracts.Omnichannel.OnlinePolicy : Byte | IgnoreOnline=1 | OnlineOnly=2 | PreferOnline=3

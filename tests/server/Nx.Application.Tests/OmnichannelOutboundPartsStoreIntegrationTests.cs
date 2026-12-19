@@ -129,7 +129,7 @@ public sealed class OmnichannelOutboundPartsStoreIntegrationTests : IAsyncLifeti
     }
 
     [Fact]
-    public async Task TextPartFailedPermanently_MessageFailedAndAttachmentJobStaysSent()
+    public async Task TextPartFailedPermanently_MessagePartiallySentAndAttachmentJobStaysSent()
     {
         Split s = await this.SeedSplitAsync("textfail").ConfigureAwait(true);
         _ = await this.ClaimAsync(s).ConfigureAwait(true);
@@ -141,7 +141,7 @@ public sealed class OmnichannelOutboundPartsStoreIntegrationTests : IAsyncLifeti
         Assert.Equal(3, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{s.AttachmentJob}';").ConfigureAwait(true));
         Assert.Equal("prov-file", await this.ScalarAsync<string>($"SELECT provider_message_id FROM omni_outbound_job WHERE id = '{s.AttachmentJob}';").ConfigureAwait(true));
         ChannelMessageRecord message = (await _stores.Messages.GetMessageAsync(s.Organization, s.MessageId).ConfigureAwait(true))!;
-        Assert.Equal(DeliveryState.Failed, message.DeliveryState);
+        Assert.Equal(DeliveryState.PartiallySent, message.DeliveryState);
         Assert.Equal("prov-file", message.ProviderMessageId);
         Assert.Empty(await this.ClaimAsync(s).ConfigureAwait(true));
     }
@@ -160,6 +160,21 @@ public sealed class OmnichannelOutboundPartsStoreIntegrationTests : IAsyncLifeti
         Assert.Equal("previous_part_failed", await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{s.TextJob}';").ConfigureAwait(true));
         Assert.Equal(DeliveryState.Failed, (await _stores.Messages.GetMessageAsync(s.Organization, s.MessageId).ConfigureAwait(true))!.DeliveryState);
         Assert.Empty(await this.ClaimAsync(s).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task StaleStartedTextPart_AfterAttachmentSent_MessagePartiallySent()
+    {
+        Split s = await this.SeedSplitAsync("stalepartial").ConfigureAwait(true);
+        _ = await this.ClaimAsync(s).ConfigureAwait(true);
+        await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Organization, s.AttachmentJob, "prov-file", string.Empty).ConfigureAwait(true);
+        _ = await this.ClaimAsync(s).ConfigureAwait(true);
+        Assert.True(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(s.Organization, s.TextJob).ConfigureAwait(true));
+
+        _ = await _stores.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Organization, s.AccountId, s_zero, s_zero, 4).ConfigureAwait(true);
+
+        Assert.Equal("send_outcome_unknown", await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{s.TextJob}';").ConfigureAwait(true));
+        Assert.Equal(DeliveryState.PartiallySent, (await _stores.Messages.GetMessageAsync(s.Organization, s.MessageId).ConfigureAwait(true))!.DeliveryState);
     }
 
     [Fact]
