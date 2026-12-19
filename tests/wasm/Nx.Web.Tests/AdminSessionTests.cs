@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Web.ViewModels.Configuration;
+using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -46,6 +47,26 @@ public sealed class AdminSessionTests : IAsyncLifetime
         Assert.Equal("acme", this._vault.Local.OrganizationSlug);
         Assert.DoesNotContain("secret", this._vault.Local.ToString(), StringComparison.Ordinal);
         _ = session.Received(1).SignInWithPasswordAsync("acme", "o@acme.vn", "secret", Arg.Any<Guid>(), "Web admin", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LoginScreen_Submit_TrimsSlugAndEmailBeforeSending_SoWhitespaceCannotExceedExactBounds()
+    {
+        ISocketSession session = this.QueueSignIn(["*"], mustChange: false);
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+
+        LoginScreen screen = new(admin)
+        {
+            OrganizationSlug = "  acme  ",
+            Email = "\t o@acme.vn ",
+            Password = " secret ",
+        };
+
+        bool ok = await screen.SubmitAsync();
+
+        Assert.True(ok);
+        _ = session.Received(1).SignInWithPasswordAsync("acme", "o@acme.vn", " secret ", Arg.Any<Guid>(), "Web admin", Arg.Any<CancellationToken>());
     }
 
     [Fact]
