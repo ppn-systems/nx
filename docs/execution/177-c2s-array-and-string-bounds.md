@@ -1,6 +1,7 @@
 # 177 — Bound every client-to-server array and string at the wire: shared `WireBounds` helper, `Validate` on all C2S packets, pinned bounds guard test, client-side guards
 
 > **Coordinator decisions (binding, override anything below):**
+> - Owner directive: never abbreviate "Org". Every NEW identifier, file, test, SQL object, resx key or packet name spells "Organization". Do not rename existing `Org*` names: prompt 180 does that.
 > - D1–D9 as written are approved.
 > - Prompt 175 exists on `feat/175-portal-org-chat-privacy-settings` (opcodes 0x1050–0x1052). Under D9, whichever of 175 or 177 merges second bounds 175's packets. Same rule for 165 (`CreateDataSubjectRequest`) and 168 (`SetReaction`).
 > - Start only after 176 has merged to master. Merge origin/master before opening the PR and again whenever master moves; never rebase.
