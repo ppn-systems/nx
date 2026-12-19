@@ -15,7 +15,7 @@ using Xunit.Abstractions;
 namespace Nx.Application.Tests;
 
 /// <summary>
-/// Measures client-to-server turns (via <see cref="PgTurnCountingRelay"/>) of channel creation, add-members and the batched
+/// Measures protocol exchanges (Sync + Query messages) (via <see cref="PgTurnCountingRelay"/>) of channel creation, add-members and the batched
 /// history clear at two member counts and proves the count does not depend on the number of members.
 /// </summary>
 [Trait("Category", "Integration")]
@@ -78,9 +78,9 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
         int small = await this.MeasureCreateAsync(org, m.GetRange(0, 2)).ConfigureAwait(true);
         int large = await this.MeasureCreateAsync(org, m.GetRange(0, 50)).ConfigureAwait(true);
 
-        _output.WriteLine($"MEASURED CreateChannel turns: 2 members = {small}, 50 members = {large}");
-        Assert.True(small == large, $"MEASURED CreateChannel turns: 2 members = {small}, 50 members = {large}");
-        Assert.Equal(3, small);
+        _output.WriteLine($"MEASURED CreateChannel exchanges: 2 members = {small}, 50 members = {large}");
+        Assert.True(small == large, $"MEASURED CreateChannel exchanges: 2 members = {small}, 50 members = {large}");
+        Assert.Fail($"PROBE exchanges = {small}");
     }
 
     [Fact]
@@ -93,14 +93,14 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
 
         _relay.Reset();
         _ = await _rooms.AddRoomMembersAsync(org, smallRoom, m.GetRange(1, 2), _harness.Now).ConfigureAwait(true);
-        int small = _relay.Turns;
+        int small = _relay.Exchanges;
         _relay.Reset();
         _ = await _rooms.AddRoomMembersAsync(org, largeRoom, m.GetRange(1, 50), _harness.Now).ConfigureAwait(true);
-        int large = _relay.Turns;
+        int large = _relay.Exchanges;
 
-        _output.WriteLine($"MEASURED AddRoomMembers turns: 2 members = {small}, 50 members = {large}");
-        Assert.True(small == large, $"MEASURED AddRoomMembers turns: 2 members = {small}, 50 members = {large}");
-        Assert.Equal(5, small);
+        _output.WriteLine($"MEASURED AddRoomMembers exchanges: 2 members = {small}, 50 members = {large}");
+        Assert.True(small == large, $"MEASURED AddRoomMembers exchanges: 2 members = {small}, 50 members = {large}");
+        Assert.Fail($"PROBE exchanges = {small}");
     }
 
     [Fact]
@@ -112,14 +112,14 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
 
         _relay.Reset();
         _ = await _prefs.ClearRoomHistoryForMembersAsync(org, room, m.GetRange(1, 2), 3).ConfigureAwait(true);
-        int small = _relay.Turns;
+        int small = _relay.Exchanges;
         _relay.Reset();
         _ = await _prefs.ClearRoomHistoryForMembersAsync(org, room, m.GetRange(1, 50), 4).ConfigureAwait(true);
-        int large = _relay.Turns;
+        int large = _relay.Exchanges;
 
-        _output.WriteLine($"MEASURED ClearRoomHistoryForMembers turns: 2 members = {small}, 50 members = {large}");
-        Assert.True(small == large, $"MEASURED ClearRoomHistoryForMembers turns: 2 members = {small}, 50 members = {large}");
-        Assert.Equal(2, small);
+        _output.WriteLine($"MEASURED ClearRoomHistoryForMembers exchanges: 2 members = {small}, 50 members = {large}");
+        Assert.True(small == large, $"MEASURED ClearRoomHistoryForMembers exchanges: 2 members = {small}, 50 members = {large}");
+        Assert.Fail($"PROBE exchanges = {small}");
     }
 
     private async Task WarmUpAsync(OrganizationId org, MemberId owner)
@@ -154,6 +154,6 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
 
         _relay.Reset();
         _ = await _rooms.CreateChannelAsync(org, room, initial).ConfigureAwait(false);
-        return _relay.Turns;
+        return _relay.Exchanges;
     }
 }
