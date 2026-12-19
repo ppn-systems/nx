@@ -84,7 +84,7 @@ server→client events in the band's upper half. Full rules: `reference/packets-
 | :--- | :--- | :--- | :--- |
 | -50 | `PermissionMiddleware` | Nalix (fixed) | Coarse `PermissionLevel` check, fail-closed. |
 | 10 | `ProtocolGateMiddleware` | `Nx.Handlers` | Allows Nalix `< 0x0100`, `WireHello` (`0x7F01`), and negotiated connections; disconnects otherwise. |
-| 50 | `RateLimitMiddleware` | Nalix (fixed) | Per-IP token bucket (IP + opcode/policy). Keep generous: schools share one NAT IP. |
+| 50 | `ScopedRateLimitMiddleware` | `Nx.Handlers` | Per-connection bucket at the handler's `[PacketRateLimit]` values plus a per-address aggregate at `NX_RATE_LIMIT_IP_FACTOR` times those values; replaces Nalix `RateLimitMiddleware`. |
 | 75 | `TimeoutMiddleware` | Nalix (fixed) | Bounds handler time via `[PacketTimeout]`. |
 | 100 | `OrgScopeMiddleware` | `Nx.Handlers` | Bind/verify principal + org; reject cross-org targets; fine-grained permission checks. |
 | 110 | `HandlerFaultMiddleware` | `Nx.Handlers` | Catches unhandled handler exceptions, logs with correlation ID, replies with fault `OpStatus`. |
@@ -92,7 +92,7 @@ server→client events in the band's upper half. Full rules: `reference/packets-
 Nalix's built-in orders are fixed by their attributes. Nx middleware slots in around them; do not subclass
 the built-ins to re-order. Detail: `reference/handlers-and-middleware.md`.
 
-- `RateLimitMiddleware` limiters and the `ConnectionGuard` are process-wide Nalix singletons; `Startup.BuildCore` registers fresh `TokenBucketLimiter`/`PolicyRateLimiter` per host, and any test that builds a second host with different guard settings must remove the `IConnectionGuard`/`ConnectionGuard`/`IProofOfWorkPolicy` registrations first.
+- Packet rate limits are per host (`ScopedRateLimiter`, registered per `Startup.BuildCore`); the `ConnectionGuard` and its `ConnectionQuotaOptions` stay process-wide Nalix singletons, so a test that builds a second host with different quota settings must remove the `IConnectionGuard`/`ConnectionGuard`/`IProofOfWorkPolicy` registrations first.
 
 ## Decisions (with one-line rationale)
 
@@ -115,7 +115,7 @@ the built-ins to re-order. Detail: `reference/handlers-and-middleware.md`.
 - `ListenTcp`/`ListenWebSocket` (obsolete), or relying on `UseSecureConnections()` without a path (auto-generates
   a new identity in an empty container: every pinned client breaks).
 - `AllowTofu = true` or pinning a key typed by the user. The key comes only from the TOFU probe the user confirmed (`IKnownHostStore`), never typed or pasted.
-- Keeping default `ConnectionQuotaOptions.MaxConnectionsPerIpAddress = 10` in production (one school = one IP).
+- Leaving `ConnectionQuotaOptions.MaxConnectionsPerIpAddress` at the Nalix default of 10 in production (one school = one IP); Nx sets it from `NX_MAX_CONNECTIONS_PER_IP` (default 600).
 - Client `KeepAliveIntervalMillis = 0` (default) against server `IdleTimeoutMs = 60 000`: idle sockets get reaped.
 - Storing "hello done"/auth state as a plain connection attribute: attributes are copied on resume.
 - Retrying a non-idempotent request after timeout. `[PacketIdempotent]` is advisory only; Nx dedupe uses
