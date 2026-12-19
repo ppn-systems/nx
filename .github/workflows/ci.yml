@@ -2,6 +2,7 @@ name: CI
 
 # Every PR gets a `CI gate` result: `changes` classifies the diff, heavy jobs are `needs`-gated on its outputs and
 # `gate` (always runs) fails on any failed/cancelled job or any job skipped while its flag was true.
+# Require `CI gate` (not individual jobs) in branch protection; it is the single always-present result.
 on:
   push:
     branches: [master]
