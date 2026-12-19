@@ -15,7 +15,7 @@ namespace Nx.UI.Tests;
 public sealed class MediaDiskCacheTests : IDisposable
 {
     private const string Scope = "0123456789abcdef";
-    private static readonly string[] s_expectedSurface = [".ctor", "Contains", "GetPath", "TryReadAsync", "WriteAsync"];
+    private static readonly string[] s_expectedSurface = [".ctor", "Contains", "DefaultMaxAge", "DefaultMaxBytes", "GetPath", "SweepAsync", "TryReadAsync", "UseKeyStore", "WriteAsync"];
     private readonly string _root = Path.Combine(Path.GetTempPath(), "nx-media-" + Guid.NewGuid().ToString("N"));
 
     public void Dispose()
@@ -109,7 +109,7 @@ public sealed class MediaDiskCacheTests : IDisposable
         string[] names =
         [
             .. typeof(MediaDiskCache)
-                .GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
                 .Select(static m => m.Name)
                 .Distinct()
                 .Order(StringComparer.Ordinal),
@@ -152,18 +152,6 @@ public sealed class MediaDiskCacheTests : IDisposable
 
         Assert.Equal(new byte[] { 1, 2, 3 }, await a.TryReadAsync(id));
         Assert.Equal(new byte[] { 4, 5, 6 }, await b.TryReadAsync(id));
-    }
-
-    [Fact]
-    public async Task WriteAsync_CurrentlyStoresPlaintext()
-    {
-        MediaDiskCache cache = new(Scope, _root);
-        Guid id = Guid.CreateVersion7();
-        byte[] marker = "Secret-Media-Marker"u8.ToArray();
-
-        await cache.WriteAsync(id, marker);
-
-        Assert.Equal(marker, await File.ReadAllBytesAsync(cache.GetPath(id)));
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "Response ownership passes to HttpClient.")]
