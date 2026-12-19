@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Nx.Contracts.Chat.C2S;
@@ -20,6 +21,8 @@ namespace Nx.UI.Tests;
 /// </summary>
 public sealed class ClientGuardCoverageTests
 {
+    private static readonly string[] s_sourceRoots = ["app", "ui"];
+
     private static readonly string[] s_contractAssemblies =
     [
         "Nx.Contracts.Common",
@@ -63,7 +66,7 @@ public sealed class ClientGuardCoverageTests
     [Fact]
     public void EveryC2SArrayBound_HasClientLimit_OrIsExempt()
     {
-        List<string> missing = [.. FindArrayBounds(C2SRoots()).Keys.Where(static k => !s_clientLimits.ContainsKey(k) && !s_exempt.ContainsKey(k)).Order(StringComparer.Ordinal)];
+        List<string> missing = FindUncovered(FindArrayBounds(C2SRoots()).Keys);
 
         Assert.True(
             missing.Count == 0,
@@ -98,11 +101,62 @@ public sealed class ClientGuardCoverageTests
     [Fact]
     public void CanaryUnmappedArrayBound_WouldFail()
     {
-        Dictionary<string, FieldInfo> bounds = FindArrayBounds([typeof(CanaryArrayPacket)]);
+        List<string> missing = FindUncovered(FindArrayBounds([typeof(CanaryArrayPacket)]).Keys);
 
-        string key = $"{nameof(CanaryArrayPacket)}.{nameof(CanaryArrayPacket.MaxIds)}";
-        Assert.Contains(key, bounds.Keys);
-        Assert.False(s_clientLimits.ContainsKey(key) || s_exempt.ContainsKey(key));
+        Assert.Equal([$"{nameof(CanaryArrayPacket)}.{nameof(CanaryArrayPacket.MaxIds)}"], missing);
+    }
+
+    [Fact]
+    public void EveryManifestArrayBound_IsMappedOrExempt()
+    {
+        // The golden manifest is the source of truth for bounded fields, so a bound the reflection scan cannot see still fails here.
+        string manifest = Path.Combine(FindRepositoryRoot(), "tests", "contracts", "Nx.Contracts.Tests", "c2s-bounds.v1.txt");
+        List<string> keys = [];
+        foreach (string line in File.ReadAllLines(manifest))
+        {
+            string[] parts = line.Split(" | ");
+            if (parts.Length > 1 && parts[1] is "array" or "items")
+            {
+                string[] path = parts[0].Split('.');
+                keys.Add($"{path[^2]}.Max{path[^1]}");
+            }
+        }
+
+        Assert.NotEmpty(keys);
+        List<string> missing = FindUncovered(keys);
+        Assert.True(missing.Count == 0, "Manifest array bounds without a client guard or exemption: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void EveryMappedClientLimit_IsReferencedByProductionCode()
+    {
+        string root = FindRepositoryRoot();
+        string[] sources = [.. s_sourceRoots
+            .SelectMany(dir => Directory.EnumerateFiles(Path.Combine(root, dir), "*.cs", SearchOption.AllDirectories))
+            .Where(static f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && Path.GetFileName(f) != "ComposerLimits.cs")
+            .Select(File.ReadAllText)];
+
+        foreach (string limit in s_clientLimits.Values.Distinct())
+        {
+            Assert.True(
+                sources.Any(src => src.Contains($"ComposerLimits.{limit}", StringComparison.Ordinal)),
+                $"ComposerLimits.{limit} is mapped but no production code in app/ or ui/ references it; the guard is missing.");
+        }
+    }
+
+    private static List<string> FindUncovered(IEnumerable<string> bounds)
+        => [.. bounds.Where(static k => !s_clientLimits.ContainsKey(k) && !s_exempt.ContainsKey(k)).Distinct().Order(StringComparer.Ordinal)];
+
+    private static string FindRepositoryRoot()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Nx.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("Repository root (Nx.sln) not found above the test output directory.");
     }
 
     private static List<Type> C2SRoots()

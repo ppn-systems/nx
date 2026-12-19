@@ -46,7 +46,7 @@ internal sealed class ComposerMentionTracker
 
     /// <summary>
     /// Localized refusal notice when <paramref name="body"/> resolves to more than <see cref="MaxMentionsPerMessage"/> distinct members;
-    /// <see cref="string.Empty"/> otherwise. The last result is memoized because <c>CanSendMessage</c> is read often.
+    /// <see cref="string.Empty"/> otherwise. The last result is memoized because <c>CanSendMessage</c> is read often. The key holds the roster reference and its count, so an in-place roster change with the same count is seen only once the body changes.
     /// </summary>
     internal string LimitText(string body, IReadOnlyList<ConversationMemberItem> members, Guid selfId, bool allowAll, LocalizationService loc)
     {

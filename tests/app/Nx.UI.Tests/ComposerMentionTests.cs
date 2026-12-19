@@ -235,11 +235,9 @@ public sealed class ComposerMentionTests
     public async Task DuplicateAndSelfMentions_DoNotCountTowardTheCap()
     {
         List<ConversationMemberItem> members = Roster(60);
-        ConversationMemberItem self = Member(0, "Tôi");
         MentionHarness h = await MentionHarness.CreateAsync(members: [.. members, new ConversationMemberItem { MemberId = Me, DisplayName = "Tôi" }]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            _ = self;
             h.Vm.ComposerText = Tokens(members.Take(50)) + " " + Tokens(members.Take(5)) + " @Tôi";
             Assert.Equal(string.Empty, h.Vm.MentionLimitText);
             Assert.True(h.Vm.CanSendMessage);
