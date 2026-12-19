@@ -12,8 +12,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Nx.Abstractions.Persistence.OrgUnits;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
+using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
@@ -23,6 +25,7 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.OrgUnits;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -229,83 +232,81 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Erasure_RemovesMemberFromOrganizationUnitsAndRooms_AndRecountsMembers()
+    public async Task Erasure_RemovesMemberFromOrganizationUnits()
     {
         (PostgresIdentityStores store, OrganizationId org, MemberId member) = await this.SeedAsync("ds-units").ConfigureAwait(true);
-        MemberSeed seed = await this.SeedMemberDataAsync(org, member).ConfigureAwait(true);
+        _ = await this.SeedMemberDataAsync(org, member).ConfigureAwait(true);
         Guid o = org.Value;
         Guid m = member.Value;
         Guid bystander = Guid.CreateVersion7();
         Guid unit = Guid.CreateVersion7();
         Guid managedRoom = Guid.CreateVersion7();
-        Guid sharedRoom = Guid.CreateVersion7();
         await this.ExecAsync(
             "INSERT INTO member (organization_id, id, display_name, email_normalized, organization_role, status, created_at) VALUES (@o, @x, 'Bystander', 'by@x.vn', 1, 2, now())",
             ("o", o),
             ("x", bystander)).ConfigureAwait(true);
         await this.ExecAsync("INSERT INTO room (organization_id, id, kind, name, created_by, member_count) VALUES (@o, @r, 3, 'unit room', @m, 2)", ("o", o), ("r", managedRoom), ("m", m)).ConfigureAwait(true);
-        await this.ExecAsync("INSERT INTO room (organization_id, id, kind, name, created_by, member_count) VALUES (@o, @r, 2, 'shared', @m, 2)", ("o", o), ("r", sharedRoom), ("m", m)).ConfigureAwait(true);
         await this.ExecAsync("INSERT INTO org_unit (organization_id, id, kind, name, room_id, created_by) VALUES (@o, @u, 3, 'Team', @r, @m)", ("o", o), ("u", unit), ("r", managedRoom), ("m", m)).ConfigureAwait(true);
         foreach (Guid who in new[] { m, bystander })
         {
             await this.ExecAsync("INSERT INTO org_unit_member (organization_id, unit_id, member_id, assigned_by) VALUES (@o, @u, @w, @m)", ("o", o), ("u", unit), ("w", who), ("m", m)).ConfigureAwait(true);
             await this.ExecAsync("INSERT INTO room_member (organization_id, room_id, member_id) VALUES (@o, @r, @w)", ("o", o), ("r", managedRoom), ("w", who)).ConfigureAwait(true);
-            await this.ExecAsync("INSERT INTO room_member (organization_id, room_id, member_id) VALUES (@o, @r, @w) ON CONFLICT DO NOTHING", ("o", o), ("r", sharedRoom), ("w", who)).ConfigureAwait(true);
         }
 
-        string before = await this.MessageFingerprintAsync(member).ConfigureAwait(true);
+        long roomMembershipsBefore = await this.ScalarAsync<long>("SELECT count(*) FROM room_member WHERE member_id = @m", ("m", m)).ConfigureAwait(true);
         DataSubjectRequest request = await ClaimedAsync(store.DataSubjects, org, member, DataSubjectRequestKind.MemberErasure).ConfigureAwait(true);
         DataSubjectErasureRunner runner = new(store.DataSubjects, new NoopRealtime(), new FakeTimeProvider(s_now));
 
         _ = await runner.RunAsync(request, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM org_unit_member WHERE member_id = @m", ("m", m)).ConfigureAwait(true));
-        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM room_member WHERE member_id = @m", ("m", m)).ConfigureAwait(true));
         Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM org_unit_member WHERE member_id = @b", ("b", bystander)).ConfigureAwait(true));
-        Assert.Equal(2L, await this.ScalarAsync<long>("SELECT count(*) FROM room_member WHERE member_id = @b AND room_id IN (@r1, @r2)", ("b", bystander), ("r1", managedRoom), ("r2", sharedRoom)).ConfigureAwait(true));
-        Assert.Equal(1, await this.ScalarAsync<int>("SELECT member_count FROM room WHERE id = @r", ("r", managedRoom)).ConfigureAwait(true));
-        Assert.Equal(1, await this.ScalarAsync<int>("SELECT member_count FROM room WHERE id = @r", ("r", sharedRoom)).ConfigureAwait(true));
-        Assert.Equal(0, await this.ScalarAsync<int>("SELECT member_count FROM room WHERE name = 'general'").ConfigureAwait(true));
-        Assert.NotEqual(Guid.Empty, seed.Avatar);
-        Assert.Equal(before, await this.MessageFingerprintAsync(member).ConfigureAwait(true));
+        Assert.Equal(roomMembershipsBefore, await this.ScalarAsync<long>("SELECT count(*) FROM room_member WHERE member_id = @m", ("m", m)).ConfigureAwait(true));
 
-        // Re-running removal is a no-op and changes no count.
-        Assert.Equal(0, await store.DataSubjects.RemoveMemberMembershipsBatchAsync(org, member, 100).ConfigureAwait(true));
-        Assert.Equal(1, await this.ScalarAsync<int>("SELECT member_count FROM room WHERE id = @r", ("r", managedRoom)).ConfigureAwait(true));
+        // A unit sync neither re-adds the erased member to the unit nor keeps (or re-adds) it in the managed room.
+        OrgUnitMutationOutcome synced = await new PostgresOrgUnitStore(_runtimeDataSource!)
+            .SetUnitMembersAsync(org, new MemberId(bystander), unit, [new MemberId(bystander)], s_now)
+            .ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, synced.Status);
+        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM org_unit_member WHERE member_id = @m", ("m", m)).ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM room_member WHERE room_id = @r AND member_id = @m", ("r", managedRoom), ("m", m)).ConfigureAwait(true));
+
+        // Assigning the erased member again is refused.
+        OrgUnitMutationOutcome refused = await new PostgresOrgUnitStore(_runtimeDataSource!)
+            .SetUnitMembersAsync(org, new MemberId(bystander), unit, [new MemberId(bystander), member], s_now)
+            .ConfigureAwait(true);
+        Assert.Equal(OpStatus.Invalid, refused.Status);
+        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM org_unit_member WHERE member_id = @m", ("m", m)).ConfigureAwait(true));
+
+        // Re-running the removal is a no-op.
+        Assert.Equal(0, await store.DataSubjects.RemoveMemberOrganizationUnitAssignmentsBatchAsync(org, member, 100).ConfigureAwait(true));
     }
 
     [Fact]
-    public async Task MembershipRemoval_Concurrent_DoesNotDeadlock()
+    public async Task Erasure_DeletesTheSubjectsReactions_AndKeepsOthers()
     {
-        (PostgresIdentityStores store, OrganizationId org, MemberId member) = await this.SeedAsync("ds-lock").ConfigureAwait(true);
+        (PostgresIdentityStores store, OrganizationId org, MemberId member) = await this.SeedAsync("ds-react").ConfigureAwait(true);
+        _ = await this.SeedMemberDataAsync(org, member).ConfigureAwait(true);
         Guid o = org.Value;
         Guid m = member.Value;
-        Guid unit = Guid.CreateVersion7();
-        Guid managedRoom = Guid.CreateVersion7();
-        await this.ExecAsync("INSERT INTO room (organization_id, id, kind, name, created_by, member_count) VALUES (@o, @r, 3, 'unit room', @m, 1)", ("o", o), ("r", managedRoom), ("m", m)).ConfigureAwait(true);
-        await this.ExecAsync("INSERT INTO org_unit (organization_id, id, kind, name, room_id, created_by) VALUES (@o, @u, 3, 'Team', @r, @m)", ("o", o), ("u", unit), ("r", managedRoom), ("m", m)).ConfigureAwait(true);
-        await this.ExecAsync("INSERT INTO org_unit_member (organization_id, unit_id, member_id, assigned_by) VALUES (@o, @u, @m, @m)", ("o", o), ("u", unit), ("m", m)).ConfigureAwait(true);
-        await this.ExecAsync("INSERT INTO room_member (organization_id, room_id, member_id) VALUES (@o, @r, @m)", ("o", o), ("r", managedRoom), ("m", m)).ConfigureAwait(true);
-
-        // Two removals racing on the same organization unit and room rows must serialise on the (unit row, room row) lock order.
-        Task removalOne = Task.Run(async () =>
+        Guid other = await this.ScalarAsync<Guid>("SELECT id FROM member WHERE organization_id = @o AND id <> @m ORDER BY id LIMIT 1", ("o", o), ("m", m)).ConfigureAwait(true);
+        Guid room = await this.ScalarAsync<Guid>("SELECT room_id FROM message WHERE sender_id = @m LIMIT 1", ("m", m)).ConfigureAwait(true);
+        Guid message = await this.ScalarAsync<Guid>("SELECT id FROM message WHERE sender_id = @m AND seq = 1", ("m", m)).ConfigureAwait(true);
+        foreach (Guid who in new[] { m, other })
         {
-            for (int i = 0; i < 20; i++)
-            {
-                _ = await store.DataSubjects.RemoveMemberMembershipsBatchAsync(org, member, 100).ConfigureAwait(false);
-            }
-        });
-        Task removalTwo = Task.Run(async () =>
-        {
-            for (int i = 0; i < 20; i++)
-            {
-                _ = await store.DataSubjects.RemoveMemberMembershipsBatchAsync(org, member, 100).ConfigureAwait(false);
-            }
-        });
+            await this.ExecAsync(
+                "INSERT INTO message_reaction (organization_id, room_id, message_id, member_id, emoji, created_at) VALUES (@o, @r, @i, @w, 'x', now())",
+                ("o", o),
+                ("r", room),
+                ("i", message),
+                ("w", who)).ConfigureAwait(true);
+        }
 
-        await Task.WhenAll(removalOne, removalTwo).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        DataSubjectRequest request = await ClaimedAsync(store.DataSubjects, org, member, DataSubjectRequestKind.MemberErasure).ConfigureAwait(true);
+        _ = await new DataSubjectErasureRunner(store.DataSubjects, new NoopRealtime(), new FakeTimeProvider(s_now)).RunAsync(request, CancellationToken.None).ConfigureAwait(true);
 
-        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM room_member WHERE member_id = @m", ("m", m)).ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM message_reaction WHERE member_id = @m", ("m", m)).ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM message_reaction WHERE member_id = @w", ("w", other)).ConfigureAwait(true));
     }
 
     [Fact]

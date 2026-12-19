@@ -43,8 +43,9 @@ launch. Re-check for implementing circulars/amendments.
 - Erase/restrict (shipped, prompt 165): an admin holding the explicit-only `compliance.erase` (Owner, Administrator)
   erases one member after typing the member's e-mail as confirmation (checked again on the server). Erasure is irreversible
   and resumable: the member profile PII, password hash, e-mail (freeing the address), avatar and cover objects, role
-  assignments, friendships, friend requests, invitations, labels, notification outbox, push tokens and device names are
-  removed, every session is revoked and live connections are dropped. **Authored messages are anonymised, not deleted**
+  assignments, organization unit assignments, friendships, friend requests, invitations, labels, notification outbox, message
+  reactions, push tokens and device names are removed (room membership rows stay so history and sequence accounting are
+  intact; a later unit sync drops the member from managed rooms and unit assignment of an erased member is refused), every session is revoked and live connections are dropped. **Authored messages are anonymised, not deleted**
   (owner decision 2026-12-19): message rows, bodies and chat attachments stay byte-identical; clients show "Deleted user"
   (vi-VN "Người dùng đã xoá") driven by the single `member.erased_at` flag. The `member` row stays because messages
   reference it. Erasure is blocked while the organization is under legal hold (`organization.legal_hold`); a room-level

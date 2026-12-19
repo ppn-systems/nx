@@ -105,15 +105,14 @@ public interface IDataSubjectStore
     /// </summary>
     Task<IReadOnlyList<DeviceSessionId>> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, CancellationToken ct = default);
 
-    /// <summary>Phase 2: deletes up to <paramref name="limit"/> relation rows (friendships, requests, invitations, labels, notification outbox); returns the number deleted.</summary>
+    /// <summary>Phase 2: deletes up to <paramref name="limit"/> relation rows (friendships, requests, invitations, labels, notification outbox, reactions); returns the number deleted.</summary>
     Task<int> DeleteMemberRelationsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default);
 
     /// <summary>
-    /// Phase 2: removes the member from organization units and rooms (assignments, then room memberships, recounting
-    /// <c>member_count</c>), locking the organization unit rows before the room rows. Removes at most about <paramref name="limit"/>
-    /// rooms per call; returns the number of memberships removed (assignments plus room memberships). Messages are untouched.
+    /// Phase 2: removes up to <paramref name="limit"/> organization unit assignments of the member; returns the number removed.
+    /// Room memberships and messages are never touched (history and sequence accounting stay intact).
     /// </summary>
-    Task<int> RemoveMemberMembershipsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default);
+    Task<int> RemoveMemberOrganizationUnitAssignmentsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default);
 
     /// <summary>Phase 3: queues the member's avatar and cover objects (never chat attachments) for deletion; returns the number queued.</summary>
     Task<int> QueueMemberProfileObjectsAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default);

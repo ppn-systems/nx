@@ -97,12 +97,12 @@ public sealed class DataSubjectErasureRunner
             }
             while (deleted >= BatchSize);
 
-            int removedMemberships;
+            int removedAssignments;
             do
             {
-                removedMemberships = await _store.RemoveMemberMembershipsBatchAsync(org, member, BatchSize, ct).ConfigureAwait(false);
+                removedAssignments = await _store.RemoveMemberOrganizationUnitAssignmentsBatchAsync(org, member, BatchSize, ct).ConfigureAwait(false);
             }
-            while (removedMemberships >= BatchSize);
+            while (removedAssignments >= BatchSize);
 
             current = await this.AdvanceAsync(current, 2, ct).ConfigureAwait(false);
         }

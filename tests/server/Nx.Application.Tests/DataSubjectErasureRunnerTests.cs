@@ -166,24 +166,24 @@ public sealed class DataSubjectErasureRunnerTests
     }
 
     [Fact]
-    public async Task MembershipRemoval_RunsInBatches_AndLeavesNothingBehind()
+    public async Task OrganizationUnitRemoval_RunsInBatches_AndLeavesNothingBehind()
     {
         Fixture f = new();
-        f.Store.SeedMemberships(f.Org, f.Member, (DataSubjectErasureRunner.BatchSize * 2) + 3);
+        f.Store.SeedOrganizationUnitAssignments(f.Org, f.Member, (DataSubjectErasureRunner.BatchSize * 2) + 3);
         DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
 
         _ = await f.Runner.RunAsync(request, CancellationToken.None).ConfigureAwait(true);
 
-        Assert.Equal(3, f.Store.MembershipBatchCalls);
-        Assert.Equal(0, f.Store.MembershipsRemaining(f.Org, f.Member));
+        Assert.Equal(3, f.Store.OrganizationUnitBatchCalls);
+        Assert.Equal(0, f.Store.OrganizationUnitAssignmentsRemaining(f.Org, f.Member));
     }
 
     [Fact]
-    public async Task MembershipRemoval_FailureAfterScrub_ResumesAtPhase2_AndDoesNotRepeatPhase1()
+    public async Task OrganizationUnitRemoval_FailureAfterScrub_ResumesAtPhase2_AndDoesNotRepeatPhase1()
     {
         Fixture f = new();
-        f.Store.SeedMemberships(f.Org, f.Member, 4);
-        f.Store.FailNext("memberships", new IOException("crash"));
+        f.Store.SeedOrganizationUnitAssignments(f.Org, f.Member, 4);
+        f.Store.FailNext("organizationUnits", new IOException("crash"));
         DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
 
         _ = await Assert.ThrowsAsync<IOException>(() => f.Runner.RunAsync(request, CancellationToken.None)).ConfigureAwait(true);
@@ -192,7 +192,7 @@ public sealed class DataSubjectErasureRunnerTests
 
         Assert.Equal(DataSubjectRequestStatus.Completed, done.Status);
         Assert.Equal(1, f.Store.ScrubMemberCalls);
-        Assert.Equal(0, f.Store.MembershipsRemaining(f.Org, f.Member));
+        Assert.Equal(0, f.Store.OrganizationUnitAssignmentsRemaining(f.Org, f.Member));
     }
 
     [Fact]

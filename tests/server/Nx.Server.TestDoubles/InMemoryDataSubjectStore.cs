@@ -563,10 +563,10 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectStore
     }
 
     /// <summary>Gets how many membership-removal batches ran.</summary>
-    public int MembershipBatchCalls { get; private set; }
+    public int OrganizationUnitBatchCalls { get; private set; }
 
-    /// <summary>Seeds the number of organization-unit and room memberships the member still holds.</summary>
-    public void SeedMemberships(OrganizationId organizationId, MemberId memberId, int count)
+    /// <summary>Seeds the number of organization unit assignments the member still holds.</summary>
+    public void SeedOrganizationUnitAssignments(OrganizationId organizationId, MemberId memberId, int count)
     {
         lock (_gate)
         {
@@ -574,8 +574,8 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectStore
         }
     }
 
-    /// <summary>Gets the number of memberships still held by the member.</summary>
-    public int MembershipsRemaining(OrganizationId organizationId, MemberId memberId)
+    /// <summary>Gets the number of organization unit assignments still held by the member.</summary>
+    public int OrganizationUnitAssignmentsRemaining(OrganizationId organizationId, MemberId memberId)
     {
         lock (_gate)
         {
@@ -584,12 +584,12 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectStore
     }
 
     /// <inheritdoc />
-    public Task<int> RemoveMemberMembershipsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default)
+    public Task<int> RemoveMemberOrganizationUnitAssignmentsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default)
     {
         lock (_gate)
         {
-            this.ThrowIfFaulted("memberships");
-            this.MembershipBatchCalls++;
+            this.ThrowIfFaulted("organizationUnits");
+            this.OrganizationUnitBatchCalls++;
             (OrganizationId, Guid) key = (organizationId, memberId.Value);
             int remaining = _membershipCounts.TryGetValue(key, out int count) ? count : 0;
             int removed = Math.Min(limit, remaining);

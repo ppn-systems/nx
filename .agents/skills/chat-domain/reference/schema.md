@@ -271,7 +271,7 @@ CREATE INDEX ix_outbox_due ON notification_outbox (due_at);
 
 `SendMessage` returns `SendMessageReply` (`MessageId`, `RoomSeq`, `CreatedAt`);
 `OpenRoom` returns `OpenRoomReply`. Status-only per-verb mutations (`EditMessage`,
-`RecallMessage`, `ToggleReaction`, `MarkRoomRead`, etc.) follow the same transaction
+`RecallMessage`, `SetReaction`/`RemoveReaction`, `MarkRoomRead`, etc.) follow the same transaction
 pattern (lock+bump `room.last_seq`, update target row(s) setting `mod_seq = @Seq`, write
 revision rows, commit, fan out) and return minimal `MutationResult` (`Status`,
 `RequestOpCode`).
@@ -318,6 +318,18 @@ SELECT ... FROM message WHERE room_id=@RoomId AND organization_id=@OrgId
 -- Reactions for returned rows
 SELECT seq, emoji, count(*), bool_or(member_id=@Me) FROM message_reaction
  WHERE room_id=@RoomId AND seq = ANY(@Seqs) GROUP BY seq, emoji;
+CREATE TABLE message_reaction (           -- migration 0009; one reaction per member per message (replace semantics)
+  organization_id uuid NOT NULL,
+  room_id    uuid NOT NULL,
+  message_id uuid NOT NULL,
+  member_id  uuid NOT NULL,
+  emoji      text NOT NULL CHECK (char_length(emoji) BETWEEN 1 AND 16),  -- allowlist enforced in code
+  created_at timestamptz NOT NULL,
+  PRIMARY KEY (organization_id, message_id, member_id),
+  FOREIGN KEY (organization_id, room_id, message_id) REFERENCES message (organization_id, room_id, id) ON DELETE CASCADE
+);
+-- Forced RLS on organization_id. Aggregate per message: GROUP BY emoji -> count, bool_or(member_id = $viewer),
+-- (array_agg(member_id ORDER BY created_at, member_id))[1:100] as ReactorIds. Rows are deleted on recall and by retention purge.
 ```
 
 ## Partitioning — TBD

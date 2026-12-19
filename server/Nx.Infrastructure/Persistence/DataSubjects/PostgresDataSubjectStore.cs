@@ -13,6 +13,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.OrgUnits;
 
 namespace Nx.Infrastructure.Persistence.DataSubjects;
 
@@ -539,6 +540,7 @@ public sealed class PostgresDataSubjectStore : IDataSubjectStore
                 DataSubjectSql.DeleteMemberRoomInvitations,
                 DataSubjectSql.DeleteMemberConversationLabels,
                 DataSubjectSql.DeleteMemberNotificationOutbox,
+                DataSubjectSql.DeleteMemberReactions,
             ];
 
             int total = 0;
@@ -553,62 +555,14 @@ public sealed class PostgresDataSubjectStore : IDataSubjectStore
     }
 
     /// <inheritdoc />
-    public async Task<int> RemoveMemberMembershipsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default)
+    public async Task<int> RemoveMemberOrganizationUnitAssignmentsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
 
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            // 1) Organization units first: lock the unit rows (ordered), drop the assignments, remember the managed rooms.
-            List<Guid> managedRoomIds = [];
-            int units = 0;
-            using (NpgsqlCommand cmd = new(DataSubjectSql.LockMemberOrganizationUnits, db.Connection, db.Transaction))
-            {
-                _ = cmd.Parameters.AddWithValue(organizationId.Value);
-                _ = cmd.Parameters.AddWithValue(memberId.Value);
-                NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                await using (r.ConfigureAwait(false))
-                {
-                    while (await r.ReadAsync(ct).ConfigureAwait(false))
-                    {
-                        units++;
-                        managedRoomIds.Add(r.GetGuid(1));
-                    }
-                }
-            }
-
-            if (units > 0)
-            {
-                _ = await ExecAsync(db, DataSubjectSql.DeleteMemberOrganizationUnitAssignments, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
-            }
-
-            // 2) Then rooms: the managed rooms of those units plus one batch of the member's remaining rooms, locked in id order.
-            HashSet<Guid> roomIds = [.. managedRoomIds];
-            using (NpgsqlCommand cmd = new(DataSubjectSql.ListMemberRoomIdsBatch, db.Connection, db.Transaction))
-            {
-                _ = cmd.Parameters.AddWithValue(organizationId.Value);
-                _ = cmd.Parameters.AddWithValue(memberId.Value);
-                _ = cmd.Parameters.AddWithValue(limit);
-                NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                await using (r.ConfigureAwait(false))
-                {
-                    while (await r.ReadAsync(ct).ConfigureAwait(false))
-                    {
-                        _ = roomIds.Add(r.GetGuid(0));
-                    }
-                }
-            }
-
-            int removed = units;
-            if (roomIds.Count > 0)
-            {
-                Guid[] ids = [.. roomIds];
-                _ = await ExecAsync(db, DataSubjectSql.LockRooms, ct, organizationId.Value, ids).ConfigureAwait(false);
-                removed += await ExecAsync(db, DataSubjectSql.DeleteMemberRoomMemberships, ct, organizationId.Value, memberId.Value, ids).ConfigureAwait(false);
-                _ = await ExecAsync(db, DataSubjectSql.RecountRoomMemberCounts, ct, organizationId.Value, ids).ConfigureAwait(false);
-            }
-
+            int removed = await ExecAsync(db, OrgUnitSql.DeleteMemberOrganizationUnitAssignmentsBatch, ct, organizationId.Value, memberId.Value, limit).ConfigureAwait(false);
             await db.CommitAsync(ct).ConfigureAwait(false);
             return removed;
         }
