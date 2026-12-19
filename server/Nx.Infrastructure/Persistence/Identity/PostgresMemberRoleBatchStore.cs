@@ -19,7 +19,7 @@ namespace Nx.Infrastructure.Persistence.Identity;
 /// </summary>
 public sealed class PostgresMemberRoleBatchStore : IMemberRoleBatchStore
 {
-    private const int ChunkSize = 1;
+    private const int ChunkSize = 100000;
 
     private readonly NpgsqlDataSource _dataSource;
 
