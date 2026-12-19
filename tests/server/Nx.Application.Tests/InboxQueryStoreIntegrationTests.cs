@@ -219,7 +219,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         ContactProfile viaStale = (await _query!.GetContactAsync(f.Organization, stale).ConfigureAwait(true))!;
         Assert.Equal(survivor, viaStale.Id);
         Assert.Equal(f.C3, Assert.Single(viaStale.ConversationIds));
-        Assert.Equal(1, await this.CountAsync($"SELECT count(*) FROM omni_channel_identity WHERE organization_id = '{f.Organization.Value}' AND contact_id = '{survivor}' AND channel_account_id = '{f.AccountB}'").ConfigureAwait(true));
+        Assert.Equal(1, await this.CountAsync($"SELECT count(*) FROM omni_channel_identity AS i JOIN omni_channel_account AS a ON a.organization_id = i.organization_id AND a.id = i.channel_account_id WHERE i.organization_id = '{f.Organization.Value}' AND i.contact_id = '{survivor}' AND i.channel_account_id = '{f.AccountB}' AND a.channel_kind = {(short)ChannelKind.ZaloPersonal}").ConfigureAwait(true));
 
         ContactProfile? updated = await _query.UpdateContactAsync(f.Organization, stale, "Đã gộp", null, At(9)).ConfigureAwait(true);
         Assert.Equal(survivor, updated!.Id);
