@@ -349,6 +349,7 @@ internal static class TimelineEntryProjector
                 MessageDeliveryState.Sent => "✓",
                 MessageDeliveryState.Seen => "✓✓",
                 MessageDeliveryState.Failed => "!",
+                MessageDeliveryState.PartiallySent => "!",
                 _ => "✓",
             }
             : string.Empty;
@@ -359,6 +360,7 @@ internal static class TimelineEntryProjector
             MessageDeliveryState.Seen => "✓✓ " + loc.DeliveryPillSeenLabel,
             MessageDeliveryState.Sent => "✓ " + loc.DeliveryPillSentLabel,
             MessageDeliveryState.Failed => "! " + loc.DeliveryPillSendingLabel,
+            MessageDeliveryState.PartiallySent => "! " + loc.DeliveryPillPartiallySentLabel,
             _ => "✓ " + loc.DeliveryPillSentLabel,
         };
 }

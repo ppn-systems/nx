@@ -602,10 +602,19 @@ internal static class OmnichannelSql
           AND state = {OutboundJobStatePending};
         """;
 
+    // One rule for both permanent-failure statements: a message that already has a Sent send part is PartiallySent, otherwise Failed.
+    private const string FailedOrPartiallySent = $"""
+        CASE WHEN EXISTS (
+            SELECT 1 FROM omni_outbound_job AS j
+            WHERE j.organization_id = m.organization_id AND j.message_id = m.id
+              AND j.kind = {OutboundJobKindSend} AND j.state = {OutboundJobStateSent})
+        THEN {DeliveryStatePartiallySent} ELSE {DeliveryStateFailed} END
+        """;
+
     internal const string MarkMessagesFailed = $"""
-        UPDATE omni_message
-        SET delivery_state = {DeliveryStateFailed}
-        WHERE organization_id = $1 AND id = ANY($2) AND delivery_state <> {DeliveryStateSent};
+        UPDATE omni_message AS m
+        SET delivery_state = {FailedOrPartiallySent}
+        WHERE m.organization_id = $1 AND m.id = ANY($2) AND m.delivery_state <> {DeliveryStateSent};
         """;
 
     internal const string ExpireStaleConnectorCommands = $$"""
@@ -617,9 +626,9 @@ internal static class OmnichannelSql
         """;
 
     internal const string MarkMessageFailed = $"""
-        UPDATE omni_message
-        SET delivery_state = {DeliveryStateFailed}
-        WHERE organization_id = $1 AND id = $2;
+        UPDATE omni_message AS m
+        SET delivery_state = {FailedOrPartiallySent}
+        WHERE m.organization_id = $1 AND m.id = $2;
         """;
 
     // ---- Message actions: quote, reaction ----

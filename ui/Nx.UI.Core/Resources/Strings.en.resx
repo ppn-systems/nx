@@ -1695,6 +1695,9 @@
   <data name="DeliveryPillSendingLabel" xml:space="preserve">
     <value>Sending</value>
   </data>
+  <data name="DeliveryPillPartiallySentLabel" xml:space="preserve">
+    <value>Partially sent</value>
+  </data>
   <data name="OmnichannelErrorGeneric" xml:space="preserve">
     <value>Couldn't save the change. Please try again.</value>
   </data>
