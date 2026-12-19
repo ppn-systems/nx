@@ -26,7 +26,7 @@ namespace Nx.Connector.Zalo.Tests;
 
 public sealed class ZaloConnectorSupervisorTests : IDisposable
 {
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
@@ -73,9 +73,9 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
 
         _ = _channelRegistry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<OrganizationId>());
         _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
-            .Returns(new List<(OrganizationId, Guid)> { (_org, _account) });
-        _ = _accounts.GetSessionMaterialAsync(_org, _account, Arg.Any<CancellationToken>())
-            .Returns(_protector.Protect(_org, _account, TestData.Material()));
+            .Returns(new List<(OrganizationId, Guid)> { (_organization, _account) });
+        _ = _accounts.GetSessionMaterialAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(_protector.Protect(_organization, _account, TestData.Material()));
         _ = _leases.TryAcquireAsync("uid-1", Arg.Any<CancellationToken>()).Returns(true);
         _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
             .Returns(TestData.Session(TestData.Material()));
@@ -96,14 +96,14 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
     [InlineData(ChannelAccountState.Disabled)]
     public async Task Sweep_UnmanagedAccountLoggedOut_FailsItsPendingJobs_AndStartsNothing(ChannelAccountState state)
     {
-        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
-            .Returns(TestData.Account(_org, _account, state));
-        OutboundJobRecord job = NewJob(_org, _account);
-        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_organization, _account, state));
+        OutboundJobRecord job = NewJob(_organization, _account);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
         _ = _leases.DidNotReceiveWithAnyArgs().TryAcquireAsync(default!, default);
         Assert.False(_registry.IsManaged(_account));
     }
@@ -111,9 +111,9 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
     [Fact]
     public async Task Sweep_UnmanagedActiveAccount_IsStarted_AndItsJobsAreNotFailedByTheDrain()
     {
-        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
-            .Returns(TestData.Account(_org, _account));
-        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_organization, _account));
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
 
@@ -123,10 +123,10 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
         await _registry.StopAllAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(true);
     }
 
-    private static OutboundJobRecord NewJob(OrganizationId org, Guid account)
+    private static OutboundJobRecord NewJob(OrganizationId organization, Guid account)
         => new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = Guid.CreateVersion7(),
             ChannelAccountId = account,
             ConversationId = Guid.CreateVersion7(),

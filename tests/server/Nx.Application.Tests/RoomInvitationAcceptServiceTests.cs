@@ -25,7 +25,7 @@ namespace Nx.Application.Tests;
 
 public sealed class RoomInvitationAcceptServiceTests
 {
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000c001"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000c001"));
     private static readonly MemberId s_invitee = new(Guid.Parse("01930000-0000-7000-8000-00000000c101"));
     private static readonly MemberId s_inviter = new(Guid.Parse("01930000-0000-7000-8000-00000000c102"));
     private static readonly RoomId s_room = new(Guid.Parse("01930000-0000-7000-8000-00000000c201"));
@@ -58,7 +58,7 @@ public sealed class RoomInvitationAcceptServiceTests
 
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
 
-        await f.Groups.Received(1).AddMemberToRoomGroupAsync(s_org, s_invitee, s_room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await f.Groups.Received(1).AddMemberToRoomGroupAsync(s_organization, s_invitee, s_room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal(
             [
                 $"room:{s_invitee.Value}:{s_room.Value}:{RoomListChangeKind.Joined}:9",
@@ -86,7 +86,7 @@ public sealed class RoomInvitationAcceptServiceTests
 
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
 
-        _ = await f.Preferences.Received(1).ClearRoomHistoryAsync(s_org, s_room, s_invitee, 5L, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Preferences.Received(1).ClearRoomHistoryAsync(s_organization, s_room, s_invitee, 5L, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public sealed class RoomInvitationAcceptServiceTests
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
 
         _ = await f.Preferences.DidNotReceiveWithAnyArgs().ClearRoomHistoryAsync(default, default, default, default, default).ConfigureAwait(true);
-        await f.Groups.Received(1).AddMemberToRoomGroupAsync(s_org, s_invitee, s_room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await f.Groups.Received(1).AddMemberToRoomGroupAsync(s_organization, s_invitee, s_room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Contains($"room:{s_invitee.Value}:{s_room.Value}:{RoomListChangeKind.Joined}:3", f.Notifier.Events);
     }
 
@@ -160,10 +160,10 @@ public sealed class RoomInvitationAcceptServiceTests
         FakeTimeProvider time = new(now);
         InMemoryChatStore chat = new(time);
         chat.SeedRoom(
-            new RoomRecord { OrganizationId = s_org, Id = s_room, Kind = RoomKind.PrivateChannel, Name = "r", MemberCount = 1, CreatedBy = s_inviter, CreatedAt = now },
-            new RoomMemberRecord { OrganizationId = s_org, RoomId = s_room, MemberId = s_inviter, Role = RoomMemberRole.Owner, JoinedAt = now });
+            new RoomRecord { OrganizationId = s_organization, Id = s_room, Kind = RoomKind.PrivateChannel, Name = "r", MemberCount = 1, CreatedBy = s_inviter, CreatedAt = now },
+            new RoomMemberRecord { OrganizationId = s_organization, RoomId = s_room, MemberId = s_inviter, Role = RoomMemberRole.Owner, JoinedAt = now });
         (bool created, RoomInvitationId invitationId) = await chat
-            .CreateRoomInvitationAsync(s_org, RoomInvitationId.NewVersion7(), s_room, s_inviter, s_invitee, now)
+            .CreateRoomInvitationAsync(s_organization, RoomInvitationId.NewVersion7(), s_room, s_inviter, s_invitee, now)
             .ConfigureAwait(true);
         Assert.True(created);
 
@@ -174,8 +174,8 @@ public sealed class RoomInvitationAcceptServiceTests
         _ = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.RespondRoomInvitationAsync(Fixture.Ctx(), invitationId, accept: true)).ConfigureAwait(true);
 
-        Assert.Empty(await chat.ListPendingRoomInvitationsAsync(s_org, s_invitee).ConfigureAwait(true));
-        Assert.NotNull(await chat.GetRoomMemberAsync(s_org, s_room, s_invitee).ConfigureAwait(true));
+        Assert.Empty(await chat.ListPendingRoomInvitationsAsync(s_organization, s_invitee).ConfigureAwait(true));
+        Assert.NotNull(await chat.GetRoomMemberAsync(s_organization, s_room, s_invitee).ConfigureAwait(true));
         Assert.Equal(
             OpStatus.NotFound,
             await service.RespondRoomInvitationAsync(Fixture.Ctx(), invitationId, accept: true).ConfigureAwait(true));
@@ -251,7 +251,7 @@ public sealed class RoomInvitationAcceptServiceTests
         public RequestContext Context => Ctx();
 
         public static RequestContext Ctx()
-            => new() { OrganizationId = s_org, MemberId = s_invitee, Permissions = EffectivePermissionSet.FromDefinitions([]), ConnectionKey = 1 };
+            => new() { OrganizationId = s_organization, MemberId = s_invitee, Permissions = EffectivePermissionSet.FromDefinitions([]), ConnectionKey = 1 };
 
         public static RoomInvitationAcceptResult Accepted(bool memberAdded, bool allowHistory, long lastSeq, int metaVer)
             => new()
@@ -270,7 +270,7 @@ public sealed class RoomInvitationAcceptServiceTests
             IMemberDirectoryReader directory = Substitute.For<IMemberDirectoryReader>();
             _ = directory.GetMemberAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult<MemberRecord?>(new MemberRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = s_invitee,
                 DisplayName = "invitee",
                 EmailNormalized = "invitee@a.vn",

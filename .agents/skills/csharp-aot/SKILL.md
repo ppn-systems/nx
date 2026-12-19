@@ -47,7 +47,7 @@ Nx follows the Nalix house style because one owner maintains both. `.editorconfi
 | File size | Split into partials (`X.cs`, `X.Types.cs`, …) only past ~800 lines | Same as Nalix |
 | Folders | No `Common`, `Helpers`, `Utils`, `Misc` folders | They collect cross-layer junk |
 
-**Strongly typed ids:** `OrganizationId`, `MemberId`, `DeviceSessionId`, `InviteId`, `ChannelId`, `MessageId`, `ContactId` are `readonly record struct` wrappers (use full `Organization*` names, never abbreviate to `Org*`).
+**Strongly typed ids:** `OrganizationId`, `MemberId`, `DeviceSessionId`, `InviteId`, `ChannelId`, `MessageId`, `ContactId` are `readonly record struct` wrappers (use full `Organization*` names, never abbreviate to `Organization*`).
 A method that touches tenant data takes `OrganizationId` explicitly, and it is never optional.
 Public ids are UUIDv7 (`Guid.CreateVersion7()` / `<TypedId>.NewVersion7()`), generated directly in application code (`chat-domain` owns the schema).
 
@@ -84,13 +84,13 @@ Public ids are UUIDv7 (`Guid.CreateVersion7()` / `<TypedId>.NewVersion7()`), gen
 ## Logging
 
 - Log through `Microsoft.Extensions.Logging` (Nalix `UseLogger(ILogger)` takes the same abstraction), using `[LoggerMessage]` source-generated extension methods centralized in `<Project>/Internal/Logging.cs` (`internal static partial class Logging`, matching `Nalix.Hosting/Internal/Logging.cs`) with globally unique `EventId`s (enforced by `Nx.Architecture.Tests`). The `[LoggerMessage]` attribute is allowed **only** in `<Project>/Internal/Logging.cs` (`LayerDependencyTests.AllLoggerMessageDeclarations_LiveStrictlyInCentralizedInternalLoggingFiles`); satellites additionally may not call `ILogger.Log*` directly (`Satellites_UseOnlySourceGeneratedLogging_NoDirectLogCallsOrCa1873Pragma`). The established alternative for feature-scoped logs in `Nx.Application` / `Nx.Host` is a feature `*Logging.cs` file (`internal static class`) holding `static readonly Action<ILogger, ..., Exception?>` fields built with `LoggerMessage.Define<...>` (`LogLevel`, `new EventId(<unique id>, nameof(Method))`, message template) behind `ILogger` extension methods (example: `server/Nx.Application/Omnichannel/Inbox/InboxLogging.cs`); no test enforces unique ids for these, so pick an unused `EventId` (grep `new EventId(` in the project first). Never pass interpolated strings to `Log*`.
-- Structured fields only: `OrgId`, `UserId`, `ConnectionId`, `Opcode`, `ElapsedMs`. **Never log** message text, attachment names,
+- Structured fields only: `OrganizationId`, `UserId`, `ConnectionId`, `Opcode`, `ElapsedMs`. **Never log** message text, attachment names,
   contact phone numbers or emails, tokens, IdP claims, presigned URLs, Zalo cookies/session blobs, or Facebook page tokens.
 - Level discipline: per-packet logging goes at `Trace`/`Debug` only. `Warning` means a human should look; `Error` means a bug or an outage.
 
 ## Hot paths vs cold paths
 
-- **Hot** (packet handlers for send/typing/read, fan-out to org connections, serialization, presence):
+- **Hot** (packet handlers for send/typing/read, fan-out to organization connections, serialization, presence):
   use pooled packets (`PacketFactory<T>.Acquire()` returns a `PacketScope<T>`), `Span<T>`, static lambdas, and no LINQ, closures, boxing, or per-message `string.Format`.
   Typing and read receipts are ephemeral, so never write them per keystroke and coalesce them.
 - **Cold** (startup, admin commands, omnichannel webhook ingestion, migrations): clarity first. LINQ and records are fine.
@@ -104,7 +104,7 @@ Public ids are UUIDv7 (`Guid.CreateVersion7()` / `<TypedId>.NewVersion7()`), gen
 - String-concatenated SQL → injection risk and no interception. Use parameters only, with SQL in `const string` fields.
 - `catch (Exception) { }`. A deliberate catch-all needs `[SuppressMessage("Design","CA1031", Justification=...)]` and a log line.
 - Adding `<NoWarn>` or `#pragma warning disable` for IL/AOT/nullable warnings. Fix the code instead.
-- `static` mutable state keyed by org. That breaks the "one org per node, seam for backplane" design. Use injected per-org services.
+- `static` mutable state keyed by organization. That breaks the "one organization per node, seam for backplane" design. Use injected per-organization services.
 
 ## Detail reference — load when needed
 

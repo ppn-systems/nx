@@ -73,15 +73,15 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ClaimPushJobs_TwoConcurrentClaimers_AreDisjoint()
     {
-        (OrganizationId org, MemberId member, RoomId room) = await this.SeedOrganizationAsync("claim").ConfigureAwait(true);
+        (OrganizationId organization, MemberId member, RoomId room) = await this.SeedOrganizationAsync("claim").ConfigureAwait(true);
         List<Guid> seeded = [];
         for (int i = 1; i <= 20; i++)
         {
-            seeded.Add(await this.InsertOutboxAsync(org, member, room, seq: i).ConfigureAwait(true));
+            seeded.Add(await this.InsertOutboxAsync(organization, member, room, seq: i).ConfigureAwait(true));
         }
 
-        Task<IReadOnlyList<PushJob>> a = _store!.ClaimPushJobsAsync(org, 12);
-        Task<IReadOnlyList<PushJob>> b = _store.ClaimPushJobsAsync(org, 12);
+        Task<IReadOnlyList<PushJob>> a = _store!.ClaimPushJobsAsync(organization, 12);
+        Task<IReadOnlyList<PushJob>> b = _store.ClaimPushJobsAsync(organization, 12);
         IReadOnlyList<PushJob>[] claimed = await Task.WhenAll(a, b).ConfigureAwait(true);
 
         HashSet<Guid> first = [.. claimed[0].Select(static j => j.Entry.Id)];
@@ -90,13 +90,13 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(20, first.Count + second.Count);
         Assert.Equal(seeded.Order(), first.Union(second).Order());
         Assert.All(claimed.SelectMany(static c => c), static j => Assert.Equal(1, j.Entry.Attempts));
-        Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{org.Value}' AND state = 1;").ConfigureAwait(true));
+        Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organization.Value}' AND state = 1;").ConfigureAwait(true));
     }
 
     [Fact]
     public async Task InsertIntoNotificationOutbox_EmitsNxPush_WithIdsOnly()
     {
-        (OrganizationId org, MemberId member, RoomId room) = await this.SeedOrganizationAsync("notify").ConfigureAwait(true);
+        (OrganizationId organization, MemberId member, RoomId room) = await this.SeedOrganizationAsync("notify").ConfigureAwait(true);
 
         NpgsqlConnection listener = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
         await using (listener.ConfigureAwait(true))
@@ -108,36 +108,36 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
                 _ = await listen.ExecuteNonQueryAsync().ConfigureAwait(true);
             }
 
-            Guid id = await this.InsertOutboxAsync(org, member, room, seq: 1).ConfigureAwait(true);
+            Guid id = await this.InsertOutboxAsync(organization, member, room, seq: 1).ConfigureAwait(true);
 
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(30));
             await listener.WaitAsync(cts.Token).ConfigureAwait(true);
             (string channel, string payload) = await received.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
             Assert.Equal("nx_push", channel);
-            Assert.Equal($"{org.Value:D}:{id:D}", payload);
+            Assert.Equal($"{organization.Value:D}:{id:D}", payload);
         }
     }
 
     [Fact]
     public async Task OtherOrganization_CannotSeeDevicesOrJobs()
     {
-        (OrganizationId orgA, MemberId memberA, RoomId roomA) = await this.SeedOrganizationAsync("iso-a").ConfigureAwait(true);
-        (OrganizationId orgB, _, _) = await this.SeedOrganizationAsync("iso-b").ConfigureAwait(true);
+        (OrganizationId organizationA, MemberId memberA, RoomId roomA) = await this.SeedOrganizationAsync("iso-a").ConfigureAwait(true);
+        (OrganizationId organizationB, _, _) = await this.SeedOrganizationAsync("iso-b").ConfigureAwait(true);
 
-        PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(orgA, memberA, PushProvider.Fcm, PushPlatform.Android, "tok-a")).ConfigureAwait(true);
-        Guid jobId = await this.InsertOutboxAsync(orgA, memberA, roomA, seq: 1).ConfigureAwait(true);
+        PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(organizationA, memberA, PushProvider.Fcm, PushPlatform.Android, "tok-a")).ConfigureAwait(true);
+        Guid jobId = await this.InsertOutboxAsync(organizationA, memberA, roomA, seq: 1).ConfigureAwait(true);
 
-        Assert.Empty(await _store.ListActiveDevicesAsync(orgB, memberA).ConfigureAwait(true));
-        Assert.Empty(await _store.ClaimPushJobsAsync(orgB, 100).ConfigureAwait(true));
+        Assert.Empty(await _store.ListActiveDevicesAsync(organizationB, memberA).ConfigureAwait(true));
+        Assert.Empty(await _store.ClaimPushJobsAsync(organizationB, 100).ConfigureAwait(true));
 
-        await _store.InvalidateDeviceAsync(orgB, device.Id).ConfigureAwait(true);
-        await _store.MarkPushJobSentAsync(orgB, jobId).ConfigureAwait(true);
+        await _store.InvalidateDeviceAsync(organizationB, device.Id).ConfigureAwait(true);
+        await _store.MarkPushJobSentAsync(organizationB, jobId).ConfigureAwait(true);
 
-        _ = Assert.Single(await _store.ListActiveDevicesAsync(orgA, memberA).ConfigureAwait(true));
-        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{orgA.Value}' AND id = '{jobId}' AND state = 1;").ConfigureAwait(true));
+        _ = Assert.Single(await _store.ListActiveDevicesAsync(organizationA, memberA).ConfigureAwait(true));
+        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organizationA.Value}' AND id = '{jobId}' AND state = 1;").ConfigureAwait(true));
 
-        IReadOnlyList<PushJob> claimed = await _store.ClaimPushJobsAsync(orgA, 100).ConfigureAwait(true);
+        IReadOnlyList<PushJob> claimed = await _store.ClaimPushJobsAsync(organizationA, 100).ConfigureAwait(true);
         PushJob job = Assert.Single(claimed);
         Assert.Equal(device.Id, Assert.Single(job.Devices).Id);
     }
@@ -145,18 +145,18 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task UpsertDevice_DuplicateProviderToken_KeepsOneRow()
     {
-        (OrganizationId org, MemberId member, _) = await this.SeedOrganizationAsync("dup").ConfigureAwait(true);
+        (OrganizationId organization, MemberId member, _) = await this.SeedOrganizationAsync("dup").ConfigureAwait(true);
 
-        PushDeviceRecord first = await _store!.UpsertDeviceAsync(NewDevice(org, member, PushProvider.Fcm, PushPlatform.Android, "same-token")).ConfigureAwait(true);
-        await _store.InvalidateDeviceAsync(org, first.Id).ConfigureAwait(true);
-        PushDeviceRecord second = await _store.UpsertDeviceAsync(NewDevice(org, member, PushProvider.Fcm, PushPlatform.Android, "same-token") with { Locale = "en-US" }).ConfigureAwait(true);
+        PushDeviceRecord first = await _store!.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, "same-token")).ConfigureAwait(true);
+        await _store.InvalidateDeviceAsync(organization, first.Id).ConfigureAwait(true);
+        PushDeviceRecord second = await _store.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, "same-token") with { Locale = "en-US" }).ConfigureAwait(true);
 
         Assert.Equal(first.Id, second.Id);
         Assert.Null(second.InvalidatedAt);
         Assert.Equal("en-US", second.Locale);
-        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
 
-        PushDeviceRecord otherProvider = await _store.UpsertDeviceAsync(NewDevice(org, member, PushProvider.Apns, PushPlatform.MacOs, "same-token")).ConfigureAwait(true);
+        PushDeviceRecord otherProvider = await _store.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Apns, PushPlatform.MacOs, "same-token")).ConfigureAwait(true);
         Assert.NotEqual(first.Id, otherProvider.Id);
     }
 
@@ -166,123 +166,123 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
     [InlineData("https://notify.windows.com.evil.example.com/x")]
     public async Task UpsertDevice_NonWindowsWnsChannel_IsRejected(string channel)
     {
-        (OrganizationId org, MemberId member, _) = await this.SeedOrganizationAsync("wns").ConfigureAwait(true);
+        (OrganizationId organization, MemberId member, _) = await this.SeedOrganizationAsync("wns").ConfigureAwait(true);
 
         _ = await Assert.ThrowsAsync<ArgumentException>(
-            () => _store!.UpsertDeviceAsync(NewDevice(org, member, PushProvider.Wns, PushPlatform.Windows, channel))).ConfigureAwait(true);
+            () => _store!.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Wns, PushPlatform.Windows, channel))).ConfigureAwait(true);
 
-        Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
 
-        PushDeviceRecord ok = await _store!.UpsertDeviceAsync(NewDevice(org, member, PushProvider.Wns, PushPlatform.Windows, "https://db5.notify.windows.com/?token=abc")).ConfigureAwait(true);
+        PushDeviceRecord ok = await _store!.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Wns, PushPlatform.Windows, "https://db5.notify.windows.com/?token=abc")).ConfigureAwait(true);
         Assert.Equal(PushProvider.Wns, ok.Provider);
     }
 
     [Fact]
     public async Task JobLifecycle_RetrySentFailedNoDevice_AndStaleClaimRelease()
     {
-        (OrganizationId org, MemberId member, RoomId room) = await this.SeedOrganizationAsync("life").ConfigureAwait(true);
-        Guid a = await this.InsertOutboxAsync(org, member, room, seq: 1).ConfigureAwait(true);
-        Guid b = await this.InsertOutboxAsync(org, member, room, seq: 2).ConfigureAwait(true);
-        Guid c = await this.InsertOutboxAsync(org, member, room, seq: 3).ConfigureAwait(true);
+        (OrganizationId organization, MemberId member, RoomId room) = await this.SeedOrganizationAsync("life").ConfigureAwait(true);
+        Guid a = await this.InsertOutboxAsync(organization, member, room, seq: 1).ConfigureAwait(true);
+        Guid b = await this.InsertOutboxAsync(organization, member, room, seq: 2).ConfigureAwait(true);
+        Guid c = await this.InsertOutboxAsync(organization, member, room, seq: 3).ConfigureAwait(true);
 
-        IReadOnlyList<PushJob> claimed = await _store!.ClaimPushJobsAsync(org, 100).ConfigureAwait(true);
+        IReadOnlyList<PushJob> claimed = await _store!.ClaimPushJobsAsync(organization, 100).ConfigureAwait(true);
         Assert.Equal(3, claimed.Count);
         Assert.All(claimed, static j => Assert.Empty(j.Devices));
 
         DateTimeOffset later = DateTimeOffset.UtcNow.AddHours(1);
-        await _store.RetryPushJobAsync(org, a, "retry", later).ConfigureAwait(true);
-        await _store.MarkPushJobSentAsync(org, b).ConfigureAwait(true);
-        await _store.MarkPushJobNoDeviceAsync(org, c, "provider_disabled").ConfigureAwait(true);
+        await _store.RetryPushJobAsync(organization, a, "retry", later).ConfigureAwait(true);
+        await _store.MarkPushJobSentAsync(organization, b).ConfigureAwait(true);
+        await _store.MarkPushJobNoDeviceAsync(organization, c, "provider_disabled").ConfigureAwait(true);
 
-        Assert.Equal(1, await this.StateAsync(org, a).ConfigureAwait(true));
-        Assert.Equal(3, await this.StateAsync(org, b).ConfigureAwait(true));
-        Assert.Equal(5, await this.StateAsync(org, c).ConfigureAwait(true));
-        Assert.Empty(await _store.ClaimPushJobsAsync(org, 100).ConfigureAwait(true));
+        Assert.Equal(1, await this.StateAsync(organization, a).ConfigureAwait(true));
+        Assert.Equal(3, await this.StateAsync(organization, b).ConfigureAwait(true));
+        Assert.Equal(5, await this.StateAsync(organization, c).ConfigureAwait(true));
+        Assert.Empty(await _store.ClaimPushJobsAsync(organization, 100).ConfigureAwait(true));
 
-        await this.ExecAsync($"UPDATE notification_outbox SET due_at = now() - interval '1 second' WHERE organization_id = '{org.Value}' AND id = '{a}';").ConfigureAwait(true);
-        PushJob again = Assert.Single(await _store.ClaimPushJobsAsync(org, 100).ConfigureAwait(true));
+        await this.ExecAsync($"UPDATE notification_outbox SET due_at = now() - interval '1 second' WHERE organization_id = '{organization.Value}' AND id = '{a}';").ConfigureAwait(true);
+        PushJob again = Assert.Single(await _store.ClaimPushJobsAsync(organization, 100).ConfigureAwait(true));
         Assert.Equal(2, again.Entry.Attempts);
 
-        await _store.FailPushJobAsync(org, a, "retries_exhausted").ConfigureAwait(true);
-        Assert.Equal(4, await this.StateAsync(org, a).ConfigureAwait(true));
+        await _store.FailPushJobAsync(organization, a, "retries_exhausted").ConfigureAwait(true);
+        Assert.Equal(4, await this.StateAsync(organization, a).ConfigureAwait(true));
 
-        Guid d = await this.InsertOutboxAsync(org, member, room, seq: 4).ConfigureAwait(true);
-        _ = await _store.ClaimPushJobsAsync(org, 100).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE notification_outbox SET claimed_at = now() - interval '1 hour' WHERE organization_id = '{org.Value}' AND id = '{d}';").ConfigureAwait(true);
-        Assert.Equal(1, await _store.ReleaseStaleClaimsAsync(org, TimeSpan.FromMinutes(5)).ConfigureAwait(true));
-        Assert.Equal(1, await this.StateAsync(org, d).ConfigureAwait(true));
+        Guid d = await this.InsertOutboxAsync(organization, member, room, seq: 4).ConfigureAwait(true);
+        _ = await _store.ClaimPushJobsAsync(organization, 100).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE notification_outbox SET claimed_at = now() - interval '1 hour' WHERE organization_id = '{organization.Value}' AND id = '{d}';").ConfigureAwait(true);
+        Assert.Equal(1, await _store.ReleaseStaleClaimsAsync(organization, TimeSpan.FromMinutes(5)).ConfigureAwait(true));
+        Assert.Equal(1, await this.StateAsync(organization, d).ConfigureAwait(true));
 
-        Guid e = await this.InsertOutboxAsync(org, member, room, seq: 5).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE notification_outbox SET state = 2, attempts = 5, claimed_at = now() - interval '1 hour' WHERE organization_id = '{org.Value}' AND id = '{e}';").ConfigureAwait(true);
-        _ = await _store.ReleaseStaleClaimsAsync(org, TimeSpan.FromMinutes(5)).ConfigureAwait(true);
-        Assert.Equal(4, await this.StateAsync(org, e).ConfigureAwait(true));
+        Guid e = await this.InsertOutboxAsync(organization, member, room, seq: 5).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE notification_outbox SET state = 2, attempts = 5, claimed_at = now() - interval '1 hour' WHERE organization_id = '{organization.Value}' AND id = '{e}';").ConfigureAwait(true);
+        _ = await _store.ReleaseStaleClaimsAsync(organization, TimeSpan.FromMinutes(5)).ConfigureAwait(true);
+        Assert.Equal(4, await this.StateAsync(organization, e).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task InvalidateDevicesForSession_TouchesOnlyThatSessionAndOrganization()
     {
-        (OrganizationId orgA, MemberId memberA, _) = await this.SeedOrganizationAsync("sessa").ConfigureAwait(true);
-        (OrganizationId orgB, MemberId memberB, _) = await this.SeedOrganizationAsync("sessb").ConfigureAwait(true);
+        (OrganizationId organizationA, MemberId memberA, _) = await this.SeedOrganizationAsync("sessa").ConfigureAwait(true);
+        (OrganizationId organizationB, MemberId memberB, _) = await this.SeedOrganizationAsync("sessb").ConfigureAwait(true);
         Guid sessionOne = Guid.CreateVersion7();
         Guid sessionTwo = Guid.CreateVersion7();
 
-        PushDeviceRecord inSession = await _store!.UpsertDeviceAsync(NewDevice(orgA, memberA, PushProvider.Fcm, PushPlatform.Android, "s1") with { DeviceSessionId = sessionOne }).ConfigureAwait(true);
-        PushDeviceRecord otherSession = await _store.UpsertDeviceAsync(NewDevice(orgA, memberA, PushProvider.Fcm, PushPlatform.Android, "s2") with { DeviceSessionId = sessionTwo }).ConfigureAwait(true);
-        PushDeviceRecord otherOrg = await _store.UpsertDeviceAsync(NewDevice(orgB, memberB, PushProvider.Fcm, PushPlatform.Android, "s3") with { DeviceSessionId = sessionOne }).ConfigureAwait(true);
+        PushDeviceRecord inSession = await _store!.UpsertDeviceAsync(NewDevice(organizationA, memberA, PushProvider.Fcm, PushPlatform.Android, "s1") with { DeviceSessionId = sessionOne }).ConfigureAwait(true);
+        PushDeviceRecord otherSession = await _store.UpsertDeviceAsync(NewDevice(organizationA, memberA, PushProvider.Fcm, PushPlatform.Android, "s2") with { DeviceSessionId = sessionTwo }).ConfigureAwait(true);
+        PushDeviceRecord otherOrganization = await _store.UpsertDeviceAsync(NewDevice(organizationB, memberB, PushProvider.Fcm, PushPlatform.Android, "s3") with { DeviceSessionId = sessionOne }).ConfigureAwait(true);
 
-        Assert.Equal(1, await _store.InvalidateDevicesForSessionAsync(orgA, sessionOne).ConfigureAwait(true));
+        Assert.Equal(1, await _store.InvalidateDevicesForSessionAsync(organizationA, sessionOne).ConfigureAwait(true));
 
-        IReadOnlyList<PushDeviceRecord> activeA = await _store.ListActiveDevicesAsync(orgA, memberA).ConfigureAwait(true);
+        IReadOnlyList<PushDeviceRecord> activeA = await _store.ListActiveDevicesAsync(organizationA, memberA).ConfigureAwait(true);
         Assert.Equal(otherSession.Id, Assert.Single(activeA).Id);
-        _ = Assert.Single(await _store.ListActiveDevicesAsync(orgB, memberB).ConfigureAwait(true));
-        Assert.Equal(otherOrg.Id, (await _store.ListActiveDevicesAsync(orgB, memberB).ConfigureAwait(true))[0].Id);
+        _ = Assert.Single(await _store.ListActiveDevicesAsync(organizationB, memberB).ConfigureAwait(true));
+        Assert.Equal(otherOrganization.Id, (await _store.ListActiveDevicesAsync(organizationB, memberB).ConfigureAwait(true))[0].Id);
 
         // Invalidated, never deleted.
-        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{orgA.Value}' AND id = '{inSession.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{organizationA.Value}' AND id = '{inSession.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
     }
 
     [Fact]
     public async Task InvalidateOwnedDevice_RequiresOwnerAndOrganization()
     {
-        (OrganizationId org, MemberId owner, _) = await this.SeedOrganizationAsync("own").ConfigureAwait(true);
-        (OrganizationId otherOrg, _, _) = await this.SeedOrganizationAsync("own2").ConfigureAwait(true);
+        (OrganizationId organization, MemberId owner, _) = await this.SeedOrganizationAsync("own").ConfigureAwait(true);
+        (OrganizationId otherOrganization, _, _) = await this.SeedOrganizationAsync("own2").ConfigureAwait(true);
         MemberId stranger = MemberId.NewVersion7();
-        await this.ExecAsync($"INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{org.Value}', '{stranger.Value}', 'Other', 1, 1);").ConfigureAwait(true);
-        PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(org, owner, PushProvider.Fcm, PushPlatform.Android, "own-token")).ConfigureAwait(true);
+        await this.ExecAsync($"INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{stranger.Value}', 'Other', 1, 1);").ConfigureAwait(true);
+        PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(organization, owner, PushProvider.Fcm, PushPlatform.Android, "own-token")).ConfigureAwait(true);
 
-        Assert.False(await _store.InvalidateOwnedDeviceAsync(org, stranger, device.Id).ConfigureAwait(true));
-        Assert.False(await _store.InvalidateOwnedDeviceAsync(otherOrg, owner, device.Id).ConfigureAwait(true));
-        _ = Assert.Single(await _store.ListActiveDevicesAsync(org, owner).ConfigureAwait(true));
+        Assert.False(await _store.InvalidateOwnedDeviceAsync(organization, stranger, device.Id).ConfigureAwait(true));
+        Assert.False(await _store.InvalidateOwnedDeviceAsync(otherOrganization, owner, device.Id).ConfigureAwait(true));
+        _ = Assert.Single(await _store.ListActiveDevicesAsync(organization, owner).ConfigureAwait(true));
 
-        Assert.True(await _store.InvalidateOwnedDeviceAsync(org, owner, device.Id).ConfigureAwait(true));
-        Assert.Empty(await _store.ListActiveDevicesAsync(org, owner).ConfigureAwait(true));
+        Assert.True(await _store.InvalidateOwnedDeviceAsync(organization, owner, device.Id).ConfigureAwait(true));
+        Assert.Empty(await _store.ListActiveDevicesAsync(organization, owner).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task TrimActiveDevices_KeepsNewestAndMemberInvalidationIsScoped()
     {
-        (OrganizationId org, MemberId member, _) = await this.SeedOrganizationAsync("trim").ConfigureAwait(true);
-        (OrganizationId otherOrg, MemberId otherMember, _) = await this.SeedOrganizationAsync("trim2").ConfigureAwait(true);
+        (OrganizationId organization, MemberId member, _) = await this.SeedOrganizationAsync("trim").ConfigureAwait(true);
+        (OrganizationId otherOrganization, MemberId otherMember, _) = await this.SeedOrganizationAsync("trim2").ConfigureAwait(true);
         for (int i = 0; i < 5; i++)
         {
-            _ = await _store!.UpsertDeviceAsync(NewDevice(org, member, PushProvider.Fcm, PushPlatform.Android, $"t{i}")).ConfigureAwait(true);
+            _ = await _store!.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, $"t{i}")).ConfigureAwait(true);
             await Task.Delay(5).ConfigureAwait(true);
         }
 
-        _ = await _store!.UpsertDeviceAsync(NewDevice(otherOrg, otherMember, PushProvider.Fcm, PushPlatform.Android, "t0")).ConfigureAwait(true);
+        _ = await _store!.UpsertDeviceAsync(NewDevice(otherOrganization, otherMember, PushProvider.Fcm, PushPlatform.Android, "t0")).ConfigureAwait(true);
 
-        Assert.Equal(2, await _store.TrimActiveDevicesAsync(org, member, 3).ConfigureAwait(true));
-        IReadOnlyList<PushDeviceRecord> active = await _store.ListActiveDevicesAsync(org, member).ConfigureAwait(true);
+        Assert.Equal(2, await _store.TrimActiveDevicesAsync(organization, member, 3).ConfigureAwait(true));
+        IReadOnlyList<PushDeviceRecord> active = await _store.ListActiveDevicesAsync(organization, member).ConfigureAwait(true);
         Assert.Equal(["t2", "t3", "t4"], [.. active.Select(d => d.Token).Order()]);
 
-        Assert.Equal(3, await _store.InvalidateDevicesForMemberAsync(org, member).ConfigureAwait(true));
-        Assert.Empty(await _store.ListActiveDevicesAsync(org, member).ConfigureAwait(true));
-        _ = Assert.Single(await _store.ListActiveDevicesAsync(otherOrg, otherMember).ConfigureAwait(true));
+        Assert.Equal(3, await _store.InvalidateDevicesForMemberAsync(organization, member).ConfigureAwait(true));
+        Assert.Empty(await _store.ListActiveDevicesAsync(organization, member).ConfigureAwait(true));
+        _ = Assert.Single(await _store.ListActiveDevicesAsync(otherOrganization, otherMember).ConfigureAwait(true));
     }
 
-    private static PushDeviceRecord NewDevice(OrganizationId org, MemberId member, PushProvider provider, PushPlatform platform, string token) => new()
+    private static PushDeviceRecord NewDevice(OrganizationId organization, MemberId member, PushProvider provider, PushPlatform platform, string token) => new()
     {
-        OrganizationId = org,
+        OrganizationId = organization,
         Id = Guid.CreateVersion7(),
         MemberId = member,
         Provider = provider,
@@ -290,31 +290,31 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         Token = token,
     };
 
-    private async Task<(OrganizationId Org, MemberId Member, RoomId Room)> SeedOrganizationAsync(string slug)
+    private async Task<(OrganizationId Organization, MemberId Member, RoomId Room)> SeedOrganizationAsync(string slug)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         MemberId member = MemberId.NewVersion7();
         RoomId room = RoomId.NewVersion7();
         await this.ExecAsync(
             $"""
-            INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{org.Value}', '{member.Value}', 'Member', 1, 1);
-            INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{org.Value}', '{room.Value}', 2, 'general', '{member.Value}');
+            INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);
+            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{member.Value}', 'Member', 1, 1);
+            INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{organization.Value}', '{room.Value}', 2, 'general', '{member.Value}');
             """).ConfigureAwait(false);
-        return (org, member, room);
+        return (organization, member, room);
     }
 
-    private async Task<Guid> InsertOutboxAsync(OrganizationId org, MemberId member, RoomId room, long seq)
+    private async Task<Guid> InsertOutboxAsync(OrganizationId organization, MemberId member, RoomId room, long seq)
     {
         Guid id = Guid.CreateVersion7();
         await this.ExecAsync(
-            $"INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, due_at) VALUES ('{org.Value}', '{id}', '{member.Value}', '{room.Value}', {seq}, 1, now() - interval '1 second');")
+            $"INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, due_at) VALUES ('{organization.Value}', '{id}', '{member.Value}', '{room.Value}', {seq}, 1, now() - interval '1 second');")
             .ConfigureAwait(false);
         return id;
     }
 
-    private async Task<short> StateAsync(OrganizationId org, Guid id)
-        => await this.ScalarAsync<short>($"SELECT state FROM notification_outbox WHERE organization_id = '{org.Value}' AND id = '{id}';").ConfigureAwait(false);
+    private async Task<short> StateAsync(OrganizationId organization, Guid id)
+        => await this.ScalarAsync<short>($"SELECT state FROM notification_outbox WHERE organization_id = '{organization.Value}' AND id = '{id}';").ConfigureAwait(false);
 
     private async Task ExecAsync(string sql)
     {

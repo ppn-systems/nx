@@ -11,14 +11,14 @@ description: >-
 
 # Testing
 
-Tests are the only proof that org isolation, the wire contract, and the push-privacy rules hold. A feature without the tests in the matrix below is not done (`review-gates`).
+Tests are the only proof that organization isolation, the wire contract, and the push-privacy rules hold. A feature without the tests in the matrix below is not done (`review-gates`).
 
 ## Non-negotiables
 
 - **Every bug fix ships with a regression test** that fails without the fix.
-- **Every tenant-data query has a cross-org test.** Seed org A and org B, run as A, and assert that B's rows are invisible, cannot be mutated, and cannot be referenced by id.
+- **Every tenant-data query has a cross-organization test.** Seed organization A and organization B, run as A, and assert that B's rows are invisible, cannot be mutated, and cannot be referenced by id.
   This applies to reads, writes, search, counts, and "by id" lookups. A guard test enforces it (see the isolation reference).
-- **Every packet handler has permission tests**: allowed role succeeds, wrong role is denied, a user from another org is denied,
+- **Every packet handler has permission tests**: allowed role succeeds, wrong role is denied, a user from another organization is denied,
   and a deactivated user is denied. Test the refusal, not just the happy path, and make the refusal distinguishable from an empty result.
 - **Wire contract is golden-tested.** Changing a field order, type, or opcode fails a golden test until the manifest is edited by hand in the same PR (see wire reference and the development-phase rule in `nalix-core/reference/packets-and-opcodes.md`).
 - **Push and log privacy are tested.** Every push payload builder has a test asserting it carries no message text, no attachment name, and no contact PII.
@@ -45,7 +45,7 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
   Integration tests (needing Docker) are tagged `[Trait("Category","Integration")]` so the fast loop can filter them out.
 - Test classes are `public sealed class <Subject>Tests`, with the namespace mirroring the folder and top-level classes in file-scoped namespaces.
 - Method names follow `Method_State_Expectation`, three PascalCase segments with no `Should`/`Test` prefix and no `Async` suffix.
-  Example: `SendMessage_ChannelInOtherOrg_ReturnsNotFound`.
+  Example: `SendMessage_ChannelInOtherOrganization_ReturnsNotFound`.
 - One behavior per test. Use Arrange/Act/Assert with blank lines between the parts and no comments restating the code.
 
 ## Integration fixtures
@@ -69,14 +69,14 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
 
 | Feature touches… | Required tests |
 |:--|:--|
-| A new SQL statement | Unit test of its mapping if it is non-trivial, plus an integration test against PG, **plus a cross-org isolation test** |
+| A new SQL statement | Unit test of its mapping if it is non-trivial, plus an integration test against PG, **plus a cross-organization isolation test** |
 | A new packet / opcode | Round-trip serialize/deserialize, golden wire entry, opcode uniqueness passes, handler permission set (4 cases) |
-| Message send/edit/recall/react/pin | Happy path, non-member denied, other-org denied, fan-out reaches only members of the same org, idempotent retry does not duplicate |
+| Message send/edit/recall/react/pin | Happy path, non-member denied, other-organization denied, fan-out reaches only members of the same organization, idempotent retry does not duplicate |
 | Read receipts / typing | Coalescing and throttling with `FakeTimeProvider`; never persisted per keystroke |
-| Search | Vietnamese with and without diacritics (`"Nguyễn"` ↔ `"nguyen"`), other-org invisibility, private-channel invisibility to non-members |
+| Search | Vietnamese with and without diacritics (`"Nguyễn"` ↔ `"nguyen"`), other-organization invisibility, private-channel invisibility to non-members |
 | Files | Presign issued only to members; URL expiry; MIME and size limits; object key contains no user-supplied path segments |
 | Push | Payload contains ids and counts only (no text); muted, DND, and online-elsewhere suppression |
-| Auth | wrong password and unknown org/email take the same path (constant-time dummy verification), deactivated member denied, session rotation and revoked-token reuse |
+| Auth | wrong password and unknown organization/email take the same path (constant-time dummy verification), deactivated member denied, session rotation and revoked-token reuse |
 | Server key pinning | A key-pin mismatch (`HostKeyMismatch`) is rejected |
 | Omnichannel | Inbound dedup by external message id; assignment round-robin/load-based distribution; no outbound send without an agent action; Zalo+FB identity merge; FB webhook HMAC reject |
 | Oversee / audited read | Read-only enforcement (writes denied) and an audit row written per read |
@@ -88,7 +88,7 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
 - Mocking Npgsql. Integration-test the SQL instead.
 - One giant end-to-end test per feature in place of the matrix rows.
 - `[Fact(Skip = "...")]` without an issue link and an owner.
-- Integration tests that pass only because org B was never seeded.
+- Integration tests that pass only because organization B was never seeded.
 
 ## Detail reference — load when needed
 

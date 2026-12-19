@@ -27,7 +27,7 @@ public sealed class OmnichannelInboundContactTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
     private readonly InMemoryOmnichannelStore _store = new();
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
-    private readonly OrganizationId _org = new(Guid.CreateVersion7());
+    private readonly OrganizationId _organization = new(Guid.CreateVersion7());
     private readonly Guid _account = Guid.CreateVersion7();
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class OmnichannelInboundContactTests
         using OmnichannelInboundWorker worker = this.CreateWorker();
         await this.EnqueueAsync("m1", "Xin chào, số em 0912345678 ạ", isSelf: false).ConfigureAwait(true);
 
-        Assert.Equal(1, await worker.ProcessOrganizationAsync(_org, CancellationToken.None).ConfigureAwait(true));
+        Assert.Equal(1, await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true));
 
         _ = Assert.Single(_realtime.Messages);
         (_, ContactProfile contact, IReadOnlyList<ConversationSummary> rows) = Assert.Single(_realtime.ContactChanges);
@@ -51,7 +51,7 @@ public sealed class OmnichannelInboundContactTests
         await this.EnqueueAsync("m1", "0912345678", isSelf: false).ConfigureAwait(true);
         await this.EnqueueAsync("m2", "lần nữa 0912345678", isSelf: false).ConfigureAwait(true);
 
-        Assert.Equal(2, await worker.ProcessOrganizationAsync(_org, CancellationToken.None).ConfigureAwait(true));
+        Assert.Equal(2, await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true));
 
         Assert.Equal(2, _realtime.Messages.Count);
         _ = Assert.Single(_realtime.ContactChanges);
@@ -64,7 +64,7 @@ public sealed class OmnichannelInboundContactTests
         await this.EnqueueAsync("m1", "không có số", isSelf: false).ConfigureAwait(true);
         await this.EnqueueAsync("m2", "hotline 0987654321", isSelf: true).ConfigureAwait(true);
 
-        _ = await worker.ProcessOrganizationAsync(_org, CancellationToken.None).ConfigureAwait(true);
+        _ = await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(2, _realtime.Messages.Count);
         Assert.Empty(_realtime.ContactChanges);
@@ -75,12 +75,12 @@ public sealed class OmnichannelInboundContactTests
     {
         using OmnichannelInboundWorker worker = this.CreateWorker();
         await this.EnqueueAsync("m1", "xin chào", isSelf: false).ConfigureAwait(true);
-        _ = await worker.ProcessOrganizationAsync(_org, CancellationToken.None).ConfigureAwait(true);
-        ConversationRecord conversation = Assert.Single(await _store.ListConversationsAsync(_org, 10, CancellationToken.None).ConfigureAwait(true));
-        _store.SetAgentPhone(_org, conversation.ContactId, "0900000001");
+        _ = await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
+        ConversationRecord conversation = Assert.Single(await _store.ListConversationsAsync(_organization, 10, CancellationToken.None).ConfigureAwait(true));
+        _store.SetAgentPhone(_organization, conversation.ContactId, "0900000001");
 
         await this.EnqueueAsync("m2", "số khác 0912345678", isSelf: false).ConfigureAwait(true);
-        _ = await worker.ProcessOrganizationAsync(_org, CancellationToken.None).ConfigureAwait(true);
+        _ = await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Empty(_realtime.ContactChanges);
     }
@@ -94,7 +94,7 @@ public sealed class OmnichannelInboundContactTests
         {
             Conversation = new ConversationRecord
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = Guid.CreateVersion7(),
                 ChannelAccountId = _account,
                 ContactId = Guid.CreateVersion7(),
@@ -126,7 +126,7 @@ public sealed class OmnichannelInboundContactTests
         {
             Conversation = new ConversationRecord
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = Guid.CreateVersion7(),
                 ChannelAccountId = _account,
                 ContactId = Guid.CreateVersion7(),
@@ -166,7 +166,7 @@ public sealed class OmnichannelInboundContactTests
         string payload = JsonSerializer.Serialize(
             new ZaloInboundPayload(1, "thread-1", "uid-1", "Khách Hàng", messageId, "c" + messageId, "chat.text", 1_800_000_000_000, isSelf, body, []),
             OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
-        Assert.True(await _store.TryEnqueueInboundEventAsync(_org, _account, "msg:" + messageId, payload).ConfigureAwait(true));
+        Assert.True(await _store.TryEnqueueInboundEventAsync(_organization, _account, "msg:" + messageId, payload).ConfigureAwait(true));
     }
 
     private sealed class IdleListener : IPostgresNotificationListener

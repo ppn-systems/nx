@@ -25,7 +25,7 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
 {
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(15);
 
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
@@ -50,10 +50,10 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
             _time,
             NullLogger.Instance);
 
-        _ = _accounts.GetSessionMaterialAsync(_org, _account, Arg.Any<CancellationToken>())
-            .Returns(_protector.Protect(_org, _account, TestData.Material()));
-        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
-            .Returns(TestData.Account(_org, _account));
+        _ = _accounts.GetSessionMaterialAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(_protector.Protect(_organization, _account, TestData.Material()));
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_organization, _account));
         _ = _leases.TryAcquireAsync("uid-1", Arg.Any<CancellationToken>()).Returns(true);
         _ = _leases.ReleaseAsync("uid-1", Arg.Any<CancellationToken>()).Returns(call =>
         {
@@ -77,7 +77,7 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
     {
         this.LoginFails();
 
-        Assert.True(await _registry.StartAsync(_org, _account, false, default).ConfigureAwait(true));
+        Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
         await _released.Task.WaitAsync(s_wait).ConfigureAwait(true);
         await _registry.StopAsync(Guid.NewGuid(), default).ConfigureAwait(true);
 
@@ -90,12 +90,12 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
     public async Task StartAfterSelfTermination_AcquiresTheLeaseAgain_AndRuns()
     {
         this.LoginFails();
-        Assert.True(await _registry.StartAsync(_org, _account, false, default).ConfigureAwait(true));
+        Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
         await _released.Task.WaitAsync(s_wait).ConfigureAwait(true);
         await _registry.StopAsync(Guid.NewGuid(), default).ConfigureAwait(true);
 
         _released = NewSignal();
-        Assert.True(await _registry.StartAsync(_org, _account, false, default).ConfigureAwait(true));
+        Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
 
         _ = _leases.Received(2).TryAcquireAsync("uid-1", Arg.Any<CancellationToken>());
     }
@@ -104,7 +104,7 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
     public async Task StopAsync_AfterSelfTermination_DoesNotReleaseTwice()
     {
         this.LoginFails();
-        Assert.True(await _registry.StartAsync(_org, _account, false, default).ConfigureAwait(true));
+        Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
         await _released.Task.WaitAsync(s_wait).ConfigureAwait(true);
         await _registry.StopAsync(Guid.NewGuid(), default).ConfigureAwait(true);
 
@@ -121,8 +121,8 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
         _ = _client.RunWithReconnectAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>()));
 
-        Assert.True(await _registry.StartAsync(_org, _account, false, default).ConfigureAwait(true));
-        Assert.True(await _registry.StartAsync(_org, _account, false, default).ConfigureAwait(true));
+        Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
 
         // Round-trips the registry gate, so the first runtime's observer has run before the assertions.
         await _registry.StopAsync(Guid.NewGuid(), default).ConfigureAwait(true);
@@ -159,7 +159,7 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
         TaskScheduler.UnobservedTaskException += OnUnobserved;
         try
         {
-            Assert.True(await _registry.StartAsync(_org, _account, false, default).ConfigureAwait(true));
+            Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
             await entered.Task.WaitAsync(s_wait).ConfigureAwait(true);
 
             _registry.Dispose();

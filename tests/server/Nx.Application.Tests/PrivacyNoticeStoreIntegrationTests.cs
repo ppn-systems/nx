@@ -76,12 +76,12 @@ public sealed class PrivacyNoticeStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Acknowledge_InsertsRow_AndLatestReturnsHighestVersion()
     {
-        (PostgresIdentityStores store, OrganizationId org, MemberId member) = await this.SeedAsync("pn-latest").ConfigureAwait(true);
+        (PostgresIdentityStores store, OrganizationId organization, MemberId member) = await this.SeedAsync("pn-latest").ConfigureAwait(true);
 
-        Assert.True(await store.PrivacyNotices.AcknowledgeAsync(org, member, 1, s_now).ConfigureAwait(true));
-        Assert.True(await store.PrivacyNotices.AcknowledgeAsync(org, member, 2, s_now.AddDays(1)).ConfigureAwait(true));
+        Assert.True(await store.PrivacyNotices.AcknowledgeAsync(organization, member, 1, s_now).ConfigureAwait(true));
+        Assert.True(await store.PrivacyNotices.AcknowledgeAsync(organization, member, 2, s_now.AddDays(1)).ConfigureAwait(true));
 
-        PrivacyAckRecord? latest = await store.PrivacyNotices.GetLatestAsync(org, member).ConfigureAwait(true);
+        PrivacyAckRecord? latest = await store.PrivacyNotices.GetLatestAsync(organization, member).ConfigureAwait(true);
 
         Assert.NotNull(latest);
         Assert.Equal(2, latest.Version);
@@ -91,20 +91,20 @@ public sealed class PrivacyNoticeStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Acknowledge_SameVersionTwice_InsertsOnce()
     {
-        (PostgresIdentityStores store, OrganizationId org, MemberId member) = await this.SeedAsync("pn-twice").ConfigureAwait(true);
+        (PostgresIdentityStores store, OrganizationId organization, MemberId member) = await this.SeedAsync("pn-twice").ConfigureAwait(true);
 
-        Assert.True(await store.PrivacyNotices.AcknowledgeAsync(org, member, 1, s_now).ConfigureAwait(true));
-        Assert.False(await store.PrivacyNotices.AcknowledgeAsync(org, member, 1, s_now.AddHours(5)).ConfigureAwait(true));
+        Assert.True(await store.PrivacyNotices.AcknowledgeAsync(organization, member, 1, s_now).ConfigureAwait(true));
+        Assert.False(await store.PrivacyNotices.AcknowledgeAsync(organization, member, 1, s_now.AddHours(5)).ConfigureAwait(true));
 
-        PrivacyAckRecord? latest = await store.PrivacyNotices.GetLatestAsync(org, member).ConfigureAwait(true);
+        PrivacyAckRecord? latest = await store.PrivacyNotices.GetLatestAsync(organization, member).ConfigureAwait(true);
         Assert.Equal(s_now, latest!.AcknowledgedAt);
     }
 
     [Fact]
     public async Task UpdateAndDelete_ByRuntimeRole_FailWith42501()
     {
-        (PostgresIdentityStores store, OrganizationId org, MemberId member) = await this.SeedAsync("pn-immutable").ConfigureAwait(true);
-        _ = await store.PrivacyNotices.AcknowledgeAsync(org, member, 1, s_now).ConfigureAwait(true);
+        (PostgresIdentityStores store, OrganizationId organization, MemberId member) = await this.SeedAsync("pn-immutable").ConfigureAwait(true);
+        _ = await store.PrivacyNotices.AcknowledgeAsync(organization, member, 1, s_now).ConfigureAwait(true);
 
         NpgsqlConnection conn = await _runtimeDataSource!.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
@@ -120,21 +120,21 @@ public sealed class PrivacyNoticeStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task CrossOrganization_OrgBSession_CannotReadOrInsertOrgARow()
+    public async Task CrossOrganization_OrganizationBSession_CannotReadOrInsertOrganizationARow()
     {
-        (PostgresIdentityStores store, OrganizationId orgA, MemberId memberA) = await this.SeedAsync("pn-iso-a").ConfigureAwait(true);
-        _ = await store.PrivacyNotices.AcknowledgeAsync(orgA, memberA, 1, s_now).ConfigureAwait(true);
-        (_, OrganizationId orgB, _) = await this.SeedAsync("pn-iso-b").ConfigureAwait(true);
+        (PostgresIdentityStores store, OrganizationId organizationA, MemberId memberA) = await this.SeedAsync("pn-iso-a").ConfigureAwait(true);
+        _ = await store.PrivacyNotices.AcknowledgeAsync(organizationA, memberA, 1, s_now).ConfigureAwait(true);
+        (_, OrganizationId organizationB, _) = await this.SeedAsync("pn-iso-b").ConfigureAwait(true);
 
-        // Reading org A's member through org B's tenant context returns nothing.
-        Assert.Null(await store.PrivacyNotices.GetLatestAsync(orgB, memberA).ConfigureAwait(true));
+        // Reading organization A's member through organization B's tenant context returns nothing.
+        Assert.Null(await store.PrivacyNotices.GetLatestAsync(organizationB, memberA).ConfigureAwait(true));
 
-        // A session pinned to org B cannot insert a row that claims org A.
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_runtimeDataSource!, orgB).ConfigureAwait(true);
+        // A session pinned to organization B cannot insert a row that claims organization A.
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_runtimeDataSource!, organizationB).ConfigureAwait(true);
         await using (db.ConfigureAwait(true))
         {
             using NpgsqlCommand insert = new(IdentitySql.InsertPrivacyAck, db.Connection, db.Transaction);
-            _ = insert.Parameters.AddWithValue(orgA.Value);
+            _ = insert.Parameters.AddWithValue(organizationA.Value);
             _ = insert.Parameters.AddWithValue(memberA.Value);
             _ = insert.Parameters.AddWithValue(7);
             _ = insert.Parameters.AddWithValue(s_now.UtcDateTime);
@@ -146,8 +146,8 @@ public sealed class PrivacyNoticeStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task NoOrganizationContext_ReadsNothing()
     {
-        (PostgresIdentityStores store, OrganizationId org, MemberId member) = await this.SeedAsync("pn-noctx").ConfigureAwait(true);
-        _ = await store.PrivacyNotices.AcknowledgeAsync(org, member, 1, s_now).ConfigureAwait(true);
+        (PostgresIdentityStores store, OrganizationId organization, MemberId member) = await this.SeedAsync("pn-noctx").ConfigureAwait(true);
+        _ = await store.PrivacyNotices.AcknowledgeAsync(organization, member, 1, s_now).ConfigureAwait(true);
 
         NpgsqlConnection conn = await _runtimeDataSource!.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
@@ -158,29 +158,29 @@ public sealed class PrivacyNoticeStoreIntegrationTests : IAsyncLifetime
         }
     }
 
-    private async Task<(PostgresIdentityStores Store, OrganizationId Org, MemberId Member)> SeedAsync(string slug)
+    private async Task<(PostgresIdentityStores Store, OrganizationId Organization, MemberId Member)> SeedAsync(string slug)
     {
         PostgresIdentityStores store = new(_runtimeDataSource!);
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         MemberId member = MemberId.NewVersion7();
 
         await store.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = org,
+            Id = organization,
             Slug = slug,
             Name = slug,
             Status = OrganizationStatus.Active,
             CreatedAt = s_now,
         }).ConfigureAwait(true);
 
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(org, s_now);
-        await store.Roles.EnsureSystemRolesSeededAsync(org, roles).ConfigureAwait(true);
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(organization, s_now);
+        await store.Roles.EnsureSystemRolesSeededAsync(organization, roles).ConfigureAwait(true);
 
         await store.Credentials.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{slug}@x.vn",
@@ -192,7 +192,7 @@ public sealed class PrivacyNoticeStoreIntegrationTests : IAsyncLifetime
             [new MemberRoleAssignment(roles[2].Id, null)],
             new AuditLogEntry
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(s_now),
                 ActorMemberId = member,
                 TargetMemberId = member,
@@ -200,6 +200,6 @@ public sealed class PrivacyNoticeStoreIntegrationTests : IAsyncLifetime
                 CreatedAt = s_now,
             }).ConfigureAwait(true);
 
-        return (store, org, member);
+        return (store, organization, member);
     }
 }

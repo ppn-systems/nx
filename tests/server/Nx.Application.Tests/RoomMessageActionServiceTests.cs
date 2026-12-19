@@ -32,7 +32,7 @@ public sealed class RoomMessageActionServiceTests
     private readonly RecordingNotifier _notifier = new();
     private readonly RoomMessageActionService _service;
 
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly MemberId _alice = MemberId.NewVersion7();
     private readonly MemberId _bob = MemberId.NewVersion7();
     private readonly MemberId _moderator = MemberId.NewVersion7();
@@ -71,7 +71,7 @@ public sealed class RoomMessageActionServiceTests
         Assert.Equal("edited text", message.Body);
         _ = Assert.NotNull(message.EditedAt);
         Assert.Null(excluded);
-        Assert.Equal(2L, _chat.GetRoomLastSeq(_org, _publicRoom));
+        Assert.Equal(2L, _chat.GetRoomLastSeq(_organization, _publicRoom));
     }
 
     [Fact]
@@ -83,20 +83,20 @@ public sealed class RoomMessageActionServiceTests
 
         Assert.Equal(OpStatus.Forbidden, status);
         Assert.Empty(_notifier.Changed);
-        Assert.Equal(OriginalBody, _chat.GetStoredMessage(_org, _publicRoom, id)!.Body);
+        Assert.Equal(OriginalBody, _chat.GetStoredMessage(_organization, _publicRoom, id)!.Body);
     }
 
     [Fact]
     public async Task EditMessage_SameBody_ReturnsOkWithoutPublishOrSeqConsumption()
     {
         MessageId id = this.SeedMessage(_publicRoom, _alice, 1);
-        long before = _chat.GetRoomLastSeq(_org, _publicRoom);
+        long before = _chat.GetRoomLastSeq(_organization, _publicRoom);
 
         OpStatus status = await _service.EditMessageAsync(this.Context(_alice), _publicRoom, id, OriginalBody);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Empty(_notifier.Changed);
-        Assert.Equal(before, _chat.GetRoomLastSeq(_org, _publicRoom));
+        Assert.Equal(before, _chat.GetRoomLastSeq(_organization, _publicRoom));
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public sealed class RoomMessageActionServiceTests
 
         Assert.Equal(OpStatus.Forbidden, status);
         Assert.Empty(_notifier.Changed);
-        Assert.Null(_chat.GetStoredMessage(_org, _publicRoom, id)!.RecalledAt);
+        Assert.Null(_chat.GetStoredMessage(_organization, _publicRoom, id)!.RecalledAt);
     }
 
     [Fact]
@@ -207,7 +207,7 @@ public sealed class RoomMessageActionServiceTests
     }
 
     [Fact]
-    public async Task RecallMessage_ByOrgAdminNotInRoom_ReturnsNotFound()
+    public async Task RecallMessage_ByOrganizationAdminNotInRoom_ReturnsNotFound()
     {
         MessageId id = this.SeedMessage(_privateRoom, _alice, 1);
 
@@ -215,7 +215,7 @@ public sealed class RoomMessageActionServiceTests
 
         Assert.Equal(OpStatus.NotFound, status);
         Assert.Empty(_notifier.Changed);
-        Assert.Null(_chat.GetStoredMessage(_org, _privateRoom, id)!.RecalledAt);
+        Assert.Null(_chat.GetStoredMessage(_organization, _privateRoom, id)!.RecalledAt);
     }
 
     [Fact]
@@ -234,13 +234,13 @@ public sealed class RoomMessageActionServiceTests
     {
         MessageId id = this.SeedMessage(_publicRoom, _alice, 1);
         Assert.Equal(OpStatus.Ok, await _service.RecallMessageAsync(this.Context(_alice), _publicRoom, id));
-        long headAfterFirst = _chat.GetRoomLastSeq(_org, _publicRoom);
+        long headAfterFirst = _chat.GetRoomLastSeq(_organization, _publicRoom);
 
         OpStatus second = await _service.RecallMessageAsync(this.Context(_alice), _publicRoom, id);
 
         Assert.Equal(OpStatus.Ok, second);
         _ = Assert.Single(_notifier.Changed);
-        Assert.Equal(headAfterFirst, _chat.GetRoomLastSeq(_org, _publicRoom));
+        Assert.Equal(headAfterFirst, _chat.GetRoomLastSeq(_organization, _publicRoom));
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public sealed class RoomMessageActionServiceTests
         MessageId id = MessageId.NewVersion7();
         _chat.SeedMessage(new MessageRecord
         {
-            OrganizationId = _org,
+            OrganizationId = _organization,
             Id = id,
             RoomId = roomId,
             RoomSeq = seq,
@@ -287,7 +287,7 @@ public sealed class RoomMessageActionServiceTests
         _chat.SeedRoom(
             new RoomRecord
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = roomId,
                 Kind = kind,
                 Name = "room",
@@ -296,7 +296,7 @@ public sealed class RoomMessageActionServiceTests
                 CreatedAt = _time.GetUtcNow(),
                 ArchivedAt = archivedAt,
             },
-            [.. members.Select(m => new RoomMemberRecord { OrganizationId = _org, RoomId = roomId, MemberId = m.Member, Role = m.Role, JoinedAt = _time.GetUtcNow() })]);
+            [.. members.Select(m => new RoomMemberRecord { OrganizationId = _organization, RoomId = roomId, MemberId = m.Member, Role = m.Role, JoinedAt = _time.GetUtcNow() })]);
     }
 
     private void SeedMember(MemberId memberId, OrganizationRole role)
@@ -304,22 +304,22 @@ public sealed class RoomMessageActionServiceTests
         DateTimeOffset now = _time.GetUtcNow();
         _identity.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = _org,
-            Slug = $"slug-{_org.Value:N}",
-            Name = "Test Org",
+            Id = _organization,
+            Slug = $"slug-{_organization.Value:N}",
+            Name = "Test Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).GetAwaiter().GetResult();
-        _identity.EnsureSystemRolesSeededAsync(_org, SystemRoleCatalog.CreateSystemRoles(_org, now)).GetAwaiter().GetResult();
+        _identity.EnsureSystemRolesSeededAsync(_organization, SystemRoleCatalog.CreateSystemRoles(_organization, now)).GetAwaiter().GetResult();
 
         string slug = role == OrganizationRole.Admin ? SystemRoleCatalog.AdminSlug : SystemRoleCatalog.MemberSlug;
-        IReadOnlyList<OrganizationRoleDefinition> roles = _identity.ListOrganizationRolesAsync(_org).GetAwaiter().GetResult();
+        IReadOnlyList<OrganizationRoleDefinition> roles = _identity.ListOrganizationRolesAsync(_organization).GetAwaiter().GetResult();
         RoleId roleId = roles.First(r => string.Equals(r.Slug, slug, StringComparison.Ordinal)).Id;
         _identity.CreateProvisionedMemberAsync(
-            _org,
+            _organization,
             new MemberRecord
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = memberId,
                 DisplayName = "member",
                 EmailNormalized = $"{memberId.Value:N}@nx.vn",
@@ -331,7 +331,7 @@ public sealed class RoomMessageActionServiceTests
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
@@ -344,7 +344,7 @@ public sealed class RoomMessageActionServiceTests
     {
         OrganizationRole role = memberId == _admin ? OrganizationRole.Admin : OrganizationRole.Member;
         string slug = role == OrganizationRole.Admin ? SystemRoleCatalog.AdminSlug : SystemRoleCatalog.MemberSlug;
-        OrganizationRoleDefinition definition = SystemRoleCatalog.CreateSystemRoles(_org, _time.GetUtcNow()).First(r => string.Equals(r.Slug, slug, StringComparison.Ordinal));
+        OrganizationRoleDefinition definition = SystemRoleCatalog.CreateSystemRoles(_organization, _time.GetUtcNow()).First(r => string.Equals(r.Slug, slug, StringComparison.Ordinal));
         if (canDeleteAny && !definition.Permissions.Contains(Permissions.ChatMessageDeleteAny))
         {
             // The system Member role does not grant delete_any; a custom role does.
@@ -357,7 +357,7 @@ public sealed class RoomMessageActionServiceTests
         }
 
         return new RequestContext(
-            _org,
+            _organization,
             memberId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),

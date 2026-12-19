@@ -128,7 +128,7 @@ internal sealed class ResumeAdmissionGate
     }
 
     // Denials are logged at most once per DenialLogWindow with the number suppressed since the last line.
-    // Only counts are logged: never a connection id, token, device id, member/org id or address.
+    // Only counts are logged: never a connection id, token, device id, member/organization id or address.
     private void OnDenied()
     {
         long total = Interlocked.Increment(ref this._denied);

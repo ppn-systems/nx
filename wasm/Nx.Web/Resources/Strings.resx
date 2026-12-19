@@ -19,7 +19,7 @@
   <data name="Config_InsecureTransport" xml:space="preserve"><value>Địa chỉ ws:// chỉ được dùng khi trang chạy trên localhost; hãy dùng wss://.</value></data>
   <data name="Config_Hint" xml:space="preserve"><value>Ứng dụng không kết nối cho đến khi cấu hình đúng.</value></data>
   <data name="Login_Title" xml:space="preserve"><value>Đăng nhập quản trị</value></data>
-  <data name="Login_Org" xml:space="preserve"><value>Mã tổ chức</value></data>
+  <data name="Login_Organization" xml:space="preserve"><value>Mã tổ chức</value></data>
   <data name="Login_Email" xml:space="preserve"><value>Email</value></data>
   <data name="Login_Password" xml:space="preserve"><value>Mật khẩu</value></data>
   <data name="Login_Remember" xml:space="preserve"><value>Ghi nhớ đăng nhập trên trình duyệt này</value></data>

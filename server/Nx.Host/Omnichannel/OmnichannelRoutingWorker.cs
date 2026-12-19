@@ -94,7 +94,7 @@ internal sealed class OmnichannelRoutingWorker
             }
             catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
             {
-                _logger.RelayFailed(ex, "routing_org_sweep");
+                _logger.RelayFailed(ex, "routing_organization_sweep");
             }
         }
     }

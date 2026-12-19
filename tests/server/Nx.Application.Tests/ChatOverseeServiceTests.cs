@@ -31,8 +31,8 @@ public sealed class ChatOverseeServiceTests
     private readonly InMemoryChatStore _chat;
     private readonly CountingPublisher _realtime = new();
     private readonly ChatRoomService _service;
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
-    private readonly Dictionary<RoomId, OrganizationId> _roomOrgs = [];
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
+    private readonly Dictionary<RoomId, OrganizationId> _roomOrganizations = [];
 
     public ChatOverseeServiceTests()
     {
@@ -43,21 +43,21 @@ public sealed class ChatOverseeServiceTests
     [Fact]
     public async Task ListOverseeRooms_Auditor_ReturnsNonMemberChannelsOnly()
     {
-        MemberId auditor = this.SeedMember(_org, "Auditor");
-        (RoomId publicRoom, _) = this.SeedRoom(_org, RoomKind.PublicChannel, "pub");
-        (RoomId privateRoom, _) = this.SeedRoom(_org, RoomKind.PrivateChannel, "priv");
-        (RoomId direct, _) = this.SeedRoom(_org, RoomKind.Direct, null);
-        (RoomId memberRoom, _) = this.SeedRoom(_org, RoomKind.PublicChannel, "mine", extraMember: auditor);
-        (RoomId otherOrgRoom, _) = this.SeedRoom(OrganizationId.NewVersion7(), RoomKind.PublicChannel, "foreign");
+        MemberId auditor = this.SeedMember(_organization, "Auditor");
+        (RoomId publicRoom, _) = this.SeedRoom(_organization, RoomKind.PublicChannel, "pub");
+        (RoomId privateRoom, _) = this.SeedRoom(_organization, RoomKind.PrivateChannel, "priv");
+        (RoomId direct, _) = this.SeedRoom(_organization, RoomKind.Direct, null);
+        (RoomId memberRoom, _) = this.SeedRoom(_organization, RoomKind.PublicChannel, "mine", extraMember: auditor);
+        (RoomId otherOrganizationRoom, _) = this.SeedRoom(OrganizationId.NewVersion7(), RoomKind.PublicChannel, "foreign");
 
         OverseeRoomsResult result = await _service
-            .ListOverseeRoomsAsync(this.Context(_org, auditor, SystemRoleCatalog.AuditorSlug), RoomId.Empty, 50)
+            .ListOverseeRoomsAsync(this.Context(_organization, auditor, SystemRoleCatalog.AuditorSlug), RoomId.Empty, 50)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
         Assert.False(result.HasMore);
         Assert.Equivalent(new[] { publicRoom, privateRoom }, result.Rooms.Select(static r => r.RoomId).ToArray());
-        Assert.DoesNotContain(result.Rooms, r => r.RoomId == direct || r.RoomId == memberRoom || r.RoomId == otherOrgRoom);
+        Assert.DoesNotContain(result.Rooms, r => r.RoomId == direct || r.RoomId == memberRoom || r.RoomId == otherOrganizationRoom);
 
         AuditLogEntry audit = Assert.Single(_chat.OverseeAuditSnapshot());
         Assert.Equal(AuditAction.ChatOverseeRoomsListed, audit.Action);
@@ -69,11 +69,11 @@ public sealed class ChatOverseeServiceTests
     [Fact]
     public async Task ListOverseeRooms_WildcardOwnerWithoutOversee_IsForbiddenAndWritesNoAudit()
     {
-        MemberId owner = this.SeedMember(_org, "Owner");
-        _ = this.SeedRoom(_org, RoomKind.PublicChannel, "pub");
+        MemberId owner = this.SeedMember(_organization, "Owner");
+        _ = this.SeedRoom(_organization, RoomKind.PublicChannel, "pub");
 
         OverseeRoomsResult result = await _service
-            .ListOverseeRoomsAsync(this.Context(_org, owner, SystemRoleCatalog.OwnerSlug), RoomId.Empty, 50)
+            .ListOverseeRoomsAsync(this.Context(_organization, owner, SystemRoleCatalog.OwnerSlug), RoomId.Empty, 50)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, result.Status);
@@ -84,14 +84,14 @@ public sealed class ChatOverseeServiceTests
     [Fact]
     public async Task ReadOverseeRoomHistory_Auditor_NonMemberPrivateChannel_ReturnsMessagesAndWritesExactlyOneAuditRow()
     {
-        MemberId auditor = this.SeedMember(_org, "Auditor");
-        (RoomId room, List<MemberId> members) = this.SeedRoom(_org, RoomKind.PrivateChannel, "secret-room-name");
+        MemberId auditor = this.SeedMember(_organization, "Auditor");
+        (RoomId room, List<MemberId> members) = this.SeedRoom(_organization, RoomKind.PrivateChannel, "secret-room-name");
         _ = await this.AppendAsync(room, members[0], "secret body one").ConfigureAwait(true);
         _ = await this.AppendAsync(room, members[0], "secret body two").ConfigureAwait(true);
         _ = await this.AppendAsync(room, members[0], "secret body three").ConfigureAwait(true);
 
         OverseeHistoryResult result = await _service
-            .ReadOverseeRoomHistoryAsync(this.Context(_org, auditor, SystemRoleCatalog.AuditorSlug), room, 0, 2)
+            .ReadOverseeRoomHistoryAsync(this.Context(_organization, auditor, SystemRoleCatalog.AuditorSlug), room, 0, 2)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -112,12 +112,12 @@ public sealed class ChatOverseeServiceTests
     [Fact]
     public async Task ReadOverseeRoomHistory_WildcardOwnerWithoutOversee_IsForbiddenAndWritesNoAudit()
     {
-        MemberId owner = this.SeedMember(_org, "Owner");
-        (RoomId room, List<MemberId> members) = this.SeedRoom(_org, RoomKind.PublicChannel, "pub");
+        MemberId owner = this.SeedMember(_organization, "Owner");
+        (RoomId room, List<MemberId> members) = this.SeedRoom(_organization, RoomKind.PublicChannel, "pub");
         _ = await this.AppendAsync(room, members[0], "m").ConfigureAwait(true);
 
         OverseeHistoryResult result = await _service
-            .ReadOverseeRoomHistoryAsync(this.Context(_org, owner, SystemRoleCatalog.OwnerSlug), room, 0, 10)
+            .ReadOverseeRoomHistoryAsync(this.Context(_organization, owner, SystemRoleCatalog.OwnerSlug), room, 0, 10)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, result.Status);
@@ -128,12 +128,12 @@ public sealed class ChatOverseeServiceTests
     [Fact]
     public async Task ReadOverseeRoomHistory_PlainMember_IsForbiddenAndWritesNoAudit()
     {
-        MemberId plain = this.SeedMember(_org, "Plain");
-        (RoomId room, List<MemberId> members) = this.SeedRoom(_org, RoomKind.PublicChannel, "pub");
+        MemberId plain = this.SeedMember(_organization, "Plain");
+        (RoomId room, List<MemberId> members) = this.SeedRoom(_organization, RoomKind.PublicChannel, "pub");
         _ = await this.AppendAsync(room, members[0], "m").ConfigureAwait(true);
 
         OverseeHistoryResult result = await _service
-            .ReadOverseeRoomHistoryAsync(this.Context(_org, plain), room, 0, 10)
+            .ReadOverseeRoomHistoryAsync(this.Context(_organization, plain), room, 0, 10)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, result.Status);
@@ -144,12 +144,12 @@ public sealed class ChatOverseeServiceTests
     [Fact]
     public async Task ReadOverseeRoomHistory_DirectRoom_IsNotFoundAndWritesNoAudit()
     {
-        MemberId auditor = this.SeedMember(_org, "Auditor");
-        (RoomId room, List<MemberId> members) = this.SeedRoom(_org, RoomKind.Direct, null);
+        MemberId auditor = this.SeedMember(_organization, "Auditor");
+        (RoomId room, List<MemberId> members) = this.SeedRoom(_organization, RoomKind.Direct, null);
         _ = await this.AppendAsync(room, members[0], "dm").ConfigureAwait(true);
 
         OverseeHistoryResult result = await _service
-            .ReadOverseeRoomHistoryAsync(this.Context(_org, auditor, SystemRoleCatalog.AuditorSlug), room, 0, 10)
+            .ReadOverseeRoomHistoryAsync(this.Context(_organization, auditor, SystemRoleCatalog.AuditorSlug), room, 0, 10)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
@@ -160,12 +160,12 @@ public sealed class ChatOverseeServiceTests
     [Fact]
     public async Task ReadOverseeRoomHistory_CallerIsMember_IsConflict()
     {
-        MemberId auditor = this.SeedMember(_org, "Auditor");
-        (RoomId room, List<MemberId> members) = this.SeedRoom(_org, RoomKind.PublicChannel, "pub", extraMember: auditor);
+        MemberId auditor = this.SeedMember(_organization, "Auditor");
+        (RoomId room, List<MemberId> members) = this.SeedRoom(_organization, RoomKind.PublicChannel, "pub", extraMember: auditor);
         _ = await this.AppendAsync(room, members[0], "m").ConfigureAwait(true);
 
         OverseeHistoryResult result = await _service
-            .ReadOverseeRoomHistoryAsync(this.Context(_org, auditor, SystemRoleCatalog.AuditorSlug), room, 0, 10)
+            .ReadOverseeRoomHistoryAsync(this.Context(_organization, auditor, SystemRoleCatalog.AuditorSlug), room, 0, 10)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Conflict, result.Status);
@@ -176,16 +176,16 @@ public sealed class ChatOverseeServiceTests
     [Fact]
     public async Task ReadOverseeRoomHistory_RecalledAndExpiredRows_AreTombstoneAndHidden()
     {
-        MemberId auditor = this.SeedMember(_org, "Auditor");
-        (RoomId room, List<MemberId> members) = this.SeedRoom(_org, RoomKind.PublicChannel, "pub");
+        MemberId auditor = this.SeedMember(_organization, "Auditor");
+        (RoomId room, List<MemberId> members) = this.SeedRoom(_organization, RoomKind.PublicChannel, "pub");
         _ = await this.AppendAsync(room, members[0], "visible").ConfigureAwait(true);
         _ = await this.AppendAsync(room, members[0], "recalled body").ConfigureAwait(true);
         _ = await this.AppendAsync(room, members[0], "expiring body", expiresAt: _time.GetUtcNow().AddMinutes(1)).ConfigureAwait(true);
-        _chat.RewriteMessage(_org, room, 2, m => m with { RecalledAt = _time.GetUtcNow(), Body = "leftover recalled text" });
+        _chat.RewriteMessage(_organization, room, 2, m => m with { RecalledAt = _time.GetUtcNow(), Body = "leftover recalled text" });
         _time.Advance(TimeSpan.FromMinutes(2));
 
         OverseeHistoryResult result = await _service
-            .ReadOverseeRoomHistoryAsync(this.Context(_org, auditor, SystemRoleCatalog.AuditorSlug), room, 0, 10)
+            .ReadOverseeRoomHistoryAsync(this.Context(_organization, auditor, SystemRoleCatalog.AuditorSlug), room, 0, 10)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -198,15 +198,15 @@ public sealed class ChatOverseeServiceTests
     [Fact]
     public async Task ReadOverseeRoomHistory_CrossOrganizationRoomId_IsNotFound()
     {
-        OrganizationId orgA = _org;
-        OrganizationId orgB = OrganizationId.NewVersion7();
-        MemberId auditorB = this.SeedMember(orgB, "Auditor B");
-        (RoomId roomA, List<MemberId> membersA) = this.SeedRoom(orgA, RoomKind.PublicChannel, "a");
-        _ = await this.AppendAsync(roomA, membersA[0], "org a secret").ConfigureAwait(true);
+        OrganizationId organizationA = _organization;
+        OrganizationId organizationB = OrganizationId.NewVersion7();
+        MemberId auditorB = this.SeedMember(organizationB, "Auditor B");
+        (RoomId roomA, List<MemberId> membersA) = this.SeedRoom(organizationA, RoomKind.PublicChannel, "a");
+        _ = await this.AppendAsync(roomA, membersA[0], "organization a secret").ConfigureAwait(true);
         OverseeSideEffects before = _chat.OverseeSideEffectSnapshot();
 
         OverseeHistoryResult result = await _service
-            .ReadOverseeRoomHistoryAsync(this.Context(orgB, auditorB, SystemRoleCatalog.AuditorSlug), roomA, 0, 10)
+            .ReadOverseeRoomHistoryAsync(this.Context(organizationB, auditorB, SystemRoleCatalog.AuditorSlug), roomA, 0, 10)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
@@ -220,13 +220,13 @@ public sealed class ChatOverseeServiceTests
     [Fact]
     public async Task ReadOverseeRoomHistory_AuditWriteFails_ReturnsNoMessages()
     {
-        MemberId auditor = this.SeedMember(_org, "Auditor");
-        (RoomId room, List<MemberId> members) = this.SeedRoom(_org, RoomKind.PublicChannel, "pub");
+        MemberId auditor = this.SeedMember(_organization, "Auditor");
+        (RoomId room, List<MemberId> members) = this.SeedRoom(_organization, RoomKind.PublicChannel, "pub");
         _ = await this.AppendAsync(room, members[0], "must not leak").ConfigureAwait(true);
         _chat.OverseeAuditHook = static _ => throw new InvalidOperationException("audit insert failed");
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _service.ReadOverseeRoomHistoryAsync(this.Context(_org, auditor, SystemRoleCatalog.AuditorSlug), room, 0, 10)).ConfigureAwait(true);
+            () => _service.ReadOverseeRoomHistoryAsync(this.Context(_organization, auditor, SystemRoleCatalog.AuditorSlug), room, 0, 10)).ConfigureAwait(true);
 
         Assert.Empty(_chat.OverseeAuditSnapshot());
     }
@@ -234,12 +234,12 @@ public sealed class ChatOverseeServiceTests
     [Fact]
     public async Task OverseeRead_DoesNotChangeReadStateMembershipOrOutbox()
     {
-        MemberId auditor = this.SeedMember(_org, "Auditor");
-        (RoomId room, List<MemberId> members) = this.SeedRoom(_org, RoomKind.PrivateChannel, "priv");
+        MemberId auditor = this.SeedMember(_organization, "Auditor");
+        (RoomId room, List<MemberId> members) = this.SeedRoom(_organization, RoomKind.PrivateChannel, "priv");
         _ = await this.AppendAsync(room, members[0], "m1").ConfigureAwait(true);
         _ = await this.AppendAsync(room, members[0], "m2", mentions: [members[1]]).ConfigureAwait(true);
         OverseeSideEffects before = _chat.OverseeSideEffectSnapshot();
-        RequestContext context = this.Context(_org, auditor, SystemRoleCatalog.AuditorSlug);
+        RequestContext context = this.Context(_organization, auditor, SystemRoleCatalog.AuditorSlug);
 
         _ = await _service.ListOverseeRoomsAsync(context, RoomId.Empty, 50).ConfigureAwait(true);
         _ = await _service.ReadOverseeRoomHistoryAsync(context, room, 0, 50).ConfigureAwait(true);
@@ -249,7 +249,7 @@ public sealed class ChatOverseeServiceTests
         Assert.Equal(before.MemberRows, after.MemberRows);
         Assert.Equal(before.OutboxRows, after.OutboxRows);
         Assert.Equal(before.ReadState.Count, after.ReadState.Count);
-        foreach (KeyValuePair<(OrganizationId OrgId, RoomId RoomId, MemberId MemberId), (long LastReadSeq, int MentionCount)> kv in before.ReadState)
+        foreach (KeyValuePair<(OrganizationId OrganizationId, RoomId RoomId, MemberId MemberId), (long LastReadSeq, int MentionCount)> kv in before.ReadState)
         {
             Assert.Equal(kv.Value, after.ReadState[kv.Key]);
         }
@@ -261,13 +261,13 @@ public sealed class ChatOverseeServiceTests
     [Fact]
     public async Task OverseeService_NeverTouchesRealtime()
     {
-        MemberId auditor = this.SeedMember(_org, "Auditor");
-        (RoomId room, List<MemberId> members) = this.SeedRoom(_org, RoomKind.PublicChannel, "pub");
+        MemberId auditor = this.SeedMember(_organization, "Auditor");
+        (RoomId room, List<MemberId> members) = this.SeedRoom(_organization, RoomKind.PublicChannel, "pub");
         _ = await this.AppendAsync(room, members[0], "m").ConfigureAwait(true);
         int baseline = _realtime.Calls;
 
         RoomOverseeService standalone = new(_chat, _identity, _time);
-        RequestContext context = this.Context(_org, auditor, SystemRoleCatalog.AuditorSlug);
+        RequestContext context = this.Context(_organization, auditor, SystemRoleCatalog.AuditorSlug);
         _ = await standalone.ListOverseeRoomsAsync(context, RoomId.Empty, 10).ConfigureAwait(true);
         _ = await standalone.ReadOverseeRoomHistoryAsync(context, room, 0, 10).ConfigureAwait(true);
         _ = await _service.ListOverseeRoomsAsync(context, RoomId.Empty, 10).ConfigureAwait(true);
@@ -282,11 +282,11 @@ public sealed class ChatOverseeServiceTests
     [Fact]
     public async Task SendMessage_ByOverseerInNonMemberRoom_StillDenied()
     {
-        MemberId auditor = this.SeedMember(_org, "Auditor");
-        (RoomId room, _) = this.SeedRoom(_org, RoomKind.PublicChannel, "pub");
+        MemberId auditor = this.SeedMember(_organization, "Auditor");
+        (RoomId room, _) = this.SeedRoom(_organization, RoomKind.PublicChannel, "pub");
 
         SendMessageResult result = await _service.SendMessageAsync(
-            this.Context(_org, auditor, SystemRoleCatalog.AuditorSlug),
+            this.Context(_organization, auditor, SystemRoleCatalog.AuditorSlug),
             new SendMessageCommand { RoomId = room, ClientMessageId = Guid.CreateVersion7(), Body = "hello" }).ConfigureAwait(true);
 
         Assert.NotEqual(OpStatus.Ok, result.Status);
@@ -296,29 +296,29 @@ public sealed class ChatOverseeServiceTests
     [Fact]
     public async Task MarkRoomRead_ByOverseerInNonMemberRoom_StillDenied()
     {
-        MemberId auditor = this.SeedMember(_org, "Auditor");
-        (RoomId room, List<MemberId> members) = this.SeedRoom(_org, RoomKind.PublicChannel, "pub");
+        MemberId auditor = this.SeedMember(_organization, "Auditor");
+        (RoomId room, List<MemberId> members) = this.SeedRoom(_organization, RoomKind.PublicChannel, "pub");
         _ = await this.AppendAsync(room, members[0], "m").ConfigureAwait(true);
 
-        OpStatus status = await _service.MarkRoomReadAsync(this.Context(_org, auditor, SystemRoleCatalog.AuditorSlug), room, 1).ConfigureAwait(true);
+        OpStatus status = await _service.MarkRoomReadAsync(this.Context(_organization, auditor, SystemRoleCatalog.AuditorSlug), room, 1).ConfigureAwait(true);
 
         Assert.NotEqual(OpStatus.Ok, status);
     }
 
-    private (RoomId Room, List<MemberId> Members) SeedRoom(OrganizationId org, RoomKind kind, string? name, MemberId? extraMember = null)
+    private (RoomId Room, List<MemberId> Members) SeedRoom(OrganizationId organization, RoomKind kind, string? name, MemberId? extraMember = null)
     {
         DateTimeOffset now = _time.GetUtcNow();
         RoomId room = RoomId.NewVersion7();
-        _roomOrgs[room] = org;
+        _roomOrganizations[room] = organization;
         List<MemberId> members = [];
         List<RoomMemberRecord> records = [];
         for (int i = 0; i < 2; i++)
         {
-            MemberId id = this.SeedMember(org, $"Member {i}");
+            MemberId id = this.SeedMember(organization, $"Member {i}");
             members.Add(id);
             records.Add(new RoomMemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 RoomId = room,
                 MemberId = id,
                 Role = i == 0 ? RoomMemberRole.Owner : RoomMemberRole.Member,
@@ -328,13 +328,13 @@ public sealed class ChatOverseeServiceTests
 
         if (extraMember is { } extra)
         {
-            records.Add(new RoomMemberRecord { OrganizationId = org, RoomId = room, MemberId = extra, JoinedAt = now });
+            records.Add(new RoomMemberRecord { OrganizationId = organization, RoomId = room, MemberId = extra, JoinedAt = now });
         }
 
         _chat.SeedRoom(
             new RoomRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = room,
                 Kind = kind,
                 Name = name,
@@ -353,9 +353,9 @@ public sealed class ChatOverseeServiceTests
         IReadOnlyList<MemberId>? mentions = null,
         DateTimeOffset? expiresAt = null)
     {
-        OrganizationId org = _roomOrgs[room];
+        OrganizationId organization = _roomOrganizations[room];
         ChatStoreAppendResult result = await _chat.AppendMessageAsync(
-            org,
+            organization,
             new ChatStoreAppendRequest
             {
                 RoomId = room,
@@ -373,26 +373,26 @@ public sealed class ChatOverseeServiceTests
         return result.Message!;
     }
 
-    private MemberId SeedMember(OrganizationId org, string displayName)
+    private MemberId SeedMember(OrganizationId organization, string displayName)
     {
         MemberId memberId = MemberId.NewVersion7();
         DateTimeOffset now = _time.GetUtcNow();
         _identity.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = org,
-            Slug = $"slug-{org.Value:N}",
-            Name = "Test Org",
+            Id = organization,
+            Slug = $"slug-{organization.Value:N}",
+            Name = "Test Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).GetAwaiter().GetResult();
-        _identity.EnsureSystemRolesSeededAsync(org, SystemRoleCatalog.CreateSystemRoles(org, now)).GetAwaiter().GetResult();
-        IReadOnlyList<OrganizationRoleDefinition> roles = _identity.ListOrganizationRolesAsync(org).GetAwaiter().GetResult();
+        _identity.EnsureSystemRolesSeededAsync(organization, SystemRoleCatalog.CreateSystemRoles(organization, now)).GetAwaiter().GetResult();
+        IReadOnlyList<OrganizationRoleDefinition> roles = _identity.ListOrganizationRolesAsync(organization).GetAwaiter().GetResult();
         RoleId roleId = roles.First(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
         _identity.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = $"{memberId.Value:N}@nx.vn",
@@ -404,7 +404,7 @@ public sealed class ChatOverseeServiceTests
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
@@ -414,12 +414,12 @@ public sealed class ChatOverseeServiceTests
         return memberId;
     }
 
-    private RequestContext Context(OrganizationId org, MemberId memberId, string roleSlug = SystemRoleCatalog.MemberSlug)
+    private RequestContext Context(OrganizationId organization, MemberId memberId, string roleSlug = SystemRoleCatalog.MemberSlug)
     {
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(org, _time.GetUtcNow());
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organization, _time.GetUtcNow());
         OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(r => string.Equals(r.Slug, roleSlug, StringComparison.Ordinal))];
         return new RequestContext(
-            org,
+            organization,
             memberId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),

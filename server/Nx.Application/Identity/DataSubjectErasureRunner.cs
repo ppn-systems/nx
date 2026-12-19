@@ -58,25 +58,25 @@ public sealed class DataSubjectErasureRunner
             throw new ArgumentException("A member erasure needs a subject member.", nameof(request));
         }
 
-        OrganizationId org = request.OrganizationId;
+        OrganizationId organization = request.OrganizationId;
         DataSubjectRequest current = request;
 
         if (current.Phase < 1)
         {
-            if (await _store.IsOrganizationOnLegalHoldAsync(org, ct).ConfigureAwait(false))
+            if (await _store.IsOrganizationOnLegalHoldAsync(organization, ct).ConfigureAwait(false))
             {
                 return await this.BlockAsync(current, ct).ConfigureAwait(false);
             }
 
             IReadOnlyList<DeviceSessionId> revoked = await _store
-                .ScrubMemberAsync(org, member, _timeProvider.GetUtcNow(), (byte)SessionRevokeReason.MemberErased, ct)
+                .ScrubMemberAsync(organization, member, _timeProvider.GetUtcNow(), (byte)SessionRevokeReason.MemberErased, ct)
                 .ConfigureAwait(false);
             current = await this.AdvanceAsync(current, 1, ct).ConfigureAwait(false);
 
             for (int i = 0; i < revoked.Count; i++)
             {
                 await _realtimeControl
-                    .DisconnectDeviceSessionAsync(org, member, revoked[i], SessionRevokeReason.MemberErased, ct)
+                    .DisconnectDeviceSessionAsync(organization, member, revoked[i], SessionRevokeReason.MemberErased, ct)
                     .ConfigureAwait(false);
             }
         }
@@ -87,20 +87,20 @@ public sealed class DataSubjectErasureRunner
             // phase 1 therefore resumes here and drops every live connection of the member again (an idempotent no-op when none)
             // before the phase can advance.
             await _realtimeControl
-                .DisconnectMemberAsync(org, member, SessionRevokeReason.MemberErased, ct)
+                .DisconnectMemberAsync(organization, member, SessionRevokeReason.MemberErased, ct)
                 .ConfigureAwait(false);
 
             int deleted;
             do
             {
-                deleted = await _store.DeleteMemberRelationsBatchAsync(org, member, BatchSize, ct).ConfigureAwait(false);
+                deleted = await _store.DeleteMemberRelationsBatchAsync(organization, member, BatchSize, ct).ConfigureAwait(false);
             }
             while (deleted >= BatchSize);
 
             int removedAssignments;
             do
             {
-                removedAssignments = await _store.RemoveMemberOrganizationUnitAssignmentsBatchAsync(org, member, BatchSize, ct).ConfigureAwait(false);
+                removedAssignments = await _store.RemoveMemberOrganizationUnitAssignmentsBatchAsync(organization, member, BatchSize, ct).ConfigureAwait(false);
             }
             while (removedAssignments >= BatchSize);
 
@@ -109,13 +109,13 @@ public sealed class DataSubjectErasureRunner
 
         if (current.Phase < 3)
         {
-            _ = await _store.QueueMemberProfileObjectsAsync(org, member, _timeProvider.GetUtcNow(), ct).ConfigureAwait(false);
+            _ = await _store.QueueMemberProfileObjectsAsync(organization, member, _timeProvider.GetUtcNow(), ct).ConfigureAwait(false);
             current = await this.AdvanceAsync(current, 3, ct).ConfigureAwait(false);
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
         AuditLogEntry audit = AuditLogEntry.Create(
-            org,
+            organization,
             request.RequestedBy,
             AuditAction.MemberErased,
             now,
@@ -133,17 +133,17 @@ public sealed class DataSubjectErasureRunner
             throw new ArgumentException("A contact erasure needs a subject contact.", nameof(request));
         }
 
-        OrganizationId org = request.OrganizationId;
+        OrganizationId organization = request.OrganizationId;
         DataSubjectRequest current = request;
 
         if (current.Phase < 1)
         {
-            if (await _store.IsOrganizationOnLegalHoldAsync(org, ct).ConfigureAwait(false))
+            if (await _store.IsOrganizationOnLegalHoldAsync(organization, ct).ConfigureAwait(false))
             {
                 return await this.BlockAsync(current, ct).ConfigureAwait(false);
             }
 
-            await _store.ScrubContactAsync(org, contactId, _timeProvider.GetUtcNow(), ct).ConfigureAwait(false);
+            await _store.ScrubContactAsync(organization, contactId, _timeProvider.GetUtcNow(), ct).ConfigureAwait(false);
             current = await this.AdvanceAsync(current, 1, ct).ConfigureAwait(false);
         }
 
@@ -152,7 +152,7 @@ public sealed class DataSubjectErasureRunner
             int blanked;
             do
             {
-                blanked = await _store.BlankInboundMessagesBatchAsync(org, contactId, _timeProvider.GetUtcNow(), BatchSize, ct).ConfigureAwait(false);
+                blanked = await _store.BlankInboundMessagesBatchAsync(organization, contactId, _timeProvider.GetUtcNow(), BatchSize, ct).ConfigureAwait(false);
             }
             while (blanked >= BatchSize);
 
@@ -167,7 +167,7 @@ public sealed class DataSubjectErasureRunner
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
         AuditLogEntry audit = AuditLogEntry.Create(
-            org,
+            organization,
             request.RequestedBy,
             AuditAction.ContactErased,
             now,

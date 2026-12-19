@@ -87,16 +87,16 @@ public enum AuditAction : byte
     ChatMessageRemovedByModerator = 29,
 
     /// <summary>An administrator created an organization unit and its managed room.</summary>
-    OrgUnitCreated = 31,
+    OrganizationUnitCreated = 31,
 
     /// <summary>An administrator renamed an organization unit.</summary>
-    OrgUnitUpdated = 32,
+    OrganizationUnitUpdated = 32,
 
     /// <summary>An administrator deleted an organization unit (its room is archived).</summary>
-    OrgUnitDeleted = 33,
+    OrganizationUnitDeleted = 33,
 
     /// <summary>An administrator changed the assigned members of an organization unit.</summary>
-    OrgUnitMembersChanged = 34,
+    OrganizationUnitMembersChanged = 34,
 
     /// <summary>An administrator requested a member data export.</summary>
     DataSubjectExportRequested = 35,

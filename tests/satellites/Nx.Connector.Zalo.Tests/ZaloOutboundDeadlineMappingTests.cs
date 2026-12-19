@@ -26,7 +26,7 @@ public sealed class ZaloOutboundDeadlineMappingTests
 {
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(10);
 
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
@@ -41,7 +41,7 @@ public sealed class ZaloOutboundDeadlineMappingTests
     public ZaloOutboundDeadlineMappingTests()
     {
         _sender = new ZaloOutboundSender(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, callTimeout: TimeSpan.FromSeconds(30));
-        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account));
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
         _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
         _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
     }
@@ -59,12 +59,12 @@ public sealed class ZaloOutboundDeadlineMappingTests
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => WrapAsync<ZaloSendResult>(began, call.Arg<CancellationToken>(), kind));
 
-        Task run = _sender.ProcessAccountAsync(_org, _account, default);
+        Task run = _sender.ProcessAccountAsync(_organization, _account, default);
         await began.Task.WaitAsync(s_wait).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromSeconds(30));
         await run.WaitAsync(s_wait).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
         _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
@@ -74,19 +74,19 @@ public sealed class ZaloOutboundDeadlineMappingTests
     {
         OutboundJobRecord job = this.QueueTextJob();
         OutboundJobRecord action = job with { Kind = OutboundJobKind.Recall };
-        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([action]);
-        _ = _actions.GetActionDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>())
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([action]);
+        _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new ActionDispatch(job.Id, action.Kind, job.MessageId, "thread-9", "m-1", "cli-1", Reaction.Like));
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _api.UndoMessageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => WrapVoidAsync(began, call.Arg<CancellationToken>()));
 
-        Task run = _sender.ProcessAccountAsync(_org, _account, default);
+        Task run = _sender.ProcessAccountAsync(_organization, _account, default);
         await began.Task.WaitAsync(s_wait).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromSeconds(30));
         await run.WaitAsync(s_wait).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
         _ = _actions.DidNotReceiveWithAnyArgs().CompleteActionJobAsync(default, default, default);
     }
 
@@ -97,9 +97,9 @@ public sealed class ZaloOutboundDeadlineMappingTests
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<Task<ZaloSendResult>>(_ => throw new ZaloApiException("boom", 5));
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "zalo_api_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "zalo_api_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class ZaloOutboundDeadlineMappingTests
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => WrapAsync<ZaloSendResult>(began, call.Arg<CancellationToken>(), "http"));
 
-        Task run = _sender.ProcessAccountAsync(_org, _account, shutdown.Token);
+        Task run = _sender.ProcessAccountAsync(_organization, _account, shutdown.Token);
         await began.Task.WaitAsync(s_wait).ConfigureAwait(true);
         await shutdown.CancelAsync().ConfigureAwait(true);
         try
@@ -170,7 +170,7 @@ public sealed class ZaloOutboundDeadlineMappingTests
     {
         OutboundJobRecord job = new()
         {
-            OrganizationId = _org,
+            OrganizationId = _organization,
             Id = Guid.CreateVersion7(),
             ChannelAccountId = _account,
             ConversationId = Guid.CreateVersion7(),
@@ -178,8 +178,8 @@ public sealed class ZaloOutboundDeadlineMappingTests
             State = OutboundJobState.Sending,
             Attempts = 1,
         };
-        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
-        _ = _jobs.GetOutboundDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>())
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "xin chào", null));
         return job;
     }

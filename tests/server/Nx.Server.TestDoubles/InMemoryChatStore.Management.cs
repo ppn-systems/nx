@@ -15,7 +15,7 @@ namespace Nx.Server.TestDoubles;
 
 public sealed partial class InMemoryChatStore
 {
-    private readonly Dictionary<(OrganizationId OrgId, BoardItemId ItemId), RoomBoardItemRecord> _boardItems = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, BoardItemId ItemId), RoomBoardItemRecord> _boardItems = [];
 
     public Task<IReadOnlyList<RoomMemberSummaryRecord>> ListRoomMemberSummariesAsync(
         OrganizationId organizationId,
@@ -320,9 +320,9 @@ public sealed partial class InMemoryChatStore
         lock (_gate)
         {
             List<MessageRecord> all = [];
-            foreach (((OrganizationId org, RoomId room, MemberId member), RoomMemberRecord membership) in _members)
+            foreach (((OrganizationId organization, RoomId room, MemberId member), RoomMemberRecord membership) in _members)
             {
-                if (org != organizationId || member != memberId || !_messages.TryGetValue((org, room), out List<MessageRecord>? msgs))
+                if (organization != organizationId || member != memberId || !_messages.TryGetValue((organization, room), out List<MessageRecord>? msgs))
                 {
                     continue;
                 }

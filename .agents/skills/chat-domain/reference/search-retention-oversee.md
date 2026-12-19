@@ -22,9 +22,9 @@
 SELECT m.room_id, m.seq, m.id, m.created_at,
        ts_headline('nx_vi', m.body, q, 'MaxFragments=1') AS snippet  -- verify headline cost
   FROM message m
-  JOIN room_member rm ON rm.room_id = m.room_id AND rm.member_id = @Me AND rm.organization_id = @OrgId
+  JOIN room_member rm ON rm.room_id = m.room_id AND rm.member_id = @Me AND rm.organization_id = @OrganizationId
  CROSS JOIN websearch_to_tsquery('nx_vi', @Q) q
- WHERE m.organization_id = @OrgId AND m.search_tsv @@ q
+ WHERE m.organization_id = @OrganizationId AND m.search_tsv @@ q
    AND m.recalled_at IS NULL
    AND (@RoomId IS NULL OR m.room_id = @RoomId)
    AND (@FromId IS NULL OR m.sender_id = @FromId)
@@ -37,7 +37,7 @@ SELECT m.room_id, m.seq, m.id, m.created_at,
 - Public channels the member has not joined: not searched in v1 (TBD).
 - `ts_headline` re-parses bodies; compute only for the returned page.
 - File search: `attachment.file_name` via `nx_unaccent(lower(file_name))` + `pg_trgm`.
-- Directory/people search: `member.name_search` + trigram (`%` / `similarity`), org-scoped.
+- Directory/people search: `member.name_search` + trigram (`%` / `similarity`), organization-scoped.
 - Escalation path (TBD, only if measured need): external engine per shard (e.g.
   OpenSearch/Meilisearch) fed from a change outbox; PostgreSQL stays source of truth.
 
@@ -75,15 +75,15 @@ Lifecycle of content:
 
 ```
 live ──recall/moderator remove──▶ tombstone (body NULL; revision row restricted)
-live/tombstone ──retention expiry (org policy)──▶ purged (row body/revisions/attachments removed)
+live/tombstone ──retention expiry (organization policy)──▶ purged (row body/revisions/attachments removed)
 room archived ──▶ read-only; still subject to retention
-org offboarding ──▶ export (if contracted) ──▶ full purge of org rows + objects
+organization offboarding ──▶ export (if contracted) ──▶ full purge of organization rows + objects
 ```
 
-- Retention policy per org (TBD defaults: keep indefinitely unless the org sets N days;
+- Retention policy per organization (TBD defaults: keep indefinitely unless the organization sets N days;
   separate, shorter retention for `message_revision` and for attachments possible).
   Per-room override TBD. `room.legal_hold = true` suspends purge for that room.
-- Purge job (shipped, `RetentionPurgeService` on a Host timer): per org, batched, bounded `statement_timeout`, skipped for
+- Purge job (shipped, `RetentionPurgeService` on a Host timer): per organization, batched, bounded `statement_timeout`, skipped for
   organizations under `organization.legal_hold` and rooms under `room.legal_hold`. Messages are **tombstoned, never deleted**:
   `body` and `attachment_*` columns are cleared, `message_mention` rows are deleted, `id`, `seq`, `mod_seq` and reply links stay so
   the stream keeps its sequence (`mod_seq` is not bumped). Disappearing messages are tombstoned 1 h after `expires_at`; history that
@@ -112,9 +112,9 @@ org offboarding ──▶ export (if contracted) ──▶ full purge of org row
 Purpose: authorized staff (e.g. school leadership, compliance) read conversations they
 are not members of — but strictly audited.
 
-- Grant: org role `overseer` assigned by org admin; scope (all rooms / specific room
+- Grant: organization role `overseer` assigned by organization admin; scope (all rooms / specific room
   kinds / managed channels of certain units — TBD scope model). DMs included only if
-  the org policy explicitly allows it (TBD, default off).
+  the organization policy explicitly allows it (TBD, default off).
 - Every privileged operation writes `privileged_read_audit` **before** returning data,
   in the same request; audit failure → request fails:
   open room, history page (`seq_from..seq_to`), search (query hash + room filter, never
@@ -125,16 +125,16 @@ are not members of — but strictly audited.
   receipts, no unread, no typing, no presence change, cannot send/react/pin/edit.
   Packets from an oversee view to mutation handlers are rejected server-side by role,
   not just hidden in the UI.
-- Audit log is append-only (DB grants), retained per org compliance policy (TBD, longer
-  than messages), viewable by org admins; overseers cannot see their own audit entries
+- Audit log is append-only (DB grants), retained per organization compliance policy (TBD, longer
+  than messages), viewable by organization admins; overseers cannot see their own audit entries
   deleted or edited. Exportable for inspections.
-- Transparency to members (banner / policy notice): TBD with legal; recommend an org-level
+- Transparency to members (banner / policy notice): TBD with legal; recommend an organization-level
   notice in the client's about/privacy screen at minimum.
-- Org admins who are not overseers get no message access through admin tools; room
+- Organization admins who are not overseers get no message access through admin tools; room
   management screens show metadata only.
 
 ## Export (TBD scope v1)
 
-Org-admin export of rooms for legal requests: produced asynchronously to a private
+Organization-admin export of rooms for legal requests: produced asynchronously to a private
 bucket, presigned download, audited as `export`, includes revisions only if requested
 and authorized.

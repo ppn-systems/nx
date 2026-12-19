@@ -56,7 +56,7 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("RegisterPushDevice.Token", RegisterPushDevice.MaxToken, Private(typeof(PushDeviceService), "MaxTokenLength"), false);
         rows.Add("RegisterPushDevice.AppId", RegisterPushDevice.MaxAppId, Private(typeof(PushDeviceService), "MaxAppIdLength"), false);
         rows.Add("ResetMemberPassword.NewPassword", ResetMemberPassword.MaxNewPassword, IdentityValidationPolicy.MaxPasswordLength, false);
-        rows.Add("SetOrgUnitMembers.MemberIds", SetOrgUnitMembers.MaxMemberIds, OrgUnitRules.MaxAssignedMembers, false);
+        rows.Add("SetOrganizationUnitMembers.MemberIds", SetOrganizationUnitMembers.MaxMemberIds, OrganizationUnitRules.MaxAssignedMembers, false);
         rows.Add("SignInWithPassword.OrganizationSlug", SignInWithPassword.MaxOrganizationSlug, IdentityValidationPolicy.MaxSlugLength, false);
         rows.Add("SignInWithPassword.Email", SignInWithPassword.MaxEmail, IdentityValidationPolicy.MaxEmailLength, false);
         rows.Add("SignInWithPassword.Password", SignInWithPassword.MaxPassword, IdentityValidationPolicy.MaxPasswordLength, false);
@@ -99,7 +99,7 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("UpdateOwnProfile.DisplayName", UpdateOwnProfile.MaxDisplayName, IdentityValidationPolicy.MaxDisplayNameLength, true);
         rows.Add("UpdateOwnProfile.BioDescription", UpdateOwnProfile.MaxBioDescription, IdentityValidationPolicy.MaxBioDescriptionLength, true);
         rows.Add("UpdateOwnProfile.PhoneNumber", UpdateOwnProfile.MaxPhoneNumber, IdentityValidationPolicy.MaxPhoneNumberLength, true);
-        rows.Add("UpsertOrgUnit.Name", UpsertOrgUnit.MaxName, ChatDomainPolicy.MaxRoomNameLength, true);
+        rows.Add("UpsertOrganizationUnit.Name", UpsertOrganizationUnit.MaxName, ChatDomainPolicy.MaxRoomNameLength, true);
         rows.Add("UpsertOrganizationRole.Slug", UpsertOrganizationRole.MaxSlug, IdentityValidationPolicy.MaxSlugLength, true);
         rows.Add("UpsertOrganizationRole.DisplayName", UpsertOrganizationRole.MaxDisplayName, IdentityValidationPolicy.MaxDisplayNameLength, true);
         rows.Add("AddInternalNote.Body", AddInternalNote.MaxBody, Private(typeof(OutboundMessageService), "MaxBodyLength"), true);

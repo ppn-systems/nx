@@ -77,13 +77,13 @@ internal static class IdentityWireMapper
         return wireRoles;
     }
 
-    public static OrgUnitWire[] ToWireOrgUnits(IReadOnlyList<OrgUnitRecord> units)
+    public static OrganizationUnitWire[] ToWireOrganizationUnits(IReadOnlyList<OrganizationUnitRecord> units)
     {
-        OrgUnitWire[] wires = new OrgUnitWire[units.Count];
+        OrganizationUnitWire[] wires = new OrganizationUnitWire[units.Count];
         for (int i = 0; i < units.Count; i++)
         {
-            OrgUnitRecord unit = units[i];
-            wires[i] = new OrgUnitWire
+            OrganizationUnitRecord unit = units[i];
+            wires[i] = new OrganizationUnitWire
             {
                 UnitId = unit.UnitId,
                 Kind = unit.Kind,

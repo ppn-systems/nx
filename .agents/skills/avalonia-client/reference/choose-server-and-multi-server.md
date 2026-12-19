@@ -48,17 +48,17 @@ flowchart TD
   (`0x7F02`) with an exact `WireProtocol.Version ==` match before any auth or app opcode. On
   `VersionMismatch`, the server disconnects; prompt the user to update.
 - **Session tokens:**
-  - Store them only in the head's `ISecureStore`, keyed `nx/{serverId}/{orgId}/{accountId}/session`.
+  - Store them only in the head's `ISecureStore`, keyed `nx/{serverId}/{organizationId}/{accountId}/session`.
   - Use Nalix session resume (`ConnectWithResumeAsync`) on reconnect.
   - Hook `OnReauthenticateAsync` to re-present the app token when resume falls back to a fresh
     handshake.
-- **No self sign-up UI.** "Not invited" shows the org admin contact if the server provides one.
+- **No self sign-up UI.** "Not invited" shows the organization admin contact if the server provides one.
 
 ## Multi-server / multi-account
 
 - **Registry:** an app-scope `servers.db` (or JSON with a source-gen context).
   - Fields: list of servers (`serverId`, displayName, origin, `webSocketUrl`, pinned key, order,
-    lastProbeAt) plus the accounts per server (`orgId`, `accountId`, display
+    lastProbeAt) plus the accounts per server (`organizationId`, `accountId`, display
     name, avatar file id).
   - It contains no messages and no tokens.
 - **Identity key:** `scopeKey` = 16 lowercase hex characters of FNV-1a 64 over `serverId|organizationId|memberId`
@@ -68,7 +68,7 @@ flowchart TD
   `<appData>/media/<scopeKey>/<objectId:N>` (encrypted media cache); `<appData>` is
   `%LocalAppData%/PPNSystems/Nx` (`ClientStoragePaths`). Drafts live in the database.
 - **Rail:** the server rail shows each server once. Multiple accounts on the same server
-  (different orgs on SaaS) appear as stacked avatars with an account switcher. Each account is its
+  (different organizations on SaaS) appear as stacked avatars with an account switcher. Each account is its
   own `ServerScope`.
 - **Connections:**
   - Desktop: keep all signed-in scopes connected (cap TBD, e.g. 10; others idle-connect on focus).
@@ -79,7 +79,7 @@ flowchart TD
   3. Dispose the scope (workspace, connection).
   4. Remove only the session token from the vault. **Never delete the scope folder, the SQLite database, its key (`db.key`) or the media cache on sign-out**; they stay on disk, encrypted, so signing in again finds the same data.
   5. Recompute badges.
-- **Org admin remote wipe / account disabled:** not implemented. Do not add deletion of local data without an owner decision (see `offline-sync-and-storage.md`, "Retention and local data").
+- **Organization admin remote wipe / account disabled:** not implemented. Do not add deletion of local data without an owner decision (see `offline-sync-and-storage.md`, "Retention and local data").
 
 ## Unread badges across servers
 

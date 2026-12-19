@@ -83,56 +83,56 @@ public sealed class OmnichannelInboundRetryIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task InboundWorker_TransientFailureNTimes_IsRetriedLaterAndIngestedExactlyOnce()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("transient").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("transient").ConfigureAwait(true);
         FlakyInboundMessageStore flaky = new(_stores!.InboundMessages, failures: 3);
         using OmnichannelInboundWorker worker = this.CreateWorker(flaky, new RecordingLogger());
-        await this.EnqueueAsync(org, account, "m1", Payload(1, "m1", 0)).ConfigureAwait(true);
+        await this.EnqueueAsync(organization, account, "m1", Payload(1, "m1", 0)).ConfigureAwait(true);
 
         for (int round = 1; round <= 3; round++)
         {
-            int created = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+            int created = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
             Assert.Equal(0, created);
             Assert.Equal(round, flaky.Calls);
-            Assert.True(await this.ScalarAsync<bool>($"SELECT processed_at IS NULL AND next_attempt_at > now() FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
-            Assert.Equal("InvalidOperationException", await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+            Assert.True(await this.ScalarAsync<bool>($"SELECT processed_at IS NULL AND next_attempt_at > now() FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+            Assert.Equal("InvalidOperationException", await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
 
-            _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+            _ = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
             Assert.Equal(round, flaky.Calls);
-            await this.MakeDueAsync(org).ConfigureAwait(true);
+            await this.MakeDueAsync(organization).ConfigureAwait(true);
         }
 
-        int ingested = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+        int ingested = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(1, ingested);
         Assert.Equal(4, flaky.Calls);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
-        Assert.True(await this.ScalarAsync<bool>($"SELECT processed_at IS NOT NULL FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT processed_at IS NOT NULL FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
         _ = Assert.Single(_realtime.Messages);
     }
 
     [Fact]
     public async Task InboundWorker_PoisonPayload_IsDeadLetteredOnceAndNeverReclaimed()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("poison").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("poison").ConfigureAwait(true);
         RecordingLogger logger = new();
         using OmnichannelInboundWorker worker = this.CreateWorker(_stores!.InboundMessages, logger);
-        await this.EnqueueAsync(org, account, "v99", Payload(99, "m1", 0)).ConfigureAwait(true);
+        await this.EnqueueAsync(organization, account, "v99", Payload(99, "m1", 0)).ConfigureAwait(true);
 
         for (int i = 0; i < 3; i++)
         {
-            _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+            _ = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
         }
 
-        Assert.Equal(1, await this.ScalarAsync<short>($"SELECT attempts FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
-        Assert.True(await this.ScalarAsync<bool>($"SELECT dead_lettered_at IS NOT NULL AND processed_at IS NULL FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
-        Assert.Equal("unsupported_payload_version", await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
-        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.Equal(1, await this.ScalarAsync<short>($"SELECT attempts FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT dead_lettered_at IS NOT NULL AND processed_at IS NULL FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal("unsupported_payload_version", await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
         Assert.Empty(_realtime.Messages);
 
-        Guid eventId = await this.ScalarAsync<Guid>($"SELECT id FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true);
+        Guid eventId = await this.ScalarAsync<Guid>($"SELECT id FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true);
         string entry = Assert.Single(logger.Entries, static e => e.EventId == 3105).Text;
-        Assert.Contains(org.Value.ToString(), entry, StringComparison.Ordinal);
+        Assert.Contains(organization.Value.ToString(), entry, StringComparison.Ordinal);
         Assert.Contains(eventId.ToString(), entry, StringComparison.Ordinal);
         Assert.Contains("Attempts=1", entry, StringComparison.Ordinal);
         Assert.Contains("unsupported_payload_version", entry, StringComparison.Ordinal);
@@ -144,85 +144,85 @@ public sealed class OmnichannelInboundRetryIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task InboundWorker_RetriedEventWhoseMessageAlreadyExists_CreatesNothingAndPublishesNothing()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("replayed").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("replayed").ConfigureAwait(true);
         FlakyInboundMessageStore flaky = new(_stores!.InboundMessages, failures: 0);
         using OmnichannelInboundWorker worker = this.CreateWorker(flaky, new RecordingLogger());
-        await this.EnqueueAsync(org, account, "m1", Payload(1, "m1", 0)).ConfigureAwait(true);
-        Assert.Equal(1, await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true));
+        await this.EnqueueAsync(organization, account, "m1", Payload(1, "m1", 0)).ConfigureAwait(true);
+        Assert.Equal(1, await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true));
 
         flaky.FailNext(1);
-        await this.EnqueueAsync(org, account, "history:m1", Payload(1, "m1", 0)).ConfigureAwait(true);
-        Assert.Equal(0, await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true));
-        await this.MakeDueAsync(org).ConfigureAwait(true);
-        int created = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+        await this.EnqueueAsync(organization, account, "history:m1", Payload(1, "m1", 0)).ConfigureAwait(true);
+        Assert.Equal(0, await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true));
+        await this.MakeDueAsync(organization).ConfigureAwait(true);
+        int created = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(0, created);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
-        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{org.Value}' AND processed_at IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{organization.Value}' AND processed_at IS NOT NULL;").ConfigureAwait(true));
         _ = Assert.Single(_realtime.Messages);
     }
 
     [Fact]
     public async Task InboundWorker_TwoWorkersOnTheSameOrganization_ProcessEachEventExactlyOnce()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("two-workers").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("two-workers").ConfigureAwait(true);
         for (int i = 0; i < 10; i++)
         {
-            await this.EnqueueAsync(org, account, "m" + i, Payload(1, "m" + i, i)).ConfigureAwait(true);
+            await this.EnqueueAsync(organization, account, "m" + i, Payload(1, "m" + i, i)).ConfigureAwait(true);
         }
 
         using OmnichannelInboundWorker first = this.CreateWorker(_stores!.InboundMessages, new RecordingLogger());
         using OmnichannelInboundWorker second = this.CreateWorker(_stores.InboundMessages, new RecordingLogger());
         int[] created = await Task.WhenAll(
-            first.ProcessOrganizationAsync(org, CancellationToken.None),
-            second.ProcessOrganizationAsync(org, CancellationToken.None)).ConfigureAwait(true);
+            first.ProcessOrganizationAsync(organization, CancellationToken.None),
+            second.ProcessOrganizationAsync(organization, CancellationToken.None)).ConfigureAwait(true);
 
         Assert.Equal(10, created.Sum());
-        Assert.Equal(10L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
-        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{org.Value}' AND (attempts <> 1 OR processed_at IS NULL);").ConfigureAwait(true));
+        Assert.Equal(10L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{organization.Value}' AND (attempts <> 1 OR processed_at IS NULL);").ConfigureAwait(true));
         Assert.Equal(10, _realtime.Messages.Count);
     }
 
     [Fact]
     public async Task InboundWorker_OtherOrganizationsEvents_AreNeitherClaimedNorDeadLettered()
     {
-        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("iso-a").ConfigureAwait(true);
-        (OrganizationId orgB, Guid accountB) = await this.SeedAccountAsync("iso-b").ConfigureAwait(true);
-        await this.EnqueueAsync(orgA, accountA, "v99", Payload(99, "m1", 0)).ConfigureAwait(true);
-        await this.EnqueueAsync(orgB, accountB, "m1", Payload(1, "m1", 0)).ConfigureAwait(true);
+        (OrganizationId organizationA, Guid accountA) = await this.SeedAccountAsync("iso-a").ConfigureAwait(true);
+        (OrganizationId organizationB, Guid accountB) = await this.SeedAccountAsync("iso-b").ConfigureAwait(true);
+        await this.EnqueueAsync(organizationA, accountA, "v99", Payload(99, "m1", 0)).ConfigureAwait(true);
+        await this.EnqueueAsync(organizationB, accountB, "m1", Payload(1, "m1", 0)).ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker(_stores!.InboundMessages, new RecordingLogger());
 
-        Assert.Equal(1, await worker.ProcessOrganizationAsync(orgB, CancellationToken.None).ConfigureAwait(true));
-        Assert.True(await this.ScalarAsync<bool>($"SELECT attempts = 0 AND claimed_at IS NULL AND dead_lettered_at IS NULL AND last_error = '' FROM omni_inbound_event WHERE organization_id = '{orgA.Value}';").ConfigureAwait(true));
+        Assert.Equal(1, await worker.ProcessOrganizationAsync(organizationB, CancellationToken.None).ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT attempts = 0 AND claimed_at IS NULL AND dead_lettered_at IS NULL AND last_error = '' FROM omni_inbound_event WHERE organization_id = '{organizationA.Value}';").ConfigureAwait(true));
 
-        _ = await worker.ProcessOrganizationAsync(orgA, CancellationToken.None).ConfigureAwait(true);
-        Assert.True(await this.ScalarAsync<bool>($"SELECT dead_lettered_at IS NOT NULL FROM omni_inbound_event WHERE organization_id = '{orgA.Value}';").ConfigureAwait(true));
-        Assert.True(await this.ScalarAsync<bool>($"SELECT processed_at IS NOT NULL AND dead_lettered_at IS NULL AND attempts = 1 FROM omni_inbound_event WHERE organization_id = '{orgB.Value}';").ConfigureAwait(true));
-        Assert.Equal(0, await _stores.InboundEvents.CountDeadLetteredInboundEventsAsync(orgB).ConfigureAwait(true));
+        _ = await worker.ProcessOrganizationAsync(organizationA, CancellationToken.None).ConfigureAwait(true);
+        Assert.True(await this.ScalarAsync<bool>($"SELECT dead_lettered_at IS NOT NULL FROM omni_inbound_event WHERE organization_id = '{organizationA.Value}';").ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT processed_at IS NOT NULL AND dead_lettered_at IS NULL AND attempts = 1 FROM omni_inbound_event WHERE organization_id = '{organizationB.Value}';").ConfigureAwait(true));
+        Assert.Equal(0, await _stores.InboundEvents.CountDeadLetteredInboundEventsAsync(organizationB).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task InboundWorker_Sweep_LogsDeadLetterBacklogAtMostOncePerHourPerOrganization()
     {
-        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("backlog-a").ConfigureAwait(true);
-        (OrganizationId orgB, _) = await this.SeedAccountAsync("backlog-b").ConfigureAwait(true);
+        (OrganizationId organizationA, Guid accountA) = await this.SeedAccountAsync("backlog-a").ConfigureAwait(true);
+        (OrganizationId organizationB, _) = await this.SeedAccountAsync("backlog-b").ConfigureAwait(true);
         RecordingLogger logger = new();
         using OmnichannelInboundWorker worker = this.CreateWorker(_stores!.InboundMessages, logger);
-        await this.EnqueueAsync(orgA, accountA, "v99", Payload(99, "m1", 0)).ConfigureAwait(true);
+        await this.EnqueueAsync(organizationA, accountA, "v99", Payload(99, "m1", 0)).ConfigureAwait(true);
 
         await worker.SweepAsync(CancellationToken.None).ConfigureAwait(true);
         await worker.SweepAsync(CancellationToken.None).ConfigureAwait(true);
 
         LogEntry first = Assert.Single(logger.Entries, static e => e.EventId == 3106);
-        Assert.Contains(orgA.Value.ToString(), first.Text, StringComparison.Ordinal);
+        Assert.Contains(organizationA.Value.ToString(), first.Text, StringComparison.Ordinal);
         Assert.Contains("Count=1", first.Text, StringComparison.Ordinal);
-        Assert.DoesNotContain(orgB.Value.ToString(), first.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(organizationB.Value.ToString(), first.Text, StringComparison.Ordinal);
 
         _time.Advance(TimeSpan.FromHours(1));
         await worker.SweepAsync(CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(2, logger.Entries.Count(static e => e.EventId == 3106));
-        Assert.DoesNotContain(logger.Entries, e => e.EventId == 3106 && e.Text.Contains(orgB.Value.ToString(), StringComparison.Ordinal));
+        Assert.DoesNotContain(logger.Entries, e => e.EventId == 3106 && e.Text.Contains(organizationB.Value.ToString(), StringComparison.Ordinal));
     }
 
     private static string Payload(int version, string messageId, int customer)
@@ -252,29 +252,29 @@ public sealed class OmnichannelInboundRetryIntegrationTests : IAsyncLifetime
             _stores.MessageStates,
             new IdleListener(), _realtime, _time, s_sweepInterval, logger);
 
-    private async Task EnqueueAsync(OrganizationId org, Guid account, string key, string payload)
-        => Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "msg:" + key, payload).ConfigureAwait(false));
+    private async Task EnqueueAsync(OrganizationId organization, Guid account, string key, string payload)
+        => Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "msg:" + key, payload).ConfigureAwait(false));
 
-    private Task MakeDueAsync(OrganizationId org)
-        => this.ExecAsync($"UPDATE omni_inbound_event SET next_attempt_at = now() - interval '1 second' WHERE organization_id = '{org.Value}' AND processed_at IS NULL;");
+    private Task MakeDueAsync(OrganizationId organization)
+        => this.ExecAsync($"UPDATE omni_inbound_event SET next_attempt_at = now() - interval '1 second' WHERE organization_id = '{organization.Value}' AND processed_at IS NULL;");
 
-    private async Task<(OrganizationId Org, Guid AccountId)> SeedAccountAsync(string slug)
+    private async Task<(OrganizationId Organization, Guid AccountId)> SeedAccountAsync(string slug)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         await this.ExecAsync(
-            $"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);")
+            $"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);")
             .ConfigureAwait(false);
         Guid accountId = Guid.CreateVersion7();
         _ = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = accountId,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo CSKH",
             State = ChannelAccountState.Active,
             CreatedByMemberId = MemberId.NewVersion7(),
         }).ConfigureAwait(false);
-        return (org, accountId);
+        return (organization, accountId);
     }
 
     private async Task ExecAsync(string sql)

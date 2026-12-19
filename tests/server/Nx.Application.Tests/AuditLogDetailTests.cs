@@ -86,10 +86,10 @@ public sealed class AuditLogDetailTests
         Assert.Equal(SystemRoleCatalog.MemberSlug, roles[0].GetString());
     }
 
-    private static async Task<AuditLogListItem> NewestAsync(InMemoryIdentityStore store, OrganizationId orgId, AuditAction action)
+    private static async Task<AuditLogListItem> NewestAsync(InMemoryIdentityStore store, OrganizationId organizationId, AuditAction action)
     {
         IReadOnlyList<AuditLogListItem> rows = await store
-            .ListAuditLogAsync(orgId, new AuditLogQuery { Action = action, Limit = 10 })
+            .ListAuditLogAsync(organizationId, new AuditLogQuery { Action = action, Limit = 10 })
             .ConfigureAwait(true);
         Assert.NotEmpty(rows);
         return rows[0];
@@ -102,17 +102,17 @@ public sealed class AuditLogDetailTests
         InMemoryIdentityStore store = new();
         NoopRealtimeControl realtimeControl = new();
         OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, store, realtimeControl, time), realtimeControl, time);
-        (OrganizationId orgId, MemberId ownerId) = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(
+        (OrganizationId organizationId, MemberId ownerId) = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(
             new BootstrapOrganizationCommand
             {
-                OrganizationSlug = "detail-org",
-                OrganizationName = "Detail Org",
+                OrganizationSlug = "detail-organization",
+                OrganizationName = "Detail Organization",
                 OwnerEmail = "owner@detail.vn",
                 OwnerDisplayName = "Owner",
                 OwnerPassword = "Owner-Password-123!",
             }).ConfigureAwait(true);
 
-        IReadOnlyList<OrganizationRoleDefinition> roles = await store.ListOrganizationRolesAsync(orgId).ConfigureAwait(true);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await store.ListOrganizationRolesAsync(organizationId).ConfigureAwait(true);
         OrganizationRoleDefinition? ownerRole = null;
         for (int i = 0; i < roles.Count; i++)
         {
@@ -123,7 +123,7 @@ public sealed class AuditLogDetailTests
         }
 
         RequestContext ctx = new(
-            orgId,
+            organizationId,
             ownerId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),

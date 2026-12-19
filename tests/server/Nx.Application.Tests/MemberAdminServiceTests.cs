@@ -336,11 +336,11 @@ public sealed class MemberAdminServiceTests
             FakeTimeProvider time = new(s_now);
             InMemoryIdentityStore store = new();
             RecordingRealtimeControl realtime = new();
-            (OrganizationId orgId, MemberId ownerId) = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(
+            (OrganizationId organizationId, MemberId ownerId) = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(
                 new BootstrapOrganizationCommand
                 {
-                    OrganizationSlug = "admin-org",
-                    OrganizationName = "Admin Org",
+                    OrganizationSlug = "admin-organization",
+                    OrganizationName = "Admin Organization",
                     OwnerEmail = "owner@admin.vn",
                     OwnerDisplayName = "Owner",
                     OwnerPassword = "Owner-Password-123!",
@@ -349,16 +349,16 @@ public sealed class MemberAdminServiceTests
             MemberPermissionResolver resolver = new(store, store, store, realtime, time);
             MemberAdminService service = new(store, store, store, resolver, realtime, time);
             Fixture fixture = new(store, service, realtime, default);
-            RequestContext owner = await fixture.ContextForAsync(orgId, ownerId, SystemRoleCatalog.OwnerSlug).ConfigureAwait(false);
+            RequestContext owner = await fixture.ContextForAsync(organizationId, ownerId, SystemRoleCatalog.OwnerSlug).ConfigureAwait(false);
             return new Fixture(store, service, realtime, owner);
         }
 
         public Task<RequestContext> ContextForAsync(MemberId memberId, string roleSlug)
             => this.ContextForAsync(this.Owner.OrganizationId, memberId, roleSlug);
 
-        public async Task<RequestContext> ContextForAsync(OrganizationId orgId, MemberId memberId, string roleSlug)
+        public async Task<RequestContext> ContextForAsync(OrganizationId organizationId, MemberId memberId, string roleSlug)
         {
-            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
             OrganizationRoleDefinition? role = null;
             for (int i = 0; i < roles.Count; i++)
             {
@@ -370,7 +370,7 @@ public sealed class MemberAdminServiceTests
 
             Assert.NotNull(role);
             return new RequestContext(
-                orgId,
+                organizationId,
                 memberId,
                 DeviceSessionId.NewVersion7(),
                 Guid.NewGuid(),
@@ -384,8 +384,8 @@ public sealed class MemberAdminServiceTests
 
         public async Task<MemberId> AddMemberAsync(string email, string name, string roleSlug)
         {
-            OrganizationId orgId = this.Owner.OrganizationId;
-            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+            OrganizationId organizationId = this.Owner.OrganizationId;
+            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
             RoleId roleId = default;
             for (int i = 0; i < roles.Count; i++)
             {
@@ -397,10 +397,10 @@ public sealed class MemberAdminServiceTests
 
             MemberId id = MemberId.NewVersion7();
             await this.Store.CreateProvisionedMemberAsync(
-                orgId,
+                organizationId,
                 new MemberRecord
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = id,
                     DisplayName = name,
                     EmailNormalized = email,
@@ -410,22 +410,22 @@ public sealed class MemberAdminServiceTests
                     CreatedAt = s_now,
                 },
                 [new MemberRoleAssignment(roleId, null)],
-                AuditLogEntry.Create(orgId, this.Owner.MemberId, AuditAction.MemberProvisioned, s_now, targetMemberId: id))
+                AuditLogEntry.Create(organizationId, this.Owner.MemberId, AuditAction.MemberProvisioned, s_now, targetMemberId: id))
                 .ConfigureAwait(false);
             return id;
         }
 
         public async Task<DeviceSessionId> AddSessionAsync(MemberId memberId)
         {
-            OrganizationId orgId = this.Owner.OrganizationId;
+            OrganizationId organizationId = this.Owner.OrganizationId;
             DeviceSessionId sessionId = DeviceSessionId.NewVersion7();
             _ = await this.Store.CompletePasswordSignInAsync(
-                orgId,
+                organizationId,
                 memberId,
                 activateMember: false,
                 new DeviceSessionRecord
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = sessionId,
                     MemberId = memberId,
                     DeviceId = Guid.NewGuid(),
@@ -436,7 +436,7 @@ public sealed class MemberAdminServiceTests
                     IdleExpiresAt = s_now.AddDays(30),
                     AbsoluteExpiresAt = s_now.AddDays(90),
                 },
-                AuditLogEntry.Create(orgId, memberId, AuditAction.PasswordSignInSucceeded, s_now, targetMemberId: memberId))
+                AuditLogEntry.Create(organizationId, memberId, AuditAction.PasswordSignInSucceeded, s_now, targetMemberId: memberId))
                 .ConfigureAwait(false);
             return sessionId;
         }

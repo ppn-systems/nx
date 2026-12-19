@@ -20,8 +20,8 @@ namespace Nx.Application.Tests;
 
 public sealed class ChannelAccountManagerServiceTests
 {
-    private static readonly OrganizationId s_orgA = new(Guid.Parse("01930000-0000-7000-8000-00000000e001"));
-    private static readonly OrganizationId s_orgB = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
+    private static readonly OrganizationId s_organizationA = new(Guid.Parse("01930000-0000-7000-8000-00000000e001"));
+    private static readonly OrganizationId s_organizationB = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
     private static readonly MemberId s_supervisor = new(Guid.Parse("01930000-0000-7000-8000-00000000e101"));
     private static readonly MemberId s_agent = new(Guid.Parse("01930000-0000-7000-8000-00000000e102"));
     private static readonly MemberId s_invited = new(Guid.Parse("01930000-0000-7000-8000-00000000e103"));
@@ -45,7 +45,7 @@ public sealed class ChannelAccountManagerServiceTests
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
-        Assert.Null((await _store.GetChannelAccountAsync(s_orgA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
+        Assert.Null((await _store.GetChannelAccountAsync(s_organizationA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class ChannelAccountManagerServiceTests
         OpStatus status = await service.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_agent.Value).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
-        Assert.Equal(s_agent, (await _store.GetChannelAccountAsync(s_orgA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
+        Assert.Equal(s_agent, (await _store.GetChannelAccountAsync(s_organizationA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class ChannelAccountManagerServiceTests
         OpStatus status = await service.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_outsider.Value).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, status);
-        Assert.Null((await _store.GetChannelAccountAsync(s_orgA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
+        Assert.Null((await _store.GetChannelAccountAsync(s_organizationA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class ChannelAccountManagerServiceTests
 
         Assert.Equal(OpStatus.Invalid, await service.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_invited.Value).ConfigureAwait(true));
         Assert.Equal(OpStatus.Invalid, await service.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_disabled.Value).ConfigureAwait(true));
-        Assert.Null((await _store.GetChannelAccountAsync(s_orgA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
+        Assert.Null((await _store.GetChannelAccountAsync(s_organizationA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public sealed class ChannelAccountManagerServiceTests
         OpStatus status = await service.SetChannelAccountManagerAsync(Supervisor(), s_accountId, Guid.Empty).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
-        Assert.Null((await _store.GetChannelAccountAsync(s_orgA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
+        Assert.Null((await _store.GetChannelAccountAsync(s_organizationA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class ChannelAccountManagerServiceTests
         Assert.Equal(OpStatus.Ok, await service.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_agent.Value).ConfigureAwait(true));
 
         Assert.Equal(OpStatus.Ok, await service.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_agent.Value).ConfigureAwait(true));
-        Assert.Equal(s_agent, (await _store.GetChannelAccountAsync(s_orgA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
+        Assert.Equal(s_agent, (await _store.GetChannelAccountAsync(s_organizationA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
     }
 
     private static RequestContext Supervisor() => Ctx(s_supervisor, Permissions.OmnichannelChannelAccountManage);
@@ -136,14 +136,14 @@ public sealed class ChannelAccountManagerServiceTests
     {
         return new RequestContext
         {
-            OrganizationId = s_orgA,
+            OrganizationId = s_organizationA,
             MemberId = member,
             ConnectionKey = 1,
             Permissions = EffectivePermissionSet.FromDefinitions(
             [
                 new OrganizationRoleDefinition
                 {
-                    OrganizationId = s_orgA,
+                    OrganizationId = s_organizationA,
                     Id = RoleId.NewVersion7(),
                     Slug = "test",
                     DisplayName = "Test",
@@ -160,16 +160,16 @@ public sealed class ChannelAccountManagerServiceTests
 
     private async Task<OmnichannelService> CreateAsync()
     {
-        await this.SeedMemberAsync(s_orgA, s_supervisor, MemberStatus.Active).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_orgA, s_agent, MemberStatus.Active).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_orgA, s_invited, MemberStatus.Invited).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_orgA, s_disabled, MemberStatus.Disabled).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_orgA, s_inactiveSupervisor, MemberStatus.Disabled).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_orgB, s_outsider, MemberStatus.Active).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organizationA, s_supervisor, MemberStatus.Active).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organizationA, s_agent, MemberStatus.Active).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organizationA, s_invited, MemberStatus.Invited).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organizationA, s_disabled, MemberStatus.Disabled).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organizationA, s_inactiveSupervisor, MemberStatus.Disabled).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organizationB, s_outsider, MemberStatus.Active).ConfigureAwait(false);
 
         _store.SeedAccount(new ChannelAccountRecord
         {
-            OrganizationId = s_orgA,
+            OrganizationId = s_organizationA,
             Id = s_accountId,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Shop",
@@ -182,12 +182,12 @@ public sealed class ChannelAccountManagerServiceTests
         return OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time, new InMemoryRoutingStore(_store, _time));
     }
 
-    private Task SeedMemberAsync(OrganizationId org, MemberId member, MemberStatus status)
+    private Task SeedMemberAsync(OrganizationId organization, MemberId member, MemberStatus status)
         => _identity.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{member.Value:N}@example.test",
@@ -199,7 +199,7 @@ public sealed class ChannelAccountManagerServiceTests
             [],
             new AuditLogEntry
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,

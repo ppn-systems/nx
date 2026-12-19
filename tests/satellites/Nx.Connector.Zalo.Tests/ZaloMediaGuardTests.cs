@@ -22,7 +22,7 @@ public sealed class ZaloMediaGuardTests
 {
     private const string AvatarUrl = "https://s120-ava-talk.zadn.vn/a/b/avatar.jpg?token=SECRET";
 
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly FakeBlobStore _blobs = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
 
@@ -44,7 +44,7 @@ public sealed class ZaloMediaGuardTests
         ScriptedHandler handler = new ScriptedHandler().Route(AvatarUrl, () => MediaBytes.Ok(MediaBytes.Png));
         ZaloMediaRehoster rehoster = this.Rehoster(handler, "198.18.0.1");
 
-        RehostedMedia? result = await rehoster.RehostAvatarAsync(this._org, AvatarUrl, default).ConfigureAwait(true);
+        RehostedMedia? result = await rehoster.RehostAvatarAsync(this._organization, AvatarUrl, default).ConfigureAwait(true);
 
         Assert.Null(result);
         Assert.Empty(handler.Requested);
@@ -58,7 +58,7 @@ public sealed class ZaloMediaGuardTests
         ScriptedHandler handler = new ScriptedHandler().Route(AvatarUrl, () => MediaBytes.Ok([]));
         ZaloMediaRehoster rehoster = this.Rehoster(handler, "8.8.8.8");
 
-        RehostedMedia? result = await rehoster.RehostAvatarAsync(this._org, AvatarUrl, default).ConfigureAwait(true);
+        RehostedMedia? result = await rehoster.RehostAvatarAsync(this._organization, AvatarUrl, default).ConfigureAwait(true);
 
         Assert.Null(result);
         _ = Assert.Single(handler.Requested);

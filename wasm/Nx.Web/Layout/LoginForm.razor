@@ -13,8 +13,8 @@
             @if (_screen.AsksForOrganization)
             {
                 <div class="field">
-                    <label class="field__label" for="login-org">@L["Login_Org"]</label>
-                    <input id="login-org" name="organization" type="text" maxlength="@Nx.Contracts.Identity.C2S.SignInWithPassword.MaxOrganizationSlug" autocomplete="organization" @bind="_screen.OrganizationSlug" @bind:event="oninput" />
+                    <label class="field__label" for="login-organization">@L["Login_Organization"]</label>
+                    <input id="login-organization" name="organization" type="text" maxlength="@Nx.Contracts.Identity.C2S.SignInWithPassword.MaxOrganizationSlug" autocomplete="organization" @bind="_screen.OrganizationSlug" @bind:event="oninput" />
                 </div>
             }
             <div class="field">

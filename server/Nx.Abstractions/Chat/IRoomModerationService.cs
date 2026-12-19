@@ -57,7 +57,7 @@ public interface IRoomModerationService
         int disappearingSeconds,
         CancellationToken ct = default);
 
-    /// <summary>Deletes/archives a room (owner or org admin only).</summary>
+    /// <summary>Deletes/archives a room (owner or organization admin only).</summary>
     Task<OpStatus> DeleteRoomAsync(
         RequestContext context,
         RoomId roomId,

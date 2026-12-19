@@ -64,7 +64,7 @@ them.
 | CommunityToolkit.Mvvm source generators (`[ObservableProperty]` on partial properties, `[RelayCommand]`) | Zero reflection. Generated INPC is trim/AOT-safe. |
 | `ListBox`/`ItemsControl` + `VirtualizingStackPanel`, chronological order, explicit anchor management | Built into Avalonia 12 core. `ItemsRepeater` is not in core; verify package status before using it. |
 | Messages carry `width/height` (+ TBD blurhash) for media | Reserved sizes keep the virtualizer from jumping during scroll and history paging. |
-| One SQLite DB per (server, org, account) | Mirrors Mattermost/Rocket.Chat mobile. One scope = one database file, so retention and removal act on a single scope. No cross-tenant joins are possible. |
+| One SQLite DB per (server, organization, account) | Mirrors Mattermost/Rocket.Chat mobile. One scope = one database file, so retention and removal act on a single scope. No cross-tenant joins are possible. |
 | Per-room sync cursors + outbox with client message id | Idempotent resend after reconnect or resume. Dedupe optimistic echoes (`chat-domain`). |
 | Embed Inter (`Avalonia.Fonts.Inter`) in `Nx.Shell`; rely on OS color emoji fallback | Consistent Vietnamese typography across desktop/mobile; system fonts handle color emoji natively. |
 | Fluent theme + token resource dictionaries; Light/Dark/System via `ThemeVariant` | Matches existing team conventions. Theme changes need no restyle. |
@@ -143,5 +143,5 @@ tests/app/Nx.UI.Tests      xunit 2.9.x + Avalonia.Headless + Avalonia.Skia view 
 - TBD: Push relay for self-hosted servers. Store-signed apps cannot give their FCM/APNs keys to
   self-hosters, so a central Nx push gateway is needed (the Rocket.Chat gateway / Mattermost
   HPNS lesson). The gateway is owned by the server/push skill.
-- TBD: SaaS org→node routing (per-org hostname vs redirect after sign-in).
+- TBD: SaaS organization→node routing (per-organization hostname vs redirect after sign-in).
 - TBD: Markdown subset parser (hand-written vs a trimmed Markdig).

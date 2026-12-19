@@ -73,19 +73,19 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
         PostgresIdentityStores store = new(_runtimeDataSource);
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        OrganizationId orgId = OrganizationId.NewVersion7();
+        OrganizationId organizationId = OrganizationId.NewVersion7();
         MemberId memberId = MemberId.NewVersion7();
         await store.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = orgId,
+            Id = organizationId,
             Slug = "pg-ws",
-            Name = "PG WS Org",
+            Name = "PG WS Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).ConfigureAwait(false);
 
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(orgId, now);
-        await store.Roles.EnsureSystemRolesSeededAsync(orgId, systemRoles).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, now);
+        await store.Roles.EnsureSystemRolesSeededAsync(organizationId, systemRoles).ConfigureAwait(false);
         RoleId memberRoleId = default;
         for (int i = 0; i < systemRoles.Count; i++)
         {
@@ -99,10 +99,10 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
         TestPbkdf2Config.EnsureFastIterations();
         string passwordHash = Pbkdf2.Encoded.Hash("Test-Password-123!");
         await store.Credentials.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = "PG User",
                 EmailNormalized = "user@pgws.vn",
@@ -114,7 +114,7 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
             [new MemberRoleAssignment(memberRoleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,

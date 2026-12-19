@@ -26,10 +26,10 @@ public sealed class OmnichannelRealtimeNotifierTests
     [Fact]
     public async Task PublishChannelAccountStatusChanged_RedactedToReadersFirst_FullToAccountManagersSecond()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
         ChannelAccountRecord account = new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = Guid.NewGuid(),
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Account",
@@ -38,10 +38,10 @@ public sealed class OmnichannelRealtimeNotifierTests
             CreatedByMemberId = RealtimeIds.NewMember(),
         };
 
-        await this.Create().PublishChannelAccountStatusChangedAsync(org, account, CancellationToken.None);
+        await this.Create().PublishChannelAccountStatusChangedAsync(organization, account, CancellationToken.None);
 
         Assert.Equal(
-            [RealtimeIds.Omnichannel(org), RealtimeIds.OmnichannelAccountManager(org)],
+            [RealtimeIds.Omnichannel(organization), RealtimeIds.OmnichannelAccountManager(organization)],
             _kit.Broadcaster.Multicasts.Select(m => m.Group));
         Assert.All(_kit.Broadcaster.Multicasts, m => Assert.Equal(ChannelAccountStatusChangedEvent.StaticOpCode, m.OpCode));
         Assert.Equal(string.Empty, ChannelAccountStatusChangedEvent.Deserialize(_kit.Broadcaster.Multicasts[0].Bytes).Account.StateReason);
@@ -51,15 +51,15 @@ public sealed class OmnichannelRealtimeNotifierTests
     [Fact]
     public async Task PublishQuickRepliesChanged_PersonalScope_SendsOnlyToOwnerConnections_NeverMulticasts()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
-        OrganizationId otherOrg = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        OrganizationId otherOrganization = RealtimeIds.NewOrganization();
         MemberId owner = RealtimeIds.NewMember();
-        TestConnection ownerFirst = _kit.Connect(org, owner);
-        TestConnection ownerSecond = _kit.Connect(org, owner);
-        TestConnection otherMember = _kit.Connect(org, RealtimeIds.NewMember());
-        TestConnection foreignSameId = _kit.Connect(otherOrg, owner);
+        TestConnection ownerFirst = _kit.Connect(organization, owner);
+        TestConnection ownerSecond = _kit.Connect(organization, owner);
+        TestConnection otherMember = _kit.Connect(organization, RealtimeIds.NewMember());
+        TestConnection foreignSameId = _kit.Connect(otherOrganization, owner);
 
-        await this.Create().PublishQuickRepliesChangedAsync(org, QuickReplyScope.Personal, owner, CancellationToken.None);
+        await this.Create().PublishQuickRepliesChangedAsync(organization, QuickReplyScope.Personal, owner, CancellationToken.None);
 
         Assert.Empty(_kit.Broadcaster.Multicasts);
         Assert.Equal([QuickRepliesChangedEvent.StaticOpCode], ownerFirst.OpCodes);
@@ -71,10 +71,10 @@ public sealed class OmnichannelRealtimeNotifierTests
     [Fact]
     public async Task PublishQuickRepliesChanged_PersonalScopeWithoutOwner_SendsNothing()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
-        TestConnection connection = _kit.Connect(org, RealtimeIds.NewMember());
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        TestConnection connection = _kit.Connect(organization, RealtimeIds.NewMember());
 
-        await this.Create().PublishQuickRepliesChangedAsync(org, QuickReplyScope.Personal, null, CancellationToken.None);
+        await this.Create().PublishQuickRepliesChangedAsync(organization, QuickReplyScope.Personal, null, CancellationToken.None);
 
         Assert.Empty(_kit.Broadcaster.Multicasts);
         Assert.Empty(connection.Received);
@@ -83,15 +83,15 @@ public sealed class OmnichannelRealtimeNotifierTests
     [Fact]
     public async Task PublishZaloQrLoginUpdated_SendsOnlyToRequesterConnectionsOfThatOrganization()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
-        OrganizationId otherOrg = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        OrganizationId otherOrganization = RealtimeIds.NewOrganization();
         MemberId requester = RealtimeIds.NewMember();
-        TestConnection own = _kit.Connect(org, requester);
-        TestConnection otherMember = _kit.Connect(org, RealtimeIds.NewMember());
-        TestConnection foreignSameId = _kit.Connect(otherOrg, requester);
+        TestConnection own = _kit.Connect(organization, requester);
+        TestConnection otherMember = _kit.Connect(organization, RealtimeIds.NewMember());
+        TestConnection foreignSameId = _kit.Connect(otherOrganization, requester);
         ZaloQrLoginUpdate update = new(Guid.NewGuid(), ZaloQrLoginStatus.Pending, string.Empty, 0, Guid.NewGuid(), string.Empty);
 
-        await this.Create().PublishZaloQrLoginUpdatedAsync(org, requester, update, CancellationToken.None);
+        await this.Create().PublishZaloQrLoginUpdatedAsync(organization, requester, update, CancellationToken.None);
 
         Assert.Empty(_kit.Broadcaster.Multicasts);
         Assert.Equal([ZaloQrLoginUpdatedEvent.StaticOpCode], own.OpCodes);
@@ -102,17 +102,17 @@ public sealed class OmnichannelRealtimeNotifierTests
     [Fact]
     public async Task PublishChannelContactChanged_NoConversations_ReachesManagersOnly()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
         ContactProfile contact = new() { Id = Guid.NewGuid(), DisplayName = "Contact" };
-        TestConnection manager = _kit.Connect(org, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign);
-        TestConnection reader = _kit.Connect(org, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.OmnichannelManager(org), manager.Connection, CancellationToken.None);
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(org), manager.Connection, CancellationToken.None);
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(org), reader.Connection, CancellationToken.None);
+        TestConnection manager = _kit.Connect(organization, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign);
+        TestConnection reader = _kit.Connect(organization, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.OmnichannelManager(organization), manager.Connection, CancellationToken.None);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), manager.Connection, CancellationToken.None);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), reader.Connection, CancellationToken.None);
 
-        await this.Create().PublishChannelContactChangedAsync(org, contact, [], CancellationToken.None);
+        await this.Create().PublishChannelContactChangedAsync(organization, contact, [], CancellationToken.None);
 
-        Assert.Equal(RealtimeIds.OmnichannelManager(org), Assert.Single(_kit.Broadcaster.Multicasts).Group);
+        Assert.Equal(RealtimeIds.OmnichannelManager(organization), Assert.Single(_kit.Broadcaster.Multicasts).Group);
         Assert.Equal([ContactChangedEvent.StaticOpCode], manager.OpCodes);
         Assert.Empty(reader.Received);
     }
@@ -120,16 +120,16 @@ public sealed class OmnichannelRealtimeNotifierTests
     [Fact]
     public async Task PublishRoutingSettingsChanged_AnotherOrganizationGroup_ReceivesNothing()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
-        OrganizationId otherOrg = RealtimeIds.NewOrg();
-        TestConnection reader = _kit.Connect(org, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
-        TestConnection foreignReader = _kit.Connect(otherOrg, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(org), reader.Connection, CancellationToken.None);
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(otherOrg), foreignReader.Connection, CancellationToken.None);
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        OrganizationId otherOrganization = RealtimeIds.NewOrganization();
+        TestConnection reader = _kit.Connect(organization, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
+        TestConnection foreignReader = _kit.Connect(otherOrganization, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), reader.Connection, CancellationToken.None);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(otherOrganization), foreignReader.Connection, CancellationToken.None);
 
-        await this.Create().PublishRoutingSettingsChangedAsync(org, Guid.NewGuid(), CancellationToken.None);
+        await this.Create().PublishRoutingSettingsChangedAsync(organization, Guid.NewGuid(), CancellationToken.None);
 
-        Assert.Equal(RealtimeIds.Omnichannel(org), Assert.Single(_kit.Broadcaster.Multicasts).Group);
+        Assert.Equal(RealtimeIds.Omnichannel(organization), Assert.Single(_kit.Broadcaster.Multicasts).Group);
         Assert.Equal([RoutingSettingsChangedEvent.StaticOpCode], reader.OpCodes);
         Assert.Empty(foreignReader.Received);
     }

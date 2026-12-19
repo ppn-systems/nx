@@ -8,7 +8,7 @@ Report vulnerabilities privately via **GitHub Security Advisories** on `ppn-syst
 
 - Affected component (`Nx.Host`, `Nx.Sidecar`, `Nx.Connector.*`, `Nx.Socket`, `Nx.Contracts.*`)
 - Steps to reproduce or proof of concept
-- Potential impact (cross-org access, auth bypass, key pinning bypass, PII/token exposure)
+- Potential impact (cross-organization access, auth bypass, key pinning bypass, PII/token exposure)
 
 ## Security Baselines
 

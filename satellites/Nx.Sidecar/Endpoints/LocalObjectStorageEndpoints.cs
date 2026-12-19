@@ -80,7 +80,7 @@ internal static class LocalObjectStorageEndpoints
 
     private static string ResolveDevObjectPath(string rootDir, Guid organizationId, Guid objectId)
     {
-        string orgFolder = Path.Combine(rootDir, organizationId.ToString("N"));
-        return Path.Combine(orgFolder, objectId.ToString("N"));
+        string organizationFolder = Path.Combine(rootDir, organizationId.ToString("N"));
+        return Path.Combine(organizationFolder, objectId.ToString("N"));
     }
 }

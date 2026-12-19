@@ -82,158 +82,158 @@ public sealed class OmnichannelInboundPayloadRedactionIntegrationTests : IAsyncL
     [Fact]
     public async Task ProcessedBeforeCutoff_PayloadBecomesEmptyObject_KeyAndProcessedAtKept()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("redact-a").ConfigureAwait(true);
-        Guid id = await this.ProcessedAsync(org, account, "k1", s_old).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("redact-a").ConfigureAwait(true);
+        Guid id = await this.ProcessedAsync(organization, account, "k1", s_old).ConfigureAwait(true);
 
-        int redacted = await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(org, s_cutoff, 10).ConfigureAwait(true);
+        int redacted = await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(organization, s_cutoff, 10).ConfigureAwait(true);
 
         Assert.Equal(1, redacted);
-        Assert.Equal("{}", await this.ScalarAsync<string>($"SELECT payload::text FROM omni_inbound_event WHERE organization_id = '{org.Value}' AND id = '{id}';").ConfigureAwait(true));
-        Assert.Equal("k1", await this.ScalarAsync<string>($"SELECT provider_event_key FROM omni_inbound_event WHERE organization_id = '{org.Value}' AND id = '{id}';").ConfigureAwait(true));
-        Assert.True(await this.ScalarAsync<bool>($"SELECT processed_at = '2026-12-19T00:00:00Z' FROM omni_inbound_event WHERE organization_id = '{org.Value}' AND id = '{id}';").ConfigureAwait(true));
+        Assert.Equal("{}", await this.ScalarAsync<string>($"SELECT payload::text FROM omni_inbound_event WHERE organization_id = '{organization.Value}' AND id = '{id}';").ConfigureAwait(true));
+        Assert.Equal("k1", await this.ScalarAsync<string>($"SELECT provider_event_key FROM omni_inbound_event WHERE organization_id = '{organization.Value}' AND id = '{id}';").ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT processed_at = '2026-12-19T00:00:00Z' FROM omni_inbound_event WHERE organization_id = '{organization.Value}' AND id = '{id}';").ConfigureAwait(true));
     }
 
     [Fact]
     public async Task ProcessedAfterCutoff_PayloadKept()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("redact-new").ConfigureAwait(true);
-        _ = await this.ProcessedAsync(org, account, "k1", s_cutoff.AddHours(1)).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("redact-new").ConfigureAwait(true);
+        _ = await this.ProcessedAsync(organization, account, "k1", s_cutoff.AddHours(1)).ConfigureAwait(true);
 
-        Assert.Equal(0, await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(org, s_cutoff, 10).ConfigureAwait(true));
-        Assert.Equal(1, await this.CountPsidAsync(org).ConfigureAwait(true));
+        Assert.Equal(0, await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(organization, s_cutoff, 10).ConfigureAwait(true));
+        Assert.Equal(1, await this.CountPsidAsync(organization).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task UnprocessedAndDeadLettered_PayloadKept_EvenWhenOld()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("redact-open").ConfigureAwait(true);
-        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "pending", Payload()).ConfigureAwait(true));
-        InboundEventRecord dead = await this.EnqueueAndClaimAsync(org, account, "dead").ConfigureAwait(true);
-        await _stores.InboundEvents.DeadLetterInboundEventAsync(org, dead.Id, "poison").ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE omni_inbound_event SET received_at = '2026-01-01T00:00:00Z' WHERE organization_id = '{org.Value}';").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("redact-open").ConfigureAwait(true);
+        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "pending", Payload()).ConfigureAwait(true));
+        InboundEventRecord dead = await this.EnqueueAndClaimAsync(organization, account, "dead").ConfigureAwait(true);
+        await _stores.InboundEvents.DeadLetterInboundEventAsync(organization, dead.Id, "poison").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_inbound_event SET received_at = '2026-01-01T00:00:00Z' WHERE organization_id = '{organization.Value}';").ConfigureAwait(true);
 
-        Assert.Equal(0, await _stores.InboundEvents.RedactProcessedInboundPayloadsAsync(org, s_cutoff, 10).ConfigureAwait(true));
-        Assert.Equal(2, await this.CountPsidAsync(org).ConfigureAwait(true));
+        Assert.Equal(0, await _stores.InboundEvents.RedactProcessedInboundPayloadsAsync(organization, s_cutoff, 10).ConfigureAwait(true));
+        Assert.Equal(2, await this.CountPsidAsync(organization).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task DroppedDisabledPageEvent_IsRedacted()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("redact-disabled").ConfigureAwait(true);
-        await _stores!.Accounts.SetChannelAccountStateAsync(org, account, ChannelAccountState.Disabled, "disconnected").ConfigureAwait(true);
-        Guid id = await this.ProcessedAsync(org, account, "dropped", s_old).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("redact-disabled").ConfigureAwait(true);
+        await _stores!.Accounts.SetChannelAccountStateAsync(organization, account, ChannelAccountState.Disabled, "disconnected").ConfigureAwait(true);
+        Guid id = await this.ProcessedAsync(organization, account, "dropped", s_old).ConfigureAwait(true);
 
-        Assert.Equal(1, await _stores.InboundEvents.RedactProcessedInboundPayloadsAsync(org, s_cutoff, 10).ConfigureAwait(true));
-        Assert.Equal("{}", await this.ScalarAsync<string>($"SELECT payload::text FROM omni_inbound_event WHERE organization_id = '{org.Value}' AND id = '{id}';").ConfigureAwait(true));
+        Assert.Equal(1, await _stores.InboundEvents.RedactProcessedInboundPayloadsAsync(organization, s_cutoff, 10).ConfigureAwait(true));
+        Assert.Equal("{}", await this.ScalarAsync<string>($"SELECT payload::text FROM omni_inbound_event WHERE organization_id = '{organization.Value}' AND id = '{id}';").ConfigureAwait(true));
     }
 
     [Fact]
     public async Task RedactedRow_StillDedupes()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("redact-dedupe").ConfigureAwait(true);
-        _ = await this.ProcessedAsync(org, account, "k1", s_old).ConfigureAwait(true);
-        _ = await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(org, s_cutoff, 10).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("redact-dedupe").ConfigureAwait(true);
+        _ = await this.ProcessedAsync(organization, account, "k1", s_old).ConfigureAwait(true);
+        _ = await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(organization, s_cutoff, 10).ConfigureAwait(true);
 
-        Assert.False(await _stores.InboundEvents.TryEnqueueInboundEventAsync(org, account, "k1", Payload()).ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.False(await _stores.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "k1", Payload()).ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Redaction_IsIdempotent()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("redact-idem").ConfigureAwait(true);
-        _ = await this.ProcessedAsync(org, account, "k1", s_old).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("redact-idem").ConfigureAwait(true);
+        _ = await this.ProcessedAsync(organization, account, "k1", s_old).ConfigureAwait(true);
 
-        Assert.Equal(1, await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(org, s_cutoff, 10).ConfigureAwait(true));
-        Assert.Equal(0, await _stores.InboundEvents.RedactProcessedInboundPayloadsAsync(org, s_cutoff, 10).ConfigureAwait(true));
+        Assert.Equal(1, await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(organization, s_cutoff, 10).ConfigureAwait(true));
+        Assert.Equal(0, await _stores.InboundEvents.RedactProcessedInboundPayloadsAsync(organization, s_cutoff, 10).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task LimitIsHonoured()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("redact-limit").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("redact-limit").ConfigureAwait(true);
         for (int i = 0; i < 3; i++)
         {
-            _ = await this.ProcessedAsync(org, account, "k" + i, s_old.AddMinutes(i)).ConfigureAwait(true);
+            _ = await this.ProcessedAsync(organization, account, "k" + i, s_old.AddMinutes(i)).ConfigureAwait(true);
         }
 
-        Assert.Equal(2, await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(org, s_cutoff, 2).ConfigureAwait(true));
-        Assert.Equal(1, await _stores.InboundEvents.RedactProcessedInboundPayloadsAsync(org, s_cutoff, 2).ConfigureAwait(true));
-        _ = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _stores.InboundEvents.RedactProcessedInboundPayloadsAsync(org, s_cutoff, 0)).ConfigureAwait(true);
+        Assert.Equal(2, await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(organization, s_cutoff, 2).ConfigureAwait(true));
+        Assert.Equal(1, await _stores.InboundEvents.RedactProcessedInboundPayloadsAsync(organization, s_cutoff, 2).ConfigureAwait(true));
+        _ = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _stores.InboundEvents.RedactProcessedInboundPayloadsAsync(organization, s_cutoff, 0)).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task OtherOrganization_IsNotTouched()
     {
-        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("redact-iso-a").ConfigureAwait(true);
-        (OrganizationId orgB, Guid accountB) = await this.SeedAccountAsync("redact-iso-b").ConfigureAwait(true);
-        _ = await this.ProcessedAsync(orgA, accountA, "k1", s_old).ConfigureAwait(true);
-        _ = await this.ProcessedAsync(orgB, accountB, "k1", s_old).ConfigureAwait(true);
+        (OrganizationId organizationA, Guid accountA) = await this.SeedAccountAsync("redact-iso-a").ConfigureAwait(true);
+        (OrganizationId organizationB, Guid accountB) = await this.SeedAccountAsync("redact-iso-b").ConfigureAwait(true);
+        _ = await this.ProcessedAsync(organizationA, accountA, "k1", s_old).ConfigureAwait(true);
+        _ = await this.ProcessedAsync(organizationB, accountB, "k1", s_old).ConfigureAwait(true);
 
-        Assert.Equal(1, await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(orgA, s_cutoff, 10).ConfigureAwait(true));
-        Assert.Equal(1, await this.CountPsidAsync(orgB).ConfigureAwait(true));
-        Assert.Equal(0, await this.CountPsidAsync(orgA).ConfigureAwait(true));
+        Assert.Equal(1, await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(organizationA, s_cutoff, 10).ConfigureAwait(true));
+        Assert.Equal(1, await this.CountPsidAsync(organizationB).ConfigureAwait(true));
+        Assert.Equal(0, await this.CountPsidAsync(organizationA).ConfigureAwait(true));
 
-        Assert.Equal(1, await _stores.InboundEvents.RedactProcessedInboundPayloadsAsync(orgB, s_cutoff, 10).ConfigureAwait(true));
-        Assert.Equal(0, await this.CountPsidAsync(orgB).ConfigureAwait(true));
+        Assert.Equal(1, await _stores.InboundEvents.RedactProcessedInboundPayloadsAsync(organizationB, s_cutoff, 10).ConfigureAwait(true));
+        Assert.Equal(0, await this.CountPsidAsync(organizationB).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task NoPsidRemainsInTable()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("redact-psid").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("redact-psid").ConfigureAwait(true);
         for (int i = 0; i < 3; i++)
         {
-            _ = await this.ProcessedAsync(org, account, "k" + i, s_old).ConfigureAwait(true);
+            _ = await this.ProcessedAsync(organization, account, "k" + i, s_old).ConfigureAwait(true);
         }
 
-        _ = await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(org, s_cutoff, 10).ConfigureAwait(true);
+        _ = await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(organization, s_cutoff, 10).ConfigureAwait(true);
 
-        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{org.Value}' AND payload::text LIKE '%{Psid}%';").ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{organization.Value}' AND payload::text LIKE '%{Psid}%';").ConfigureAwait(true));
     }
 
     [Fact]
     public async Task ClaimStillIgnoresRedactedRows()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("redact-claim").ConfigureAwait(true);
-        _ = await this.ProcessedAsync(org, account, "k1", s_old).ConfigureAwait(true);
-        _ = await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(org, s_cutoff, 10).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("redact-claim").ConfigureAwait(true);
+        _ = await this.ProcessedAsync(organization, account, "k1", s_old).ConfigureAwait(true);
+        _ = await _stores!.InboundEvents.RedactProcessedInboundPayloadsAsync(organization, s_cutoff, 10).ConfigureAwait(true);
 
-        Assert.Empty(await _stores.InboundEvents.ClaimInboundEventsAsync(org, 10).ConfigureAwait(true));
+        Assert.Empty(await _stores.InboundEvents.ClaimInboundEventsAsync(organization, 10).ConfigureAwait(true));
     }
 
     private static string Payload() => "{\"Psid\":\"" + Psid + "\",\"Text\":\"xin chào\"}";
 
-    private async Task<Guid> ProcessedAsync(OrganizationId org, Guid account, string key, DateTimeOffset processedAt)
+    private async Task<Guid> ProcessedAsync(OrganizationId organization, Guid account, string key, DateTimeOffset processedAt)
     {
-        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, key, Payload()).ConfigureAwait(false));
-        IReadOnlyList<InboundEventRecord> claimed = await _stores.InboundEvents.ClaimInboundEventsAsync(org, 100).ConfigureAwait(false);
+        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, key, Payload()).ConfigureAwait(false));
+        IReadOnlyList<InboundEventRecord> claimed = await _stores.InboundEvents.ClaimInboundEventsAsync(organization, 100).ConfigureAwait(false);
         InboundEventRecord record = claimed.Single(e => e.ProviderEventKey == key);
-        await _stores.InboundEvents.MarkInboundEventProcessedAsync(org, record.Id).ConfigureAwait(false);
-        await this.ExecAsync($"UPDATE omni_inbound_event SET processed_at = '{processedAt:yyyy-MM-ddTHH:mm:ssZ}' WHERE organization_id = '{org.Value}' AND id = '{record.Id}';").ConfigureAwait(false);
+        await _stores.InboundEvents.MarkInboundEventProcessedAsync(organization, record.Id).ConfigureAwait(false);
+        await this.ExecAsync($"UPDATE omni_inbound_event SET processed_at = '{processedAt:yyyy-MM-ddTHH:mm:ssZ}' WHERE organization_id = '{organization.Value}' AND id = '{record.Id}';").ConfigureAwait(false);
         return record.Id;
     }
 
-    private Task<long> CountPsidAsync(OrganizationId org)
-        => this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{org.Value}' AND payload::text LIKE '%{Psid}%';");
+    private Task<long> CountPsidAsync(OrganizationId organization)
+        => this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{organization.Value}' AND payload::text LIKE '%{Psid}%';");
 
-    private async Task<InboundEventRecord> EnqueueAndClaimAsync(OrganizationId org, Guid account, string key)
+    private async Task<InboundEventRecord> EnqueueAndClaimAsync(OrganizationId organization, Guid account, string key)
     {
-        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, key, Payload()).ConfigureAwait(false));
-        return (await _stores.InboundEvents.ClaimInboundEventsAsync(org, 100).ConfigureAwait(false)).Single(e => e.ProviderEventKey == key);
+        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, key, Payload()).ConfigureAwait(false));
+        return (await _stores.InboundEvents.ClaimInboundEventsAsync(organization, 100).ConfigureAwait(false)).Single(e => e.ProviderEventKey == key);
     }
 
-    private async Task<(OrganizationId Org, Guid AccountId)> SeedAccountAsync(string slug)
+    private async Task<(OrganizationId Organization, Guid AccountId)> SeedAccountAsync(string slug)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         await this.ExecAsync(
-            $"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);")
+            $"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);")
             .ConfigureAwait(false);
 
         Guid accountId = Guid.CreateVersion7();
         ChannelAccountRecord saved = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = accountId,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo CSKH",
@@ -241,7 +241,7 @@ public sealed class OmnichannelInboundPayloadRedactionIntegrationTests : IAsyncL
             CreatedByMemberId = MemberId.NewVersion7(),
         }).ConfigureAwait(false);
         Assert.Equal(accountId, saved.Id);
-        return (org, accountId);
+        return (organization, accountId);
     }
 
     private async Task ExecAsync(string sql)

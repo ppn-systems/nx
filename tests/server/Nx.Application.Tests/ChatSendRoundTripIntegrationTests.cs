@@ -79,15 +79,15 @@ public sealed class ChatSendRoundTripIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AppendMessage_TurnCount_IsIndependentOfMembersAndMentions()
     {
-        (OrganizationId org, List<MemberId> pool) = await _harness.SeedOrganizationAsync("rt-ind", 60).ConfigureAwait(true);
-        RoomId small = await _harness.CreateChannelAsync(org, RoomKind.PrivateChannel, pool[0], [.. pool.Take(5)]).ConfigureAwait(true);
-        RoomId large = await _harness.CreateChannelAsync(org, RoomKind.PrivateChannel, pool[0], pool).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> pool) = await _harness.SeedOrganizationAsync("rt-ind", 60).ConfigureAwait(true);
+        RoomId small = await _harness.CreateChannelAsync(organization, RoomKind.PrivateChannel, pool[0], [.. pool.Take(5)]).ConfigureAwait(true);
+        RoomId large = await _harness.CreateChannelAsync(organization, RoomKind.PrivateChannel, pool[0], pool).ConfigureAwait(true);
 
-        _ = await this.WarmAsync(org, small, pool[0]).ConfigureAwait(true);
-        _ = await this.WarmAsync(org, large, pool[0]).ConfigureAwait(true);
+        _ = await this.WarmAsync(organization, small, pool[0]).ConfigureAwait(true);
+        _ = await this.WarmAsync(organization, large, pool[0]).ConfigureAwait(true);
 
-        int smallTurns = await this.MeasureAsync(org, _harness.Request(small, pool[0])).ConfigureAwait(true);
-        int largeTurns = await this.MeasureAsync(org, _harness.Request(large, pool[0], mentions: [.. pool.Skip(1).Take(20)])).ConfigureAwait(true);
+        int smallTurns = await this.MeasureAsync(organization, _harness.Request(small, pool[0])).ConfigureAwait(true);
+        int largeTurns = await this.MeasureAsync(organization, _harness.Request(large, pool[0], mentions: [.. pool.Skip(1).Take(20)])).ConfigureAwait(true);
         _output.WriteLine($"turns: 5 members/no mention = {smallTurns}, 60 members/20 mentions = {largeTurns}");
 
         Assert.True(smallTurns > 0);
@@ -99,12 +99,12 @@ public sealed class ChatSendRoundTripIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AppendMessage_TurnCount_IsAtMostSix_AndReplyAddsNone()
     {
-        (OrganizationId org, List<MemberId> pool) = await _harness.SeedOrganizationAsync("rt-six", 8).ConfigureAwait(true);
-        RoomId room = await _harness.CreateChannelAsync(org, RoomKind.PrivateChannel, pool[0], pool).ConfigureAwait(true);
-        MessageId target = await this.WarmAsync(org, room, pool[1]).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> pool) = await _harness.SeedOrganizationAsync("rt-six", 8).ConfigureAwait(true);
+        RoomId room = await _harness.CreateChannelAsync(organization, RoomKind.PrivateChannel, pool[0], pool).ConfigureAwait(true);
+        MessageId target = await this.WarmAsync(organization, room, pool[1]).ConfigureAwait(true);
 
-        int plain = await this.MeasureAsync(org, _harness.Request(room, pool[0])).ConfigureAwait(true);
-        int reply = await this.MeasureAsync(org, _harness.Request(room, pool[0], replyTo: target)).ConfigureAwait(true);
+        int plain = await this.MeasureAsync(organization, _harness.Request(room, pool[0])).ConfigureAwait(true);
+        int reply = await this.MeasureAsync(organization, _harness.Request(room, pool[0], replyTo: target)).ConfigureAwait(true);
         _output.WriteLine($"turns: plain = {plain}, reply = {reply}");
 
         Assert.True(plain <= MaxTurnsPerPlainSend, $"plain send took {plain} turns");
@@ -114,17 +114,17 @@ public sealed class ChatSendRoundTripIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AppendMessage_DuplicatePreLookup_StillReturnsBeforeTakingTheLock()
     {
-        (OrganizationId org, List<MemberId> pool) = await _harness.SeedOrganizationAsync("rt-dup", 4).ConfigureAwait(true);
-        RoomId room = await _harness.CreateChannelAsync(org, RoomKind.PrivateChannel, pool[0], pool).ConfigureAwait(true);
-        _ = await this.WarmAsync(org, room, pool[0]).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> pool) = await _harness.SeedOrganizationAsync("rt-dup", 4).ConfigureAwait(true);
+        RoomId room = await _harness.CreateChannelAsync(organization, RoomKind.PrivateChannel, pool[0], pool).ConfigureAwait(true);
+        _ = await this.WarmAsync(organization, room, pool[0]).ConfigureAwait(true);
 
         Guid clientId = Guid.CreateVersion7();
-        ChatStoreAppendResult first = await _timeline.AppendMessageAsync(org, _harness.Request(room, pool[0], "once", clientId)).ConfigureAwait(true);
+        ChatStoreAppendResult first = await _timeline.AppendMessageAsync(organization, _harness.Request(room, pool[0], "once", clientId)).ConfigureAwait(true);
         Assert.Equal(ChatStoreAppendStatus.Appended, first.Status);
         long lastSeq = await _harness.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", room.Value).ConfigureAwait(true);
 
         _relay.Reset();
-        ChatStoreAppendResult second = await _timeline.AppendMessageAsync(org, _harness.Request(room, pool[0], "again", clientId)).ConfigureAwait(true);
+        ChatStoreAppendResult second = await _timeline.AppendMessageAsync(organization, _harness.Request(room, pool[0], "again", clientId)).ConfigureAwait(true);
         int turns = _relay.Turns;
         _output.WriteLine($"turns: duplicate = {turns}");
 
@@ -133,17 +133,17 @@ public sealed class ChatSendRoundTripIntegrationTests : IAsyncLifetime
         Assert.Equal(lastSeq, await _harness.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", room.Value).ConfigureAwait(true));
     }
 
-    private async Task<MessageId> WarmAsync(OrganizationId org, RoomId room, MemberId sender)
+    private async Task<MessageId> WarmAsync(OrganizationId organization, RoomId room, MemberId sender)
     {
-        ChatStoreAppendResult warm = await _timeline.AppendMessageAsync(org, _harness.Request(room, sender, "warm-up")).ConfigureAwait(false);
+        ChatStoreAppendResult warm = await _timeline.AppendMessageAsync(organization, _harness.Request(room, sender, "warm-up")).ConfigureAwait(false);
         Assert.Equal(ChatStoreAppendStatus.Appended, warm.Status);
         return warm.Message!.Id;
     }
 
-    private async Task<int> MeasureAsync(OrganizationId org, ChatStoreAppendRequest request)
+    private async Task<int> MeasureAsync(OrganizationId organization, ChatStoreAppendRequest request)
     {
         _relay.Reset();
-        ChatStoreAppendResult result = await _timeline.AppendMessageAsync(org, request).ConfigureAwait(false);
+        ChatStoreAppendResult result = await _timeline.AppendMessageAsync(organization, request).ConfigureAwait(false);
         int turns = _relay.Turns;
         Assert.Equal(ChatStoreAppendStatus.Appended, result.Status);
         return turns;

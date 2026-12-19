@@ -2,9 +2,9 @@
 name: identity-and-deployment
 description: >-
   Use when designing or changing Nx sign-in (pre-provisioned Email + Password, PBKDF2),
-  Nx session tokens and device sessions, org-admin provisioning, org/room roles and
+  Nx session tokens and device sessions, organization-admin provisioning, organization/room roles and
   permissions, per-organization isolation (organization_id in every table and query), SaaS
-  org->node routing, self-host docker compose, server identity keypair and the "choose
+  organization->node routing, self-host docker compose, server identity keypair and the "choose
   server" TOFU trust chain, TLS, backups, upgrades/protocol compatibility, or Vietnam
   PDP Law 91/2025 + Decree 356/2025 obligations (consent, retention, breach notification,
   cross-border transfer).
@@ -30,27 +30,27 @@ Client connects directly to WebSocket (`wss://host/ws/` or loopback `ws://`)
 
 - **Email + Password** (`Nalix.Codec.Security.Hashing.Pbkdf2.Encoded`, HMAC-Keccak256) is the only sign-in method.
 - **Pre-provisioned invariant:** Organizations are created via `ServerBootstrapService` / System Admin; members MUST already exist (active password account or pending invite) inside that organization. Never auto-create members by email domain.
-- Constant-time dummy password verification runs on unknown org/email to prevent account enumeration.
+- Constant-time dummy password verification runs on unknown organization/email to prevent account enumeration.
 
 ## Non-negotiables — Sessions
 
 - Nx session token = opaque 256-bit CSPRNG value, one per device; server stores only its SHA-256 hash with `(organization_id, account_id, device_id)`. No JWT session tokens (cannot be revoked without a server lookup anyway).
 - Rotate on every authenticate; previous token honored ≤ 60 s for lost replies; reuse after that = theft → revoke that device session.
-- Idle expiry 30 d, absolute 90 d (TBD: per-org policy override). Revocation must disconnect live connections immediately (stream **and** any datagram connections of the same stream).
+- Idle expiry 30 d, absolute 90 d (TBD: per-organization policy override). Revocation must disconnect live connections immediately (stream **and** any datagram connections of the same stream).
 - Nalix session *resume* (transport reconnect) is not authentication: on resume re-check the device session's revocation epoch before restoring `connection.Level`.
 - Client stores the token in OS secure storage (DPAPI / Keychain / Android Keystore).
 
 ## Non-negotiables — Tenancy & authorization
 
 - Every table carries `organization_id`; PKs and FKs are composite `(organization_id, id)`; every SQL statement filters `organization_id = @organization_id`. `organization_id` comes from the authenticated connection context, never from a packet field.
-- Defense in depth: PostgreSQL RLS with `FORCE ROW LEVEL SECURITY`, app role is not table owner, `set_config('nx.organization_id', ..., true)` per transaction (`TenancySql`). Missing org context = zero rows / exception, never "all orgs".
-- In-memory caches, rate-limit buckets, search indexes, object-storage keys (`{organizationId:N}/<folder>/{objectId:N}`, `StorageDomainPolicy.BuildObjectKey`) and broadcast fan-out are all org-scoped.
-- Coarse gate: Nalix `[PacketPermission(PermissionLevel.X)]` (verified enum: `NONE, POW_VERIFIED, ESTABLISHED, OBSERVER, GUEST, READ_ONLY, USER, SUPERVISOR, TENANT_ADMINISTRATOR, SYSTEM_ADMINISTRATOR, OWNER`). Fine-grained org/room permission checks happen in the handler/service, always server-side.
-- Accounts are created only by org admins (single, bulk import, TBD directory sync). Invites are single-use, hashed, 7-day expiry, bound to the invited email.
+- Defense in depth: PostgreSQL RLS with `FORCE ROW LEVEL SECURITY`, app role is not table owner, `set_config('nx.organization_id', ..., true)` per transaction (`TenancySql`). Missing organization context = zero rows / exception, never "all organizations".
+- In-memory caches, rate-limit buckets, search indexes, object-storage keys (`{organizationId:N}/<folder>/{objectId:N}`, `StorageDomainPolicy.BuildObjectKey`) and broadcast fan-out are all organization-scoped.
+- Coarse gate: Nalix `[PacketPermission(PermissionLevel.X)]` (verified enum: `NONE, POW_VERIFIED, ESTABLISHED, OBSERVER, GUEST, READ_ONLY, USER, SUPERVISOR, TENANT_ADMINISTRATOR, SYSTEM_ADMINISTRATOR, OWNER`). Fine-grained organization/room permission checks happen in the handler/service, always server-side.
+- Accounts are created only by organization admins (single, bulk import, TBD directory sync). Invites are single-use, hashed, 7-day expiry, bound to the invited email.
 
 ## Non-negotiables — Deployment
 
-- One org lives entirely on one node. SaaS keeps an org→node map; clients learn their home node after sign-in (redirect with handoff ticket) and cache it. Keep a backplane seam (interface), do not build it.
+- One organization lives entirely on one node. SaaS keeps an organization→node map; clients learn their home node after sign-in (redirect with handoff ticket) and cache it. Keep a backplane seam (interface), do not build it.
 - Self-host = one docker compose: `Nx.Host` (`server/Nx.Host`, Native AOT), `Nx.Sidecar` (`satellites/Nx.Sidecar`), `Nx.Connector.Zalo`, `Nx.Connector.Messenger`, `Nx.FCM` (optional, profile `push`), PostgreSQL, SeaweedFS (or local disk), plus a `cloudflared` tunnel for ingress (`deploy/docker-compose.yml`).
 - HTTP sidecar (`Nx.Sidecar`) serves only: Facebook webhooks, file presign/upload/download, `/healthz`. Any other HTTP endpoint is a violation.
 - Server X25519 identity key is a crown jewel: persisted volume (`nx_host_identity`, `docs/deploy/README.md:46-49`), included (encrypted) in backups.
@@ -62,8 +62,8 @@ Client connects directly to WebSocket (`wss://host/ws/` or loopback `ws://`)
 | Decision | Rationale |
 |---|---|
 | Opaque server-side tokens over JWT | Instant revocation, per-device listing, no key-rotation fallout |
-| Redirect-after-auth for SaaS routing | Does not leak which orgs exist before authentication |
-| RLS as backstop to hand-written `organization_id` filters | One forgotten `WHERE` must not become a cross-org breach |
+| Redirect-after-auth for SaaS routing | Does not leak which organizations exist before authentication |
+| RLS as backstop to hand-written `organization_id` filters | One forgotten `WHERE` must not become a cross-organization breach |
 
 ## Anti-patterns
 

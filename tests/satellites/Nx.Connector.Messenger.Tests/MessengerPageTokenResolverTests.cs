@@ -22,7 +22,7 @@ namespace Nx.Connector.Messenger.Tests;
 public sealed class MessengerPageTokenResolverTests : IDisposable
 {
     private const string DbToken = "EAAFAKE.database_token~1";
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private readonly ChaChaPageTokenProtector _protector = TestData.Protector(1);
@@ -33,9 +33,9 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
     [Fact]
     public async Task DatabaseToken_IsResolved()
     {
-        this.Store(_protector.Protect(_org, _account, DbToken));
+        this.Store(_protector.Protect(_organization, _account, DbToken));
 
-        PageTokenLookup result = await this.Resolver(_protector).ResolveAsync(_org, _account, default).ConfigureAwait(true);
+        PageTokenLookup result = await this.Resolver(_protector).ResolveAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Equal(DbToken, result.Token);
         Assert.Null(result.FailureReason);
@@ -46,7 +46,7 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
     {
         this.Store(null);
 
-        PageTokenLookup result = await this.Resolver(_protector).ResolveAsync(_org, _account, default).ConfigureAwait(true);
+        PageTokenLookup result = await this.Resolver(_protector).ResolveAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Null(result.Token);
         Assert.Equal("page_token_missing", result.FailureReason);
@@ -56,12 +56,12 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
     public async Task UnreadableMaterial_IsPageTokenUnreadable()
     {
         using ChaChaPageTokenProtector otherKey = TestData.Protector(9);
-        byte[] tampered = _protector.Protect(_org, _account, DbToken);
+        byte[] tampered = _protector.Protect(_organization, _account, DbToken);
         tampered[^1] ^= 0x01;
         byte[][] blobs =
         [
-            otherKey.Protect(_org, _account, DbToken),
-            _protector.Protect(_org, Guid.CreateVersion7(), DbToken),
+            otherKey.Protect(_organization, _account, DbToken),
+            _protector.Protect(_organization, Guid.CreateVersion7(), DbToken),
             tampered,
         ];
 
@@ -69,7 +69,7 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
         {
             this.Store(blob);
 
-            PageTokenLookup result = await this.Resolver(_protector).ResolveAsync(_org, _account, default).ConfigureAwait(true);
+            PageTokenLookup result = await this.Resolver(_protector).ResolveAsync(_organization, _account, default).ConfigureAwait(true);
 
             Assert.Null(result.Token);
             Assert.Equal("page_token_unreadable", result.FailureReason);
@@ -79,7 +79,7 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
     [Fact]
     public async Task NoProtector_IsPageTokenUnreadable_AndNeverReadsTheStore()
     {
-        PageTokenLookup result = await this.Resolver(null).ResolveAsync(_org, _account, default).ConfigureAwait(true);
+        PageTokenLookup result = await this.Resolver(null).ResolveAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Null(result.Token);
         Assert.Equal("page_token_unreadable", result.FailureReason);
@@ -89,11 +89,11 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
     [Fact]
     public async Task ToString_AndLogs_NeverContainTheToken()
     {
-        this.Store(_protector.Protect(_org, _account, DbToken));
-        PageTokenLookup ok = await this.Resolver(_protector).ResolveAsync(_org, _account, default).ConfigureAwait(true);
+        this.Store(_protector.Protect(_organization, _account, DbToken));
+        PageTokenLookup ok = await this.Resolver(_protector).ResolveAsync(_organization, _account, default).ConfigureAwait(true);
         using ChaChaPageTokenProtector otherKey = TestData.Protector(9);
-        this.Store(otherKey.Protect(_org, _account, DbToken));
-        _ = await this.Resolver(_protector).ResolveAsync(_org, _account, default).ConfigureAwait(true);
+        this.Store(otherKey.Protect(_organization, _account, DbToken));
+        _ = await this.Resolver(_protector).ResolveAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.DoesNotContain(DbToken, ok.ToString(), StringComparison.Ordinal);
         Assert.NotEmpty(_logger.Lines);
@@ -111,33 +111,33 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
         _ = jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
         MessengerOutboundSender sender = new(jobs, _accounts, graph, TestData.Options(), time, NullLogger.Instance, _protector);
-        TestData.SeedToken(_accounts, _protector, _org, _account, DbToken);
-        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account));
-        OutboundJobRecord job = TestData.Job(_org, _account);
-        _ = jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
-        _ = jobs.GetOutboundDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job));
+        TestData.SeedToken(_accounts, _protector, _organization, _account, DbToken);
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
+        OutboundJobRecord job = TestData.Job(_organization, _account);
+        _ = jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job));
         handler.EnqueueSuccess("m_1");
 
-        await sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         RecordedRequest request = Assert.Single(handler.Requests);
         Assert.Equal("Bearer " + DbToken, request.Authorization);
 
         // A disabled account fails before any token read.
         _accounts.ClearReceivedCalls();
-        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account, ChannelAccountState.Disabled));
-        OutboundJobRecord job2 = TestData.Job(_org, _account);
-        _ = jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job2]);
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account, ChannelAccountState.Disabled));
+        OutboundJobRecord job2 = TestData.Job(_organization, _account);
+        _ = jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job2]);
 
-        await sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _accounts.DidNotReceiveWithAnyArgs().GetSessionMaterialAsync(default, default, default);
-        _ = jobs.Received().FailOutboundJobAsync(_org, job2.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = jobs.Received().FailOutboundJobAsync(_organization, job2.Id, "account_not_active", null, Arg.Any<CancellationToken>());
     }
 
     private MessengerPageTokenResolver Resolver(ChaChaPageTokenProtector? protector)
         => new(_accounts, protector, _logger);
 
     private void Store(byte[]? blob)
-        => _ = _accounts.GetSessionMaterialAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(blob);
+        => _ = _accounts.GetSessionMaterialAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(blob);
 }

@@ -27,8 +27,8 @@ namespace Nx.Application.Tests;
 /// <summary>Shared in-memory harness for the Facebook Page service tests.</summary>
 internal sealed class FacebookPageHarness
 {
-    internal static readonly OrganizationId OrgA = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"));
-    internal static readonly OrganizationId OrgB = new(Guid.Parse("01930000-0000-7000-8000-00000000b001"));
+    internal static readonly OrganizationId OrganizationA = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"));
+    internal static readonly OrganizationId OrganizationB = new(Guid.Parse("01930000-0000-7000-8000-00000000b001"));
     internal static readonly MemberId ManagerA = new(Guid.Parse("01930000-0000-7000-8000-00000000a101"));
     internal static readonly MemberId AgentA = new(Guid.Parse("01930000-0000-7000-8000-00000000a102"));
     internal static readonly MemberId OutsiderA = new(Guid.Parse("01930000-0000-7000-8000-00000000a103"));
@@ -62,10 +62,10 @@ internal sealed class FacebookPageHarness
 
     internal async Task<OmnichannelService> CreateAsync(bool withProtector = true)
     {
-        await this.SeedMemberAsync(OrgA, ManagerA, MemberStatus.Active).ConfigureAwait(false);
-        await this.SeedMemberAsync(OrgA, AgentA, MemberStatus.Active).ConfigureAwait(false);
-        await this.SeedMemberAsync(OrgA, OutsiderA, MemberStatus.Disabled).ConfigureAwait(false);
-        await this.SeedMemberAsync(OrgB, ManagerB, MemberStatus.Active).ConfigureAwait(false);
+        await this.SeedMemberAsync(OrganizationA, ManagerA, MemberStatus.Active).ConfigureAwait(false);
+        await this.SeedMemberAsync(OrganizationA, AgentA, MemberStatus.Active).ConfigureAwait(false);
+        await this.SeedMemberAsync(OrganizationA, OutsiderA, MemberStatus.Disabled).ConfigureAwait(false);
+        await this.SeedMemberAsync(OrganizationB, ManagerB, MemberStatus.Active).ConfigureAwait(false);
 
         return OmnichannelServiceComposer.Create(
             this.Store,
@@ -77,17 +77,17 @@ internal sealed class FacebookPageHarness
             this.Logger);
     }
 
-    internal static RequestContext Ctx(OrganizationId org, MemberId member, params string[] permissions)
+    internal static RequestContext Ctx(OrganizationId organization, MemberId member, params string[] permissions)
         => new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             MemberId = member,
             ConnectionKey = 1,
             Permissions = EffectivePermissionSet.FromDefinitions(
             [
                 new OrganizationRoleDefinition
                 {
-                    OrganizationId = org,
+                    OrganizationId = organization,
                     Id = RoleId.NewVersion7(),
                     Slug = "test",
                     DisplayName = "Test",
@@ -101,16 +101,16 @@ internal sealed class FacebookPageHarness
             ]),
         };
 
-    internal static RequestContext Manager() => Ctx(OrgA, ManagerA, Permissions.OmnichannelChannelAccountManage);
+    internal static RequestContext Manager() => Ctx(OrganizationA, ManagerA, Permissions.OmnichannelChannelAccountManage);
 
-    internal static RequestContext ManagerOfB() => Ctx(OrgB, ManagerB, Permissions.OmnichannelChannelAccountManage);
+    internal static RequestContext ManagerOfB() => Ctx(OrganizationB, ManagerB, Permissions.OmnichannelChannelAccountManage);
 
-    private Task SeedMemberAsync(OrganizationId org, MemberId member, MemberStatus status)
+    private Task SeedMemberAsync(OrganizationId organization, MemberId member, MemberStatus status)
         => this.Identity.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{member.Value:N}@example.test",
@@ -122,7 +122,7 @@ internal sealed class FacebookPageHarness
             [],
             new AuditLogEntry
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,
@@ -171,11 +171,11 @@ public sealed class FacebookPageAccountServiceTests
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
 
         OpStatus status = await service
-            .ConnectFacebookPageAsync(FacebookPageHarness.Ctx(FacebookPageHarness.OrgA, FacebookPageHarness.OutsiderA, Permissions.OmnichannelChannelAccountManage), Guid.Empty, FacebookPageHarness.PageId, FacebookPageHarness.PageName, FacebookPageHarness.Token)
+            .ConnectFacebookPageAsync(FacebookPageHarness.Ctx(FacebookPageHarness.OrganizationA, FacebookPageHarness.OutsiderA, Permissions.OmnichannelChannelAccountManage), Guid.Empty, FacebookPageHarness.PageId, FacebookPageHarness.PageName, FacebookPageHarness.Token)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unauthorized, status);
-        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(true));
+        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
     }
 
     [Fact]
@@ -184,11 +184,11 @@ public sealed class FacebookPageAccountServiceTests
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
 
         OpStatus status = await service
-            .ConnectFacebookPageAsync(FacebookPageHarness.Ctx(FacebookPageHarness.OrgA, FacebookPageHarness.AgentA, Permissions.OmnichannelConversationRead), Guid.Empty, FacebookPageHarness.PageId, FacebookPageHarness.PageName, FacebookPageHarness.Token)
+            .ConnectFacebookPageAsync(FacebookPageHarness.Ctx(FacebookPageHarness.OrganizationA, FacebookPageHarness.AgentA, Permissions.OmnichannelConversationRead), Guid.Empty, FacebookPageHarness.PageId, FacebookPageHarness.PageName, FacebookPageHarness.Token)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
-        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(true));
+        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public sealed class FacebookPageAccountServiceTests
         OpStatus status = await this.Connect(service).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unavailable, status);
-        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(true));
+        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
         Assert.Empty(this._h.Store.Audits);
     }
 
@@ -219,7 +219,7 @@ public sealed class FacebookPageAccountServiceTests
         OpStatus status = await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, pageId, name, token).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, status);
-        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(true));
+        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
     }
 
     [Fact]
@@ -229,7 +229,7 @@ public sealed class FacebookPageAccountServiceTests
 
         Assert.Equal(OpStatus.Invalid, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, FacebookPageHarness.PageId, "Shop", new string('a', 513)).ConfigureAwait(true));
         Assert.Equal(OpStatus.Invalid, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, FacebookPageHarness.PageId, new string('n', 101), FacebookPageHarness.Token).ConfigureAwait(true));
-        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(true));
+        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
     }
 
     [Fact]
@@ -239,15 +239,15 @@ public sealed class FacebookPageAccountServiceTests
 
         Assert.Equal(OpStatus.Ok, await this.Connect(service).ConfigureAwait(true));
 
-        ChannelAccountRecord account = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(true));
+        ChannelAccountRecord account = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
         Assert.Equal(ChannelKind.FacebookPage, account.Kind);
         Assert.Equal(ChannelAccountState.Active, account.State);
         Assert.Equal(FacebookPageHarness.PageId, account.ExternalAccountUid);
         Assert.Equal(FacebookPageHarness.PageName, account.DisplayName);
-        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrgA, account.Id).ConfigureAwait(true))!;
-        Assert.True(this._h.Protector.TryUnprotect(FacebookPageHarness.OrgA, account.Id, blob, out string? token));
+        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrganizationA, account.Id).ConfigureAwait(true))!;
+        Assert.True(this._h.Protector.TryUnprotect(FacebookPageHarness.OrganizationA, account.Id, blob, out string? token));
         Assert.Equal(FacebookPageHarness.Token, token);
-        Assert.False(this._h.Protector.TryUnprotect(FacebookPageHarness.OrgB, account.Id, blob, out _));
+        Assert.False(this._h.Protector.TryUnprotect(FacebookPageHarness.OrganizationB, account.Id, blob, out _));
         Assert.True(blob.AsSpan().IndexOf(Encoding.UTF8.GetBytes(FacebookPageHarness.Token)) < 0);
         Assert.Equal(AuditAction.ChannelAccountConnected, Assert.Single(this._h.Store.Audits).Action);
     }
@@ -259,11 +259,11 @@ public sealed class FacebookPageAccountServiceTests
 
         Assert.Equal(OpStatus.Ok, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, " 123456789 ", " Shop ", "  " + FacebookPageHarness.Token + "\n").ConfigureAwait(true));
 
-        ChannelAccountRecord account = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(true));
+        ChannelAccountRecord account = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
         Assert.Equal("Shop", account.DisplayName);
         Assert.Equal("123456789", account.ExternalAccountUid);
-        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrgA, account.Id).ConfigureAwait(true))!;
-        Assert.True(this._h.Protector.TryUnprotect(FacebookPageHarness.OrgA, account.Id, blob, out string? token));
+        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrganizationA, account.Id).ConfigureAwait(true))!;
+        Assert.True(this._h.Protector.TryUnprotect(FacebookPageHarness.OrganizationA, account.Id, blob, out string? token));
         Assert.Equal(FacebookPageHarness.Token, token);
     }
 
@@ -272,15 +272,15 @@ public sealed class FacebookPageAccountServiceTests
     {
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await this.Connect(service).ConfigureAwait(true));
-        ChannelAccountRecord first = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(true));
+        ChannelAccountRecord first = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
 
         Assert.Equal(OpStatus.Ok, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, FacebookPageHarness.PageId, "Renamed", "EAAFAKE.second").ConfigureAwait(true));
 
-        ChannelAccountRecord second = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(true));
+        ChannelAccountRecord second = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
         Assert.Equal(first.Id, second.Id);
         Assert.Equal("Renamed", second.DisplayName);
-        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrgA, second.Id).ConfigureAwait(true))!;
-        Assert.True(this._h.Protector.TryUnprotect(FacebookPageHarness.OrgA, second.Id, blob, out string? token));
+        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrganizationA, second.Id).ConfigureAwait(true))!;
+        Assert.True(this._h.Protector.TryUnprotect(FacebookPageHarness.OrganizationA, second.Id, blob, out string? token));
         Assert.Equal("EAAFAKE.second", token);
     }
 
@@ -299,7 +299,7 @@ public sealed class FacebookPageAccountServiceTests
     {
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await this.Connect(service).ConfigureAwait(true));
-        ChannelAccountRecord first = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(true));
+        ChannelAccountRecord first = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
 
         Assert.Equal(OpStatus.Ok, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), first.Id, string.Empty, string.Empty, "EAAFAKE.fourth").ConfigureAwait(true));
 
@@ -313,12 +313,12 @@ public sealed class FacebookPageAccountServiceTests
     {
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await this.Connect(service).ConfigureAwait(true));
-        ChannelAccountRecord first = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(true));
+        ChannelAccountRecord first = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
 
         Assert.Equal(OpStatus.Ok, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), first.Id, string.Empty, string.Empty, "EAAFAKE.third").ConfigureAwait(true));
         Assert.Equal(OpStatus.Invalid, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), first.Id, "999", "x", "EAAFAKE.third").ConfigureAwait(true));
 
-        ChannelAccountRecord updated = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(true));
+        ChannelAccountRecord updated = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
         Assert.Equal(FacebookPageHarness.PageId, updated.ExternalAccountUid);
         Assert.Equal(FacebookPageHarness.PageName, updated.DisplayName);
     }
@@ -330,7 +330,7 @@ public sealed class FacebookPageAccountServiceTests
         Guid zaloId = Guid.Parse("01930000-0000-7000-8000-00000000a201");
         ChannelAccountRecord zalo = new()
         {
-            OrganizationId = FacebookPageHarness.OrgA,
+            OrganizationId = FacebookPageHarness.OrganizationA,
             Id = zaloId,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo",
@@ -343,12 +343,12 @@ public sealed class FacebookPageAccountServiceTests
         OpStatus status = await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), zaloId, string.Empty, "x", FacebookPageHarness.Token).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, status);
-        Assert.Equal(zalo, await this._h.Store.GetChannelAccountAsync(FacebookPageHarness.OrgA, zaloId).ConfigureAwait(true));
-        Assert.Null(await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrgA, zaloId).ConfigureAwait(true));
+        Assert.Equal(zalo, await this._h.Store.GetChannelAccountAsync(FacebookPageHarness.OrganizationA, zaloId).ConfigureAwait(true));
+        Assert.Null(await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrganizationA, zaloId).ConfigureAwait(true));
     }
 
     [Fact]
-    public async Task Connect_PageConnectedByAnotherOrganization_ReturnsConflict_AndOrgBHasNoRowAndNoMaterial()
+    public async Task Connect_PageConnectedByAnotherOrganization_ReturnsConflict_AndOrganizationBHasNoRowAndNoMaterial()
     {
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await this.Connect(service).ConfigureAwait(true));
@@ -358,7 +358,7 @@ public sealed class FacebookPageAccountServiceTests
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Conflict, status);
-        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgB).ConfigureAwait(true));
+        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationB).ConfigureAwait(true));
         _ = Assert.Single(this._h.Store.Audits);
     }
 
@@ -367,16 +367,16 @@ public sealed class FacebookPageAccountServiceTests
     {
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await this.Connect(service).ConfigureAwait(true));
-        ChannelAccountRecord accountOfA = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(true));
+        ChannelAccountRecord accountOfA = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
 
         OpStatus status = await service
             .ConnectFacebookPageAsync(FacebookPageHarness.ManagerOfB(), accountOfA.Id, string.Empty, "Hijack", "EAAFAKE.hijack")
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, status);
-        Assert.Equal(FacebookPageHarness.PageName, (await this._h.Store.GetChannelAccountAsync(FacebookPageHarness.OrgA, accountOfA.Id).ConfigureAwait(true))!.DisplayName);
-        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrgA, accountOfA.Id).ConfigureAwait(true))!;
-        Assert.True(this._h.Protector.TryUnprotect(FacebookPageHarness.OrgA, accountOfA.Id, blob, out string? token));
+        Assert.Equal(FacebookPageHarness.PageName, (await this._h.Store.GetChannelAccountAsync(FacebookPageHarness.OrganizationA, accountOfA.Id).ConfigureAwait(true))!.DisplayName);
+        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrganizationA, accountOfA.Id).ConfigureAwait(true))!;
+        Assert.True(this._h.Protector.TryUnprotect(FacebookPageHarness.OrganizationA, accountOfA.Id, blob, out string? token));
         Assert.Equal(FacebookPageHarness.Token, token);
     }
 

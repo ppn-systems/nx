@@ -8,9 +8,9 @@ Verified against Nalix `src/Nalix.Runtime/Middleware/*`, `Dispatching/Options/Pa
 
 | Nx type | Lives in | Role |
 | :--- | :--- | :--- |
-| `NxRequestContext` (readonly record struct) | `Nx.Application` / `Nx.Abstractions` | `OrgId`, `UserId`, `DeviceId`, `ConnectionKey` (ulong), `Roles`, `CancellationToken`. Built by `Nx.Handlers` from the connection. |
-| `IRealtimePublisher` | `Nx.Abstractions` | `ToUserAsync`, `ToConversationAsync`, `ToOrgAsync`, `ToConnectionAsync`, join/leave group. Implemented in `Nx.Handlers`. **Backplane seam.** |
-| `INxConnectionRegistry` | `Nx.Handlers` | Per-`ConnectionId` Nx state (`WireHello` accepted, principal, org). Cleared on `IConnectionHub.ConnectionUnregistered`. |
+| `NxRequestContext` (readonly record struct) | `Nx.Application` / `Nx.Abstractions` | `OrganizationId`, `UserId`, `DeviceId`, `ConnectionKey` (ulong), `Roles`, `CancellationToken`. Built by `Nx.Handlers` from the connection. |
+| `IRealtimePublisher` | `Nx.Abstractions` | `ToUserAsync`, `ToConversationAsync`, `ToOrganizationAsync`, `ToConnectionAsync`, join/leave group. Implemented in `Nx.Handlers`. **Backplane seam.** |
+| `INxConnectionRegistry` | `Nx.Handlers` | Per-`ConnectionId` Nx state (`WireHello` accepted, principal, organization). Cleared on `IConnectionHub.ConnectionUnregistered`. |
 | `OpStatus` (`byte` enum) & `MutationResult` | `Nx.Contracts.Common` | Standard domain/write outcome code (`Status`, `RequestOpCode`). |
 | `NxResult<T>` | `Nx.Socket` | Merges `OpStatus`, Nalix `Directive` FAIL, timeout, disconnect into one result for ViewModels. |
 
@@ -32,7 +32,7 @@ public static partial class ChatMessageHandlers
     [PacketEncryption(true)]
     [PacketTimeout(5_000)]
     [PacketRateLimit(20, burst: 2.0, PolicyId = "chat.send")]
-    [NxRequire(NxPermission.ChatPost)]                               // read by OrgScopeMiddleware
+    [NxRequire(NxPermission.ChatPost)]                               // read by OrganizationScopeMiddleware
     public static async ValueTask HandleSendAsync(IPacketContext<SendMessageRequest> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -77,15 +77,15 @@ Rules:
 | Push to the same connection, unsolicited | `context.Sender.SendAsync(packet)` |
 | Push to all devices of a user | `hub.SendToUserAsync(groups, userId, packet)` (`Nalix.Runtime.Extensions.ConnectionUserExtensions`) |
 | Push to all devices of a user except the origin device | `hub.SendToUserExceptAsync(groups, userId, origin, packet)` |
-| Push to a conversation/channel | `hub.MulticastAsync(groups, "o:{org}/c:{id}", packet)` / `MulticastExceptAsync` |
-| Everyone on the node | `BroadcastAsync` — **not used** by Nx (crosses orgs) |
+| Push to a conversation/channel | `hub.MulticastAsync(groups, "o:{organization}/c:{id}", packet)` / `MulticastExceptAsync` |
+| Everyone on the node | `BroadcastAsync` — **not used** by Nx (crosses organizations) |
 
 - `hub` = `IConnectionBroadcaster`, `groups` = `IConnectionGroupRegistry` (registered by `UseGroups()`); both are
   touched only inside the `IRealtimePublisher` implementation in `Nx.Handlers`.
 - Fan-out serializes once and encrypts per connection. Since `WireProtocol.Version` uses strict `==` equality, all
   connected clients on a node speak the same wire version.
 - Group naming: user → Nalix's `MapToUserAsync(userId, connection)` (prefix `__user_:`; Nx user IDs are globally unique);
-  org → `o:{orgId}`; conversation → `o:{orgId}/c:{conversationId}`; omnichannel queues → `o:{orgId}/q:{queueId}`.
+  organization → `o:{organizationId}`; conversation → `o:{organizationId}/c:{conversationId}`; omnichannel queues → `o:{organizationId}/q:{queueId}`.
 - Join groups only after `WireHello` + auth succeed, from the domain's membership truth (DB). Rejoin after every
   reconnect (resume does not restore Nx groups). `GroupMembershipObserver` removes a closed connection from all groups.
 - Membership change (kicked from channel, account disabled) → leave group on every live connection of that user
@@ -109,7 +109,7 @@ short-circuits. Register with `ConfigureDispatchOptions(o => o.WithMiddleware(in
 
 - Order rationale: `PermissionMiddleware` (`-50`) gates coarse level first; `ProtocolGateMiddleware` (`10`) blocks
   pre-`WireHello` app traffic; Nalix `RateLimitMiddleware` (standard, `50`) and `TimeoutMiddleware` (`75`) apply Nalix's fixed
-  transport policies; `OrgScopeMiddleware` (`100`) enforces tenant isolation and fine-grained permissions right before
+  transport policies; `OrganizationScopeMiddleware` (`100`) enforces tenant isolation and fine-grained permissions right before
   dispatch; `HandlerFaultMiddleware` (`110`) wraps handler execution directly.
 - Read handler metadata via `context.Attributes.Permission/RateLimit/Timeout` and Nx custom attributes via
   `context.Attributes.GetCustomAttribute<NxRequireAttribute>()` — the handler generator emits custom attributes into
@@ -125,10 +125,10 @@ short-circuits. Register with `ConfigureDispatchOptions(o => o.WithMiddleware(in
 | :--- | :--- |
 | `NONE` | Pre-handshake. Nalix system handlers only. |
 | `ESTABLISHED` | Handshake done (set by `HandshakeHandlers`). `WireHello` (`0x7F01`) and sign-in (`IdentityOpCode`) packets. |
-| `USER` | Authenticated org member (set after sign-in succeeds, post-`WireHello`). Default for app handlers. |
+| `USER` | Authenticated organization member (set after sign-in succeeds, post-`WireHello`). Default for app handlers. |
 | `SUPERVISOR` | Omnichannel supervisor / oversee auditor (if mapped to a level, or handled via `[NxRequire]` roles). |
-| `TENANT_ADMINISTRATOR` | Org admin. |
-| `SYSTEM_ADMINISTRATOR` | SaaS operator tooling only; never grants access to org message content. |
+| `TENANT_ADMINISTRATOR` | Organization admin. |
+| `SYSTEM_ADMINISTRATOR` | SaaS operator tooling only; never grants access to organization message content. |
 
 Fine-grained rights (channel owner, omnichannel agent, oversee reader) are Nx roles checked by `[NxRequire]` + domain,
 not new levels. Set `connection.Level`/`UserId` only in `Nx.Handlers` after successful authentication.

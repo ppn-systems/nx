@@ -41,14 +41,14 @@ public sealed class WireInputValidationTests
     private readonly InMemoryStorageObjectStore _storage = new();
     private readonly IRealtimePublisher _realtime = Substitute.For<IRealtimePublisher>();
     private readonly ChatRoomService _service;
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly MemberId _alice = MemberId.NewVersion7();
 
     public WireInputValidationTests()
     {
         _chat = new InMemoryChatStore(_time);
         _service = ChatRoomServiceComposer.Create(_chat, _identity, _realtime, _time, _storage);
-        this.SeedMember(_org, _alice);
+        this.SeedMember(_organization, _alice);
     }
 
     [Theory]
@@ -73,7 +73,7 @@ public sealed class WireInputValidationTests
         RoomId room = await this.CreateRoomAsync().ConfigureAwait(true);
         _realtime.ClearReceivedCalls();
 
-        OpStatus status = await _service.SetRoomPreferenceAsync(Ctx(_org, _alice), room, true, long.MaxValue, true).ConfigureAwait(true);
+        OpStatus status = await _service.SetRoomPreferenceAsync(Ctx(_organization, _alice), room, true, long.MaxValue, true).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, status);
         await _realtime.DidNotReceiveWithAnyArgs().PublishRoomListChangedAsync(default, default, default, default, ct: default).ConfigureAwait(true);
@@ -84,7 +84,7 @@ public sealed class WireInputValidationTests
     {
         RoomId room = await this.CreateRoomAsync().ConfigureAwait(true);
 
-        OpStatus status = await _service.SetRoomPreferenceAsync(Ctx(_org, _alice), room, false, -1, false).ConfigureAwait(true);
+        OpStatus status = await _service.SetRoomPreferenceAsync(Ctx(_organization, _alice), room, false, -1, false).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.True(ChatDomainPolicy.TryFromWireMutedUntilUnixMs(-1, out DateTimeOffset? muted));
@@ -96,7 +96,7 @@ public sealed class WireInputValidationTests
     {
         RoomId room = await this.CreateRoomAsync().ConfigureAwait(true);
 
-        OpStatus status = await _service.SetRoomPreferenceAsync(Ctx(_org, _alice), room, false, WireTimestamp.MaxUnixMs, false).ConfigureAwait(true);
+        OpStatus status = await _service.SetRoomPreferenceAsync(Ctx(_organization, _alice), room, false, WireTimestamp.MaxUnixMs, false).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
     }
@@ -110,7 +110,7 @@ public sealed class WireInputValidationTests
         RoomId room = await this.CreateRoomAsync().ConfigureAwait(true);
 
         (OpStatus status, RoomBoardItemRecord? item) = await _service
-            .UpsertRoomBoardItemAsync(Ctx(_org, _alice), null, room, (RoomBoardItemKind)kind, "t", "c", null, false)
+            .UpsertRoomBoardItemAsync(Ctx(_organization, _alice), null, room, (RoomBoardItemKind)kind, "t", "c", null, false)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, status);
@@ -123,7 +123,7 @@ public sealed class WireInputValidationTests
         RoomId room = await this.CreateRoomAsync().ConfigureAwait(true);
 
         (OpStatus status, _) = await _service
-            .UpsertRoomBoardItemAsync(Ctx(_org, _alice), null, room, RoomBoardItemKind.Reminder, "t", "c", s_now.AddDays(1), false)
+            .UpsertRoomBoardItemAsync(Ctx(_organization, _alice), null, room, RoomBoardItemKind.Reminder, "t", "c", s_now.AddDays(1), false)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
@@ -133,7 +133,7 @@ public sealed class WireInputValidationTests
     public async Task CreateChannelAsync_WithUndefinedPostPolicy_ReturnsInvalidAndCreatesNoRoom()
     {
         OpenRoomResult result = await _service
-            .CreateChannelAsync(Ctx(_org, _alice), new CreateChannelCommand { Kind = RoomKind.PrivateChannel, Name = "bad-policy", PostPolicy = (RoomPostPolicy)byte.MaxValue })
+            .CreateChannelAsync(Ctx(_organization, _alice), new CreateChannelCommand { Kind = RoomKind.PrivateChannel, Name = "bad-policy", PostPolicy = (RoomPostPolicy)byte.MaxValue })
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, result.Status);
@@ -146,7 +146,7 @@ public sealed class WireInputValidationTests
         RoomId room = await this.CreateRoomAsync().ConfigureAwait(true);
 
         OpStatus status = await _service
-            .UpdateRoomManagementAsync(Ctx(_org, _alice), room, (RoomMemberPermissions)(1 << 8), false, true, 0)
+            .UpdateRoomManagementAsync(Ctx(_organization, _alice), room, (RoomMemberPermissions)(1 << 8), false, true, 0)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, status);
@@ -158,7 +158,7 @@ public sealed class WireInputValidationTests
         RoomId room = await this.CreateRoomAsync().ConfigureAwait(true);
 
         OpStatus status = await _service
-            .UpdateRoomManagementAsync(Ctx(_org, _alice), room, RoomMemberPermissions.All, false, true, 0)
+            .UpdateRoomManagementAsync(Ctx(_organization, _alice), room, RoomMemberPermissions.All, false, true, 0)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
@@ -170,10 +170,10 @@ public sealed class WireInputValidationTests
         MemberAccountService accounts = new(_identity, _identity, _identity, _identity, _realtime, _time, _storage);
 
         MemberProfileOutcome bad = await accounts
-            .UpdateOwnProfileAsync(Ctx(_org, _alice), new UpdateOwnProfileCommand { DisplayName = "Alice", Gender = (MemberGender)9 })
+            .UpdateOwnProfileAsync(Ctx(_organization, _alice), new UpdateOwnProfileCommand { DisplayName = "Alice", Gender = (MemberGender)9 })
             .ConfigureAwait(true);
         MemberProfileOutcome good = await accounts
-            .UpdateOwnProfileAsync(Ctx(_org, _alice), new UpdateOwnProfileCommand { DisplayName = "Alice", Gender = MemberGender.Unspecified })
+            .UpdateOwnProfileAsync(Ctx(_organization, _alice), new UpdateOwnProfileCommand { DisplayName = "Alice", Gender = MemberGender.Unspecified })
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, bad.Status);
@@ -189,13 +189,13 @@ public sealed class WireInputValidationTests
 
         RequestObjectUploadOutcome outcome = await storage
             .RequestUploadAsync(
-                Ctx(_org, _alice),
+                Ctx(_organization, _alice),
                 new RequestObjectUploadCommand { Purpose = (StorageObjectPurpose)purpose, OriginalFileName = "a.png", ContentType = "image/png", SizeBytes = 10 },
                 CancellationToken.None)
             .ConfigureAwait(true);
         RequestObjectUploadOutcome omni = await storage
             .RequestUploadAsync(
-                Ctx(_org, _alice),
+                Ctx(_organization, _alice),
                 new RequestObjectUploadCommand { Purpose = StorageObjectPurpose.OmniMedia, OriginalFileName = "a.png", ContentType = "image/png", SizeBytes = 10 },
                 CancellationToken.None)
             .ConfigureAwait(true);
@@ -207,18 +207,18 @@ public sealed class WireInputValidationTests
     private async Task<RoomId> CreateRoomAsync()
     {
         OpenRoomResult room = await _service
-            .CreateChannelAsync(Ctx(_org, _alice), new CreateChannelCommand { Kind = RoomKind.PrivateChannel, Name = $"room-{Guid.NewGuid():N}"[..20] })
+            .CreateChannelAsync(Ctx(_organization, _alice), new CreateChannelCommand { Kind = RoomKind.PrivateChannel, Name = $"room-{Guid.NewGuid():N}"[..20] })
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, room.Status);
         return room.RoomId;
     }
 
-    private static RequestContext Ctx(OrganizationId org, MemberId member)
+    private static RequestContext Ctx(OrganizationId organization, MemberId member)
     {
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(org, s_now);
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organization, s_now);
         OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
         return new RequestContext(
-            org,
+            organization,
             member,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
@@ -230,21 +230,21 @@ public sealed class WireInputValidationTests
             CancellationToken.None);
     }
 
-    private void SeedMember(OrganizationId org, MemberId member)
+    private void SeedMember(OrganizationId organization, MemberId member)
     {
         _identity.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = org,
-            Slug = $"slug-{org.Value:N}",
-            Name = "Test Org",
+            Id = organization,
+            Slug = $"slug-{organization.Value:N}",
+            Name = "Test Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = s_now,
         }).GetAwaiter().GetResult();
         _identity.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{member.Value:N}@nx.vn",
@@ -256,7 +256,7 @@ public sealed class WireInputValidationTests
             [],
             new AuditLogEntry
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,

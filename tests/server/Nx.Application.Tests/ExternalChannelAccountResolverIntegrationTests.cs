@@ -67,15 +67,15 @@ public sealed class ExternalChannelAccountResolverIntegrationTests : IAsyncLifet
     [Fact]
     public async Task FacebookAccountUpsert_FillsRegistryExternalUid_AndFindAsyncResolvesIt()
     {
-        OrganizationId org = await this.SeedOrganizationAsync().ConfigureAwait(true);
+        OrganizationId organization = await this.SeedOrganizationAsync().ConfigureAwait(true);
         Guid account = Guid.CreateVersion7();
-        _ = await _accounts!.UpsertChannelAccountAsync(NewAccount(org, account, ChannelKind.FacebookPage, "PAGE-1")).ConfigureAwait(true);
+        _ = await _accounts!.UpsertChannelAccountAsync(NewAccount(organization, account, ChannelKind.FacebookPage, "PAGE-1")).ConfigureAwait(true);
 
         (OrganizationId OrganizationId, Guid ChannelAccountId)? found =
             await _resolver!.FindAsync(ChannelKind.FacebookPage, "PAGE-1").ConfigureAwait(true);
 
         _ = Assert.NotNull(found);
-        Assert.Equal(org, found.Value.OrganizationId);
+        Assert.Equal(organization, found.Value.OrganizationId);
         Assert.Equal(account, found.Value.ChannelAccountId);
     }
 
@@ -86,8 +86,8 @@ public sealed class ExternalChannelAccountResolverIntegrationTests : IAsyncLifet
     [Fact]
     public async Task FindAsync_ZaloKindWithSameUid_IsNotReturnedForFacebookKind()
     {
-        OrganizationId org = await this.SeedOrganizationAsync().ConfigureAwait(true);
-        _ = await _accounts!.UpsertChannelAccountAsync(NewAccount(org, Guid.CreateVersion7(), ChannelKind.ZaloPersonal, "SHARED-UID")).ConfigureAwait(true);
+        OrganizationId organization = await this.SeedOrganizationAsync().ConfigureAwait(true);
+        _ = await _accounts!.UpsertChannelAccountAsync(NewAccount(organization, Guid.CreateVersion7(), ChannelKind.ZaloPersonal, "SHARED-UID")).ConfigureAwait(true);
 
         Assert.Null(await _resolver!.FindAsync(ChannelKind.FacebookPage, "SHARED-UID").ConfigureAwait(true));
         _ = Assert.NotNull(await _resolver.FindAsync(ChannelKind.ZaloPersonal, "SHARED-UID").ConfigureAwait(true));
@@ -96,16 +96,16 @@ public sealed class ExternalChannelAccountResolverIntegrationTests : IAsyncLifet
     [Fact]
     public async Task SamePageInSecondOrganization_ViolatesUniqueIndexInsideTheUpsertTransaction()
     {
-        OrganizationId orgA = await this.SeedOrganizationAsync().ConfigureAwait(true);
-        OrganizationId orgB = await this.SeedOrganizationAsync().ConfigureAwait(true);
-        _ = await _accounts!.UpsertChannelAccountAsync(NewAccount(orgA, Guid.CreateVersion7(), ChannelKind.FacebookPage, "PAGE-DUP")).ConfigureAwait(true);
+        OrganizationId organizationA = await this.SeedOrganizationAsync().ConfigureAwait(true);
+        OrganizationId organizationB = await this.SeedOrganizationAsync().ConfigureAwait(true);
+        _ = await _accounts!.UpsertChannelAccountAsync(NewAccount(organizationA, Guid.CreateVersion7(), ChannelKind.FacebookPage, "PAGE-DUP")).ConfigureAwait(true);
 
         Guid second = Guid.CreateVersion7();
         PostgresException ex = await Assert.ThrowsAsync<PostgresException>(
-            () => _accounts.UpsertChannelAccountAsync(NewAccount(orgB, second, ChannelKind.FacebookPage, "PAGE-DUP"))).ConfigureAwait(true);
+            () => _accounts.UpsertChannelAccountAsync(NewAccount(organizationB, second, ChannelKind.FacebookPage, "PAGE-DUP"))).ConfigureAwait(true);
 
         Assert.Equal("23505", ex.SqlState);
-        long rows = await this.ScalarAsync<long>($"SELECT count(*) FROM omni_channel_account WHERE organization_id = '{orgB.Value}';").ConfigureAwait(true);
+        long rows = await this.ScalarAsync<long>($"SELECT count(*) FROM omni_channel_account WHERE organization_id = '{organizationB.Value}';").ConfigureAwait(true);
         Assert.Equal(0, rows);
         long registry = await this.ScalarAsync<long>($"SELECT count(*) FROM omni_channel_account_registry WHERE channel_account_id = '{second}';").ConfigureAwait(true);
         Assert.Equal(0, registry);
@@ -114,11 +114,11 @@ public sealed class ExternalChannelAccountResolverIntegrationTests : IAsyncLifet
     [Fact]
     public async Task SameZaloUidInTwoOrganizations_StillAllowed()
     {
-        OrganizationId orgA = await this.SeedOrganizationAsync().ConfigureAwait(true);
-        OrganizationId orgB = await this.SeedOrganizationAsync().ConfigureAwait(true);
+        OrganizationId organizationA = await this.SeedOrganizationAsync().ConfigureAwait(true);
+        OrganizationId organizationB = await this.SeedOrganizationAsync().ConfigureAwait(true);
 
-        _ = await _accounts!.UpsertChannelAccountAsync(NewAccount(orgA, Guid.CreateVersion7(), ChannelKind.ZaloPersonal, "ZALO-UID")).ConfigureAwait(true);
-        _ = await _accounts.UpsertChannelAccountAsync(NewAccount(orgB, Guid.CreateVersion7(), ChannelKind.ZaloPersonal, "ZALO-UID")).ConfigureAwait(true);
+        _ = await _accounts!.UpsertChannelAccountAsync(NewAccount(organizationA, Guid.CreateVersion7(), ChannelKind.ZaloPersonal, "ZALO-UID")).ConfigureAwait(true);
+        _ = await _accounts.UpsertChannelAccountAsync(NewAccount(organizationB, Guid.CreateVersion7(), ChannelKind.ZaloPersonal, "ZALO-UID")).ConfigureAwait(true);
 
         long rows = await this.ScalarAsync<long>("SELECT count(*) FROM omni_channel_account_registry WHERE external_account_uid = 'ZALO-UID';").ConfigureAwait(true);
         Assert.Equal(2, rows);
@@ -134,10 +134,10 @@ public sealed class ExternalChannelAccountResolverIntegrationTests : IAsyncLifet
         Assert.Equal(before, after);
     }
 
-    private static ChannelAccountRecord NewAccount(OrganizationId org, Guid id, ChannelKind kind, string uid)
+    private static ChannelAccountRecord NewAccount(OrganizationId organization, Guid id, ChannelKind kind, string uid)
         => new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = id,
             Kind = kind,
             DisplayName = "Account",
@@ -148,9 +148,9 @@ public sealed class ExternalChannelAccountResolverIntegrationTests : IAsyncLifet
 
     private async Task<OrganizationId> SeedOrganizationAsync()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', 'ext-{org.Value:N}', 'Ext test', 1);").ConfigureAwait(false);
-        return org;
+        OrganizationId organization = OrganizationId.NewVersion7();
+        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', 'ext-{organization.Value:N}', 'Ext test', 1);").ConfigureAwait(false);
+        return organization;
     }
 
     private async Task ExecAsync(string sql)

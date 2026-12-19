@@ -71,103 +71,103 @@ public sealed class QuickReplyStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task QuickReply_CrudRoundTrip_NormalizesNothingAndStoresAttachments()
     {
-        OrganizationId org = await this.SeedOrgAsync("qr").ConfigureAwait(true);
+        OrganizationId organization = await this.SeedOrganizationAsync("qr").ConfigureAwait(true);
         MemberId by = MemberId.NewVersion7();
         Guid attachment = Guid.CreateVersion7();
 
-        QuickReplyUpsertResult created = await _replies!.UpsertAsync(org, Reply(QuickReplyScope.Organization, "chao", null) with { AttachmentObjectIds = [attachment], SendImmediately = true }, by, 500, 200, At(0)).ConfigureAwait(true);
+        QuickReplyUpsertResult created = await _replies!.UpsertAsync(organization, Reply(QuickReplyScope.Organization, "chao", null) with { AttachmentObjectIds = [attachment], SendImmediately = true }, by, 500, 200, At(0)).ConfigureAwait(true);
         Assert.Equal(QuickReplyWriteStatus.Ok, created.Status);
         QuickReplyRecord stored = created.QuickReply!;
         Assert.Equal([attachment], stored.AttachmentObjectIds);
         Assert.True(stored.SendImmediately);
         Assert.Null(stored.OwnerMemberId);
 
-        QuickReplyUpsertResult updated = await _replies.UpsertAsync(org, stored with { Title = "Chào lại", Body = "Hello {{contact.name}}", AttachmentObjectIds = [] }, by, 500, 200, At(1)).ConfigureAwait(true);
+        QuickReplyUpsertResult updated = await _replies.UpsertAsync(organization, stored with { Title = "Chào lại", Body = "Hello {{contact.name}}", AttachmentObjectIds = [] }, by, 500, 200, At(1)).ConfigureAwait(true);
         Assert.Equal("Chào lại", updated.QuickReply!.Title);
         Assert.Empty(updated.QuickReply.AttachmentObjectIds);
         Assert.Equal(stored.Id, updated.QuickReply.Id);
-        Assert.Equal(QuickReplyWriteStatus.NotFound, (await _replies.UpsertAsync(org, stored with { Id = Guid.CreateVersion7() }, by, 500, 200, At(1)).ConfigureAwait(true)).Status);
+        Assert.Equal(QuickReplyWriteStatus.NotFound, (await _replies.UpsertAsync(organization, stored with { Id = Guid.CreateVersion7() }, by, 500, 200, At(1)).ConfigureAwait(true)).Status);
 
-        Assert.True(await _replies.DeleteAsync(org, stored.Id).ConfigureAwait(true));
-        Assert.False(await _replies.DeleteAsync(org, stored.Id).ConfigureAwait(true));
-        Assert.Null(await _replies.GetAsync(org, stored.Id).ConfigureAwait(true));
+        Assert.True(await _replies.DeleteAsync(organization, stored.Id).ConfigureAwait(true));
+        Assert.False(await _replies.DeleteAsync(organization, stored.Id).ConfigureAwait(true));
+        Assert.Null(await _replies.GetAsync(organization, stored.Id).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task PersonalReplies_AreOnlyListedToTheirOwner_AndShortcutsAreUniquePerScope()
     {
-        OrganizationId org = await this.SeedOrgAsync("personal").ConfigureAwait(true);
+        OrganizationId organization = await this.SeedOrganizationAsync("personal").ConfigureAwait(true);
         MemberId alice = MemberId.NewVersion7();
         MemberId bob = MemberId.NewVersion7();
 
-        Assert.Equal(QuickReplyWriteStatus.Ok, (await _replies!.UpsertAsync(org, Reply(QuickReplyScope.Organization, "hi", null), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(QuickReplyWriteStatus.Conflict, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Organization, "hi", null), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(QuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Personal, "hi", alice.Value), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(QuickReplyWriteStatus.Conflict, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Personal, "hi", alice.Value), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(QuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Personal, "hi", bob.Value), bob, 500, 200, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(QuickReplyWriteStatus.Ok, (await _replies!.UpsertAsync(organization, Reply(QuickReplyScope.Organization, "hi", null), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(QuickReplyWriteStatus.Conflict, (await _replies.UpsertAsync(organization, Reply(QuickReplyScope.Organization, "hi", null), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(QuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(organization, Reply(QuickReplyScope.Personal, "hi", alice.Value), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(QuickReplyWriteStatus.Conflict, (await _replies.UpsertAsync(organization, Reply(QuickReplyScope.Personal, "hi", alice.Value), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(QuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(organization, Reply(QuickReplyScope.Personal, "hi", bob.Value), bob, 500, 200, At(0)).ConfigureAwait(true)).Status);
 
-        IReadOnlyList<QuickReplyRecord> forAlice = await _replies.ListVisibleAsync(org, alice).ConfigureAwait(true);
+        IReadOnlyList<QuickReplyRecord> forAlice = await _replies.ListVisibleAsync(organization, alice).ConfigureAwait(true);
         Assert.Equal(2, forAlice.Count);
         Assert.Contains(forAlice, r => r.Scope == QuickReplyScope.Organization);
         Assert.Contains(forAlice, r => r.OwnerMemberId == alice.Value);
         Assert.DoesNotContain(forAlice, r => r.OwnerMemberId == bob.Value);
-        Assert.Equal(2, (await _replies.ListVisibleAsync(org, bob).ConfigureAwait(true)).Count);
-        _ = Assert.Single(await _replies.ListVisibleAsync(org, MemberId.NewVersion7()).ConfigureAwait(true));
+        Assert.Equal(2, (await _replies.ListVisibleAsync(organization, bob).ConfigureAwait(true)).Count);
+        _ = Assert.Single(await _replies.ListVisibleAsync(organization, MemberId.NewVersion7()).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Limits_AreEnforcedPerScopeAndOwner()
     {
-        OrganizationId org = await this.SeedOrgAsync("limits").ConfigureAwait(true);
+        OrganizationId organization = await this.SeedOrganizationAsync("limits").ConfigureAwait(true);
         MemberId alice = MemberId.NewVersion7();
         MemberId bob = MemberId.NewVersion7();
 
-        Assert.Equal(QuickReplyWriteStatus.Ok, (await _replies!.UpsertAsync(org, Reply(QuickReplyScope.Personal, "a", alice.Value), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(QuickReplyWriteStatus.LimitReached, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Personal, "b", alice.Value), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(QuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Personal, "a", bob.Value), bob, 1, 1, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(QuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Organization, "o1", null), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(QuickReplyWriteStatus.LimitReached, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Organization, "o2", null), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(QuickReplyWriteStatus.Ok, (await _replies!.UpsertAsync(organization, Reply(QuickReplyScope.Personal, "a", alice.Value), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(QuickReplyWriteStatus.LimitReached, (await _replies.UpsertAsync(organization, Reply(QuickReplyScope.Personal, "b", alice.Value), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(QuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(organization, Reply(QuickReplyScope.Personal, "a", bob.Value), bob, 1, 1, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(QuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(organization, Reply(QuickReplyScope.Organization, "o1", null), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(QuickReplyWriteStatus.LimitReached, (await _replies.UpsertAsync(organization, Reply(QuickReplyScope.Organization, "o2", null), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
     }
 
     [Fact]
     public async Task DeletingATopic_NullsTopicIdOnItsReplies_AndKeepsTheReplies()
     {
-        OrganizationId org = await this.SeedOrgAsync("topics").ConfigureAwait(true);
+        OrganizationId organization = await this.SeedOrganizationAsync("topics").ConfigureAwait(true);
         MemberId by = MemberId.NewVersion7();
 
-        QuickReplyTopicRecord topic = await _replies!.UpsertTopicAsync(org, new QuickReplyTopicRecord { Id = Guid.Empty, Name = "Chào hỏi", ColorArgb = 0xFF112233, SortOrder = 2 }, At(0)).ConfigureAwait(true);
-        QuickReplyTopicRecord renamed = await _replies.UpsertTopicAsync(org, topic with { Name = "Chào", SortOrder = 1 }, At(1)).ConfigureAwait(true);
+        QuickReplyTopicRecord topic = await _replies!.UpsertTopicAsync(organization, new QuickReplyTopicRecord { Id = Guid.Empty, Name = "Chào hỏi", ColorArgb = 0xFF112233, SortOrder = 2 }, At(0)).ConfigureAwait(true);
+        QuickReplyTopicRecord renamed = await _replies.UpsertTopicAsync(organization, topic with { Name = "Chào", SortOrder = 1 }, At(1)).ConfigureAwait(true);
         Assert.Equal(topic.Id, renamed.Id);
-        Assert.Equal("Chào", Assert.Single(await _replies.ListTopicsAsync(org).ConfigureAwait(true)).Name);
+        Assert.Equal("Chào", Assert.Single(await _replies.ListTopicsAsync(organization).ConfigureAwait(true)).Name);
 
-        QuickReplyRecord reply = (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Organization, "x", null) with { TopicId = topic.Id }, by, 500, 200, At(2)).ConfigureAwait(true)).QuickReply!;
+        QuickReplyRecord reply = (await _replies.UpsertAsync(organization, Reply(QuickReplyScope.Organization, "x", null) with { TopicId = topic.Id }, by, 500, 200, At(2)).ConfigureAwait(true)).QuickReply!;
         Assert.Equal(topic.Id, reply.TopicId);
 
-        Assert.True(await _replies.DeleteTopicAsync(org, topic.Id).ConfigureAwait(true));
-        Assert.False(await _replies.DeleteTopicAsync(org, topic.Id).ConfigureAwait(true));
-        QuickReplyRecord after = (await _replies.GetAsync(org, reply.Id).ConfigureAwait(true))!;
+        Assert.True(await _replies.DeleteTopicAsync(organization, topic.Id).ConfigureAwait(true));
+        Assert.False(await _replies.DeleteTopicAsync(organization, topic.Id).ConfigureAwait(true));
+        QuickReplyRecord after = (await _replies.GetAsync(organization, reply.Id).ConfigureAwait(true))!;
         Assert.Null(after.TopicId);
-        Assert.Empty(await _replies.ListTopicsAsync(org).ConfigureAwait(true));
+        Assert.Empty(await _replies.ListTopicsAsync(organization).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Organizations_CannotSeeOrTouchEachOthersQuickReplies()
     {
-        OrganizationId orgA = await this.SeedOrgAsync("qr-a").ConfigureAwait(true);
-        OrganizationId orgB = await this.SeedOrgAsync("qr-b").ConfigureAwait(true);
+        OrganizationId organizationA = await this.SeedOrganizationAsync("qr-a").ConfigureAwait(true);
+        OrganizationId organizationB = await this.SeedOrganizationAsync("qr-b").ConfigureAwait(true);
         MemberId owner = MemberId.NewVersion7();
-        QuickReplyRecord reply = (await _replies!.UpsertAsync(orgA, Reply(QuickReplyScope.Personal, "mine", owner.Value), owner, 500, 200, At(0)).ConfigureAwait(true)).QuickReply!;
-        QuickReplyTopicRecord topic = await _replies.UpsertTopicAsync(orgA, new QuickReplyTopicRecord { Id = Guid.Empty, Name = "T", ColorArgb = 0, SortOrder = 0 }, At(0)).ConfigureAwait(true);
+        QuickReplyRecord reply = (await _replies!.UpsertAsync(organizationA, Reply(QuickReplyScope.Personal, "mine", owner.Value), owner, 500, 200, At(0)).ConfigureAwait(true)).QuickReply!;
+        QuickReplyTopicRecord topic = await _replies.UpsertTopicAsync(organizationA, new QuickReplyTopicRecord { Id = Guid.Empty, Name = "T", ColorArgb = 0, SortOrder = 0 }, At(0)).ConfigureAwait(true);
 
-        Assert.Empty(await _replies.ListVisibleAsync(orgB, owner).ConfigureAwait(true));
-        Assert.Empty(await _replies.ListTopicsAsync(orgB).ConfigureAwait(true));
-        Assert.Null(await _replies.GetAsync(orgB, reply.Id).ConfigureAwait(true));
-        Assert.Null(await _replies.GetTopicAsync(orgB, topic.Id).ConfigureAwait(true));
-        Assert.False(await _replies.DeleteAsync(orgB, reply.Id).ConfigureAwait(true));
-        Assert.False(await _replies.DeleteTopicAsync(orgB, topic.Id).ConfigureAwait(true));
-        Assert.Equal(QuickReplyWriteStatus.NotFound, (await _replies.UpsertAsync(orgB, reply with { Title = "x" }, owner, 500, 200, At(1)).ConfigureAwait(true)).Status);
-        Assert.NotNull(await _replies.GetAsync(orgA, reply.Id).ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_quick_reply WHERE organization_id = '{orgA.Value}';").ConfigureAwait(true));
+        Assert.Empty(await _replies.ListVisibleAsync(organizationB, owner).ConfigureAwait(true));
+        Assert.Empty(await _replies.ListTopicsAsync(organizationB).ConfigureAwait(true));
+        Assert.Null(await _replies.GetAsync(organizationB, reply.Id).ConfigureAwait(true));
+        Assert.Null(await _replies.GetTopicAsync(organizationB, topic.Id).ConfigureAwait(true));
+        Assert.False(await _replies.DeleteAsync(organizationB, reply.Id).ConfigureAwait(true));
+        Assert.False(await _replies.DeleteTopicAsync(organizationB, topic.Id).ConfigureAwait(true));
+        Assert.Equal(QuickReplyWriteStatus.NotFound, (await _replies.UpsertAsync(organizationB, reply with { Title = "x" }, owner, 500, 200, At(1)).ConfigureAwait(true)).Status);
+        Assert.NotNull(await _replies.GetAsync(organizationA, reply.Id).ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_quick_reply WHERE organization_id = '{organizationA.Value}';").ConfigureAwait(true));
     }
 
     private static QuickReplyRecord Reply(QuickReplyScope scope, string shortcut, Guid? owner)
@@ -183,13 +183,13 @@ public sealed class QuickReplyStoreIntegrationTests : IAsyncLifetime
 
     private static DateTimeOffset At(int minutes) => new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero).AddMinutes(minutes);
 
-    private async Task<OrganizationId> SeedOrgAsync(string slug)
+    private async Task<OrganizationId> SeedOrganizationAsync(string slug)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         await this.ExecAsync(
-            $"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);")
+            $"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);")
             .ConfigureAwait(false);
-        return org;
+        return organization;
     }
 
     private async Task ExecAsync(string sql)

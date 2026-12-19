@@ -31,7 +31,7 @@ namespace Nx.Host.Tests;
 [Collection("NxHostWebSocket")]
 public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
 {
-    private const string OrganizationSlug = "bounds-org";
+    private const string OrganizationSlug = "bounds-organization";
     private const string OwnerEmail = "owner@bounds.vn";
     private const string OwnerPassword = "Owner-Password-123!";
 
@@ -59,7 +59,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
         _ = await new ServerBootstrapService(_store, _store, _store, _store, _time).BootstrapAsync(new BootstrapOrganizationCommand
         {
             OrganizationSlug = OrganizationSlug,
-            OrganizationName = "Bounds Org",
+            OrganizationName = "Bounds Organization",
             OwnerEmail = OwnerEmail,
             OwnerDisplayName = "Bounds Owner",
             OwnerPassword = OwnerPassword,

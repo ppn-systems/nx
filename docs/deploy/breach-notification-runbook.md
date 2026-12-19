@@ -97,8 +97,8 @@ Biện pháp đã thực hiện: <danh sách>
 
 | Tổ chức | Vai trò | Đầu mối (điền khi triển khai) | Kênh liên hệ ưu tiên |
 |:--|:--|:--|:--|
-| <ORG-SLUG> | DPO hoặc quản trị viên | <điền> | <điền> |
-| <ORG-SLUG> | Người đại diện bên kiểm soát | <điền> | <điền> |
+| <ORGANIZATION-SLUG> | DPO hoặc quản trị viên | <điền> | <điền> |
+| <ORGANIZATION-SLUG> | Người đại diện bên kiểm soát | <điền> | <điền> |
 | Nx | Trưởng nhóm vận hành (on-call) | <điền> | <điền> |
 
 Không ghi tên, địa chỉ thư điện tử hay số điện thoại thật vào tệp này; lưu bản điền đầy đủ ở nơi có kiểm soát truy cập.

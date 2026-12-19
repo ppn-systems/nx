@@ -51,8 +51,8 @@ public sealed partial class InMemoryChatStore
     {
         lock (_gate)
         {
-            Dictionary<(OrganizationId OrgId, RoomId RoomId, MemberId MemberId), (long LastReadSeq, int MentionCount)> state = [];
-            foreach (KeyValuePair<(OrganizationId OrgId, RoomId RoomId, MemberId MemberId), RoomMemberRecord> kv in _members)
+            Dictionary<(OrganizationId OrganizationId, RoomId RoomId, MemberId MemberId), (long LastReadSeq, int MentionCount)> state = [];
+            foreach (KeyValuePair<(OrganizationId OrganizationId, RoomId RoomId, MemberId MemberId), RoomMemberRecord> kv in _members)
             {
                 state[kv.Key] = (kv.Value.LastReadSeq, kv.Value.MentionCount);
             }
@@ -180,6 +180,6 @@ public sealed partial class InMemoryChatStore
 /// <param name="MemberRows">Number of <c>room_member</c> rows.</param>
 /// <param name="OutboxRows">Number of notification outbox rows.</param>
 public sealed record OverseeSideEffects(
-    IReadOnlyDictionary<(OrganizationId OrgId, RoomId RoomId, MemberId MemberId), (long LastReadSeq, int MentionCount)> ReadState,
+    IReadOnlyDictionary<(OrganizationId OrganizationId, RoomId RoomId, MemberId MemberId), (long LastReadSeq, int MentionCount)> ReadState,
     int MemberRows,
     int OutboxRows);

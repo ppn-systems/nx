@@ -19,7 +19,7 @@ mechanics. If the two disagree, `chat-domain` wins; update this file.
     plus a unique index on `msg_id`
   - `reactions(msg_id, emoji, user_id)`, `attachments(file_id, msg_id, kind, w, h, size, mime, thumb_file_id)`
   - `members(user_id PK, display_name, display_name_folded, avatar_file_id, ...)`. This is the
-    org directory cache only.
+    organization directory cache only.
   - `sync_cursors(room_id PK, seq)`, `gaps(room_id, from_seq, to_seq)`
   - `outbox(client_msg_id PK, room_id, payload, state, attempts, created_at, last_error)`
   - `drafts(room_id PK, text, reply_to, updated_at)`

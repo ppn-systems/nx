@@ -29,7 +29,7 @@ namespace Nx.Application.Tests;
 /// </summary>
 public sealed class RoomLifecycleCharacterizationTests
 {
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000d701"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000d701"));
     private static readonly MemberId s_creator = new(Guid.Parse("01930000-0000-7000-8000-00000000d710"));
     private static readonly MemberId s_a = new(Guid.Parse("01930000-0000-7000-8000-00000000d711"));
     private static readonly MemberId s_b = new(Guid.Parse("01930000-0000-7000-8000-00000000d712"));
@@ -45,9 +45,9 @@ public sealed class RoomLifecycleCharacterizationTests
         OpenRoomResult result = await f.CreateChannelAsync([s_b, s_b, s_creator, s_c]).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
-        RoomRecord room = (await f.Store.GetRoomAsync(s_org, result.RoomId).ConfigureAwait(true))!;
+        RoomRecord room = (await f.Store.GetRoomAsync(s_organization, result.RoomId).ConfigureAwait(true))!;
         Assert.Equal(3, room.MemberCount);
-        IReadOnlyList<RoomMemberRecord> members = await f.Store.ListRoomMembersAsync(s_org, result.RoomId).ConfigureAwait(true);
+        IReadOnlyList<RoomMemberRecord> members = await f.Store.ListRoomMembersAsync(s_organization, result.RoomId).ConfigureAwait(true);
         Assert.Equal(3, members.Count);
         Assert.Equal(RoomMemberRole.Owner, members.Single(m => m.MemberId == s_creator).Role);
         Assert.Equal(RoomMemberRole.Member, members.Single(m => m.MemberId == s_b).Role);
@@ -125,7 +125,7 @@ public sealed class RoomLifecycleCharacterizationTests
         OpStatus status = await f.AddAsync(room, [s_a, s_b, s_c]).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
-        Assert.Equal(4, (await f.Store.GetRoomAsync(s_org, room).ConfigureAwait(true))!.MemberCount);
+        Assert.Equal(4, (await f.Store.GetRoomAsync(s_organization, room).ConfigureAwait(true))!.MemberCount);
         string[] expected =
         [
             $"join:{s_b.Value:N}", $"joined:{s_b.Value:N}:3",
@@ -134,7 +134,7 @@ public sealed class RoomLifecycleCharacterizationTests
         Assert.Equal(expected, f.Realtime.Calls);
         foreach (MemberId id in new[] { s_b, s_c })
         {
-            RoomMemberRecord m = (await f.Store.GetRoomMemberAsync(s_org, room, id).ConfigureAwait(true))!;
+            RoomMemberRecord m = (await f.Store.GetRoomMemberAsync(s_organization, room, id).ConfigureAwait(true))!;
             Assert.Equal(4, m.JoinedSeq);
             Assert.Equal(0, m.LastReadSeq);
             Assert.Equal(RoomMemberRole.Member, m.Role);
@@ -150,9 +150,9 @@ public sealed class RoomLifecycleCharacterizationTests
         OpStatus status = await f.AddAsync(room, [s_a, s_b, s_c]).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
-        Assert.Equal(7, (await f.Store.GetRoomMemberAsync(s_org, room, s_b).ConfigureAwait(true))!.ClearedBeforeSeq);
-        Assert.Equal(7, (await f.Store.GetRoomMemberAsync(s_org, room, s_c).ConfigureAwait(true))!.ClearedBeforeSeq);
-        Assert.Equal(2, (await f.Store.GetRoomMemberAsync(s_org, room, s_a).ConfigureAwait(true))!.ClearedBeforeSeq);
+        Assert.Equal(7, (await f.Store.GetRoomMemberAsync(s_organization, room, s_b).ConfigureAwait(true))!.ClearedBeforeSeq);
+        Assert.Equal(7, (await f.Store.GetRoomMemberAsync(s_organization, room, s_c).ConfigureAwait(true))!.ClearedBeforeSeq);
+        Assert.Equal(2, (await f.Store.GetRoomMemberAsync(s_organization, room, s_a).ConfigureAwait(true))!.ClearedBeforeSeq);
         Assert.StartsWith("join:", f.Realtime.Calls[0], StringComparison.Ordinal);
         Assert.Equal(4, f.Realtime.Calls.Count);
     }
@@ -165,8 +165,8 @@ public sealed class RoomLifecycleCharacterizationTests
 
         Assert.Equal(OpStatus.Ok, await f.AddAsync(room, [s_b, s_c]).ConfigureAwait(true));
 
-        Assert.Equal(0, (await f.Store.GetRoomMemberAsync(s_org, room, s_b).ConfigureAwait(true))!.ClearedBeforeSeq);
-        Assert.Equal(0, (await f.Store.GetRoomMemberAsync(s_org, room, s_c).ConfigureAwait(true))!.ClearedBeforeSeq);
+        Assert.Equal(0, (await f.Store.GetRoomMemberAsync(s_organization, room, s_b).ConfigureAwait(true))!.ClearedBeforeSeq);
+        Assert.Equal(0, (await f.Store.GetRoomMemberAsync(s_organization, room, s_c).ConfigureAwait(true))!.ClearedBeforeSeq);
     }
 
     [Fact]
@@ -177,8 +177,8 @@ public sealed class RoomLifecycleCharacterizationTests
 
         Assert.Equal(OpStatus.Ok, await f.AddAsync(room, [s_b, s_c]).ConfigureAwait(true));
 
-        Assert.Equal(0, (await f.Store.GetRoomMemberAsync(s_org, room, s_b).ConfigureAwait(true))!.ClearedBeforeSeq);
-        Assert.Equal(0, (await f.Store.GetRoomMemberAsync(s_org, room, s_c).ConfigureAwait(true))!.ClearedBeforeSeq);
+        Assert.Equal(0, (await f.Store.GetRoomMemberAsync(s_organization, room, s_b).ConfigureAwait(true))!.ClearedBeforeSeq);
+        Assert.Equal(0, (await f.Store.GetRoomMemberAsync(s_organization, room, s_c).ConfigureAwait(true))!.ClearedBeforeSeq);
     }
 
     [Fact]
@@ -189,8 +189,8 @@ public sealed class RoomLifecycleCharacterizationTests
 
         Assert.Equal(OpStatus.Ok, await f.AddAsync(room, [s_b, s_c]).ConfigureAwait(true));
 
-        Assert.Equal(0, (await f.Store.GetRoomMemberAsync(s_org, room, s_b).ConfigureAwait(true))!.ClearedBeforeSeq);
-        Assert.Equal(0, (await f.Store.GetRoomMemberAsync(s_org, room, s_c).ConfigureAwait(true))!.ClearedBeforeSeq);
+        Assert.Equal(0, (await f.Store.GetRoomMemberAsync(s_organization, room, s_b).ConfigureAwait(true))!.ClearedBeforeSeq);
+        Assert.Equal(0, (await f.Store.GetRoomMemberAsync(s_organization, room, s_c).ConfigureAwait(true))!.ClearedBeforeSeq);
     }
 
     [Fact]
@@ -203,11 +203,11 @@ public sealed class RoomLifecycleCharacterizationTests
         RoomId archived = f.SeedRoom(lastSeq: 1, allowHistory: true, members: [], archived: true);
         f.Realtime.Calls.Clear();
         Assert.Equal(OpStatus.Forbidden, await f.AddAsync(archived, [s_b]).ConfigureAwait(true));
-        Assert.Null(await f.Store.GetRoomMemberAsync(s_org, archived, s_b).ConfigureAwait(true));
+        Assert.Null(await f.Store.GetRoomMemberAsync(s_organization, archived, s_b).ConfigureAwait(true));
 
         RoomId notMine = f.SeedRoom(lastSeq: 1, allowHistory: true, members: [], callerIsMember: false);
         Assert.Equal(OpStatus.NotFound, await f.AddAsync(notMine, [s_b]).ConfigureAwait(true));
-        Assert.Null(await f.Store.GetRoomMemberAsync(s_org, notMine, s_b).ConfigureAwait(true));
+        Assert.Null(await f.Store.GetRoomMemberAsync(s_organization, notMine, s_b).ConfigureAwait(true));
         Assert.Empty(f.Realtime.Calls);
     }
 
@@ -222,7 +222,7 @@ public sealed class RoomLifecycleCharacterizationTests
 
         OpenRoomResult created = await f.CreateChannelAsync([.. crowd.Take(200)]).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, created.Status);
-        Assert.Equal(201, (await f.Store.GetRoomAsync(s_org, created.RoomId).ConfigureAwait(true))!.MemberCount);
+        Assert.Equal(201, (await f.Store.GetRoomAsync(s_organization, created.RoomId).ConfigureAwait(true))!.MemberCount);
     }
 
     private sealed class RecordingRealtime : IRealtimeGroupManager, IChatRealtimeNotifier
@@ -322,7 +322,7 @@ public sealed class RoomLifecycleCharacterizationTests
             this.Store.SeedRoom(
                 new RoomRecord
                 {
-                    OrganizationId = s_org,
+                    OrganizationId = s_organization,
                     Id = id,
                     Kind = RoomKind.PrivateChannel,
                     Name = "seed-" + (++_rooms),
@@ -355,10 +355,10 @@ public sealed class RoomLifecycleCharacterizationTests
 
         public static RequestContext Ctx()
         {
-            IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(s_org, DateTimeOffset.UtcNow);
+            IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(s_organization, DateTimeOffset.UtcNow);
             OrganizationRoleDefinition[] member = [.. roles.Where(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
             return new RequestContext(
-                s_org,
+                s_organization,
                 s_creator,
                 DeviceSessionId.NewVersion7(),
                 Guid.NewGuid(),
@@ -373,7 +373,7 @@ public sealed class RoomLifecycleCharacterizationTests
         private static RoomMemberRecord Row(RoomId room, MemberId member, RoomMemberRole role, long clearedBefore)
             => new()
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 RoomId = room,
                 MemberId = member,
                 Role = role,
@@ -383,10 +383,10 @@ public sealed class RoomLifecycleCharacterizationTests
 
         private Task SeedMemberAsync(MemberId member, MemberStatus status)
             => _identity.CreateProvisionedMemberAsync(
-                s_org,
+                s_organization,
                 new MemberRecord
                 {
-                    OrganizationId = s_org,
+                    OrganizationId = s_organization,
                     Id = member,
                     DisplayName = "Member",
                     EmailNormalized = $"{member.Value:N}@example.test",
@@ -398,7 +398,7 @@ public sealed class RoomLifecycleCharacterizationTests
                 [],
                 new AuditLogEntry
                 {
-                    OrganizationId = s_org,
+                    OrganizationId = s_organization,
                     Id = Guid.CreateVersion7(),
                     ActorMemberId = member,
                     TargetMemberId = member,

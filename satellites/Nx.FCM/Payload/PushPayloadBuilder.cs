@@ -11,7 +11,7 @@ namespace Nx.FCM.Payload;
 internal static class PushPayloadBuilder
 {
     /// <summary>The only data keys a payload may carry.</summary>
-    public static readonly string[] AllowedKeys = ["v", "kind", "org", "room", "seq", "reason"];
+    public static readonly string[] AllowedKeys = ["v", "kind", "organization", "room", "seq", "reason"];
 
     private const string Title = "Nx";
 
@@ -27,7 +27,7 @@ internal static class PushPayloadBuilder
             [
                 new("v", "1"),
                 new("kind", "chat"),
-                new("org", entry.OrganizationId.Value.ToString("D")),
+                new("organization", entry.OrganizationId.Value.ToString("D")),
                 new("room", entry.RoomId.Value.ToString("D")),
                 new("seq", entry.RoomSeq.ToString(CultureInfo.InvariantCulture)),
                 new("reason", ((int)entry.Reason).ToString(CultureInfo.InvariantCulture)),

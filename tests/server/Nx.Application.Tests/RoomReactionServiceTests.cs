@@ -34,7 +34,7 @@ public sealed class RoomReactionServiceTests
     private readonly RecordingNotifier _notifier = new();
     private readonly RoomReactionService _service;
 
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly MemberId _alice = MemberId.NewVersion7();
     private readonly MemberId _bob = MemberId.NewVersion7();
     private readonly RoomId _publicRoom = RoomId.NewVersion7();
@@ -69,7 +69,7 @@ public sealed class RoomReactionServiceTests
         Assert.Equal(2L, message.ModSeq);
         Assert.Equal(1L, message.RoomSeq);
         Assert.Null(excluded);
-        Assert.Equal(2L, _chat.GetRoomLastSeq(_org, _publicRoom));
+        Assert.Equal(2L, _chat.GetRoomLastSeq(_organization, _publicRoom));
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class RoomReactionServiceTests
 
         Assert.Equal(OpStatus.Ok, second);
         Assert.Empty(_notifier.Changed);
-        Assert.Equal(2L, _chat.GetRoomLastSeq(_org, _publicRoom));
+        Assert.Equal(2L, _chat.GetRoomLastSeq(_organization, _publicRoom));
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class RoomReactionServiceTests
         MessageReactionSummary chip = Assert.Single(message.Reactions);
         Assert.Equal(Heart, chip.Emoji);
         Assert.Equal(1, chip.Count);
-        Assert.Equal(1, _chat.CountReactionRows(_org, _publicRoom, id));
+        Assert.Equal(1, _chat.CountReactionRows(_organization, _publicRoom, id));
         Assert.Equal(3L, message.ModSeq);
     }
 
@@ -117,7 +117,7 @@ public sealed class RoomReactionServiceTests
 
         Assert.Equal(OpStatus.Invalid, status);
         Assert.Empty(_notifier.Changed);
-        Assert.Equal(1L, _chat.GetRoomLastSeq(_org, _publicRoom));
+        Assert.Equal(1L, _chat.GetRoomLastSeq(_organization, _publicRoom));
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public sealed class RoomReactionServiceTests
 
         Assert.Equal(OpStatus.Conflict, status);
         Assert.Empty(_notifier.Changed);
-        Assert.Equal(1L, _chat.GetRoomLastSeq(_org, _publicRoom));
+        Assert.Equal(1L, _chat.GetRoomLastSeq(_organization, _publicRoom));
     }
 
     [Fact]
@@ -219,7 +219,7 @@ public sealed class RoomReactionServiceTests
 
         Assert.Equal(OpStatus.Forbidden, status);
         Assert.Empty(_notifier.Changed);
-        Assert.Equal(1L, _chat.GetRoomLastSeq(_org, _publicRoom));
+        Assert.Equal(1L, _chat.GetRoomLastSeq(_organization, _publicRoom));
     }
 
     [Fact]
@@ -247,7 +247,7 @@ public sealed class RoomReactionServiceTests
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Empty(_notifier.Changed);
-        Assert.Equal(1L, _chat.GetRoomLastSeq(_org, _publicRoom));
+        Assert.Equal(1L, _chat.GetRoomLastSeq(_organization, _publicRoom));
     }
 
     [Fact]
@@ -292,7 +292,7 @@ public sealed class RoomReactionServiceTests
         MessageId id = MessageId.NewVersion7();
         _chat.SeedMessage(new MessageRecord
         {
-            OrganizationId = _org,
+            OrganizationId = _organization,
             Id = id,
             RoomId = roomId,
             RoomSeq = seq,
@@ -312,7 +312,7 @@ public sealed class RoomReactionServiceTests
         _chat.SeedRoom(
             new RoomRecord
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = roomId,
                 Kind = kind,
                 Name = "room",
@@ -322,7 +322,7 @@ public sealed class RoomReactionServiceTests
                 ArchivedAt = archivedAt,
                 PostPolicy = policy,
             },
-            [.. members.Select(m => new RoomMemberRecord { OrganizationId = _org, RoomId = roomId, MemberId = m.Member, Role = m.Role, JoinedAt = _time.GetUtcNow() })]);
+            [.. members.Select(m => new RoomMemberRecord { OrganizationId = _organization, RoomId = roomId, MemberId = m.Member, Role = m.Role, JoinedAt = _time.GetUtcNow() })]);
     }
 
     private void SeedMember(MemberId memberId, OrganizationRole role)
@@ -330,22 +330,22 @@ public sealed class RoomReactionServiceTests
         DateTimeOffset now = _time.GetUtcNow();
         _identity.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = _org,
-            Slug = $"slug-{_org.Value:N}",
-            Name = "Test Org",
+            Id = _organization,
+            Slug = $"slug-{_organization.Value:N}",
+            Name = "Test Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).GetAwaiter().GetResult();
-        _identity.EnsureSystemRolesSeededAsync(_org, SystemRoleCatalog.CreateSystemRoles(_org, now)).GetAwaiter().GetResult();
+        _identity.EnsureSystemRolesSeededAsync(_organization, SystemRoleCatalog.CreateSystemRoles(_organization, now)).GetAwaiter().GetResult();
 
         string slug = role == OrganizationRole.Admin ? SystemRoleCatalog.AdminSlug : SystemRoleCatalog.MemberSlug;
-        IReadOnlyList<OrganizationRoleDefinition> roles = _identity.ListOrganizationRolesAsync(_org).GetAwaiter().GetResult();
+        IReadOnlyList<OrganizationRoleDefinition> roles = _identity.ListOrganizationRolesAsync(_organization).GetAwaiter().GetResult();
         RoleId roleId = roles.First(r => string.Equals(r.Slug, slug, StringComparison.Ordinal)).Id;
         _identity.CreateProvisionedMemberAsync(
-            _org,
+            _organization,
             new MemberRecord
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = memberId,
                 DisplayName = "member",
                 EmailNormalized = $"{memberId.Value:N}@nx.vn",
@@ -357,7 +357,7 @@ public sealed class RoomReactionServiceTests
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
@@ -368,14 +368,14 @@ public sealed class RoomReactionServiceTests
 
     private RequestContext Context(MemberId memberId, bool withoutPost = false)
     {
-        OrganizationRoleDefinition definition = SystemRoleCatalog.CreateSystemRoles(_org, _time.GetUtcNow()).First(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal));
+        OrganizationRoleDefinition definition = SystemRoleCatalog.CreateSystemRoles(_organization, _time.GetUtcNow()).First(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal));
         if (withoutPost)
         {
             definition = definition with { Permissions = [.. definition.Permissions.Where(p => !string.Equals(p, Permissions.ChatMessagePost, StringComparison.Ordinal))] };
         }
 
         return new RequestContext(
-            _org,
+            _organization,
             memberId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),

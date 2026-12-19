@@ -26,7 +26,7 @@ namespace Nx.Application.Tests;
 
 public sealed class InboxServiceTests
 {
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000e001"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000e001"));
     private static readonly MemberId s_admin = new(Guid.Parse("01930000-0000-7000-8000-00000000e100"));
     private static readonly MemberId s_a1 = new(Guid.Parse("01930000-0000-7000-8000-00000000e101"));
     private static readonly MemberId s_a2 = new(Guid.Parse("01930000-0000-7000-8000-00000000e102"));
@@ -89,7 +89,7 @@ public sealed class InboxServiceTests
     {
         InboxService service = await this.CreateAsync().ConfigureAwait(true);
         (Guid conversation, Guid contact) = this.Seed([s_a1.Value]);
-        _ = await _routing.SaveSettingsAsync(s_org, new RoutingSettings { ChannelAccountId = s_account, Visibility = VisibilityMode.AssignedOnly }, [], false, s_admin).ConfigureAwait(true);
+        _ = await _routing.SaveSettingsAsync(s_organization, new RoutingSettings { ChannelAccountId = s_account, Visibility = VisibilityMode.AssignedOnly }, [], false, s_admin).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, (await service.GetContactAsync(AgentCtx(s_a1), contact).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, (await service.GetContactAsync(AgentCtx(s_a2), contact).ConfigureAwait(true)).Status);
@@ -97,7 +97,7 @@ public sealed class InboxServiceTests
 
         Assert.Equal(OpStatus.NotFound, await service.UpdateContactAsync(AgentCtx(s_a2), contact, "Hack", "").ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(AgentCtx(s_a1), contact, "Chị Lan", "").ConfigureAwait(true));
-        Assert.Equal("Chị Lan", _inbox.Peek(s_org, contact)!.DisplayName);
+        Assert.Equal("Chị Lan", _inbox.Peek(s_organization, contact)!.DisplayName);
 
         Assert.Equal(OpStatus.NotFound, (await service.GetContactAsync(AdminCtx, Guid.CreateVersion7()).ConfigureAwait(true)).Status);
         _ = conversation;
@@ -109,7 +109,7 @@ public sealed class InboxServiceTests
         InboxService service = await this.CreateAsync().ConfigureAwait(true);
         (_, Guid survivor) = this.Seed([]);
         Guid stale = Guid.CreateVersion7();
-        _inbox.SeedMerge(s_org, stale, survivor);
+        _inbox.SeedMerge(s_organization, stale, survivor);
 
         ContactResult result = await service.GetContactAsync(AdminCtx, stale).ConfigureAwait(true);
 
@@ -129,13 +129,13 @@ public sealed class InboxServiceTests
         Assert.Equal(OpStatus.NotFound, await service.UpdateContactAsync(AdminCtx, Guid.CreateVersion7(), "Lan", "").ConfigureAwait(true));
 
         Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(AdminCtx, contact, "  Chị Lan  ", "+84 912 345 678").ConfigureAwait(true));
-        ContactProfile edited = _inbox.Peek(s_org, contact)!;
+        ContactProfile edited = _inbox.Peek(s_organization, contact)!;
         Assert.Equal("Chị Lan", edited.DisplayName);
         Assert.Equal("0912345678", edited.Phone);
         Assert.Equal(2, edited.PhoneSource);
 
         Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(AdminCtx, contact, "", "").ConfigureAwait(true));
-        ContactProfile cleared = _inbox.Peek(s_org, contact)!;
+        ContactProfile cleared = _inbox.Peek(s_organization, contact)!;
         Assert.Equal("Khách Zalo", cleared.DisplayName);
         Assert.Equal(string.Empty, cleared.Phone);
         Assert.Equal(0, cleared.PhoneSource);
@@ -152,8 +152,8 @@ public sealed class InboxServiceTests
 
         Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(AdminCtx, contact, "Lan", "0912345678").ConfigureAwait(true));
 
-        (OrganizationId org, ContactProfile profile, IReadOnlyList<ConversationSummary> rows) = Assert.Single(_realtime.ContactChanges);
-        Assert.Equal(s_org, org);
+        (OrganizationId organization, ContactProfile profile, IReadOnlyList<ConversationSummary> rows) = Assert.Single(_realtime.ContactChanges);
+        Assert.Equal(s_organization, organization);
         Assert.Equal(contact, profile.Id);
         Assert.Equal(conversation, Assert.Single(rows).Conversation.Id);
     }
@@ -205,7 +205,7 @@ public sealed class InboxServiceTests
         Assert.Equal(OpStatus.NotFound, await service.MergeContactsAsync(AdminCtx, Guid.CreateVersion7(), [source]).ConfigureAwait(true));
 
         Assert.Empty(_realtime.ContactChanges);
-        Assert.Equal(source, (await _inbox.GetContactAsync(s_org, source).ConfigureAwait(true))!.Id);
+        Assert.Equal(source, (await _inbox.GetContactAsync(s_organization, source).ConfigureAwait(true))!.Id);
     }
 
     [Fact]
@@ -218,12 +218,12 @@ public sealed class InboxServiceTests
 
         Assert.Equal(OpStatus.Ok, await service.MergeContactsAsync(AdminCtx, target, [sourceA, sourceB, sourceA]).ConfigureAwait(true));
 
-        (OrganizationId org, ContactProfile profile, IReadOnlyList<ConversationSummary> rows) = Assert.Single(_realtime.ContactChanges);
-        Assert.Equal(s_org, org);
+        (OrganizationId organization, ContactProfile profile, IReadOnlyList<ConversationSummary> rows) = Assert.Single(_realtime.ContactChanges);
+        Assert.Equal(s_organization, organization);
         Assert.Equal(target, profile.Id);
         Assert.Equal(new HashSet<Guid> { movedA, movedB }, [.. rows.Select(static r => r.Conversation.Id)]);
         Assert.DoesNotContain(rows, r => r.Conversation.Id == keptConversation);
-        Assert.Equal(target, (await _inbox.GetContactAsync(s_org, sourceA).ConfigureAwait(true))!.Id);
+        Assert.Equal(target, (await _inbox.GetContactAsync(s_organization, sourceA).ConfigureAwait(true))!.Id);
     }
 
     [Fact]
@@ -276,8 +276,8 @@ public sealed class InboxServiceTests
         _ = this.AddInbound(mine);
         _ = this.AddInbound(theirs);
         _ = this.AddInbound(alreadyRead);
-        _ = await _store.MarkConversationReadAsync(s_org, alreadyRead, s_a1, long.MaxValue).ConfigureAwait(true);
-        _ = await _routing.SaveSettingsAsync(s_org, new RoutingSettings { ChannelAccountId = s_account, Visibility = VisibilityMode.AssignedOnly }, [], false, s_admin).ConfigureAwait(true);
+        _ = await _store.MarkConversationReadAsync(s_organization, alreadyRead, s_a1, long.MaxValue).ConfigureAwait(true);
+        _ = await _routing.SaveSettingsAsync(s_organization, new RoutingSettings { ChannelAccountId = s_account, Visibility = VisibilityMode.AssignedOnly }, [], false, s_admin).ConfigureAwait(true);
 
         BulkReadOutcome outcome = await service
             .BulkMarkReadAsync(AgentCtx(s_a1), [mine, theirs, alreadyRead, Guid.CreateVersion7(), mine])
@@ -285,9 +285,9 @@ public sealed class InboxServiceTests
 
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(1, outcome.Updated);
-        Assert.Equal(1, (await _store.GetConversationSummaryAsync(s_org, s_a1, mine).ConfigureAwait(true))!.Conversation.LastSeq);
-        Assert.Equal(1, (await _store.GetConversationSummaryAsync(s_org, s_a1, mine).ConfigureAwait(true))!.LastReadSeq);
-        Assert.Equal(0, (await _store.GetConversationSummaryAsync(s_org, s_a2, theirs).ConfigureAwait(true))!.LastReadSeq);
+        Assert.Equal(1, (await _store.GetConversationSummaryAsync(s_organization, s_a1, mine).ConfigureAwait(true))!.Conversation.LastSeq);
+        Assert.Equal(1, (await _store.GetConversationSummaryAsync(s_organization, s_a1, mine).ConfigureAwait(true))!.LastReadSeq);
+        Assert.Equal(0, (await _store.GetConversationSummaryAsync(s_organization, s_a2, theirs).ConfigureAwait(true))!.LastReadSeq);
 
         Assert.Equal(OpStatus.Invalid, (await service.BulkMarkReadAsync(AgentCtx(s_a1), []).ConfigureAwait(true)).Status);
         Assert.Equal(
@@ -298,14 +298,14 @@ public sealed class InboxServiceTests
     private static RequestContext Ctx(MemberId member, params string[] permissions)
         => new()
         {
-            OrganizationId = s_org,
+            OrganizationId = s_organization,
             MemberId = member,
             ConnectionKey = 1,
             Permissions = EffectivePermissionSet.FromDefinitions(
             [
                 new OrganizationRoleDefinition
                 {
-                    OrganizationId = s_org,
+                    OrganizationId = s_organization,
                     Id = RoleId.NewVersion7(),
                     Slug = "test",
                     DisplayName = "Test",
@@ -326,7 +326,7 @@ public sealed class InboxServiceTests
         _store.SeedConversation(
             new ConversationRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = id,
                 ChannelAccountId = s_account,
                 ContactId = contact,
@@ -338,7 +338,7 @@ public sealed class InboxServiceTests
             },
             "Khách Zalo");
         _inbox.SeedContact(
-            s_org,
+            s_organization,
             new ContactProfile
             {
                 Id = contact,
@@ -350,7 +350,7 @@ public sealed class InboxServiceTests
     }
 
     private ChannelMessageRecord AddInbound(Guid conversationId)
-        => _store.SeedInboundMessage(s_org, conversationId, "xin chào", _time.GetUtcNow());
+        => _store.SeedInboundMessage(s_organization, conversationId, "xin chào", _time.GetUtcNow());
 
     private async Task<InboxService> CreateAsync()
     {
@@ -365,7 +365,7 @@ public sealed class InboxServiceTests
 
         _store.SeedAccount(new ChannelAccountRecord
         {
-            OrganizationId = s_org,
+            OrganizationId = s_organization,
             Id = s_account,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Shop",
@@ -381,10 +381,10 @@ public sealed class InboxServiceTests
 
     private Task SeedMemberAsync(MemberId member)
         => _identity.CreateProvisionedMemberAsync(
-            s_org,
+            s_organization,
             new MemberRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{member.Value:N}@example.test",
@@ -396,7 +396,7 @@ public sealed class InboxServiceTests
             [],
             new AuditLogEntry
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,

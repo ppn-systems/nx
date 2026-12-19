@@ -31,7 +31,7 @@ namespace Nx.Application.Tests;
 /// <summary>Round-trip counts of the member target validation: one batched status read per request, however many candidates.</summary>
 public sealed class MemberStatusBatchTests
 {
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000c901"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000c901"));
     private static readonly MemberId s_caller = new(Guid.Parse("01930000-0000-7000-8000-00000000c910"));
     private static readonly MemberId s_a = new(Guid.Parse("01930000-0000-7000-8000-00000000c911"));
     private static readonly MemberId s_b = new(Guid.Parse("01930000-0000-7000-8000-00000000c912"));
@@ -230,10 +230,10 @@ public sealed class MemberStatusBatchTests
 
         public static RequestContext ChatCtx()
         {
-            IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(s_org, DateTimeOffset.UtcNow);
+            IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(s_organization, DateTimeOffset.UtcNow);
             OrganizationRoleDefinition[] member = [.. roles.Where(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
             return new RequestContext(
-                s_org,
+                s_organization,
                 s_caller,
                 DeviceSessionId.NewVersion7(),
                 Guid.NewGuid(),
@@ -248,14 +248,14 @@ public sealed class MemberStatusBatchTests
         public static RequestContext OmniCtx(params string[] permissions)
             => new()
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 MemberId = s_caller,
                 ConnectionKey = 1,
                 Permissions = EffectivePermissionSet.FromDefinitions(
                 [
                     new OrganizationRoleDefinition
                     {
-                        OrganizationId = s_org,
+                        OrganizationId = s_organization,
                         Id = RoleId.NewVersion7(),
                         Slug = "test",
                         DisplayName = "Test",
@@ -275,7 +275,7 @@ public sealed class MemberStatusBatchTests
             for (int i = 0; i < count; i++)
             {
                 MemberId id = MemberId.NewVersion7();
-                await this.SeedMemberAsync(s_org, id).ConfigureAwait(false);
+                await this.SeedMemberAsync(s_organization, id).ConfigureAwait(false);
                 ids.Add(id);
             }
 
@@ -297,13 +297,13 @@ public sealed class MemberStatusBatchTests
             InMemoryOmnichannelStore omniStore = new();
             InMemoryRoutingStore routing = new(omniStore, _time);
             RecordingOmnichannelRealtimeNotifier notifier = new();
-            await this.SeedMemberAsync(s_org, s_caller).ConfigureAwait(false);
-            await this.SeedMemberAsync(s_org, s_a).ConfigureAwait(false);
-            await this.SeedMemberAsync(s_org, s_b).ConfigureAwait(false);
+            await this.SeedMemberAsync(s_organization, s_caller).ConfigureAwait(false);
+            await this.SeedMemberAsync(s_organization, s_a).ConfigureAwait(false);
+            await this.SeedMemberAsync(s_organization, s_b).ConfigureAwait(false);
 
             omniStore.SeedAccount(new ChannelAccountRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = s_account,
                 Kind = ChannelKind.ZaloPersonal,
                 DisplayName = "Shop",
@@ -315,7 +315,7 @@ public sealed class MemberStatusBatchTests
             omniStore.SeedConversation(
                 new ConversationRecord
                 {
-                    OrganizationId = s_org,
+                    OrganizationId = s_organization,
                     Id = s_conversation,
                     ChannelAccountId = s_account,
                     ContactId = Guid.CreateVersion7(),
@@ -341,12 +341,12 @@ public sealed class MemberStatusBatchTests
             this.Directory.Reset();
         }
 
-        private Task SeedMemberAsync(OrganizationId org, MemberId member)
+        private Task SeedMemberAsync(OrganizationId organization, MemberId member)
             => _identity.CreateProvisionedMemberAsync(
-                org,
+                organization,
                 new MemberRecord
                 {
-                    OrganizationId = org,
+                    OrganizationId = organization,
                     Id = member,
                     DisplayName = "Member",
                     EmailNormalized = $"{member.Value:N}@example.test",
@@ -358,7 +358,7 @@ public sealed class MemberStatusBatchTests
                 [],
                 new AuditLogEntry
                 {
-                    OrganizationId = org,
+                    OrganizationId = organization,
                     Id = Guid.CreateVersion7(),
                     ActorMemberId = member,
                     TargetMemberId = member,

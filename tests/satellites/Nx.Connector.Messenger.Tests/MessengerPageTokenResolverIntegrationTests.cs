@@ -93,13 +93,13 @@ public sealed class MessengerPageTokenResolverIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task StoredToken_IsReadAndDecryptedByTheConnectorResolver()
     {
-        (OrganizationId org, MemberId owner) = await this.SeedOrgAsync("fb-resolve").ConfigureAwait(true);
+        (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("fb-resolve").ConfigureAwait(true);
         using ChaChaPageTokenProtector protector = Protector();
         Guid id = Guid.CreateVersion7();
-        _ = await _pages!.ConnectFacebookPageAsync(Account(org, id, owner), protector.Protect(org, id, Token), owner, s_now).ConfigureAwait(true);
+        _ = await _pages!.ConnectFacebookPageAsync(Account(organization, id, owner), protector.Protect(organization, id, Token), owner, s_now).ConfigureAwait(true);
         MessengerPageTokenResolver resolver = new(_accounts!, protector, NullLogger.Instance);
 
-        PageTokenLookup result = await resolver.ResolveAsync(org, id, default).ConfigureAwait(true);
+        PageTokenLookup result = await resolver.ResolveAsync(organization, id, default).ConfigureAwait(true);
 
         Assert.Equal(Token, result.Token);
         Assert.Null(result.FailureReason);
@@ -108,31 +108,31 @@ public sealed class MessengerPageTokenResolverIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AfterDisconnect_NoTokenRemains_IsPageTokenMissing()
     {
-        (OrganizationId org, MemberId owner) = await this.SeedOrgAsync("fb-resolve-off").ConfigureAwait(true);
+        (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("fb-resolve-off").ConfigureAwait(true);
         using ChaChaPageTokenProtector protector = Protector();
         Guid id = Guid.CreateVersion7();
-        _ = await _pages!.ConnectFacebookPageAsync(Account(org, id, owner), protector.Protect(org, id, Token), owner, s_now).ConfigureAwait(true);
-        _ = await _pages!.DisconnectFacebookPageAsync(org, id, owner, s_now).ConfigureAwait(true);
+        _ = await _pages!.ConnectFacebookPageAsync(Account(organization, id, owner), protector.Protect(organization, id, Token), owner, s_now).ConfigureAwait(true);
+        _ = await _pages!.DisconnectFacebookPageAsync(organization, id, owner, s_now).ConfigureAwait(true);
         MessengerPageTokenResolver resolver = new(_accounts!, protector, NullLogger.Instance);
 
-        PageTokenLookup missing = await resolver.ResolveAsync(org, id, default).ConfigureAwait(true);
+        PageTokenLookup missing = await resolver.ResolveAsync(organization, id, default).ConfigureAwait(true);
 
         Assert.Null(missing.Token);
         Assert.Equal("page_token_missing", missing.FailureReason);
-        Assert.Equal((short)ChannelAccountState.Disabled, (short)(await _accounts!.GetChannelAccountAsync(org, id).ConfigureAwait(true))!.State);
+        Assert.Equal((short)ChannelAccountState.Disabled, (short)(await _accounts!.GetChannelAccountAsync(organization, id).ConfigureAwait(true))!.State);
     }
 
     [Fact]
     public async Task OtherOrganization_CannotResolveTheToken()
     {
-        (OrganizationId orgA, MemberId ownerA) = await this.SeedOrgAsync("fb-resolve-a").ConfigureAwait(true);
-        (OrganizationId orgB, _) = await this.SeedOrgAsync("fb-resolve-b").ConfigureAwait(true);
+        (OrganizationId organizationA, MemberId ownerA) = await this.SeedOrganizationAsync("fb-resolve-a").ConfigureAwait(true);
+        (OrganizationId organizationB, _) = await this.SeedOrganizationAsync("fb-resolve-b").ConfigureAwait(true);
         using ChaChaPageTokenProtector protector = Protector();
         Guid id = Guid.CreateVersion7();
-        _ = await _pages!.ConnectFacebookPageAsync(Account(orgA, id, ownerA), protector.Protect(orgA, id, Token), ownerA, s_now).ConfigureAwait(true);
+        _ = await _pages!.ConnectFacebookPageAsync(Account(organizationA, id, ownerA), protector.Protect(organizationA, id, Token), ownerA, s_now).ConfigureAwait(true);
         MessengerPageTokenResolver resolver = new(_accounts!, protector, NullLogger.Instance);
 
-        PageTokenLookup result = await resolver.ResolveAsync(orgB, id, default).ConfigureAwait(true);
+        PageTokenLookup result = await resolver.ResolveAsync(organizationB, id, default).ConfigureAwait(true);
 
         Assert.Null(result.Token);
         Assert.Equal("page_token_missing", result.FailureReason);
@@ -150,10 +150,10 @@ public sealed class MessengerPageTokenResolverIntegrationTests : IAsyncLifetime
         return protector!;
     }
 
-    private static ChannelAccountRecord Account(OrganizationId org, Guid id, MemberId creator)
+    private static ChannelAccountRecord Account(OrganizationId organization, Guid id, MemberId creator)
         => new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = id,
             Kind = ChannelKind.FacebookPage,
             DisplayName = "Shop Page",
@@ -162,27 +162,27 @@ public sealed class MessengerPageTokenResolverIntegrationTests : IAsyncLifetime
             CreatedByMemberId = creator,
         };
 
-    private async Task<(OrganizationId Org, MemberId Owner)> SeedOrgAsync(string slug)
+    private async Task<(OrganizationId Organization, MemberId Owner)> SeedOrganizationAsync(string slug)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         MemberId owner = MemberId.NewVersion7();
         await _identity!.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = org,
+            Id = organization,
             Slug = slug,
             Name = slug,
             Status = OrganizationStatus.Active,
             CreatedAt = s_now,
         }).ConfigureAwait(false);
 
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(org, s_now);
-        await _identity.Roles.EnsureSystemRolesSeededAsync(org, roles).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(organization, s_now);
+        await _identity.Roles.EnsureSystemRolesSeededAsync(organization, roles).ConfigureAwait(false);
         Guid ownerRole = roles.Single(r => r.Slug == SystemRoleCatalog.OwnerSlug).Id.Value;
         await _identity.Credentials.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = owner,
                 DisplayName = "Owner",
                 EmailNormalized = $"{slug}-owner@x.vn",
@@ -192,7 +192,7 @@ public sealed class MessengerPageTokenResolverIntegrationTests : IAsyncLifetime
                 CreatedAt = s_now,
             },
             [new MemberRoleAssignment(new RoleId(ownerRole), null)],
-            AuditLogEntry.Create(org, null, AuditAction.MemberProvisioned, s_now, targetMemberId: owner)).ConfigureAwait(false);
-        return (org, owner);
+            AuditLogEntry.Create(organization, null, AuditAction.MemberProvisioned, s_now, targetMemberId: owner)).ConfigureAwait(false);
+        return (organization, owner);
     }
 }

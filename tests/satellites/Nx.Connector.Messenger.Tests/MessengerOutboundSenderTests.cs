@@ -24,7 +24,7 @@ namespace Nx.Connector.Messenger.Tests;
 
 public sealed class MessengerOutboundSenderTests : IDisposable
 {
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
@@ -40,8 +40,8 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         _http = TestData.Http(_handler);
         MessengerGraphClient graph = new(_http, "v21.0", NullLogger.Instance);
         _sender = new MessengerOutboundSender(_jobs, _accounts, graph, _options, _time, NullLogger.Instance, _protector);
-        TestData.SeedToken(_accounts, _protector, _org, _account);
-        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account));
+        TestData.SeedToken(_accounts, _protector, _organization, _account);
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
         _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
     }
 
@@ -58,7 +58,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         OutboundJobRecord job = this.Queue(1);
         _handler.EnqueueSuccess("m_1");
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         RecordedRequest request = Assert.Single(_handler.Requests);
         Assert.Equal("/v21.0/123/messages", request.RequestUri!.AbsolutePath);
@@ -66,19 +66,19 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         Assert.Equal("RESPONSE", doc.RootElement.GetProperty("messaging_type").GetString());
         Assert.Equal("456", doc.RootElement.GetProperty("recipient").GetProperty("id").GetString());
         Assert.Equal("xin chào", doc.RootElement.GetProperty("message").GetProperty("text").GetString());
-        _ = _jobs.Received(1).CompleteOutboundJobAsync(_org, job.Id, "m_1", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "m_1", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task NoStoredToken_FailsPageTokenMissing_AndDoesNotCallGraph()
     {
-        _ = _accounts.GetSessionMaterialAsync(_org, _account, Arg.Any<CancellationToken>()).Returns((byte[]?)null);
+        _ = _accounts.GetSessionMaterialAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns((byte[]?)null);
         OutboundJobRecord job = this.Queue(1);
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "page_token_missing", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "page_token_missing", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -89,20 +89,20 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         _accounts.ClearReceivedCalls();
         OutboundJobRecord job = this.Queue(1);
 
-        await sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
         _ = _accounts.DidNotReceiveWithAnyArgs().GetSessionMaterialAsync(default, default, default);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "page_token_unreadable", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "page_token_unreadable", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task FenceLost_DoesNotCallGraph()
     {
         OutboundJobRecord job = this.Queue(1);
-        _ = _jobs.MarkOutboundSendStartedAsync(_org, job.Id, Arg.Any<CancellationToken>()).Returns(false);
+        _ = _jobs.MarkOutboundSendStartedAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(false);
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
         _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
@@ -119,10 +119,10 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         OutboundJobRecord job = this.Queue(attempts);
         _handler.EnqueueError(HttpStatusCode.BadRequest, code);
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         DateTimeOffset? expected = seconds == 0 ? null : _time.GetUtcNow().AddSeconds(seconds);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "rate_limited", expected, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "rate_limited", expected, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -131,9 +131,9 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         OutboundJobRecord job = this.Queue(1);
         _handler.EnqueueError(HttpStatusCode.BadRequest, 10, 2018278);
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "window_closed", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "window_closed", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -142,26 +142,26 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         OutboundJobRecord job = this.Queue(1);
         _handler.EnqueueError(HttpStatusCode.BadRequest, 190);
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "auth_expired", null, Arg.Any<CancellationToken>());
-        _ = _accounts.Received(1).SetChannelAccountStateAsync(_org, _account, ChannelAccountState.NeedsRelogin, "auth_expired", Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "auth_expired", null, Arg.Any<CancellationToken>());
+        _ = _accounts.Received(1).SetChannelAccountStateAsync(_organization, _account, ChannelAccountState.NeedsRelogin, "auth_expired", Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task AuthExpired_RestOfBatchIsFailedWithoutGraphCall()
     {
-        OutboundJobRecord first = TestData.Job(_org, _account);
-        OutboundJobRecord second = TestData.Job(_org, _account);
-        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
-        _ = _jobs.GetOutboundDispatchAsync(_org, first.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(first));
+        OutboundJobRecord first = TestData.Job(_organization, _account);
+        OutboundJobRecord second = TestData.Job(_organization, _account);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
+        _ = _jobs.GetOutboundDispatchAsync(_organization, first.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(first));
         _handler.EnqueueError(HttpStatusCode.BadRequest, 190);
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = Assert.Single(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, second.Id, "account_not_active", null, Arg.Any<CancellationToken>());
-        _ = _accounts.Received(1).SetChannelAccountStateAsync(_org, _account, ChannelAccountState.NeedsRelogin, "auth_expired", Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, second.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _accounts.Received(1).SetChannelAccountStateAsync(_organization, _account, ChannelAccountState.NeedsRelogin, "auth_expired", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -170,10 +170,10 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         OutboundJobRecord job = this.Queue(1);
         _handler.Enqueue(HttpStatusCode.InternalServerError, "{}");
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = Assert.Single(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "graph_error_unknown", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "graph_error_unknown", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -182,10 +182,10 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         OutboundJobRecord job = this.Queue(1);
         _handler.EnqueueThrow(new HttpRequestException("down"));
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = Assert.Single(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -201,25 +201,25 @@ public sealed class MessengerOutboundSenderTests : IDisposable
             return new HttpResponseMessage(HttpStatusCode.OK);
         });
 
-        Task run = _sender.ProcessAccountAsync(_org, _account, default);
+        Task run = _sender.ProcessAccountAsync(_organization, _account, default);
         await started.Task.ConfigureAwait(true);
         _time.Advance(_options.CallTimeout);
         await run.ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task MissingPageToken_FailsWithoutGraphCall()
     {
         OutboundJobRecord job = this.Queue(1);
-        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account, uid: "999"));
-        _ = _accounts.GetSessionMaterialAsync(_org, _account, Arg.Any<CancellationToken>()).Returns((byte[]?)null);
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account, uid: "999"));
+        _ = _accounts.GetSessionMaterialAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns((byte[]?)null);
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "page_token_missing", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "page_token_missing", null, Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().MarkOutboundSendStartedAsync(default, default, default);
     }
 
@@ -227,12 +227,12 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     public async Task NonFacebookAccount_FailsAccountNotActive()
     {
         OutboundJobRecord job = this.Queue(1);
-        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account, kind: ChannelKind.ZaloPersonal));
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account, kind: ChannelKind.ZaloPersonal));
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -242,23 +242,23 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     public async Task InactiveAccount_FailsAccountNotActive(ChannelAccountState state)
     {
         OutboundJobRecord job = this.Queue(1);
-        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account, state));
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account, state));
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task MissingAccount_FailsAccountNotActive()
     {
         OutboundJobRecord job = this.Queue(1);
-        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns((ChannelAccountRecord?)null);
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns((ChannelAccountRecord?)null);
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -268,21 +268,21 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     {
         OutboundJobRecord job = this.Queue(1, kind: kind);
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "kind_not_supported", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "kind_not_supported", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task DispatchMissing_FailsDispatchNotFound()
     {
         OutboundJobRecord job = this.Queue(1);
-        _ = _jobs.GetOutboundDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>()).Returns((OutboundDispatch?)null);
+        _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns((OutboundDispatch?)null);
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "dispatch_not_found", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "dispatch_not_found", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -290,10 +290,10 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     {
         OutboundJobRecord job = this.Queue(1, body: string.Empty, attachment: Guid.CreateVersion7());
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "media_not_configured", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "media_not_configured", null, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -303,10 +303,10 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     {
         OutboundJobRecord job = this.Queue(1, body: body);
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "empty_body", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "empty_body", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -314,10 +314,10 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     {
         OutboundJobRecord job = this.Queue(1, body: new string('a', 2001));
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "text_too_long", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "text_too_long", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -326,7 +326,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         _ = this.Queue(1, body: new string('a', 2000));
         _handler.EnqueueSuccess();
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = Assert.Single(_handler.Requests);
     }
@@ -339,29 +339,29 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     {
         OutboundJobRecord job = this.Queue(1, psid: psid);
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "invalid_recipient", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "invalid_recipient", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task UnfinishedJobs_AreReleasedWhenCancelled()
     {
-        OutboundJobRecord first = TestData.Job(_org, _account);
-        OutboundJobRecord second = TestData.Job(_org, _account);
-        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
+        OutboundJobRecord first = TestData.Job(_organization, _account);
+        OutboundJobRecord second = TestData.Job(_organization, _account);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
         using CancellationTokenSource cts = new();
-        _ = _jobs.GetOutboundDispatchAsync(_org, first.Id, Arg.Any<CancellationToken>()).Returns<OutboundDispatch?>(_ =>
+        _ = _jobs.GetOutboundDispatchAsync(_organization, first.Id, Arg.Any<CancellationToken>()).Returns<OutboundDispatch?>(_ =>
         {
             cts.Cancel();
             throw new OperationCanceledException(cts.Token);
         });
 
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _sender.ProcessAccountAsync(_org, _account, cts.Token)).ConfigureAwait(true);
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _sender.ProcessAccountAsync(_organization, _account, cts.Token)).ConfigureAwait(true);
 
         _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(
-            _org,
+            _organization,
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2),
             CancellationToken.None);
     }
@@ -369,29 +369,29 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     [Fact]
     public async Task FailPending_FailsEveryClaimedJobAndNeverCallsGraph()
     {
-        OutboundJobRecord first = TestData.Job(_org, _account);
-        OutboundJobRecord second = TestData.Job(_org, _account);
-        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
+        OutboundJobRecord first = TestData.Job(_organization, _account);
+        OutboundJobRecord second = TestData.Job(_organization, _account);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
 
-        await _sender.FailPendingAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.FailPendingAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, first.Id, "account_not_active", null, Arg.Any<CancellationToken>());
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, second.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, first.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, second.Id, "account_not_active", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task TwoJobsOfOneAccount_AreSentInClaimOrder()
     {
-        OutboundJobRecord first = TestData.Job(_org, _account);
-        OutboundJobRecord second = TestData.Job(_org, _account);
-        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
-        _ = _jobs.GetOutboundDispatchAsync(_org, first.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(first, "one"));
-        _ = _jobs.GetOutboundDispatchAsync(_org, second.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(second, "two"));
+        OutboundJobRecord first = TestData.Job(_organization, _account);
+        OutboundJobRecord second = TestData.Job(_organization, _account);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
+        _ = _jobs.GetOutboundDispatchAsync(_organization, first.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(first, "one"));
+        _ = _jobs.GetOutboundDispatchAsync(_organization, second.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(second, "two"));
         _handler.EnqueueSuccess("m_1");
         _handler.EnqueueSuccess("m_2");
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         IReadOnlyList<RecordedRequest> requests = _handler.Requests;
         Assert.Equal(2, requests.Count);
@@ -402,17 +402,17 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     [Fact]
     public async Task OneFaultingJob_DoesNotStrandTheBatch()
     {
-        OutboundJobRecord first = TestData.Job(_org, _account);
-        OutboundJobRecord second = TestData.Job(_org, _account);
-        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
-        _ = _jobs.GetOutboundDispatchAsync(_org, first.Id, Arg.Any<CancellationToken>()).Returns<OutboundDispatch?>(_ => throw new InvalidOperationException("boom"));
-        _ = _jobs.GetOutboundDispatchAsync(_org, second.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(second));
+        OutboundJobRecord first = TestData.Job(_organization, _account);
+        OutboundJobRecord second = TestData.Job(_organization, _account);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
+        _ = _jobs.GetOutboundDispatchAsync(_organization, first.Id, Arg.Any<CancellationToken>()).Returns<OutboundDispatch?>(_ => throw new InvalidOperationException("boom"));
+        _ = _jobs.GetOutboundDispatchAsync(_organization, second.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(second));
         _handler.EnqueueSuccess("m_2");
 
-        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, first.Id, "internal_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
-        _ = _jobs.Received(1).CompleteOutboundJobAsync(_org, second.Id, "m_2", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, first.Id, "internal_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, second.Id, "m_2", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     private OutboundJobRecord Queue(
@@ -422,9 +422,9 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         string psid = TestData.Psid,
         Guid? attachment = null)
     {
-        OutboundJobRecord job = TestData.Job(_org, _account, attempts, kind);
-        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
-        _ = _jobs.GetOutboundDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job, body, psid, attachment));
+        OutboundJobRecord job = TestData.Job(_organization, _account, attempts, kind);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job, body, psid, attachment));
         return job;
     }
 }

@@ -90,7 +90,7 @@ public sealed class HmacKeccakStorageTicketSigner : IStorageTicketSigner
             return false;
         }
 
-        if (!Guid.TryParse(parts[1], out Guid orgId)
+        if (!Guid.TryParse(parts[1], out Guid organizationId)
             || !Guid.TryParse(parts[2], out Guid objectId)
             || !long.TryParse(parts[5], NumberStyles.Integer, CultureInfo.InvariantCulture, out long sizeBytes)
             || !long.TryParse(parts[6], NumberStyles.Integer, CultureInfo.InvariantCulture, out long expiresAtUnixMs))
@@ -106,7 +106,7 @@ public sealed class HmacKeccakStorageTicketSigner : IStorageTicketSigner
         ticket = new StoragePresignTicket
         {
             Method = method,
-            OrganizationId = new OrganizationId(orgId),
+            OrganizationId = new OrganizationId(organizationId),
             ObjectId = new StorageObjectId(objectId),
             ObjectKey = parts[3],
             ContentType = parts[4],

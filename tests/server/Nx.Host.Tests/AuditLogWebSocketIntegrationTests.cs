@@ -45,8 +45,8 @@ public sealed class AuditLogWebSocketIntegrationTests : IAsyncLifetime
         TestPbkdf2Config.EnsureFastIterations();
         _ = await new ServerBootstrapService(_store, _store, _store, _store, _time).BootstrapAsync(new BootstrapOrganizationCommand
         {
-            OrganizationSlug = "audit-org",
-            OrganizationName = "Audit Org",
+            OrganizationSlug = "audit-organization",
+            OrganizationName = "Audit Organization",
             OwnerEmail = "owner@audit.vn",
             OwnerDisplayName = "Audit Owner",
             OwnerPassword = "Owner-Password-123!",
@@ -116,7 +116,7 @@ public sealed class AuditLogWebSocketIntegrationTests : IAsyncLifetime
         {
             Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await owner
-                .SignInWithPasswordAsync("audit-org", "owner@audit.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+                .SignInWithPasswordAsync("audit-organization", "owner@audit.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
 
@@ -152,7 +152,7 @@ public sealed class AuditLogWebSocketIntegrationTests : IAsyncLifetime
         {
             Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             _ = await owner
-                .SignInWithPasswordAsync("audit-org", "owner@audit.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+                .SignInWithPasswordAsync("audit-organization", "owner@audit.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(true);
             (OpStatus provStatus, _) = await owner
                 .ProvisionMemberAsync("bob@audit.vn", "Bob", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
@@ -161,7 +161,7 @@ public sealed class AuditLogWebSocketIntegrationTests : IAsyncLifetime
 
             Assert.True((await member.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await member
-                .SignInWithPasswordAsync("audit-org", "bob@audit.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
+                .SignInWithPasswordAsync("audit-organization", "bob@audit.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
 
@@ -190,7 +190,7 @@ public sealed class AuditLogWebSocketIntegrationTests : IAsyncLifetime
         {
             Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             _ = await owner
-                .SignInWithPasswordAsync("audit-org", "owner@audit.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+                .SignInWithPasswordAsync("audit-organization", "owner@audit.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(true);
 
             using PacketScope<ListAuditLog> request = PacketFactory<ListAuditLog>.Acquire();

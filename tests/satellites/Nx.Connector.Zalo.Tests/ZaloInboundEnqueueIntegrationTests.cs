@@ -22,43 +22,43 @@ public sealed class ZaloInboundEnqueueIntegrationTests
     [Fact]
     public async Task SameEventDeliveredThreeTimes_YieldsOneRow()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync().ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync().ConfigureAwait(true);
         ZaloInboundMapper mapper = new(_db.InboundEvents, NullLogger.Instance);
         ZaloMessageEvent message = TestData.Message("replayed");
 
-        InboundOutcome first = await mapper.HandleAsync(org, account, message, default).ConfigureAwait(true);
-        InboundOutcome second = await mapper.HandleAsync(org, account, message, default).ConfigureAwait(true);
-        InboundOutcome third = await mapper.HandleAsync(org, account, message, default).ConfigureAwait(true);
+        InboundOutcome first = await mapper.HandleAsync(organization, account, message, default).ConfigureAwait(true);
+        InboundOutcome second = await mapper.HandleAsync(organization, account, message, default).ConfigureAwait(true);
+        InboundOutcome third = await mapper.HandleAsync(organization, account, message, default).ConfigureAwait(true);
 
         Assert.Equal(InboundOutcome.Enqueued, first);
         Assert.Equal(InboundOutcome.Duplicate, second);
         Assert.Equal(InboundOutcome.Duplicate, third);
-        Assert.Equal(1, await this.CountAsync(org).ConfigureAwait(true));
+        Assert.Equal(1, await this.CountAsync(organization).ConfigureAwait(true));
         Assert.Equal(2, mapper.Duplicates);
     }
 
     [Fact]
     public async Task GroupEvent_YieldsNoRow()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync().ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync().ConfigureAwait(true);
         ZaloInboundMapper mapper = new(_db.InboundEvents, NullLogger.Instance);
 
         InboundOutcome outcome = await mapper
-            .HandleAsync(org, account, TestData.Message("group-1", ZaloThreadType.Group), default)
+            .HandleAsync(organization, account, TestData.Message("group-1", ZaloThreadType.Group), default)
             .ConfigureAwait(true);
 
         Assert.Equal(InboundOutcome.DroppedGroup, outcome);
-        Assert.Equal(0, await this.CountAsync(org).ConfigureAwait(true));
+        Assert.Equal(0, await this.CountAsync(organization).ConfigureAwait(true));
     }
 
-    private async Task<(OrganizationId Org, Guid Account)> SeedAccountAsync()
+    private async Task<(OrganizationId Organization, Guid Account)> SeedAccountAsync()
     {
-        OrganizationId org = await _db.SeedOrganizationAsync().ConfigureAwait(false);
+        OrganizationId organization = await _db.SeedOrganizationAsync().ConfigureAwait(false);
         Guid account = Guid.CreateVersion7();
-        _ = await _db.Accounts.UpsertChannelAccountAsync(TestData.Account(org, account)).ConfigureAwait(false);
-        return (org, account);
+        _ = await _db.Accounts.UpsertChannelAccountAsync(TestData.Account(organization, account)).ConfigureAwait(false);
+        return (organization, account);
     }
 
-    private Task<long> CountAsync(OrganizationId org)
-        => _db.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{org.Value}';");
+    private Task<long> CountAsync(OrganizationId organization)
+        => _db.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{organization.Value}';");
 }

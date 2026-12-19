@@ -191,42 +191,42 @@ internal sealed class SendPathHarness : IAsyncDisposable
         }
     }
 
-    internal async Task<(OrganizationId Org, List<MemberId> Members)> SeedOrganizationAsync(string slugPrefix, int memberCount)
+    internal async Task<(OrganizationId Organization, List<MemberId> Members)> SeedOrganizationAsync(string slugPrefix, int memberCount)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        string slug = $"{slugPrefix}-{org.Value:N}"[..30];
+        OrganizationId organization = OrganizationId.NewVersion7();
+        string slug = $"{slugPrefix}-{organization.Value:N}"[..30];
         await this.Identity.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = org,
+            Id = organization,
             Slug = slug,
             Name = slug,
             Status = OrganizationStatus.Active,
             CreatedAt = this.Now,
         }).ConfigureAwait(false);
 
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(org, this.Now);
-        await this.Identity.Roles.EnsureSystemRolesSeededAsync(org, systemRoles).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organization, this.Now);
+        await this.Identity.Roles.EnsureSystemRolesSeededAsync(organization, systemRoles).ConfigureAwait(false);
         RoleId memberRoleId = systemRoles.First(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
 
         List<MemberId> members = [.. Enumerable.Range(0, memberCount).Select(static _ => MemberId.NewVersion7())];
         foreach (MemberId[] batch in members.Chunk(8))
         {
-            await Task.WhenAll(batch.Select(m => this.ProvisionAsync(org, m, memberRoleId, MemberStatus.Active))).ConfigureAwait(false);
+            await Task.WhenAll(batch.Select(m => this.ProvisionAsync(organization, m, memberRoleId, MemberStatus.Active))).ConfigureAwait(false);
         }
-        return (org, members);
+        return (organization, members);
     }
 
-    internal async Task<MemberId> AddMemberAsync(OrganizationId org, MemberStatus status)
+    internal async Task<MemberId> AddMemberAsync(OrganizationId organization, MemberStatus status)
     {
-        IReadOnlyList<OrganizationRoleDefinition> roles = await this.Identity.Roles.ListOrganizationRolesAsync(org).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await this.Identity.Roles.ListOrganizationRolesAsync(organization).ConfigureAwait(false);
         RoleId memberRoleId = roles.First(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
         MemberId id = MemberId.NewVersion7();
-        await this.ProvisionAsync(org, id, memberRoleId, status).ConfigureAwait(false);
+        await this.ProvisionAsync(organization, id, memberRoleId, status).ConfigureAwait(false);
         return id;
     }
 
     internal async Task<RoomId> CreateChannelAsync(
-        OrganizationId org,
+        OrganizationId organization,
         RoomKind kind,
         MemberId owner,
         IReadOnlyList<MemberId> members)
@@ -234,7 +234,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
         RoomId roomId = RoomId.NewVersion7();
         RoomRecord room = new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = roomId,
             Kind = kind,
             Name = "send-path",
@@ -246,21 +246,21 @@ internal sealed class SendPathHarness : IAsyncDisposable
         [
             .. members.Select(m => new RoomMemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 RoomId = roomId,
                 MemberId = m,
                 Role = m == owner ? RoomMemberRole.Owner : RoomMemberRole.Member,
                 JoinedAt = this.Now,
             }),
         ];
-        _ = await this.Rooms.CreateChannelAsync(org, room, initial).ConfigureAwait(false);
+        _ = await this.Rooms.CreateChannelAsync(organization, room, initial).ConfigureAwait(false);
         return roomId;
     }
 
-    internal async Task<RoomId> OpenDirectAsync(OrganizationId org, MemberId a, MemberId b)
+    internal async Task<RoomId> OpenDirectAsync(OrganizationId organization, MemberId a, MemberId b)
     {
         (MemberId low, MemberId high) = a.Value.CompareTo(b.Value) <= 0 ? (a, b) : (b, a);
-        (RoomRecord room, _) = await this.Rooms.OpenOrCreateDirectRoomAsync(org, RoomId.NewVersion7(), a, low, high, this.Now).ConfigureAwait(false);
+        (RoomRecord room, _) = await this.Rooms.OpenOrCreateDirectRoomAsync(organization, RoomId.NewVersion7(), a, low, high, this.Now).ConfigureAwait(false);
         return room.Id;
     }
 
@@ -301,21 +301,21 @@ internal sealed class SendPathHarness : IAsyncDisposable
             this.Precheck);
     }
 
-    internal RequestContext Context(OrganizationId org, MemberId member)
+    internal RequestContext Context(OrganizationId organization, MemberId member)
     {
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(org, this.Now);
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(organization, this.Now);
         EffectivePermissionSet permissions = EffectivePermissionSet.FromDefinitions(
             [.. roles.Where(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))]);
-        return new RequestContext(org, member, DeviceSessionId.NewVersion7(), Guid.NewGuid(), OrganizationRole.Member, OrganizationCapabilities.None, permissions, 1, 1, CancellationToken.None);
+        return new RequestContext(organization, member, DeviceSessionId.NewVersion7(), Guid.NewGuid(), OrganizationRole.Member, OrganizationCapabilities.None, permissions, 1, 1, CancellationToken.None);
     }
 
-    private async Task ProvisionAsync(OrganizationId org, MemberId memberId, RoleId memberRoleId, MemberStatus status)
+    private async Task ProvisionAsync(OrganizationId organization, MemberId memberId, RoleId memberRoleId, MemberStatus status)
     {
         await this.Identity.Credentials.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = memberId,
                 DisplayName = "Member " + memberId.Value.ToString("N")[..6],
                 EmailNormalized = $"{memberId.Value:N}@nx.vn",
@@ -327,7 +327,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
             [new MemberRoleAssignment(memberRoleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
@@ -386,11 +386,11 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AppendMessage_ParallelSenders_ProduceGaplessMonotonicSeq()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("seq", 20).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("seq", 20).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
 
         Task<ChatStoreAppendResult>[] tasks = [.. Enumerable.Range(0, 60).Select(i =>
-            _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[i % 6], $"m{i}")))];
+            _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[i % 6], $"m{i}")))];
         ChatStoreAppendResult[] results = await Task.WhenAll(tasks).WaitAsync(s_bound).ConfigureAwait(true);
 
         Assert.All(results, static r => Assert.Equal(ChatStoreAppendStatus.Appended, r.Status));
@@ -407,12 +407,12 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AppendMessage_SameClientMessageIdRace_ReturnsOneAppendedAndRestDuplicate()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("race", 6).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("race", 6).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
         Guid clientId = Guid.CreateVersion7();
 
         Task<ChatStoreAppendResult>[] tasks = [.. Enumerable.Range(0, 20).Select(_ =>
-            _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[0], "same", clientId)))];
+            _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], "same", clientId)))];
         ChatStoreAppendResult[] results = await Task.WhenAll(tasks).WaitAsync(s_bound).ConfigureAwait(true);
 
         Assert.Equal(1, results.Count(static r => r.Status == ChatStoreAppendStatus.Appended));
@@ -428,8 +428,8 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AppendMessage_DuplicateRacesInterleavedWithDistinctSends_StaysGapless()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("mix", 6).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("mix", 6).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
 
         Guid[] dupIds = [.. Enumerable.Range(0, 10).Select(static _ => Guid.CreateVersion7())];
         List<Task<ChatStoreAppendResult>> tasks = [];
@@ -438,10 +438,10 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
             Guid id = dupIds[i];
             for (int rep = 0; rep < 3; rep++)
             {
-                tasks.Add(_db.Timeline.AppendMessageAsync(org, _db.Request(room, members[1], $"dup{i}", id)));
+                tasks.Add(_db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[1], $"dup{i}", id)));
             }
 
-            tasks.Add(_db.Timeline.AppendMessageAsync(org, _db.Request(room, members[2], $"distinct{i}")));
+            tasks.Add(_db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[2], $"distinct{i}")));
         }
 
         ChatStoreAppendResult[] results = await Task.WhenAll(tasks).WaitAsync(s_bound).ConfigureAwait(true);
@@ -460,26 +460,26 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AppendMessage_RejectedSend_DoesNotConsumeSeq()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("rej", 4).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("rej", 4).ConfigureAwait(true);
         MemberId outsider = members[3];
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], [members[0], members[1], members[2]]).ConfigureAwait(true);
-        RoomId archived = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
-        _ = await _db.Moderation.DeleteRoomAsync(org, archived, _db.Now).ConfigureAwait(true);
-        RoomId modOnly = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
-        _ = await _db.Moderation.UpdateRoomManagementAsync(org, modOnly, RoomMemberPermissions.None, false, true, 0).ConfigureAwait(true);
-        RoomId other = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
-        ChatStoreAppendResult foreign = await _db.Timeline.AppendMessageAsync(org, _db.Request(other, members[0])).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1], members[2]]).ConfigureAwait(true);
+        RoomId archived = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
+        _ = await _db.Moderation.DeleteRoomAsync(organization, archived, _db.Now).ConfigureAwait(true);
+        RoomId modOnly = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
+        _ = await _db.Moderation.UpdateRoomManagementAsync(organization, modOnly, RoomMemberPermissions.None, false, true, 0).ConfigureAwait(true);
+        RoomId other = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
+        ChatStoreAppendResult foreign = await _db.Timeline.AppendMessageAsync(organization, _db.Request(other, members[0])).ConfigureAwait(true);
 
-        Assert.Equal(ChatStoreAppendStatus.NotMember, (await _db.Timeline.AppendMessageAsync(org, _db.Request(room, outsider)).ConfigureAwait(true)).Status);
-        Assert.Equal(ChatStoreAppendStatus.RoomArchived, (await _db.Timeline.AppendMessageAsync(org, _db.Request(archived, members[1])).ConfigureAwait(true)).Status);
-        Assert.Equal(ChatStoreAppendStatus.PostForbidden, (await _db.Timeline.AppendMessageAsync(org, _db.Request(modOnly, members[1])).ConfigureAwait(true)).Status);
-        Assert.Equal(ChatStoreAppendStatus.InvalidReplyTarget, (await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[1], replyTo: foreign.Message!.Id)).ConfigureAwait(true)).Status);
-        Assert.Equal(ChatStoreAppendStatus.RoomNotFound, (await _db.Timeline.AppendMessageAsync(org, _db.Request(RoomId.NewVersion7(), members[1])).ConfigureAwait(true)).Status);
+        Assert.Equal(ChatStoreAppendStatus.NotMember, (await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, outsider)).ConfigureAwait(true)).Status);
+        Assert.Equal(ChatStoreAppendStatus.RoomArchived, (await _db.Timeline.AppendMessageAsync(organization, _db.Request(archived, members[1])).ConfigureAwait(true)).Status);
+        Assert.Equal(ChatStoreAppendStatus.PostForbidden, (await _db.Timeline.AppendMessageAsync(organization, _db.Request(modOnly, members[1])).ConfigureAwait(true)).Status);
+        Assert.Equal(ChatStoreAppendStatus.InvalidReplyTarget, (await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[1], replyTo: foreign.Message!.Id)).ConfigureAwait(true)).Status);
+        Assert.Equal(ChatStoreAppendStatus.RoomNotFound, (await _db.Timeline.AppendMessageAsync(organization, _db.Request(RoomId.NewVersion7(), members[1])).ConfigureAwait(true)).Status);
 
         Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", room.Value).ConfigureAwait(true));
         Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", archived.Value).ConfigureAwait(true));
         Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", modOnly.Value).ConfigureAwait(true));
-        ChatStoreAppendResult ok = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[1])).ConfigureAwait(true);
+        ChatStoreAppendResult ok = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[1])).ConfigureAwait(true);
         Assert.Equal(ChatStoreAppendStatus.Appended, ok.Status);
         Assert.Equal(1L, ok.Message!.RoomSeq);
     }
@@ -487,7 +487,7 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AppendMessage_OutboxRows_MatchNotificationPolicyOracle()
     {
-        (OrganizationId org, List<MemberId> pool) = await _db.SeedOrganizationAsync("oracle", 9).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> pool) = await _db.SeedOrganizationAsync("oracle", 9).ConfigureAwait(true);
         MemberId sender = pool[0];
         List<MemberId> recipients = pool[1..];
         NotifyLevel[] levels = [NotifyLevel.Default, NotifyLevel.All, NotifyLevel.Mentions, NotifyLevel.None];
@@ -497,12 +497,12 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
         // Channels: one room whose recipients cover every (level, muted) combination.
         foreach (RoomKind kind in new[] { RoomKind.PrivateChannel, RoomKind.PublicChannel })
         {
-            rooms.Add((kind, await _db.CreateChannelAsync(org, kind, sender, pool).ConfigureAwait(true)));
+            rooms.Add((kind, await _db.CreateChannelAsync(organization, kind, sender, pool).ConfigureAwait(true)));
         }
 
         for (int r = 0; r < recipients.Count; r++)
         {
-            rooms.Add((RoomKind.Direct, await _db.OpenDirectAsync(org, sender, recipients[r]).ConfigureAwait(true)));
+            rooms.Add((RoomKind.Direct, await _db.OpenDirectAsync(organization, sender, recipients[r]).ConfigureAwait(true)));
         }
 
         // Apply every (level, muted) combination to the recipients, in every room.
@@ -512,26 +512,26 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
             bool muted = r % 2 == 1;
             string muteSql = muted ? "now() + interval '1 hour'" : "NULL";
             await _db.ExecAdminAsync(
-                $"UPDATE room_member SET notify_level = {(short)level}, muted_until = {muteSql} WHERE organization_id = '{org.Value}' AND member_id = '{recipients[r].Value}'").ConfigureAwait(true);
+                $"UPDATE room_member SET notify_level = {(short)level}, muted_until = {muteSql} WHERE organization_id = '{organization.Value}' AND member_id = '{recipients[r].Value}'").ConfigureAwait(true);
         }
 
         // Mute window must be relative to the fixed NowUtc used by the sender, so rewrite it explicitly.
         await _db.ExecAdminAsync(
-            $"UPDATE room_member SET muted_until = TIMESTAMPTZ '2026-12-17 13:00:00+00' WHERE organization_id = '{org.Value}' AND muted_until IS NOT NULL").ConfigureAwait(true);
+            $"UPDATE room_member SET muted_until = TIMESTAMPTZ '2026-12-17 13:00:00+00' WHERE organization_id = '{organization.Value}' AND muted_until IS NOT NULL").ConfigureAwait(true);
 
         string[] scenarios = ["plain", "mention", "mentionAll", "quote"];
         foreach ((RoomKind kind, RoomId room) in rooms)
         {
-            IReadOnlyList<RoomMemberRecord> members = await _db.Rooms.ListRoomMembersAsync(org, room).ConfigureAwait(true);
+            IReadOnlyList<RoomMemberRecord> members = await _db.Rooms.ListRoomMembersAsync(organization, room).ConfigureAwait(true);
             MemberId quoted = members.First(m => m.MemberId != sender).MemberId;
-            ChatStoreAppendResult seed = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, quoted, "to-quote")).ConfigureAwait(true);
+            ChatStoreAppendResult seed = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, quoted, "to-quote")).ConfigureAwait(true);
             Assert.Equal(ChatStoreAppendStatus.Appended, seed.Status);
 
             foreach (string scenario in scenarios)
             {
                 MemberId mentioned = quoted;
                 ChatStoreAppendResult result = await _db.Timeline.AppendMessageAsync(
-                    org,
+                    organization,
                     _db.Request(
                         room,
                         sender,
@@ -587,16 +587,16 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AppendMessage_Mentions_InsertRowsAndIncrementCountsExactlyOnce()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("men", 5).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("men", 5).ConfigureAwait(true);
         MemberId sender = members[0];
         MemberId m1 = members[1];
         MemberId m2 = members[2];
         MemberId bystander = members[3];
         MemberId nonMember = members[4];
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, sender, [sender, m1, m2, bystander]).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, sender, [sender, m1, m2, bystander]).ConfigureAwait(true);
 
         ChatStoreAppendResult result = await _db.Timeline.AppendMessageAsync(
-            org,
+            organization,
             _db.Request(room, sender, mentions: [m1, sender, nonMember, m2, m1])).ConfigureAwait(true);
 
         Assert.Equal(ChatStoreAppendStatus.Appended, result.Status);
@@ -618,10 +618,10 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AppendMessage_LargeRoom_FanOutInOneStatement()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("big", 200).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("big", 200).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
 
-        ChatStoreAppendResult result = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[0])).WaitAsync(s_bound).ConfigureAwait(true);
+        ChatStoreAppendResult result = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0])).WaitAsync(s_bound).ConfigureAwait(true);
 
         Assert.Equal(ChatStoreAppendStatus.Appended, result.Status);
         Assert.Equal(199L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM notification_outbox WHERE room_id = $1", room.Value).ConfigureAwait(true));
@@ -631,33 +631,33 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AppendMessage_OrganizationIsolation_FanOutUnderWrongOrganizationInsertsNothing()
     {
-        (OrganizationId orgA, List<MemberId> a) = await _db.SeedOrganizationAsync("isoa", 3).ConfigureAwait(true);
-        (OrganizationId orgB, List<MemberId> b) = await _db.SeedOrganizationAsync("isob", 2).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(orgA, RoomKind.PrivateChannel, a[0], a).ConfigureAwait(true);
-        ChatStoreAppendResult first = await _db.Timeline.AppendMessageAsync(orgA, _db.Request(room, a[0])).ConfigureAwait(true);
+        (OrganizationId organizationA, List<MemberId> a) = await _db.SeedOrganizationAsync("isoa", 3).ConfigureAwait(true);
+        (OrganizationId organizationB, List<MemberId> b) = await _db.SeedOrganizationAsync("isob", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organizationA, RoomKind.PrivateChannel, a[0], a).ConfigureAwait(true);
+        ChatStoreAppendResult first = await _db.Timeline.AppendMessageAsync(organizationA, _db.Request(room, a[0])).ConfigureAwait(true);
         Assert.Equal(ChatStoreAppendStatus.Appended, first.Status);
 
         async Task<(long Messages, long Mentions, long Outbox, long MentionCounts)> CountsAsync()
         {
             return (
-                await _db.AdminScalarAsync<long>("SELECT count(*) FROM message WHERE organization_id = $1", orgA.Value).ConfigureAwait(false),
-                await _db.AdminScalarAsync<long>("SELECT count(*) FROM message_mention WHERE organization_id = $1", orgA.Value).ConfigureAwait(false),
-                await _db.AdminScalarAsync<long>("SELECT count(*) FROM notification_outbox WHERE organization_id = $1", orgA.Value).ConfigureAwait(false),
-                await _db.AdminScalarAsync<long>("SELECT COALESCE(sum(mention_count), 0) FROM room_member WHERE organization_id = $1", orgA.Value).ConfigureAwait(false));
+                await _db.AdminScalarAsync<long>("SELECT count(*) FROM message WHERE organization_id = $1", organizationA.Value).ConfigureAwait(false),
+                await _db.AdminScalarAsync<long>("SELECT count(*) FROM message_mention WHERE organization_id = $1", organizationA.Value).ConfigureAwait(false),
+                await _db.AdminScalarAsync<long>("SELECT count(*) FROM notification_outbox WHERE organization_id = $1", organizationA.Value).ConfigureAwait(false),
+                await _db.AdminScalarAsync<long>("SELECT COALESCE(sum(mention_count), 0) FROM room_member WHERE organization_id = $1", organizationA.Value).ConfigureAwait(false));
         }
 
         (long, long, long, long) before = await CountsAsync().ConfigureAwait(true);
 
-        ChatStoreAppendResult crossOrg = await _db.Timeline.AppendMessageAsync(
-            orgB,
+        ChatStoreAppendResult crossOrganization = await _db.Timeline.AppendMessageAsync(
+            organizationB,
             _db.Request(room, b[0], mentions: [a[1], a[2]])).ConfigureAwait(true);
-        Assert.Equal(ChatStoreAppendStatus.RoomNotFound, crossOrg.Status);
+        Assert.Equal(ChatStoreAppendStatus.RoomNotFound, crossOrganization.Status);
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_db.Runtime, orgB).ConfigureAwait(true);
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_db.Runtime, organizationB).ConfigureAwait(true);
         await using (session.ConfigureAwait(true))
         {
             using NpgsqlCommand cmd = new(ChatSql.FanOutMessage, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(orgA.Value);
+            _ = cmd.Parameters.AddWithValue(organizationA.Value);
             _ = cmd.Parameters.AddWithValue(room.Value);
             _ = cmd.Parameters.AddWithValue(first.Message!.RoomSeq);
             _ = cmd.Parameters.AddWithValue(_db.Now);
@@ -682,8 +682,8 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     public async Task AppendMessage_NoMessageTextInNotifyOrOutbox()
     {
         const string Secret = "NX-SECRET-BODY-49";
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("priv", 4).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("priv", 4).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
 
         NpgsqlConnectionStringBuilder listenBuilder = new(_db.RuntimeConnectionString) { Pooling = false };
         ConcurrentQueue<string> payloads = new();
@@ -697,7 +697,7 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
                 _ = await listen.ExecuteNonQueryAsync().ConfigureAwait(true);
             }
 
-            ChatStoreAppendResult result = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[0], Secret)).ConfigureAwait(true);
+            ChatStoreAppendResult result = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], Secret)).ConfigureAwait(true);
             Assert.Equal(ChatStoreAppendStatus.Appended, result.Status);
 
             long outboxRows = await _db.AdminScalarAsync<long>("SELECT count(*) FROM notification_outbox WHERE room_id = $1", room.Value).ConfigureAwait(true);
@@ -710,7 +710,7 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
             }
         }
 
-        Regex shape = new($"^{org.Value}:[0-9a-f]{{8}}-[0-9a-f]{{4}}-7[0-9a-f]{{3}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Regex shape = new($"^{organization.Value}:[0-9a-f]{{8}}-[0-9a-f]{{4}}-7[0-9a-f]{{3}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$", RegexOptions.None, TimeSpan.FromSeconds(5));
         Assert.Equal(3, payloads.Count);
         Assert.All(payloads, p =>
         {
@@ -723,24 +723,24 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task GetSendPrecheck_ReturnsRoomMembershipStatusesAndDirectPolicy()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("pre", 4).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("pre", 4).ConfigureAwait(true);
         MemberId caller = members[0];
         MemberId peerFriend = members[1];
         MemberId peerStranger = members[2];
-        MemberId disabled = await _db.AddMemberAsync(org, MemberStatus.Disabled).ConfigureAwait(true);
-        RoomId channel = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, caller, [caller, members[3]]).ConfigureAwait(true);
-        RoomId dmFriend = await _db.OpenDirectAsync(org, caller, peerFriend).ConfigureAwait(true);
-        RoomId dmStranger = await _db.OpenDirectAsync(org, caller, peerStranger).ConfigureAwait(true);
+        MemberId disabled = await _db.AddMemberAsync(organization, MemberStatus.Disabled).ConfigureAwait(true);
+        RoomId channel = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, caller, [caller, members[3]]).ConfigureAwait(true);
+        RoomId dmFriend = await _db.OpenDirectAsync(organization, caller, peerFriend).ConfigureAwait(true);
+        RoomId dmStranger = await _db.OpenDirectAsync(organization, caller, peerStranger).ConfigureAwait(true);
 
         PostgresDirectMessagePolicyStore policy = new(_db.Runtime);
-        await policy.SetAllowStrangerMessagesAsync(org, peerFriend, false).ConfigureAwait(true);
-        await policy.SetAllowStrangerMessagesAsync(org, peerStranger, false).ConfigureAwait(true);
+        await policy.SetAllowStrangerMessagesAsync(organization, peerFriend, false).ConfigureAwait(true);
+        await policy.SetAllowStrangerMessagesAsync(organization, peerStranger, false).ConfigureAwait(true);
         PostgresFriendshipStore friends = new(_db.Runtime);
-        _ = await friends.CreateOrAutoAcceptFriendRequestAsync(org, FriendRequestId.NewVersion7(), caller, peerFriend, "hi", "test", _db.Now).ConfigureAwait(true);
-        _ = await friends.CreateOrAutoAcceptFriendRequestAsync(org, FriendRequestId.NewVersion7(), peerFriend, caller, "hi", "test", _db.Now).ConfigureAwait(true);
+        _ = await friends.CreateOrAutoAcceptFriendRequestAsync(organization, FriendRequestId.NewVersion7(), caller, peerFriend, "hi", "test", _db.Now).ConfigureAwait(true);
+        _ = await friends.CreateOrAutoAcceptFriendRequestAsync(organization, FriendRequestId.NewVersion7(), peerFriend, caller, "hi", "test", _db.Now).ConfigureAwait(true);
 
         MemberId unknown = MemberId.NewVersion7();
-        RoomSendPrecheck chan = await _db.Precheck.GetSendPrecheckAsync(org, channel, caller, [members[3], disabled, unknown, disabled]).ConfigureAwait(true);
+        RoomSendPrecheck chan = await _db.Precheck.GetSendPrecheckAsync(organization, channel, caller, [members[3], disabled, unknown, disabled]).ConfigureAwait(true);
         Assert.NotNull(chan.Room);
         Assert.Equal(channel, chan.Room.Id);
         Assert.NotNull(chan.Membership);
@@ -750,11 +750,11 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
         Assert.Equal(MemberStatus.Disabled, chan.MemberStatuses[disabled]);
         Assert.False(chan.MemberStatuses.ContainsKey(unknown));
 
-        RoomSendPrecheck friend = await _db.Precheck.GetSendPrecheckAsync(org, dmFriend, caller, []).ConfigureAwait(true);
+        RoomSendPrecheck friend = await _db.Precheck.GetSendPrecheckAsync(organization, dmFriend, caller, []).ConfigureAwait(true);
         Assert.Equal(true, friend.DirectMessageAllowed);
-        RoomSendPrecheck stranger = await _db.Precheck.GetSendPrecheckAsync(org, dmStranger, caller, []).ConfigureAwait(true);
+        RoomSendPrecheck stranger = await _db.Precheck.GetSendPrecheckAsync(organization, dmStranger, caller, []).ConfigureAwait(true);
         Assert.Equal(false, stranger.DirectMessageAllowed);
-        RoomSendPrecheck nonMember = await _db.Precheck.GetSendPrecheckAsync(org, channel, members[1], []).ConfigureAwait(true);
+        RoomSendPrecheck nonMember = await _db.Precheck.GetSendPrecheckAsync(organization, channel, members[1], []).ConfigureAwait(true);
         Assert.NotNull(nonMember.Room);
         Assert.Null(nonMember.Membership);
     }
@@ -762,11 +762,11 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task GetSendPrecheck_OtherOrganization_ReturnsNothing()
     {
-        (OrganizationId orgA, List<MemberId> a) = await _db.SeedOrganizationAsync("pra", 2).ConfigureAwait(true);
-        (OrganizationId orgB, List<MemberId> b) = await _db.SeedOrganizationAsync("prb", 1).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(orgA, RoomKind.PrivateChannel, a[0], a).ConfigureAwait(true);
+        (OrganizationId organizationA, List<MemberId> a) = await _db.SeedOrganizationAsync("pra", 2).ConfigureAwait(true);
+        (OrganizationId organizationB, List<MemberId> b) = await _db.SeedOrganizationAsync("prb", 1).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organizationA, RoomKind.PrivateChannel, a[0], a).ConfigureAwait(true);
 
-        RoomSendPrecheck result = await _db.Precheck.GetSendPrecheckAsync(orgB, room, a[0], [a[1]]).ConfigureAwait(true);
+        RoomSendPrecheck result = await _db.Precheck.GetSendPrecheckAsync(organizationB, room, a[0], [a[1]]).ConfigureAwait(true);
 
         Assert.Null(result.Room);
         Assert.Null(result.Membership);
@@ -778,33 +778,33 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task SendMessageThroughService_PostgresStores_MatchesInMemoryStatuses()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("svc", 3).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("svc", 3).ConfigureAwait(true);
         MemberId alice = members[0];
         MemberId bob = members[1];
         RoomMessagingService service = _db.CreateMessaging();
 
-        RoomId archived = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, alice, [alice, bob]).ConfigureAwait(true);
-        _ = await _db.Moderation.DeleteRoomAsync(org, archived, _db.Now).ConfigureAwait(true);
+        RoomId archived = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, alice, [alice, bob]).ConfigureAwait(true);
+        _ = await _db.Moderation.DeleteRoomAsync(organization, archived, _db.Now).ConfigureAwait(true);
         SendMessageResult archivedResult = await service.SendMessageAsync(
-            _db.Context(org, bob),
+            _db.Context(organization, bob),
             new SendMessageCommand { RoomId = archived, ClientMessageId = Guid.CreateVersion7(), Body = "x" }).ConfigureAwait(true);
         Assert.Equal(OpStatus.Forbidden, archivedResult.Status);
 
-        RoomId dm = await _db.OpenDirectAsync(org, alice, bob).ConfigureAwait(true);
-        await new PostgresDirectMessagePolicyStore(_db.Runtime).SetAllowStrangerMessagesAsync(org, bob, false).ConfigureAwait(true);
+        RoomId dm = await _db.OpenDirectAsync(organization, alice, bob).ConfigureAwait(true);
+        await new PostgresDirectMessagePolicyStore(_db.Runtime).SetAllowStrangerMessagesAsync(organization, bob, false).ConfigureAwait(true);
         SendMessageResult strangerResult = await service.SendMessageAsync(
-            _db.Context(org, alice),
+            _db.Context(organization, alice),
             new SendMessageCommand { RoomId = dm, ClientMessageId = Guid.CreateVersion7(), Body = "x" }).ConfigureAwait(true);
         Assert.Equal(OpStatus.Forbidden, strangerResult.Status);
 
-        RoomId channel = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, alice, [alice, bob]).ConfigureAwait(true);
+        RoomId channel = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, alice, [alice, bob]).ConfigureAwait(true);
         SendMessageResult unknownMention = await service.SendMessageAsync(
-            _db.Context(org, alice),
+            _db.Context(organization, alice),
             new SendMessageCommand { RoomId = channel, ClientMessageId = Guid.CreateVersion7(), Body = "x", MentionIds = [MemberId.NewVersion7()] }).ConfigureAwait(true);
         Assert.Equal(OpStatus.Invalid, unknownMention.Status);
 
         SendMessageResult ok = await service.SendMessageAsync(
-            _db.Context(org, alice),
+            _db.Context(organization, alice),
             new SendMessageCommand { RoomId = channel, ClientMessageId = Guid.CreateVersion7(), Body = "x", MentionIds = [bob] }).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, ok.Status);
         Assert.Equal(1L, ok.RoomSeq);
@@ -813,11 +813,11 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AppendMessage_SenderRemovedWhileWaitingForRoomLock_ReturnsNotMember()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("lockrm", 3).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("lockrm", 3).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
 
         ChatStoreAppendResult result = await this.SendWhileLockedAsync(
-            org,
+            organization,
             room,
             members[1],
             $"DELETE FROM room_member WHERE room_id = '{room.Value}' AND member_id = '{members[1].Value}'").ConfigureAwait(true);
@@ -830,13 +830,13 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AppendMessage_SenderDemotedWhileWaitingForRoomLock_ReturnsPostForbidden()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("lockdm", 3).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
-        _ = await _db.Moderation.UpdateRoomManagementAsync(org, room, RoomMemberPermissions.None, false, true, 0).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("lockdm", 3).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        _ = await _db.Moderation.UpdateRoomManagementAsync(organization, room, RoomMemberPermissions.None, false, true, 0).ConfigureAwait(true);
         await _db.ExecAdminAsync($"UPDATE room_member SET role = 2 WHERE room_id = '{room.Value}' AND member_id = '{members[1].Value}'").ConfigureAwait(true);
 
         ChatStoreAppendResult result = await this.SendWhileLockedAsync(
-            org,
+            organization,
             room,
             members[1],
             $"UPDATE room_member SET role = 1 WHERE room_id = '{room.Value}' AND member_id = '{members[1].Value}'").ConfigureAwait(true);
@@ -849,7 +849,7 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     /// Holds the room row lock in an admin transaction, starts a send that must queue behind it, applies
     /// <paramref name="changeSql"/> inside the locking transaction, commits, and returns the send result.
     /// </summary>
-    private async Task<ChatStoreAppendResult> SendWhileLockedAsync(OrganizationId org, RoomId room, MemberId sender, string changeSql)
+    private async Task<ChatStoreAppendResult> SendWhileLockedAsync(OrganizationId organization, RoomId room, MemberId sender, string changeSql)
     {
         NpgsqlConnection holder = await _db.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (holder.ConfigureAwait(true))
@@ -862,7 +862,7 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
                     _ = await lockCmd.ExecuteScalarAsync().ConfigureAwait(true);
                 }
 
-                Task<ChatStoreAppendResult> send = _db.Timeline.AppendMessageAsync(org, _db.Request(room, sender));
+                Task<ChatStoreAppendResult> send = _db.Timeline.AppendMessageAsync(organization, _db.Request(room, sender));
 
                 using CancellationTokenSource cts = new(s_bound);
                 while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%' AND usename = 'nx_runtime'").ConfigureAwait(true) == 0)

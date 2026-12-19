@@ -36,7 +36,7 @@
 - Controls reference tokens via `DynamicResource` only. No hard-coded colors in views.
 - **Theme mode:** System (default) / Light / Dark. Follow `PlatformSettings` color-value changes
   live by setting `Application.RequestedThemeVariant`. The value is stored in app-scope settings.
-- **Per-org branding** (TBD scope): at most an accent color and a logo from the discovery
+- **Per-organization branding** (TBD scope): at most an accent color and a logo from the discovery
   document. It applies only while that scope is active. Validate contrast; fall back to the
   default accent if contrast fails.
 - **Density:** comfortable (default) / compact, applied through style classes on the message list.

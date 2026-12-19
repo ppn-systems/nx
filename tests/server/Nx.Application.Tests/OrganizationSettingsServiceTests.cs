@@ -16,21 +16,21 @@ namespace Nx.Application.Tests;
 
 public sealed class OrganizationSettingsServiceTests
 {
-    private readonly OrgUnitHarness _h = new();
-    private readonly OrganizationId _orgA = OrganizationId.NewVersion7();
-    private readonly OrganizationId _orgB = OrganizationId.NewVersion7();
+    private readonly OrganizationUnitHarness _h = new();
+    private readonly OrganizationId _organizationA = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organizationB = OrganizationId.NewVersion7();
     private readonly MemberId _adminA = MemberId.NewVersion7();
     private readonly MemberId _adminB = MemberId.NewVersion7();
     private readonly OrganizationSettingsService _service;
 
     public OrganizationSettingsServiceTests()
     {
-        this._h.SeedMember(this._orgA, this._adminA, "Admin A", OrganizationRole.Admin);
-        this._h.SeedMember(this._orgB, this._adminB, "Admin B", OrganizationRole.Admin);
+        this._h.SeedMember(this._organizationA, this._adminA, "Admin A", OrganizationRole.Admin);
+        this._h.SeedMember(this._organizationB, this._adminB, "Admin B", OrganizationRole.Admin);
         this._service = new OrganizationSettingsService(this._h.Identity, this._h.Time);
     }
 
-    private RequestContext AdminA => OrgUnitHarness.ContextFor(this._orgA, this._adminA, OrganizationRole.Admin);
+    private RequestContext AdminA => OrganizationUnitHarness.ContextFor(this._organizationA, this._adminA, OrganizationRole.Admin);
 
     private IEnumerable<AuditLogEntry> ChatAudits(OrganizationId organizationId)
         => this._h.Identity.AuditEntriesSnapshot().Where(a => a.OrganizationId == organizationId
@@ -42,20 +42,20 @@ public sealed class OrganizationSettingsServiceTests
     [Fact]
     public async Task Set_WithoutSettingsManage_ReturnsForbidden_AndWritesNothing_AndNoAudit()
     {
-        RequestContext ctx = OrgUnitHarness.ContextWithPermissions(
-            this._orgA, this._adminA, Permissions.OrganizationMemberUpdate, Permissions.OrganizationRoleManage);
+        RequestContext ctx = OrganizationUnitHarness.ContextWithPermissions(
+            this._organizationA, this._adminA, Permissions.OrganizationMemberUpdate, Permissions.OrganizationRoleManage);
 
         OpStatus status = await this._service.SetChatReceiptsEnabledAsync(ctx, false);
 
         Assert.Equal(OpStatus.Forbidden, status);
-        Assert.True(await this.StoredAsync(this._orgA));
-        Assert.Empty(this.ChatAudits(this._orgA));
+        Assert.True(await this.StoredAsync(this._organizationA));
+        Assert.Empty(this.ChatAudits(this._organizationA));
     }
 
     [Fact]
     public async Task Get_WithoutSettingsManage_ReturnsForbidden()
     {
-        RequestContext ctx = OrgUnitHarness.ContextWithPermissions(this._orgA, this._adminA, Permissions.OrganizationMemberUpdate);
+        RequestContext ctx = OrganizationUnitHarness.ContextWithPermissions(this._organizationA, this._adminA, Permissions.OrganizationMemberUpdate);
 
         (OpStatus status, bool enabled) = await this._service.GetChatSettingsAsync(ctx);
 
@@ -66,12 +66,12 @@ public sealed class OrganizationSettingsServiceTests
     [Fact]
     public async Task Set_EmptyOrganizationOrMember_ReturnsUnauthorized()
     {
-        RequestContext noOrg = this.AdminA with { OrganizationId = OrganizationId.Empty };
+        RequestContext noOrganization = this.AdminA with { OrganizationId = OrganizationId.Empty };
         RequestContext noMember = this.AdminA with { MemberId = MemberId.Empty };
 
-        Assert.Equal(OpStatus.Unauthorized, await this._service.SetChatReceiptsEnabledAsync(noOrg, false));
+        Assert.Equal(OpStatus.Unauthorized, await this._service.SetChatReceiptsEnabledAsync(noOrganization, false));
         Assert.Equal(OpStatus.Unauthorized, await this._service.SetChatReceiptsEnabledAsync(noMember, false));
-        Assert.True(await this.StoredAsync(this._orgA));
+        Assert.True(await this.StoredAsync(this._organizationA));
     }
 
     [Fact]
@@ -80,8 +80,8 @@ public sealed class OrganizationSettingsServiceTests
         OpStatus status = await this._service.SetChatReceiptsEnabledAsync(this.AdminA, false);
 
         Assert.Equal(OpStatus.Ok, status);
-        Assert.False(await this.StoredAsync(this._orgA));
-        AuditLogEntry row = Assert.Single(this.ChatAudits(this._orgA));
+        Assert.False(await this.StoredAsync(this._organizationA));
+        AuditLogEntry row = Assert.Single(this.ChatAudits(this._organizationA));
         Assert.Equal(AuditAction.ChatReceiptsDisabled, row.Action);
         Assert.Equal(this._adminA, row.ActorMemberId);
     }
@@ -94,8 +94,8 @@ public sealed class OrganizationSettingsServiceTests
         OpStatus status = await this._service.SetChatReceiptsEnabledAsync(this.AdminA, true);
 
         Assert.Equal(OpStatus.Ok, status);
-        Assert.True(await this.StoredAsync(this._orgA));
-        Assert.Equal(1, this.ChatAudits(this._orgA).Count(a => a.Action == AuditAction.ChatReceiptsEnabled));
+        Assert.True(await this.StoredAsync(this._organizationA));
+        Assert.Equal(1, this.ChatAudits(this._organizationA).Count(a => a.Action == AuditAction.ChatReceiptsEnabled));
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class OrganizationSettingsServiceTests
         Assert.Equal(OpStatus.Ok, await this._service.SetChatReceiptsEnabledAsync(this.AdminA, false));
         Assert.Equal(OpStatus.Ok, await this._service.SetChatReceiptsEnabledAsync(this.AdminA, false));
 
-        _ = Assert.Single(this.ChatAudits(this._orgA));
+        _ = Assert.Single(this.ChatAudits(this._organizationA));
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class OrganizationSettingsServiceTests
     {
         OrganizationId unknown = OrganizationId.NewVersion7();
         MemberId member = MemberId.NewVersion7();
-        RequestContext ctx = OrgUnitHarness.ContextFor(unknown, member, OrganizationRole.Owner);
+        RequestContext ctx = OrganizationUnitHarness.ContextFor(unknown, member, OrganizationRole.Owner);
 
         Assert.Equal(OpStatus.NotFound, await this._service.SetChatReceiptsEnabledAsync(ctx, false));
         Assert.Equal((OpStatus.NotFound, false), await this._service.GetChatSettingsAsync(ctx));
@@ -131,14 +131,14 @@ public sealed class OrganizationSettingsServiceTests
     [Fact]
     public async Task Set_ChangesOnlyTheCallersOrganization()
     {
-        RequestContext adminB = OrgUnitHarness.ContextFor(this._orgB, this._adminB, OrganizationRole.Admin);
+        RequestContext adminB = OrganizationUnitHarness.ContextFor(this._organizationB, this._adminB, OrganizationRole.Admin);
 
         _ = await this._service.SetChatReceiptsEnabledAsync(adminB, false);
 
-        Assert.False(await this.StoredAsync(this._orgB));
-        Assert.True(await this.StoredAsync(this._orgA));
-        Assert.Empty(this.ChatAudits(this._orgA));
-        _ = Assert.Single(this.ChatAudits(this._orgB));
+        Assert.False(await this.StoredAsync(this._organizationB));
+        Assert.True(await this.StoredAsync(this._organizationA));
+        Assert.Empty(this.ChatAudits(this._organizationA));
+        _ = Assert.Single(this.ChatAudits(this._organizationB));
     }
 
     [Fact]
@@ -146,7 +146,7 @@ public sealed class OrganizationSettingsServiceTests
     {
         _ = await this._service.SetChatReceiptsEnabledAsync(this.AdminA, false);
 
-        AuditLogEntry row = Assert.Single(this.ChatAudits(this._orgA));
+        AuditLogEntry row = Assert.Single(this.ChatAudits(this._organizationA));
         Assert.Null(row.TargetMemberId);
         Assert.Null(row.TargetSessionId);
         Assert.Null(row.TargetId);

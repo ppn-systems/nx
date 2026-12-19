@@ -11,7 +11,7 @@ belong to the auth domain and are only referenced here.
   `long RoomSeq` (`seq bigint`, 1, 2, 3...) for timeline ordering. Never expose
   `room_seq` alone as an identity; message identity is `id` or `(room_id, seq)`.
 - `organization_id uuid NOT NULL` on every table, first column of every secondary index that
-  serves a tenant query. Every statement includes `organization_id = @OrgId`.
+  serves a tenant query. Every statement includes `organization_id = @OrganizationId`.
 - Times: `timestamptz`, server clock, UTC. Enums: `smallint` with C# enums (no PG enums;
   they are painful to migrate).
 - Soft state columns (`recalled_at`, `archived_at`, `left_at`) instead of deletes where
@@ -58,14 +58,14 @@ CREATE TABLE member (
   display_name  text NOT NULL,
   name_search   text GENERATED ALWAYS AS (lower(nx_unaccent(display_name))) STORED,
   email         text,
-  org_role      smallint NOT NULL,          -- member / org_admin / overseer (flags TBD)
+  organization_role      smallint NOT NULL,          -- member / organization_admin / overseer (flags TBD)
   status        smallint NOT NULL,          -- active / deactivated
   last_seen_at  timestamptz,                -- coarse; written on disconnect / every N min
   created_at    timestamptz NOT NULL DEFAULT now(),
   UNIQUE (organization_id, id)
 );
 CREATE INDEX ix_member_name_trgm ON member USING gin (name_search gin_trgm_ops);
-CREATE INDEX ix_member_org ON member (organization_id, status);
+CREATE INDEX ix_member_organization ON member (organization_id, status);
 
 CREATE TABLE room (
   organization_id         uuid NOT NULL,
@@ -89,7 +89,7 @@ CREATE TABLE room (
   CHECK (dm_low IS NULL OR dm_low <= dm_high)
 ) WITH (fillfactor = 70);                   -- room row is updated per message: allow HOT
 CREATE UNIQUE INDEX ux_room_dm ON room (organization_id, dm_low, dm_high) WHERE kind = 1;
-CREATE INDEX ix_room_org_kind ON room (organization_id, kind) WHERE archived_at IS NULL;
+CREATE INDEX ix_room_organization_kind ON room (organization_id, kind) WHERE archived_at IS NULL;
 -- Do NOT index last_seq / member_count: it would defeat HOT updates on the hot row.
 
 CREATE TABLE room_member (
@@ -229,7 +229,7 @@ CREATE TABLE privileged_read_audit (      -- append-only
   reason     text,
   at         timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX ix_pra_org_at ON privileged_read_audit (organization_id, at DESC);
+CREATE INDEX ix_pra_organization_at ON privileged_read_audit (organization_id, at DESC);
 -- App role: GRANT INSERT, SELECT only; REVOKE UPDATE, DELETE. Purge by a separate role.
 
 CREATE TABLE notification_outbox (        -- written in the send tx; drained by push worker
@@ -250,19 +250,19 @@ CREATE INDEX ix_outbox_due ON notification_outbox (due_at);
 ```
 1. Authorize from in-memory membership cache (member in room, not archived, post_policy).
 2. SELECT id, seq, created_at FROM message
-     WHERE organization_id=@OrgId AND sender_id=@Me AND client_msg_id=@ClientMsgId;   -- hit → return ack
+     WHERE organization_id=@OrganizationId AND sender_id=@Me AND client_msg_id=@ClientMsgId;   -- hit → return ack
 3. BEGIN
    UPDATE room SET last_seq = last_seq + 1
-     WHERE organization_id=@OrgId AND id=@RoomId AND archived_at IS NULL RETURNING last_seq;  -- row lock
+     WHERE organization_id=@OrganizationId AND id=@RoomId AND archived_at IS NULL RETURNING last_seq;  -- row lock
    -- re-check membership inside the tx if the cache can be stale (kick race)
    INSERT INTO message (..., seq, mod_seq, ...) VALUES (..., @Seq, @Seq, ...);
    UPDATE attachment SET room_id=@RoomId, seq=@Seq
-     WHERE organization_id=@OrgId AND id = ANY(@AttIds) AND uploader_id=@Me
+     WHERE organization_id=@OrganizationId AND id = ANY(@AttIds) AND uploader_id=@Me
        AND status=ready AND room_id IS NULL;          -- affected rows must equal count
    INSERT INTO message_mention ...;                    -- direct mentions only
    UPDATE room_member SET mention_count = mention_count + 1
      WHERE room_id=@RoomId AND member_id = ANY(@Mentioned) AND member_id <> @Me;
-   -- quote-reply: if @ReplyToMessageId IS NOT NULL, verify it exists in (@OrgId, @RoomId).
+   -- quote-reply: if @ReplyToMessageId IS NOT NULL, verify it exists in (@OrganizationId, @RoomId).
    INSERT INTO notification_outbox ...;                -- offline/eligible recipients
    COMMIT
    on 23505 (ux_message_idem): ROLLBACK, re-run step 2, return that ack.
@@ -286,7 +286,7 @@ UPDATE room_member rm
                          WHERE mm.room_id = rm.room_id AND mm.member_id = rm.member_id
                            AND mm.seq > GREATEST(rm.last_read_seq, LEAST(@Seq, r.last_seq)))
   FROM room r
- WHERE rm.organization_id=@OrgId AND rm.room_id=@RoomId AND rm.member_id=@Me AND r.id = rm.room_id
+ WHERE rm.organization_id=@OrganizationId AND rm.room_id=@RoomId AND rm.member_id=@Me AND r.id = rm.room_id
 RETURNING rm.last_read_seq, rm.mention_count;
 
 -- Room list with capped unread (LIMIT 100 → "99+")
@@ -300,20 +300,20 @@ SELECT rm.room_id, r.kind, r.name, r.last_seq, r.meta_ver, rm.last_read_seq, rm.
           WHERE m.room_id = rm.room_id AND m.seq > rm.last_read_seq
             AND m.mention_all AND m.sender_id <> rm.member_id LIMIT 100) y) AS all_mentions
   FROM room_member rm JOIN room r ON r.id = rm.room_id
- WHERE rm.organization_id = @OrgId AND rm.member_id = @Me;
+ WHERE rm.organization_id = @OrganizationId AND rm.member_id = @Me;
 ```
 
 If room-list latency becomes a problem, cache `(room_id, last_seq)` in memory (the node
-owns the org) and compute unread only for rooms where `last_seq > last_read_seq`.
+owns the organization) and compute unread only for rooms where `last_seq > last_read_seq`.
 
 ## History and sync queries (keyset only)
 
 ```sql
 -- Backfill older page
-SELECT ... FROM message WHERE room_id=@RoomId AND organization_id=@OrgId
+SELECT ... FROM message WHERE room_id=@RoomId AND organization_id=@OrganizationId
    AND seq < @BeforeSeq ORDER BY seq DESC LIMIT @Limit;
 -- Delta since cursor (new + changed rows, state-based)
-SELECT ... FROM message WHERE room_id=@RoomId AND organization_id=@OrgId
+SELECT ... FROM message WHERE room_id=@RoomId AND organization_id=@OrganizationId
    AND mod_seq > @Since ORDER BY mod_seq LIMIT @Limit + 1;   -- +1 detects "limited"
 -- Reactions for returned rows
 SELECT seq, emoji, count(*), bool_or(member_id=@Me) FROM message_reaction
@@ -340,8 +340,8 @@ Options (decide before the first SaaS shard exceeds ~50 M messages):
    but PK/unique constraints must include `id`, so `(room_id, seq)` and the idempotency
    key become non-unique per partition (uniqueness then relies on the counter + app check).
 3. **Hash by `organization_id`**: balances big SaaS shards; does not help retention.
-Retention per org differs, so dropping time partitions only works for orgs sharing a
-policy; per-org batched deletes are always required as a fallback.
+Retention per organization differs, so dropping time partitions only works for organizations sharing a
+policy; per-organization batched deletes are always required as a fallback.
 
 ## Npgsql rules
 

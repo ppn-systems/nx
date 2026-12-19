@@ -23,20 +23,20 @@ public sealed class ChatRealtimeNotifierTests
     [Fact]
     public async Task PublishRoomMessageCreated_MulticastsToRoomGroupOfThatOrganizationOnly()
     {
-        OrganizationId orgA = RealtimeIds.NewOrg();
-        OrganizationId orgB = RealtimeIds.NewOrg();
+        OrganizationId organizationA = RealtimeIds.NewOrganization();
+        OrganizationId organizationB = RealtimeIds.NewOrganization();
         MemberId member = RealtimeIds.NewMember();
         RoomId room = RoomId.NewVersion7();
-        TestConnection inA = _kit.Connect(orgA, member);
-        TestConnection inB = _kit.Connect(orgB, member);
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(orgA, room), inA.Connection, CancellationToken.None);
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(orgB, RoomId.NewVersion7()), inB.Connection, CancellationToken.None);
+        TestConnection inA = _kit.Connect(organizationA, member);
+        TestConnection inB = _kit.Connect(organizationB, member);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organizationA, room), inA.Connection, CancellationToken.None);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organizationB, RoomId.NewVersion7()), inB.Connection, CancellationToken.None);
         await using ChatRealtimeNotifier notifier = this.Create();
 
-        await notifier.PublishRoomMessageCreatedAsync(orgA, RealtimeHelpers.Message(orgA, room, 1), null, CancellationToken.None);
+        await notifier.PublishRoomMessageCreatedAsync(organizationA, RealtimeHelpers.Message(organizationA, room, 1), null, CancellationToken.None);
 
         Multicast sent = Assert.Single(_kit.Broadcaster.Multicasts);
-        Assert.Equal(RealtimeIds.Room(orgA, room), sent.Group);
+        Assert.Equal(RealtimeIds.Room(organizationA, room), sent.Group);
         Assert.Equal(RoomTimelineEvent.StaticOpCode, sent.OpCode);
         _ = Assert.Single(inA.Received);
         Assert.Empty(inB.Received);
@@ -45,15 +45,15 @@ public sealed class ChatRealtimeNotifierTests
     [Fact]
     public async Task PublishRoomMessageCreated_ExcludedConnection_UsesMulticastExcept()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
         RoomId room = RoomId.NewVersion7();
-        TestConnection sender = _kit.Connect(org, RealtimeIds.NewMember());
-        TestConnection peer = _kit.Connect(org, RealtimeIds.NewMember());
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(org, room), sender.Connection, CancellationToken.None);
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(org, room), peer.Connection, CancellationToken.None);
+        TestConnection sender = _kit.Connect(organization, RealtimeIds.NewMember());
+        TestConnection peer = _kit.Connect(organization, RealtimeIds.NewMember());
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organization, room), sender.Connection, CancellationToken.None);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organization, room), peer.Connection, CancellationToken.None);
         await using ChatRealtimeNotifier notifier = this.Create();
 
-        await notifier.PublishRoomMessageCreatedAsync(org, RealtimeHelpers.Message(org, room, 1), sender.Id, CancellationToken.None);
+        await notifier.PublishRoomMessageCreatedAsync(organization, RealtimeHelpers.Message(organization, room, 1), sender.Id, CancellationToken.None);
 
         Assert.True(Assert.Single(_kit.Broadcaster.Multicasts).Except);
         Assert.Empty(sender.Received);
@@ -63,14 +63,14 @@ public sealed class ChatRealtimeNotifierTests
     [Fact]
     public async Task PublishRoomMessageChangedAsync_UsesGivenKindAndMessageModSeq()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
         RoomId room = RoomId.NewVersion7();
-        TestConnection reader = _kit.Connect(org, RealtimeIds.NewMember());
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(org, room), reader.Connection, CancellationToken.None);
+        TestConnection reader = _kit.Connect(organization, RealtimeIds.NewMember());
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organization, room), reader.Connection, CancellationToken.None);
         await using ChatRealtimeNotifier notifier = this.Create();
-        Nx.Domain.Chat.MessageRecord record = RealtimeHelpers.Message(org, room, 3) with { ModSeq = 9, Body = "edited text" };
+        Nx.Domain.Chat.MessageRecord record = RealtimeHelpers.Message(organization, room, 3) with { ModSeq = 9, Body = "edited text" };
 
-        await notifier.PublishRoomMessageChangedAsync(org, record, RoomTimelineEventKind.MessageEdited, null, CancellationToken.None);
+        await notifier.PublishRoomMessageChangedAsync(organization, record, RoomTimelineEventKind.MessageEdited, null, CancellationToken.None);
 
         RoomTimelineEvent captured = RoomTimelineEvent.Deserialize(Assert.Single(reader.Received).Bytes);
         Assert.Equal(RoomTimelineEventKind.MessageEdited, captured.Kind);
@@ -83,15 +83,15 @@ public sealed class ChatRealtimeNotifierTests
     public async Task PublishRoomMessageChangedAsync_RecalledSnapshot_PushBytesNeverContainOriginalText()
     {
         const string Original = "the-original-secret-body";
-        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
         RoomId room = RoomId.NewVersion7();
-        TestConnection reader = _kit.Connect(org, RealtimeIds.NewMember());
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(org, room), reader.Connection, CancellationToken.None);
+        TestConnection reader = _kit.Connect(organization, RealtimeIds.NewMember());
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organization, room), reader.Connection, CancellationToken.None);
         await using ChatRealtimeNotifier notifier = this.Create();
         // The committed recalled row has no body; even a row that still held text must be blanked by the wire mapper.
-        Nx.Domain.Chat.MessageRecord record = RealtimeHelpers.Message(org, room, 3) with { ModSeq = 4, Body = Original, RecalledAt = DateTimeOffset.UtcNow };
+        Nx.Domain.Chat.MessageRecord record = RealtimeHelpers.Message(organization, room, 3) with { ModSeq = 4, Body = Original, RecalledAt = DateTimeOffset.UtcNow };
 
-        await notifier.PublishRoomMessageChangedAsync(org, record, RoomTimelineEventKind.MessageRecalled, null, CancellationToken.None);
+        await notifier.PublishRoomMessageChangedAsync(organization, record, RoomTimelineEventKind.MessageRecalled, null, CancellationToken.None);
 
         byte[] bytes = Assert.Single(reader.Received).Bytes;
         Assert.False(bytes.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(Original)) >= 0);
@@ -104,16 +104,16 @@ public sealed class ChatRealtimeNotifierTests
     [Fact]
     public async Task PublishRoomMessageCreated_SameRoom_DeliversInEnqueueOrder()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
         RoomId room = RoomId.NewVersion7();
-        TestConnection reader = _kit.Connect(org, RealtimeIds.NewMember());
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(org, room), reader.Connection, CancellationToken.None);
+        TestConnection reader = _kit.Connect(organization, RealtimeIds.NewMember());
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organization, room), reader.Connection, CancellationToken.None);
         await using ChatRealtimeNotifier notifier = this.Create();
 
         List<Task> pending = [];
         for (int seq = 1; seq <= 20; seq++)
         {
-            pending.Add(notifier.PublishRoomMessageCreatedAsync(org, RealtimeHelpers.Message(org, room, seq), null, CancellationToken.None));
+            pending.Add(notifier.PublishRoomMessageCreatedAsync(organization, RealtimeHelpers.Message(organization, room, seq), null, CancellationToken.None));
         }
 
         await Task.WhenAll(pending);
@@ -125,18 +125,18 @@ public sealed class ChatRealtimeNotifierTests
     [Fact]
     public async Task PublishRoomListChanged_TargetsMemberGroupOfThatOrganization()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
-        OrganizationId otherOrg = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        OrganizationId otherOrganization = RealtimeIds.NewOrganization();
         MemberId member = RealtimeIds.NewMember();
-        TestConnection own = _kit.Connect(org, member);
-        TestConnection foreign = _kit.Connect(otherOrg, member);
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(org, member), own.Connection, CancellationToken.None);
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(otherOrg, member), foreign.Connection, CancellationToken.None);
+        TestConnection own = _kit.Connect(organization, member);
+        TestConnection foreign = _kit.Connect(otherOrganization, member);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(organization, member), own.Connection, CancellationToken.None);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(otherOrganization, member), foreign.Connection, CancellationToken.None);
         await using ChatRealtimeNotifier notifier = this.Create();
 
-        await notifier.PublishRoomListChangedAsync(org, member, RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, 0, CancellationToken.None);
+        await notifier.PublishRoomListChangedAsync(organization, member, RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, 0, CancellationToken.None);
 
-        Assert.Equal(RealtimeIds.Member(org, member), Assert.Single(_kit.Broadcaster.Multicasts).Group);
+        Assert.Equal(RealtimeIds.Member(organization, member), Assert.Single(_kit.Broadcaster.Multicasts).Group);
         Assert.Equal([RoomListChangedEvent.StaticOpCode], own.OpCodes);
         Assert.Empty(foreign.Received);
     }
@@ -144,18 +144,18 @@ public sealed class ChatRealtimeNotifierTests
     [Fact]
     public async Task PublishContactsChanged_TargetsMemberGroupOfThatOrganization()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
-        OrganizationId otherOrg = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        OrganizationId otherOrganization = RealtimeIds.NewOrganization();
         MemberId member = RealtimeIds.NewMember();
-        TestConnection own = _kit.Connect(org, member);
-        TestConnection foreign = _kit.Connect(otherOrg, member);
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(org, member), own.Connection, CancellationToken.None);
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(otherOrg, member), foreign.Connection, CancellationToken.None);
+        TestConnection own = _kit.Connect(organization, member);
+        TestConnection foreign = _kit.Connect(otherOrganization, member);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(organization, member), own.Connection, CancellationToken.None);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(otherOrganization, member), foreign.Connection, CancellationToken.None);
         await using ChatRealtimeNotifier notifier = this.Create();
 
-        await notifier.PublishContactsChangedAsync(org, member, ContactsChangeKind.FriendRequestReceived, Guid.NewGuid(), CancellationToken.None);
+        await notifier.PublishContactsChangedAsync(organization, member, ContactsChangeKind.FriendRequestReceived, Guid.NewGuid(), CancellationToken.None);
 
-        Assert.Equal(RealtimeIds.Member(org, member), Assert.Single(_kit.Broadcaster.Multicasts).Group);
+        Assert.Equal(RealtimeIds.Member(organization, member), Assert.Single(_kit.Broadcaster.Multicasts).Group);
         Assert.Equal([ContactsChangedEvent.StaticOpCode], own.OpCodes);
         Assert.Empty(foreign.Received);
     }
@@ -163,15 +163,15 @@ public sealed class ChatRealtimeNotifierTests
     [Fact]
     public async Task PublishConversationLabelsChanged_SendsToEveryConnectionOfTheMemberExceptTheExcludedOne()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
-        OrganizationId otherOrg = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        OrganizationId otherOrganization = RealtimeIds.NewOrganization();
         MemberId member = RealtimeIds.NewMember();
-        TestConnection first = _kit.Connect(org, member);
-        TestConnection second = _kit.Connect(org, member);
-        TestConnection foreign = _kit.Connect(otherOrg, member);
+        TestConnection first = _kit.Connect(organization, member);
+        TestConnection second = _kit.Connect(organization, member);
+        TestConnection foreign = _kit.Connect(otherOrganization, member);
         await using ChatRealtimeNotifier notifier = this.Create();
 
-        await notifier.PublishConversationLabelsChangedAsync(org, member, [], first.Id, CancellationToken.None);
+        await notifier.PublishConversationLabelsChangedAsync(organization, member, [], first.Id, CancellationToken.None);
 
         Assert.Empty(first.Received);
         Assert.Equal([ConversationLabelsChangedEvent.StaticOpCode], second.OpCodes);
@@ -182,12 +182,12 @@ public sealed class ChatRealtimeNotifierTests
     [Fact]
     public async Task PublishRoomListChanged_BroadcasterThrows_IsSwallowed()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
         MemberId member = RealtimeIds.NewMember();
         _kit.Broadcaster.ThrowOnMulticast = true;
         await using ChatRealtimeNotifier notifier = this.Create();
 
-        await notifier.PublishRoomListChangedAsync(org, member, RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, 0, CancellationToken.None);
+        await notifier.PublishRoomListChangedAsync(organization, member, RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, 0, CancellationToken.None);
 
         Assert.Empty(_kit.Broadcaster.Multicasts);
     }

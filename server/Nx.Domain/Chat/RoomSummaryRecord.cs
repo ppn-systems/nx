@@ -81,8 +81,8 @@ public sealed record RoomSummaryRecord
     /// <summary>Preview snippet of the latest pinned message.</summary>
     public string PinnedMessagePreview { get; init; } = string.Empty;
 
-    /// <summary>Organization unit kind when this is the managed room of a class, campus or team; otherwise <see cref="OrgUnitKind.None"/>.</summary>
-    public OrgUnitKind ManagedUnitKind { get; init; }
+    /// <summary>Organization unit kind when this is the managed room of a class, campus or team; otherwise <see cref="OrganizationUnitKind.None"/>.</summary>
+    public OrganizationUnitKind ManagedUnitKind { get; init; }
 
     /// <summary>The caller's stored notification level for the room.</summary>
     public NotifyLevel NotifyLevel { get; init; } = NotifyLevel.Default;

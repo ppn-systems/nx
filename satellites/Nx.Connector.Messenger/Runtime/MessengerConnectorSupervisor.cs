@@ -173,7 +173,7 @@ internal sealed class MessengerConnectorSupervisor
         }
     }
 
-    // Outbound payloads are "<org>:<job>:<channelAccountId>"; inbound payloads are "<org>:<eventId>". They are routing hints only, the
+    // Outbound payloads are "<organization>:<job>:<channelAccountId>"; inbound payloads are "<organization>:<eventId>". They are routing hints only, the
     // sweep re-reads the tables. Never awaits a send or a download: the dispatchers run the pumps in the background.
     internal Task OnNotificationAsync(string channel, string payload, CancellationToken ct)
     {
@@ -190,12 +190,12 @@ internal sealed class MessengerConnectorSupervisor
 
         string[] parts = payload.Split(':');
         if (parts.Length >= 3
-            && Guid.TryParse(parts[0], CultureInfo.InvariantCulture, out Guid org)
+            && Guid.TryParse(parts[0], CultureInfo.InvariantCulture, out Guid organization)
             && Guid.TryParse(parts[2], CultureInfo.InvariantCulture, out Guid accountId)
-            && _managed.TryGetValue(accountId, out OrganizationId managedOrg)
-            && managedOrg == new OrganizationId(org))
+            && _managed.TryGetValue(accountId, out OrganizationId managedOrganization)
+            && managedOrganization == new OrganizationId(organization))
         {
-            _dispatcher.Signal(managedOrg, accountId, ct);
+            _dispatcher.Signal(managedOrganization, accountId, ct);
         }
 
         return Task.CompletedTask;
@@ -204,12 +204,12 @@ internal sealed class MessengerConnectorSupervisor
     private void SignalMediaForOrganization(string payload, CancellationToken ct)
     {
         string[] parts = payload.Split(':');
-        if (parts.Length < 2 || !Guid.TryParse(parts[0], CultureInfo.InvariantCulture, out Guid org))
+        if (parts.Length < 2 || !Guid.TryParse(parts[0], CultureInfo.InvariantCulture, out Guid organization))
         {
             return;
         }
 
-        OrganizationId organizationId = new(org);
+        OrganizationId organizationId = new(organization);
         foreach (KeyValuePair<Guid, OrganizationId> account in _mediaAccounts)
         {
             if (account.Value == organizationId)

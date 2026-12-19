@@ -343,7 +343,7 @@ internal static class IdentitySql
         RETURNING id;
         """;
 
-    // $1 org, $2 now, $3 limit. One statement: roles and live-session count are correlated subqueries, not per-member queries.
+    // $1 organization, $2 now, $3 limit. One statement: roles and live-session count are correlated subqueries, not per-member queries.
     public const string ListMembersForAdmin =
         """
         SELECT m.id, m.display_name, m.email_normalized, m.status, m.must_change_password, m.last_seen_at, m.created_at,
@@ -363,7 +363,7 @@ internal static class IdentitySql
         LIMIT $3;
         """;
 
-    // $1 org, $2 owner role slug, $3 now. Locks every active owner row (id order) so concurrent disables serialize.
+    // $1 organization, $2 owner role slug, $3 now. Locks every active owner row (id order) so concurrent disables serialize.
     public const string LockActiveOwners =
         $"""
         SELECT m.id
@@ -435,7 +435,7 @@ internal static class IdentitySql
         ON CONFLICT (organization_id, member_id, notice_version) DO NOTHING;
         """;
 
-    // $1 org, $2 actor, $3 action (0 = any), $4 target member, $5 from, $6 to, $7 before id, $8 limit.
+    // $1 organization, $2 actor, $3 action (0 = any), $4 target member, $5 from, $6 to, $7 before id, $8 limit.
     public const string ListAuditLog =
         """
         SELECT a.organization_id, a.id, a.actor_member_id, a.target_member_id, a.target_session_id, a.action,

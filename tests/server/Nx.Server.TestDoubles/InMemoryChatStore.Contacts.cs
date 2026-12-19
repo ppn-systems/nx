@@ -15,10 +15,10 @@ namespace Nx.Server.TestDoubles;
 
 public sealed partial class InMemoryChatStore
 {
-    private readonly Dictionary<(OrganizationId OrgId, MemberId MemberId), bool> _allowStrangerMessages = [];
-    private readonly Dictionary<(OrganizationId OrgId, MemberId Low, MemberId High), DateTimeOffset> _friendships = [];
-    private readonly Dictionary<(OrganizationId OrgId, FriendRequestId Id), FriendRequestRecord> _friendRequests = [];
-    private readonly Dictionary<(OrganizationId OrgId, RoomInvitationId Id), RoomInvitationRecord> _roomInvitations = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, MemberId MemberId), bool> _allowStrangerMessages = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, MemberId Low, MemberId High), DateTimeOffset> _friendships = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, FriendRequestId Id), FriendRequestRecord> _friendRequests = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, RoomInvitationId Id), RoomInvitationRecord> _roomInvitations = [];
 
     public Task<bool> GetAllowStrangerMessagesAsync(
         OrganizationId organizationId,
@@ -74,9 +74,9 @@ public sealed partial class InMemoryChatStore
         lock (_gate)
         {
             List<FriendContactRecord> result = [];
-            foreach (KeyValuePair<(OrganizationId OrgId, MemberId Low, MemberId High), DateTimeOffset> kv in _friendships)
+            foreach (KeyValuePair<(OrganizationId OrganizationId, MemberId Low, MemberId High), DateTimeOffset> kv in _friendships)
             {
-                if (kv.Key.OrgId != organizationId || (kv.Key.Low != memberId && kv.Key.High != memberId))
+                if (kv.Key.OrganizationId != organizationId || (kv.Key.Low != memberId && kv.Key.High != memberId))
                 {
                     continue;
                 }

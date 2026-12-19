@@ -1566,13 +1566,13 @@
   <data name="QuickActionSearchMessagesLabel" xml:space="preserve">
     <value>Search</value>
   </data>
-  <data name="ManageOrgLabelsModalTitle" xml:space="preserve">
+  <data name="ManageOrganizationLabelsModalTitle" xml:space="preserve">
     <value>Manage organization labels</value>
   </data>
-  <data name="OrgLabelsSubtitle" xml:space="preserve">
+  <data name="OrganizationLabelsSubtitle" xml:space="preserve">
     <value>Shared labels across your organization</value>
   </data>
-  <data name="ManageOrgLabelsButton" xml:space="preserve">
+  <data name="ManageOrganizationLabelsButton" xml:space="preserve">
     <value>Manage organization labels</value>
   </data>
   <data name="OmnichannelAssignButton" xml:space="preserve">

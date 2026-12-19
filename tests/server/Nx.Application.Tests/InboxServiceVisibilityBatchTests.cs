@@ -25,8 +25,8 @@ namespace Nx.Application.Tests;
 
 public sealed class InboxServiceVisibilityBatchTests
 {
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
-    private static readonly OrganizationId s_otherOrg = new(Guid.Parse("01930000-0000-7000-8000-00000000f002"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
+    private static readonly OrganizationId s_otherOrganization = new(Guid.Parse("01930000-0000-7000-8000-00000000f002"));
     private static readonly MemberId s_admin = new(Guid.Parse("01930000-0000-7000-8000-00000000f100"));
     private static readonly MemberId s_a1 = new(Guid.Parse("01930000-0000-7000-8000-00000000f101"));
     private static readonly MemberId s_a2 = new(Guid.Parse("01930000-0000-7000-8000-00000000f102"));
@@ -81,7 +81,7 @@ public sealed class InboxServiceVisibilityBatchTests
 
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(2, outcome.Updated);
-        Assert.Equal(0, (await _store.GetConversationSummaryAsync(s_org, s_a2, ids[0]).ConfigureAwait(true))!.LastReadSeq);
+        Assert.Equal(0, (await _store.GetConversationSummaryAsync(s_organization, s_a2, ids[0]).ConfigureAwait(true))!.LastReadSeq);
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class InboxServiceVisibilityBatchTests
 
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(1, outcome.Updated);
-        Assert.Equal(0, (await _store.GetConversationSummaryAsync(s_org, s_a1, ids[1]).ConfigureAwait(true))!.LastReadSeq);
+        Assert.Equal(0, (await _store.GetConversationSummaryAsync(s_organization, s_a1, ids[1]).ConfigureAwait(true))!.LastReadSeq);
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed class InboxServiceVisibilityBatchTests
         _store.SeedConversation(
             new ConversationRecord
             {
-                OrganizationId = s_otherOrg,
+                OrganizationId = s_otherOrganization,
                 Id = foreign,
                 ChannelAccountId = Guid.CreateVersion7(),
                 ContactId = Guid.CreateVersion7(),
@@ -212,7 +212,7 @@ public sealed class InboxServiceVisibilityBatchTests
         Assert.Equal(OpStatus.Ok, visible.Status);
         Assert.Equal(1, _inbox.VisibleConversationQueries);
 
-        _ = await _store.SetConversationAssigneesAsync(s_org, third, [s_a2.Value]).ConfigureAwait(true);
+        _ = await _store.SetConversationAssigneesAsync(s_organization, third, [s_a2.Value]).ConfigureAwait(true);
         ContactResult hidden = await service.GetContactAsync(AgentCtx(s_a1), contact).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, hidden.Status);
@@ -223,7 +223,7 @@ public sealed class InboxServiceVisibilityBatchTests
     {
         InboxService service = await this.CreateAsync().ConfigureAwait(true);
         Guid contact = Guid.CreateVersion7();
-        _inbox.SeedContact(s_org, new ContactProfile { Id = contact, DisplayName = "X", ProviderDisplayName = "X", UpdatedAt = _time.GetUtcNow() });
+        _inbox.SeedContact(s_organization, new ContactProfile { Id = contact, DisplayName = "X", ProviderDisplayName = "X", UpdatedAt = _time.GetUtcNow() });
 
         ContactResult result = await service.GetContactAsync(AgentCtx(s_a1), contact).ConfigureAwait(true);
 
@@ -255,7 +255,7 @@ public sealed class InboxServiceVisibilityBatchTests
 
         Assert.Equal(OpStatus.NotFound, await service.UpdateContactAsync(AgentCtx(s_a1), contact, "Lan", "").ConfigureAwait(true));
 
-        _ = await _store.SetConversationAssigneesAsync(s_org, conversation, [s_a1.Value]).ConfigureAwait(true);
+        _ = await _store.SetConversationAssigneesAsync(s_organization, conversation, [s_a1.Value]).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(AgentCtx(s_a1), contact, "Lan", "").ConfigureAwait(true));
     }
@@ -263,14 +263,14 @@ public sealed class InboxServiceVisibilityBatchTests
     private static RequestContext Ctx(MemberId member, params string[] permissions)
         => new()
         {
-            OrganizationId = s_org,
+            OrganizationId = s_organization,
             MemberId = member,
             ConnectionKey = 1,
             Permissions = EffectivePermissionSet.FromDefinitions(
             [
                 new OrganizationRoleDefinition
                 {
-                    OrganizationId = s_org,
+                    OrganizationId = s_organization,
                     Id = RoleId.NewVersion7(),
                     Slug = "test",
                     DisplayName = "Test",
@@ -285,7 +285,7 @@ public sealed class InboxServiceVisibilityBatchTests
         };
 
     private Task SetModeAsync(VisibilityMode mode)
-        => _routing.SaveSettingsAsync(s_org, new RoutingSettings { ChannelAccountId = s_account, Visibility = mode }, [], false, s_admin);
+        => _routing.SaveSettingsAsync(s_organization, new RoutingSettings { ChannelAccountId = s_account, Visibility = mode }, [], false, s_admin);
 
     // Returns [assignedToOther(a2), unassigned, assignedToCaller(a1)], each with one inbound message.
     private Guid[] SeedThree()
@@ -306,7 +306,7 @@ public sealed class InboxServiceVisibilityBatchTests
         _store.SeedConversation(
             new ConversationRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = id,
                 ChannelAccountId = s_account,
                 ContactId = contact,
@@ -318,7 +318,7 @@ public sealed class InboxServiceVisibilityBatchTests
             },
             "Khách Zalo");
         _inbox.SeedContact(
-            s_org,
+            s_organization,
             new ContactProfile
             {
                 Id = contact,
@@ -330,7 +330,7 @@ public sealed class InboxServiceVisibilityBatchTests
     }
 
     private ChannelMessageRecord AddInbound(Guid conversationId)
-        => _store.SeedInboundMessage(s_org, conversationId, "xin chào", _time.GetUtcNow());
+        => _store.SeedInboundMessage(s_organization, conversationId, "xin chào", _time.GetUtcNow());
 
     private async Task<InboxService> CreateAsync(MemberId? managerMemberId = null)
     {
@@ -345,7 +345,7 @@ public sealed class InboxServiceVisibilityBatchTests
 
         _store.SeedAccount(new ChannelAccountRecord
         {
-            OrganizationId = s_org,
+            OrganizationId = s_organization,
             Id = s_account,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Shop",
@@ -362,10 +362,10 @@ public sealed class InboxServiceVisibilityBatchTests
 
     private Task SeedMemberAsync(MemberId member)
         => _identity.CreateProvisionedMemberAsync(
-            s_org,
+            s_organization,
             new MemberRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{member.Value:N}@example.test",
@@ -377,7 +377,7 @@ public sealed class InboxServiceVisibilityBatchTests
             [],
             new AuditLogEntry
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,

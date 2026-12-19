@@ -76,7 +76,7 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
         Guid old = await this.InsertOutboxAsync(a, memberA, roomA, 1, "2 hours", 1).ConfigureAwait(true);
         Guid fresh = await this.InsertOutboxAsync(a, memberA, roomA, 2, "10 minutes", 1).ConfigureAwait(true);
         Guid sending = await this.InsertOutboxAsync(a, memberA, roomA, 3, "2 hours", 2).ConfigureAwait(true);
-        Guid otherOrg = await this.InsertOutboxAsync(b, memberB, roomB, 1, "2 hours", 1).ConfigureAwait(true);
+        Guid otherOrganization = await this.InsertOutboxAsync(b, memberB, roomB, 1, "2 hours", 1).ConfigureAwait(true);
 
         int touched = await _store!.ExpireStalePushJobsAsync(a, TimeSpan.FromHours(1)).ConfigureAwait(true);
 
@@ -87,7 +87,7 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
             await this.ScalarAsync<string>($"SELECT last_error FROM notification_outbox WHERE organization_id = '{a.Value}' AND id = '{old}';").ConfigureAwait(true));
         Assert.Equal(1, await this.StateAsync(a, fresh).ConfigureAwait(true));
         Assert.Equal(2, await this.StateAsync(a, sending).ConfigureAwait(true));
-        Assert.Equal(1, await this.StateAsync(b, otherOrg).ConfigureAwait(true));
+        Assert.Equal(1, await this.StateAsync(b, otherOrganization).ConfigureAwait(true));
     }
 
     [Fact]
@@ -145,9 +145,9 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
         Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{device.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
     }
 
-    private static PushDeviceRecord NewDevice(OrganizationId org, MemberId member, PushProvider provider, PushPlatform platform, string token) => new()
+    private static PushDeviceRecord NewDevice(OrganizationId organization, MemberId member, PushProvider provider, PushPlatform platform, string token) => new()
     {
-        OrganizationId = org,
+        OrganizationId = organization,
         Id = Guid.CreateVersion7(),
         MemberId = member,
         Provider = provider,
@@ -155,31 +155,31 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
         Token = token,
     };
 
-    private async Task<(OrganizationId Org, MemberId Member, RoomId Room)> SeedOrganizationAsync(string slug)
+    private async Task<(OrganizationId Organization, MemberId Member, RoomId Room)> SeedOrganizationAsync(string slug)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         MemberId member = MemberId.NewVersion7();
         RoomId room = RoomId.NewVersion7();
         await this.ExecAsync(
             $"""
-            INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{org.Value}', '{member.Value}', 'Member', 1, 1);
-            INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{org.Value}', '{room.Value}', 2, 'general', '{member.Value}');
+            INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);
+            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{member.Value}', 'Member', 1, 1);
+            INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{organization.Value}', '{room.Value}', 2, 'general', '{member.Value}');
             """).ConfigureAwait(false);
-        return (org, member, room);
+        return (organization, member, room);
     }
 
-    private async Task<Guid> InsertOutboxAsync(OrganizationId org, MemberId member, RoomId room, long seq, string dueAgo, short state)
+    private async Task<Guid> InsertOutboxAsync(OrganizationId organization, MemberId member, RoomId room, long seq, string dueAgo, short state)
     {
         Guid id = Guid.CreateVersion7();
         await this.ExecAsync(
-            $"INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, state, due_at, claimed_at) VALUES ('{org.Value}', '{id}', '{member.Value}', '{room.Value}', {seq}, 1, {state}, now() - interval '{dueAgo}', CASE WHEN {state} = 2 THEN now() ELSE NULL END);")
+            $"INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, state, due_at, claimed_at) VALUES ('{organization.Value}', '{id}', '{member.Value}', '{room.Value}', {seq}, 1, {state}, now() - interval '{dueAgo}', CASE WHEN {state} = 2 THEN now() ELSE NULL END);")
             .ConfigureAwait(false);
         return id;
     }
 
-    private async Task<short> StateAsync(OrganizationId org, Guid id)
-        => await this.ScalarAsync<short>($"SELECT state FROM notification_outbox WHERE organization_id = '{org.Value}' AND id = '{id}';").ConfigureAwait(false);
+    private async Task<short> StateAsync(OrganizationId organization, Guid id)
+        => await this.ScalarAsync<short>($"SELECT state FROM notification_outbox WHERE organization_id = '{organization.Value}' AND id = '{id}';").ConfigureAwait(false);
 
     private async Task ExecAsync(string sql)
     {

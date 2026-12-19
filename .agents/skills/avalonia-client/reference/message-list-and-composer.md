@@ -77,7 +77,7 @@
 - Render to `SelectableTextBlock` with `Inlines` (`Run`, `Bold`/`Italic` spans, inline UI
   containers for mention chips). Code blocks use a monospace font in a bordered container with
   a copy button.
-- **Mentions** render as chips with the resolved display name from the org directory cache.
+- **Mentions** render as chips with the resolved display name from the organization directory cache.
   - Unknown ids show a placeholder.
   - A mention of the current user or `@all` highlights the whole message row.
 - **Links:**

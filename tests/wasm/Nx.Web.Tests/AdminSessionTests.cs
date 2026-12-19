@@ -20,7 +20,7 @@ namespace Nx.Web.Tests;
 public sealed class AdminSessionTests : IAsyncLifetime
 {
     private readonly List<AdminSession> _created = [];
-    private static readonly Guid s_org = Guid.CreateVersion7();
+    private static readonly Guid s_organization = Guid.CreateVersion7();
     private static readonly Guid s_member = Guid.CreateVersion7();
     private static readonly Guid s_deviceSession = Guid.CreateVersion7();
 
@@ -450,7 +450,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
                 OpStatus.Ok,
                 IdentityAuthFailure.None,
                 "nxs_signin",
-                s_org,
+                s_organization,
                 s_member,
                 s_deviceSession,
                 "Owner",
@@ -477,7 +477,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
             OpStatus.Ok,
             IdentityAuthFailure.None,
             rotated,
-            s_org,
+            s_organization,
             s_member,
             s_deviceSession,
             "Owner",

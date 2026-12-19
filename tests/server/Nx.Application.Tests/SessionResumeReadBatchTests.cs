@@ -150,21 +150,21 @@ public sealed class SessionResumeReadBatchTests
     {
         ResumeHarness h = new();
         Scenario a = await h.SeedAsync().ConfigureAwait(true);
-        OrganizationId orgB = OrganizationId.NewVersion7();
+        OrganizationId organizationB = OrganizationId.NewVersion7();
         await h.Store.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = orgB,
+            Id = organizationB,
             Slug = "school-b",
             Name = "School B",
             Status = OrganizationStatus.Active,
             CreatedAt = s_now,
         }).ConfigureAwait(true);
 
-        SessionResumeSnapshot? crossOrg = await h.Store.LoadSessionResumeSnapshotAsync(orgB, a.SessionId).ConfigureAwait(true);
-        MemberPermissionInputs crossInputs = await h.Store.LoadMemberPermissionInputsAsync(orgB, a.MemberId).ConfigureAwait(true);
-        SessionResumeSnapshot? own = await h.Store.LoadSessionResumeSnapshotAsync(a.OrgId, a.SessionId).ConfigureAwait(true);
+        SessionResumeSnapshot? crossOrganization = await h.Store.LoadSessionResumeSnapshotAsync(organizationB, a.SessionId).ConfigureAwait(true);
+        MemberPermissionInputs crossInputs = await h.Store.LoadMemberPermissionInputsAsync(organizationB, a.MemberId).ConfigureAwait(true);
+        SessionResumeSnapshot? own = await h.Store.LoadSessionResumeSnapshotAsync(a.OrganizationId, a.SessionId).ConfigureAwait(true);
 
-        Assert.Null(crossOrg);
+        Assert.Null(crossOrganization);
         Assert.Empty(crossInputs.Assignments);
         Assert.Empty(crossInputs.Catalog);
         Assert.NotNull(own);
@@ -175,10 +175,10 @@ public sealed class SessionResumeReadBatchTests
     {
         ResumeHarness h = new();
         Scenario s = await h.SeedAsync(status: MemberStatus.Invited).ConfigureAwait(true);
-        OrganizationRecord org = (await h.Store.GetOrganizationAsync(s.OrgId).ConfigureAwait(true))!;
-        await h.Store.UpsertOrganizationAsync(org with { Status = OrganizationStatus.Suspended }).ConfigureAwait(true);
+        OrganizationRecord organization = (await h.Store.GetOrganizationAsync(s.OrganizationId).ConfigureAwait(true))!;
+        await h.Store.UpsertOrganizationAsync(organization with { Status = OrganizationStatus.Suspended }).ConfigureAwait(true);
 
-        SessionResumeSnapshot? snapshot = await h.Store.LoadSessionResumeSnapshotAsync(s.OrgId, s.SessionId).ConfigureAwait(true);
+        SessionResumeSnapshot? snapshot = await h.Store.LoadSessionResumeSnapshotAsync(s.OrganizationId, s.SessionId).ConfigureAwait(true);
 
         Assert.NotNull(snapshot);
         Assert.Equal(MemberStatus.Invited, snapshot.Member!.Status);
@@ -193,8 +193,8 @@ public sealed class SessionResumeReadBatchTests
         ResumeHarness h = new();
         Scenario s = await h.SeedAsync(assignments: []).ConfigureAwait(true);
 
-        MemberPermissionInputs inputs = await h.Store.LoadMemberPermissionInputsAsync(s.OrgId, s.MemberId).ConfigureAwait(true);
-        SessionResumeSnapshot? snapshot = await h.Store.LoadSessionResumeSnapshotAsync(s.OrgId, s.SessionId).ConfigureAwait(true);
+        MemberPermissionInputs inputs = await h.Store.LoadMemberPermissionInputsAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true);
+        SessionResumeSnapshot? snapshot = await h.Store.LoadSessionResumeSnapshotAsync(s.OrganizationId, s.SessionId).ConfigureAwait(true);
 
         Assert.Empty(inputs.Assignments);
         Assert.Empty(inputs.Catalog);
@@ -207,11 +207,11 @@ public sealed class SessionResumeReadBatchTests
     {
         ResumeHarness h = new();
         Scenario s = await h.SeedMemberWithCustomAndExpiredRolesAsync().ConfigureAwait(true);
-        IReadOnlyList<OrganizationRoleDefinition> catalog = await h.Store.ListOrganizationRolesAsync(s.OrgId).ConfigureAwait(true);
-        IReadOnlyList<MemberAssignedRole> assignments = await h.Store.ListMemberRoleAssignmentsAsync(s.OrgId, s.MemberId).ConfigureAwait(true);
+        IReadOnlyList<OrganizationRoleDefinition> catalog = await h.Store.ListOrganizationRolesAsync(s.OrganizationId).ConfigureAwait(true);
+        IReadOnlyList<MemberAssignedRole> assignments = await h.Store.ListMemberRoleAssignmentsAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true);
 
-        MemberPermissionInputs inputs = await h.Store.LoadMemberPermissionInputsAsync(s.OrgId, s.MemberId).ConfigureAwait(true);
-        SessionResumeSnapshot? snapshot = await h.Store.LoadSessionResumeSnapshotAsync(s.OrgId, s.SessionId).ConfigureAwait(true);
+        MemberPermissionInputs inputs = await h.Store.LoadMemberPermissionInputsAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true);
+        SessionResumeSnapshot? snapshot = await h.Store.LoadSessionResumeSnapshotAsync(s.OrganizationId, s.SessionId).ConfigureAwait(true);
 
         Assert.Equal(catalog.Select(static r => r.Id), inputs.Catalog.Select(static r => r.Id));
         Assert.Equal(
@@ -236,8 +236,8 @@ public sealed class SessionResumeReadBatchTests
 
     private static async Task AssertEqualAsync(ResumeHarness h, Scenario s)
     {
-        MemberRecord member = (await h.Store.GetMemberAsync(s.OrgId, s.MemberId).ConfigureAwait(true))!;
-        MemberPermissionInputs inputs = await h.Store.LoadMemberPermissionInputsAsync(s.OrgId, s.MemberId).ConfigureAwait(true);
+        MemberRecord member = (await h.Store.GetMemberAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true))!;
+        MemberPermissionInputs inputs = await h.Store.LoadMemberPermissionInputsAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true);
 
         EffectivePermissionSet composed = MemberPermissionResolver.ComposeEffectivePermissions(member, inputs, h.Time.GetUtcNow());
         EffectivePermissionSet resolved = await h.Resolver.ResolveEffectivePermissionsAsync(member).ConfigureAwait(true);

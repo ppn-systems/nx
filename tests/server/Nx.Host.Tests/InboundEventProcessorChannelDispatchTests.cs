@@ -29,7 +29,7 @@ public sealed class InboundEventProcessorChannelDispatchTests
     private const string Mid = "mid-9913";
     private const string Url = "https://cdn.example.com/token-4455/a.jpg";
 
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly IInboundEventStore _events = Substitute.For<IInboundEventStore>();
     private readonly IInboundMessageStore _inboundMessages = Substitute.For<IInboundMessageStore>();
     private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
@@ -42,27 +42,27 @@ public sealed class InboundEventProcessorChannelDispatchTests
     {
         InboundEventRecord inbound = Record(ZaloPayload(), null);
         Assert.Equal(ChannelKind.ZaloPersonal, inbound.ChannelKind);
-        _ = this._inboundMessages.ApplyInboundMessageAsync(this._org, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(true));
+        _ = this._inboundMessages.ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(true));
 
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(InboundEventOutcome.Created, outcome);
         _ = await this._inboundMessages.Received(1).ApplyInboundMessageAsync(
-            this._org, Arg.Is<InboundMessageInput>(i => i.ProviderThreadId == "thread-1" && i.ProviderMessageId == "m1"), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            this._organization, Arg.Is<InboundMessageInput>(i => i.ProviderThreadId == "thread-1" && i.ProviderMessageId == "m1"), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task Process_MessengerKind_AppliesInboundWithPsidAsThreadAndMidAsMessageId()
     {
         ApplyInboundResult applied = Applied(true);
-        _ = this._inboundMessages.ApplyInboundMessageAsync(this._org, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(applied);
+        _ = this._inboundMessages.ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(applied);
         InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.FacebookPage);
 
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(InboundEventOutcome.Created, outcome);
         _ = await this._inboundMessages.Received(1).ApplyInboundMessageAsync(
-            this._org,
+            this._organization,
             Arg.Is<InboundMessageInput>(i =>
                 i.ChannelAccountId == inbound.ChannelAccountId
                 && i.ProviderThreadId == Psid
@@ -72,17 +72,17 @@ public sealed class InboundEventProcessorChannelDispatchTests
                 && !i.IsSelf
                 && i.AttachmentObjectId == null),
             Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await this._events.Received(1).MarkInboundEventProcessedAsync(this._org, inbound.Id, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await this._fanOut.Received(1).PublishCommittedAsync(this._org, applied, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._events.Received(1).MarkInboundEventProcessedAsync(this._organization, inbound.Id, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._fanOut.Received(1).PublishCommittedAsync(this._organization, applied, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Empty(this._media.ReceivedCalls());
     }
 
     [Fact]
     public async Task Process_MessengerKindReplay_DoesNotFanOut()
     {
-        _ = this._inboundMessages.ApplyInboundMessageAsync(this._org, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(false));
+        _ = this._inboundMessages.ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(false));
 
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, Record(MessengerPayload(), ChannelKind.FacebookPage), CancellationToken.None).ConfigureAwait(true);
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, Record(MessengerPayload(), ChannelKind.FacebookPage), CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(InboundEventOutcome.Replayed, outcome);
         Assert.Empty(this._fanOut.ReceivedCalls());
@@ -93,10 +93,10 @@ public sealed class InboundEventProcessorChannelDispatchTests
     {
         InboundEventRecord inbound = Record(MessengerPayload(), (ChannelKind)99);
 
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(InboundEventOutcome.DeadLettered, outcome);
-        await this._events.Received(1).DeadLetterInboundEventAsync(this._org, inbound.Id, "unsupported_channel_kind", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._events.Received(1).DeadLetterInboundEventAsync(this._organization, inbound.Id, "unsupported_channel_kind", Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Empty(this._inboundMessages.ReceivedCalls());
         await this._events.DidNotReceiveWithAnyArgs().MarkInboundEventProcessedAsync(default, default, default).ConfigureAwait(true);
     }
@@ -106,10 +106,10 @@ public sealed class InboundEventProcessorChannelDispatchTests
     {
         InboundEventRecord inbound = Record(ZaloPayload(), ChannelKind.FacebookPage);
 
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(InboundEventOutcome.DeadLettered, outcome);
-        await this._events.Received(1).DeadLetterInboundEventAsync(this._org, inbound.Id, "invalid_payload", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._events.Received(1).DeadLetterInboundEventAsync(this._organization, inbound.Id, "invalid_payload", Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Empty(this._inboundMessages.ReceivedCalls());
     }
 
@@ -118,10 +118,10 @@ public sealed class InboundEventProcessorChannelDispatchTests
     {
         InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.ZaloPersonal);
 
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(InboundEventOutcome.DeadLettered, outcome);
-        await this._events.Received(1).DeadLetterInboundEventAsync(this._org, inbound.Id, "invalid_payload", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._events.Received(1).DeadLetterInboundEventAsync(this._organization, inbound.Id, "invalid_payload", Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Empty(this._inboundMessages.ReceivedCalls());
     }
 
@@ -131,25 +131,25 @@ public sealed class InboundEventProcessorChannelDispatchTests
         string json = JsonSerializer.Serialize(Payload() with { V = 3 }, OmnichannelPayloadJsonContext.Default.MessengerInboundPayload);
         InboundEventRecord inbound = Record(json, ChannelKind.FacebookPage);
 
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(InboundEventOutcome.DeadLettered, outcome);
-        await this._events.Received(1).DeadLetterInboundEventAsync(this._org, inbound.Id, "unsupported_payload_version", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._events.Received(1).DeadLetterInboundEventAsync(this._organization, inbound.Id, "unsupported_payload_version", Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task Process_MessengerKindTransientApplyFailure_ReleasesWithTypeNameOnly()
     {
         _ = this._inboundMessages
-            .ApplyInboundMessageAsync(this._org, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
+            .ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException(Text + Psid + Mid + Url));
         InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.FacebookPage, attempts: 1);
 
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(InboundEventOutcome.Failed, outcome);
         await this._events.Received(1).ReleaseInboundEventAsync(
-            this._org, inbound.Id, nameof(InvalidOperationException), TimeSpan.FromSeconds(30), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            this._organization, inbound.Id, nameof(InvalidOperationException), TimeSpan.FromSeconds(30), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         string[] secrets = [Text, Psid, Mid, Url];
         IEnumerable<string> sent = this._events.ReceivedCalls().SelectMany(c => c.GetArguments()).OfType<string>();
         foreach (string secret in secrets)
@@ -163,14 +163,14 @@ public sealed class InboundEventProcessorChannelDispatchTests
     public async Task Process_MessengerKindOnLastAttempt_DeadLettersRetryExhausted()
     {
         _ = this._inboundMessages
-            .ApplyInboundMessageAsync(this._org, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
+            .ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException(Text));
         InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.FacebookPage, attempts: 50);
 
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(InboundEventOutcome.DeadLettered, outcome);
-        await this._events.Received(1).DeadLetterInboundEventAsync(this._org, inbound.Id, "retry_exhausted:InvalidOperationException", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._events.Received(1).DeadLetterInboundEventAsync(this._organization, inbound.Id, "retry_exhausted:InvalidOperationException", Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -178,10 +178,10 @@ public sealed class InboundEventProcessorChannelDispatchTests
     {
         InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.Disabled };
 
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(InboundEventOutcome.Dropped, outcome);
-        await this._events.Received(1).MarkInboundEventProcessedAsync(this._org, inbound.Id, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._events.Received(1).MarkInboundEventProcessedAsync(this._organization, inbound.Id, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Empty(this._inboundMessages.ReceivedCalls());
         Assert.Empty(this._fanOut.ReceivedCalls());
         await this._events.DidNotReceive().DeadLetterInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -193,7 +193,7 @@ public sealed class InboundEventProcessorChannelDispatchTests
     {
         InboundEventRecord inbound = Record("{not json", ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.Disabled };
 
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(InboundEventOutcome.Dropped, outcome);
         await this._events.DidNotReceive().DeadLetterInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -204,7 +204,7 @@ public sealed class InboundEventProcessorChannelDispatchTests
     {
         InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.Disabled };
 
-        _ = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+        _ = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
         LogEntry entry = Assert.Single(this._logger.Entries);
         Assert.Contains(inbound.Id.ToString(), entry.Message, StringComparison.Ordinal);
@@ -217,10 +217,10 @@ public sealed class InboundEventProcessorChannelDispatchTests
     [Fact]
     public async Task Process_MessengerNeedsReloginAccount_StillApplies()
     {
-        _ = this._inboundMessages.ApplyInboundMessageAsync(this._org, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(true));
+        _ = this._inboundMessages.ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(true));
         InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.NeedsRelogin };
 
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(InboundEventOutcome.Created, outcome);
     }

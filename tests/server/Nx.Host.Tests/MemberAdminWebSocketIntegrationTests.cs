@@ -48,8 +48,8 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
         TestPbkdf2Config.EnsureFastIterations();
         _ = await new ServerBootstrapService(_store, _store, _store, _store, _time).BootstrapAsync(new BootstrapOrganizationCommand
         {
-            OrganizationSlug = "admin-org",
-            OrganizationName = "Admin Org",
+            OrganizationSlug = "admin-organization",
+            OrganizationName = "Admin Organization",
             OwnerEmail = "owner@admin.vn",
             OwnerDisplayName = "Admin Owner",
             OwnerPassword = "Owner-Password-123!",
@@ -133,7 +133,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
 
             Assert.True((await alice.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome aliceSignIn = await alice
-                .SignInWithPasswordAsync("admin-org", "alice@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
+                .SignInWithPasswordAsync("admin-organization", "alice@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, aliceSignIn.Status);
 
@@ -152,7 +152,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
 
             Assert.True((await retry.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome blocked = await retry
-                .SignInWithPasswordAsync("admin-org", "alice@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
+                .SignInWithPasswordAsync("admin-organization", "alice@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(IdentityAuthFailure.AccountDisabled, blocked.Failure);
         }
@@ -244,13 +244,13 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
 
             Assert.True((await oldTry.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome oldOutcome = await oldTry
-                .SignInWithPasswordAsync("admin-org", "bob@admin.vn", "Old-Password-123!", Guid.NewGuid(), "Phone")
+                .SignInWithPasswordAsync("admin-organization", "bob@admin.vn", "Old-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.NotEqual(OpStatus.Ok, oldOutcome.Status);
 
             Assert.True((await newTry.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome newOutcome = await newTry
-                .SignInWithPasswordAsync("admin-org", "bob@admin.vn", "Reset-Password-456!", Guid.NewGuid(), "Phone")
+                .SignInWithPasswordAsync("admin-organization", "bob@admin.vn", "Reset-Password-456!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, newOutcome.Status);
             Assert.True(newOutcome.MustChangePassword);
@@ -278,7 +278,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
 
             Assert.True((await member.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await member
-                .SignInWithPasswordAsync("admin-org", "carol@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
+                .SignInWithPasswordAsync("admin-organization", "carol@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
 
@@ -305,7 +305,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
     {
         Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
         Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await owner
-            .SignInWithPasswordAsync("admin-org", "owner@admin.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+            .SignInWithPasswordAsync("admin-organization", "owner@admin.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, signIn.Status);
     }

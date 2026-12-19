@@ -11,15 +11,15 @@ namespace Nx.UI.ViewModels.Workspace;
 public static class UnitBadgeFormatter
 {
     /// <summary>Returns the badge text of <paramref name="kind"/>, or empty for ordinary rooms.</summary>
-    public static string Format(OrgUnitKind kind, LocalizationService loc)
+    public static string Format(OrganizationUnitKind kind, LocalizationService loc)
     {
         ArgumentNullException.ThrowIfNull(loc);
         return kind switch
         {
-            OrgUnitKind.Class => loc.Get("Room_UnitBadge_Class"),
-            OrgUnitKind.Campus => loc.Get("Room_UnitBadge_Campus"),
-            OrgUnitKind.Team => loc.Get("Room_UnitBadge_Team"),
-            OrgUnitKind.None => string.Empty,
+            OrganizationUnitKind.Class => loc.Get("Room_UnitBadge_Class"),
+            OrganizationUnitKind.Campus => loc.Get("Room_UnitBadge_Campus"),
+            OrganizationUnitKind.Team => loc.Get("Room_UnitBadge_Team"),
+            OrganizationUnitKind.None => string.Empty,
             _ => string.Empty,
         };
     }

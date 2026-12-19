@@ -79,14 +79,14 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
 
         // Warm-up so both blocks are measured against the same connection and statement state.
         _ = await this.OldFiveCallsAsync(s).ConfigureAwait(true);
-        _ = await _identity.Organizations.LoadSessionResumeSnapshotAsync(s.Org, s.Session.Id).ConfigureAwait(true);
+        _ = await _identity.Organizations.LoadSessionResumeSnapshotAsync(s.Organization, s.Session.Id).ConfigureAwait(true);
 
         _relay.Reset();
         OldReads old = await this.OldFiveCallsAsync(s).ConfigureAwait(true);
         int turnsA = _relay.Turns;
 
         _relay.Reset();
-        SessionResumeSnapshot? snapshot = await _identity.Organizations.LoadSessionResumeSnapshotAsync(s.Org, s.Session.Id).ConfigureAwait(true);
+        SessionResumeSnapshot? snapshot = await _identity.Organizations.LoadSessionResumeSnapshotAsync(s.Organization, s.Session.Id).ConfigureAwait(true);
         int turnsB = _relay.Turns;
 
         _output.WriteLine($"MEASURED resume read phase: old five calls = {turnsA} turns, single snapshot = {turnsB} turns");
@@ -107,17 +107,17 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
     {
         Seeded s = await this.SeedAsync("rs-perm").ConfigureAwait(true);
 
-        _ = await _identity.Roles.ListMemberRoleAssignmentsAsync(s.Org, s.Member).ConfigureAwait(true);
-        _ = await _identity.Roles.ListOrganizationRolesAsync(s.Org).ConfigureAwait(true);
-        _ = await _identity.Roles.LoadMemberPermissionInputsAsync(s.Org, s.Member).ConfigureAwait(true);
+        _ = await _identity.Roles.ListMemberRoleAssignmentsAsync(s.Organization, s.Member).ConfigureAwait(true);
+        _ = await _identity.Roles.ListOrganizationRolesAsync(s.Organization).ConfigureAwait(true);
+        _ = await _identity.Roles.LoadMemberPermissionInputsAsync(s.Organization, s.Member).ConfigureAwait(true);
 
         _relay.Reset();
-        IReadOnlyList<MemberAssignedRole> assignments = await _identity.Roles.ListMemberRoleAssignmentsAsync(s.Org, s.Member).ConfigureAwait(true);
-        IReadOnlyList<OrganizationRoleDefinition> catalog = await _identity.Roles.ListOrganizationRolesAsync(s.Org).ConfigureAwait(true);
+        IReadOnlyList<MemberAssignedRole> assignments = await _identity.Roles.ListMemberRoleAssignmentsAsync(s.Organization, s.Member).ConfigureAwait(true);
+        IReadOnlyList<OrganizationRoleDefinition> catalog = await _identity.Roles.ListOrganizationRolesAsync(s.Organization).ConfigureAwait(true);
         int turnsA = _relay.Turns;
 
         _relay.Reset();
-        MemberPermissionInputs inputs = await _identity.Roles.LoadMemberPermissionInputsAsync(s.Org, s.Member).ConfigureAwait(true);
+        MemberPermissionInputs inputs = await _identity.Roles.LoadMemberPermissionInputsAsync(s.Organization, s.Member).ConfigureAwait(true);
         int turnsB = _relay.Turns;
 
         _output.WriteLine($"MEASURED permission inputs: old two calls = {turnsA} turns, single read = {turnsB} turns");
@@ -129,18 +129,18 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task PermissionInputs_MemberWithoutAssignments_ReturnsEmptyCatalog()
     {
-        (OrganizationId org, List<MemberId> members) = await _harness.SeedOrganizationAsync("rs-none", 1).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _harness.SeedOrganizationAsync("rs-none", 1).ConfigureAwait(true);
         _ = await _harness.Identity.Roles.SetMemberRolesAsync(
-            org,
+            organization,
             members[0],
             [],
             OrganizationRole.Member,
             OrganizationCapabilities.None,
             keepsOwnerRole: true,
             _harness.Now,
-            AuditLogEntry.Create(org, members[0], AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: members[0])).ConfigureAwait(true);
+            AuditLogEntry.Create(organization, members[0], AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: members[0])).ConfigureAwait(true);
 
-        MemberPermissionInputs inputs = await _identity.Roles.LoadMemberPermissionInputsAsync(org, members[0]).ConfigureAwait(true);
+        MemberPermissionInputs inputs = await _identity.Roles.LoadMemberPermissionInputsAsync(organization, members[0]).ConfigureAwait(true);
 
         Assert.Empty(inputs.Assignments);
         Assert.Empty(inputs.Catalog);
@@ -150,11 +150,11 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
     public async Task ResumeSnapshot_SessionOfAnotherOrganization_ReturnsNull()
     {
         Seeded a = await this.SeedAsync("rs-iso-a").ConfigureAwait(true);
-        (OrganizationId orgB, _) = await _harness.SeedOrganizationAsync("rs-iso-b", 1).ConfigureAwait(true);
+        (OrganizationId organizationB, _) = await _harness.SeedOrganizationAsync("rs-iso-b", 1).ConfigureAwait(true);
 
-        SessionResumeSnapshot? cross = await _identity.Organizations.LoadSessionResumeSnapshotAsync(orgB, a.Session.Id).ConfigureAwait(true);
-        MemberPermissionInputs crossInputs = await _identity.Roles.LoadMemberPermissionInputsAsync(orgB, a.Member).ConfigureAwait(true);
-        SessionResumeSnapshot? own = await _identity.Organizations.LoadSessionResumeSnapshotAsync(a.Org, a.Session.Id).ConfigureAwait(true);
+        SessionResumeSnapshot? cross = await _identity.Organizations.LoadSessionResumeSnapshotAsync(organizationB, a.Session.Id).ConfigureAwait(true);
+        MemberPermissionInputs crossInputs = await _identity.Roles.LoadMemberPermissionInputsAsync(organizationB, a.Member).ConfigureAwait(true);
+        SessionResumeSnapshot? own = await _identity.Organizations.LoadSessionResumeSnapshotAsync(a.Organization, a.Session.Id).ConfigureAwait(true);
 
         Assert.Null(cross);
         Assert.Empty(crossInputs.Assignments);
@@ -167,15 +167,15 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
     {
         Seeded s = await this.SeedAsync("rs-revoked").ConfigureAwait(true);
         bool revoked = await _identity.Sessions.RevokeDeviceSessionAsync(
-            s.Org,
+            s.Organization,
             s.Session.Id,
             requiredOwnerMemberId: null,
             SessionRevokeReason.AdminRevoked,
             _harness.Now,
-            AuditLogEntry.Create(s.Org, s.Member, AuditAction.SessionRevoked, _harness.Now, targetMemberId: s.Member, targetSessionId: s.Session.Id)).ConfigureAwait(true);
+            AuditLogEntry.Create(s.Organization, s.Member, AuditAction.SessionRevoked, _harness.Now, targetMemberId: s.Member, targetSessionId: s.Session.Id)).ConfigureAwait(true);
         Assert.True(revoked);
 
-        SessionResumeSnapshot? snapshot = await _identity.Organizations.LoadSessionResumeSnapshotAsync(s.Org, s.Session.Id).ConfigureAwait(true);
+        SessionResumeSnapshot? snapshot = await _identity.Organizations.LoadSessionResumeSnapshotAsync(s.Organization, s.Session.Id).ConfigureAwait(true);
 
         Assert.NotNull(snapshot);
         _ = Assert.NotNull(snapshot.Session.RevokedAt);
@@ -231,28 +231,28 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
 
     private async Task<OldReads> OldFiveCallsAsync(Seeded s)
     {
-        DeviceSessionRecord? session = await _identity.Sessions.GetDeviceSessionAsync(s.Org, s.Session.Id).ConfigureAwait(false);
-        OrganizationRecord? organization = await _identity.Organizations.GetOrganizationAsync(s.Org).ConfigureAwait(false);
-        MemberRecord? member = await _identity.Members.GetMemberAsync(s.Org, s.Member).ConfigureAwait(false);
-        IReadOnlyList<MemberAssignedRole> assignments = await _identity.Roles.ListMemberRoleAssignmentsAsync(s.Org, s.Member).ConfigureAwait(false);
-        IReadOnlyList<OrganizationRoleDefinition> catalog = await _identity.Roles.ListOrganizationRolesAsync(s.Org).ConfigureAwait(false);
+        DeviceSessionRecord? session = await _identity.Sessions.GetDeviceSessionAsync(s.Organization, s.Session.Id).ConfigureAwait(false);
+        OrganizationRecord? organization = await _identity.Organizations.GetOrganizationAsync(s.Organization).ConfigureAwait(false);
+        MemberRecord? member = await _identity.Members.GetMemberAsync(s.Organization, s.Member).ConfigureAwait(false);
+        IReadOnlyList<MemberAssignedRole> assignments = await _identity.Roles.ListMemberRoleAssignmentsAsync(s.Organization, s.Member).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> catalog = await _identity.Roles.ListOrganizationRolesAsync(s.Organization).ConfigureAwait(false);
         return new OldReads(session, organization, member, assignments, catalog);
     }
 
     /// <summary>One organization, one member with the system member role plus a custom role, and one live device session.</summary>
     private async Task<Seeded> SeedAsync(string prefix)
     {
-        (OrganizationId org, List<MemberId> members) = await _harness.SeedOrganizationAsync(prefix, 1).ConfigureAwait(false);
+        (OrganizationId organization, List<MemberId> members) = await _harness.SeedOrganizationAsync(prefix, 1).ConfigureAwait(false);
         MemberId member = members[0];
 
-        IReadOnlyList<OrganizationRoleDefinition> roles = await _harness.Identity.Roles.ListOrganizationRolesAsync(org).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _harness.Identity.Roles.ListOrganizationRolesAsync(organization).ConfigureAwait(false);
         RoleId memberRole = roles.Single(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
         OrganizationRoleDefinition support = await _harness.Identity.Roles.UpsertOrganizationRoleAsync(
-            org,
+            organization,
             new OrganizationRoleDefinition
             {
                 Id = RoleId.NewVersion7(),
-                OrganizationId = org,
+                OrganizationId = organization,
                 Slug = "support",
                 DisplayName = "Support",
                 Priority = 50,
@@ -260,29 +260,29 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
                 Permissions = [Permissions.ChatMessagePost],
                 CreatedAt = _harness.Now,
             },
-            AuditLogEntry.Create(org, member, AuditAction.CustomRoleUpserted, _harness.Now)).ConfigureAwait(false);
+            AuditLogEntry.Create(organization, member, AuditAction.CustomRoleUpserted, _harness.Now)).ConfigureAwait(false);
         _ = await _harness.Identity.Roles.SetMemberRolesAsync(
-            org,
+            organization,
             member,
             [new MemberRoleAssignment(memberRole, null), new MemberRoleAssignment(support.Id, null)],
             OrganizationRole.Member,
             OrganizationCapabilities.None,
             keepsOwnerRole: true,
             _harness.Now,
-            AuditLogEntry.Create(org, member, AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: member)).ConfigureAwait(false);
+            AuditLogEntry.Create(organization, member, AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: member)).ConfigureAwait(false);
 
         (_, byte[] hash) = SessionToken.Mint();
-        DeviceSessionRecord session = DeviceSessionRecord.CreateNew(org, member, Guid.NewGuid(), "TestDevice", hash, _harness.Now);
+        DeviceSessionRecord session = DeviceSessionRecord.CreateNew(organization, member, Guid.NewGuid(), "TestDevice", hash, _harness.Now);
         _ = await _harness.Identity.Sessions.CompletePasswordSignInAsync(
-            org,
+            organization,
             member,
             activateMember: false,
             session,
-            AuditLogEntry.Create(org, member, AuditAction.PasswordSignInSucceeded, _harness.Now, targetMemberId: member, targetSessionId: session.Id)).ConfigureAwait(false);
-        return new Seeded(org, member, session);
+            AuditLogEntry.Create(organization, member, AuditAction.PasswordSignInSucceeded, _harness.Now, targetMemberId: member, targetSessionId: session.Id)).ConfigureAwait(false);
+        return new Seeded(organization, member, session);
     }
 
-    private sealed record Seeded(OrganizationId Org, MemberId Member, DeviceSessionRecord Session);
+    private sealed record Seeded(OrganizationId Organization, MemberId Member, DeviceSessionRecord Session);
 
     private sealed record OldReads(
         DeviceSessionRecord? Session,

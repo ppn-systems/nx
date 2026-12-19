@@ -29,7 +29,7 @@ Copy everything inside the outer block into `docs/execution/<N>-<slug>.md` and r
 
 ## Constraints
 
-- <Applicable Nx rule + owning skill, e.g. "Scope every SQL query by `organization_id` with forced RLS and add a cross-org isolation test (`identity-and-deployment`, `testing`, `do-not-do`).">
+- <Applicable Nx rule + owning skill, e.g. "Scope every SQL query by `organization_id` with forced RLS and add a cross-organization isolation test (`identity-and-deployment`, `testing`, `do-not-do`).">
 - <C# 14 / Native AOT discipline: 2-line PPN Systems Apache-2.0 header, explicit types (`no var`), `this.` on instance members (not `_fields`), no `Nx`/`Nalix`/`Avalonia` type prefixes, no `System.Security.Cryptography` in `server/` (`csharp-aot`).>
 - <The plausible wrong fix and why it is wrong.>
 - Stay strictly inside `Declared paths`; any required edit outside them is a blocker issue, not an ad-hoc change.

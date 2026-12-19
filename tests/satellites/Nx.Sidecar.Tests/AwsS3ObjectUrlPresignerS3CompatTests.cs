@@ -54,13 +54,13 @@ public sealed class AwsS3ObjectUrlPresignerS3CompatTests : IClassFixture<Seaweed
         byte[] payload = Encoding.UTF8.GetBytes("hello presign");
         using HttpClient http = new();
 
-        string putUrl = presigner.CreatePresignedUrl(Ticket("PUT", "org/obj.bin", "application/octet-stream", payload.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+        string putUrl = presigner.CreatePresignedUrl(Ticket("PUT", "organization/obj.bin", "application/octet-stream", payload.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
         using ByteArrayContent content = new(payload);
         content.Headers.ContentType = MediaTypeHeaderValue.Parse("application/octet-stream");
         using HttpResponseMessage put = await http.PutAsync(putUrl, content).ConfigureAwait(true);
         Assert.True(put.IsSuccessStatusCode, $"PUT failed: {(int)put.StatusCode}");
 
-        string getUrl = presigner.CreatePresignedUrl(Ticket("GET", "org/obj.bin", "application/octet-stream", payload.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+        string getUrl = presigner.CreatePresignedUrl(Ticket("GET", "organization/obj.bin", "application/octet-stream", payload.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
         byte[] downloaded = await http.GetByteArrayAsync(getUrl).ConfigureAwait(true);
         Assert.Equal(payload, downloaded);
     }
@@ -91,7 +91,7 @@ public sealed class AwsS3ObjectUrlPresignerS3CompatTests : IClassFixture<Seaweed
         (AwsS3ObjectUrlPresigner presigner, _) = await this.StartAsync().ConfigureAwait(true);
         using (presigner)
         {
-            string url = presigner.CreatePresignedUrl(Ticket("PUT", "org/signed.bin", "text/plain", 5), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+            string url = presigner.CreatePresignedUrl(Ticket("PUT", "organization/signed.bin", "text/plain", 5), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
             string[] signed = (System.Web.HttpUtility.ParseQueryString(new Uri(url).Query)["X-Amz-SignedHeaders"] ?? string.Empty).Split(';');
 
             Assert.Contains("content-type", signed);
@@ -105,7 +105,7 @@ public sealed class AwsS3ObjectUrlPresignerS3CompatTests : IClassFixture<Seaweed
         using (presigner)
         using (HttpClient http = new())
         {
-            string url = presigner.CreatePresignedUrl(Ticket("PUT", "org/type.bin", "text/plain", 5), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+            string url = presigner.CreatePresignedUrl(Ticket("PUT", "organization/type.bin", "text/plain", 5), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
 
             using HttpResponseMessage wrong = await PutAsync(http, url, "hello"u8.ToArray(), "text/html").ConfigureAwait(true);
             Assert.Equal(HttpStatusCode.Forbidden, wrong.StatusCode);
@@ -122,7 +122,7 @@ public sealed class AwsS3ObjectUrlPresignerS3CompatTests : IClassFixture<Seaweed
         using (presigner)
         using (HttpClient http = new())
         {
-            string url = presigner.CreatePresignedUrl(Ticket("PUT", "org/length.bin", "text/plain", 5), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+            string url = presigner.CreatePresignedUrl(Ticket("PUT", "organization/length.bin", "text/plain", 5), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
 
             using HttpResponseMessage wrong = await PutAsync(http, url, "0123456789"u8.ToArray(), "text/plain").ConfigureAwait(true);
             Assert.Equal(HttpStatusCode.Forbidden, wrong.StatusCode);
@@ -137,11 +137,11 @@ public sealed class AwsS3ObjectUrlPresignerS3CompatTests : IClassFixture<Seaweed
         using (HttpClient http = new())
         {
             byte[] bytes = "<html></html>"u8.ToArray();
-            string put = presigner.CreatePresignedUrl(Ticket("PUT", "org/page.html", "text/html", bytes.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+            string put = presigner.CreatePresignedUrl(Ticket("PUT", "organization/page.html", "text/html", bytes.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
             using HttpResponseMessage up = await PutAsync(http, put, bytes, "text/html").ConfigureAwait(true);
             Assert.True(up.IsSuccessStatusCode, $"PUT failed: {(int)up.StatusCode}");
 
-            string get = presigner.CreatePresignedUrl(Ticket("GET", "org/page.html", "text/html", bytes.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+            string get = presigner.CreatePresignedUrl(Ticket("GET", "organization/page.html", "text/html", bytes.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
             using HttpResponseMessage down = await http.GetAsync(get).ConfigureAwait(true);
 
             Assert.True(down.IsSuccessStatusCode);
@@ -158,23 +158,23 @@ public sealed class AwsS3ObjectUrlPresignerS3CompatTests : IClassFixture<Seaweed
         using (HttpClient http = new())
         {
             byte[] bytes = "hello"u8.ToArray();
-            string put = presigner.CreatePresignedUrl(Ticket("PUT", "org/head.txt", "text/plain", bytes.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+            string put = presigner.CreatePresignedUrl(Ticket("PUT", "organization/head.txt", "text/plain", bytes.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
             using HttpResponseMessage up = await PutAsync(http, put, bytes, "text/plain").ConfigureAwait(true);
             Assert.True(up.IsSuccessStatusCode, $"PUT failed: {(int)up.StatusCode}");
 
-            string head = presigner.CreatePresignedUrl(Ticket("HEAD", "org/head.txt", "application/octet-stream", 0), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+            string head = presigner.CreatePresignedUrl(Ticket("HEAD", "organization/head.txt", "application/octet-stream", 0), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
             using HttpRequestMessage headRequest = new(HttpMethod.Head, head);
             using HttpResponseMessage headResponse = await http.SendAsync(headRequest).ConfigureAwait(true);
             Assert.True(headResponse.IsSuccessStatusCode, $"HEAD failed: {(int)headResponse.StatusCode}");
             Assert.Equal(bytes.Length, headResponse.Content.Headers.ContentLength);
             Assert.Equal("text/plain", headResponse.Content.Headers.ContentType?.MediaType);
 
-            string delete = presigner.CreatePresignedUrl(Ticket("DELETE", "org/head.txt", "application/octet-stream", 0), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+            string delete = presigner.CreatePresignedUrl(Ticket("DELETE", "organization/head.txt", "application/octet-stream", 0), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
             using HttpRequestMessage deleteRequest = new(HttpMethod.Delete, delete);
             using HttpResponseMessage deleteResponse = await http.SendAsync(deleteRequest).ConfigureAwait(true);
             Assert.True(deleteResponse.IsSuccessStatusCode, $"DELETE failed: {(int)deleteResponse.StatusCode}");
 
-            string head2 = presigner.CreatePresignedUrl(Ticket("HEAD", "org/head.txt", "application/octet-stream", 0), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+            string head2 = presigner.CreatePresignedUrl(Ticket("HEAD", "organization/head.txt", "application/octet-stream", 0), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
             using HttpRequestMessage headAgain = new(HttpMethod.Head, head2);
             using HttpResponseMessage gone = await http.SendAsync(headAgain).ConfigureAwait(true);
             Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);

@@ -464,8 +464,8 @@ public sealed class SettingsViewModelTests
             {
                 ScopeKey = "second-scope",
                 OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000002"),
-                OrganizationName = "Second Org",
-                OrganizationSlug = "second-org",
+                OrganizationName = "Second Organization",
+                OrganizationSlug = "second-organization",
             };
         }
 

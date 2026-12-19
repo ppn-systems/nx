@@ -2,7 +2,7 @@
 
 `Nx.FCM` là satellite gửi push: đọc `notification_outbox` từ PostgreSQL (`LISTEN/NOTIFY` kênh `nx_push` + quét lại mỗi 15 giây) rồi gửi qua **FCM** (Android/iOS), **APNs** (macOS) và **WNS** (Windows). Satellite chỉ gọi HTTPS ra ngoài, không mở cổng nào.
 
-**Quyền riêng tư:** payload chỉ gồm id (`v`, `kind`, `org`, `room`, `seq`, `reason`) và chuỗi cố định theo `locale` (ví dụ `"Bạn có tin nhắn mới"`). Không bao giờ có nội dung tin nhắn, tên file, tên phòng hay dữ liệu liên hệ. Log chỉ ghi id, provider, mã HTTP và *fingerprint* token (8 ký tự hex đầu của SHA-256), không ghi token hay khóa.
+**Quyền riêng tư:** payload chỉ gồm id (`v`, `kind`, `organization`, `room`, `seq`, `reason`) và chuỗi cố định theo `locale` (ví dụ `"Bạn có tin nhắn mới"`). Không bao giờ có nội dung tin nhắn, tên file, tên phòng hay dữ liệu liên hệ. Log chỉ ghi id, provider, mã HTTP và *fingerprint* token (8 ký tự hex đầu của SHA-256), không ghi token hay khóa.
 
 Mỗi provider là tùy chọn: thiếu cấu hình thì provider đó bị tắt. Job mà mọi thiết bị đều thuộc provider đã tắt sẽ được đánh dấu `no_device` với `last_error = provider_disabled`. Bật service bằng compose profile `push` (`docker compose --profile push up -d`).
 

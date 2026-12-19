@@ -26,10 +26,10 @@ namespace Nx.UI.Tests;
 public sealed class OmnichannelQuickReplyWiringTests
 {
     private static readonly Guid s_personalId = Guid.Parse("01930000-0000-7000-8000-00000000f501");
-    private static readonly Guid s_orgId = Guid.Parse("01930000-0000-7000-8000-00000000f502");
+    private static readonly Guid s_organizationId = Guid.Parse("01930000-0000-7000-8000-00000000f502");
 
     private static readonly QuickReplyTemplate s_personal = new(s_personalId, QuickReplyScope.Personal, "/chao", "Chào", "Xin chào", true);
-    private static readonly QuickReplyTemplate s_org = new(s_orgId, QuickReplyScope.Organization, "/gia", "Giá", "Bảng giá", false);
+    private static readonly QuickReplyTemplate s_organization = new(s_organizationId, QuickReplyScope.Organization, "/gia", "Giá", "Bảng giá", false);
 
     private static OmnichannelPermissionSet Perms(params string[] nodes) => OmnichannelPermissionSet.Create(nodes);
 
@@ -227,14 +227,14 @@ public sealed class OmnichannelQuickReplyWiringTests
         {
             _ = f.Socket.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(
                 OpStatus.Ok,
-                [new QuickReplySnapshot(s_orgId, QuickReplyScope.Organization, Guid.Empty, Guid.Empty, "/gia", "Giá", "x", false, 0, 0, [])]));
+                [new QuickReplySnapshot(s_organizationId, QuickReplyScope.Organization, Guid.Empty, Guid.Empty, "/gia", "Giá", "x", false, 0, 0, [])]));
             TaskCompletionSource<IReadOnlyList<QuickReplyTemplate>> raised = new(TaskCreationOptions.RunContinuationsAsynchronously);
             f.Session.QuickRepliesChanged += list => raised.TrySetResult(list);
 
             f.PushQuickReplies(QuickReplyScope.Organization);
 
             IReadOnlyList<QuickReplyTemplate> list = await raised.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-            Assert.Equal(s_orgId, Assert.Single(list).Id);
+            Assert.Equal(s_organizationId, Assert.Single(list).Id);
             _ = await f.Socket.Received(1).ListQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
@@ -242,7 +242,7 @@ public sealed class OmnichannelQuickReplyWiringTests
     [Fact]
     public async Task Load_OpensWorkspace_FillsDrawerOnce()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All, replies: [s_personal, s_org]);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All, replies: [s_personal, s_organization]);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -318,9 +318,9 @@ public sealed class OmnichannelQuickReplyWiringTests
     public async Task Delete_ServerFails_RestoresList()
     {
         LocalizationService loc = new();
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All, replies: [s_personal, s_org]);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All, replies: [s_personal, s_organization]);
         _ = session.DeleteQuickReplyAsync(s_personalId, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Fault, [s_personal, s_org])));
+            .Returns(Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Fault, [s_personal, s_organization])));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -328,7 +328,7 @@ public sealed class OmnichannelQuickReplyWiringTests
 
             await entry.DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.Equal([s_personal, s_org], (IReadOnlyList<QuickReplyTemplate>)[.. vm.DrawerQuickReplies]);
+            Assert.Equal([s_personal, s_organization], (IReadOnlyList<QuickReplyTemplate>)[.. vm.DrawerQuickReplies]);
             Assert.Equal(loc.OmnichannelErrorGeneric, vm.OmnichannelErrorText);
         }
     }
@@ -336,7 +336,7 @@ public sealed class OmnichannelQuickReplyWiringTests
     [Fact]
     public async Task NoHandlePermission_HidesEditActionsAndNeverCallsServer()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(Perms(OmnichannelPermissions.Read), replies: [s_personal, s_org]);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(Perms(OmnichannelPermissions.Read), replies: [s_personal, s_organization]);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -366,10 +366,10 @@ public sealed class OmnichannelQuickReplyWiringTests
     }
 
     [Fact]
-    public async Task NoQuickReplyManage_HidesSharedScopeToggleAndOrgReplyEdit()
+    public async Task NoQuickReplyManage_HidesSharedScopeToggleAndOrganizationReplyEdit()
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(
-            Perms(OmnichannelPermissions.Read, OmnichannelPermissions.Handle), replies: [s_personal, s_org]);
+            Perms(OmnichannelPermissions.Read, OmnichannelPermissions.Handle), replies: [s_personal, s_organization]);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -378,10 +378,10 @@ public sealed class OmnichannelQuickReplyWiringTests
             Assert.True(vm.QuickReplyLibrary.IsQuickReplyEditorOpen);
             Assert.False(vm.QuickReplyLibrary.ShowQuickReplyScopeToggle);
 
-            QuickReplyEntryViewModel org = vm.QuickReplyLibrary.QuickReplyEntries.Single(e => e.Template.Id == s_orgId);
+            QuickReplyEntryViewModel organization = vm.QuickReplyLibrary.QuickReplyEntries.Single(e => e.Template.Id == s_organizationId);
             QuickReplyEntryViewModel mine = vm.QuickReplyLibrary.QuickReplyEntries.Single(e => e.Template.Id == s_personalId);
-            Assert.False(org.CanModify);
-            Assert.False(org.EditCommand.CanExecute(null));
+            Assert.False(organization.CanModify);
+            Assert.False(organization.EditCommand.CanExecute(null));
             Assert.True(mine.CanModify);
             Assert.True(mine.EditCommand.CanExecute(null));
         }
@@ -393,7 +393,7 @@ public sealed class OmnichannelQuickReplyWiringTests
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All, replies: []);
         _ = session.UpsertQuickReplyAsync(
                 Arg.Any<Guid>(), Arg.Any<QuickReplyScope>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Ok, [s_org])));
+            .Returns(Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Ok, [s_organization])));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -418,7 +418,7 @@ public sealed class OmnichannelQuickReplyWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            IReadOnlyList<QuickReplyTemplate> pushed = [s_personal, s_org];
+            IReadOnlyList<QuickReplyTemplate> pushed = [s_personal, s_organization];
             session.QuickRepliesChanged += Raise.Event<Action<IReadOnlyList<QuickReplyTemplate>>>(pushed);
 
             Assert.Equal(2, vm.DrawerQuickReplies.Count);

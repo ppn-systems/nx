@@ -21,7 +21,7 @@ internal sealed partial class SidecarJsonContext : JsonSerializerContext;
 - Parameters are bound explicitly as typed `NpgsqlParameter` values. Each SQL statement is a `const string` in a per-aggregate static class, which keeps it greppable for the tenant-scope guard test (`testing`).
 - `NpgsqlDataSource` is a singleton built with `NpgsqlDataSourceBuilder`. Use `NpgsqlSlimDataSourceBuilder` if AOT size or warnings require it, and enable only the features you use (verify feature methods in the Npgsql docs).
 - Bulk paths (import, search reindex) may use Npgsql `COPY` binary import directly.
-- Every tenant-data statement has `organization_id = @OrgId` in its `WHERE`/`JOIN` clause, or inserts `organization_id`. No exceptions without an allowlist entry and a reason.
+- Every tenant-data statement has `organization_id = @OrganizationId` in its `WHERE`/`JOIN` clause, or inserts `organization_id`. No exceptions without an allowlist entry and a reason.
 
 ## Configuration binding
 

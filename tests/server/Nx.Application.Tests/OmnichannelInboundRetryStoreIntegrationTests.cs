@@ -78,14 +78,14 @@ public sealed class OmnichannelInboundRetryStoreIntegrationTests : IAsyncLifetim
     [Fact]
     public async Task ReleaseInboundEvent_WithDelay_IsNotClaimableUntilDue()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("release-delay").ConfigureAwait(true);
-        InboundEventRecord first = await this.EnqueueAndClaimAsync(org, account, "k1").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("release-delay").ConfigureAwait(true);
+        InboundEventRecord first = await this.EnqueueAndClaimAsync(organization, account, "k1").ConfigureAwait(true);
 
-        await _stores!.InboundEvents.ReleaseInboundEventAsync(org, first.Id, "boom", TimeSpan.FromSeconds(3600)).ConfigureAwait(true);
+        await _stores!.InboundEvents.ReleaseInboundEventAsync(organization, first.Id, "boom", TimeSpan.FromSeconds(3600)).ConfigureAwait(true);
 
-        Assert.Empty(await _stores.InboundEvents.ClaimInboundEventsAsync(org, 10).ConfigureAwait(true));
-        await this.ExecAsync($"UPDATE omni_inbound_event SET next_attempt_at = now() - interval '1 second' WHERE organization_id = '{org.Value}' AND id = '{first.Id}';").ConfigureAwait(true);
-        InboundEventRecord again = Assert.Single(await _stores.InboundEvents.ClaimInboundEventsAsync(org, 10).ConfigureAwait(true));
+        Assert.Empty(await _stores.InboundEvents.ClaimInboundEventsAsync(organization, 10).ConfigureAwait(true));
+        await this.ExecAsync($"UPDATE omni_inbound_event SET next_attempt_at = now() - interval '1 second' WHERE organization_id = '{organization.Value}' AND id = '{first.Id}';").ConfigureAwait(true);
+        InboundEventRecord again = Assert.Single(await _stores.InboundEvents.ClaimInboundEventsAsync(organization, 10).ConfigureAwait(true));
         Assert.Equal(first.Id, again.Id);
         Assert.Equal(2, again.Attempts);
     }
@@ -93,63 +93,63 @@ public sealed class OmnichannelInboundRetryStoreIntegrationTests : IAsyncLifetim
     [Fact]
     public async Task ReleaseInboundEvent_ZeroDelay_IsClaimableAtOnce()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("release-zero").ConfigureAwait(true);
-        InboundEventRecord first = await this.EnqueueAndClaimAsync(org, account, "k1").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("release-zero").ConfigureAwait(true);
+        InboundEventRecord first = await this.EnqueueAndClaimAsync(organization, account, "k1").ConfigureAwait(true);
 
-        await _stores!.InboundEvents.ReleaseInboundEventAsync(org, first.Id, "boom", TimeSpan.Zero).ConfigureAwait(true);
+        await _stores!.InboundEvents.ReleaseInboundEventAsync(organization, first.Id, "boom", TimeSpan.Zero).ConfigureAwait(true);
 
-        InboundEventRecord again = Assert.Single(await _stores.InboundEvents.ClaimInboundEventsAsync(org, 10).ConfigureAwait(true));
+        InboundEventRecord again = Assert.Single(await _stores.InboundEvents.ClaimInboundEventsAsync(organization, 10).ConfigureAwait(true));
         Assert.Equal(2, again.Attempts);
     }
 
     [Fact]
     public async Task DeadLetterInboundEvent_IsNeverClaimedAgain_AndRecordsTheCode()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("dead-a").ConfigureAwait(true);
-        InboundEventRecord first = await this.EnqueueAndClaimAsync(org, account, "poison").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("dead-a").ConfigureAwait(true);
+        InboundEventRecord first = await this.EnqueueAndClaimAsync(organization, account, "poison").ConfigureAwait(true);
 
-        await _stores!.InboundEvents.DeadLetterInboundEventAsync(org, first.Id, "unsupported_payload_version").ConfigureAwait(true);
+        await _stores!.InboundEvents.DeadLetterInboundEventAsync(organization, first.Id, "unsupported_payload_version").ConfigureAwait(true);
 
         for (int i = 0; i < 3; i++)
         {
-            Assert.Empty(await _stores.InboundEvents.ClaimInboundEventsAsync(org, 10).ConfigureAwait(true));
+            Assert.Empty(await _stores.InboundEvents.ClaimInboundEventsAsync(organization, 10).ConfigureAwait(true));
         }
 
-        Assert.True(await this.ScalarAsync<bool>($"SELECT dead_lettered_at IS NOT NULL FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
-        Assert.True(await this.ScalarAsync<bool>($"SELECT processed_at IS NULL FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
-        Assert.Equal("unsupported_payload_version", await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
-        Assert.Equal(1, await _stores.InboundEvents.CountDeadLetteredInboundEventsAsync(org).ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT dead_lettered_at IS NOT NULL FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT processed_at IS NULL FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal("unsupported_payload_version", await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(1, await _stores.InboundEvents.CountDeadLetteredInboundEventsAsync(organization).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task DeadLetterInboundEvent_IsOrganizationScoped()
     {
-        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("scope-a").ConfigureAwait(true);
-        (OrganizationId orgB, _) = await this.SeedAccountAsync("scope-b").ConfigureAwait(true);
-        InboundEventRecord eventA = await this.EnqueueAndClaimAsync(orgA, accountA, "k1").ConfigureAwait(true);
+        (OrganizationId organizationA, Guid accountA) = await this.SeedAccountAsync("scope-a").ConfigureAwait(true);
+        (OrganizationId organizationB, _) = await this.SeedAccountAsync("scope-b").ConfigureAwait(true);
+        InboundEventRecord eventA = await this.EnqueueAndClaimAsync(organizationA, accountA, "k1").ConfigureAwait(true);
 
-        await _stores!.InboundEvents.DeadLetterInboundEventAsync(orgB, eventA.Id, "cross_org").ConfigureAwait(true);
-        await _stores.InboundEvents.ReleaseInboundEventAsync(orgB, eventA.Id, "cross_org", TimeSpan.FromSeconds(3600)).ConfigureAwait(true);
+        await _stores!.InboundEvents.DeadLetterInboundEventAsync(organizationB, eventA.Id, "cross_organization").ConfigureAwait(true);
+        await _stores.InboundEvents.ReleaseInboundEventAsync(organizationB, eventA.Id, "cross_organization", TimeSpan.FromSeconds(3600)).ConfigureAwait(true);
 
-        Assert.False(await this.ScalarAsync<bool>($"SELECT dead_lettered_at IS NOT NULL FROM omni_inbound_event WHERE organization_id = '{orgA.Value}';").ConfigureAwait(true));
-        Assert.True(await this.ScalarAsync<bool>($"SELECT next_attempt_at IS NULL FROM omni_inbound_event WHERE organization_id = '{orgA.Value}';").ConfigureAwait(true));
-        Assert.True(await this.ScalarAsync<bool>($"SELECT claimed_at IS NOT NULL FROM omni_inbound_event WHERE organization_id = '{orgA.Value}';").ConfigureAwait(true));
+        Assert.False(await this.ScalarAsync<bool>($"SELECT dead_lettered_at IS NOT NULL FROM omni_inbound_event WHERE organization_id = '{organizationA.Value}';").ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT next_attempt_at IS NULL FROM omni_inbound_event WHERE organization_id = '{organizationA.Value}';").ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT claimed_at IS NOT NULL FROM omni_inbound_event WHERE organization_id = '{organizationA.Value}';").ConfigureAwait(true));
 
-        await _stores.InboundEvents.DeadLetterInboundEventAsync(orgA, eventA.Id, "unsupported_payload_version").ConfigureAwait(true);
-        Assert.Equal(0, await _stores.InboundEvents.CountDeadLetteredInboundEventsAsync(orgB).ConfigureAwait(true));
-        Assert.Equal(1, await _stores.InboundEvents.CountDeadLetteredInboundEventsAsync(orgA).ConfigureAwait(true));
+        await _stores.InboundEvents.DeadLetterInboundEventAsync(organizationA, eventA.Id, "unsupported_payload_version").ConfigureAwait(true);
+        Assert.Equal(0, await _stores.InboundEvents.CountDeadLetteredInboundEventsAsync(organizationB).ConfigureAwait(true));
+        Assert.Equal(1, await _stores.InboundEvents.CountDeadLetteredInboundEventsAsync(organizationA).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task ClaimInboundEvents_StaleLease_IsStillReclaimedAfterFiveMinutes()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("stale-a").ConfigureAwait(true);
-        InboundEventRecord first = await this.EnqueueAndClaimAsync(org, account, "k1").ConfigureAwait(true);
-        Assert.Empty(await _stores!.InboundEvents.ClaimInboundEventsAsync(org, 10).ConfigureAwait(true));
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("stale-a").ConfigureAwait(true);
+        InboundEventRecord first = await this.EnqueueAndClaimAsync(organization, account, "k1").ConfigureAwait(true);
+        Assert.Empty(await _stores!.InboundEvents.ClaimInboundEventsAsync(organization, 10).ConfigureAwait(true));
 
-        await this.ExecAsync($"UPDATE omni_inbound_event SET claimed_at = now() - interval '6 minutes' WHERE organization_id = '{org.Value}' AND id = '{first.Id}';").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_inbound_event SET claimed_at = now() - interval '6 minutes' WHERE organization_id = '{organization.Value}' AND id = '{first.Id}';").ConfigureAwait(true);
 
-        InboundEventRecord again = Assert.Single(await _stores.InboundEvents.ClaimInboundEventsAsync(org, 10).ConfigureAwait(true));
+        InboundEventRecord again = Assert.Single(await _stores.InboundEvents.ClaimInboundEventsAsync(organization, 10).ConfigureAwait(true));
         Assert.Equal(first.Id, again.Id);
         Assert.Equal(2, again.Attempts);
     }
@@ -157,23 +157,23 @@ public sealed class OmnichannelInboundRetryStoreIntegrationTests : IAsyncLifetim
     [Fact]
     public async Task ClaimInboundEvents_TwoConcurrentClaimersWithBackoffRows_GetDisjointDueRows()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("concurrent-a").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("concurrent-a").ConfigureAwait(true);
         for (int i = 0; i < 12; i++)
         {
-            Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "k" + i, "{\"v\":99}").ConfigureAwait(true));
+            Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "k" + i, "{\"v\":99}").ConfigureAwait(true));
         }
 
-        IReadOnlyList<InboundEventRecord> all = await _stores!.InboundEvents.ClaimInboundEventsAsync(org, 50).ConfigureAwait(true);
+        IReadOnlyList<InboundEventRecord> all = await _stores!.InboundEvents.ClaimInboundEventsAsync(organization, 50).ConfigureAwait(true);
         Assert.Equal(12, all.Count);
         for (int i = 0; i < all.Count; i++)
         {
-            await _stores.InboundEvents.ReleaseInboundEventAsync(org, all[i].Id, "boom", i < 6 ? TimeSpan.Zero : TimeSpan.FromSeconds(3600)).ConfigureAwait(true);
+            await _stores.InboundEvents.ReleaseInboundEventAsync(organization, all[i].Id, "boom", i < 6 ? TimeSpan.Zero : TimeSpan.FromSeconds(3600)).ConfigureAwait(true);
         }
 
         HashSet<Guid> due = [.. all.Take(6).Select(static e => e.Id)];
         IReadOnlyList<InboundEventRecord>[] results = await Task.WhenAll(
-            _stores.InboundEvents.ClaimInboundEventsAsync(org, 10),
-            _stores.InboundEvents.ClaimInboundEventsAsync(org, 10)).ConfigureAwait(true);
+            _stores.InboundEvents.ClaimInboundEventsAsync(organization, 10),
+            _stores.InboundEvents.ClaimInboundEventsAsync(organization, 10)).ConfigureAwait(true);
 
         HashSet<Guid> idsA = [.. results[0].Select(static e => e.Id)];
         HashSet<Guid> idsB = [.. results[1].Select(static e => e.Id)];
@@ -184,64 +184,64 @@ public sealed class OmnichannelInboundRetryStoreIntegrationTests : IAsyncLifetim
     [Fact]
     public async Task ClaimInboundEvents_AfterMoreThanFiveAttempts_IsStillClaimable()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("attempts-a").ConfigureAwait(true);
-        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "k1", "{\"v\":99}").ConfigureAwait(true));
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("attempts-a").ConfigureAwait(true);
+        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "k1", "{\"v\":99}").ConfigureAwait(true));
 
         for (int attempt = 1; attempt <= 7; attempt++)
         {
-            InboundEventRecord one = Assert.Single(await _stores.InboundEvents.ClaimInboundEventsAsync(org, 10).ConfigureAwait(true));
+            InboundEventRecord one = Assert.Single(await _stores.InboundEvents.ClaimInboundEventsAsync(organization, 10).ConfigureAwait(true));
             Assert.Equal(attempt, one.Attempts);
-            await _stores.InboundEvents.ReleaseInboundEventAsync(org, one.Id, "boom", TimeSpan.Zero).ConfigureAwait(true);
+            await _stores.InboundEvents.ReleaseInboundEventAsync(organization, one.Id, "boom", TimeSpan.Zero).ConfigureAwait(true);
         }
 
-        _ = Assert.Single(await _stores.InboundEvents.ClaimInboundEventsAsync(org, 10).ConfigureAwait(true));
+        _ = Assert.Single(await _stores.InboundEvents.ClaimInboundEventsAsync(organization, 10).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Release_AfterProcessed_DoesNothing()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("processed-a").ConfigureAwait(true);
-        InboundEventRecord first = await this.EnqueueAndClaimAsync(org, account, "k1").ConfigureAwait(true);
-        await _stores!.InboundEvents.MarkInboundEventProcessedAsync(org, first.Id).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("processed-a").ConfigureAwait(true);
+        InboundEventRecord first = await this.EnqueueAndClaimAsync(organization, account, "k1").ConfigureAwait(true);
+        await _stores!.InboundEvents.MarkInboundEventProcessedAsync(organization, first.Id).ConfigureAwait(true);
 
-        await _stores.InboundEvents.ReleaseInboundEventAsync(org, first.Id, "boom", TimeSpan.FromSeconds(3600)).ConfigureAwait(true);
-        await _stores.InboundEvents.DeadLetterInboundEventAsync(org, first.Id, "boom").ConfigureAwait(true);
+        await _stores.InboundEvents.ReleaseInboundEventAsync(organization, first.Id, "boom", TimeSpan.FromSeconds(3600)).ConfigureAwait(true);
+        await _stores.InboundEvents.DeadLetterInboundEventAsync(organization, first.Id, "boom").ConfigureAwait(true);
 
-        Assert.True(await this.ScalarAsync<bool>($"SELECT next_attempt_at IS NULL AND dead_lettered_at IS NULL AND processed_at IS NOT NULL FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
-        Assert.Equal(string.Empty, await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT next_attempt_at IS NULL AND dead_lettered_at IS NULL AND processed_at IS NOT NULL FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(string.Empty, await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
     }
 
     [Fact]
     public async Task ClaimInboundEvents_ReturnsAccountStateOfTheEventsAccount()
     {
-        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("state-a").ConfigureAwait(true);
-        (OrganizationId orgB, Guid accountB) = await this.SeedAccountAsync("state-b").ConfigureAwait(true);
-        await _stores!.Accounts.SetChannelAccountStateAsync(orgA, accountA, ChannelAccountState.Disabled, "disconnected").ConfigureAwait(true);
+        (OrganizationId organizationA, Guid accountA) = await this.SeedAccountAsync("state-a").ConfigureAwait(true);
+        (OrganizationId organizationB, Guid accountB) = await this.SeedAccountAsync("state-b").ConfigureAwait(true);
+        await _stores!.Accounts.SetChannelAccountStateAsync(organizationA, accountA, ChannelAccountState.Disabled, "disconnected").ConfigureAwait(true);
 
-        InboundEventRecord eventA = await this.EnqueueAndClaimAsync(orgA, accountA, "k1").ConfigureAwait(true);
-        InboundEventRecord eventB = await this.EnqueueAndClaimAsync(orgB, accountB, "k1").ConfigureAwait(true);
+        InboundEventRecord eventA = await this.EnqueueAndClaimAsync(organizationA, accountA, "k1").ConfigureAwait(true);
+        InboundEventRecord eventB = await this.EnqueueAndClaimAsync(organizationB, accountB, "k1").ConfigureAwait(true);
 
         Assert.Equal(ChannelAccountState.Disabled, eventA.AccountState);
         Assert.Equal(ChannelAccountState.Active, eventB.AccountState);
     }
 
-    private async Task<InboundEventRecord> EnqueueAndClaimAsync(OrganizationId org, Guid account, string key)
+    private async Task<InboundEventRecord> EnqueueAndClaimAsync(OrganizationId organization, Guid account, string key)
     {
-        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, key, "{\"v\":99}").ConfigureAwait(false));
-        return Assert.Single(await _stores.InboundEvents.ClaimInboundEventsAsync(org, 10).ConfigureAwait(false));
+        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, key, "{\"v\":99}").ConfigureAwait(false));
+        return Assert.Single(await _stores.InboundEvents.ClaimInboundEventsAsync(organization, 10).ConfigureAwait(false));
     }
 
-    private async Task<(OrganizationId Org, Guid AccountId)> SeedAccountAsync(string slug)
+    private async Task<(OrganizationId Organization, Guid AccountId)> SeedAccountAsync(string slug)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         await this.ExecAsync(
-            $"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);")
+            $"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);")
             .ConfigureAwait(false);
 
         Guid accountId = Guid.CreateVersion7();
         ChannelAccountRecord saved = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = accountId,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo CSKH",
@@ -249,7 +249,7 @@ public sealed class OmnichannelInboundRetryStoreIntegrationTests : IAsyncLifetim
             CreatedByMemberId = MemberId.NewVersion7(),
         }).ConfigureAwait(false);
         Assert.Equal(accountId, saved.Id);
-        return (org, accountId);
+        return (organization, accountId);
     }
 
     private async Task ExecAsync(string sql)

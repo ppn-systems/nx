@@ -81,7 +81,7 @@ public static class RoomAuthorizer
     }
 
     /// <summary>
-    /// Returns true if the caller can use <c>@all</c> mentions in the room, allowing org admins and owners
+    /// Returns true if the caller can use <c>@all</c> mentions in the room, allowing organization admins and owners
     /// in large channels alongside room moderators.
     /// </summary>
     public static bool CanMentionAll(
@@ -95,7 +95,7 @@ public static class RoomAuthorizer
 
     /// <summary>
     /// Returns true if the caller can add members to <paramref name="room"/> as either a room moderator/owner
-    /// with <see cref="Permissions.ChatRoomManageMembers"/> or an org admin/owner on a public channel.
+    /// with <see cref="Permissions.ChatRoomManageMembers"/> or an organization admin/owner on a public channel.
     /// </summary>
     public static bool CanAddMembers(
         EffectivePermissionSet permissions,
@@ -115,15 +115,15 @@ public static class RoomAuthorizer
             && callerMembership.Role is RoomMemberRole.Moderator or RoomMemberRole.Owner
             && permissions.HasPermission(Permissions.ChatRoomManageMembers);
 
-        bool isPublicChannelOrgAdmin = room.Kind == RoomKind.PublicChannel
+        bool isPublicChannelOrganizationAdmin = room.Kind == RoomKind.PublicChannel
             && callerRole is OrganizationRole.Admin or OrganizationRole.Owner;
 
-        return isRoomModerator || isPublicChannelOrgAdmin;
+        return isRoomModerator || isPublicChannelOrganizationAdmin;
     }
 
     /// <summary>
     /// Resolves the access decision for adding members to <paramref name="room"/>. A caller who is not a
-    /// member of a private channel receives <see cref="OpStatus.NotFound"/> (even org admins) so the channel's
+    /// member of a private channel receives <see cref="OpStatus.NotFound"/> (even organization admins) so the channel's
     /// existence is not disclosed; direct rooms are <see cref="OpStatus.Invalid"/>; archived rooms and callers
     /// failing <see cref="CanAddMembers"/> are <see cref="OpStatus.Forbidden"/>.
     /// </summary>
@@ -267,7 +267,7 @@ public static class RoomAuthorizer
     /// <summary>Returns true if the caller can remove <paramref name="targetMembership"/> from <paramref name="room"/>.</summary>
     public static bool CanRemoveMember(
         EffectivePermissionSet permissions,
-        OrganizationRole callerOrgRole,
+        OrganizationRole callerOrganizationRole,
         RoomRecord room,
         RoomMemberRecord? callerMembership,
         RoomMemberRecord targetMembership)
@@ -285,20 +285,20 @@ public static class RoomAuthorizer
             && callerMembership.Role is RoomMemberRole.Moderator or RoomMemberRole.Owner
             && permissions.HasPermission(Permissions.ChatRoomManageMembers);
 
-        bool isOrgAdmin = callerOrgRole is OrganizationRole.Admin or OrganizationRole.Owner;
-        if (!isRoomModerator && !isOrgAdmin)
+        bool isOrganizationAdmin = callerOrganizationRole is OrganizationRole.Admin or OrganizationRole.Owner;
+        if (!isRoomModerator && !isOrganizationAdmin)
         {
             return false;
         }
 
-        return isOrgAdmin
+        return isOrganizationAdmin
             || callerMembership is { Role: RoomMemberRole.Owner }
             || targetMembership.Role == RoomMemberRole.Member;
     }
 
     /// <summary>Returns true if the caller can change <paramref name="targetMembership"/>'s role to <paramref name="newRole"/>.</summary>
     public static bool CanSetMemberRole(
-        OrganizationRole callerOrgRole,
+        OrganizationRole callerOrganizationRole,
         RoomRecord room,
         RoomMemberRecord? callerMembership,
         RoomMemberRecord targetMembership,
@@ -316,12 +316,12 @@ public static class RoomAuthorizer
         }
 
         return (callerMembership is not null && callerMembership.Role == RoomMemberRole.Owner)
-            || callerOrgRole is OrganizationRole.Admin or OrganizationRole.Owner;
+            || callerOrganizationRole is OrganizationRole.Admin or OrganizationRole.Owner;
     }
 
     /// <summary>Returns true if the caller can delete/archive <paramref name="room"/>.</summary>
     public static bool CanDeleteRoom(
-        OrganizationRole callerOrgRole,
+        OrganizationRole callerOrganizationRole,
         RoomRecord room,
         RoomMemberRecord? callerMembership)
     {
@@ -332,7 +332,7 @@ public static class RoomAuthorizer
         }
 
         return (callerMembership is not null && callerMembership.Role == RoomMemberRole.Owner)
-            || callerOrgRole is OrganizationRole.Admin or OrganizationRole.Owner;
+            || callerOrganizationRole is OrganizationRole.Admin or OrganizationRole.Owner;
     }
 
     /// <summary>Returns true when <paramref name="permissions"/> explicitly hold the audited oversee read permission.</summary>

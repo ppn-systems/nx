@@ -7,10 +7,10 @@ using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>Ties the wire-level cap on <c>SetOrgUnitMembers</c> to the domain cap (layering forbids sharing one constant).</summary>
+/// <summary>Ties the wire-level cap on <c>SetOrganizationUnitMembers</c> to the domain cap (layering forbids sharing one constant).</summary>
 public sealed class OrganizationUnitLimitsTests
 {
     [Fact]
     public void WireCap_EqualsDomainCap()
-        => Assert.Equal(OrgUnitRules.MaxAssignedMembers, SetOrgUnitMembers.MaxMemberIds);
+        => Assert.Equal(OrganizationUnitRules.MaxAssignedMembers, SetOrganizationUnitMembers.MaxMemberIds);
 }

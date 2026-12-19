@@ -29,20 +29,20 @@ public sealed class StorageUploadBindingTests
     private readonly InMemoryStorageObjectStore _storageStore = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero));
     private readonly HmacKeccakStorageTicketSigner _ticketSigner = new("unit-test-storage-secret-key-2026");
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly MemberId _alice = MemberId.NewVersion7();
 
     public StorageUploadBindingTests()
     {
         _chatStore = new InMemoryChatStore(_time);
-        this.SeedMember(_org, _alice, "Alice", OrganizationRole.Owner);
+        this.SeedMember(_organization, _alice, "Alice", OrganizationRole.Owner);
     }
 
     [Fact]
     public async Task CompleteUpload_WithoutInspector_CommitsWithoutAnyObjectCheck()
     {
         StorageService storage = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
-        RequestContext ctx = CreateContext(_org, _alice, OrganizationRole.Owner, 101);
+        RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
 
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, upload.Status);
@@ -56,12 +56,12 @@ public sealed class StorageUploadBindingTests
     public async Task RequestUpload_AcceptsSvgAvatarAndRawContentType_Today()
     {
         StorageService storage = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
-        RequestContext ctx = CreateContext(_org, _alice, OrganizationRole.Owner, 101);
+        RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
 
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/svg+xml"), CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, upload.Status);
-        StorageObjectRecord? record = await _storageStore.GetObjectAsync(_org, upload.ObjectId).ConfigureAwait(true);
+        StorageObjectRecord? record = await _storageStore.GetObjectAsync(_organization, upload.ObjectId).ConfigureAwait(true);
         Assert.NotNull(record);
         Assert.Equal("image/svg+xml", record.ContentType);
     }
@@ -82,7 +82,7 @@ public sealed class StorageUploadBindingTests
     {
         FakeStoredObjectInspector inspector = new();
         StorageService storage = this.CreateWithInspector(inspector);
-        RequestContext ctx = CreateContext(_org, _alice, OrganizationRole.Owner, 101);
+        RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
             ctx,
             new RequestObjectUploadCommand
@@ -94,13 +94,13 @@ public sealed class StorageUploadBindingTests
             },
             CancellationToken.None).ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, upload.Status);
-        StorageObjectRecord record = (await _storageStore.GetObjectAsync(_org, upload.ObjectId).ConfigureAwait(false))!;
+        StorageObjectRecord record = (await _storageStore.GetObjectAsync(_organization, upload.ObjectId).ConfigureAwait(false))!;
         return (storage, ctx, inspector, record.Id);
     }
 
     private async Task AssertPendingAsync(StorageObjectId id)
     {
-        StorageObjectRecord? record = await _storageStore.GetObjectAsync(_org, id).ConfigureAwait(false);
+        StorageObjectRecord? record = await _storageStore.GetObjectAsync(_organization, id).ConfigureAwait(false);
         Assert.NotNull(record);
         Assert.Equal(StorageObjectStatus.Pending, record.Status);
     }
@@ -128,10 +128,10 @@ public sealed class StorageUploadBindingTests
         Assert.False(StorageDomainPolicy.TryNormalizeContentType(raw, out _));
 
         StorageService storage = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
-        RequestContext ctx = CreateContext(_org, _alice, OrganizationRole.Owner, 101);
+        RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AttachmentCommand(raw!), CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, upload.Status);
-        StorageObjectRecord? record = await _storageStore.GetObjectAsync(_org, upload.ObjectId).ConfigureAwait(true);
+        StorageObjectRecord? record = await _storageStore.GetObjectAsync(_organization, upload.ObjectId).ConfigureAwait(true);
         Assert.Equal("application/octet-stream", record!.ContentType);
     }
 
@@ -154,14 +154,14 @@ public sealed class StorageUploadBindingTests
     public async Task RequestUpload_StoresNormalizedContentType_AndSignsIt()
     {
         StorageService storage = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
-        RequestContext ctx = CreateContext(_org, _alice, OrganizationRole.Owner, 101);
+        RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
 
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AttachmentCommand("Text/Plain; charset=utf-8"), CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, upload.Status);
         Assert.True(_ticketSigner.TryVerify(upload.PresignTicket, _time.GetUtcNow(), out StoragePresignTicket? ticket));
         Assert.Equal("text/plain", ticket!.ContentType);
-        StorageObjectRecord? record = await _storageStore.GetObjectAsync(_org, upload.ObjectId).ConfigureAwait(true);
+        StorageObjectRecord? record = await _storageStore.GetObjectAsync(_organization, upload.ObjectId).ConfigureAwait(true);
         Assert.Equal("text/plain", record!.ContentType);
     }
 
@@ -169,7 +169,7 @@ public sealed class StorageUploadBindingTests
     public async Task ClientReplies_NeverCarryHeadOrDeleteTickets()
     {
         StorageService storage = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
-        RequestContext ctx = CreateContext(_org, _alice, OrganizationRole.Owner, 101);
+        RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
 
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await storage.CompleteUploadAsync(ctx, upload.ObjectId).ConfigureAwait(true));
@@ -240,7 +240,7 @@ public sealed class StorageUploadBindingTests
     public async Task Complete_WithoutInspector_AfterRetention_IsRejected()
     {
         StorageService storage = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
-        RequestContext ctx = CreateContext(_org, _alice, OrganizationRole.Owner, 101);
+        RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
         _time.Advance(StorageDomainPolicy.PendingUploadRetention + TimeSpan.FromSeconds(1));
 
@@ -255,7 +255,7 @@ public sealed class StorageUploadBindingTests
 
         Assert.Equal(OpStatus.Ok, await storage.CompleteUploadAsync(ctx, id).ConfigureAwait(true));
         Assert.Empty(inspector.DeletedKeys);
-        StorageObjectRecord? record = await _storageStore.GetObjectAsync(_org, id).ConfigureAwait(true);
+        StorageObjectRecord? record = await _storageStore.GetObjectAsync(_organization, id).ConfigureAwait(true);
         Assert.Equal(StorageObjectStatus.Committed, record!.Status);
     }
 
@@ -264,8 +264,8 @@ public sealed class StorageUploadBindingTests
     {
         (StorageService storage, _, FakeStoredObjectInspector inspector, StorageObjectId id) = await this.PendingAsync().ConfigureAwait(true);
         MemberId bob = MemberId.NewVersion7();
-        this.SeedMember(_org, bob, "Bob", OrganizationRole.Member);
-        RequestContext bobCtx = CreateContext(_org, bob, OrganizationRole.Member, 102);
+        this.SeedMember(_organization, bob, "Bob", OrganizationRole.Member);
+        RequestContext bobCtx = CreateContext(_organization, bob, OrganizationRole.Member, 102);
         inspector.Probe = new StoredObjectProbe(StoredObjectProbeStatus.Found, 5, "image/png");
 
         Assert.Equal(OpStatus.NotFound, await storage.CompleteUploadAsync(bobCtx, id).ConfigureAwait(true));
@@ -277,7 +277,7 @@ public sealed class StorageUploadBindingTests
     public async Task Complete_UnavailableInspector_ReturnsUnavailable()
     {
         StorageService storage = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", null, new UnavailableStoredObjectInspector());
-        RequestContext ctx = CreateContext(_org, _alice, OrganizationRole.Owner, 101);
+        RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unavailable, await storage.CompleteUploadAsync(ctx, upload.ObjectId).ConfigureAwait(true));
@@ -292,30 +292,30 @@ public sealed class StorageUploadBindingTests
         SizeBytes = 1024,
     };
 
-    private void SeedMember(OrganizationId orgId, MemberId memberId, string displayName, OrganizationRole role)
+    private void SeedMember(OrganizationId organizationId, MemberId memberId, string displayName, OrganizationRole role)
     {
         DateTimeOffset now = _time.GetUtcNow();
         _identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = orgId,
-            Slug = orgId.Value.ToString("N")[..8],
-            Name = "Org",
+            Id = organizationId,
+            Slug = organizationId.Value.ToString("N")[..8],
+            Name = "Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).GetAwaiter().GetResult();
 
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(orgId, now);
-        _identityStore.EnsureSystemRolesSeededAsync(orgId, systemRoles).GetAwaiter().GetResult();
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, now);
+        _identityStore.EnsureSystemRolesSeededAsync(organizationId, systemRoles).GetAwaiter().GetResult();
 
         string slug = role == OrganizationRole.Owner ? SystemRoleCatalog.OwnerSlug : SystemRoleCatalog.MemberSlug;
         RoleId roleId = systemRoles.First(r => string.Equals(r.Slug, slug, StringComparison.Ordinal)).Id;
         string email = $"{displayName.ToLowerInvariant().Replace(' ', '.')}@example.com";
 
         _identityStore.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = email,
@@ -327,7 +327,7 @@ public sealed class StorageUploadBindingTests
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,

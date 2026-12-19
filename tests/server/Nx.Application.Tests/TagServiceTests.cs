@@ -25,8 +25,8 @@ namespace Nx.Application.Tests;
 
 public sealed class TagServiceTests
 {
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000d001"));
-    private static readonly OrganizationId s_otherOrg = new(Guid.Parse("01930000-0000-7000-8000-00000000d901"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000d001"));
+    private static readonly OrganizationId s_otherOrganization = new(Guid.Parse("01930000-0000-7000-8000-00000000d901"));
     private static readonly MemberId s_admin = new(Guid.Parse("01930000-0000-7000-8000-00000000d100"));
     private static readonly MemberId s_a1 = new(Guid.Parse("01930000-0000-7000-8000-00000000d101"));
     private static readonly MemberId s_a2 = new(Guid.Parse("01930000-0000-7000-8000-00000000d102"));
@@ -170,7 +170,7 @@ public sealed class TagServiceTests
 
         Assert.Empty((await service.ListAsync(AdminCtx, false).ConfigureAwait(true)).Tags);
         Assert.True((await service.ListAsync(AdminCtx, true).ConfigureAwait(true)).Tags.Single().Archived);
-        IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> attached = await _tags.GetConversationTagIdsAsync(s_org, [conversation]).ConfigureAwait(true);
+        IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> attached = await _tags.GetConversationTagIdsAsync(s_organization, [conversation]).ConfigureAwait(true);
         Assert.Equal([tag], attached[conversation]);
 
         // Keeping it is fine, newly applying it is not.
@@ -187,7 +187,7 @@ public sealed class TagServiceTests
     public async Task Bulk_WithOneInvisibleConversation_ChangesNothing_AndPublishesNothing()
     {
         TagService service = await this.CreateAsync().ConfigureAwait(true);
-        _ = await _routing.SaveSettingsAsync(s_org, new RoutingSettings { ChannelAccountId = s_account, Mode = RoutingMode.Manual, Visibility = VisibilityMode.AssignedOnly }, [], false, s_admin).ConfigureAwait(true);
+        _ = await _routing.SaveSettingsAsync(s_organization, new RoutingSettings { ChannelAccountId = s_account, Mode = RoutingMode.Manual, Visibility = VisibilityMode.AssignedOnly }, [], false, s_admin).ConfigureAwait(true);
         Guid mine = this.SeedConversation([s_a1.Value]);
         Guid theirs = this.SeedConversation([s_a2.Value]);
         Guid tag = await this.CreateTagAsync(service, "VIP").ConfigureAwait(true);
@@ -197,7 +197,7 @@ public sealed class TagServiceTests
 
         Assert.Equal(OpStatus.NotFound, denied.Status);
         Assert.Equal(0, denied.Updated);
-        Assert.Empty(await _tags.GetConversationTagIdsAsync(s_org, [mine, theirs]).ConfigureAwait(true));
+        Assert.Empty(await _tags.GetConversationTagIdsAsync(s_organization, [mine, theirs]).ConfigureAwait(true));
         Assert.Empty(_realtime.TaggedConversations);
         Assert.Equal(catalogEvents, _realtime.TagCatalogs.Count);
 
@@ -231,7 +231,7 @@ public sealed class TagServiceTests
         Assert.Equal(0, noop.Updated);
         BulkTagOutcome removed = await service.BulkTagAsync(agent, [c1, c2], [], [a]).ConfigureAwait(true);
         Assert.Equal(2, removed.Updated);
-        IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> ids = await _tags.GetConversationTagIdsAsync(s_org, [c1, c2]).ConfigureAwait(true);
+        IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> ids = await _tags.GetConversationTagIdsAsync(s_organization, [c1, c2]).ConfigureAwait(true);
         Assert.Equal([b], ids[c1]);
         Assert.Equal([b], ids[c2]);
     }
@@ -254,17 +254,17 @@ public sealed class TagServiceTests
 
     private static RequestContext Ctx(MemberId member, params string[] permissions)
     {
-        OrganizationId org = member == s_foreign ? s_otherOrg : s_org;
+        OrganizationId organization = member == s_foreign ? s_otherOrganization : s_organization;
         return new RequestContext
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             MemberId = member,
             ConnectionKey = 1,
             Permissions = EffectivePermissionSet.FromDefinitions(
             [
                 new OrganizationRoleDefinition
                 {
-                    OrganizationId = org,
+                    OrganizationId = organization,
                     Id = RoleId.NewVersion7(),
                     Slug = "test",
                     DisplayName = "Test",
@@ -292,7 +292,7 @@ public sealed class TagServiceTests
         _store.SeedConversation(
             new ConversationRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = id,
                 ChannelAccountId = s_account,
                 ContactId = Guid.CreateVersion7(),
@@ -313,14 +313,14 @@ public sealed class TagServiceTests
             return _service;
         }
 
-        await this.SeedMemberAsync(s_org, s_admin).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_org, s_a1).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_org, s_a2).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_otherOrg, s_foreign).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organization, s_admin).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organization, s_a1).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organization, s_a2).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_otherOrganization, s_foreign).ConfigureAwait(false);
 
         _store.SeedAccount(new ChannelAccountRecord
         {
-            OrganizationId = s_org,
+            OrganizationId = s_organization,
             Id = s_account,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Shop",
@@ -334,12 +334,12 @@ public sealed class TagServiceTests
         return _service;
     }
 
-    private Task SeedMemberAsync(OrganizationId org, MemberId member)
+    private Task SeedMemberAsync(OrganizationId organization, MemberId member)
         => _identity.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{member.Value:N}@example.test",
@@ -351,7 +351,7 @@ public sealed class TagServiceTests
             [],
             new AuditLogEntry
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,

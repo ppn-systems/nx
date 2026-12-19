@@ -20,8 +20,8 @@ namespace Nx.FCM.Tests;
 
 public sealed class PushWorkerResilienceTests
 {
-    private static readonly OrganizationId s_orgA = new(Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001"));
-    private static readonly OrganizationId s_orgB = new(Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002"));
+    private static readonly OrganizationId s_organizationA = new(Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001"));
+    private static readonly OrganizationId s_organizationB = new(Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002"));
 
     [Fact]
     public async Task Dispatch_ProviderHttpTimeout_SchedulesRetry_AndDoesNotThrow()
@@ -59,14 +59,14 @@ public sealed class PushWorkerResilienceTests
     [Fact]
     public async Task Consumer_ClaimFaultsWithOperationCanceled_NextOrganizationStillProcessed()
     {
-        FakePushStore store = new() { ClaimFault = org => org == s_orgA ? new TaskCanceledException("store timeout") : null };
-        PushJob job = Job(s_orgB, 1)[0];
-        store.ClaimScript[s_orgB.Value] = new Queue<IReadOnlyList<PushJob>>([[job]]);
+        FakePushStore store = new() { ClaimFault = organization => organization == s_organizationA ? new TaskCanceledException("store timeout") : null };
+        PushJob job = Job(s_organizationB, 1)[0];
+        store.ClaimScript[s_organizationB.Value] = new Queue<IReadOnlyList<PushJob>>([[job]]);
         PushWorker worker = NewWorker(store, new BlockingListener());
 
         using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
-        worker.Enqueue(s_orgA);
-        worker.Enqueue(s_orgB);
+        worker.Enqueue(s_organizationA);
+        worker.Enqueue(s_organizationB);
         Task run = worker.RunAsync(cts.Token);
 
         await WaitUntilAsync(() => store.NoDevice.Count == 1, cts.Token).ConfigureAwait(true);
@@ -81,35 +81,35 @@ public sealed class PushWorkerResilienceTests
     public async Task Consumer_FullBatchOrganization_YieldsToOtherOrganizationBetweenBatches()
     {
         FakePushStore store = new();
-        store.ClaimScript[s_orgA.Value] = new Queue<IReadOnlyList<PushJob>>(
+        store.ClaimScript[s_organizationA.Value] = new Queue<IReadOnlyList<PushJob>>(
         [
-            Job(s_orgA, PushWorker.ClaimBatchSize),
-            Job(s_orgA, PushWorker.ClaimBatchSize),
-            Job(s_orgA, 1),
+            Job(s_organizationA, PushWorker.ClaimBatchSize),
+            Job(s_organizationA, PushWorker.ClaimBatchSize),
+            Job(s_organizationA, 1),
         ]);
-        store.ClaimScript[s_orgB.Value] = new Queue<IReadOnlyList<PushJob>>([Job(s_orgB, 1)]);
+        store.ClaimScript[s_organizationB.Value] = new Queue<IReadOnlyList<PushJob>>([Job(s_organizationB, 1)]);
         PushWorker worker = NewWorker(store, new BlockingListener());
 
         using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
-        worker.Enqueue(s_orgA);
-        worker.Enqueue(s_orgB);
+        worker.Enqueue(s_organizationA);
+        worker.Enqueue(s_organizationB);
         Task run = worker.RunAsync(cts.Token);
 
         await WaitUntilAsync(() => store.ClaimedOrganizations.Count >= 4, cts.Token).ConfigureAwait(true);
         await cts.CancelAsync().ConfigureAwait(true);
         await run.ConfigureAwait(true);
 
-        Assert.Equal([s_orgA.Value, s_orgB.Value, s_orgA.Value, s_orgA.Value], store.ClaimedOrganizations.GetRange(0, 4));
+        Assert.Equal([s_organizationA.Value, s_organizationB.Value, s_organizationA.Value, s_organizationA.Value], store.ClaimedOrganizations.GetRange(0, 4));
     }
 
     [Fact]
     public async Task ProcessOrganization_ReleasesThenExpiresThenClaims_OncePerCall()
     {
         FakePushStore store = new();
-        store.ClaimScript[s_orgA.Value] = new Queue<IReadOnlyList<PushJob>>([Job(s_orgA, PushWorker.ClaimBatchSize), Job(s_orgA, 2)]);
+        store.ClaimScript[s_organizationA.Value] = new Queue<IReadOnlyList<PushJob>>([Job(s_organizationA, PushWorker.ClaimBatchSize), Job(s_organizationA, 2)]);
         PushWorker worker = NewWorker(store, new BlockingListener());
 
-        bool full = await worker.ProcessOrganizationAsync(s_orgA, CancellationToken.None);
+        bool full = await worker.ProcessOrganizationAsync(s_organizationA, CancellationToken.None);
 
         Assert.True(full);
         Assert.Equal(["release", "expire", "claim"], store.Calls);
@@ -117,7 +117,7 @@ public sealed class PushWorkerResilienceTests
         Assert.Equal(TimeSpan.FromHours(1), maxAge);
         Assert.Equal(PushWorker.MaxJobAge, maxAge);
 
-        bool partial = await worker.ProcessOrganizationAsync(s_orgA, CancellationToken.None);
+        bool partial = await worker.ProcessOrganizationAsync(s_organizationA, CancellationToken.None);
         Assert.False(partial);
     }
 
@@ -131,7 +131,7 @@ public sealed class PushWorkerResilienceTests
         });
         FakePushStore store = new();
         PushJob job = new() { Entry = Samples.Entry(), Devices = [Samples.Device(PushProvider.Fcm, PushPlatform.Android, "token")] };
-        store.ClaimScript[Samples.Org.Value] = new Queue<IReadOnlyList<PushJob>>([[job]]);
+        store.ClaimScript[Samples.Organization.Value] = new Queue<IReadOnlyList<PushJob>>([[job]]);
         PushWorker worker = new(
             store,
             new BlockingListener(),
@@ -141,7 +141,7 @@ public sealed class PushWorkerResilienceTests
             TimeSpan.FromMilliseconds(100));
 
         using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
-        _ = await worker.ProcessOrganizationAsync(Samples.Org, cts.Token);
+        _ = await worker.ProcessOrganizationAsync(Samples.Organization, cts.Token);
 
         Assert.Empty(store.Sent);
         Assert.Empty(store.Failed);
@@ -166,12 +166,12 @@ public sealed class PushWorkerResilienceTests
         _ = await Assert.ThrowsAsync<InvalidOperationException>(() => run);
     }
 
-    private static IReadOnlyList<PushJob> Job(OrganizationId org, int count)
+    private static IReadOnlyList<PushJob> Job(OrganizationId organization, int count)
     {
         List<PushJob> jobs = new(count);
         for (int i = 0; i < count; i++)
         {
-            NotificationOutboxEntry entry = Samples.Entry() with { OrganizationId = org, Id = Guid.NewGuid() };
+            NotificationOutboxEntry entry = Samples.Entry() with { OrganizationId = organization, Id = Guid.NewGuid() };
             jobs.Add(new PushJob { Entry = entry, Devices = [] });
         }
 

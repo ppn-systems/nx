@@ -12,7 +12,7 @@ namespace Nx.Application.Tests;
 public sealed class PageTokenProtectorTests
 {
     private const string Token = "EAAFAKE.page_token~value-1";
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"));
     private static readonly Guid s_account = Guid.Parse("01930000-0000-7000-8000-00000000a201");
 
     [Theory]
@@ -43,11 +43,11 @@ public sealed class PageTokenProtectorTests
     {
         using ChaChaPageTokenProtector protector = FacebookPageHarness.CreateProtector(1);
 
-        byte[] blob = protector.Protect(s_org, s_account, Token);
+        byte[] blob = protector.Protect(s_organization, s_account, Token);
 
         Assert.Equal(0x01, blob[0]);
         Assert.Equal(29 + Encoding.UTF8.GetByteCount(Token), blob.Length);
-        Assert.True(protector.TryUnprotect(s_org, s_account, blob, out string? token));
+        Assert.True(protector.TryUnprotect(s_organization, s_account, blob, out string? token));
         Assert.Equal(Token, token);
     }
 
@@ -55,12 +55,12 @@ public sealed class PageTokenProtectorTests
     public void AfterDispose_ProtectThrowsAndTryUnprotectReturnsFalse()
     {
         ChaChaPageTokenProtector protector = FacebookPageHarness.CreateProtector(1);
-        byte[] blob = protector.Protect(s_org, s_account, Token);
+        byte[] blob = protector.Protect(s_organization, s_account, Token);
 
         protector.Dispose();
 
-        _ = Assert.Throws<ObjectDisposedException>(() => protector.Protect(s_org, s_account, Token));
-        Assert.False(protector.TryUnprotect(s_org, s_account, blob, out string? token));
+        _ = Assert.Throws<ObjectDisposedException>(() => protector.Protect(s_organization, s_account, Token));
+        Assert.False(protector.TryUnprotect(s_organization, s_account, blob, out string? token));
         Assert.Null(token);
     }
 
@@ -69,7 +69,7 @@ public sealed class PageTokenProtectorTests
     {
         using ChaChaPageTokenProtector protector = FacebookPageHarness.CreateProtector(1);
 
-        Assert.NotEqual(protector.Protect(s_org, s_account, Token), protector.Protect(s_org, s_account, Token));
+        Assert.NotEqual(protector.Protect(s_organization, s_account, Token), protector.Protect(s_organization, s_account, Token));
     }
 
     [Fact]
@@ -77,26 +77,26 @@ public sealed class PageTokenProtectorTests
     {
         using ChaChaPageTokenProtector protector = FacebookPageHarness.CreateProtector(1);
         using ChaChaPageTokenProtector other = FacebookPageHarness.CreateProtector(2);
-        byte[] blob = protector.Protect(s_org, s_account, Token);
+        byte[] blob = protector.Protect(s_organization, s_account, Token);
 
         Assert.False(protector.TryUnprotect(new OrganizationId(Guid.Parse("01930000-0000-7000-8000-00000000b001")), s_account, blob, out string? a));
         Assert.Null(a);
-        Assert.False(protector.TryUnprotect(s_org, Guid.Parse("01930000-0000-7000-8000-00000000a202"), blob, out string? b));
+        Assert.False(protector.TryUnprotect(s_organization, Guid.Parse("01930000-0000-7000-8000-00000000a202"), blob, out string? b));
         Assert.Null(b);
-        Assert.False(other.TryUnprotect(s_org, s_account, blob, out string? c));
+        Assert.False(other.TryUnprotect(s_organization, s_account, blob, out string? c));
         Assert.Null(c);
 
         for (int i = 0; i < blob.Length; i++)
         {
             byte[] tampered = (byte[])blob.Clone();
             tampered[i] ^= 0x01;
-            Assert.False(protector.TryUnprotect(s_org, s_account, tampered, out string? d));
+            Assert.False(protector.TryUnprotect(s_organization, s_account, tampered, out string? d));
             Assert.Null(d);
         }
 
-        Assert.False(protector.TryUnprotect(s_org, s_account, blob.AsSpan(0, blob.Length - 1), out _));
-        Assert.False(protector.TryUnprotect(s_org, s_account, blob.AsSpan(0, 29), out _));
-        Assert.False(protector.TryUnprotect(s_org, s_account, ReadOnlySpan<byte>.Empty, out _));
+        Assert.False(protector.TryUnprotect(s_organization, s_account, blob.AsSpan(0, blob.Length - 1), out _));
+        Assert.False(protector.TryUnprotect(s_organization, s_account, blob.AsSpan(0, 29), out _));
+        Assert.False(protector.TryUnprotect(s_organization, s_account, ReadOnlySpan<byte>.Empty, out _));
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class PageTokenProtectorTests
     {
         using ChaChaPageTokenProtector protector = FacebookPageHarness.CreateProtector(1);
 
-        byte[] blob = protector.Protect(s_org, s_account, Token);
+        byte[] blob = protector.Protect(s_organization, s_account, Token);
 
         Assert.True(blob.AsSpan().IndexOf(Encoding.UTF8.GetBytes(Token)) < 0);
     }
@@ -120,9 +120,9 @@ public sealed class PageTokenProtectorTests
             zaloLike[i] = (byte)(i * 7);
         }
 
-        Assert.False(protector.TryUnprotect(s_org, s_account, zaloLike, out string? token));
+        Assert.False(protector.TryUnprotect(s_organization, s_account, zaloLike, out string? token));
         Assert.Null(token);
         zaloLike[0] = 0x02;
-        Assert.False(protector.TryUnprotect(s_org, s_account, zaloLike, out _));
+        Assert.False(protector.TryUnprotect(s_organization, s_account, zaloLike, out _));
     }
 }

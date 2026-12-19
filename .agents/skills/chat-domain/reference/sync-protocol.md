@@ -119,6 +119,6 @@ it is buffered like a push (the ack can outrun earlier pushes from other senders
 
 `not_member`, `room_archived`, `post_forbidden` (policy/readonly/oversee), `edit_window_expired`,
 `recall_window_expired`, `not_author`, `message_recalled`, `attachment_invalid`
-(not ready / not owner / already bound / wrong org), `too_large`, `rate_limited`,
+(not ready / not owner / already bound / wrong organization), `too_large`, `rate_limited`,
 `mention_all_forbidden`. Clients treat all except `rate_limited`/transport errors as
 non-retryable.
