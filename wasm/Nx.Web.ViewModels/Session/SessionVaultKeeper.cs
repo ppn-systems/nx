@@ -32,10 +32,9 @@ internal sealed class SessionVaultKeeper
     /// <summary>Gets a value indicating whether the newest token could not be written to browser storage.</summary>
     internal bool SessionNotSaved { get; private set; }
 
+    // After a refused write the newest token lives only in memory; the stored one is retired and never presented.
     /// <summary>Reads the entry a restore presents: the in-memory newest token after a refused write, else the vault.</summary>
-    internal async ValueTask<VaultEntry?> ReadForRestoreAsync()
-        // After a refused write the newest token lives only in memory; the stored one is retired and never presented.
-        => _unsaved ?? await _vault.ReadAsync().ConfigureAwait(false);
+    internal async ValueTask<VaultEntry?> ReadForRestoreAsync() => _unsaved ?? await _vault.ReadAsync().ConfigureAwait(false);
 
     /// <summary>Stores <paramref name="entry"/> under the cross-tab lock.</summary>
     internal async Task StoreAsync(VaultEntry entry)
