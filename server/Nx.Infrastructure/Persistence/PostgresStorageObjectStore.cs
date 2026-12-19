@@ -185,17 +185,19 @@ public sealed class PostgresStorageObjectStore : IStorageObjectStore
     }
 
     /// <inheritdoc />
-    public async Task<bool> DeletePendingObjectAsync(
+    public async Task<bool> DeleteExpiredPendingObjectAsync(
         OrganizationId organizationId,
         StorageObjectId objectId,
+        DateTimeOffset createdBeforeUtc,
         CancellationToken ct = default)
     {
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.DeletePendingObject);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.DeleteExpiredPendingObject);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(objectId.Value);
+            _ = first.Parameters.AddWithValue(createdBeforeUtc);
 
             object? scalar = await db.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             await db.CommitAsync(ct).ConfigureAwait(false);

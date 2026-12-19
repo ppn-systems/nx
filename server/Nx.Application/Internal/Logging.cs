@@ -44,7 +44,7 @@ internal static partial class Logging
     [LoggerMessage(
         EventId = 2202,
         Level = LogLevel.Warning,
-        Message = "Storage pending sweep kept {Count} upload(s) for organization {OrganizationId} because the object delete failed; retrying next pass.")]
+        Message = "Storage pending sweep removed {Count} pending row(s) for organization {OrganizationId} whose stored object could not be deleted (orphaned object, left to the bucket lifecycle rule).")]
     public static partial void StoragePendingSweepDeferred(this ILogger logger, Guid organizationId, int count);
 
     [LoggerMessage(

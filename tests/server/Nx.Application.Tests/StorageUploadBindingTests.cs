@@ -221,6 +221,29 @@ public sealed class StorageUploadBindingTests
     }
 
     [Fact]
+    public async Task Complete_AfterRetention_IsRejected_EvenWhenObjectMatches()
+    {
+        (StorageService storage, RequestContext ctx, FakeStoredObjectInspector inspector, StorageObjectId id) = await this.PendingAsync("image/png", 5).ConfigureAwait(true);
+        inspector.Probe = new StoredObjectProbe(StoredObjectProbeStatus.Found, 5, "image/png");
+        _time.Advance(StorageDomainPolicy.PendingUploadRetention);
+
+        Assert.Equal(OpStatus.NotFound, await storage.CompleteUploadAsync(ctx, id).ConfigureAwait(true));
+        Assert.Empty(inspector.HeadKeys);
+        await this.AssertPendingAsync(id).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Complete_WithoutInspector_AfterRetention_IsRejected()
+    {
+        StorageService storage = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
+        RequestContext ctx = CreateContext(_org, _alice, OrganizationRole.Owner, 101);
+        RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
+        _time.Advance(StorageDomainPolicy.PendingUploadRetention + TimeSpan.FromSeconds(1));
+
+        Assert.Equal(OpStatus.NotFound, await storage.CompleteUploadAsync(ctx, upload.ObjectId).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task Complete_Match_CommitsAndReturnsOk()
     {
         (StorageService storage, RequestContext ctx, FakeStoredObjectInspector inspector, StorageObjectId id) = await this.PendingAsync("image/png", 5).ConfigureAwait(true);

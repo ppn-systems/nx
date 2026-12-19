@@ -107,10 +107,13 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
         Guid pendingA = await this.InsertAsync(orgA, memberA, status: 1, ageHours: 3).ConfigureAwait(true);
         Guid committedA = await this.InsertAsync(orgA, memberA, status: 2, ageHours: 3).ConfigureAwait(true);
         Guid pendingB = await this.InsertAsync(orgB, memberB, status: 1, ageHours: 3).ConfigureAwait(true);
+        Guid youngA = await this.InsertAsync(orgA, memberA, status: 1, ageHours: 0).ConfigureAwait(true);
+        DateTimeOffset cutoff = DateTimeOffset.UtcNow.AddHours(-1);
 
-        Assert.False(await _store!.DeletePendingObjectAsync(orgA, new StorageObjectId(committedA)).ConfigureAwait(true));
-        Assert.False(await _store.DeletePendingObjectAsync(orgA, new StorageObjectId(pendingB)).ConfigureAwait(true));
-        Assert.True(await _store.DeletePendingObjectAsync(orgA, new StorageObjectId(pendingA)).ConfigureAwait(true));
+        Assert.False(await _store!.DeleteExpiredPendingObjectAsync(orgA, new StorageObjectId(committedA), cutoff).ConfigureAwait(true));
+        Assert.False(await _store.DeleteExpiredPendingObjectAsync(orgA, new StorageObjectId(pendingB), cutoff).ConfigureAwait(true));
+        Assert.False(await _store.DeleteExpiredPendingObjectAsync(orgA, new StorageObjectId(youngA), cutoff).ConfigureAwait(true));
+        Assert.True(await _store.DeleteExpiredPendingObjectAsync(orgA, new StorageObjectId(pendingA), cutoff).ConfigureAwait(true));
 
         Assert.Equal(1, await this.CountAsync(orgA, committedA).ConfigureAwait(true));
         Assert.Equal(1, await this.CountAsync(orgB, pendingB).ConfigureAwait(true));

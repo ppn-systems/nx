@@ -25,6 +25,12 @@ public static class StorageDomainPolicy
     /// <summary>Maximum character length of a MIME content type.</summary>
     public const int MaxContentTypeLength = 128;
 
+    /// <summary>
+    /// Age after which a pending upload is abandoned: it can no longer be completed and the pending-object sweeper removes it.
+    /// More than 5x the longest a presigned PUT can still be valid (ticket plus presign lifetime).
+    /// </summary>
+    public static readonly TimeSpan PendingUploadRetention = TimeSpan.FromHours(1);
+
     /// <summary>Default lifetime of a presigned ticket (5 minutes).</summary>
     public static readonly TimeSpan TicketLifetime = TimeSpan.FromMinutes(5);
 

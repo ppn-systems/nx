@@ -15,8 +15,8 @@ using Nx.Domain.Storage;
 namespace Nx.Application.Storage;
 
 /// <summary>
-/// Periodically removes abandoned pending uploads: for each organization it deletes the stored object through the
-/// inspector first and only then the pending row, so a transient object-store failure is retried on the next pass.
+/// Periodically removes abandoned pending uploads: for each organization it removes the
+/// pending row first (guarded by status and age) and only then the stored object, so a committed row never loses its object.
 /// </summary>
 public sealed class StoragePendingObjectSweeper
 {
@@ -113,23 +113,25 @@ public sealed class StoragePendingObjectSweeper
             .ConfigureAwait(false);
 
         int removed = 0;
-        int deferred = 0;
+        int orphaned = 0;
         for (int i = 0; i < expired.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
             PendingObjectRef item = expired[i];
-            bool objectGone = await _inspector
-                .DeleteAsync(organizationId, item.Id, item.ObjectKey, ct)
-                .ConfigureAwait(false);
-            if (!objectGone)
+
+            // Claim the row first with a guard (still pending and older than the cutoff). A concurrent commit wins or loses atomically:
+            // when it wins the row is not removed and the object is kept; the object is deleted only for rows this pass removed, so a
+            // committed row can never point at a deleted object.
+            if (!await _store.DeleteExpiredPendingObjectAsync(organizationId, item.Id, cutoff, ct).ConfigureAwait(false))
             {
-                deferred++;
                 continue;
             }
 
-            if (await _store.DeletePendingObjectAsync(organizationId, item.Id, ct).ConfigureAwait(false))
+            removed++;
+            if (!await _inspector.DeleteAsync(organizationId, item.Id, item.ObjectKey, ct).ConfigureAwait(false))
             {
-                removed++;
+                // The row is already gone; an orphaned object is harmless (a bucket lifecycle rule reclaims it) and is never logged by key.
+                orphaned++;
             }
         }
 
@@ -138,9 +140,9 @@ public sealed class StoragePendingObjectSweeper
             _logger.StoragePendingSwept(organizationId.Value, removed);
         }
 
-        if (deferred > 0)
+        if (orphaned > 0)
         {
-            _logger.StoragePendingSweepDeferred(organizationId.Value, deferred);
+            _logger.StoragePendingSweepDeferred(organizationId.Value, orphaned);
         }
     }
 }

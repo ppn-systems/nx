@@ -44,9 +44,13 @@ public interface IStorageObjectStore
         int limit,
         CancellationToken ct = default);
 
-    /// <summary>Deletes a still-pending object row inside <paramref name="organizationId"/>; committed rows are never deleted.</summary>
-    Task<bool> DeletePendingObjectAsync(
+    /// <summary>
+    /// Deletes the object row only while it is still pending and older than <paramref name="createdBeforeUtc"/>; committed or younger rows
+    /// are never deleted. The sweeper claims the row first and deletes the stored object only for rows this call removed.
+    /// </summary>
+    Task<bool> DeleteExpiredPendingObjectAsync(
         OrganizationId organizationId,
         StorageObjectId objectId,
+        System.DateTimeOffset createdBeforeUtc,
         CancellationToken ct = default);
 }

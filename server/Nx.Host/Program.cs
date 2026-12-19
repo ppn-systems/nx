@@ -138,6 +138,11 @@ public static class Program
                 : !string.IsNullOrWhiteSpace(options.SidecarInternalUrl)
                     ? new SidecarStoredObjectInspector(sidecarHttp, options.SidecarInternalUrl, storageSigner, TimeProvider.System)
                     : PostgresRuntimeRoleGuard.IsDevelopment(options.EnvironmentName) ? null : new UnavailableStoredObjectInspector();
+            if (storageInspector is UnavailableStoredObjectInspector || storageSigner is null)
+            {
+                logger.StorageVerificationUnconfigured();
+            }
+
             StorageService? storageService = storageSigner is null
                 ? null
                 : new StorageService(
@@ -299,7 +304,7 @@ public static class Program
                         storageInspector,
                         TimeProvider.System,
                         TimeSpan.FromMinutes(10),
-                        TimeSpan.FromHours(1),
+                        Nx.Domain.Storage.StorageDomainPolicy.PendingUploadRetention,
                         100,
                         loggerFactory.CreateLogger<StoragePendingObjectSweeper>()).RunAsync(cts.Token);
 

@@ -195,9 +195,21 @@ public sealed class StorageService : IStorageService
             return OpStatus.Invalid;
         }
 
+        // A pending upload older than the sweep retention is abandoned: the sweeper may already be removing it, so it can no longer be completed.
+        StorageObjectRecord? pending = await _objectStore
+            .GetObjectAsync(context.OrganizationId, objectId, ct)
+            .ConfigureAwait(false);
+        if (pending is null
+            || pending.Status != StorageObjectStatus.Pending
+            || pending.UploaderId != context.MemberId
+            || _time.GetUtcNow() - pending.CreatedAt >= StorageDomainPolicy.PendingUploadRetention)
+        {
+            return OpStatus.NotFound;
+        }
+
         if (_inspector is not null)
         {
-            OpStatus verification = await this.VerifyStoredObjectAsync(context, objectId, ct).ConfigureAwait(false);
+            OpStatus verification = await this.VerifyStoredObjectAsync(context, pending, ct).ConfigureAwait(false);
             if (verification != OpStatus.Ok)
             {
                 return verification;
@@ -215,18 +227,9 @@ public sealed class StorageService : IStorageService
     /// Verifies the bytes behind a pending row before it is committed: the object must exist and match the declared
     /// size and normalized content type. A mismatch deletes the object; the row stays pending for the sweeper.
     /// </summary>
-    private async Task<OpStatus> VerifyStoredObjectAsync(RequestContext context, StorageObjectId objectId, CancellationToken ct)
+    private async Task<OpStatus> VerifyStoredObjectAsync(RequestContext context, StorageObjectRecord record, CancellationToken ct)
     {
-        StorageObjectRecord? record = await _objectStore
-            .GetObjectAsync(context.OrganizationId, objectId, ct)
-            .ConfigureAwait(false);
-        if (record is null
-            || record.Status != StorageObjectStatus.Pending
-            || record.UploaderId != context.MemberId)
-        {
-            return OpStatus.NotFound;
-        }
-
+        StorageObjectId objectId = record.Id;
         StoredObjectProbe probe = await _inspector!
             .HeadAsync(context.OrganizationId, objectId, record.ObjectKey, ct)
             .ConfigureAwait(false);

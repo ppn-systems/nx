@@ -108,16 +108,18 @@ public sealed class InMemoryStorageObjectStore : IStorageObjectStore
     }
 
     /// <inheritdoc />
-    public Task<bool> DeletePendingObjectAsync(
+    public Task<bool> DeleteExpiredPendingObjectAsync(
         OrganizationId organizationId,
         StorageObjectId objectId,
+        DateTimeOffset createdBeforeUtc,
         CancellationToken ct = default)
     {
         _ = ct;
         lock (_gate)
         {
             if (_objects.TryGetValue((organizationId, objectId), out StorageObjectRecord? record)
-                && record.Status == StorageObjectStatus.Pending)
+                && record.Status == StorageObjectStatus.Pending
+                && record.CreatedAt < createdBeforeUtc)
             {
                 return Task.FromResult(_objects.Remove((organizationId, objectId)));
             }

@@ -38,9 +38,9 @@ internal static class StorageSql
         LIMIT $3::integer;
         """;
 
-    internal const string DeletePendingObject = $"""
+    internal const string DeleteExpiredPendingObject = $"""
         DELETE FROM storage_object
-        WHERE organization_id = $1::uuid AND id = $2::uuid AND status = {StorageObjectStatusPending}
+        WHERE organization_id = $1::uuid AND id = $2::uuid AND status = {StorageObjectStatusPending} AND created_at < $3::timestamptz
         RETURNING id;
         """;
 
