@@ -52,6 +52,18 @@ public sealed class InboxServiceTests
     private static RequestContext AgentCtx(MemberId member) => Ctx(member, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle);
 
     [Fact]
+    public async Task UpdateContact_PhoneLongerThan32AfterTrim_IsInvalid_32DigitsPassTheLengthCheck()
+    {
+        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        (_, Guid contact) = this.Seed([]);
+        RequestContext handler = AgentCtx(s_a1);
+
+        Assert.Equal(OpStatus.Invalid, await service.UpdateContactAsync(handler, contact, "A", new string('1', 33)).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.UpdateContactAsync(handler, contact, "A", "  " + new string('1', 33) + "  ").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(handler, contact, "A", "  0912345678  ").ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task PermissionMatrix_GetAndBulkNeedRead_UpdateNeedsHandle()
     {
         InboxService service = await this.CreateAsync().ConfigureAwait(true);

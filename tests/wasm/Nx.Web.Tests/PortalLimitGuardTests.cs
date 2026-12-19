@@ -118,13 +118,13 @@ public sealed class PortalLimitGuardTests
     {
         Assert.Equal(120, OrgUnitMembersScreen.UnitNameMaxLength);
         Assert.Equal(UpsertOrgUnit.MaxName - WireBounds.TextSlack, OrgUnitMembersScreen.UnitNameMaxLength);
-        Assert.Contains("maxlength=\"@OrgUnitMembersScreen.UnitNameMaxLength\"", File.ReadAllText(PagePath("Units.razor")), StringComparison.Ordinal);
+        Assert.Contains("maxlength=\"@OrgUnitMembersScreen.UnitNameMaxLength\"", File.ReadAllText(PagePath("Pages/Units.razor")), StringComparison.Ordinal);
     }
 
     [Fact]
     public void MemberAndRoleDialogs_Inputs_MaxLength_MatchContract()
     {
-        string members = File.ReadAllText(PagePath("Members.razor"));
+        string members = File.ReadAllText(PagePath("Pages/Members.razor"));
         foreach (string expected in new[]
         {
             "id=\"pv-name\" type=\"text\" maxlength=\"@ProvisionDraft.MaxDisplayNameLength\"",
@@ -138,19 +138,32 @@ public sealed class PortalLimitGuardTests
             Assert.Contains(expected, members, StringComparison.Ordinal);
         }
 
-        string roles = File.ReadAllText(PagePath("Roles.razor"));
+        string roles = File.ReadAllText(PagePath("Pages/Roles.razor"));
         Assert.Contains("id=\"role-slug\" type=\"text\" maxlength=\"@RoleDraft.MaxSlugLength\"", roles, StringComparison.Ordinal);
         Assert.Contains("id=\"role-name\" type=\"text\" maxlength=\"@RoleDraft.MaxDisplayNameLength\"", roles, StringComparison.Ordinal);
         Assert.Equal(48, RoleDraft.MaxSlugLength);
         Assert.Equal(80, RoleDraft.MaxDisplayNameLength);
     }
 
-    private static string PagePath(string file)
+    [Fact]
+    public void SignIn_Fields_MaxLength_MatchContract()
+    {
+        Assert.Equal(48, SignInWithPassword.MaxOrganizationSlug);
+        Assert.Equal(254, SignInWithPassword.MaxEmail);
+        Assert.Equal(256, SignInWithPassword.MaxPassword);
+
+        string login = File.ReadAllText(PagePath("Layout/LoginForm.razor"));
+        Assert.Contains("id=\"login-org\" name=\"organization\" type=\"text\" maxlength=\"@Nx.Contracts.Identity.C2S.SignInWithPassword.MaxOrganizationSlug\"", login, StringComparison.Ordinal);
+        Assert.Contains("id=\"login-email\" name=\"email\" type=\"email\" maxlength=\"@Nx.Contracts.Identity.C2S.SignInWithPassword.MaxEmail\"", login, StringComparison.Ordinal);
+        Assert.Contains("id=\"login-password\" name=\"password\" type=\"password\" maxlength=\"@Nx.Contracts.Identity.C2S.SignInWithPassword.MaxPassword\"", login, StringComparison.Ordinal);
+    }
+
+    private static string PagePath(string relativeToPortal)
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);
         while (dir is not null)
         {
-            string candidate = Path.Combine(dir.FullName, "wasm", "Nx.Web", "Pages", file);
+            string candidate = Path.Combine(dir.FullName, "wasm", "Nx.Web", relativeToPortal);
             if (File.Exists(candidate))
             {
                 return candidate;
@@ -159,6 +172,6 @@ public sealed class PortalLimitGuardTests
             dir = dir.Parent;
         }
 
-        throw new FileNotFoundException("Could not locate wasm/Nx.Web/Pages/" + file);
+        throw new FileNotFoundException("Could not locate wasm/Nx.Web/" + relativeToPortal);
     }
 }
