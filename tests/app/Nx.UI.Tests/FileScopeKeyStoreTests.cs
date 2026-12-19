@@ -140,6 +140,43 @@ public sealed class FileScopeKeyStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task AbsentKey_BothCreatorsSeeAbsent_ThenRace_AgreeOnOneKey() =>
+        await this.RunForcedRaceAsync(this._root, ScopeKey).ConfigureAwait(true);
+
+    [Fact]
+    public async Task AbsentKey_RaceIsDeterministic_Repeated()
+    {
+        for (int i = 0; i < 50; i++)
+        {
+            await this.RunForcedRaceAsync(this._root, Guid.NewGuid().ToString("N")[..16]).ConfigureAwait(true);
+        }
+    }
+
+    private async Task RunForcedRaceAsync(string root, string scopeKey)
+    {
+        TaskCompletionSource seenA = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource seenB = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource barrier = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        FileScopeKeyStore a = new(root, null, null, null, async _ => { seenA.SetResult(); await barrier.Task.ConfigureAwait(false); });
+        FileScopeKeyStore b = new(root, null, null, null, async _ => { seenB.SetResult(); await barrier.Task.ConfigureAwait(false); });
+
+        Task<byte[]> ta = Task.Run(() => a.GetOrCreateDatabaseKeyAsync(scopeKey));
+        Task<byte[]> tb = Task.Run(() => b.GetOrCreateDatabaseKeyAsync(scopeKey));
+        await Task.WhenAll(seenA.Task, seenB.Task).ConfigureAwait(true);
+        barrier.SetResult();
+        byte[][] keys = await Task.WhenAll(ta, tb).ConfigureAwait(true);
+
+        string dir = Path.Combine(root, scopeKey);
+        string file = Path.Combine(dir, "db.key");
+        Assert.Equal(32, keys[0].Length);
+        Assert.Equal(keys[0], keys[1]);
+        byte[] onDisk = await File.ReadAllBytesAsync(file).ConfigureAwait(true);
+        Assert.Equal(keys[0], onDisk);
+        Assert.Equal(onDisk, await File.ReadAllBytesAsync(file).ConfigureAwait(true));
+        Assert.Empty(Directory.GetFiles(dir, "*.tmp"));
+    }
+
+    [Fact]
     public async Task FailedWrite_LeavesNoTempFile()
     {
         FileScopeKeyStore store = new(this._root, protect: static _ => throw new IOException("protect failed"));

@@ -28,6 +28,7 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
     private readonly Func<byte[], byte[]>? _protect;
     private readonly Func<byte[], byte[]>? _unprotect;
     private readonly Func<TimeSpan, CancellationToken, Task> _retryDelay;
+    private readonly Func<CancellationToken, Task> _afterAbsentCheck;
 
     /// <summary>Initializes a new <see cref="FileScopeKeyStore"/>.</summary>
     /// <param name="root">Scopes root directory; defaults to <see cref="ClientStoragePaths.ScopesDirectory"/>.</param>
@@ -35,7 +36,14 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
     /// <param name="unprotect">Optional inverse of <paramref name="protect"/> applied after reading.</param>
     /// <param name="retryDelay">Waits between read attempts; defaults to <see cref="Task.Delay(TimeSpan, CancellationToken)"/>.</param>
     public FileScopeKeyStore(string? root = null, Func<byte[], byte[]>? protect = null, Func<byte[], byte[]>? unprotect = null, Func<TimeSpan, CancellationToken, Task>? retryDelay = null)
+        : this(root, protect, unprotect, retryDelay, afterAbsentCheck: null)
     {
+    }
+
+    /// <summary>Test seam: <paramref name="afterAbsentCheck"/> runs once per round after the key was found absent, before creation starts.</summary>
+    internal FileScopeKeyStore(string? root, Func<byte[], byte[]>? protect, Func<byte[], byte[]>? unprotect, Func<TimeSpan, CancellationToken, Task>? retryDelay, Func<CancellationToken, Task>? afterAbsentCheck)
+    {
+        this._afterAbsentCheck = afterAbsentCheck ?? (static _ => Task.CompletedTask);
         this._retryDelay = retryDelay ?? Task.Delay;
         _root = root ?? ClientStoragePaths.ScopesDirectory;
         _protect = protect;
@@ -56,6 +64,7 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
                 return existing;
             }
 
+            await this._afterAbsentCheck(ct).ConfigureAwait(false);
             byte[]? created = await this.TryCreateAsync(path, ct).ConfigureAwait(false);
             if (created is not null)
             {
