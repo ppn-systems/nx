@@ -107,11 +107,16 @@ internal sealed class RoomStateCache : IRoomMuteStore
     {
         ArgumentNullException.ThrowIfNull(fresh);
         bool changed = false;
+        Dictionary<Guid, int> index = new(_rooms.Count);
+        for (int i = 0; i < _rooms.Count; i++)
+        {
+            index[_rooms[i].RoomId] = i;
+        }
+
         for (int i = 0; i < fresh.Count; i++)
         {
             ConversationRoomItem next = fresh[i];
-            int idx = next.Section == WorkspaceSection.InternalChat ? _rooms.FindIndex(r => r.RoomId == next.RoomId) : -1;
-            if (idx < 0)
+            if (next.Section != WorkspaceSection.InternalChat || !index.TryGetValue(next.RoomId, out int idx))
             {
                 continue;
             }

@@ -4,10 +4,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
@@ -31,11 +29,20 @@ public sealed class RoomListPushServiceTests
         public Rig()
         {
             this.Service = new RoomListPushService(this.Socket, new LocalizationService(), this.Time, (id, seq, mentions) => this.ReadState.Add((id, seq, mentions)));
-            this.Service.PreferencesChanged += this.Raised.Add;
-            _ = this.Socket.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.NextSync());
+            this.Service.PreferencesChanged += rooms =>
+            {
+                this.Rooms.Add(rooms);
+                this.Raised.Increment();
+            };
+            this.Service.Idle += this.IdleSignal.Increment;
+            _ = this.Socket.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+            {
+                this.SyncCalls.Increment();
+                return this.NextSync();
+            });
         }
 
-        public FakeTimeProvider Time { get; } = new(s_now);
+        public SignalingTimeProvider Time { get; } = new(s_now);
 
         public IChatSocketClient Socket { get; } = Substitute.For<IChatSocketClient>();
 
@@ -43,21 +50,17 @@ public sealed class RoomListPushServiceTests
 
         public List<(Guid Id, long Seq, int Mentions)> ReadState { get; } = [];
 
-        public List<IReadOnlyList<ConversationRoomItem>> Raised { get; } = [];
+        public List<IReadOnlyList<ConversationRoomItem>> Rooms { get; } = [];
+
+        public CountSignal Raised { get; } = new();
+
+        public CountSignal IdleSignal { get; } = new();
+
+        public CountSignal SyncCalls { get; } = new();
 
         public Func<Task<SyncRoomsOutcome>> NextSync { get; set; } = () => Task.FromResult(Ok());
 
-        public int SyncCalls => this.Socket.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IChatSocketClient.SyncRoomsAsync));
-
         public void Dispose() => this.Service.Dispose();
-
-        public async Task SettleAsync()
-        {
-            for (int i = 0; i < 25; i++)
-            {
-                await Task.Delay(2).ConfigureAwait(true);
-            }
-        }
     }
 
     private static SyncRoomsOutcome Ok()
@@ -72,14 +75,13 @@ public sealed class RoomListPushServiceTests
 
         r.Service.OnPush(Push(RoomListChangeKind.MetadataUpdated));
         r.Time.Advance(RoomListPushService.CoalesceDelay - TimeSpan.FromMilliseconds(1));
-        await r.SettleAsync().ConfigureAwait(true);
-        Assert.Equal(0, r.SyncCalls);
+        Assert.Equal(0, r.SyncCalls.Count);
 
         r.Time.Advance(TimeSpan.FromMilliseconds(1));
-        await r.SettleAsync().ConfigureAwait(true);
+        await r.IdleSignal.WaitAsync(1).ConfigureAwait(true);
 
-        Assert.Equal(1, r.SyncCalls);
-        ConversationRoomItem room = Assert.Single(Assert.Single(r.Raised));
+        Assert.Equal(1, r.SyncCalls.Count);
+        ConversationRoomItem room = Assert.Single(Assert.Single(r.Rooms));
         Assert.True(room.IsPinned);
         Assert.Equal(s_room, room.RoomId);
     }
@@ -92,13 +94,14 @@ public sealed class RoomListPushServiceTests
         r.Service.OnPush(Push(RoomListChangeKind.MetadataUpdated));
         r.Service.OnPush(Push(RoomListChangeKind.MetadataUpdated));
         r.Service.OnPush(Push(RoomListChangeKind.MetadataUpdated));
+        Assert.Equal(1, r.Time.TimersCreated);
         r.Time.Advance(RoomListPushService.CoalesceDelay);
-        await r.SettleAsync().ConfigureAwait(true);
+        await r.IdleSignal.WaitAsync(1).ConfigureAwait(true);
         r.Time.Advance(TimeSpan.FromSeconds(5));
-        await r.SettleAsync().ConfigureAwait(true);
 
-        Assert.Equal(1, r.SyncCalls);
-        _ = Assert.Single(r.Raised);
+        Assert.Equal(1, r.Time.TimersCreated);
+        Assert.Equal(1, r.SyncCalls.Count);
+        _ = Assert.Single(r.Rooms);
     }
 
     [Fact]
@@ -110,21 +113,20 @@ public sealed class RoomListPushServiceTests
 
         r.Service.OnPush(Push(RoomListChangeKind.MetadataUpdated));
         r.Time.Advance(RoomListPushService.CoalesceDelay);
-        await r.SettleAsync().ConfigureAwait(true);
-        Assert.Equal(1, r.SyncCalls);
+        await r.SyncCalls.WaitAsync(1).ConfigureAwait(true);
 
         r.Service.OnPush(Push(RoomListChangeKind.MetadataUpdated));
         r.Service.OnPush(Push(RoomListChangeKind.MetadataUpdated));
         r.NextSync = () => Task.FromResult(Ok());
         gate.SetResult(Ok());
-        await r.SettleAsync().ConfigureAwait(true);
+        await r.Time.WaitForTimersAsync(2).ConfigureAwait(true);
         r.Time.Advance(RoomListPushService.CoalesceDelay);
-        await r.SettleAsync().ConfigureAwait(true);
+        await r.IdleSignal.WaitAsync(1).ConfigureAwait(true);
         r.Time.Advance(TimeSpan.FromSeconds(5));
-        await r.SettleAsync().ConfigureAwait(true);
 
-        Assert.Equal(2, r.SyncCalls);
+        Assert.Equal(2, r.SyncCalls.Count);
         Assert.Equal(2, r.Raised.Count);
+        Assert.Equal(2, r.Time.TimersCreated);
     }
 
     [Fact]
@@ -135,17 +137,40 @@ public sealed class RoomListPushServiceTests
 
         r.Service.OnPush(Push(RoomListChangeKind.MetadataUpdated));
         r.Time.Advance(RoomListPushService.CoalesceDelay);
-        await r.SettleAsync().ConfigureAwait(true);
-        Assert.Equal(1, r.SyncCalls);
-        Assert.Empty(r.Raised);
+        await r.IdleSignal.WaitAsync(1).ConfigureAwait(true);
+        Assert.Equal(1, r.SyncCalls.Count);
+        Assert.Empty(r.Rooms);
 
         r.NextSync = () => Task.FromResult(Ok());
         r.Service.OnPush(Push(RoomListChangeKind.MetadataUpdated));
         r.Time.Advance(RoomListPushService.CoalesceDelay);
-        await r.SettleAsync().ConfigureAwait(true);
+        await r.IdleSignal.WaitAsync(2).ConfigureAwait(true);
 
-        Assert.Equal(2, r.SyncCalls);
-        _ = Assert.Single(r.Raised);
+        Assert.Equal(2, r.SyncCalls.Count);
+        _ = Assert.Single(r.Rooms);
+    }
+
+    [Fact]
+    public async Task OnPush_SyncThrowsForeignCancellation_ReleasesTheLoopAndNextPushSyncsAgain()
+    {
+        using Rig r = new();
+        using CancellationTokenSource foreign = new();
+        await foreign.CancelAsync().ConfigureAwait(true);
+        r.NextSync = () => throw new OperationCanceledException(foreign.Token);
+
+        r.Service.OnPush(Push(RoomListChangeKind.MetadataUpdated));
+        r.Time.Advance(RoomListPushService.CoalesceDelay);
+        await r.IdleSignal.WaitAsync(1).ConfigureAwait(true);
+        Assert.Equal(1, r.SyncCalls.Count);
+        Assert.Empty(r.Rooms);
+
+        r.NextSync = () => Task.FromResult(Ok());
+        r.Service.OnPush(Push(RoomListChangeKind.MetadataUpdated));
+        r.Time.Advance(RoomListPushService.CoalesceDelay);
+        await r.IdleSignal.WaitAsync(2).ConfigureAwait(true);
+
+        Assert.Equal(2, r.SyncCalls.Count);
+        _ = Assert.Single(r.Rooms);
     }
 
     [Fact]
@@ -156,52 +181,51 @@ public sealed class RoomListPushServiceTests
 
         r.Service.OnPush(Push(RoomListChangeKind.MetadataUpdated));
         r.Time.Advance(RoomListPushService.CoalesceDelay);
-        await r.SettleAsync().ConfigureAwait(true);
+        await r.IdleSignal.WaitAsync(1).ConfigureAwait(true);
 
-        Assert.Equal(1, r.SyncCalls);
-        Assert.Empty(r.Raised);
+        Assert.Equal(1, r.SyncCalls.Count);
+        Assert.Empty(r.Rooms);
     }
 
     [Fact]
-    public async Task OnPush_ReadStateUpdated_ForwardsToCallbackWithoutSync()
+    public void OnPush_ReadStateUpdated_ForwardsToCallbackWithoutSync()
     {
         using Rig r = new();
 
         r.Service.OnPush(Push(RoomListChangeKind.ReadStateUpdated));
         r.Time.Advance(TimeSpan.FromSeconds(5));
-        await r.SettleAsync().ConfigureAwait(true);
 
         Assert.Equal((s_room, 5L, 2), Assert.Single(r.ReadState));
-        Assert.Equal(0, r.SyncCalls);
+        Assert.Equal(0, r.Time.TimersCreated);
+        Assert.Equal(0, r.SyncCalls.Count);
     }
 
     [Theory]
     [InlineData(RoomListChangeKind.Joined)]
     [InlineData(RoomListChangeKind.Left)]
     [InlineData(RoomListChangeKind.RoomDeleted)]
-    public async Task OnPush_JoinedLeftAndRoomDeleted_AreIgnored(RoomListChangeKind kind)
+    public void OnPush_JoinedLeftAndRoomDeleted_AreIgnored(RoomListChangeKind kind)
     {
         using Rig r = new();
 
         r.Service.OnPush(Push(kind));
         r.Time.Advance(TimeSpan.FromSeconds(5));
-        await r.SettleAsync().ConfigureAwait(true);
 
-        Assert.Equal(0, r.SyncCalls);
+        Assert.Equal(0, r.Time.TimersCreated);
+        Assert.Equal(0, r.SyncCalls.Count);
         Assert.Empty(r.ReadState);
-        Assert.Empty(r.Raised);
+        Assert.Empty(r.Rooms);
     }
 
     [Fact]
-    public async Task Dispose_CancelsPendingSync()
+    public void Dispose_CancelsPendingSync()
     {
         Rig r = new();
 
         r.Service.OnPush(Push(RoomListChangeKind.MetadataUpdated));
         r.Dispose();
         r.Time.Advance(TimeSpan.FromSeconds(5));
-        await r.SettleAsync().ConfigureAwait(true);
 
-        Assert.Equal(0, r.SyncCalls);
+        Assert.Equal(0, r.SyncCalls.Count);
     }
 }

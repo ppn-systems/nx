@@ -32,12 +32,17 @@ public sealed class WorkspaceMuteExpiryTests
         return h;
     }
 
-    private static async Task SettleAsync()
+    private static TaskCompletionSource<bool> ExpectMuteChange(NotifyLevelWorkspaceHarness h)
     {
-        for (int i = 0; i < 25; i++)
+        TaskCompletionSource<bool> changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Vm.PropertyChanged += (_, e) =>
         {
-            await Task.Delay(2).ConfigureAwait(true);
-        }
+            if (e.PropertyName == nameof(h.Vm.IsActiveRoomMuted))
+            {
+                _ = changed.TrySetResult(true);
+            }
+        };
+        return changed;
     }
 
     [Fact]
@@ -48,15 +53,15 @@ public sealed class WorkspaceMuteExpiryTests
         {
             int raised = 0;
             h.Vm.PropertyChanged += (_, e) => raised += e.PropertyName == nameof(h.Vm.IsActiveRoomMuted) ? 1 : 0;
+            TaskCompletionSource<bool> changed = ExpectMuteChange(h);
             Assert.True(h.Vm.IsActiveRoomMuted);
 
             h.Time.Advance(TimeSpan.FromMinutes(59) + TimeSpan.FromSeconds(59));
-            await SettleAsync().ConfigureAwait(true);
             Assert.True(h.Vm.IsActiveRoomMuted);
             Assert.Equal(0, raised);
 
             h.Time.Advance(TimeSpan.FromSeconds(1));
-            await SettleAsync().ConfigureAwait(true);
+            _ = await changed.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
             Assert.False(h.Vm.IsActiveRoomMuted);
             Assert.Equal(1, raised);
@@ -70,7 +75,6 @@ public sealed class WorkspaceMuteExpiryTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Time.Advance(TimeSpan.FromDays(400));
-            await SettleAsync().ConfigureAwait(true);
 
             Assert.True(h.Vm.IsActiveRoomMuted);
         }
@@ -136,6 +140,7 @@ public sealed class WorkspaceMuteExpiryTests
             Assert.True(h.Vm.IsActiveRoomMuted);
             Assert.True(raised >= 1);
             Assert.True(h.Vm.Conversations.Single(c => c.RoomId == s_active).IsPinned);
+            Assert.True(h.Vm.RoomActions.IsPinned);
             Assert.DoesNotContain(h.Vm.Conversations, c => c.RoomId == s_other);
             h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 2));
             Assert.Empty(h.Candidates);
@@ -152,9 +157,10 @@ public sealed class WorkspaceMuteExpiryTests
         {
             h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 2));
             Assert.Empty(h.Candidates);
+            TaskCompletionSource<bool> changed = ExpectMuteChange(h);
 
             h.Time.Advance(TimeSpan.FromHours(1) + TimeSpan.FromSeconds(1));
-            await SettleAsync().ConfigureAwait(true);
+            _ = await changed.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
             h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 3) with { CreatedAtUtc = h.Time.GetUtcNow() });
 
             Assert.Equal([s_other], h.Candidates);

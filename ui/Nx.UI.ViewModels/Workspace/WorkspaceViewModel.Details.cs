@@ -55,6 +55,8 @@ public sealed partial class WorkspaceViewModel
     private void OnRoomMuteStateChanged()
     {
         this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
+        this.RoomActions.IsPinned = _cache.FindRoom(this.ActiveRoomId)?.IsPinned ?? this.RoomActions.IsPinned;
+        this.RoomActions.IsHidden = _cache.FindRoom(this.ActiveRoomId)?.IsHidden ?? this.RoomActions.IsHidden;
         this.RefreshConversationList();
     }
 

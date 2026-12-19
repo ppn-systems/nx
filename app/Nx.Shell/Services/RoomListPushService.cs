@@ -30,6 +30,7 @@ internal sealed class RoomListPushService : IDisposable
     private readonly Lock _gate = new();
     private bool _dirty;
     private bool _running;
+    private bool _disposed;
 
     /// <summary>Creates the service over the chat socket.</summary>
     public RoomListPushService(IChatSocketClient socket, LocalizationService loc, TimeProvider time, Action<Guid, long, int> onReadState)
@@ -47,6 +48,9 @@ internal sealed class RoomListPushService : IDisposable
     /// <summary>Raised once per completed sync with the freshly mapped internal rooms.</summary>
     public event Action<IReadOnlyList<ConversationRoomItem>>? PreferencesChanged;
 
+    /// <summary>Raised each time the refresh loop goes idle (nothing pending); lets tests wait on a signal instead of a clock.</summary>
+    public event Action? Idle;
+
     /// <summary>Handles one room-list push; every kind other than read state and metadata is ignored.</summary>
     public void OnPush(ChatRoomListPush push)
     {
@@ -62,72 +66,96 @@ internal sealed class RoomListPushService : IDisposable
             return;
         }
 
+        CancellationToken ct;
         lock (_gate)
         {
             _dirty = true;
-            if (_running || _cts.IsCancellationRequested)
+            if (_running || _disposed)
             {
                 return;
             }
 
             _running = true;
+            ct = _cts.Token;
         }
 
-        _ = this.RunAsync(_cts.Token);
+        _ = this.RunAsync(ct);
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+        }
+
         _cts.Cancel();
         _cts.Dispose();
     }
 
     private async Task RunAsync(CancellationToken ct)
     {
-        bool again = true;
-        while (again)
+        bool released = false;
+        try
         {
-            try
+            while (true)
             {
-                await Task.Delay(CoalesceDelay, _time, ct).ConfigureAwait(false);
-                lock (_gate)
+                try
                 {
-                    _dirty = false;
-                }
-
-                SyncRoomsOutcome outcome = await _socket.SyncRoomsAsync(ct).ConfigureAwait(false);
-                if (outcome.IsOk)
-                {
-                    DateTimeOffset now = _time.GetUtcNow();
-                    List<ConversationRoomItem> rooms = new(outcome.Rooms.Count);
-                    for (int i = 0; i < outcome.Rooms.Count; i++)
+                    await Task.Delay(CoalesceDelay, _time, ct).ConfigureAwait(false);
+                    lock (_gate)
                     {
-                        rooms.Add(WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], _loc, now));
+                        _dirty = false;
                     }
 
-                    this.PreferencesChanged?.Invoke(rooms);
+                    SyncRoomsOutcome outcome = await _socket.SyncRoomsAsync(ct).ConfigureAwait(false);
+                    if (outcome.IsOk && !ct.IsCancellationRequested)
+                    {
+                        DateTimeOffset now = _time.GetUtcNow();
+                        List<ConversationRoomItem> rooms = new(outcome.Rooms.Count);
+                        for (int i = 0; i < outcome.Rooms.Count; i++)
+                        {
+                            rooms.Add(WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], _loc, now));
+                        }
+
+                        this.PreferencesChanged?.Invoke(rooms);
+                    }
+                }
+#pragma warning disable CA1031 // Best effort: any failure, including a cancellation that is not ours, must not stop the loop.
+                catch (Exception)
+#pragma warning restore CA1031
+                {
+                    // The next push or the next full room load repairs the state.
+                }
+
+                lock (_gate)
+                {
+                    if (!_dirty || ct.IsCancellationRequested)
+                    {
+                        _running = false;
+                        released = true;
+                        break;
+                    }
                 }
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        }
+        finally
+        {
+            if (!released)
             {
                 lock (_gate)
                 {
                     _running = false;
                 }
-
-                return;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // Best effort: the next push or the next full room load repairs the state.
-            }
-
-            lock (_gate)
-            {
-                again = _dirty;
-                _running = again;
             }
         }
+
+        this.Idle?.Invoke();
     }
 }

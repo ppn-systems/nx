@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -16,6 +17,85 @@ using Xunit;
 
 namespace Nx.UI.Tests;
 
+/// <summary>A fake clock that reports when a timer has been created, so tests wait on that signal instead of wall-clock time.</summary>
+internal sealed class SignalingTimeProvider : FakeTimeProvider
+{
+    private readonly CountSignal _timers = new();
+
+    public SignalingTimeProvider(DateTimeOffset start)
+        : base(start)
+    {
+    }
+
+    public int TimersCreated => _timers.Count;
+
+    public Task WaitForTimersAsync(int count) => _timers.WaitAsync(count);
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        ITimer timer = base.CreateTimer(callback, state, dueTime, period);
+        _timers.Increment();
+        return timer;
+    }
+}
+
+/// <summary>A counter whose waiters complete when it reaches a target; the timeout only guards against a hung test.</summary>
+internal sealed class CountSignal
+{
+    private readonly Lock _gate = new();
+    private readonly List<(int Target, TaskCompletionSource Source)> _waiters = [];
+    private int _count;
+
+    public int Count
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _count;
+            }
+        }
+    }
+
+    public void Increment()
+    {
+        List<TaskCompletionSource> ready = [];
+        lock (_gate)
+        {
+            _count++;
+            for (int i = _waiters.Count - 1; i >= 0; i--)
+            {
+                if (_waiters[i].Target <= _count)
+                {
+                    ready.Add(_waiters[i].Source);
+                    _waiters.RemoveAt(i);
+                }
+            }
+        }
+
+        foreach (TaskCompletionSource source in ready)
+        {
+            _ = source.TrySetResult();
+        }
+    }
+
+    public Task WaitAsync(int target)
+    {
+        TaskCompletionSource source = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_gate)
+        {
+            if (_count >= target)
+            {
+                return Task.CompletedTask;
+            }
+
+            _waiters.Add((target, source));
+        }
+
+        return source.Task.WaitAsync(TimeSpan.FromSeconds(30));
+    }
+}
+
 [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "NSubstitute doubles hold no unmanaged resources.")]
 public sealed class RoomMuteCoordinatorTests
 {
@@ -26,7 +106,7 @@ public sealed class RoomMuteCoordinatorTests
     {
         public List<DateTimeOffset> Deadlines { get; } = [];
 
-        public int ExpireCalls { get; private set; }
+        public CountSignal Expire { get; } = new();
 
         public int ApplyCalls { get; private set; }
 
@@ -40,8 +120,9 @@ public sealed class RoomMuteCoordinatorTests
 
         public bool ExpireMutes(DateTimeOffset nowUtc)
         {
-            this.ExpireCalls++;
-            return this.Deadlines.RemoveAll(d => d <= nowUtc) > 0;
+            bool changed = this.Deadlines.RemoveAll(d => d <= nowUtc) > 0;
+            this.Expire.Increment();
+            return changed;
         }
 
         public DateTimeOffset? NextMuteExpiry(DateTimeOffset nowUtc)
@@ -50,9 +131,9 @@ public sealed class RoomMuteCoordinatorTests
 
     private sealed class Rig : IDisposable
     {
-        public Rig() => this.Coordinator = new RoomMuteCoordinator(this.Session, this.Store, this.Time, a => a(), () => this.Changed++);
+        public Rig() => this.Coordinator = new RoomMuteCoordinator(this.Session, this.Store, this.Time, a => a(), this.Changed.Increment);
 
-        public FakeTimeProvider Time { get; } = new(s_now);
+        public SignalingTimeProvider Time { get; } = new(s_now);
 
         public IRoomPreferenceWorkspaceSession Session { get; } = Substitute.For<IRoomPreferenceWorkspaceSession>();
 
@@ -60,18 +141,9 @@ public sealed class RoomMuteCoordinatorTests
 
         public RoomMuteCoordinator Coordinator { get; }
 
-        public int Changed { get; private set; }
+        public CountSignal Changed { get; } = new();
 
         public void Dispose() => this.Coordinator.Dispose();
-
-        public async Task AdvanceAsync(TimeSpan by)
-        {
-            this.Time.Advance(by);
-            for (int i = 0; i < 25; i++)
-            {
-                await Task.Delay(2).ConfigureAwait(true);
-            }
-        }
     }
 
     [Fact]
@@ -81,16 +153,18 @@ public sealed class RoomMuteCoordinatorTests
         r.Store.Deadlines.AddRange([s_now.AddMinutes(30), s_now.AddMinutes(10), s_now.AddMinutes(20)]);
 
         r.Coordinator.Rearm();
-        await r.AdvanceAsync(TimeSpan.FromMinutes(10) - TimeSpan.FromSeconds(1)).ConfigureAwait(true);
-        Assert.Equal(0, r.Store.ExpireCalls);
+        Assert.Equal(1, r.Time.TimersCreated);
+        r.Time.Advance(TimeSpan.FromMinutes(10) - TimeSpan.FromSeconds(1));
+        Assert.Equal(0, r.Store.Expire.Count);
 
-        await r.AdvanceAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(true);
-        Assert.Equal(1, r.Store.ExpireCalls);
-        Assert.Equal(1, r.Changed);
+        r.Time.Advance(TimeSpan.FromSeconds(1));
+        await r.Changed.WaitAsync(1).ConfigureAwait(true);
+        Assert.Equal(1, r.Store.Expire.Count);
+        await r.Time.WaitForTimersAsync(2).ConfigureAwait(true);
 
-        await r.AdvanceAsync(TimeSpan.FromMinutes(10)).ConfigureAwait(true);
-        Assert.Equal(2, r.Store.ExpireCalls);
-        Assert.Equal(2, r.Changed);
+        r.Time.Advance(TimeSpan.FromMinutes(10));
+        await r.Changed.WaitAsync(2).ConfigureAwait(true);
+        Assert.Equal(2, r.Store.Expire.Count);
     }
 
     [Fact]
@@ -102,23 +176,26 @@ public sealed class RoomMuteCoordinatorTests
         r.Store.Deadlines.Clear();
         r.Store.Deadlines.Add(s_now.AddMinutes(20));
         r.Coordinator.Rearm();
+        Assert.Equal(2, r.Time.TimersCreated);
 
-        await r.AdvanceAsync(TimeSpan.FromMinutes(10)).ConfigureAwait(true);
-        Assert.Equal(0, r.Store.ExpireCalls);
+        r.Time.Advance(TimeSpan.FromMinutes(10));
+        Assert.Equal(0, r.Store.Expire.Count);
 
-        await r.AdvanceAsync(TimeSpan.FromMinutes(10)).ConfigureAwait(true);
-        Assert.Equal(1, r.Store.ExpireCalls);
+        r.Time.Advance(TimeSpan.FromMinutes(10));
+        await r.Store.Expire.WaitAsync(1).ConfigureAwait(true);
+        Assert.Equal(1, r.Store.Expire.Count);
     }
 
     [Fact]
-    public async Task Rearm_NoTimedMutes_NeverCallsExpire()
+    public void Rearm_NoTimedMutes_NeverCallsExpire()
     {
         using Rig r = new();
 
         r.Coordinator.Rearm();
-        await r.AdvanceAsync(TimeSpan.FromDays(2)).ConfigureAwait(true);
+        r.Time.Advance(TimeSpan.FromDays(2));
 
-        Assert.Equal(0, r.Store.ExpireCalls);
+        Assert.Equal(0, r.Time.TimersCreated);
+        Assert.Equal(0, r.Store.Expire.Count);
     }
 
     [Fact]
@@ -128,19 +205,21 @@ public sealed class RoomMuteCoordinatorTests
         r.Store.Deadlines.Add(s_now.AddDays(3));
 
         r.Coordinator.Rearm();
-        await r.AdvanceAsync(TimeSpan.FromHours(24) - TimeSpan.FromSeconds(1)).ConfigureAwait(true);
-        Assert.Equal(0, r.Store.ExpireCalls);
+        r.Time.Advance(TimeSpan.FromHours(24) - TimeSpan.FromSeconds(1));
+        Assert.Equal(0, r.Store.Expire.Count);
 
-        await r.AdvanceAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(true);
-        Assert.Equal(1, r.Store.ExpireCalls);
-        Assert.Equal(0, r.Changed);
+        r.Time.Advance(TimeSpan.FromSeconds(1));
+        await r.Time.WaitForTimersAsync(2).ConfigureAwait(true);
+        Assert.Equal(1, r.Store.Expire.Count);
+        Assert.Equal(0, r.Changed.Count);
 
-        await r.AdvanceAsync(TimeSpan.FromHours(24)).ConfigureAwait(true);
-        Assert.Equal(2, r.Store.ExpireCalls);
+        r.Time.Advance(TimeSpan.FromHours(24));
+        await r.Time.WaitForTimersAsync(3).ConfigureAwait(true);
+        Assert.Equal(2, r.Store.Expire.Count);
 
-        await r.AdvanceAsync(TimeSpan.FromHours(24)).ConfigureAwait(true);
-        Assert.Equal(3, r.Store.ExpireCalls);
-        Assert.Equal(1, r.Changed);
+        r.Time.Advance(TimeSpan.FromHours(24));
+        await r.Changed.WaitAsync(1).ConfigureAwait(true);
+        Assert.Equal(3, r.Store.Expire.Count);
     }
 
     [Fact]
@@ -150,11 +229,12 @@ public sealed class RoomMuteCoordinatorTests
         r.Store.Deadlines.Add(s_now.AddMinutes(-1));
 
         r.Coordinator.Rearm();
-        await r.AdvanceAsync(TimeSpan.FromMilliseconds(999)).ConfigureAwait(true);
-        Assert.Equal(0, r.Store.ExpireCalls);
+        r.Time.Advance(TimeSpan.FromMilliseconds(999));
+        Assert.Equal(0, r.Store.Expire.Count);
 
-        await r.AdvanceAsync(TimeSpan.FromMilliseconds(1)).ConfigureAwait(true);
-        Assert.Equal(1, r.Store.ExpireCalls);
+        r.Time.Advance(TimeSpan.FromMilliseconds(1));
+        await r.Store.Expire.WaitAsync(1).ConfigureAwait(true);
+        Assert.Equal(1, r.Store.Expire.Count);
     }
 
     [Fact]
@@ -166,7 +246,7 @@ public sealed class RoomMuteCoordinatorTests
         r.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(s_none);
 
         Assert.Equal(1, r.Store.ApplyCalls);
-        Assert.Equal(1, r.Changed);
+        Assert.Equal(1, r.Changed.Count);
     }
 
     [Fact]
@@ -177,21 +257,21 @@ public sealed class RoomMuteCoordinatorTests
         r.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(s_none);
 
         Assert.Equal(1, r.Store.ApplyCalls);
-        Assert.Equal(0, r.Changed);
+        Assert.Equal(0, r.Changed.Count);
     }
 
     [Fact]
-    public async Task Dispose_CancelsTimerAndUnsubscribes()
+    public void Dispose_CancelsTimerAndUnsubscribes()
     {
         Rig r = new();
         r.Store.Deadlines.Add(s_now.AddMinutes(1));
         r.Coordinator.Rearm();
 
         r.Dispose();
-        await r.AdvanceAsync(TimeSpan.FromMinutes(5)).ConfigureAwait(true);
+        r.Time.Advance(TimeSpan.FromMinutes(5));
         r.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(s_none);
 
-        Assert.Equal(0, r.Store.ExpireCalls);
+        Assert.Equal(0, r.Store.Expire.Count);
         Assert.Equal(0, r.Store.ApplyCalls);
     }
 }

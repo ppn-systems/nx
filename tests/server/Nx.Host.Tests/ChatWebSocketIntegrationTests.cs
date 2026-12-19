@@ -600,7 +600,8 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             Assert.True(rooms.IsOk);
             Assert.Equal(NotifyLevel.None, Assert.Single(rooms.Rooms, r => r.RoomId == dm.RoomId).NotifyLevel);
 
-            await Task.Delay(300).ConfigureAwait(true);
+            // A request round trip on bob's connection is ordered after any push already sent to it.
+            Assert.True((await bob.SyncRoomsAsync().ConfigureAwait(true)).IsOk);
             Assert.Empty(bobMetadata);
         }
         finally

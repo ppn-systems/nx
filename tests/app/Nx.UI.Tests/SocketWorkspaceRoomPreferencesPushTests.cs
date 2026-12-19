@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
@@ -29,20 +28,16 @@ public sealed class SocketWorkspaceRoomPreferencesPushTests
     [Fact]
     public async Task MetadataUpdatedPush_RaisesRoomPreferencesChangedWithMappedRooms()
     {
-        FakeTimeProvider time = new(s_now);
+        SignalingTimeProvider time = new(s_now);
         ISocketSession socket = CreateSocket(out Action<ChatRoomListPush> push);
         await using SocketWorkspaceSession session = CreateSession(socket, time);
-        List<IReadOnlyList<ConversationRoomItem>> raised = [];
-        session.RoomPreferencesChanged += raised.Add;
+        TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> raised = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.RoomPreferencesChanged += rooms => raised.TrySetResult(rooms);
 
         push(new ChatRoomListPush(s_room, RoomListChangeKind.MetadataUpdated, 0, 0, 2));
         time.Advance(RoomListPushService.CoalesceDelay);
-        for (int i = 0; i < 500 && raised.Count == 0; i++)
-        {
-            await Task.Delay(2).ConfigureAwait(true);
-        }
 
-        ConversationRoomItem room = Assert.Single(Assert.Single(raised));
+        ConversationRoomItem room = Assert.Single(await raised.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true));
         Assert.Equal(s_room, room.RoomId);
         Assert.True(room.IsPinned);
         Assert.Equal(NotifyLevel.None, room.NotifyLevel);
@@ -51,7 +46,7 @@ public sealed class SocketWorkspaceRoomPreferencesPushTests
     [Fact]
     public async Task ReadStateUpdatedPush_StillRaisesRoomReadStateUpdated()
     {
-        FakeTimeProvider time = new(s_now);
+        SignalingTimeProvider time = new(s_now);
         ISocketSession socket = CreateSocket(out Action<ChatRoomListPush> push);
         await using SocketWorkspaceSession session = CreateSession(socket, time);
         List<(Guid, long, int)> raised = [];
