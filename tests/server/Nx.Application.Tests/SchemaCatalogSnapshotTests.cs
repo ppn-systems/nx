@@ -76,34 +76,51 @@ public sealed class SchemaCatalogSnapshotTests : IAsyncLifetime
     [Fact]
     public async Task Baseline_AppliedAgain_LeavesCatalogUnchanged()
     {
-        IReadOnlyList<string> before = await SchemaCatalogDump.ReadAsync(_adminDataSource!).ConfigureAwait(true);
-
-        using Stream? stream = typeof(SqlMigrationRunner).Assembly.GetManifestResourceStream(BaselineResourceName);
-        Assert.NotNull(stream);
-        using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        string sql = await reader.ReadToEndAsync().ConfigureAwait(true);
-
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
-        await using (conn.ConfigureAwait(true))
+        // The baseline is only idempotent against its own result: later scripts (for example the Organization rename) change
+        // object names, so re-applying the baseline on top of a fully migrated database would recreate the old names.
+        PostgresTestDatabase baselineOnly = new(empty: true, label: "baseline");
+        await baselineOnly.StartAsync().ConfigureAwait(true);
+        NpgsqlDataSource baselineDataSource = PostgresDataSourceFactory.Create(baselineOnly.GetConnectionString());
+        try
         {
-            for (int i = 0; i < 2; i++)
+            using Stream? stream = typeof(SqlMigrationRunner).Assembly.GetManifestResourceStream(BaselineResourceName);
+            Assert.NotNull(stream);
+            using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            string sql = await reader.ReadToEndAsync().ConfigureAwait(true);
+
+            IReadOnlyList<string>? before = null;
+            NpgsqlConnection conn = await baselineDataSource.OpenConnectionAsync().ConfigureAwait(true);
+            await using (conn.ConfigureAwait(true))
             {
-                NpgsqlTransaction tx = await conn.BeginTransactionAsync().ConfigureAwait(true);
-                await using (tx.ConfigureAwait(true))
+                for (int i = 0; i < 3; i++)
                 {
-                    using (NpgsqlCommand cmd = new(sql, conn, tx))
+                    NpgsqlTransaction tx = await conn.BeginTransactionAsync().ConfigureAwait(true);
+                    await using (tx.ConfigureAwait(true))
                     {
-                        _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(true);
+                        using (NpgsqlCommand cmd = new(sql, conn, tx))
+                        {
+                            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(true);
+                        }
+
+                        await tx.CommitAsync().ConfigureAwait(true);
                     }
 
-                    await tx.CommitAsync().ConfigureAwait(true);
+                    if (i == 0)
+                    {
+                        before = await SchemaCatalogDump.ReadAsync(baselineDataSource).ConfigureAwait(true);
+                    }
                 }
             }
-        }
 
-        IReadOnlyList<string> after = await SchemaCatalogDump.ReadAsync(_adminDataSource!).ConfigureAwait(true);
-        IReadOnlyList<string> diff = SchemaCatalogDump.Diff(before, after);
-        Assert.True(diff.Count == 0, string.Join("\n", diff));
+            IReadOnlyList<string> after = await SchemaCatalogDump.ReadAsync(baselineDataSource).ConfigureAwait(true);
+            IReadOnlyList<string> diff = SchemaCatalogDump.Diff(before!, after);
+            Assert.True(diff.Count == 0, string.Join("\n", diff));
+        }
+        finally
+        {
+            await baselineDataSource.DisposeAsync().ConfigureAwait(true);
+            await baselineOnly.DisposeAsync().ConfigureAwait(true);
+        }
     }
 
     [Fact]
