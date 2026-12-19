@@ -22,18 +22,18 @@ public sealed partial class SocketSession
             ct);
 
     /// <inheritdoc />
-    public Task<UpsertQuickReplyOutcome> UpsertQuickReplyAsync(QuickReplySnapshot draft, CancellationToken ct = default)
+    public Task<UpsertQuickReplyTemplateOutcome> UpsertQuickReplyTemplateAsync(QuickReplySnapshot draft, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(draft);
-        return this.RequestPooledAsync<UpsertQuickReply, UpsertQuickReplyReply, UpsertQuickReplyOutcome>(
-            req => PopulateUpsertQuickReply(req, draft),
-            static reply => new UpsertQuickReplyOutcome(reply.Status, reply.QuickReplyId),
+        return this.RequestPooledAsync<UpsertQuickReplyTemplate, UpsertQuickReplyTemplateReply, UpsertQuickReplyTemplateOutcome>(
+            req => PopulateUpsertQuickReplyTemplate(req, draft),
+            static reply => new UpsertQuickReplyTemplateOutcome(reply.Status, reply.QuickReplyId),
             ct);
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> DeleteQuickReplyAsync(Guid quickReplyId, CancellationToken ct = default)
-        => this.SendMutationAsync<DeleteQuickReply>(req => PopulateDeleteQuickReply(req, quickReplyId), ct);
+    public Task<OpStatus> DeleteQuickReplyTemplateAsync(Guid quickReplyId, CancellationToken ct = default)
+        => this.SendMutationAsync<DeleteQuickReplyTemplate>(req => PopulateDeleteQuickReplyTemplate(req, quickReplyId), ct);
 
     /// <inheritdoc />
     public IDisposable SubscribeQuickRepliesChanged(Action<QuickReplyScope> callback)
@@ -42,7 +42,7 @@ public sealed partial class SocketSession
         return this.Subscribe<QuickRepliesChangedEvent>(pkt => callback(pkt.Scope));
     }
 
-    internal static void PopulateUpsertQuickReply(UpsertQuickReply req, QuickReplySnapshot draft)
+    internal static void PopulateUpsertQuickReplyTemplate(UpsertQuickReplyTemplate req, QuickReplySnapshot draft)
     {
         req.QuickReply = new QuickReplyWire
         {
@@ -60,7 +60,7 @@ public sealed partial class SocketSession
         };
     }
 
-    internal static void PopulateDeleteQuickReply(DeleteQuickReply req, Guid quickReplyId)
+    internal static void PopulateDeleteQuickReplyTemplate(DeleteQuickReplyTemplate req, Guid quickReplyId)
         => req.QuickReplyId = quickReplyId;
 
     internal static QuickReplySnapshot[] CopyQuickReplies(QuickReplyWire[]? wire)

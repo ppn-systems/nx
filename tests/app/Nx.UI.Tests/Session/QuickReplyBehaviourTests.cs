@@ -138,8 +138,8 @@ public sealed class QuickReplyBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             QuickReplySnapshot? sent = null;
-            _ = h.Socket.UpsertQuickReplyAsync(Arg.Do<QuickReplySnapshot>(d => sent = d), Arg.Any<CancellationToken>())
-                .Returns(new UpsertQuickReplyOutcome(OpStatus.Ok, Guid.CreateVersion7()));
+            _ = h.Socket.UpsertQuickReplyTemplateAsync(Arg.Do<QuickReplySnapshot>(d => sent = d), Arg.Any<CancellationToken>())
+                .Returns(new UpsertQuickReplyTemplateOutcome(OpStatus.Ok, Guid.CreateVersion7()));
             _ = h.Socket.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(OpStatus.Ok, []));
 
             (OpStatus status, _) = await h.Session

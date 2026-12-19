@@ -241,8 +241,8 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             await SignInAsync(plain, "tags-a", "plain@tags-a.vn").ConfigureAwait(true);
 
             await ExpectForbiddenAsync<ListQuickReplies>(plain, OmnichannelOpCode.ListQuickReplies, static _ => { }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<UpsertQuickReply>(plain, OmnichannelOpCode.UpsertQuickReply, static p => p.QuickReply = new WireOmni.QuickReplyWire { Title = "x", Body = "y" }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<DeleteQuickReply>(plain, OmnichannelOpCode.DeleteQuickReply, static p => p.QuickReplyId = Guid.CreateVersion7()).ConfigureAwait(true);
+            await ExpectForbiddenAsync<UpsertQuickReplyTemplate>(plain, OmnichannelOpCode.UpsertQuickReplyTemplate, static p => p.QuickReply = new WireOmni.QuickReplyWire { Title = "x", Body = "y" }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<DeleteQuickReplyTemplate>(plain, OmnichannelOpCode.DeleteQuickReplyTemplate, static p => p.QuickReplyId = Guid.CreateVersion7()).ConfigureAwait(true);
             await ExpectForbiddenAsync<UpsertQuickReplyTopic>(plain, OmnichannelOpCode.UpsertQuickReplyTopic, static p => p.Topic = new WireOmni.QuickReplyTopicWire { Name = "x" }).ConfigureAwait(true);
             await ExpectForbiddenAsync<DeleteQuickReplyTopic>(plain, OmnichannelOpCode.DeleteQuickReplyTopic, static p => p.TopicId = Guid.CreateVersion7()).ConfigureAwait(true);
         }
@@ -270,17 +270,17 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, topic.Status);
 
             // The packet floor is conversation.read; the organization scope is refused by the service for the agent.
-            using UpsertQuickReplyReply orgReplyByAgent = await CallAsync<UpsertQuickReply, UpsertQuickReplyReply>(
+            using UpsertQuickReplyTemplateReply orgReplyByAgent = await CallAsync<UpsertQuickReplyTemplate, UpsertQuickReplyTemplateReply>(
                 agent,
                 static p => p.QuickReply = new WireOmni.QuickReplyWire { Scope = QuickReplyScope.Organization, Shortcut = "chao", Title = "Chào", Body = "Xin chào anh/chị" }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Forbidden, orgReplyByAgent.Status);
 
-            using UpsertQuickReplyReply personal = await CallAsync<UpsertQuickReply, UpsertQuickReplyReply>(
+            using UpsertQuickReplyTemplateReply personal = await CallAsync<UpsertQuickReplyTemplate, UpsertQuickReplyTemplateReply>(
                 agent,
                 static p => p.QuickReply = new WireOmni.QuickReplyWire { Scope = QuickReplyScope.Personal, Shortcut = "cam-on", Title = "Cảm ơn", Body = "Cảm ơn anh/chị" }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, personal.Status);
 
-            using UpsertQuickReplyReply orgReply = await CallAsync<UpsertQuickReply, UpsertQuickReplyReply>(
+            using UpsertQuickReplyTemplateReply orgReply = await CallAsync<UpsertQuickReplyTemplate, UpsertQuickReplyTemplateReply>(
                 owner,
                 static p => p.QuickReply = new WireOmni.QuickReplyWire { Scope = QuickReplyScope.Organization, Shortcut = "chao", Title = "Chào", Body = "Xin chào anh/chị" }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, orgReply.Status);

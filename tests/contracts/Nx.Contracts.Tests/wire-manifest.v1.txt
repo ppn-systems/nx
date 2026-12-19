@@ -123,9 +123,9 @@
 0x403A Nx.Contracts.Omnichannel.C2S.ReorderTags | 0:TagIds:Guid[]
 0x4040 Nx.Contracts.Omnichannel.C2S.ListQuickReplies | 
 0x4041 Nx.Contracts.Omnichannel.S2C.ListQuickRepliesReply | 0:Status:OpStatus | 1:Topics:QuickReplyTopicWire[] | 2:QuickReplies:QuickReplyWire[]
-0x4042 Nx.Contracts.Omnichannel.C2S.UpsertQuickReply | 0:QuickReply:QuickReplyWire
-0x4043 Nx.Contracts.Omnichannel.S2C.UpsertQuickReplyReply | 0:Status:OpStatus | 1:QuickReplyId:Guid
-0x4044 Nx.Contracts.Omnichannel.C2S.DeleteQuickReply | 0:QuickReplyId:Guid
+0x4042 Nx.Contracts.Omnichannel.C2S.UpsertQuickReplyTemplate | 0:QuickReply:QuickReplyWire
+0x4043 Nx.Contracts.Omnichannel.S2C.UpsertQuickReplyTemplateReply | 0:Status:OpStatus | 1:QuickReplyId:Guid
+0x4044 Nx.Contracts.Omnichannel.C2S.DeleteQuickReplyTemplate | 0:QuickReplyId:Guid
 0x4046 Nx.Contracts.Omnichannel.C2S.UpsertQuickReplyTopic | 0:Topic:QuickReplyTopicWire
 0x4047 Nx.Contracts.Omnichannel.S2C.UpsertQuickReplyTopicReply | 0:Status:OpStatus | 1:TopicId:Guid
 0x4048 Nx.Contracts.Omnichannel.C2S.DeleteQuickReplyTopic | 0:TopicId:Guid

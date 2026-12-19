@@ -381,10 +381,10 @@ internal static class OmnichannelWireMapper
     }
 
     /// <summary>Maps a quick reply from the wire. The wire owner is ignored: the service forces the caller as owner.</summary>
-    public static UpsertQuickReplyCommand ToCommand(QuickReplyWire wire)
+    public static UpsertQuickReplyTemplateCommand ToCommand(QuickReplyWire wire)
     {
         ArgumentNullException.ThrowIfNull(wire);
-        return new UpsertQuickReplyCommand
+        return new UpsertQuickReplyTemplateCommand
         {
             QuickReplyId = wire.QuickReplyId,
             Scope = wire.Scope,

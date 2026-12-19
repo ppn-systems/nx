@@ -108,8 +108,8 @@ public sealed class OmnichannelQuickReplyWiringTests
         await using (f.ConfigureAwait(true))
         {
             _ = f.Socket.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(OpStatus.Ok, [loaded]));
-            _ = f.Socket.UpsertQuickReplyAsync(Arg.Any<QuickReplySnapshot>(), Arg.Any<CancellationToken>())
-                .Returns(new UpsertQuickReplyOutcome(OpStatus.Ok, s_personalId));
+            _ = f.Socket.UpsertQuickReplyTemplateAsync(Arg.Any<QuickReplySnapshot>(), Arg.Any<CancellationToken>())
+                .Returns(new UpsertQuickReplyTemplateOutcome(OpStatus.Ok, s_personalId));
             _ = await f.Session.LoadQuickRepliesAsync().ConfigureAwait(true);
 
             (OpStatus status, IReadOnlyList<QuickReplyTemplate> templates) = await f.Session
@@ -118,7 +118,7 @@ public sealed class OmnichannelQuickReplyWiringTests
 
             Assert.Equal(OpStatus.Ok, status);
             _ = Assert.Single(templates);
-            _ = await f.Socket.Received(1).UpsertQuickReplyAsync(
+            _ = await f.Socket.Received(1).UpsertQuickReplyTemplateAsync(
                 Arg.Is<QuickReplySnapshot>(d =>
                     d.Id == s_personalId
                     && d.Scope == QuickReplyScope.Personal
@@ -146,9 +146,9 @@ public sealed class OmnichannelQuickReplyWiringTests
                 new ListQuickRepliesOutcome(OpStatus.Ok, [existing]),
                 new ListQuickRepliesOutcome(OpStatus.Fault, []),
                 new ListQuickRepliesOutcome(OpStatus.Fault, []));
-            _ = f.Socket.UpsertQuickReplyAsync(Arg.Any<QuickReplySnapshot>(), Arg.Any<CancellationToken>())
-                .Returns(new UpsertQuickReplyOutcome(OpStatus.Ok, created));
-            _ = f.Socket.DeleteQuickReplyAsync(s_personalId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = f.Socket.UpsertQuickReplyTemplateAsync(Arg.Any<QuickReplySnapshot>(), Arg.Any<CancellationToken>())
+                .Returns(new UpsertQuickReplyTemplateOutcome(OpStatus.Ok, created));
+            _ = f.Socket.DeleteQuickReplyTemplateAsync(s_personalId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             _ = await f.Session.LoadQuickRepliesAsync().ConfigureAwait(true);
 
             (OpStatus status, IReadOnlyList<QuickReplyTemplate> after) = await f.Session
@@ -174,8 +174,8 @@ public sealed class OmnichannelQuickReplyWiringTests
         ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
         await using (f.ConfigureAwait(true))
         {
-            _ = f.Socket.UpsertQuickReplyAsync(Arg.Any<QuickReplySnapshot>(), Arg.Any<CancellationToken>())
-                .Returns(new UpsertQuickReplyOutcome(refusal, Guid.Empty));
+            _ = f.Socket.UpsertQuickReplyTemplateAsync(Arg.Any<QuickReplySnapshot>(), Arg.Any<CancellationToken>())
+                .Returns(new UpsertQuickReplyTemplateOutcome(refusal, Guid.Empty));
 
             (OpStatus status, _) = await f.Session
                 .UpsertQuickReplyAsync(Guid.Empty, QuickReplyScope.Personal, "/a", "A", "a")
@@ -197,7 +197,7 @@ public sealed class OmnichannelQuickReplyWiringTests
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, status);
-            _ = await f.Socket.DidNotReceive().UpsertQuickReplyAsync(Arg.Any<QuickReplySnapshot>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.DidNotReceive().UpsertQuickReplyTemplateAsync(Arg.Any<QuickReplySnapshot>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -209,13 +209,13 @@ public sealed class OmnichannelQuickReplyWiringTests
         await using (f.ConfigureAwait(true))
         {
             _ = f.Socket.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(OpStatus.Ok, [loaded]));
-            _ = f.Socket.DeleteQuickReplyAsync(s_personalId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = f.Socket.DeleteQuickReplyTemplateAsync(s_personalId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             _ = await f.Session.LoadQuickRepliesAsync().ConfigureAwait(true);
 
             (OpStatus status, _) = await f.Session.DeleteQuickReplyAsync(s_personalId).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
-            _ = await f.Socket.Received(1).DeleteQuickReplyAsync(s_personalId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.Received(1).DeleteQuickReplyTemplateAsync(s_personalId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 

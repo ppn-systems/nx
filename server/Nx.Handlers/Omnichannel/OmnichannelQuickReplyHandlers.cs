@@ -77,14 +77,14 @@ public sealed class OmnichannelQuickReplyHandlers
             ct).ConfigureAwait(false);
     }
 
-    /// <summary>Opcode <c>0x4042</c>. Creates or updates a quick reply.</summary>
-    [PacketOpcode(OmnichannelOpCode.UpsertQuickReply)]
+    /// <summary>Opcode <c>0x4042</c>. Creates or updates a quick reply template.</summary>
+    [PacketOpcode(OmnichannelOpCode.UpsertQuickReplyTemplate)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleUpsertQuickReplyAsync(IPacketContext<UpsertQuickReply> context)
+    public async ValueTask HandleUpsertQuickReplyTemplateAsync(IPacketContext<UpsertQuickReplyTemplate> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -92,7 +92,7 @@ public sealed class OmnichannelQuickReplyHandlers
         CancellationToken ct = context.CancellationToken;
         if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
         {
-            await PacketReplies.ReplyAsync<UpsertQuickReplyReply, OpStatus>(
+            await PacketReplies.ReplyAsync<UpsertQuickReplyTemplateReply, OpStatus>(
                 sender,
                 OpStatus.Unauthorized,
                 static (reply, status) => reply.Status = status,
@@ -100,9 +100,9 @@ public sealed class OmnichannelQuickReplyHandlers
             return;
         }
 
-        UpsertQuickReplyCommand command = OmnichannelWireMapper.ToCommand(context.Packet.QuickReply);
+        UpsertQuickReplyTemplateCommand command = OmnichannelWireMapper.ToCommand(context.Packet.QuickReply);
         QuickReplyUpsertOutcome outcome = await _service.UpsertAsync(rc, command, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<UpsertQuickReplyReply, QuickReplyUpsertOutcome>(
+        await PacketReplies.ReplyAsync<UpsertQuickReplyTemplateReply, QuickReplyUpsertOutcome>(
             sender,
             outcome,
             static (reply, state) =>
@@ -113,14 +113,14 @@ public sealed class OmnichannelQuickReplyHandlers
             ct).ConfigureAwait(false);
     }
 
-    /// <summary>Opcode <c>0x4044</c>. Deletes a quick reply.</summary>
-    [PacketOpcode(OmnichannelOpCode.DeleteQuickReply)]
+    /// <summary>Opcode <c>0x4044</c>. Deletes a quick reply template.</summary>
+    [PacketOpcode(OmnichannelOpCode.DeleteQuickReplyTemplate)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public ValueTask HandleDeleteQuickReplyAsync(IPacketContext<DeleteQuickReply> context)
+    public ValueTask HandleDeleteQuickReplyTemplateAsync(IPacketContext<DeleteQuickReplyTemplate> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid quickReplyId = context.Packet.QuickReplyId;
