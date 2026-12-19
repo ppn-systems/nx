@@ -41,6 +41,17 @@ public sealed class AdminSessionReconnectTests : IAsyncLifetime
         private readonly List<(int Target, TaskCompletionSource Source)> _waiters = [];
         private int _count;
 
+        public int Count
+        {
+            get
+            {
+                lock (this._gate)
+                {
+                    return this._count;
+                }
+            }
+        }
+
         public void Increment()
         {
             List<TaskCompletionSource> ready = [];
@@ -140,7 +151,12 @@ public sealed class AdminSessionReconnectTests : IAsyncLifetime
             timers++;
             await this._time.Timers.WaitAsync(timers).ConfigureAwait(true);
             this._time.Advance(TimeSpan.FromSeconds(seconds) - TimeSpan.FromMilliseconds(1));
+
+            // Negative check ("no early reconnect"): a too-short backoff would fire asynchronously, so a settle is kept
+            // to give such a regression time to show; the unchanged timer count is a deterministic complement.
+            await Task.Delay(75).ConfigureAwait(true);
             Assert.Equal(expected, this._factory.Created);
+            Assert.Equal(timers, this._time.Timers.Count);
 
             this._time.Advance(TimeSpan.FromMilliseconds(1));
             expected++;
