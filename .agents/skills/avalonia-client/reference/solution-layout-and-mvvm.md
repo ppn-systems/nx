@@ -53,7 +53,7 @@ tests/
   - **App scope:** server registry, global settings, theme, localization, push registrar,
     badge aggregator.
   - **Server scope (`ServerScope`):** created per (serverId, orgId, accountId). It holds the
-    `Nx.Socket` session (wrapping Nalix `TcpSession`/`WebSocketSession`), `LocalStore`,
+    `Nx.Socket` session (wrapping Nalix `WebSocketSession`), `LocalStore`,
     `MediaCache`, `SyncEngine`, a `StrongReferenceMessenger` instance, and every room/inbox
     ViewModel.
   - Disposing a `ServerScope` must dispose the session subscriptions (Nalix `On<T>()` handles

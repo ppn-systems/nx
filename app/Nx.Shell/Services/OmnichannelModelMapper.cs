@@ -123,6 +123,31 @@ internal static class OmnichannelModelMapper
                 ? MessageDeliveryState.Failed
                 : MessageDeliveryState.Sent,
             CreatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(m.CreatedAtUnixMs),
+            Reactions = MapReactions(m),
         };
+    }
+
+    /// <summary>Renders the customer's reaction (not mine) and the agents' reaction (mine) as one chip each.</summary>
+    private static IReadOnlyList<ReactionSummaryItem> MapReactions(ChannelMessageSnapshot m)
+    {
+        if (m.IsRecalled || m.Direction == MessageDirection.InternalNote)
+        {
+            return [];
+        }
+
+        List<ReactionSummaryItem> chips = [];
+        string customer = ZaloReactionCatalog.EmojiOf(m.CustomerReaction);
+        if (customer.Length > 0)
+        {
+            chips.Add(new ReactionSummaryItem(customer, 1, false));
+        }
+
+        string agent = ZaloReactionCatalog.EmojiOf(m.AgentReaction);
+        if (agent.Length > 0)
+        {
+            chips.Add(new ReactionSummaryItem(agent, 1, true));
+        }
+
+        return chips;
     }
 }

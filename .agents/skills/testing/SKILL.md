@@ -55,9 +55,7 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
   Never truncate shared tables between parallel tests. The container image pins the same major version as production. TBD: the PG major version (17 or 18).
 - **SeaweedFS**: one container per assembly, with a unique bucket per test. Assert that the bucket is private (anonymous GET → 403) and that presigned URLs expire.
   Integration tests start their own Testcontainers; `deploy/docker-compose.dev.yml` is for manual local runs only and tests must not depend on it.
-- **In-process Nalix server**: build a real host with the real handlers via
-  `NetworkApplication.CreateBuilder()` → `UseLogger(...)` → `MapTcp<TProtocol>().OnPort(port)` → `MapHandlers<TController>()` → `Build()` → `await ActivateAsync()`.
-  Connect with the Nalix SDK `TcpSession` (pattern verified in Nalix integration tests; check signatures before copying).
+- **In-process Nalix server**: build the real host with `Startup.BuildHost(options, logger, configureExtraHandlers: ...)` using `HostOptions { WebSocketHost, WebSocketPort, WebSocketPath = "/ws/", CertificatePath (temp dir), MaxConnections }`, then `await runtime.Application.ActivateAsync(...)`; connect with the Nalix SDK `WebSocketSession` (pattern: `tests/server/Nx.Host.Tests/WireHelloWebSocketIntegrationTests.cs`). Nx has no TCP transport.
   Use a free-port helper and never a constant port. Await `TaskCompletionSource` signals with bounded timeouts (e.g. `WaitAsync(TimeSpan.FromSeconds(10))`).
 - Tests that touch process-wide state (Nalix `InstanceManager`/`ConfigurationManager`, static pools) join a named `[Collection]`
   defined as a constant (no string literals scattered around) and restore that state in `DisposeAsync`.

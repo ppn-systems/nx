@@ -111,6 +111,17 @@ public sealed partial class SocketSession
             ct);
 
     /// <inheritdoc />
+    public Task<OpStatus> ReactMessageAsync(Guid conversationId, Guid messageId, Reaction reaction, CancellationToken ct = default)
+        => this.SendMutationAsync<ReactMessage>(req => PopulateReactMessage(req, conversationId, messageId, reaction), ct);
+
+    internal static void PopulateReactMessage(ReactMessage req, Guid conversationId, Guid messageId, Reaction reaction)
+    {
+        req.ConversationId = conversationId;
+        req.MessageId = messageId;
+        req.Reaction = reaction;
+    }
+
+    /// <inheritdoc />
     public IDisposable SubscribeChannelMessages(Action<ChannelMessageSnapshot> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);

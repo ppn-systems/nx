@@ -1725,4 +1725,25 @@
   <data name="SessionEndedMessage" xml:space="preserve">
     <value>Please sign in again to continue.</value>
   </data>
+  <data name="ReactionLikeName" xml:space="preserve">
+    <value>Like</value>
+  </data>
+  <data name="ReactionHeartName" xml:space="preserve">
+    <value>Love</value>
+  </data>
+  <data name="ReactionHahaName" xml:space="preserve">
+    <value>Haha</value>
+  </data>
+  <data name="ReactionWowName" xml:space="preserve">
+    <value>Wow</value>
+  </data>
+  <data name="ReactionCryName" xml:space="preserve">
+    <value>Cry</value>
+  </data>
+  <data name="ReactionAngryName" xml:space="preserve">
+    <value>Angry</value>
+  </data>
+  <data name="ReactionPickerAccessibleName" xml:space="preserve">
+    <value>Choose a reaction</value>
+  </data>
 </root>

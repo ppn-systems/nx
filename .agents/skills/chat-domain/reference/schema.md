@@ -10,8 +10,8 @@ belong to the auth domain and are only referenced here.
   `Guid.CreateVersion7()` (time-ordered) for all entities, plus per-room monotonic
   `long RoomSeq` (`seq bigint`, 1, 2, 3...) for timeline ordering. Never expose
   `room_seq` alone as an identity; message identity is `id` or `(room_id, seq)`.
-- `org_id uuid NOT NULL` on every table, first column of every secondary index that
-  serves a tenant query. Every statement includes `org_id = @OrgId`.
+- `organization_id uuid NOT NULL` on every table, first column of every secondary index that
+  serves a tenant query. Every statement includes `organization_id = @OrgId`.
 - Times: `timestamptz`, server clock, UTC. Enums: `smallint` with C# enums (no PG enums;
   they are painful to migrate).
 - Soft state columns (`recalled_at`, `archived_at`, `left_at`) instead of deletes where
@@ -53,7 +53,7 @@ CREATE TABLE organization (
 );
 
 CREATE TABLE member (
-  org_id        uuid NOT NULL REFERENCES organization(id),
+  organization_id        uuid NOT NULL REFERENCES organization(id),
   id            uuid PRIMARY KEY,
   display_name  text NOT NULL,
   name_search   text GENERATED ALWAYS AS (lower(nx_unaccent(display_name))) STORED,
@@ -62,13 +62,13 @@ CREATE TABLE member (
   status        smallint NOT NULL,          -- active / deactivated
   last_seen_at  timestamptz,                -- coarse; written on disconnect / every N min
   created_at    timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (org_id, id)
+  UNIQUE (organization_id, id)
 );
 CREATE INDEX ix_member_name_trgm ON member USING gin (name_search gin_trgm_ops);
-CREATE INDEX ix_member_org ON member (org_id, status);
+CREATE INDEX ix_member_org ON member (organization_id, status);
 
 CREATE TABLE room (
-  org_id         uuid NOT NULL,
+  organization_id         uuid NOT NULL,
   id             uuid PRIMARY KEY,
   kind           smallint NOT NULL,         -- 1 dm, 2 channel_public, 3 channel_private
   name           text,                      -- NULL for dm
@@ -84,16 +84,16 @@ CREATE TABLE room (
   created_by     uuid NOT NULL,
   created_at     timestamptz NOT NULL DEFAULT now(),
   archived_at    timestamptz,
-  FOREIGN KEY (org_id, created_by) REFERENCES member (org_id, id),
+  FOREIGN KEY (organization_id, created_by) REFERENCES member (organization_id, id),
   CHECK ((kind = 1) = (dm_low IS NOT NULL AND dm_high IS NOT NULL)),
   CHECK (dm_low IS NULL OR dm_low <= dm_high)
 ) WITH (fillfactor = 70);                   -- room row is updated per message: allow HOT
-CREATE UNIQUE INDEX ux_room_dm ON room (org_id, dm_low, dm_high) WHERE kind = 1;
-CREATE INDEX ix_room_org_kind ON room (org_id, kind) WHERE archived_at IS NULL;
+CREATE UNIQUE INDEX ux_room_dm ON room (organization_id, dm_low, dm_high) WHERE kind = 1;
+CREATE INDEX ix_room_org_kind ON room (organization_id, kind) WHERE archived_at IS NULL;
 -- Do NOT index last_seq / member_count: it would defeat HOT updates on the hot row.
 
 CREATE TABLE room_member (
-  org_id         uuid NOT NULL,
+  organization_id         uuid NOT NULL,
   room_id        uuid NOT NULL REFERENCES room(id),
   member_id      uuid NOT NULL,
   role           smallint NOT NULL DEFAULT 1, -- 1 member, 2 moderator, 3 owner
@@ -104,9 +104,9 @@ CREATE TABLE room_member (
   notify_level   smallint NOT NULL DEFAULT 0, -- default / all / mentions / none
   muted_until    timestamptz,
   PRIMARY KEY (room_id, member_id),
-  FOREIGN KEY (org_id, member_id) REFERENCES member (org_id, id)
+  FOREIGN KEY (organization_id, member_id) REFERENCES member (organization_id, id)
 ) WITH (fillfactor = 80);
-CREATE INDEX ix_room_member_by_member ON room_member (org_id, member_id) INCLUDE (room_id);
+CREATE INDEX ix_room_member_by_member ON room_member (organization_id, member_id) INCLUDE (room_id);
 ```
 
 Leaving a room deletes the `room_member` row (and emits a system message). Membership
@@ -116,7 +116,7 @@ TBD: whether a new member of a private channel sees history before `joined_seq`
 
 ```sql
 CREATE TABLE message (
-  org_id           uuid NOT NULL,
+  organization_id           uuid NOT NULL,
   id               uuid PRIMARY KEY,             -- Guid.CreateVersion7()
   room_id          uuid NOT NULL REFERENCES room(id),
   seq              bigint NOT NULL,              -- per-room monotonic RoomSeq (1, 2, 3...)
@@ -140,14 +140,14 @@ CREATE TABLE message (
   UNIQUE (room_id, seq),
   CHECK (mod_seq >= seq)
 );
-CREATE UNIQUE INDEX ux_message_idem ON message (org_id, sender_id, client_msg_id)
+CREATE UNIQUE INDEX ux_message_idem ON message (organization_id, sender_id, client_msg_id)
   WHERE client_msg_id IS NOT NULL;
 CREATE INDEX ix_message_sync     ON message (room_id, mod_seq);
 CREATE INDEX ix_message_reply_to ON message (room_id, reply_to_message_id)
   WHERE reply_to_message_id IS NOT NULL;
 CREATE INDEX ix_message_pinned   ON message (room_id, seq) WHERE pinned_at IS NOT NULL;
 CREATE INDEX ix_message_fts      ON message USING gin (search_tsv);
-CREATE INDEX ix_message_created  ON message (org_id, created_at); -- retention sweeps
+CREATE INDEX ix_message_created  ON message (organization_id, created_at); -- retention sweeps
 ```
 
 Body is plain text with inline mention tokens (format TBD, e.g. `<@member-uuid>` /
@@ -157,17 +157,17 @@ The FTS column then indexes token text — strip tokens before indexing (generat
 
 ```sql
 CREATE TABLE message_mention (
-  org_id     uuid NOT NULL,
+  organization_id     uuid NOT NULL,
   room_id    uuid NOT NULL,
   seq        bigint NOT NULL,
   member_id  uuid NOT NULL,
   created_at timestamptz NOT NULL,
   PRIMARY KEY (room_id, seq, member_id)
 );
-CREATE INDEX ix_mention_inbox ON message_mention (org_id, member_id, created_at DESC);
+CREATE INDEX ix_mention_inbox ON message_mention (organization_id, member_id, created_at DESC);
 
 CREATE TABLE message_reaction (
-  org_id     uuid NOT NULL,
+  organization_id     uuid NOT NULL,
   room_id    uuid NOT NULL,
   seq        bigint NOT NULL,
   emoji      text NOT NULL,                 -- normalized shortcode or Unicode sequence
@@ -177,7 +177,7 @@ CREATE TABLE message_reaction (
 );
 
 CREATE TABLE message_revision (            -- restricted: admins/overseers/retention only
-  org_id     uuid NOT NULL,
+  organization_id     uuid NOT NULL,
   room_id    uuid NOT NULL,
   seq        bigint NOT NULL,
   rev        integer NOT NULL,
@@ -189,7 +189,7 @@ CREATE TABLE message_revision (            -- restricted: admins/overseers/reten
 );
 
 CREATE TABLE attachment (
-  org_id       uuid NOT NULL,
+  organization_id       uuid NOT NULL,
   id           uuid PRIMARY KEY,
   uploader_id  uuid NOT NULL,
   room_id      uuid,                        -- bound on send
@@ -208,7 +208,7 @@ CREATE INDEX ix_attachment_msg ON attachment (room_id, seq) WHERE room_id IS NOT
 CREATE INDEX ix_attachment_orphan ON attachment (created_at) WHERE room_id IS NULL;
 
 CREATE TABLE draft (
-  org_id              uuid NOT NULL,
+  organization_id              uuid NOT NULL,
   id                  uuid PRIMARY KEY,         -- Guid.CreateVersion7()
   member_id           uuid NOT NULL,
   room_id             uuid NOT NULL,
@@ -219,7 +219,7 @@ CREATE TABLE draft (
 );
 
 CREATE TABLE privileged_read_audit (      -- append-only
-  org_id     uuid NOT NULL,
+  organization_id     uuid NOT NULL,
   id         uuid PRIMARY KEY,              -- UUIDv7
   actor_id   uuid NOT NULL,
   room_id    uuid,
@@ -229,11 +229,11 @@ CREATE TABLE privileged_read_audit (      -- append-only
   reason     text,
   at         timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX ix_pra_org_at ON privileged_read_audit (org_id, at DESC);
+CREATE INDEX ix_pra_org_at ON privileged_read_audit (organization_id, at DESC);
 -- App role: GRANT INSERT, SELECT only; REVOKE UPDATE, DELETE. Purge by a separate role.
 
 CREATE TABLE notification_outbox (        -- written in the send tx; drained by push worker
-  org_id     uuid NOT NULL,
+  organization_id     uuid NOT NULL,
   id         uuid PRIMARY KEY,
   member_id  uuid NOT NULL,
   room_id    uuid NOT NULL,
@@ -250,14 +250,14 @@ CREATE INDEX ix_outbox_due ON notification_outbox (due_at);
 ```
 1. Authorize from in-memory membership cache (member in room, not archived, post_policy).
 2. SELECT id, seq, created_at FROM message
-     WHERE org_id=@OrgId AND sender_id=@Me AND client_msg_id=@ClientMsgId;   -- hit → return ack
+     WHERE organization_id=@OrgId AND sender_id=@Me AND client_msg_id=@ClientMsgId;   -- hit → return ack
 3. BEGIN
    UPDATE room SET last_seq = last_seq + 1
-     WHERE org_id=@OrgId AND id=@RoomId AND archived_at IS NULL RETURNING last_seq;  -- row lock
+     WHERE organization_id=@OrgId AND id=@RoomId AND archived_at IS NULL RETURNING last_seq;  -- row lock
    -- re-check membership inside the tx if the cache can be stale (kick race)
    INSERT INTO message (..., seq, mod_seq, ...) VALUES (..., @Seq, @Seq, ...);
    UPDATE attachment SET room_id=@RoomId, seq=@Seq
-     WHERE org_id=@OrgId AND id = ANY(@AttIds) AND uploader_id=@Me
+     WHERE organization_id=@OrgId AND id = ANY(@AttIds) AND uploader_id=@Me
        AND status=ready AND room_id IS NULL;          -- affected rows must equal count
    INSERT INTO message_mention ...;                    -- direct mentions only
    UPDATE room_member SET mention_count = mention_count + 1
@@ -286,7 +286,7 @@ UPDATE room_member rm
                          WHERE mm.room_id = rm.room_id AND mm.member_id = rm.member_id
                            AND mm.seq > GREATEST(rm.last_read_seq, LEAST(@Seq, r.last_seq)))
   FROM room r
- WHERE rm.org_id=@OrgId AND rm.room_id=@RoomId AND rm.member_id=@Me AND r.id = rm.room_id
+ WHERE rm.organization_id=@OrgId AND rm.room_id=@RoomId AND rm.member_id=@Me AND r.id = rm.room_id
 RETURNING rm.last_read_seq, rm.mention_count;
 
 -- Room list with capped unread (LIMIT 100 → "99+")
@@ -300,7 +300,7 @@ SELECT rm.room_id, r.kind, r.name, r.last_seq, r.meta_ver, rm.last_read_seq, rm.
           WHERE m.room_id = rm.room_id AND m.seq > rm.last_read_seq
             AND m.mention_all AND m.sender_id <> rm.member_id LIMIT 100) y) AS all_mentions
   FROM room_member rm JOIN room r ON r.id = rm.room_id
- WHERE rm.org_id = @OrgId AND rm.member_id = @Me;
+ WHERE rm.organization_id = @OrgId AND rm.member_id = @Me;
 ```
 
 If room-list latency becomes a problem, cache `(room_id, last_seq)` in memory (the node
@@ -310,10 +310,10 @@ owns the org) and compute unread only for rooms where `last_seq > last_read_seq`
 
 ```sql
 -- Backfill older page
-SELECT ... FROM message WHERE room_id=@RoomId AND org_id=@OrgId
+SELECT ... FROM message WHERE room_id=@RoomId AND organization_id=@OrgId
    AND seq < @BeforeSeq ORDER BY seq DESC LIMIT @Limit;
 -- Delta since cursor (new + changed rows, state-based)
-SELECT ... FROM message WHERE room_id=@RoomId AND org_id=@OrgId
+SELECT ... FROM message WHERE room_id=@RoomId AND organization_id=@OrgId
    AND mod_seq > @Since ORDER BY mod_seq LIMIT @Limit + 1;   -- +1 detects "limited"
 -- Reactions for returned rows
 SELECT seq, emoji, count(*), bool_or(member_id=@Me) FROM message_reaction
@@ -327,7 +327,7 @@ Options (decide before the first SaaS shard exceeds ~50 M messages):
 2. **Range by `id` (UUIDv7 boundaries = months)**: cheap retention by dropping partitions;
    but PK/unique constraints must include `id`, so `(room_id, seq)` and the idempotency
    key become non-unique per partition (uniqueness then relies on the counter + app check).
-3. **Hash by `org_id`**: balances big SaaS shards; does not help retention.
+3. **Hash by `organization_id`**: balances big SaaS shards; does not help retention.
 Retention per org differs, so dropping time partitions only works for orgs sharing a
 policy; per-org batched deletes are always required as a fallback.
 

@@ -1344,4 +1344,25 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>SessionEndedMessage</c>.</summary>
     public string SessionEndedMessage => this.Get(nameof(this.SessionEndedMessage));
+
+    /// <summary>Localized string <c>ReactionLikeName</c>.</summary>
+    public string ReactionLikeName => this.Get(nameof(this.ReactionLikeName));
+
+    /// <summary>Localized string <c>ReactionHeartName</c>.</summary>
+    public string ReactionHeartName => this.Get(nameof(this.ReactionHeartName));
+
+    /// <summary>Localized string <c>ReactionHahaName</c>.</summary>
+    public string ReactionHahaName => this.Get(nameof(this.ReactionHahaName));
+
+    /// <summary>Localized string <c>ReactionWowName</c>.</summary>
+    public string ReactionWowName => this.Get(nameof(this.ReactionWowName));
+
+    /// <summary>Localized string <c>ReactionCryName</c>.</summary>
+    public string ReactionCryName => this.Get(nameof(this.ReactionCryName));
+
+    /// <summary>Localized string <c>ReactionAngryName</c>.</summary>
+    public string ReactionAngryName => this.Get(nameof(this.ReactionAngryName));
+
+    /// <summary>Localized string <c>ReactionPickerAccessibleName</c>.</summary>
+    public string ReactionPickerAccessibleName => this.Get(nameof(this.ReactionPickerAccessibleName));
 }

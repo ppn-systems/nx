@@ -1,0 +1,210 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using NSubstitute;
+using Nx.UI.Components.Views;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Timeline;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests;
+
+/// <summary>Pins when a bubble offers the six-reaction Zalo picker and what the picker does.</summary>
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "NSubstitute doubles hold no unmanaged resources; the view model is disposed by the caller.")]
+[Collection("Headless")]
+public sealed class ZaloReactionPickerTests
+{
+    private static readonly string[] s_emojis = ["\U0001F44D", "\u2764\uFE0F", "\U0001F606", "\U0001F62E", "\U0001F62D", "\U0001F621"];
+
+    [Fact]
+    public async Task ZaloRoom_SentMessage_OffersExactlySixChoicesInContractOrder()
+    {
+        await WithEntryAsync(ExternalChannelKind.ZaloPersonal, false, Message(), entry =>
+        {
+            Assert.True(entry.HasReactionPicker);
+            Assert.False(entry.ShowQuickReact);
+            Assert.Equal(s_emojis, entry.ReactionChoices.Select(c => c.Emoji));
+            Assert.All(entry.ReactionChoices, c => Assert.False(string.IsNullOrEmpty(c.AccessibleName)));
+            return Task.CompletedTask;
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ZaloRoom_PickingEachChoice_InvokesToggleWithThatEmoji()
+    {
+        IWorkspaceSession session = Session(ExternalChannelKind.ZaloPersonal, false, Message());
+        List<string> toggled = [];
+        _ = session.ToggleReactionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                toggled.Add(call.ArgAt<string>(2));
+                return Task.FromResult<IReadOnlyList<ReactionSummaryItem>>([]);
+            });
+
+        await WithEntryAsync(session, entry =>
+        {
+            foreach (ReactionChoiceViewModel choice in entry.ReactionChoices)
+            {
+                choice.Command.Execute(null);
+            }
+
+            return Task.CompletedTask;
+        }).ConfigureAwait(true);
+
+        Assert.Equal(s_emojis, toggled);
+    }
+
+    [Fact]
+    public async Task ZaloRoom_AgentReactionEmoji_MarksOnlyThatChoiceSelected()
+    {
+        ChatMessageItem message = Message() with { Reactions = [new ReactionSummaryItem("\U0001F62E", 1, false), new ReactionSummaryItem("\U0001F62D", 1, true)] };
+        await WithEntryAsync(ExternalChannelKind.ZaloPersonal, false, message, entry =>
+        {
+            Assert.Equal(["\U0001F62D"], entry.ReactionChoices.Where(c => c.IsSelected).Select(c => c.Emoji));
+            return Task.CompletedTask;
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ZaloRoom_AccountUnavailable_PickerIsDisabled()
+    {
+        await WithEntryAsync(ExternalChannelKind.ZaloPersonal, true, Message(), entry =>
+        {
+            Assert.True(entry.HasReactionPicker);
+            Assert.False(entry.IsReactionPickerEnabled);
+            return Task.CompletedTask;
+        }).ConfigureAwait(true);
+        await WithEntryAsync(ExternalChannelKind.ZaloPersonal, false, Message(), entry =>
+        {
+            Assert.True(entry.IsReactionPickerEnabled);
+            return Task.CompletedTask;
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ZaloRoom_FailedOrRecalledOrNote_HasNoPicker()
+    {
+        ChatMessageItem[] messages =
+        [
+            Message() with { DeliveryState = MessageDeliveryState.Failed },
+            Message() with { IsRecalled = true, Body = string.Empty },
+            Message() with { IsInternalNote = true },
+        ];
+        foreach (ChatMessageItem message in messages)
+        {
+            await WithEntryAsync(ExternalChannelKind.ZaloPersonal, false, message, entry =>
+            {
+                Assert.False(entry.HasReactionPicker);
+                Assert.Empty(entry.ReactionChoices);
+                return Task.CompletedTask;
+            }).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task MessengerRoom_And_InternalRoom_KeepSingleQuickLikeAndNoPicker()
+    {
+        foreach (ExternalChannelKind kind in new[] { ExternalChannelKind.FacebookMessenger, ExternalChannelKind.None })
+        {
+            await WithEntryAsync(kind, false, Message(), entry =>
+            {
+                Assert.False(entry.HasReactionPicker);
+                Assert.Empty(entry.ReactionChoices);
+                Assert.True(entry.ShowQuickReact);
+                Assert.NotNull(entry.QuickReactCommand);
+                return Task.CompletedTask;
+            }).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ZaloRoom_RenderedBubble_FlyoutListsSixReactionItems()
+    {
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
+        int count = await headless.Dispatch(
+            async () =>
+            {
+                WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(
+                    Session(ExternalChannelKind.ZaloPersonal, false, Message()),
+                    new LocalizationService()).ConfigureAwait(true);
+                await using (vm.ConfigureAwait(true))
+                {
+                    ConversationTimelineView view = new() { DataContext = vm };
+                    Window window = HeadlessWindows.Track(new Window
+                    {
+                        Width = 900,
+                        Height = 700,
+                        Content = view,
+                        RequestedThemeVariant = ThemeVariant.Light,
+                    });
+                    window.Show();
+                    Dispatcher.UIThread.RunJobs();
+                    Button? picker = view.GetVisualDescendants().OfType<Button>()
+                        .FirstOrDefault(b => b.Flyout is MenuFlyout && b.IsVisible);
+                    Assert.NotNull(picker);
+                    return ((MenuFlyout)picker.Flyout!).Items.Count;
+                }
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(6, count);
+    }
+
+    private static ChatMessageItem Message()
+        => new()
+        {
+            MessageId = Guid.Parse("01930000-0000-7000-8000-00000000e401"),
+            RoomId = ChannelVmFixture.Room,
+            RoomSeq = 1,
+            SenderId = ChannelVmFixture.Contact,
+            SenderName = "Lan",
+            Body = "xin chào",
+            DeliveryState = MessageDeliveryState.Sent,
+            CreatedAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero),
+        };
+
+    private static IWorkspaceSession Session(ExternalChannelKind channel, bool unavailable, ChatMessageItem message)
+    {
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(OmnichannelPermissions.Handle));
+        ConversationRoomItem room = session.LoadRoomsAsync(CancellationToken.None).GetAwaiter().GetResult()[0] with
+        {
+            ExternalChannel = channel,
+            IsExternalSendUnavailable = unavailable,
+        };
+        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
+        _ = session.LoadCachedMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([message]));
+        _ = session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([message]));
+        return session;
+    }
+
+    private static Task WithEntryAsync(ExternalChannelKind channel, bool unavailable, ChatMessageItem message, Func<MessageEntryViewModel, Task> assert)
+        => WithEntryAsync(Session(channel, unavailable, message), assert);
+
+    private static async Task WithEntryAsync(IWorkspaceSession session, Func<MessageEntryViewModel, Task> assert)
+    {
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            MessageEntryViewModel entry = Assert.Single(vm.TimelineEntries.OfType<MessageEntryViewModel>());
+            await assert(entry).ConfigureAwait(true);
+        }
+    }
+}

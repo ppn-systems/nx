@@ -23,12 +23,12 @@ numbers are assigned by whoever owns the protocol catalog.
 `Organization` → `Member` → `Room` (`dm` | `channel_public` | `channel_private`) → `Message`.
 Replies are **inline quote-replies** in the same room's main timeline
 (`reply_to_message_id` / `ReplyToMessageId`, Zalo/Telegram style) — no child thread
-rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry `org_id`.
+rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry `organization_id`.
 
 ## Non-negotiables
 
-- **Org isolation is absolute.** Every table has `org_id`; every query filters by
-  `org_id` *and* the specific key. No query, cache key, group name or search may span
+- **Org isolation is absolute.** Every table has `organization_id`; every query filters by
+  `organization_id` *and* the specific key. No query, cache key, group name or search may span
   orgs. A member can only ever be resolved inside their own org.
 - **Server-assigned order.** Order is the per-room `room_seq` (bigint), allocated in the
   same transaction as the write: `UPDATE room SET last_seq = last_seq + 1 ... RETURNING
@@ -45,7 +45,7 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
   IDs or `long RoomSeq` return dedicated `*Reply` packets (`SendMessageReply`,
   `OpenRoomReply`).
 - **Idempotent send.** Client generates `client_msg_id` (UUIDv7) once per logical
-  message and reuses it on every retry. `UNIQUE (org_id, sender_id, client_msg_id)`.
+  message and reuses it on every retry. `UNIQUE (organization_id, sender_id, client_msg_id)`.
   Duplicate → return the original ack (same `id`, `seq`, `created_at`), never a second
   row. The send packet class is marked `[PacketIdempotent]` (documentation-only in
   Nalix; it does not enforce anything — the DB constraint does).
@@ -103,7 +103,7 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
 - Read receipts broadcast for every read in large channels.
 - Storing presigned URLs in the DB or in message payloads (they expire; issue on demand).
 - Push notification payload containing body, preview, file name or channel name.
-- Any table, cache or index without `org_id` as the leading tenant key.
+- Any table, cache or index without `organization_id` as the leading tenant key.
 - Multiplexing writes through a generic `ChatCommand` packet, or returning `MutationResult` when the client needs created `Guid` IDs or `long RoomSeq`.
 - Modelling replies as child thread rooms instead of inline `reply_to_message_id` quote-replies.
 
