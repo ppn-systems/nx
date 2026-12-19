@@ -15,6 +15,8 @@ using Nalix.Abstractions.Security;
 using Nalix.Framework.Injection;
 using Nalix.Framework.Injection.DI;
 using Nalix.Network.RateLimiting;
+using Nalix.Environment.Configuration;
+using Nalix.Runtime.Options;
 using Nx.Host.Configuration;
 using Xunit;
 
@@ -41,7 +43,7 @@ public sealed class ConnectionQuotaWebSocketIntegrationTests
     [Fact]
     public async Task ForwardedAddress_QuotaOfThree_RefusesTheFourthAndStillAdmitsAnotherAddress()
     {
-        await this.RunAsync(ThrottlingOptions.Parse("3", "100", null), async connect =>
+        await this.RunAsync(ThrottlingOptions.Parse("3", "100", null, null), async connect =>
         {
             for (int i = 0; i < 3; i++)
             {
@@ -50,6 +52,20 @@ public sealed class ConnectionQuotaWebSocketIntegrationTests
 
             _ = await Assert.ThrowsAsync<WebSocketException>(() => connect(Office)).ConfigureAwait(false);
             _ = await connect(Other).ConfigureAwait(false);
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Apply_SetsGlobalBucketThroughStandardTokenBucketOptions()
+    {
+        await this.RunAsync(ThrottlingOptions.Parse(null, null, "321", "45"), _ =>
+        {
+            TokenBucketOptions bucket = ConfigurationManager.Instance.Get<TokenBucketOptions>();
+            Assert.Equal(321, bucket.CapacityTokens);
+            Assert.Equal(45.0, bucket.RefillTokensPerSecond);
+            Assert.Equal(30, bucket.HardLockoutSeconds);
+            Assert.Equal(5, bucket.MaxSoftViolations);
+            return Task.CompletedTask;
         }).ConfigureAwait(true);
     }
 

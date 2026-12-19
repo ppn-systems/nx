@@ -11,6 +11,7 @@ using Nalix.Network.Options;
 using Nalix.Runtime.Groups;
 using Nalix.Runtime.Handlers;
 using Nalix.Runtime.Middleware.Standard;
+using Nalix.Runtime.Throttling;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Omnichannel;
@@ -26,7 +27,6 @@ using Nx.Handlers.Protocol;
 using Nx.Handlers.Realtime;
 using Nx.Handlers.Session;
 using Nx.Handlers.Storage;
-using Nx.Handlers.Throttling;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
 
@@ -230,12 +230,15 @@ internal static class Startup
 
         _ = builder.ConfigureDispatchOptions(o =>
         {
-            // The limiter is per host: a process-wide per-address bucket would leak lockout state between hosts in one process.
-            ScopedRateLimiter limiter = new(options.Throttling.RateLimit, TimeProvider.System);
-            InstanceManager.Instance.Register(limiter);
+            // The limiters are per host: a process-wide per-address bucket would leak lockout state between hosts in one process.
+            // The bucket is registered first because PolicyRateLimiter resolves TokenBucketLimiter from InstanceManager in its constructor.
+            TokenBucketLimiter bucket = new();
+            InstanceManager.Instance.Register(bucket);
+            PolicyRateLimiter policy = new();
+            InstanceManager.Instance.Register(policy);
             _ = o.WithMiddleware(new PermissionMiddleware())
                  .WithMiddleware(new ProtocolGateMiddleware(registry, logger))
-                 .WithMiddleware(new ScopedRateLimitMiddleware(limiter, logger))
+                 .WithMiddleware(new RateLimitMiddleware(policy, bucket))
                  .WithMiddleware(new TimeoutMiddleware())
                  .WithMiddleware(new OrganizationScopeMiddleware(registry, logger, rbacService))
                  .WithMiddleware(new HandlerFaultMiddleware(logger))

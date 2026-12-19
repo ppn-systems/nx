@@ -65,7 +65,7 @@ internal sealed class HostOptions
     /// <summary>Trusted-proxy real client address settings (<c>NX_TRUSTED_PROXIES</c>, <c>NX_CLIENT_IP_HEADER</c>).</summary>
     public ClientAddressOptions ClientAddress { get; init; } = new();
 
-    /// <summary>Per-address connection quotas and packet-limit multiple (<c>NX_MAX_CONNECTIONS_PER_IP</c>, <c>NX_CONNECT_ATTEMPTS_PER_IP_WINDOW</c>, <c>NX_RATE_LIMIT_IP_FACTOR</c>).</summary>
+    /// <summary>Per-address connection quotas and global token bucket (<c>NX_MAX_CONNECTIONS_PER_IP</c>, <c>NX_CONNECT_ATTEMPTS_PER_IP_WINDOW</c>, <c>NX_RATE_LIMIT_CAPACITY</c>, <c>NX_RATE_LIMIT_REFILL_PER_SECOND</c>).</summary>
     public ThrottlingOptions Throttling { get; init; } = new();
 
     public static HostOptions FromEnvironment()
@@ -122,7 +122,7 @@ internal sealed class HostOptions
             StorageTicketSecret = ReadOptional("NX_STORAGE_TICKET_SECRET"),
             WebSocketAllowedOrigins = ParseAllowedOrigins(Environment.GetEnvironmentVariable(AllowedOriginsVariable)),
             ClientAddress = ClientAddressOptions.Parse(ReadOptional(ClientAddressOptions.TrustedProxiesVariable), ReadOptional(ClientAddressOptions.HeaderVariable)),
-            Throttling = ThrottlingOptions.Parse(ReadOptional(ThrottlingOptions.MaxConnectionsPerIpVariable), ReadOptional(ThrottlingOptions.ConnectAttemptsVariable), ReadOptional(ThrottlingOptions.AddressFactorVariable)),
+            Throttling = ThrottlingOptions.Parse(ReadOptional(ThrottlingOptions.MaxConnectionsPerIpVariable), ReadOptional(ThrottlingOptions.ConnectAttemptsVariable), ReadOptional(ThrottlingOptions.RateLimitCapacityVariable), ReadOptional(ThrottlingOptions.RateLimitRefillVariable)),
         };
     }
 

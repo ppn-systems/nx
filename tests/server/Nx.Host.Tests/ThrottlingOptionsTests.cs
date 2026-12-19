@@ -12,21 +12,21 @@ public sealed class ThrottlingOptionsTests
     [Fact]
     public void Parse_NullEmptyAndWhitespace_UseOfficeSizedDefaults()
     {
-        ThrottlingOptions options = ThrottlingOptions.Parse(null, "", "  ");
+        ThrottlingOptions options = ThrottlingOptions.Parse(null, "", "  ", null);
         Assert.Equal(600, options.MaxConnectionsPerIp);
         Assert.Equal(1500, options.ConnectAttemptsPerWindow);
-        Assert.Equal(50, options.AddressFactor);
-        Assert.Equal(50, options.RateLimit.AddressFactor);
+        Assert.Equal(1500, options.RateLimitCapacity);
+        Assert.Equal(200, options.RateLimitRefillPerSecond);
     }
 
     [Fact]
     public void Parse_ValidValues_AreUsed()
     {
-        ThrottlingOptions options = ThrottlingOptions.Parse(" 3 ", "100", "7");
+        ThrottlingOptions options = ThrottlingOptions.Parse(" 3 ", "100", "7", "9");
         Assert.Equal(3, options.MaxConnectionsPerIp);
         Assert.Equal(100, options.ConnectAttemptsPerWindow);
-        Assert.Equal(7, options.AddressFactor);
-        Assert.Equal(7, options.RateLimit.AddressFactor);
+        Assert.Equal(7, options.RateLimitCapacity);
+        Assert.Equal(9, options.RateLimitRefillPerSecond);
     }
 
     [Theory]
@@ -37,7 +37,7 @@ public sealed class ThrottlingOptionsTests
     public void Parse_InvalidPerIp_ThrowsNamingTheVariableOnly(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        AssertRejected(() => ThrottlingOptions.Parse(value, null, null), ThrottlingOptions.MaxConnectionsPerIpVariable, value);
+        AssertRejected(() => ThrottlingOptions.Parse(value, null, null, null), ThrottlingOptions.MaxConnectionsPerIpVariable, value);
     }
 
     [Theory]
@@ -48,18 +48,29 @@ public sealed class ThrottlingOptionsTests
     public void Parse_InvalidWindow_ThrowsNamingTheVariableOnly(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        AssertRejected(() => ThrottlingOptions.Parse(null, value, null), ThrottlingOptions.ConnectAttemptsVariable, value);
+        AssertRejected(() => ThrottlingOptions.Parse(null, value, null, null), ThrottlingOptions.ConnectAttemptsVariable, value);
     }
 
     [Theory]
     [InlineData("0")]
     [InlineData("-1")]
     [InlineData("abc")]
-    [InlineData("1001")]
-    public void Parse_InvalidFactor_ThrowsNamingTheVariableOnly(string value)
+    [InlineData("1000001")]
+    public void Parse_InvalidCapacity_ThrowsNamingTheVariableOnly(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        AssertRejected(() => ThrottlingOptions.Parse(null, null, value), ThrottlingOptions.AddressFactorVariable, value);
+        AssertRejected(() => ThrottlingOptions.Parse(null, null, value, null), ThrottlingOptions.RateLimitCapacityVariable, value);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("abc")]
+    [InlineData("100001")]
+    public void Parse_InvalidRefill_ThrowsNamingTheVariableOnly(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        AssertRejected(() => ThrottlingOptions.Parse(null, null, null, value), ThrottlingOptions.RateLimitRefillVariable, value);
     }
 
     private static void AssertRejected(Func<ThrottlingOptions> parse, string variable, string value)
