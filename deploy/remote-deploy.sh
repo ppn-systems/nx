@@ -8,6 +8,18 @@ deploy_path="${1:?usage: remote-deploy.sh <deploy_path> <version>}"
 version="${2:?usage: remote-deploy.sh <deploy_path> <version>}"
 cd "$deploy_path"
 umask 077
+# shellcheck disable=SC1091
+. ./deploy-lib.sh
+
+# Runs on every exit path (login failure, gate failure, rollback, set -e abort): the registry
+# credential and the config fragment never stay on the host.
+cleanup() {
+  local rc=$?
+  rm -f .env.fragment .ghcr-login
+  docker logout ghcr.io >/dev/null 2>&1 || true
+  return "$rc"
+}
+trap cleanup EXIT
 
 touch .env
 # .env.previous always holds the last HEALTHY configuration: it is refreshed only
@@ -24,12 +36,10 @@ while IFS= read -r line || [ -n "$line" ]; do
   printf "%s='%s'\n" "$key" "$value" >> .env.tmp
   mv .env.tmp .env
 done < .env.fragment
-rm -f .env.fragment
 
 # shellcheck disable=SC1091
 . ./.ghcr-login
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin >/dev/null
-rm -f .ghcr-login
 
 compose_base=(docker compose -f docker-compose.yml --env-file .env)
 all_connectors=(zalo messenger)
@@ -79,32 +89,6 @@ stop_deselected_connectors() {
 
 resolve_profiles
 
-healthy() {
-  local svc cid state restarts health
-  while IFS= read -r svc; do
-    # One-shot init containers exit by design.
-    case "$svc" in *-init) continue ;; esac
-    cid="$(compose ps -q "$svc")"
-    [ -n "$cid" ] || return 1
-    state="$(docker inspect -f '{{.State.Status}}' "$cid")"
-    restarts="$(docker inspect -f '{{.RestartCount}}' "$cid")"
-    health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid")"
-    [ "$state" = "running" ] || return 1
-    [ "$restarts" = "0" ] || return 1
-    [ "$health" = "none" ] || [ "$health" = "healthy" ] || return 1
-  done < <(compose config --services)
-  docker run --rm --network nx_default curlimages/curl:8.11.1 \
-    -fsS --max-time 5 http://sidecar:8080/healthz >/dev/null
-}
-
-gate() {
-  for _ in {1..24}; do
-    if healthy; then return 0; fi
-    sleep 5
-  done
-  return 1
-}
-
 # `up -d` waits for the one-shot *-init services to complete. Bound it so an image that never
 # exits them (e.g. one that ignores NX_MIGRATE_ONLY) fails fast instead of hanging until the job times out.
 up_timeout="${NX_DEPLOY_UP_TIMEOUT:-300}"
@@ -119,15 +103,30 @@ deploy_stack() {
   return "$rc"
 }
 
+# Hook for prompt 143 (pre-deploy database backup). Intentionally empty here.
+pre_deploy_backup_hook() { :; }
+
+pre_deploy_checks() {
+  local previous_tag
+  previous_tag="$(rollback_target .env.previous "$version" || true)"
+  echo "Previous healthy tag: ${previous_tag:-none}; deploying $version"
+  prune_unused_images
+  check_free_space "$(docker info -f '{{.DockerRootDir}}')" "${NX_DEPLOY_MIN_FREE_KB:-2097152}" || return 1
+  pre_deploy_backup_hook
+}
+
+pre_deploy_checks || exit 1
+
 if deploy_stack && gate; then
   cp .env .env.previous
+  prune_unused_images
   echo "Deployed version $version: healthy."
   exit 0
 fi
 
 echo "Deploy or health gate failed for $version." >&2
 compose ps >&2 || true
-previous="$(grep '^NX_IMAGE_TAG=' .env.previous | tail -n1 | cut -d= -f2- | tr -d "'" || true)"
+previous="$(rollback_target .env.previous "$version" || true)"
 if [ -n "$previous" ] && [ "$previous" != "$version" ]; then
   echo "Rolling back to $previous" >&2
   cp .env.previous .env

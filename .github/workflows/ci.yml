@@ -97,6 +97,12 @@ jobs:
         with:
           github-token: ${{ secrets.GH_PACKAGES_TOKEN || github.token }}
 
+      - name: Deploy script tests
+        if: matrix.shard == 'light'
+        shell: bash
+        timeout-minutes: 2
+        run: bash deploy/remote-deploy.test.sh
+
       - name: Build
         shell: bash
         env:

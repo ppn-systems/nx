@@ -24,11 +24,12 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 
 | Name | Secret or Variable | Required now / Reserved (feature) | Used by (workflow/service) | How to obtain/generate | Example format |
 |:--|:--|:--|:--|:--|:--|
-| `DEPLOY_SSH_PRIVATE_KEY` | Secret | Required now | deploy.yml | `ssh-keygen -t ed25519 -f nx-deploy -C nx-deploy`; public key vào `authorized_keys` của user deploy | `-----BEGIN OPENSSH PRIVATE KEY-----…` |
-| `CF_ACCESS_CLIENT_ID` | Secret | Required now | deploy.yml | Cloudflare Zero Trust → Access → Service Auth → Service Tokens | `xxxx.access` |
-| `CF_ACCESS_CLIENT_SECRET` | Secret | Required now | deploy.yml | Hiện một lần khi tạo service token | chuỗi hex 64 ký tự |
+| `DEPLOY_HOST` | Secret | Required now | deploy.yml | Hostname hoặc IP của host deploy (SSH trực tiếp); khác nhau theo environment | `deploy-staging.example.com` |
+| `DEPLOY_PORT` | Secret | Optional (mặc định `22`) | deploy.yml | Cổng SSH nếu đổi khỏi 22 (xem `host-hardening.md`); khi khác 22, dòng `known_hosts` dùng dạng `[host]:port` | `22` |
+| `DEPLOY_USER` | Secret | Required now | deploy.yml | User deploy trên host (thuộc nhóm `docker`, không có sudo) | `deploy` |
+| `DEPLOY_SSH_KEY` | Secret | Required now | deploy.yml | `ssh-keygen -t ed25519 -f nx-deploy-<env> -C nx-deploy-<env>`; **một khóa riêng cho mỗi environment**; public key vào `authorized_keys` của user deploy | `-----BEGIN OPENSSH PRIVATE KEY-----…` |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Secret | Required now | service `cloudflared` | Zero Trust → Networks → Tunnels → tunnel của environment → Install connector | `eyJhIjoi…` |
-| `GHCR_PULL_TOKEN` | Secret | Required now | deploy.yml (docker login trên host) | Classic PAT với scope `read:packages` (GHCR không hỗ trợ fine-grained PAT) | `ghp_…` |
+| `GHCR_PULL_TOKEN` | Secret | Optional | deploy.yml (docker login trên host) | Mặc định deploy dùng `GITHUB_TOKEN` ngắn hạn (`packages: read`). Chỉ đặt PAT classic `read:packages` nếu GHCR trả `denied`: trước hết cấp quyền Read cho repository ở mỗi package (Package settings → Manage Actions access), nếu vẫn không được thì dùng PAT | `ghp_…` |
 | `POSTGRES_PASSWORD` | Secret | Required now | postgres, postgres-roles-init, migrate-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_DB_RUNTIME_PASSWORD` | Secret | Required now | host, sidecar, connector-zalo, connector-messenger, fcm, postgres-roles-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_STORAGE_TICKET_SECRET` | Secret | Required now | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
@@ -50,9 +51,8 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 
 | Name | Secret or Variable | Required now / Reserved (feature) | Used by (workflow/service) | How to obtain/generate | Example format |
 |:--|:--|:--|:--|:--|:--|
-| `DEPLOY_SSH_HOST` | Variable | Required now | deploy.yml | Hostname SSH qua Cloudflare Access | `ssh-staging.example.com` |
-| `DEPLOY_SSH_USER` | Variable | Required now | deploy.yml | User trên host (thuộc nhóm `docker`) | `deploy` |
 | `DEPLOY_PATH` | Variable | Required now | deploy.yml | Thư mục stack trên host | `/opt/nx` |
+| `DEPLOY_SSH_KNOWN_HOSTS` | Variable | Required now | deploy.yml | Đúng một dòng `ssh-ed25519 <base64>` (khóa công khai của host, không có cột host); lấy và kiểm tra vân tay theo `host-hardening.md`. Thiếu hoặc sai thì deploy dừng trước khi mở kết nối | `ssh-ed25519 AAAAC3Nza…` |
 | `NX_SIDECAR_PUBLIC_URL` | Variable | Required now | host | URL công khai của sidecar qua tunnel | `https://files.example.com` |
 | `NX_S3_ENDPOINT` | Variable | Required now | sidecar, connector-zalo | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
 | `NX_S3_PUBLIC_ENDPOINT` | Variable | Required now | sidecar | Endpoint mà client dùng cho presigned URL (có thể trùng endpoint) | `https://<account>.r2.cloudflarestorage.com` |
@@ -94,11 +94,12 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 
 | Name | Secret or Variable | Required now / Reserved (feature) | Used by (workflow/service) | How to obtain/generate | Example format |
 |:--|:--|:--|:--|:--|:--|
-| `DEPLOY_SSH_PRIVATE_KEY` | Secret | Required now | deploy.yml | `ssh-keygen -t ed25519 -f nx-deploy -C nx-deploy`; public key vào `authorized_keys` của user deploy | `-----BEGIN OPENSSH PRIVATE KEY-----…` |
-| `CF_ACCESS_CLIENT_ID` | Secret | Required now | deploy.yml | Cloudflare Zero Trust → Access → Service Auth → Service Tokens | `xxxx.access` |
-| `CF_ACCESS_CLIENT_SECRET` | Secret | Required now | deploy.yml | Hiện một lần khi tạo service token | chuỗi hex 64 ký tự |
+| `DEPLOY_HOST` | Secret | Required now | deploy.yml | Hostname hoặc IP của host deploy (SSH trực tiếp); khác nhau theo environment | `deploy-staging.example.com` |
+| `DEPLOY_PORT` | Secret | Optional (mặc định `22`) | deploy.yml | Cổng SSH nếu đổi khỏi 22 (xem `host-hardening.md`); khi khác 22, dòng `known_hosts` dùng dạng `[host]:port` | `22` |
+| `DEPLOY_USER` | Secret | Required now | deploy.yml | User deploy trên host (thuộc nhóm `docker`, không có sudo) | `deploy` |
+| `DEPLOY_SSH_KEY` | Secret | Required now | deploy.yml | `ssh-keygen -t ed25519 -f nx-deploy-<env> -C nx-deploy-<env>`; **một khóa riêng cho mỗi environment**; public key vào `authorized_keys` của user deploy | `-----BEGIN OPENSSH PRIVATE KEY-----…` |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Secret | Required now | service `cloudflared` | Zero Trust → Networks → Tunnels → tunnel của environment → Install connector | `eyJhIjoi…` |
-| `GHCR_PULL_TOKEN` | Secret | Required now | deploy.yml (docker login trên host) | Classic PAT với scope `read:packages` (GHCR không hỗ trợ fine-grained PAT) | `ghp_…` |
+| `GHCR_PULL_TOKEN` | Secret | Optional | deploy.yml (docker login trên host) | Mặc định deploy dùng `GITHUB_TOKEN` ngắn hạn (`packages: read`). Chỉ đặt PAT classic `read:packages` nếu GHCR trả `denied`: trước hết cấp quyền Read cho repository ở mỗi package (Package settings → Manage Actions access), nếu vẫn không được thì dùng PAT | `ghp_…` |
 | `POSTGRES_PASSWORD` | Secret | Required now | postgres, postgres-roles-init, migrate-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_DB_RUNTIME_PASSWORD` | Secret | Required now | host, sidecar, connector-zalo, connector-messenger, fcm, postgres-roles-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_STORAGE_TICKET_SECRET` | Secret | Required now | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
@@ -120,9 +121,8 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 
 | Name | Secret or Variable | Required now / Reserved (feature) | Used by (workflow/service) | How to obtain/generate | Example format |
 |:--|:--|:--|:--|:--|:--|
-| `DEPLOY_SSH_HOST` | Variable | Required now | deploy.yml | Hostname SSH qua Cloudflare Access | `ssh-staging.example.com` |
-| `DEPLOY_SSH_USER` | Variable | Required now | deploy.yml | User trên host (thuộc nhóm `docker`) | `deploy` |
 | `DEPLOY_PATH` | Variable | Required now | deploy.yml | Thư mục stack trên host | `/opt/nx` |
+| `DEPLOY_SSH_KNOWN_HOSTS` | Variable | Required now | deploy.yml | Đúng một dòng `ssh-ed25519 <base64>` (khóa công khai của host, không có cột host); lấy và kiểm tra vân tay theo `host-hardening.md`. Thiếu hoặc sai thì deploy dừng trước khi mở kết nối | `ssh-ed25519 AAAAC3Nza…` |
 | `NX_SIDECAR_PUBLIC_URL` | Variable | Required now | host | URL công khai của sidecar qua tunnel | `https://files.example.com` |
 | `NX_S3_ENDPOINT` | Variable | Required now | sidecar, connector-zalo | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
 | `NX_S3_PUBLIC_ENDPOINT` | Variable | Required now | sidecar | Endpoint mà client dùng cho presigned URL (có thể trùng endpoint) | `https://<account>.r2.cloudflarestorage.com` |
