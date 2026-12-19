@@ -1,6 +1,7 @@
 # 179 — Widen Zalo inbound media to video, voice and files, and outbound to PDF
 
 > **Coordinator decisions (binding, override anything below):**
+> - Owner directive: never abbreviate "Org". Every NEW identifier, file, test, SQL object, resx key or packet name spells "Organization". Do not rename existing `Org*` names: prompt 180 does that.
 > - All binding decisions in this prompt are approved as written: kind mapping, the 25/50 MiB caps, serialised downloads, `connector-zalo` mem_limit 512m, ADTS AAC sniffing, outbound PDF only.
 > - Messenger outbound and the Avalonia inbox attachment composer stay out of scope; list them as follow-ups only.
 > - Never raise an architecture budget. The only allowed architecture-test edit is the mem_limit assertion, and only if a test pins that value.
