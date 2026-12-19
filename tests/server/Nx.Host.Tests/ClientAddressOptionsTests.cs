@@ -1,0 +1,137 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.IO;
+using System.Net;
+using Nalix.Network.Options;
+using Nx.Host.Configuration;
+using Xunit;
+
+namespace Nx.Host.Tests;
+
+public sealed class ClientAddressOptionsTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "nx-client-ip-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir))
+        {
+            Directory.Delete(_dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Parse_Unset_IsDisabledWithCfConnectingIpHeader()
+    {
+        ClientAddressOptions options = ClientAddressOptions.Parse(null, null);
+
+        Assert.False(options.Enabled);
+        Assert.Empty(options.TrustedProxies);
+        Assert.Equal(ForwardedClientIpHeader.CfConnectingIp, options.Header);
+    }
+
+    [Fact]
+    public void Parse_ListWithCidrAndBareIp_NormalizesToCanonicalNetworks()
+    {
+        ClientAddressOptions options = ClientAddressOptions.Parse("172.30.77.2/32, 10.0.0.5", null);
+
+        Assert.True(options.Enabled);
+        Assert.Equal(2, options.TrustedProxies.Count);
+        Assert.Equal(IPAddress.Parse("172.30.77.2"), options.TrustedProxies[0].BaseAddress);
+        Assert.Equal(32, options.TrustedProxies[0].PrefixLength);
+        Assert.Equal(IPAddress.Parse("10.0.0.5"), options.TrustedProxies[1].BaseAddress);
+        Assert.Equal(32, options.TrustedProxies[1].PrefixLength);
+    }
+
+    [Theory]
+    [InlineData("0.0.0.0/0")]
+    [InlineData("::/0")]
+    public void Parse_ZeroPrefix_Throws(string entry)
+    {
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => ClientAddressOptions.Parse(entry, null));
+
+        Assert.Contains("NX_TRUSTED_PROXIES", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(entry, ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Parse_InvalidEntry_ThrowsNamingVariableAndIndexOnly()
+    {
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => ClientAddressOptions.Parse("10.0.0.1, not-an-ip", null));
+
+        Assert.Contains("NX_TRUSTED_PROXIES", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("2", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("not-an-ip", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Parse_MoreThan64Entries_Throws()
+    {
+        string[] entries = new string[65];
+        for (int i = 0; i < entries.Length; i++)
+        {
+            entries[i] = "10.0.0." + (i + 1);
+        }
+
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => ClientAddressOptions.Parse(string.Join(',', entries), null));
+        Assert.Contains("NX_TRUSTED_PROXIES", ex.Message, StringComparison.Ordinal);
+
+        Assert.Equal(64, ClientAddressOptions.Parse(string.Join(',', entries[..64]), null).TrustedProxies.Count);
+    }
+
+    [Fact]
+    public void Parse_Header_IsCaseInsensitiveAndRejectsUnknownAndNumericValues()
+    {
+        Assert.Equal(ForwardedClientIpHeader.XForwardedFor, ClientAddressOptions.Parse(null, "xforwardedfor").Header);
+        Assert.Equal(ForwardedClientIpHeader.Auto, ClientAddressOptions.Parse(null, "Auto").Header);
+
+        foreach (string bad in new[] { "bogus", "1" })
+        {
+            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => ClientAddressOptions.Parse(null, bad));
+            Assert.Contains("NX_CLIENT_IP_HEADER", ex.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(bad, ex.Message.Replace("NX_CLIENT_IP_HEADER", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void WriteTrustedProxiesFile_WritesOneCanonicalNetworkPerLine()
+    {
+        ClientAddressOptions.Parse("172.30.77.2/32, 10.0.0.0/8", null).WriteTrustedProxiesFile(_dir);
+
+        string[] lines = File.ReadAllLines(Path.Combine(_dir, ClientAddressOptions.TrustedProxiesFileName));
+        Assert.Equal(["172.30.77.2/32", "10.0.0.0/8"], lines);
+        _ = Assert.Single(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public void WriteTrustedProxiesFile_EmptyList_TruncatesPreviousContent()
+    {
+        _ = Directory.CreateDirectory(_dir);
+        string path = Path.Combine(_dir, ClientAddressOptions.TrustedProxiesFileName);
+        File.WriteAllText(path, "203.0.113.0/24\n");
+
+        ClientAddressOptions.Parse(null, null).WriteTrustedProxiesFile(_dir);
+
+        Assert.True(File.Exists(path));
+        Assert.Equal(string.Empty, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Apply_Disabled_DoesNotEnableForwardedHeaders()
+    {
+        ClientAddressOptions options = ClientAddressOptions.Parse(null, "XRealIp");
+
+        Assert.False(options.Enabled);
+    }
+
+    [Fact]
+    public void Apply_Enabled_SetsRequireTrustedProxyAndHeader()
+    {
+        ClientAddressOptions options = ClientAddressOptions.Parse("172.30.77.2/32", "XForwardedFor");
+
+        Assert.True(options.Enabled);
+        Assert.Equal(ForwardedClientIpHeader.XForwardedFor, options.Header);
+    }
+}

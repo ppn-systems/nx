@@ -62,6 +62,9 @@ internal static class Startup
             logger.AllowedOriginsNotConfigured(HostOptions.AllowedOriginsVariable);
         }
 
+        // Nalix reads the trusted-proxy list when the connection guard is created, so the file must exist before the hub.
+        options.ClientAddress.WriteTrustedProxiesFile(Nalix.Environment.IO.Directories.ConfigurationDirectory);
+
         ConnectionHub connectionHub = new();
         InMemoryGroupStore groupStore = new();
         GroupMembershipObserver groupObserver = new(connectionHub, groupStore);
@@ -157,6 +160,7 @@ internal static class Startup
             })
             .Configure<ConnectionGuardOptions>(o => o.MaxConnections = options.MaxConnections)
             .MapHandlers(() => new WireHelloHandlers(registry));
+        builder = options.ClientAddress.Apply(builder);
 
         if (identityService is not null && realtimePublisher is not null)
         {
