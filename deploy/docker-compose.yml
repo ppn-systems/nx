@@ -137,6 +137,7 @@ services:
       NX_SIDECAR_PUBLIC_URL: ${NX_SIDECAR_PUBLIC_URL?}
       NX_SIDECAR_INTERNAL_URL: http://sidecar:8080
       NX_STORAGE_TICKET_SECRET: ${NX_STORAGE_TICKET_SECRET?}
+      NX_PAGE_TOKEN_KEY: ${NX_PAGE_TOKEN_KEY:-}
       NX_BOOTSTRAP_ORG_SLUG: ${NX_BOOTSTRAP_ORG_SLUG:-}
       NX_BOOTSTRAP_ORG_NAME: ${NX_BOOTSTRAP_ORG_NAME:-}
       NX_BOOTSTRAP_OWNER_EMAIL: ${NX_BOOTSTRAP_OWNER_EMAIL:-}
@@ -203,7 +204,7 @@ services:
     environment:
       NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
       NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx_runtime;Password=${NX_DB_RUNTIME_PASSWORD?}
-      NX_MESSENGER_PAGE_TOKENS: ${NX_MESSENGER_PAGE_TOKENS:-}
+      NX_PAGE_TOKEN_KEY: ${NX_PAGE_TOKEN_KEY:-}
 
   # Push satellite: outbound-only (no ports). Providers without credentials stay disabled.
   fcm:

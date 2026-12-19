@@ -60,6 +60,9 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5432, Level = LogLevel.Warning, Message = "Stored Page token of account {ChannelAccountId} cannot be read (wrong key, tampered or foreign blob); reconnect the Page.")]
     public static partial void PageTokenUnreadable(this ILogger logger, Guid channelAccountId);
 
+    [LoggerMessage(EventId = 5433, Level = LogLevel.Warning, Message = "NX_PAGE_TOKEN_KEY is not set; stored Page tokens cannot be read and no Page can send until it is configured.")]
+    public static partial void PageTokenKeyAbsent(this ILogger logger);
+
     [LoggerMessage(EventId = 5431, Level = LogLevel.Critical, Message = "Refusing to start: database role {Role} has superuser={Super} bypassrls={Bypass}; row-level security would not be enforced. Use a non-superuser, non-BYPASSRLS login role (see docs/deploy/README.md).")]
     public static partial void PrivilegedRoleRefused(this ILogger logger, string role, bool super, bool bypass);
 }

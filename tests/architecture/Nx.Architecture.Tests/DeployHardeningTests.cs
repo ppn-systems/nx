@@ -137,7 +137,7 @@ public sealed class DeployHardeningTests
 
             Assert.DoesNotContain("<<<\"$DEPLOY_", line, StringComparison.Ordinal);
             Assert.DoesNotContain("<<<\"$VERSION", line, StringComparison.Ordinal);
-            Assert.DoesNotContain("<<<\"$NX_MESSENGER_PAGE_TOKENS", line, StringComparison.Ordinal);
+            Assert.DoesNotContain("<<<\"$NX_PAGE_TOKEN_KEY", line, StringComparison.Ordinal);
         }
 
         Assert.Contains("matches() { [[ $1 != *$'\\n'* && $1 != *$'\\r'* && $1 =~ $2 ]]; }", workflow, StringComparison.Ordinal);

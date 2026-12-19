@@ -16,12 +16,12 @@ public sealed partial class MessengerDeploymentWiringTests
     private const string RuntimeConnection = "Username=nx_runtime;Password=${NX_DB_RUNTIME_PASSWORD?}";
 
     private static readonly string[] s_secretKeys =
-        ["FACEBOOK_APP_SECRET", "FACEBOOK_APP_SECRET_PREVIOUS", "FACEBOOK_VERIFY_TOKEN", "NX_MESSENGER_PAGE_TOKENS"];
+        ["FACEBOOK_APP_SECRET", "FACEBOOK_APP_SECRET_PREVIOUS", "FACEBOOK_VERIFY_TOKEN", "NX_PAGE_TOKEN_KEY"];
 
     [GeneratedRegex(@"^  \S", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex NextServiceLine();
 
-    [GeneratedRegex(@"echo.*\$\{?(FACEBOOK_|NX_MESSENGER_PAGE_TOKENS|NX_DB_RUNTIME_PASSWORD)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"echo.*\$\{?(FACEBOOK_|NX_PAGE_TOKEN_KEY|NX_DB_RUNTIME_PASSWORD)", RegexOptions.CultureInvariant)]
     private static partial Regex EchoOfSecret();
 
     private static string Read(string relative) => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative));
@@ -83,12 +83,64 @@ public sealed partial class MessengerDeploymentWiringTests
     }
 
     [Fact]
-    public void ConnectorMessenger_ReceivesOnlyPageTokensAndDatabase()
+    public void ConnectorMessenger_ReceivesOnlyPageTokenKeyAndDatabase()
     {
         HashSet<string> keys = EnvironmentKeys(Service("connector-messenger"));
         Assert.True(
-            keys.SetEquals(["NX_ENVIRONMENT", "NX_POSTGRES_CONNECTION_STRING", "NX_MESSENGER_PAGE_TOKENS"]),
+            keys.SetEquals(["NX_ENVIRONMENT", "NX_POSTGRES_CONNECTION_STRING", "NX_PAGE_TOKEN_KEY"]),
             "connector-messenger environment: " + string.Join(", ", keys.OrderBy(k => k, StringComparer.Ordinal)));
+    }
+
+    [Fact]
+    public void PageTokenKey_ReachesOnlyHostAndConnectorMessenger()
+    {
+        HashSet<string> host = EnvironmentKeys(Service("host"));
+        Assert.Contains("NX_PAGE_TOKEN_KEY", host);
+        Assert.Contains("NX_PAGE_TOKEN_KEY", EnvironmentKeys(Service("connector-messenger")));
+        Assert.DoesNotContain("NX_OMNI_SECRET_KEY", host);
+        foreach (string name in new[] { "sidecar", "connector-zalo", "migrate-init", "fcm" })
+        {
+            Assert.DoesNotContain("NX_PAGE_TOKEN_KEY", EnvironmentKeys(Service(name)));
+        }
+    }
+
+    [Fact]
+    public void PageTokenKey_IsOptionalInComposeAndRequiredByWorkflowWhenMessengerIsEnabled()
+    {
+        string compose = Read("deploy/docker-compose.yml");
+        Assert.Equal(2, compose.Split("NX_PAGE_TOKEN_KEY: ${NX_PAGE_TOKEN_KEY:-}", StringSplitOptions.None).Length - 1);
+        Assert.DoesNotContain("${NX_PAGE_TOKEN_KEY?", compose, StringComparison.Ordinal);
+
+        string workflow = Read(".github/workflows/deploy.yml");
+        int start = workflow.IndexOf("Validate omnichannel configuration", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        string step = workflow[start..];
+        int elif = step.IndexOf("elif [ \"$messenger\" = true ]", StringComparison.Ordinal);
+        int missing = step.IndexOf("NX_PAGE_TOKEN_KEY is missing", StringComparison.Ordinal);
+        Assert.True(elif >= 0);
+        Assert.True(missing > elif);
+        Assert.Contains("NX_PAGE_TOKEN_KEY is invalid", step, StringComparison.Ordinal);
+        Assert.Contains("NX_PAGE_TOKEN_KEY must differ from NX_OMNI_SECRET_KEY", step, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LegacyPageTokensList_IsGoneEverywhere()
+    {
+        foreach (string file in new[]
+        {
+            ".github/workflows/deploy.yml", "deploy/docker-compose.yml", "deploy/.env.example",
+            "scripts/gh-bootstrap-environments.sh", "docs/deploy/secrets-and-variables.md",
+        })
+        {
+            Assert.DoesNotContain("NX_MESSENGER_PAGE_TOKENS", Read(file), StringComparison.Ordinal);
+        }
+
+        // The runbook keeps exactly one migration sentence naming the removed secret.
+        Assert.Equal(1, Read("docs/deploy/messenger-webhook.md").Split("NX_MESSENGER_PAGE_TOKENS", StringSplitOptions.None).Length - 1);
+        Assert.DoesNotContain(
+            "PageTokensVariable",
+            Read("satellites/Nx.Connector.Messenger/Configuration/MessengerConnectorOptions.cs"),
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -257,7 +309,7 @@ public sealed partial class MessengerDeploymentWiringTests
         Assert.Contains("/webhooks/facebook", tunnel, StringComparison.Ordinal);
         Assert.Contains("files.<domain>", tunnel, StringComparison.Ordinal);
         string runbook = Read("docs/deploy/messenger-webhook.md");
-        Assert.Contains("NX_MESSENGER_PAGE_TOKENS", runbook, StringComparison.Ordinal);
+        Assert.Contains("NX_PAGE_TOKEN_KEY", runbook, StringComparison.Ordinal);
         Assert.Contains("NX_OMNICHANNEL_CONNECTORS", runbook, StringComparison.Ordinal);
     }
 }

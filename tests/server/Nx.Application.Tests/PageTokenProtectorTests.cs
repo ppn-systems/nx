@@ -52,6 +52,19 @@ public sealed class PageTokenProtectorTests
     }
 
     [Fact]
+    public void AfterDispose_ProtectThrowsAndTryUnprotectReturnsFalse()
+    {
+        ChaChaPageTokenProtector protector = FacebookPageHarness.CreateProtector(1);
+        byte[] blob = protector.Protect(s_org, s_account, Token);
+
+        protector.Dispose();
+
+        _ = Assert.Throws<ObjectDisposedException>(() => protector.Protect(s_org, s_account, Token));
+        Assert.False(protector.TryUnprotect(s_org, s_account, blob, out string? token));
+        Assert.Null(token);
+    }
+
+    [Fact]
     public void Protect_TwiceForSameInput_ProducesDifferentBlobs()
     {
         using ChaChaPageTokenProtector protector = FacebookPageHarness.CreateProtector(1);
