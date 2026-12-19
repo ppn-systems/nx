@@ -434,7 +434,7 @@ internal sealed class ZaloOutboundSender
         {
             return await call(linked.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
+        catch (Exception) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
         {
             throw new ProviderCallTimedOutException();
         }
@@ -448,7 +448,7 @@ internal sealed class ZaloOutboundSender
         {
             await call(linked.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
+        catch (Exception) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
         {
             throw new ProviderCallTimedOutException();
         }
