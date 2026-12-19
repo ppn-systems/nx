@@ -466,6 +466,133 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task ContactErasure_ScrubsInboundEventPayloadAndThreadId_KeepsDedupeRows()
+    {
+        (PostgresIdentityStores store, OrganizationId org, MemberId admin) = await this.SeedAsync("ds-contact-events").ConfigureAwait(true);
+        ContactSeed seed = await this.SeedContactAsync(org, admin).ConfigureAwait(true);
+        Guid processed = Guid.CreateVersion7();
+        Guid unrelated = Guid.CreateVersion7();
+        Guid pending = Guid.CreateVersion7();
+        foreach ((Guid id, string key, string payload, string processedAt) in new[]
+        {
+            (processed, "evt-1", "{\"sender\":{\"id\":\"zalo-123\"},\"text\":\"xin chào\"}", "now()"),
+            (unrelated, "evt-2", "{\"sender\":{\"id\":\"zalo-999\"},\"text\":\"other customer\"}", "now()"),
+            (pending, "evt-3", "{\"sender\":{\"id\":\"zalo-123\"},\"text\":\"still queued\"}", "NULL"),
+        })
+        {
+            await this.ExecAsync(
+                $"INSERT INTO omni_inbound_event (organization_id, id, channel_account_id, provider_event_key, payload, processed_at) VALUES (@o, @i, @a, @k, @p::jsonb, {processedAt})",
+                ("o", org.Value),
+                ("i", id),
+                ("a", seed.AccountId),
+                ("k", key),
+                ("p", payload)).ConfigureAwait(true);
+        }
+
+        DataSubjectRequest request = await ClaimedContactAsync(store.DataSubjects, org, admin, seed.ContactId).ConfigureAwait(true);
+        _ = await new DataSubjectErasureRunner(store.DataSubjects, new NoopRealtime(), new FakeTimeProvider(s_now)).RunAsync(request, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal("{}", await this.ScalarAsync<string>("SELECT payload::text FROM omni_inbound_event WHERE id = @i", ("i", processed)).ConfigureAwait(true));
+        Assert.Contains("zalo-999", await this.ScalarAsync<string>("SELECT payload::text FROM omni_inbound_event WHERE id = @i", ("i", unrelated)).ConfigureAwait(true), StringComparison.Ordinal);
+        Assert.Contains("still queued", await this.ScalarAsync<string>("SELECT payload::text FROM omni_inbound_event WHERE id = @i", ("i", pending)).ConfigureAwait(true), StringComparison.Ordinal);
+        Assert.Equal(3L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_inbound_event WHERE organization_id = @o", ("o", org.Value)).ConfigureAwait(true));
+        Assert.Equal("evt-1", await this.ScalarAsync<string>("SELECT provider_event_key FROM omni_inbound_event WHERE id = @i", ("i", processed)).ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>("SELECT provider_thread_id = 'erased:' || id::text FROM omni_conversation WHERE contact_id = @c", ("c", seed.ContactId)).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Erasure_CancelsExports_AndQueuesTheirZipObjectsForDeletion()
+    {
+        (PostgresIdentityStores store, OrganizationId org, MemberId member) = await this.SeedAsync("ds-erase-exports").ConfigureAwait(true);
+        _ = await this.SeedMemberDataAsync(org, member).ConfigureAwait(true);
+        DataSubjectRequest erasure = await ClaimedAsync(store.DataSubjects, org, member, DataSubjectRequestKind.MemberErasure).ConfigureAwait(true);
+        Guid zip = Guid.CreateVersion7();
+        await this.ExecAsync(
+            "INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, committed_at) VALUES (@o, @i, @m, 6, 'k/zip', 'z.zip', 'application/zip', 5, 2, now())",
+            ("o", org.Value),
+            ("i", zip),
+            ("m", member.Value)).ConfigureAwait(true);
+        DataSubjectRequest finished = NewRequest(org, member, DataSubjectRequestKind.Export, s_now.AddMinutes(-5));
+        DataSubjectRequest queued = NewRequest(org, member, DataSubjectRequestKind.Export, s_now.AddMinutes(-1));
+        _ = await store.DataSubjects.InsertAsync(finished, null).ConfigureAwait(true);
+        _ = await store.DataSubjects.SaveAsync(
+            finished with { Status = DataSubjectRequestStatus.Completed, ResultObjectId = new StorageObjectId(zip), ExpiresAt = s_now.AddDays(3), CompletedAt = s_now },
+            null).ConfigureAwait(true);
+        _ = await store.DataSubjects.InsertAsync(queued, null).ConfigureAwait(true);
+
+        _ = await new DataSubjectErasureRunner(store.DataSubjects, new NoopRealtime(), new FakeTimeProvider(s_now)).RunAsync(erasure, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal((short)StorageObjectStatus.PendingDelete, await this.ScalarAsync<short>("SELECT status FROM storage_object WHERE id = @i", ("i", zip)).ConfigureAwait(true));
+        Assert.Equal((short)DataSubjectRequestStatus.Expired, await this.ScalarAsync<short>("SELECT status FROM data_subject_request WHERE id = @i", ("i", finished.Id)).ConfigureAwait(true));
+        Assert.Equal((short)DataSubjectRequestStatus.Failed, await this.ScalarAsync<short>("SELECT status FROM data_subject_request WHERE id = @i", ("i", queued.Id)).ConfigureAwait(true));
+        Assert.Equal((short)DataSubjectFailureCode.Cancelled, await this.ScalarAsync<short>("SELECT failure_code FROM data_subject_request WHERE id = @i", ("i", queued.Id)).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Save_IsCompareAndSet_PhaseNeverMovesBackwards_AndFinishedRequestsStayFinished()
+    {
+        (PostgresIdentityStores store, OrganizationId org, MemberId member) = await this.SeedAsync("ds-cas").ConfigureAwait(true);
+        DataSubjectRequest request = await ClaimedAsync(store.DataSubjects, org, member, DataSubjectRequestKind.MemberErasure).ConfigureAwait(true);
+        _ = await store.DataSubjects.SaveAsync(request with { Phase = 3 }, null).ConfigureAwait(true);
+
+        _ = await store.DataSubjects.SaveAsync(request with { Phase = 1, Status = DataSubjectRequestStatus.Queued }, null).ConfigureAwait(true);
+
+        DataSubjectRequest afterStale = (await store.DataSubjects.GetAsync(org, request.Id).ConfigureAwait(true))!;
+        Assert.Equal((short)3, afterStale.Phase);
+
+        _ = await store.DataSubjects.SaveAsync(afterStale with { Status = DataSubjectRequestStatus.Completed, Phase = 4, CompletedAt = s_now }, null).ConfigureAwait(true);
+        bool revived = await store.DataSubjects.SaveAsync(request with { Phase = 1, Status = DataSubjectRequestStatus.Queued }, null).ConfigureAwait(true);
+
+        Assert.False(revived);
+        DataSubjectRequest final = (await store.DataSubjects.GetAsync(org, request.Id).ConfigureAwait(true))!;
+        Assert.Equal(DataSubjectRequestStatus.Completed, final.Status);
+        Assert.Equal((short)4, final.Phase);
+    }
+
+    [Fact]
+    public async Task Scrub_RevokesEverySessionInTheSameTransaction_AndRerunReportsNoneButStaysRevoked()
+    {
+        (PostgresIdentityStores store, OrganizationId org, MemberId member) = await this.SeedAsync("ds-revoke").ConfigureAwait(true);
+        _ = await this.SeedMemberDataAsync(org, member).ConfigureAwait(true);
+
+        IReadOnlyList<DeviceSessionId> first = await store.DataSubjects.ScrubMemberAsync(org, member, s_now, (byte)SessionRevokeReason.MemberErased).ConfigureAwait(true);
+        IReadOnlyList<DeviceSessionId> second = await store.DataSubjects.ScrubMemberAsync(org, member, s_now, (byte)SessionRevokeReason.MemberErased).ConfigureAwait(true);
+
+        _ = Assert.Single(first);
+        Assert.Empty(second);
+        Assert.True(await this.ScalarAsync<bool>("SELECT bool_and(revoked_at IS NOT NULL) FROM device_session WHERE member_id = @m", ("m", member.Value)).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SearchMessagesAllRooms_FlagsSenderErased_LikeTheOtherReadPaths()
+    {
+        (PostgresIdentityStores store, OrganizationId org, MemberId member) = await this.SeedAsync("ds-search").ConfigureAwait(true);
+        _ = await this.SeedMemberDataAsync(org, member).ConfigureAwait(true);
+        Guid room = await this.ScalarAsync<Guid>("SELECT room_id FROM room_member WHERE member_id = @m", ("m", member.Value)).ConfigureAwait(true);
+        Guid other = await this.ScalarAsync<Guid>("SELECT id FROM member WHERE email_normalized = 'other@x.vn'").ConfigureAwait(true);
+        await this.ExecAsync(
+            "INSERT INTO message (organization_id, id, room_id, seq, mod_seq, sender_id, kind, body, created_at) VALUES (@o, @i, @r, 5, 5, @x, 0, 'hello again', now())",
+            ("o", org.Value),
+            ("i", Guid.CreateVersion7()),
+            ("r", room),
+            ("x", other)).ConfigureAwait(true);
+        Nx.Infrastructure.Persistence.Chat.PostgresMessageSearchStore search = new(_runtimeDataSource!);
+
+        IReadOnlyList<Nx.Domain.Chat.MessageRecord> before = await search.SearchMessagesAllRoomsAsync(org, member, "hello", null, null, null, 50).ConfigureAwait(true);
+        Assert.Equal(2, before.Count);
+        Assert.All(before, static m => Assert.False(m.SenderErased));
+
+        DataSubjectRequest request = await ClaimedAsync(store.DataSubjects, org, member, DataSubjectRequestKind.MemberErasure).ConfigureAwait(true);
+        _ = await new DataSubjectErasureRunner(store.DataSubjects, new NoopRealtime(), new FakeTimeProvider(s_now)).RunAsync(request, CancellationToken.None).ConfigureAwait(true);
+
+        IReadOnlyList<Nx.Domain.Chat.MessageRecord> after = await search.SearchMessagesAllRoomsAsync(org, member, "hello", null, null, null, 50).ConfigureAwait(true);
+        Assert.Equal(2, after.Count);
+        Assert.All(after, m => Assert.Equal(m.SenderId == member, m.SenderErased));
+        Assert.Contains(after, static m => m.SenderErased);
+        Assert.Contains(after, static m => !m.SenderErased);
+    }
+
     private async Task<IReadOnlyList<(Guid Sender, bool Erased, string? Body)>> ReadTimelineAsync(OrganizationId org, Guid room, MemberId viewer)
     {
         NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);

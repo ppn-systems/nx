@@ -22,6 +22,9 @@ public sealed class InMemoryStoredObjectWriter : IStoredObjectWriter
     /// <summary>Gets or sets whether <see cref="PresignDownloadAsync"/> returns a URL.</summary>
     public bool PresignSucceeds { get; set; } = true;
 
+    /// <summary>Gets or sets a hook awaited just before a PUT stores its bytes (used to inject a concurrent event).</summary>
+    public Func<Task>? BeforeStore { get; set; }
+
     /// <summary>Gets the number of distinct object keys stored.</summary>
     public int KeyCount => _objects.Count;
 
@@ -38,6 +41,11 @@ public sealed class InMemoryStoredObjectWriter : IStoredObjectWriter
         if (!this.PutSucceeds)
         {
             return false;
+        }
+
+        if (this.BeforeStore is { } hook)
+        {
+            await hook().ConfigureAwait(false);
         }
 
         using MemoryStream copy = new();

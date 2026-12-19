@@ -408,4 +408,6 @@
   <data name="Audit_Sentence_39" xml:space="preserve"><value>completed erasing the personal data of a customer</value></data>
   <data name="Audit_Name_40" xml:space="preserve"><value>Erasure request blocked</value></data>
   <data name="Audit_Sentence_40" xml:space="preserve"><value>an erasure request was blocked by a legal hold</value></data>
+  <data name="Audit_Name_41" xml:space="preserve"><value>Erasure requested</value></data>
+  <data name="Audit_Sentence_41" xml:space="preserve"><value>requested the erasure of personal data</value></data>
 </root>

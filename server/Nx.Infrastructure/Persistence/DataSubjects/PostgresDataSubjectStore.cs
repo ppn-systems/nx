@@ -234,13 +234,21 @@ public sealed class PostgresDataSubjectStore : IDataSubjectStore
 
     private static async Task<bool?> SaveCoreAsync(OrganizationDbSession db, DataSubjectRequest request, AuditLogEntry? audit, CancellationToken ct)
     {
-        DataSubjectRequestStatus? previous;
+        DataSubjectRequestStatus? previous = null;
+        short previousPhase = 0;
         using (NpgsqlCommand lockCmd = new(DataSubjectSql.LockRequestStatus, db.Connection, db.Transaction))
         {
             _ = lockCmd.Parameters.AddWithValue(request.OrganizationId.Value);
             _ = lockCmd.Parameters.AddWithValue(request.Id);
-            object? status = await lockCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-            previous = status is short s ? (DataSubjectRequestStatus)(byte)s : null;
+            NpgsqlDataReader locked = await lockCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (locked.ConfigureAwait(false))
+            {
+                if (await locked.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    previous = (DataSubjectRequestStatus)(byte)locked.GetInt16(0);
+                    previousPhase = locked.GetInt16(1);
+                }
+            }
         }
 
         if (previous is null)
@@ -248,18 +256,22 @@ public sealed class PostgresDataSubjectStore : IDataSubjectStore
             return null;
         }
 
-        // A late worker holding a stale copy must never move a finished request back to queued or running.
-        if (IsTerminal(previous.Value) && !IsTerminal(request.Status))
+        // Compare-and-set: a late worker holding a stale copy must never revive or rewrite a finished request. Only the
+        // retention expiry (Completed to Expired) may leave a terminal state.
+        if (IsTerminal(previous.Value) && !(previous.Value == DataSubjectRequestStatus.Completed && request.Status == DataSubjectRequestStatus.Expired))
         {
-            return false;
+            return null;
         }
+
+        // The phase only moves forward, so a failure or retry write-back from a stale copy cannot repeat finished phases.
+        short phase = Math.Max(previousPhase, request.Phase);
 
         using (NpgsqlCommand cmd = new(DataSubjectSql.SaveRequest, db.Connection, db.Transaction))
         {
             _ = cmd.Parameters.AddWithValue(request.OrganizationId.Value);
             _ = cmd.Parameters.AddWithValue(request.Id);
             _ = cmd.Parameters.AddWithValue((short)request.Status);
-            _ = cmd.Parameters.AddWithValue(request.Phase);
+            _ = cmd.Parameters.AddWithValue(phase);
             _ = cmd.Parameters.AddWithValue(request.Attempts);
             _ = cmd.Parameters.AddWithValue(request.NextAttemptAt);
             _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = (object?)request.LockedUntil ?? DBNull.Value });
@@ -500,6 +512,8 @@ public sealed class PostgresDataSubjectStore : IDataSubjectStore
                 }
             }
 
+            _ = await ExecAsync(db, DataSubjectSql.QueueMemberExportObjects, ct, organizationId.Value, memberId.Value, nowUtc).ConfigureAwait(false);
+            _ = await ExecAsync(db, DataSubjectSql.CancelMemberExports, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.ScrubMember, ct, organizationId.Value, memberId.Value, nowUtc).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.DeleteMemberRoles, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.RevokeMemberSessions, ct, organizationId.Value, memberId.Value, nowUtc, (short)revokeReason).ConfigureAwait(false);
@@ -573,6 +587,28 @@ public sealed class PostgresDataSubjectStore : IDataSubjectStore
                 }
             }
 
+            // Provider ids are read before they are replaced so the matching inbound-event payloads can still be found.
+            List<string> providerIds = [];
+            using (NpgsqlCommand cmd = new(DataSubjectSql.ListContactProviderIds, db.Connection, db.Transaction))
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(contactId);
+                NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (r.ConfigureAwait(false))
+                {
+                    while (await r.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        providerIds.Add(r.GetString(0));
+                    }
+                }
+            }
+
+            if (providerIds.Count > 0)
+            {
+                _ = await ExecAsync(db, DataSubjectSql.RedactContactInboundEvents, ct, organizationId.Value, providerIds.ToArray()).ConfigureAwait(false);
+            }
+
+            _ = await ExecAsync(db, DataSubjectSql.ScrubContactConversationThreads, ct, organizationId.Value, contactId).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.ScrubContact, ct, organizationId.Value, contactId, nowUtc).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.ScrubContactIdentities, ct, organizationId.Value, contactId).ConfigureAwait(false);
             if (avatars.Count > 0)

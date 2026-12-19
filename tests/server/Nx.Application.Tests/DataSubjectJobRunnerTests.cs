@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -137,6 +138,83 @@ public sealed class DataSubjectJobRunnerTests
 
         Assert.Equal(DataSubjectRequestStatus.Completed, (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!.Status);
         Assert.Equal(1, f.Store.ScrubMemberCalls);
+    }
+
+    [Fact]
+    public async Task Export_ForErasedSubject_IsCancelled_AndWritesNothing()
+    {
+        Fixture f = new();
+        f.Store.MarkMemberErased(f.Org, f.Member);
+        DataSubjectRequest request = await f.InsertExportAsync().ConfigureAwait(true);
+
+        _ = await f.Runner.RunOnceAsync(f.Org, CancellationToken.None).ConfigureAwait(true);
+
+        DataSubjectRequest after = (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!;
+        Assert.Equal(DataSubjectRequestStatus.Failed, after.Status);
+        Assert.Equal((byte)DataSubjectFailureCode.Cancelled, after.FailureCode);
+        Assert.Equal(0, f.Writer.PutCount);
+        Assert.DoesNotContain(f.Store.Audits, static a => a.Action == AuditAction.DataSubjectExportGenerated);
+    }
+
+    [Fact]
+    public async Task RunningExport_RacingErasure_NeverCompletes_AndTheZipIsQueuedForDeletion()
+    {
+        Fixture f = new();
+        DataSubjectRequest request = await f.InsertExportAsync().ConfigureAwait(true);
+        f.Writer.BeforeStore = () => f.Store.ScrubMemberAsync(f.Org, f.Member, s_now, (byte)SessionRevokeReason.MemberErased);
+
+        _ = await f.Runner.RunOnceAsync(f.Org, CancellationToken.None).ConfigureAwait(true);
+
+        DataSubjectRequest after = (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!;
+        Assert.Equal(DataSubjectRequestStatus.Failed, after.Status);
+        Assert.Equal((byte)DataSubjectFailureCode.Cancelled, after.FailureCode);
+        Assert.DoesNotContain(f.Store.Audits, static a => a.Action == AuditAction.DataSubjectExportGenerated);
+        Assert.Equal(Nx.Domain.Storage.StorageObjectStatus.PendingDelete, f.Store.Objects.Single(static o => o.Purpose == StorageObjectPurpose.DataExport).Status);
+    }
+
+    [Fact]
+    public async Task FailureAfterPhaseAdvance_DoesNotWriteBackAnOlderPhase()
+    {
+        Fixture f = new();
+        DataSubjectRequest request = new()
+        {
+            OrganizationId = f.Org,
+            Id = Guid.CreateVersion7(),
+            Kind = DataSubjectRequestKind.MemberErasure,
+            SubjectMemberId = f.Member,
+            Status = DataSubjectRequestStatus.Queued,
+            RequestedBy = MemberId.NewVersion7(),
+            RequestedAt = s_now,
+            DueAt = s_now.AddDays(15),
+            NextAttemptAt = s_now,
+        };
+        _ = await f.Store.InsertAsync(request, null).ConfigureAwait(true);
+        f.Store.FailNext("relations", new IOException("crash"));
+
+        _ = await f.Runner.RunOnceAsync(f.Org, CancellationToken.None).ConfigureAwait(true);
+
+        DataSubjectRequest failed = (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!;
+        Assert.Equal(DataSubjectRequestStatus.Queued, failed.Status);
+        Assert.Equal((short)1, failed.Phase);
+
+        f.Time.Advance(TimeSpan.FromHours(1));
+        _ = await f.Runner.RunOnceAsync(f.Org, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(DataSubjectRequestStatus.Completed, (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!.Status);
+        Assert.Equal(1, f.Store.ScrubMemberCalls);
+    }
+
+    [Fact]
+    public async Task StaleCopy_CannotReviveOrRewriteAFinishedRequest()
+    {
+        Fixture f = new();
+        DataSubjectRequest request = await f.InsertExportAsync().ConfigureAwait(true);
+        _ = await f.Runner.RunOnceAsync(f.Org, CancellationToken.None).ConfigureAwait(true);
+
+        bool written = await f.Store.SaveAsync(request with { Status = DataSubjectRequestStatus.Failed, FailureCode = (byte)DataSubjectFailureCode.Unknown }, null).ConfigureAwait(true);
+
+        Assert.False(written);
+        Assert.Equal(DataSubjectRequestStatus.Completed, (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!.Status);
     }
 
     private sealed class Fixture

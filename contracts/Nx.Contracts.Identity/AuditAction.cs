@@ -103,4 +103,7 @@ public enum AuditAction : byte
 
     /// <summary>An erasure request was blocked by an organization legal hold.</summary>
     DataSubjectRequestBlocked = 40,
+
+    /// <summary>An administrator requested the erasure of a member's or customer contact's personal data.</summary>
+    DataSubjectErasureRequested = 41,
 }

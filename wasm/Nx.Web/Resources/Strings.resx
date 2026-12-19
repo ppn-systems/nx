@@ -408,4 +408,6 @@
   <data name="Audit_Sentence_39" xml:space="preserve"><value>đã hoàn tất xoá dữ liệu cá nhân của một khách hàng</value></data>
   <data name="Audit_Name_40" xml:space="preserve"><value>Yêu cầu xoá bị chặn</value></data>
   <data name="Audit_Sentence_40" xml:space="preserve"><value>yêu cầu xoá dữ liệu bị chặn do tạm giữ pháp lý</value></data>
+  <data name="Audit_Name_41" xml:space="preserve"><value>Yêu cầu xoá dữ liệu</value></data>
+  <data name="Audit_Sentence_41" xml:space="preserve"><value>đã yêu cầu xoá dữ liệu cá nhân</value></data>
 </root>

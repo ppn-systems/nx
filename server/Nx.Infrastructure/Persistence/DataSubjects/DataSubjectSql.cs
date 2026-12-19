@@ -85,7 +85,7 @@ internal static class DataSubjectSql
         """;
 
     internal const string LockRequestStatus = """
-        SELECT status
+        SELECT status, phase
         FROM data_subject_request
         WHERE organization_id = $1 AND id = $2
         FOR UPDATE;
@@ -232,6 +232,31 @@ internal static class DataSubjectSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
+    // Queues the zip objects of the member's own exports (finished or still being produced; an in-flight export uses the request id
+    // as object id) for physical deletion by the retention purge. $3 now.
+    internal const string QueueMemberExportObjects = $"""
+        UPDATE storage_object s
+        SET status = {StorageObjectStatusPendingDelete},
+            purge_requested_at = COALESCE(s.purge_requested_at, $3),
+            purge_attempts = CASE WHEN s.status = {StorageObjectStatusPendingDelete} THEN s.purge_attempts ELSE 0 END,
+            purge_next_attempt_at = COALESCE(s.purge_next_attempt_at, $3)
+        WHERE s.organization_id = $1
+          AND s.purpose = {StorageObjectPurposeDataExport}
+          AND s.id IN (SELECT COALESCE(r.result_object_id, r.id)
+                       FROM data_subject_request r
+                       WHERE r.organization_id = $1 AND r.kind = {DataSubjectRequestKindExport} AND r.subject_member_id = $2);
+        """;
+
+    // Finished exports become Expired; queued or running ones are cancelled (Failed + Cancelled) so no new zip is produced after the scrub.
+    internal const string CancelMemberExports = $"""
+        UPDATE data_subject_request
+        SET status = CASE WHEN status = {DataSubjectRequestStatusCompleted} THEN {DataSubjectRequestStatusExpired} ELSE {DataSubjectRequestStatusFailed} END,
+            failure_code = CASE WHEN status IN ({DataSubjectRequestStatusQueued}, {DataSubjectRequestStatusRunning}) THEN {DataSubjectFailureCodeCancelled} ELSE failure_code END,
+            locked_until = NULL
+        WHERE organization_id = $1 AND kind = {DataSubjectRequestKindExport} AND subject_member_id = $2
+          AND status IN ({DataSubjectRequestStatusQueued}, {DataSubjectRequestStatusRunning}, {DataSubjectRequestStatusCompleted});
+        """;
+
     internal const string DeleteMemberRoles = """
         DELETE FROM member_role WHERE organization_id = $1 AND member_id = $2;
         """;
@@ -319,6 +344,41 @@ internal static class DataSubjectSql
             updated_at = CASE WHEN erased_at IS NULL THEN $3 ELSE updated_at END,
             erased_at = COALESCE(erased_at, $3)
         WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2);
+        """;
+
+    // Provider user ids and thread ids of the contact (and contacts merged into it) that are not yet tombstoned; read before they are replaced.
+    internal const string ListContactProviderIds = """
+        SELECT i.provider_user_id
+        FROM omni_channel_identity i
+        WHERE i.organization_id = $1
+          AND i.contact_id IN (SELECT id FROM omni_contact WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2))
+          AND i.provider_user_id NOT LIKE 'erased:%'
+        UNION
+        SELECT c.provider_thread_id
+        FROM omni_conversation c
+        WHERE c.organization_id = $1
+          AND c.contact_id IN (SELECT id FROM omni_contact WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2))
+          AND c.provider_thread_id NOT LIKE 'erased:%';
+        """;
+
+    // Rows and provider_event_key stay so webhook retries keep deduping; only the payload (PSIDs, text, URLs) is emptied.
+    // Unprocessed events are left alone (the worker still needs them); the 24 hour redactor empties them after processing.
+    internal const string RedactContactInboundEvents = """
+        UPDATE omni_inbound_event e
+        SET payload = '{}'::jsonb
+        WHERE e.organization_id = $1
+          AND (e.processed_at IS NOT NULL OR e.dead_lettered_at IS NOT NULL)
+          AND e.payload <> '{}'::jsonb
+          AND EXISTS (SELECT 1 FROM unnest($2::text[]) p WHERE p <> '' AND strpos(e.payload::text, p) > 0);
+        """;
+
+    // The thread id is replaced (not nulled) because of the unique index; a later inbound on the same thread then opens a fresh conversation.
+    internal const string ScrubContactConversationThreads = """
+        UPDATE omni_conversation
+        SET provider_thread_id = 'erased:' || id::text
+        WHERE organization_id = $1
+          AND contact_id IN (SELECT id FROM omni_contact WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2))
+          AND provider_thread_id NOT LIKE 'erased:%';
         """;
 
     // The provider id is replaced (not nulled) because of the unique index; a later inbound from the same customer creates a fresh contact.

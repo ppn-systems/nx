@@ -88,6 +88,9 @@ public enum DataSubjectFailureCode : byte
 
     /// <summary>The attempt limit was exhausted.</summary>
     AttemptsExhausted = 4,
+
+    /// <summary>The request was cancelled because the subject was erased before the export finished.</summary>
+    Cancelled = 5,
 }
 
 /// <summary>Existence, erased and last-owner state of a request subject.</summary>

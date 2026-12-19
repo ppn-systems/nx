@@ -247,12 +247,15 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectStore
 
             DataSubjectRequestStatus previous = _requests[index].Status;
             bool previousTerminal = previous is not (DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running);
-            bool nextTerminal = request.Status is not (DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running);
-            if (previousTerminal && !nextTerminal)
+
+            // Compare-and-set, same rule as the Postgres store: a terminal request only moves Completed to Expired, and the phase
+            // never moves backwards.
+            if (previousTerminal && !(previous == DataSubjectRequestStatus.Completed && request.Status == DataSubjectRequestStatus.Expired))
             {
                 return Task.FromResult(false);
             }
 
+            request = request with { Phase = Math.Max(_requests[index].Phase, request.Phase) };
             bool changed = previous != request.Status;
             _requests[index] = request;
             if (changed && audit is not null)
@@ -511,6 +514,31 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectStore
             this.ThrowIfFaulted("scrub");
             this.ScrubMemberCalls++;
             _ = _erasedMembers.Add((organizationId, memberId.Value));
+            for (int i = 0; i < _requests.Count; i++)
+            {
+                DataSubjectRequest r = _requests[i];
+                if (r.OrganizationId != organizationId || r.Kind != DataSubjectRequestKind.Export || r.SubjectMemberId != memberId)
+                {
+                    continue;
+                }
+
+                StorageObjectId exportObject = r.ResultObjectId ?? new StorageObjectId(r.Id);
+                int objectIndex = _objects.FindIndex(o => o.OrganizationId == organizationId && o.Id == exportObject && o.Purpose == StorageObjectPurpose.DataExport);
+                if (objectIndex >= 0)
+                {
+                    _objects[objectIndex] = _objects[objectIndex] with { Status = StorageObjectStatus.PendingDelete };
+                }
+
+                _requests[i] = r.Status switch
+                {
+                    DataSubjectRequestStatus.Completed => r with { Status = DataSubjectRequestStatus.Expired, LockedUntil = null },
+                    DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running
+                        => r with { Status = DataSubjectRequestStatus.Failed, LockedUntil = null, FailureCode = (byte)DataSubjectFailureCode.Cancelled },
+                    DataSubjectRequestStatus.Failed or DataSubjectRequestStatus.Expired or DataSubjectRequestStatus.Blocked => r,
+                    _ => r,
+                };
+            }
+
             (OrganizationId, Guid) key = (organizationId, memberId.Value);
             IReadOnlyList<DeviceSessionId> revoked = _activeSessions.TryGetValue(key, out List<DeviceSessionId>? active) ? [.. active] : [];
             _ = _activeSessions.Remove(key);

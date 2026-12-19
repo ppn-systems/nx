@@ -130,6 +130,19 @@ public sealed class DataSubjectJobRunner
         StorageObjectId objectId = request.ResultObjectId ?? new StorageObjectId(request.Id);
         string fileName = string.Create(CultureInfo.InvariantCulture, $"member-export-{request.Id:N}.zip");
 
+        // An erased subject never gets a new export (the erasure also cancels exports already queued).
+        if (await _store.IsMemberErasedAsync(org, subject, ct).ConfigureAwait(false))
+        {
+            DataSubjectRequest cancelled = request with
+            {
+                Status = DataSubjectRequestStatus.Failed,
+                LockedUntil = null,
+                FailureCode = (byte)DataSubjectFailureCode.Cancelled,
+            };
+            _ = await _store.SaveAsync(cancelled, null, ct).ConfigureAwait(false);
+            return cancelled;
+        }
+
         _ = Directory.CreateDirectory(TempDirectory);
         string path = Path.Combine(TempDirectory, string.Create(CultureInfo.InvariantCulture, $"{request.Id:N}.zip"));
         FileStreamOptions options = new()
@@ -198,7 +211,19 @@ public sealed class DataSubjectJobRunner
                 detailJson: AuditDetail.DataSubjectRequestId(request.Id),
                 targetKind: AuditTargetKind.DataSubjectRequest,
                 targetId: request.Id);
-            _ = await _store.CompleteExportAsync(completed, audit, now, ct).ConfigureAwait(false);
+            bool changed = await _store.CompleteExportAsync(completed, audit, now, ct).ConfigureAwait(false);
+            if (!changed)
+            {
+                // Refused by the compare-and-set (for example the subject was erased while the zip was being built): the zip
+                // must not stay reachable, so it is queued for deletion and the stored state is reported.
+                DataSubjectRequest? current = await _store.GetAsync(org, request.Id, ct).ConfigureAwait(false);
+                if (current is null || current.Status != DataSubjectRequestStatus.Completed)
+                {
+                    _ = await _store.QueueObjectDeletionAsync(org, objectId, now, ct).ConfigureAwait(false);
+                    return current ?? completed with { Status = DataSubjectRequestStatus.Failed, FailureCode = (byte)DataSubjectFailureCode.Cancelled };
+                }
+            }
+
             return completed;
         }
     }

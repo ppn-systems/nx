@@ -220,6 +220,75 @@ public sealed class DataSubjectErasureRunnerTests
         _ = Assert.Single(f.Store.Audits);
     }
 
+    [Fact]
+    public async Task DisconnectFailureAfterScrub_ResumesAtPhase2_AndDropsLiveSocketsBeforeCompleting()
+    {
+        Fixture f = new();
+        f.Store.SeedActiveSessions(f.Org, f.Member, DeviceSessionId.NewVersion7());
+        DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
+        f.Realtime.FailMemberDisconnectOnce = true;
+
+        _ = await Assert.ThrowsAsync<IOException>(() => f.Runner.RunAsync(request, CancellationToken.None)).ConfigureAwait(true);
+        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!;
+        Assert.Equal((short)1, persisted.Phase);
+        Assert.Empty(f.Realtime.MemberDisconnects);
+
+        DataSubjectRequest done = await f.Runner.RunAsync(persisted, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(DataSubjectRequestStatus.Completed, done.Status);
+        Assert.Equal(1, f.Store.ScrubMemberCalls);
+        Assert.Equal(f.Member, Assert.Single(f.Realtime.MemberDisconnects));
+    }
+
+    [Fact]
+    public async Task Rerun_AfterLostPhaseWrite_DropsLiveSocketsEvenThoughNoSessionIsActiveAnymore()
+    {
+        Fixture f = new();
+        f.Store.SeedActiveSessions(f.Org, f.Member, DeviceSessionId.NewVersion7());
+        DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
+        f.Store.FailNext("relations", new IOException("crash"));
+        _ = await Assert.ThrowsAsync<IOException>(() => f.Runner.RunAsync(request, CancellationToken.None)).ConfigureAwait(true);
+
+        // The worker lost its phase write: it restarts from the original copy (phase 0), where the scrub finds no active session left.
+        _ = await f.Runner.RunAsync(request, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.True(f.Realtime.MemberDisconnects.Count >= 1);
+        Assert.All(f.Realtime.MemberDisconnects, m => Assert.Equal(f.Member, m));
+    }
+
+    [Fact]
+    public async Task StaleSave_NeverMovesThePhaseBackwards()
+    {
+        Fixture f = new();
+        DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
+        _ = await f.Store.SaveAsync(request with { Phase = 3 }, null).ConfigureAwait(true);
+
+        _ = await f.Store.SaveAsync(request with { Phase = 1, Status = DataSubjectRequestStatus.Queued }, null).ConfigureAwait(true);
+
+        Assert.Equal((short)3, (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!.Phase);
+    }
+
+    [Fact]
+    public async Task Erasure_CancelsExports_AndQueuesTheirZipObjectsForDeletion()
+    {
+        Fixture f = new();
+        DataSubjectRequest erasure = await f.InsertMemberRequestAsync().ConfigureAwait(true);
+        StorageObjectId finishedObject = StorageObjectId.NewVersion7();
+        f.Store.SeedObject(f.Org, finishedObject, StorageObjectPurpose.DataExport, f.Admin);
+        DataSubjectRequest finished = f.ExportRequest(DataSubjectRequestStatus.Completed) with { ResultObjectId = finishedObject, ExpiresAt = s_now.AddDays(3) };
+        DataSubjectRequest queued = f.ExportRequest(DataSubjectRequestStatus.Queued);
+        _ = await f.Store.InsertAsync(finished, null).ConfigureAwait(true);
+        _ = await f.Store.InsertAsync(queued, null).ConfigureAwait(true);
+
+        _ = await f.Runner.RunAsync(erasure, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(DataSubjectRequestStatus.Expired, (await f.Store.GetAsync(f.Org, finished.Id).ConfigureAwait(true))!.Status);
+        DataSubjectRequest cancelled = (await f.Store.GetAsync(f.Org, queued.Id).ConfigureAwait(true))!;
+        Assert.Equal(DataSubjectRequestStatus.Failed, cancelled.Status);
+        Assert.Equal((byte)DataSubjectFailureCode.Cancelled, cancelled.FailureCode);
+        Assert.Equal(StorageObjectStatus.PendingDelete, f.Store.Objects.Single(o => o.Id == finishedObject).Status);
+    }
+
     private sealed class Fixture
     {
         public Fixture()
@@ -243,6 +312,20 @@ public sealed class DataSubjectErasureRunnerTests
         public RecordingRealtime Realtime { get; }
 
         public DataSubjectErasureRunner Runner { get; }
+
+        public DataSubjectRequest ExportRequest(DataSubjectRequestStatus status)
+            => new()
+            {
+                OrganizationId = this.Org,
+                Id = Guid.CreateVersion7(),
+                Kind = DataSubjectRequestKind.Export,
+                SubjectMemberId = this.Member,
+                Status = status,
+                RequestedBy = this.Admin,
+                RequestedAt = s_now,
+                DueAt = s_now.AddDays(15),
+                NextAttemptAt = s_now,
+            };
 
         public async Task<DataSubjectRequest> InsertMemberRequestAsync()
         {
@@ -295,8 +378,21 @@ public sealed class DataSubjectErasureRunnerTests
             return Task.CompletedTask;
         }
 
+        public List<MemberId> MemberDisconnects { get; } = [];
+
+        public bool FailMemberDisconnectOnce { get; set; }
+
         public Task DisconnectMemberAsync(OrganizationId organizationId, MemberId memberId, SessionRevokeReason reason, CancellationToken ct = default)
-            => Task.CompletedTask;
+        {
+            if (this.FailMemberDisconnectOnce)
+            {
+                this.FailMemberDisconnectOnce = false;
+                throw new IOException("socket gateway unavailable");
+            }
+
+            this.MemberDisconnects.Add(memberId);
+            return Task.CompletedTask;
+        }
 
         public Task NotifyMemberPermissionsChangedAsync(OrganizationId organizationId, MemberId memberId, EffectivePermissionSet permissions, int permissionEpoch, CancellationToken ct = default)
             => Task.CompletedTask;

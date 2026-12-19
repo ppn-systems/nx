@@ -83,6 +83,13 @@ public sealed class DataSubjectErasureRunner
 
         if (current.Phase < 2)
         {
+            // The revocation is committed with the scrub, so it is durable; the live sockets are not. A crash or a failure after
+            // phase 1 therefore resumes here and drops every live connection of the member again (an idempotent no-op when none)
+            // before the phase can advance.
+            await _realtimeControl
+                .DisconnectMemberAsync(org, member, SessionRevokeReason.MemberErased, ct)
+                .ConfigureAwait(false);
+
             int deleted;
             do
             {

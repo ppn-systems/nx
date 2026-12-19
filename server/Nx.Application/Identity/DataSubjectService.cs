@@ -118,7 +118,7 @@ public sealed class DataSubjectService : IDataSubjectService
             return (OpStatus.NotFound, Guid.Empty);
         }
 
-        if (kind != DataSubjectRequestKind.Export && state.Erased)
+        if (state.Erased)
         {
             return (OpStatus.Conflict, Guid.Empty);
         }
@@ -136,20 +136,22 @@ public sealed class DataSubjectService : IDataSubjectService
             && await _store.IsOrganizationOnLegalHoldAsync(context.OrganizationId, ct).ConfigureAwait(false);
 
         Guid requestId = Guid.CreateVersion7();
-        AuditAction? auditAction = blocked
+        AuditAction auditAction = blocked
             ? AuditAction.DataSubjectRequestBlocked
-            : kind == DataSubjectRequestKind.Export ? AuditAction.DataSubjectExportRequested : null;
-        AuditLogEntry? audit = auditAction is { } action
-            ? AuditLogEntry.Create(
-                context.OrganizationId,
-                context.MemberId,
-                action,
-                now,
-                targetMemberId: isContact ? null : new MemberId(targetMemberId),
-                detailJson: AuditDetail.DataSubjectKind((int)kind),
-                targetKind: AuditTargetKind.DataSubjectRequest,
-                targetId: requestId)
-            : null;
+            : kind == DataSubjectRequestKind.Export ? AuditAction.DataSubjectExportRequested : AuditAction.DataSubjectErasureRequested;
+        // Ids and the integer kind only: who asked, which subject, which request. The completion row (MemberErased or ContactErased)
+        // is written by the worker; this one records the request itself, in the same transaction as the queue insert.
+        AuditLogEntry audit = AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            auditAction,
+            now,
+            targetMemberId: isContact ? null : new MemberId(targetMemberId),
+            detailJson: auditAction == AuditAction.DataSubjectErasureRequested
+                ? AuditDetail.DataSubjectErasureRequest((int)kind, requestId)
+                : AuditDetail.DataSubjectKind((int)kind),
+            targetKind: auditAction == AuditAction.DataSubjectErasureRequested && isContact ? AuditTargetKind.OmniContact : AuditTargetKind.DataSubjectRequest,
+            targetId: auditAction == AuditAction.DataSubjectErasureRequested && isContact ? targetContactId : requestId);
 
         DataSubjectRequest row = new()
         {
@@ -235,6 +237,7 @@ public sealed class DataSubjectService : IDataSubjectService
         DateTimeOffset now = _timeProvider.GetUtcNow();
         if (request is null
             || request.Kind != DataSubjectRequestKind.Export
+            || request.RequestedBy != context.MemberId
             || request.Status != DataSubjectRequestStatus.Completed
             || request.ResultObjectId is not { } objectId
             || request.ExpiresAt is not { } expiresAt

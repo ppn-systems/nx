@@ -98,4 +98,6 @@ internal static class SqlEnumValues
     public const string DataSubjectRequestKindContactErasure = "3";
 
     public const string StorageObjectPurposeDataExport = "6";
+
+    public const string DataSubjectFailureCodeCancelled = "5";
 }

@@ -91,7 +91,7 @@ public sealed class DataSubjectServiceTests
     }
 
     [Fact]
-    public async Task Create_Erasure_CorrectConfirmation_QueuesRow_WithDueDate_AndNoRequestTimeAudit()
+    public async Task Create_Erasure_CorrectConfirmation_QueuesRow_WithDueDate_AndAuditsTheRequest()
     {
         Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
         MemberId target = await f.AddMemberAsync("bob@ds.vn", "Bob", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
@@ -103,7 +103,43 @@ public sealed class DataSubjectServiceTests
         Assert.Equal(id, row.Id);
         Assert.Equal(DataSubjectRequestStatus.Queued, row.Status);
         Assert.Equal(s_now.AddDays(15), row.DueAt);
-        Assert.Empty(f.Ds.Audits);
+        AuditLogEntry audit = Assert.Single(f.Ds.Audits);
+        Assert.Equal(AuditAction.DataSubjectErasureRequested, audit.Action);
+        Assert.Equal(f.Owner.MemberId, audit.ActorMemberId);
+        Assert.Equal(target, audit.TargetMemberId);
+        Assert.Equal(id, audit.TargetId);
+        Assert.DoesNotContain("bob", audit.DetailJson!, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Create_ContactErasure_AuditsTheRequest_WithContactAsTarget_AndIdsOnly()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        Guid contact = Guid.NewGuid();
+        f.Ds.AddContact(f.Owner.OrganizationId, contact);
+
+        (_, Guid id) = await f.Service.CreateAsync(f.Owner, DataSubjectRequestKind.ContactErasure, Guid.Empty, contact, string.Empty).ConfigureAwait(true);
+
+        AuditLogEntry audit = Assert.Single(f.Ds.Audits);
+        Assert.Equal(AuditAction.DataSubjectErasureRequested, audit.Action);
+        Assert.Equal(AuditTargetKind.OmniContact, audit.TargetKind);
+        Assert.Equal(contact, audit.TargetId);
+        using JsonDocument doc = JsonDocument.Parse(audit.DetailJson!);
+        Assert.Equal((int)DataSubjectRequestKind.ContactErasure, doc.RootElement.GetProperty("kind").GetInt32());
+        Assert.Equal(id, doc.RootElement.GetProperty("requestId").GetGuid());
+    }
+
+    [Fact]
+    public async Task Create_Export_ForErasedMember_IsConflict()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        MemberId target = await f.AddMemberAsync("bob@ds.vn", "Bob", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        f.Ds.MarkMemberErased(f.Owner.OrganizationId, target);
+
+        (OpStatus status, _) = await f.Service.CreateAsync(f.Owner, DataSubjectRequestKind.Export, target.Value, Guid.Empty, string.Empty).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Conflict, status);
+        Assert.Empty(f.Ds.Requests);
     }
 
     [Fact]
@@ -361,6 +397,25 @@ public sealed class DataSubjectServiceTests
         (OpStatus status, _, _, _) = await f.Service.GetExportDownloadAsync(plainCtx, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
+    }
+
+    [Fact]
+    public async Task Download_ByAnotherAdministrator_IsNotFound_AndRequesterStillSucceeds()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        Guid id = await f.AddCompletedExportAsync(s_now.AddDays(7)).ConfigureAwait(true);
+        MemberId otherAdmin = await f.AddMemberAsync("admin2@ds.vn", "Admin Two", SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
+        RequestContext otherCtx = await f.ContextForAsync(otherAdmin, SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
+
+        (OpStatus other, string otherUrl, _, _) = await f.Service.GetExportDownloadAsync(otherCtx, id).ConfigureAwait(true);
+        (OpStatus requester, string url, _, _) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, other);
+        Assert.Empty(otherUrl);
+        Assert.Equal(OpStatus.Ok, requester);
+        Assert.NotEmpty(url);
+        IReadOnlyList<AuditLogListItem> audits = await f.Store.ListAuditLogAsync(f.Owner.OrganizationId, new AuditLogQuery { Action = AuditAction.DataSubjectExportDownloaded, Limit = 10 }).ConfigureAwait(true);
+        _ = Assert.Single(audits);
     }
 
     [Fact]

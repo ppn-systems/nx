@@ -495,7 +495,8 @@ internal static partial class ChatSql
     // the unindexed file-name LIKE stays room-scoped so a cross-room scan cannot degrade. An empty query matches nothing.
     internal const string SearchMessagesAllRooms = $"""
         SELECT m.organization_id, m.id, m.room_id, m.seq, m.mod_seq, m.sender_id, m.client_msg_id, m.kind, m.reply_to_message_id, m.body, m.mention_all, m.created_at, m.edited_at, m.recalled_at,
-               m.pinned_at, m.expires_at, m.attachment_object_id, m.attachment_file_name, m.attachment_content_type, m.attachment_size_bytes, m.attachment_width, m.attachment_height
+               m.pinned_at, m.expires_at, m.attachment_object_id, m.attachment_file_name, m.attachment_content_type, m.attachment_size_bytes, m.attachment_width, m.attachment_height,
+               EXISTS (SELECT 1 FROM member sm WHERE sm.organization_id = m.organization_id AND sm.id = m.sender_id AND sm.erased_at IS NOT NULL) AS sender_erased
         FROM message m
         INNER JOIN room_member rm
             ON rm.organization_id = m.organization_id AND rm.room_id = m.room_id AND rm.member_id = $2
