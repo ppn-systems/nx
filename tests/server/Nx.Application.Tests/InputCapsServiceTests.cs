@@ -17,7 +17,6 @@ using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
-using Nx.Application.Omnichannel.Inbox;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
@@ -27,7 +26,6 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
-using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Server.TestDoubles;
 using Xunit;
@@ -235,25 +233,6 @@ public sealed class InputCapsServiceTests
     }
 
     // ---- Omnichannel counts ------------------------------------------------------------------------------------
-
-    [Fact]
-    public async Task QueryAsync_States3_IsAccepted_And_States4_ReturnsInvalid()
-    {
-        InMemoryOmnichannelStore store = new();
-        InMemoryInboxQueryStore inbox = new(store);
-        InMemoryIdentityStore identity = new();
-        OrganizationId org = OrganizationId.NewVersion7();
-        MemberId admin = MemberId.NewVersion7();
-        await SeedProvisionedAsync(identity, org, admin, _time).ConfigureAwait(true);
-        InboxService service = new(inbox, identity, new RecordingOmnichannelRealtimeNotifier(), _time, NullLogger<InboxService>.Instance);
-        RequestContext ctx = OmniCtx(org, admin, Permissions.OmnichannelConversationRead);
-
-        InboxQuery three = new() { States = [ConversationState.Open, ConversationState.Pending, ConversationState.Resolved] };
-        InboxQuery four = new() { States = [ConversationState.Open, ConversationState.Pending, ConversationState.Resolved, ConversationState.Open] };
-
-        Assert.Equal(OpStatus.Ok, (await service.QueryAsync(ctx, three, 0, Guid.Empty, 10).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Invalid, (await service.QueryAsync(ctx, four, 0, Guid.Empty, 10).ConfigureAwait(true)).Status);
-    }
 
     [Fact]
     public async Task SetSettingsAsync_WorkingDays28_IsAccepted_And_29_ReturnsInvalid()

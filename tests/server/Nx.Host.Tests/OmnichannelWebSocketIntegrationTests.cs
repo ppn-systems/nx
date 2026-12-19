@@ -917,7 +917,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Assert.Equal(OmnichannelOpCode.SendTyping, typing.RequestOpCode);
 
             // Quoted replies: a valid quote is accepted; notes, other conversations and recalled messages are refused.
-            using PostMessageReply quoted = await CallAsync<SendReply, PostMessageReply>(agent, p =>
+            using PostMessageReply quoted = await CallAsync<SendChannelMessage, PostMessageReply>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.ClientMessageId = Guid.CreateVersion7();
@@ -929,7 +929,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
 
             foreach (ChannelMessageRecord target in new[] { note, foreign, recalled })
             {
-                using PostMessageReply refused = await CallAsync<SendReply, PostMessageReply>(agent, p =>
+                using PostMessageReply refused = await CallAsync<SendChannelMessage, PostMessageReply>(agent, p =>
                 {
                     p.ConversationId = conversation.Id;
                     p.ClientMessageId = Guid.CreateVersion7();
@@ -962,7 +962,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             await ExpectForbiddenAsync<ReconnectChannelAccount>(plain, OmnichannelOpCode.ReconnectChannelAccount, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
             await ExpectForbiddenAsync<SyncConversations>(plain, OmnichannelOpCode.SyncConversations, p => p.Limit = 10).ConfigureAwait(true);
             await ExpectForbiddenAsync<SyncConversation>(plain, OmnichannelOpCode.SyncConversation, p => p.ConversationId = id).ConfigureAwait(true);
-            await ExpectForbiddenAsync<SendReply>(plain, OmnichannelOpCode.SendReply, p =>
+            await ExpectForbiddenAsync<SendChannelMessage>(plain, OmnichannelOpCode.SendChannelMessage, p =>
             {
                 p.ConversationId = id;
                 p.ClientMessageId = Guid.CreateVersion7();
@@ -1056,7 +1056,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Assert.Equal("Xin chào", Assert.Single(sync.Messages).Body);
 
             Guid clientId = Guid.CreateVersion7();
-            using PostMessageReply reply = await CallAsync<SendReply, PostMessageReply>(agent, p =>
+            using PostMessageReply reply = await CallAsync<SendChannelMessage, PostMessageReply>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.ClientMessageId = clientId;
@@ -1065,7 +1065,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, reply.Status);
             Assert.Equal(2L, reply.Seq);
 
-            using PostMessageReply replayed = await CallAsync<SendReply, PostMessageReply>(agent, p =>
+            using PostMessageReply replayed = await CallAsync<SendChannelMessage, PostMessageReply>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.ClientMessageId = clientId;
@@ -1270,7 +1270,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
         {
             await SignInAsync(agent, "omni-a", "agent@omni-a.vn").ConfigureAwait(true);
 
-            using PostMessageReply reply = await CallAsync<SendReply, PostMessageReply>(agent, p =>
+            using PostMessageReply reply = await CallAsync<SendChannelMessage, PostMessageReply>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.ClientMessageId = Guid.CreateVersion7();

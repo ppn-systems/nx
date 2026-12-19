@@ -28,7 +28,7 @@ public interface IOmnichannelSocketClient
         CancellationToken ct = default);
 
     /// <summary>Sends an outbound reply to the customer.</summary>
-    Task<SendChannelMessageOutcome> SendReplyAsync(
+    Task<SendChannelMessageOutcome> SendChannelMessageAsync(
         Guid conversationId,
         Guid clientMessageId,
         string body,

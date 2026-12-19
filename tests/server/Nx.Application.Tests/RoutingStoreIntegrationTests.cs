@@ -247,7 +247,7 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         AutoAssignResult assigned = await _autoAssign!.TryAutoAssignAsync(org, conversation, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a] }).ConfigureAwait(true);
         Assert.Equal(a, assigned.AssignedMemberId);
         IReadOnlyList<AgentLoad> loads = await _availability!.GetLoadsAsync(org, [a]).ConfigureAwait(true);
-        Assert.Equal(1, loads.Single().OpenAssigned);
+        Assert.Equal(1, loads.Single().Unreplied);
     }
 
     [Fact]
@@ -267,7 +267,7 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         AutoAssignResult capped = await _autoAssign!.TryAutoAssignAsync(org, third, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a], MaxUnrepliedPerAgent = 1 }).ConfigureAwait(true);
         Assert.Null(capped.AssignedMemberId);
         IReadOnlyList<AgentLoad> loads = await _availability!.GetLoadsAsync(org, [a, b]).ConfigureAwait(true);
-        Assert.All(loads, l => Assert.Equal(1, l.OpenAssigned));
+        Assert.All(loads, l => Assert.Equal(1, l.Unreplied));
 
         // Visibility modes apply per channel account.
         _ = await _routingSettings!.SaveSettingsAsync(org, new RoutingSettings { ChannelAccountId = account, Mode = RoutingMode.Manual, Visibility = VisibilityMode.AssignedAndUnassigned }, [], false, MemberId.NewVersion7()).ConfigureAwait(true);

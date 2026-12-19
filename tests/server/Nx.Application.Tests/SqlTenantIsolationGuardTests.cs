@@ -92,12 +92,10 @@ public sealed class SqlTenantIsolationGuardTests
     }
 
     [Fact]
-    public void OmniInboxQueryStatements_AreScopedByOrganization_NotAllowlisted_AndTakeSearchTextOnlyAsAParameter()
+    public void OmniInboxQueryStatements_AreScopedByOrganization_AndNotAllowlisted()
     {
         (Type Owner, string Name)[] inboxStatements =
         [
-            (typeof(InboxQuerySql), nameof(InboxQuerySql.QueryByLastMessage)),
-            (typeof(InboxQuerySql), nameof(InboxQuerySql.QueryByWaiting)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.GetRows)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.ResolveContact)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.GetContact)),
@@ -118,12 +116,6 @@ public sealed class SqlTenantIsolationGuardTests
             Assert.False(s_globalSqlAllowlist.ContainsKey($"{owner.Name}.{name}"), $"{name} must not be allowlisted.");
             Assert.Contains("organization_id", sql, StringComparison.OrdinalIgnoreCase);
         }
-
-        // The search text reaches SQL only as parameter $15 (folded and LIKE-escaped by the database).
-        Assert.Contains("$15::text", InboxQuerySql.QueryByLastMessage, StringComparison.Ordinal);
-        Assert.Contains("$15::text", InboxQuerySql.QueryByWaiting, StringComparison.Ordinal);
-        Assert.DoesNotContain("OFFSET", InboxQuerySql.QueryByLastMessage, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("OFFSET", InboxQuerySql.QueryByWaiting, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

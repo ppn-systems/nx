@@ -271,20 +271,20 @@ public sealed class OmnichannelHandlers
             ct).ConfigureAwait(false);
     }
 
-    /// <summary>Opcode <c>0x4014</c>. Sends an outbound reply on a conversation.</summary>
-    [PacketOpcode(OmnichannelOpCode.SendReply)]
+    /// <summary>Opcode <c>0x4014</c>. Sends an outbound message on a conversation.</summary>
+    [PacketOpcode(OmnichannelOpCode.SendChannelMessage)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationHandle)]
-    public async ValueTask HandleSendReplyAsync(IPacketContext<SendReply> context)
+    public async ValueTask HandleSendChannelMessageAsync(IPacketContext<SendChannelMessage> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
         IPacketSender sender = context.Sender;
         CancellationToken ct = context.CancellationToken;
-        SendReply packet = context.Packet;
+        SendChannelMessage packet = context.Packet;
         AppendMessageResult result;
         if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
         {
@@ -292,8 +292,8 @@ public sealed class OmnichannelHandlers
         }
         else
         {
-            SendReplyCommand command = OmnichannelWireMapper.ToSendReplyCommand(packet);
-            result = await _service.SendReplyAsync(rc, command, ct).ConfigureAwait(false);
+            SendChannelMessageCommand command = OmnichannelWireMapper.ToSendChannelMessageCommand(packet);
+            result = await _service.SendChannelMessageAsync(rc, command, ct).ConfigureAwait(false);
         }
 
         await PacketReplies.ReplyAsync<PostMessageReply, AppendMessageResult>(
