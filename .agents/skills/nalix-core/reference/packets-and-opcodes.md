@@ -29,7 +29,7 @@ public sealed partial class SendMessageRequest : PacketBase<SendMessageRequest>,
 - Every wire member has an explicit, unique `[SerializeOrder(n)]`. **Unattributed public/internal members are
   serialized** (sort key `int.MaxValue`) — mark every non-wire member `[SerializeIgnore]`. Duplicate keys (`NALIX014`)
   are a bug: tie-break by declaration order means a cosmetic reorder swaps wire bytes.
-- `[SerializeOrder]` is a sort key, not a slot: gaps cost nothing; never renumber to close them.
+- `[SerializeOrder]` is a sort key and must stay unique and contiguous from 0 (guard test); renumber when removing a field.
 - `IFixedSizeSerializable` only when every member is fixed-width. `IPacketValidatable` for server-side shape checks
   (lengths, enum ranges) — call it in the handler before any domain work; Nalix's `[Length]`/`[ValueRange]`
   validation attributes exist in `Nalix.Abstractions.Validation` (verify enforcement path before relying on them).
@@ -54,23 +54,19 @@ public sealed partial class SendMessageRequest : PacketBase<SendMessageRequest>,
   normalise (`string.Empty`) in the adapter so domain code never sees wire nulls by accident.
 - Nested complex types: keep them `[SerializePackable]` structs/classes in `Nx.Contracts.*`, same rules recursively.
 
-## Wire evolution — what is and is not compatible
+## Wire evolution — development-phase rule
 
 The codec is positional with no field tags and **rejects** a body that is short or has trailing bytes
-(`PacketRegistry.Deserialize` → `SerializationFailureException`). Therefore:
+(`PacketRegistry.Deserialize` → `SerializationFailureException`), so both sides always change together.
 
-| Change | Before the packet ships in a released `WireProtocol.Version` | After it ships |
-| :--- | :--- | :--- |
-| Append field (highest order key) | Allowed | **Breaking** — new packet + opcode + bump `WireProtocol.Version` |
-| Reorder / renumber relative order | Allowed with care | Forbidden |
-| Change a field type (incl. `T`↔`T?`) | Allowed | Forbidden |
-| Remove field | Allowed | Forbidden — stop populating, keep declaration |
-| Reuse an opcode | Forbidden | Forbidden — retired opcodes stay retired |
+Until the first public release, packets, fields, opcodes and names may be added, removed, renamed or renumbered freely. The same PR must update the handlers, every client sender/subscriber, the tests, `wire-manifest.v1.txt` (edited by hand, sorted by opcode) and the docs. `WireProtocol.Version` stays `1` during development. `WireHello`, `WireHelloReply` and `MutationResult` stay frozen so version negotiation and generic acknowledgements always decode. A retired opcode value is left as a comment in its `*OpCode` class and is not reused within the same development cycle. At the first public release the strict regime returns: shipped shapes are frozen, additive-only, `WireProtocol.Version` bumps on any breaking change.
 
-- Because `WireProtocol.Version` is compared strictly (`==`), any shipped wire change bumps `WireProtocol.Version`
-  and updates both client and server contracts together.
 - Golden manifest: a test in `Nx.Contracts.Tests` emits `opcode, type, [order:name:type]*` for every packet and
-  diffs against a checked-in file. Any unintended diff in a shipped packet fails CI.
+  diffs against `wire-manifest.v1.txt`. Edit the affected line by hand (there is no update switch) and review the
+  diff together with the handlers, clients and tests that changed with it.
+- Naming: S2C packets end in `Reply` (direct response) or `Event` (unsolicited push); C2S packets never do
+  (`WireNamingConventionTests`). Verbs: `Sync*` = reconcile read after connect (snapshot or delta), `List*` =
+  on-demand list, `Get*` = single item.
 
 ## Opcode allocation
 
@@ -84,10 +80,10 @@ The codec is positional with no field tags and **rejects** a body that is short 
 - A unit test in `Nx.Contracts.Tests` asserts: every const lies in its module's band; no duplicates; no value in
   `0x0000–0x00FF`; every packet's `StaticOpCode` maps to a const.
 - Within a band:
-  - Requests at even offsets, their direct response at `request + 1` (`0x2000` request → `0x2001` response).
+  - Requests at even offsets, their direct response at `request + 1` (`0x2000` request → `0x2001` response); a documented shared reply (`OpenRoomReply`, `PostMessageReply`) may answer several requests.
   - Server→client events (unsolicited pushes) in the band's upper half (Chat: `0x2800–0x2FFF`).
   - Streams: request at even offset, the stream item type at `+1`.
-- Never reorder or "compact" a band. Retired opcodes are listed as comments with the `WireProtocol.Version` that retired them.
+- Retired opcode values stay as comments in their `*OpCode` class and are not reused within the same development cycle (see the development-phase rule above).
 - Nalix analyzers catch duplicate `StaticOpCode` (`NALIX068`/`NALIX106`) and reserved-range use (`NALIX035`) within a
   compilation; the band test covers cross-assembly uniqueness and module ownership. Make sure each `Nx.Contracts.*`
   project references `Nalix.Analyzers` so these diagnostics actually run.

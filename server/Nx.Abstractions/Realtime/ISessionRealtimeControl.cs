@@ -34,7 +34,7 @@ public interface ISessionRealtimeControl
         CancellationToken ct = default);
 
     /// <summary>
-    /// Updates live connections for <paramref name="memberId"/> with newly compiled RBAC permissions and pushes <c>MemberPermissionsChanged</c>.
+    /// Updates live connections for <paramref name="memberId"/> with newly compiled RBAC permissions and pushes <c>MemberPermissionsChangedEvent</c>.
     /// </summary>
     Task NotifyMemberPermissionsChangedAsync(
         OrganizationId organizationId,

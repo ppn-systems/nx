@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
@@ -62,27 +61,6 @@ public sealed partial class WorkspaceViewModel
 
     /// <summary>True when the member may edit the customer name and phone.</summary>
     public bool CanEditCustomerInfo => _channelPermissions.CanHandle;
-
-    /// <summary>Localized open/pending/resolved state of the active omnichannel room, or empty.</summary>
-    public string ActiveOmnichannelStateText
-    {
-        get
-        {
-            ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-            if (room is null || room.Section != WorkspaceSection.Omnichannel)
-            {
-                return string.Empty;
-            }
-
-            return room.ChannelState switch
-            {
-                ConversationState.Open => _loc.OmnichannelStatusOpen,
-                ConversationState.Pending => _loc.OmnichannelStatusPending,
-                ConversationState.Resolved => _loc.OmnichannelStatusResolved,
-                _ => string.Empty,
-            };
-        }
-    }
 
     /// <summary>True when the inline customer info editor can be saved.</summary>
     public bool CanSaveCustomerInfo
@@ -202,38 +180,6 @@ public sealed partial class WorkspaceViewModel
         this.OmnichannelAssignment.Show(room);
     }
 
-    private bool CanSetOmnichannelState()
-        => _cache.FindRoom(this.ActiveRoomId)?.Section == WorkspaceSection.Omnichannel;
-
-    [RelayCommand(CanExecute = nameof(CanSetOmnichannelState), AllowConcurrentExecutions = false)]
-    private Task SetOmnichannelStateOpenAsync() => this.ApplyOmnichannelStateAsync(ConversationState.Open);
-
-    [RelayCommand(CanExecute = nameof(CanSetOmnichannelState), AllowConcurrentExecutions = false)]
-    private Task SetOmnichannelStatePendingAsync() => this.ApplyOmnichannelStateAsync(ConversationState.Pending);
-
-    [RelayCommand(CanExecute = nameof(CanSetOmnichannelState), AllowConcurrentExecutions = false)]
-    private Task SetOmnichannelStateResolvedAsync() => this.ApplyOmnichannelStateAsync(ConversationState.Resolved);
-
-    private async Task ApplyOmnichannelStateAsync(ConversationState state)
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || room.Section != WorkspaceSection.Omnichannel)
-        {
-            return;
-        }
-
-        OpStatus status = await _session.SetOmnichannelStateAsync(room.RoomId, state).ConfigureAwait(true);
-        if (status != OpStatus.Ok)
-        {
-            return;
-        }
-
-        ConversationRoomItem current = _cache.FindRoom(room.RoomId) ?? room;
-        _cache.UpdateRoom(current with { ChannelState = state });
-        this.OnPropertyChanged(nameof(this.ActiveOmnichannelStateText));
-        this.RefreshConversationList();
-    }
-
     private void OnSessionOmnichannelConversationChanged(ConversationRoomItem room)
         => _dispatcher.Post(() =>
         {
@@ -255,7 +201,6 @@ public sealed partial class WorkspaceViewModel
                 }
 
                 this.OmnichannelAssignment.Apply(room);
-                this.OnPropertyChanged(nameof(this.ActiveOmnichannelStateText));
             }
         });
 

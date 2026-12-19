@@ -84,7 +84,7 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
             {
                 await _membership.SyncOmnichannelGroupsAsync(organizationId, connection, permissions, ct).ConfigureAwait(false);
 
-                using PacketScope<MemberPermissionsChanged> lease = PacketFactory<MemberPermissionsChanged>.Acquire();
+                using PacketScope<MemberPermissionsChangedEvent> lease = PacketFactory<MemberPermissionsChangedEvent>.Acquire();
                 lease.Value.RoleSlugs = roleSlugs;
                 lease.Value.EffectivePermissions = effectivePermissions;
                 lease.Value.PermissionEpoch = permissionEpoch;
@@ -120,7 +120,7 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
 
             try
             {
-                using PacketScope<SessionRevoked> lease = PacketFactory<SessionRevoked>.Acquire();
+                using PacketScope<SessionRevokedEvent> lease = PacketFactory<SessionRevokedEvent>.Acquire();
                 lease.Value.DeviceSessionId = sessionId.Value;
                 lease.Value.Reason = reason;
                 await connection.SendAsync(lease.Value, true, ct).ConfigureAwait(false);

@@ -454,8 +454,6 @@ public sealed class AdminSessionTests : IAsyncLifetime
                 s_member,
                 s_deviceSession,
                 "Owner",
-                OrganizationRole.Owner,
-                OrganizationCapabilities.None,
                 ["owner"],
                 permissions,
                 mustChange,
@@ -483,11 +481,9 @@ public sealed class AdminSessionTests : IAsyncLifetime
             s_member,
             s_deviceSession,
             "Owner",
-            OrganizationRole.Owner,
-            OrganizationCapabilities.None,
             permissions.Length == 0 ? ["owner"] : ["custom"],
             permissions.Length == 0 ? ["*"] : permissions);
 
     private static SessionAuthOutcome AuthFail(IdentityAuthFailure failure)
-        => new(OpStatus.Unauthorized, failure, string.Empty, Guid.Empty, Guid.Empty, Guid.Empty, string.Empty, OrganizationRole.Guest, OrganizationCapabilities.None);
+        => new(OpStatus.Unauthorized, failure, string.Empty, Guid.Empty, Guid.Empty, Guid.Empty, string.Empty);
 }

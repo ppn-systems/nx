@@ -9,8 +9,8 @@ connection — fresh handshake and resume alike — before any other app opcode 
 - `WireProtocol.Version` (`public const ushort Version = 1;` in `Nx.Contracts.Common`) is a single
   increasing `ushort` (not semver).
 - Version negotiation uses **strict exact equality (`==`)** — NEVER `>=` or `min..max` version ranges.
-- Bump `WireProtocol.Version` when any packet/opcode is added, retired, or replaced, or when a wire/semantic
-  contract changes.
+- Bump `WireProtocol.Version` at the first public release and on every breaking change after it, not per change
+  during development (see [packets-and-opcodes.md](packets-and-opcodes.md#wire-evolution--development-phase-rule)).
 
 ## Frozen packets (shape never changes, ever)
 

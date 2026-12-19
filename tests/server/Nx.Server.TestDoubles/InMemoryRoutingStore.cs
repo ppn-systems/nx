@@ -189,8 +189,8 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
         [
             .. memberIds.Select(id =>
             {
-                ConversationRecord[] mine = [.. conversations.Where(c => c.State == ConversationState.Open && c.AssigneeMemberIds.Contains(id))];
-                return new AgentLoad(id, mine.Length, mine.Count(static c => c.WaitingSince is not null));
+                ConversationRecord[] mine = [.. conversations.Where(c => c.AssigneeMemberIds.Contains(id))];
+                return new AgentLoad(id, mine.Count(static c => c.State == ConversationState.Open), mine.Count(static c => c.WaitingSince is not null));
             }),
         ];
         return Task.FromResult(rows);
@@ -332,7 +332,7 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
         if (request.Mode == RoutingMode.LoadBalanced)
         {
             return eligible
-                .OrderBy(c => loads.First(l => l.MemberId == c).OpenAssigned)
+                .OrderBy(c => loads.First(l => l.MemberId == c).Unreplied)
                 .ThenBy(c => pool.FirstOrDefault(a => a.MemberId == c).LastAssignedAt ?? DateTimeOffset.MinValue)
                 .First();
         }

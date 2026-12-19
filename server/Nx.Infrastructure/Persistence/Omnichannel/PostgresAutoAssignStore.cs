@@ -238,9 +238,9 @@ public sealed class PostgresAutoAssignStore : IAutoAssignStore
     {
         _ = loads.TryGetValue(candidate, out AgentLoad candidateLoad);
         _ = loads.TryGetValue(current, out AgentLoad currentLoad);
-        if (candidateLoad.OpenAssigned != currentLoad.OpenAssigned)
+        if (candidateLoad.Unreplied != currentLoad.Unreplied)
         {
-            return candidateLoad.OpenAssigned < currentLoad.OpenAssigned;
+            return candidateLoad.Unreplied < currentLoad.Unreplied;
         }
 
         _ = lastAssigned.TryGetValue(candidate, out DateTimeOffset? candidateLast);

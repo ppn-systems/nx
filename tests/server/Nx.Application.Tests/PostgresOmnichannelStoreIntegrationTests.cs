@@ -13,7 +13,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Testcontainers.PostgreSql;
+using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -33,9 +33,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         "omni_connector_command",
     ];
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
-        .Build();
+    private readonly PostgresTestDatabase _postgres = new();
 
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
@@ -146,6 +144,51 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(first.ConversationId, second.ConversationId);
         ConversationRecord? reopened = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
         Assert.Equal(ConversationState.Open, reopened!.State);
+    }
+
+    [Fact]
+    public async Task ApplyInboundMessage_PendingConversation_Reopens()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("pending-a").ConfigureAwait(true);
+        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m1", "a")).ConfigureAwait(true);
+
+        await this.ExecAsync($"UPDATE omni_conversation SET state = 2 WHERE organization_id = '{org.Value}' AND id = '{first.ConversationId}';").ConfigureAwait(true);
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m2", "b")).ConfigureAwait(true);
+
+        ConversationRecord? after = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
+        Assert.Equal(ConversationState.Open, after!.State);
+    }
+
+    [Fact]
+    public async Task ApplyInboundMessage_PendingAssignedConversation_KeepsAssigneesAndReopens()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("pending-assigned").ConfigureAwait(true);
+        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m1", "a")).ConfigureAwait(true);
+        Guid assignee = Guid.CreateVersion7();
+        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(org, first.ConversationId, [assignee]).ConfigureAwait(true));
+        await this.ExecAsync($"UPDATE omni_conversation SET state = 2 WHERE organization_id = '{org.Value}' AND id = '{first.ConversationId}';").ConfigureAwait(true);
+
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m2", "b")).ConfigureAwait(true);
+
+        ConversationRecord? after = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
+        Assert.Equal(ConversationState.Open, after!.State);
+        Assert.Equal([assignee], after.AssigneeMemberIds);
+    }
+
+    [Fact]
+    public async Task ApplyInboundMessage_ResolvedAndPendingReopenRowsAreOrganizationScoped()
+    {
+        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("scope-a").ConfigureAwait(true);
+        (OrganizationId orgB, Guid accountB) = await this.SeedAccountAsync("scope-b").ConfigureAwait(true);
+        ApplyInboundResult a = await _stores!.InboundMessages.ApplyInboundMessageAsync(orgA, NewInbound(accountA, "t", "u", "m1", "a")).ConfigureAwait(true);
+        ApplyInboundResult b = await _stores.InboundMessages.ApplyInboundMessageAsync(orgB, NewInbound(accountB, "t", "u", "m1", "a")).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_conversation SET state = 2 WHERE organization_id = '{orgA.Value}' AND id = '{a.ConversationId}';").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_conversation SET state = 2 WHERE organization_id = '{orgB.Value}' AND id = '{b.ConversationId}';").ConfigureAwait(true);
+
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(orgA, NewInbound(accountA, "t", "u", "m2", "b")).ConfigureAwait(true);
+
+        Assert.Equal(ConversationState.Open, (await _stores.Conversations.GetConversationAsync(orgA, a.ConversationId).ConfigureAwait(true))!.State);
+        Assert.Equal(ConversationState.Pending, (await _stores.Conversations.GetConversationAsync(orgB, b.ConversationId).ConfigureAwait(true))!.State);
     }
 
     [Fact]
@@ -461,7 +504,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SetAssigneesAndState_UpdateOwnOrganizationOnly()
+    public async Task SetAssignees_UpdateOwnOrganizationOnly()
     {
         (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("assign-a").ConfigureAwait(true);
         (OrganizationId orgB, _) = await this.SeedAccountAsync("assign-b").ConfigureAwait(true);
@@ -469,18 +512,15 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         Guid assignee = Guid.CreateVersion7();
 
         Assert.False(await _stores.Conversations.SetConversationAssigneesAsync(orgB, first.ConversationId, [assignee]).ConfigureAwait(true));
-        Assert.False(await _stores.Conversations.SetConversationStateAsync(orgB, first.ConversationId, ConversationState.Resolved).ConfigureAwait(true));
         ConversationRecord? untouched = await _stores.Conversations.GetConversationAsync(orgA, first.ConversationId).ConfigureAwait(true);
         Assert.Empty(untouched!.AssigneeMemberIds);
         Assert.Equal(ConversationState.Open, untouched.State);
 
         Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(orgA, first.ConversationId, [assignee]).ConfigureAwait(true));
-        Assert.True(await _stores.Conversations.SetConversationStateAsync(orgA, first.ConversationId, ConversationState.Pending).ConfigureAwait(true));
-        Assert.False(await _stores.Conversations.SetConversationStateAsync(orgA, Guid.CreateVersion7(), ConversationState.Pending).ConfigureAwait(true));
 
         ConversationRecord? updated = await _stores.Conversations.GetConversationAsync(orgA, first.ConversationId).ConfigureAwait(true);
         Assert.Equal([assignee], updated!.AssigneeMemberIds);
-        Assert.Equal(ConversationState.Pending, updated.State);
+        Assert.Equal(ConversationState.Open, updated.State);
 
         Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(orgA, first.ConversationId, []).ConfigureAwait(true));
         ConversationRecord? cleared = await _stores.Conversations.GetConversationAsync(orgA, first.ConversationId).ConfigureAwait(true);

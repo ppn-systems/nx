@@ -38,7 +38,6 @@ using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
-using Testcontainers.PostgreSql;
 using Xunit;
 using WireOmni = Nx.Contracts.Omnichannel;
 
@@ -53,9 +52,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
 {
     private static readonly TimeSpan s_sweepInterval = TimeSpan.FromMinutes(30);
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
-        .Build();
+    private readonly PostgresTestDatabase _postgres = new();
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
@@ -978,7 +975,6 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 p.Body = "note";
             }).ConfigureAwait(true);
             await ExpectForbiddenAsync<SetConversationAssignees>(plain, OmnichannelOpCode.SetConversationAssignees, p => p.ConversationId = id).ConfigureAwait(true);
-            await ExpectForbiddenAsync<SetConversationState>(plain, OmnichannelOpCode.SetConversationState, p => p.ConversationId = id).ConfigureAwait(true);
             await ExpectForbiddenAsync<MarkConversationRead>(plain, OmnichannelOpCode.MarkConversationRead, p => p.ConversationId = id).ConfigureAwait(true);
             await ExpectForbiddenAsync<RecallMessage>(plain, OmnichannelOpCode.RecallMessage, p =>
             {
@@ -1094,20 +1090,6 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, read.Status);
 
-            using MutationResult state = await CallAsync<SetConversationState, MutationResult>(agent, p =>
-            {
-                p.ConversationId = conversation.Id;
-                p.State = ConversationState.Resolved;
-            }).ConfigureAwait(true);
-            Assert.Equal(OpStatus.Ok, state.Status);
-
-            using MutationResult badState = await CallAsync<SetConversationState, MutationResult>(agent, p =>
-            {
-                p.ConversationId = conversation.Id;
-                p.State = (WireOmni.ConversationState)99;
-            }).ConfigureAwait(true);
-            Assert.Equal(OpStatus.Invalid, badState.Status);
-
             // Owner: account lifecycle commands.
             using MutationResult disconnect = await CallAsync<DisconnectChannelAccount, MutationResult>(owner, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, disconnect.Status);
@@ -1184,7 +1166,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             await SignInAsync(owner2, "omni-a", "owner2@omni-a.vn").ConfigureAwait(true);
 
             TaskCompletionSource demoted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable permissions = owner2.Subscribe<Nx.Contracts.Identity.S2C.MemberPermissionsChanged>(e => _ = e is not null && demoted.TrySetResult());
+            using IDisposable permissions = owner2.Subscribe<Nx.Contracts.Identity.S2C.MemberPermissionsChangedEvent>(e => _ = e is not null && demoted.TrySetResult());
             Assert.Equal(OpStatus.Ok, await owner1.SetMemberRolesAsync(_owner2.Value, ["omni-agent"]).ConfigureAwait(true));
             await demoted.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 

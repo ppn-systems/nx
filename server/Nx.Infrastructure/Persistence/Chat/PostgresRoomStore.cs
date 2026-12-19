@@ -245,10 +245,9 @@ public sealed class PostgresRoomStore : IRoomStore
                 }
             }
 
-            for (int i = 0; i < initialMembers.Count; i++)
-            {
-                _ = await ChatSessionQueries.InsertRoomMemberCoreAsync(session, initialMembers[i], ct).ConfigureAwait(false);
-            }
+            _ = await ChatSessionQueries
+                .InsertRoomMembersCoreAsync(session, organizationId, created.Id, initialMembers, ct)
+                .ConfigureAwait(false);
 
             await session.CommitAsync(ct).ConfigureAwait(false);
             return created;
@@ -326,30 +325,25 @@ public sealed class PostgresRoomStore : IRoomStore
                 return [];
             }
 
-            List<MemberId> added = [];
+            List<RoomMemberRecord> records = new(memberIds.Count);
             for (int i = 0; i < memberIds.Count; i++)
             {
-                MemberId memberId = memberIds[i];
-                bool inserted = await ChatSessionQueries.InsertRoomMemberCoreAsync(
-                    session,
-                    new RoomMemberRecord
-                    {
-                        OrganizationId = organizationId,
-                        RoomId = roomId,
-                        MemberId = memberId,
-                        Role = RoomMemberRole.Member,
-                        JoinedAt = nowUtc,
-                        JoinedSeq = locked.Value.lastSeq,
-                        LastReadSeq = 0,
-                        NotifyLevel = NotifyLevel.Default,
-                    },
-                    ct).ConfigureAwait(false);
-
-                if (inserted)
+                records.Add(new RoomMemberRecord
                 {
-                    added.Add(memberId);
-                }
+                    OrganizationId = organizationId,
+                    RoomId = roomId,
+                    MemberId = memberIds[i],
+                    Role = RoomMemberRole.Member,
+                    JoinedAt = nowUtc,
+                    JoinedSeq = locked.Value.lastSeq,
+                    LastReadSeq = 0,
+                    NotifyLevel = NotifyLevel.Default,
+                });
             }
+
+            List<MemberId> added = await ChatSessionQueries
+                .InsertRoomMembersCoreAsync(session, organizationId, roomId, records, ct)
+                .ConfigureAwait(false);
 
             if (added.Count > 0)
             {

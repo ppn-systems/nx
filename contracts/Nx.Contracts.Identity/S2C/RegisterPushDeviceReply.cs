@@ -24,7 +24,7 @@ public sealed partial class RegisterPushDeviceReply : PacketBase<RegisterPushDev
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
 
-    /// <summary>Registered device identifier (empty on failure).</summary>
+    /// <summary>Push registration identifier (empty on failure).</summary>
     [SerializeOrder(1)]
-    public Guid DeviceId { get; set; }
+    public Guid PushDeviceId { get; set; }
 }

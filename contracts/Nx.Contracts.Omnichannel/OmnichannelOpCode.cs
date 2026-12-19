@@ -57,9 +57,6 @@ public static class OmnichannelOpCode
     /// <summary>Client request replacing conversation assignees. Replies with <c>MutationResult</c>.</summary>
     public const ushort SetConversationAssignees = 0x4018;
 
-    /// <summary>Client request changing conversation state. Replies with <c>MutationResult</c>.</summary>
-    public const ushort SetConversationState = 0x401A;
-
     /// <summary>Client request marking a conversation read. Replies with <c>MutationResult</c>.</summary>
     public const ushort MarkConversationRead = 0x401C;
 

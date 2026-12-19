@@ -28,10 +28,12 @@ inbox/outbox tables + `LISTEN/NOTIFY` (+ periodic sweep).
 - **Opcodes come from one table.** All values live in per-module `*OpCode` static classes in `Nx.Contracts.*`
   as `const ushort` inside the module's band (table below). The packet's `StaticOpCode` and the handler's
   `[PacketOpcode]` reference the same const. `0x0000–0x00FF` is Nalix-reserved (`NALIX035`); never use it.
-- **A shipped packet's wire shape is frozen.** Nalix's codec is positional with no length tolerance: a body
-  one field short or long is rejected as malformed (`PacketRegistry.Deserialize`, `SerializationFailureException`).
-  Appending a field is safe only before the packet ships in a released `WireProtocol.Version`. After that, a
-  wire change requires a new packet type + new opcode and bumping `WireProtocol.Version`.
+- **Wire shapes change together, in one PR (development phase).** Nalix's codec is positional with no length
+  tolerance: a body one field short or long is rejected as malformed (`PacketRegistry.Deserialize`,
+  `SerializationFailureException`). Until the first public release packets may be changed freely while handlers,
+  clients, tests, the golden manifest and docs move in the same PR; `WireProtocol.Version` stays `1`. See
+  [packets-and-opcodes.md](reference/packets-and-opcodes.md#wire-evolution--development-phase-rule) (also the
+  `Reply`/`Event` suffix rule and the `Sync*`/`List*`/`Get*` verb convention).
 - **Every connection says `WireHello` first.** After the Nalix handshake *or resume*, the first app packet is
   `WireHello` (`SharedOpCode.WireHello = 0x7F01`, frozen forever: `ProtocolVersion`, `ClientPlatform Platform`,
   `Build`). Until the server accepts it on *this* `ConnectionId`, `ProtocolGateMiddleware` rejects/disconnects

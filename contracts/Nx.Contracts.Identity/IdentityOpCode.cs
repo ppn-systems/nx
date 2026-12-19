@@ -5,7 +5,7 @@ namespace Nx.Contracts.Identity;
 
 /// <summary>
 /// Wire opcodes for the Nx identity and device-session module (<c>0x1000–0x13FF</c>).
-/// Values are frozen once shipped; append only and never reuse retired opcodes.
+/// Development phase: values may change with their handlers, clients, tests and manifest in one PR; retired values are not reused in the same cycle.
 /// </summary>
 public static class IdentityOpCode
 {
@@ -109,8 +109,8 @@ public static class IdentityOpCode
     public const ushort ListMemberDeviceSessionsReply = 0x103B;
 
     /// <summary>Unsolicited server push notifying a live connection that its device session was revoked.</summary>
-    public const ushort SessionRevoked = 0x1200;
+    public const ushort SessionRevokedEvent = 0x1200;
 
     /// <summary>Unsolicited server push updating the live connection's effective RBAC permissions.</summary>
-    public const ushort MemberPermissionsChanged = 0x1202;
+    public const ushort MemberPermissionsChangedEvent = 0x1202;
 }

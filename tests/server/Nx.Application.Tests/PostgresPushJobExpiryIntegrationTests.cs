@@ -10,7 +10,7 @@ using Nx.Domain.Push;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Persistence;
-using Testcontainers.PostgreSql;
+using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -18,12 +18,8 @@ namespace Nx.Application.Tests;
 [Trait("Category", "Integration")]
 public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
 {
-    // Optional: point at an existing PostgreSQL (superuser) instead of starting a Testcontainers one.
-    private const string ExternalConnectionVariable = "NX_TEST_POSTGRES_ADMIN_CONNECTION";
-
-    private readonly PostgreSqlContainer? _postgres = Environment.GetEnvironmentVariable(ExternalConnectionVariable) is null
-        ? new PostgreSqlBuilder().WithImage("postgres:17-alpine").Build()
-        : null;
+    // NX_TEST_POSTGRES_ADMIN_CONNECTION (existing server instead of a container) is honoured by PostgresTestCluster.
+    private readonly PostgresTestDatabase _postgres = new();
 
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
@@ -31,16 +27,8 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        string adminConnStr;
-        if (_postgres is not null)
-        {
-            await _postgres.StartAsync().ConfigureAwait(false);
-            adminConnStr = _postgres.GetConnectionString();
-        }
-        else
-        {
-            adminConnStr = Environment.GetEnvironmentVariable(ExternalConnectionVariable)!;
-        }
+        await _postgres.StartAsync().ConfigureAwait(false);
+        string adminConnStr = _postgres.GetConnectionString();
 
         _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
         await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
@@ -77,10 +65,7 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
             await _adminDataSource.DisposeAsync().ConfigureAwait(false);
         }
 
-        if (_postgres is not null)
-        {
-            await _postgres.DisposeAsync().ConfigureAwait(false);
-        }
+        await _postgres.DisposeAsync().ConfigureAwait(false);
     }
 
     [Fact]

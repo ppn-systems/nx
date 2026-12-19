@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using Nx.Contracts.Chat;
-using Nx.Contracts.Omnichannel;
 
 namespace Nx.UI.Core.Models;
 
@@ -82,11 +81,6 @@ public sealed record ConversationRoomItem
 
     /// <summary>Assigned agent display summary (omnichannel).</summary>
     public string AssigneeName { get; init; } = string.Empty;
-
-    /// <summary>Omnichannel conversation state; <c>0</c> when the room is not an omnichannel conversation.</summary>
-    // Persisted name in the local SQLite cache (LocalStoreSchema v1); do not change.
-    [JsonPropertyName("OmniState")]
-    public ConversationState ChannelState { get; init; }
 
     /// <summary>Unified omnichannel contact identifier, or <see cref="Guid.Empty"/>.</summary>
     // Persisted name in the local SQLite cache (LocalStoreSchema v1); do not change.

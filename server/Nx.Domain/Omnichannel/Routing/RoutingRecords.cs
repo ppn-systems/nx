@@ -79,8 +79,8 @@ public readonly record struct AgentStatus(Guid MemberId, AgentAvailability Avail
 
 /// <summary>Per-agent workload counters.</summary>
 /// <param name="MemberId">Agent member.</param>
-/// <param name="OpenAssigned">Open conversations assigned to the member.</param>
-/// <param name="Unreplied">Open assigned conversations still waiting for an answer.</param>
+/// <param name="OpenAssigned">Open conversations assigned to the member; informational, not used by routing.</param>
+/// <param name="Unreplied">Conversations assigned to the member whose latest customer message has not been answered (<c>waiting_since</c> set).</param>
 public readonly record struct AgentLoad(Guid MemberId, int OpenAssigned, int Unreplied);
 
 /// <summary>One slot of the persisted weighted cycle.</summary>

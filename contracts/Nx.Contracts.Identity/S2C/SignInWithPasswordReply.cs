@@ -48,27 +48,19 @@ public sealed partial class SignInWithPasswordReply : PacketBase<SignInWithPassw
     [SerializeOrder(6)]
     public string DisplayName { get; set; } = string.Empty;
 
-    /// <summary>Summary legacy organization role for compatibility.</summary>
-    [SerializeOrder(7)]
-    public OrganizationRole Role { get; set; }
-
-    /// <summary>Summary legacy organization capability flags for compatibility.</summary>
-    [SerializeOrder(8)]
-    public OrganizationCapabilities Capabilities { get; set; }
-
     /// <summary>Assigned RBAC role slugs for this member.</summary>
-    [SerializeOrder(9)]
+    [SerializeOrder(7)]
     public string[] RoleSlugs { get; set; } = [];
 
     /// <summary>Flattened effective RBAC permission nodes for UI gating.</summary>
-    [SerializeOrder(10)]
+    [SerializeOrder(8)]
     public string[] EffectivePermissions { get; set; } = [];
 
     /// <summary>True when the member must change their temporary password.</summary>
-    [SerializeOrder(11)]
+    [SerializeOrder(9)]
     public bool MustChangePassword { get; set; }
 
     /// <summary>Optional home node WebSocket URL.</summary>
-    [SerializeOrder(12)]
+    [SerializeOrder(10)]
     public string HomeNodeWebSocketUrl { get; set; } = string.Empty;
 }

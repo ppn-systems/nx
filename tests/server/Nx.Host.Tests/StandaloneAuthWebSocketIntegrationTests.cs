@@ -134,7 +134,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
             Assert.True((await memberSession.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             TaskCompletionSource<(string[] RoleSlugs, string[] EffectivePermissions, int PermissionEpoch)> permPushTcs =
                 new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable sub = memberSession.Subscribe<MemberPermissionsChanged>(
+            using IDisposable sub = memberSession.Subscribe<MemberPermissionsChangedEvent>(
                 p => permPushTcs.TrySetResult(([.. p.RoleSlugs], [.. p.EffectivePermissions], p.PermissionEpoch)));
 
             Nx.Socket.Identity.SignInWithPasswordOutcome memberSignIn = await memberSession.SignInWithPasswordAsync(
@@ -180,7 +180,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
 
             TaskCompletionSource<(string[] RoleSlugs, string[] EffectivePermissions, int PermissionEpoch)> derivedAssignTcs =
                 new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using (memberSession.Subscribe<MemberPermissionsChanged>(
+            using (memberSession.Subscribe<MemberPermissionsChangedEvent>(
                 p => derivedAssignTcs.TrySetResult(([.. p.RoleSlugs], [.. p.EffectivePermissions], p.PermissionEpoch))))
             {
                 Assert.Equal(OpStatus.Ok, await ownerSession.SetMemberRolesAsync(memberGuid, ["omni-derived"]).ConfigureAwait(true));
@@ -191,7 +191,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
 
             TaskCompletionSource<(string[] RoleSlugs, string[] EffectivePermissions, int PermissionEpoch)> roleEditPushTcs =
                 new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using (memberSession.Subscribe<MemberPermissionsChanged>(
+            using (memberSession.Subscribe<MemberPermissionsChangedEvent>(
                 p => roleEditPushTcs.TrySetResult(([.. p.RoleSlugs], [.. p.EffectivePermissions], p.PermissionEpoch))))
             {
                 (OpStatus editStatus, Guid _) = await ownerSession.UpsertCustomRoleAsync(
@@ -219,7 +219,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
 
             TaskCompletionSource<(string[] RoleSlugs, string[] EffectivePermissions, int PermissionEpoch)> expiredPushTcs =
                 new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using (memberSession.Subscribe<MemberPermissionsChanged>(
+            using (memberSession.Subscribe<MemberPermissionsChangedEvent>(
                 p => expiredPushTcs.TrySetResult(([.. p.RoleSlugs], [.. p.EffectivePermissions], p.PermissionEpoch))))
             {
                 _time.Advance(TimeSpan.FromMinutes(30));

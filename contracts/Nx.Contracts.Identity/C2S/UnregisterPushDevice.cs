@@ -19,7 +19,7 @@ public sealed partial class UnregisterPushDevice : PacketBase<UnregisterPushDevi
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.UnregisterPushDevice;
 
-    /// <summary>Device row identifier returned by <c>RegisterPushDeviceReply</c>.</summary>
+    /// <summary>Push registration identifier returned by <c>RegisterPushDeviceReply</c>.</summary>
     [SerializeOrder(0)]
-    public Guid DeviceId { get; set; }
+    public Guid PushDeviceId { get; set; }
 }

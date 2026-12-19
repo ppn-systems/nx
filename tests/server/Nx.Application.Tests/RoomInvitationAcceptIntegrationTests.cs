@@ -274,7 +274,7 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
     private async Task WaitForLockWaitersAsync(int count)
     {
         using CancellationTokenSource cts = new(s_bound);
-        while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND usename = 'nx_runtime'").ConfigureAwait(false) < count)
+        while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime'").ConfigureAwait(false) < count)
         {
             cts.Token.ThrowIfCancellationRequested();
             await Task.Yield();
