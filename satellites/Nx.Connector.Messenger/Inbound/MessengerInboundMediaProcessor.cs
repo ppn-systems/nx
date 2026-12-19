@@ -2,9 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
@@ -17,6 +15,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
+using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Messenger.Inbound;
 
@@ -207,111 +206,26 @@ internal sealed class MessengerInboundMediaProcessor
 }
 
 /// <summary>
-/// Tracked per-account background pump for the media pass: exactly one pass runs per account and a burst of signals coalesces into at
+/// Per-account background pump for the media pass: exactly one pass runs per account and a burst of signals coalesces into at
 /// most one follow-up pass. Signals are routing hints only.
 /// </summary>
-internal sealed class MessengerMediaDispatcher : IMessengerMediaSignal
+internal sealed class MessengerMediaPump : IMessengerMediaSignal
 {
-    private readonly MessengerInboundMediaProcessor _processor;
-    private readonly ILogger _logger;
-    private readonly ConcurrentDictionary<Guid, Pump> _pumps = new();
+    private readonly AccountPassPump<OrganizationId> _pump;
 
-    public MessengerMediaDispatcher(MessengerInboundMediaProcessor processor, ILogger logger)
+    public MessengerMediaPump(MessengerInboundMediaProcessor processor, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(processor);
         ArgumentNullException.ThrowIfNull(logger);
-        _processor = processor;
-        _logger = logger;
+        _pump = new AccountPassPump<OrganizationId>(
+            processor.ProcessAccountAsync,
+            (accountId, ex) => logger.MediaPassFailed(accountId, ex.GetType().Name));
     }
 
     /// <inheritdoc />
     public void Signal(OrganizationId organizationId, Guid channelAccountId, CancellationToken shutdown)
-    {
-        while (true)
-        {
-            Pump pump = _pumps.GetOrAdd(channelAccountId, static (_, organization) => new Pump(organization), organizationId);
-            lock (pump.Gate)
-            {
-                if (pump.Retired)
-                {
-                    continue;
-                }
-
-                pump.Dirty = true;
-                if (pump.Running)
-                {
-                    return;
-                }
-
-                pump.Running = true;
-                pump.Task = Task.Run(() => this.PumpAsync(channelAccountId, pump, shutdown), CancellationToken.None);
-                return;
-            }
-        }
-    }
+        => _pump.Signal(organizationId, channelAccountId, shutdown);
 
     /// <inheritdoc />
-    public async Task WhenIdleAsync()
-    {
-        while (true)
-        {
-            Task[] running = [.. _pumps.Values.Select(static p => p.Task).Where(static t => t is not null)!];
-            if (running.Length == 0)
-            {
-                return;
-            }
-
-            await Task.WhenAll(running).ConfigureAwait(false);
-        }
-    }
-
-    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: a failing pass must not stop later signals or go unobserved.")]
-    private async Task PumpAsync(Guid channelAccountId, Pump pump, CancellationToken shutdown)
-    {
-        while (true)
-        {
-            lock (pump.Gate)
-            {
-                if (!pump.Dirty || shutdown.IsCancellationRequested)
-                {
-                    pump.Running = false;
-                    pump.Retired = true;
-                    _ = _pumps.TryRemove(new KeyValuePair<Guid, Pump>(channelAccountId, pump));
-                    return;
-                }
-
-                pump.Dirty = false;
-            }
-
-            try
-            {
-                await _processor.ProcessAccountAsync(pump.OrganizationId, channelAccountId, shutdown).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
-            {
-                // Shutdown: claimed events are reclaimed after their lease.
-            }
-            catch (Exception ex)
-            {
-                _logger.MediaPassFailed(channelAccountId, ex.GetType().Name);
-            }
-        }
-    }
-
-    private sealed class Pump
-    {
-        public Pump(OrganizationId organizationId) => this.OrganizationId = organizationId;
-
-        public OrganizationId OrganizationId { get; }
-
-        public object Gate { get; } = new();
-
-        public bool Dirty { get; set; }
-
-        public bool Running { get; set; }
-
-        public bool Retired { get; set; }
-
-        public Task? Task { get; set; }
-    }
+    public Task WhenIdleAsync() => _pump.WhenIdleAsync();
 }
