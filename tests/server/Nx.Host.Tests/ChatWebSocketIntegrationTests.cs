@@ -132,6 +132,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                     Moderation = _chatStore,
                     Preferences = _chatStore,
                     Pins = _chatStore,
+                    Mutations = _chatStore,
                     Search = _chatStore,
                     Board = _chatStore,
                     DirectMessagePolicy = _chatStore,

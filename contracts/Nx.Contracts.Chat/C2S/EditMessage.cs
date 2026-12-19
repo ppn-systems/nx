@@ -1,0 +1,33 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nalix.Abstractions.Networking.Packets;
+using Nalix.Abstractions.Serialization;
+using Nalix.Codec.DataFrames;
+
+namespace Nx.Contracts.Chat.C2S;
+
+/// <summary>
+/// Replaces the text body of the caller's own message. Mentions are not re-parsed in v1.
+/// </summary>
+[Packet]
+[GenerateFormatter]
+[SerializePackable(SerializeLayout.Explicit)]
+public sealed partial class EditMessage : PacketBase<EditMessage>, IPacketStaticOpcode
+{
+    /// <inheritdoc />
+    public static ushort StaticOpCode => ChatOpCode.EditMessage;
+
+    /// <summary>Target room identifier.</summary>
+    [SerializeOrder(0)]
+    public Guid RoomId { get; set; }
+
+    /// <summary>Target message identifier.</summary>
+    [SerializeOrder(1)]
+    public Guid MessageId { get; set; }
+
+    /// <summary>New message text.</summary>
+    [SerializeOrder(2)]
+    public string Body { get; set; } = string.Empty;
+}

@@ -214,6 +214,9 @@ internal sealed class RecordingOrgUnitRealtime : IRealtimePublisher
 
     public Task PublishRoomMessageCreatedAsync(OrganizationId organizationId, MessageRecord message, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
+    /// <inheritdoc />
+    public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
+
     public Task PublishRoomListChangedAsync(
         OrganizationId organizationId,
         MemberId memberId,

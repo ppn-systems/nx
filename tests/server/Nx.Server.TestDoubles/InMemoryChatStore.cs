@@ -24,6 +24,7 @@ public sealed partial class InMemoryChatStore :
     IRoomModerationStore,
     IRoomPreferenceStore,
     IMessagePinStore,
+    IMessageMutationStore,
     IMessageSearchStore,
     IRoomBoardStore,
     IDirectMessagePolicyStore,

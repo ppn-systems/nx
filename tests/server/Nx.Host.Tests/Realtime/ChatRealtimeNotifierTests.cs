@@ -61,6 +61,47 @@ public sealed class ChatRealtimeNotifierTests
     }
 
     [Fact]
+    public async Task PublishRoomMessageChangedAsync_UsesGivenKindAndMessageModSeq()
+    {
+        OrganizationId org = RealtimeIds.NewOrg();
+        RoomId room = RoomId.NewVersion7();
+        TestConnection reader = _kit.Connect(org, RealtimeIds.NewMember());
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(org, room), reader.Connection, CancellationToken.None);
+        await using ChatRealtimeNotifier notifier = this.Create();
+        Nx.Domain.Chat.MessageRecord record = RealtimeHelpers.Message(org, room, 3) with { ModSeq = 9, Body = "edited text" };
+
+        await notifier.PublishRoomMessageChangedAsync(org, record, RoomTimelineEventKind.MessageEdited, null, CancellationToken.None);
+
+        RoomTimelineEvent captured = RoomTimelineEvent.Deserialize(Assert.Single(reader.Received).Bytes);
+        Assert.Equal(RoomTimelineEventKind.MessageEdited, captured.Kind);
+        Assert.Equal(record.ModSeq, captured.Message.ModSeq);
+        Assert.Equal(3L, captured.RoomSeq);
+        Assert.Equal("edited text", captured.Message.Body);
+    }
+
+    [Fact]
+    public async Task PublishRoomMessageChangedAsync_RecalledSnapshot_PushBytesNeverContainOriginalText()
+    {
+        const string Original = "the-original-secret-body";
+        OrganizationId org = RealtimeIds.NewOrg();
+        RoomId room = RoomId.NewVersion7();
+        TestConnection reader = _kit.Connect(org, RealtimeIds.NewMember());
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(org, room), reader.Connection, CancellationToken.None);
+        await using ChatRealtimeNotifier notifier = this.Create();
+        // The committed recalled row has no body; even a row that still held text must be blanked by the wire mapper.
+        Nx.Domain.Chat.MessageRecord record = RealtimeHelpers.Message(org, room, 3) with { ModSeq = 4, Body = Original, RecalledAt = DateTimeOffset.UtcNow };
+
+        await notifier.PublishRoomMessageChangedAsync(org, record, RoomTimelineEventKind.MessageRecalled, null, CancellationToken.None);
+
+        byte[] bytes = Assert.Single(reader.Received).Bytes;
+        Assert.False(bytes.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(Original)) >= 0);
+        RoomTimelineEvent captured = RoomTimelineEvent.Deserialize(bytes);
+        Assert.Equal(RoomTimelineEventKind.MessageRecalled, captured.Kind);
+        Assert.True(captured.Message.IsRecalled);
+        Assert.Equal(string.Empty, captured.Message.Body);
+    }
+
+    [Fact]
     public async Task PublishRoomMessageCreated_SameRoom_DeliversInEnqueueOrder()
     {
         OrganizationId org = RealtimeIds.NewOrg();

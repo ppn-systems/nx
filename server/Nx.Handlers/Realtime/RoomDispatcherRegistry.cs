@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Chat;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -36,6 +37,7 @@ internal sealed class RoomDispatcherRegistry
     public Task EnqueueAsync(
         OrganizationId organizationId,
         MessageRecord message,
+        RoomTimelineEventKind kind,
         ulong? excludeConnectionKey,
         CancellationToken ct)
     {
@@ -48,7 +50,7 @@ internal sealed class RoomDispatcherRegistry
         while (true)
         {
             RoomSerialDispatcher dispatcher = _dispatchers.GetOrAdd(key, static (k, self) => self.Create(k), this);
-            if (dispatcher.TryEnqueue(organizationId, message, excludeConnectionKey, ct, out Task completion))
+            if (dispatcher.TryEnqueue(organizationId, message, kind, excludeConnectionKey, ct, out Task completion))
             {
                 return completion;
             }
