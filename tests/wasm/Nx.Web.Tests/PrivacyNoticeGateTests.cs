@@ -1,0 +1,241 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Identity;
+using Nx.Web.ViewModels.Configuration;
+using Nx.Web.ViewModels.Session;
+using NSubstitute;
+using Xunit;
+
+namespace Nx.Web.Tests;
+
+public sealed class PrivacyNoticeGateTests : IAsyncLifetime
+{
+    private static readonly Guid s_org = Guid.CreateVersion7();
+    private static readonly Guid s_member = Guid.CreateVersion7();
+    private static readonly Guid s_deviceSession = Guid.CreateVersion7();
+
+    private readonly List<AdminSession> _created = [];
+    private readonly InMemoryVault _vault = new();
+    private readonly RecordingLock _lock = new();
+    private readonly SessionFactoryFake _factory = new();
+    private readonly FakeTimeProvider _time = new();
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        foreach (AdminSession admin in _created)
+        {
+            await admin.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    [Fact]
+    public async Task SignIn_NoticeNotAcknowledged_StateIsPrivacyNoticeRequired_VaultNotWritten()
+    {
+        _ = this.QueueSignIn(mustChange: false, acknowledged: 0);
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+
+        SignInResult result = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
+
+        Assert.True(result.IsOk);
+        Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
+        Assert.Equal(1, admin.PrivacyNoticeVersion);
+        Assert.Null(this._vault.Local);
+        Assert.Null(this._vault.SessionStore);
+    }
+
+    [Fact]
+    public async Task SignIn_NoticeAcknowledged_GoesStraightToSignedIn()
+    {
+        _ = this.QueueSignIn(mustChange: false, acknowledged: 1);
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+
+        SignInResult result = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
+
+        Assert.True(result.IsOk);
+        Assert.Equal(AdminState.SignedIn, admin.State);
+        Assert.NotNull(this._vault.Local);
+    }
+
+    [Fact]
+    public async Task Acknowledge_Ok_StoresTokenAndBecomesSignedIn()
+    {
+        ISocketSession session = this.QueueSignIn(mustChange: false, acknowledged: 0);
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        _ = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
+
+        OpStatus status = await admin.AcknowledgePrivacyNoticeAsync();
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.Equal(AdminState.SignedIn, admin.State);
+        Assert.Equal("nxs_signin", this._vault.Local!.Token);
+        _ = session.Received(1).AcknowledgePrivacyNoticeAsync(1, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Acknowledge_Failure_StaysOnNotice()
+    {
+        ISocketSession session = this.QueueSignIn(mustChange: false, acknowledged: 0);
+        _ = session.AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Invalid));
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        _ = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
+
+        OpStatus status = await admin.AcknowledgePrivacyNoticeAsync();
+
+        Assert.Equal(OpStatus.Invalid, status);
+        Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
+        Assert.Null(this._vault.Local);
+    }
+
+    [Fact]
+    public async Task MustChangePassword_ThenNotice_PasswordComesFirst()
+    {
+        ISocketSession session = this.QueueSignIn(mustChange: true, acknowledged: 0);
+        _ = session.ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+
+        _ = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
+        Assert.Equal(AdminState.MustChangePassword, admin.State);
+        _ = session.DidNotReceive().GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>());
+
+        _ = await admin.ChangePasswordAsync("secret", "new-secret-1");
+        Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
+        Assert.Null(this._vault.Local);
+
+        _ = await admin.AcknowledgePrivacyNoticeAsync();
+        Assert.Equal(AdminState.SignedIn, admin.State);
+        Assert.Equal("nxs_signin", this._vault.Local!.Token);
+    }
+
+    [Fact]
+    public async Task StatusCallFails_DoesNotEnterSignedIn()
+    {
+        ISocketSession session = this.QueueSignIn(mustChange: false, acknowledged: 0);
+        _ = session.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(null));
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+
+        SignInResult result = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
+
+        Assert.False(result.IsOk);
+        Assert.NotEqual(AdminState.SignedIn, admin.State);
+        Assert.NotEqual(AdminState.PrivacyNoticeRequired, admin.State);
+        Assert.Null(this._vault.Local);
+    }
+
+    [Fact]
+    public async Task StatusCallThrowsTransportFailure_DoesNotEnterSignedIn()
+    {
+        ISocketSession session = this.QueueSignIn(mustChange: false, acknowledged: 0);
+        _ = session.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>()).Returns<Task<PrivacyNoticeStatusSnapshot?>>(_ => throw new HttpRequestException("down"));
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+
+        SignInResult result = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
+
+        Assert.False(result.IsOk);
+        Assert.NotEqual(AdminState.SignedIn, admin.State);
+        Assert.Null(this._vault.Local);
+    }
+
+    [Fact]
+    public async Task Decline_SignsOutAndClearsVault()
+    {
+        _ = this.QueueSignIn(mustChange: false, acknowledged: 0);
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        _ = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
+        Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
+
+        await admin.SignOutAsync();
+
+        Assert.Equal(AdminState.SignedOut, admin.State);
+        Assert.Null(this._vault.Local);
+        Assert.Null(this._vault.SessionStore);
+    }
+
+    [Fact]
+    public async Task VersionBumpOnRestore_ReturnsToNoticeGate()
+    {
+        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
+        ISocketSession session = SessionFactoryFake.NewSession();
+        _ = session.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new SessionAuthOutcome(
+                OpStatus.Ok,
+                IdentityAuthFailure.None,
+                "nxs_rotated",
+                s_org,
+                s_member,
+                s_deviceSession,
+                "Owner",
+                ["owner"],
+                ["*"])));
+        // The server moved to version 2 while this member only acknowledged version 1.
+        _ = session.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(2, 1, DateTimeOffset.UnixEpoch)));
+        this._factory.Enqueue(session);
+
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+
+        Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
+        Assert.Equal(2, admin.PrivacyNoticeVersion);
+
+        OpStatus status = await admin.AcknowledgePrivacyNoticeAsync();
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.Equal(AdminState.SignedIn, admin.State);
+        _ = session.Received(1).AcknowledgePrivacyNoticeAsync(2, Arg.Any<CancellationToken>());
+    }
+
+    private AdminSession Create()
+    {
+        AdminSession admin = new(
+            new ServerOptions { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" },
+            "admin.example.com",
+            this._factory,
+            this._vault,
+            this._lock,
+            this._time);
+        this._created.Add(admin);
+        return admin;
+    }
+
+    private ISocketSession QueueSignIn(bool mustChange, int acknowledged)
+    {
+        ISocketSession session = SessionFactoryFake.NewSession();
+        _ = session.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new SignInWithPasswordOutcome(
+                OpStatus.Ok,
+                IdentityAuthFailure.None,
+                "nxs_signin",
+                s_org,
+                s_member,
+                s_deviceSession,
+                "Owner",
+                ["owner"],
+                ["*"],
+                mustChange,
+                string.Empty)));
+        _ = session.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(1, acknowledged, acknowledged == 0 ? null : DateTimeOffset.UnixEpoch)));
+        _ = session.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        this._factory.Enqueue(session);
+        return session;
+    }
+}

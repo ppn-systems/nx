@@ -7,6 +7,7 @@ using Nx.Web.ViewModels.Abstractions;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Identity;
 using Nx.Socket.Session;
 using NSubstitute;
 
@@ -32,6 +33,11 @@ internal sealed class SessionFactoryFake : ISocketSessionFactory
         _ = session.ConnectAndNegotiateAsync(Arg.Any<System.Threading.CancellationToken>())
             .Returns(System.Threading.Tasks.Task.FromResult(new WireHelloOutcome(WireHelloStatus.Ok, 0)));
         _ = session.IsNegotiated.Returns(true);
+        // By default the current privacy notice is already acknowledged; the gate tests override this.
+        _ = session.GetPrivacyNoticeStatusAsync(Arg.Any<System.Threading.CancellationToken>())
+            .Returns(System.Threading.Tasks.Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(1, 1, DateTimeOffset.UnixEpoch)));
+        _ = session.AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<System.Threading.CancellationToken>())
+            .Returns(System.Threading.Tasks.Task.FromResult(OpStatus.Ok));
         _ = session.SubscribeSessionRevoked(Arg.Any<Action<SessionRevokeReason>>()).Returns(Substitute.For<IDisposable>());
         _ = session.SubscribeMemberPermissionsChanged(Arg.Any<Action<string[]>>()).Returns(Substitute.For<IDisposable>());
         return session;

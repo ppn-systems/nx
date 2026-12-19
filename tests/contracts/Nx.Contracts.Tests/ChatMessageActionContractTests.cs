@@ -33,9 +33,9 @@ public sealed class ChatMessageActionContractTests
     }
 
     [Fact]
-    public void AuditAction_ChatMessageRemovedByModerator_IsTwentyThree()
+    public void AuditAction_ChatMessageRemovedByModerator_IsTwentyNine()
     {
-        Assert.Equal((byte)23, (byte)AuditAction.ChatMessageRemovedByModerator);
+        Assert.Equal((byte)29, (byte)AuditAction.ChatMessageRemovedByModerator);
         Assert.Equal((byte)5, (byte)AuditTargetKind.Message);
     }
 }

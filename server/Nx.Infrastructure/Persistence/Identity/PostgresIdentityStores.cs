@@ -35,6 +35,12 @@ public sealed class PostgresIdentityStores
     /// <summary>Gets the identity audit reader.</summary>
     public PostgresIdentityAuditReader Audit { get; }
 
+    /// <summary>Gets the standalone identity audit writer.</summary>
+    public PostgresIdentityAuditWriter AuditWriter { get; }
+
+    /// <summary>Gets the privacy-notice acknowledgement store.</summary>
+    public PostgresPrivacyNoticeStore PrivacyNotices { get; }
+
     /// <summary>Initializes a new <see cref="PostgresIdentityStores"/>.</summary>
     public PostgresIdentityStores(NpgsqlDataSource dataSource)
     {
@@ -47,5 +53,7 @@ public sealed class PostgresIdentityStores
         this.Roles = new PostgresOrganizationRoleStore(dataSource);
         this.RoleBatch = new PostgresMemberRoleBatchStore(dataSource);
         this.Audit = new PostgresIdentityAuditReader(dataSource);
+        this.AuditWriter = new PostgresIdentityAuditWriter(dataSource);
+        this.PrivacyNotices = new PostgresPrivacyNoticeStore(dataSource);
     }
 }

@@ -203,7 +203,7 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(MessageMutationStatus.Updated, removed.Status);
 
         List<object?[]> rows = await _db.AdminRowsAsync(
-            "SELECT action, target_kind, target_id, target_member_id, detail_json::text FROM audit_log WHERE action = 23 AND target_id = $1",
+            "SELECT action, target_kind, target_id, target_member_id, detail_json::text FROM audit_log WHERE action = 29 AND target_id = $1",
             sent.Message.Id.Value).ConfigureAwait(true);
         object?[] audit = Assert.Single(rows);
         Assert.Equal((short)5, Convert.ToInt16(audit[1], System.Globalization.CultureInfo.InvariantCulture));
