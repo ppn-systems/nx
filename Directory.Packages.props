@@ -19,7 +19,7 @@
     <!-- Microsoft Extensions & Data -->
     <ItemGroup>
         <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
-        <PackageVersion Include="Microsoft.Data.Sqlite.Core" Version="10.0.16" />
+        <PackageVersion Include="Microsoft.Data.Sqlite.Core" Version="11.0.1" />
         <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.16" />
         <PackageVersion Include="Npgsql" Version="10.0.3" />
         <PackageVersion Include="SQLite3MC.PCLRaw.bundle" Version="2.8.0" />
