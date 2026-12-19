@@ -1970,6 +1970,15 @@
                                Foreground="{DynamicResource Nx.OverseeText}" />
                 </Border>
 
+                <!-- Refusal notice: the draft resolves to more mentions than one message may carry -->
+                <TextBlock Text="{Binding MentionLimitText}"
+                           IsVisible="{Binding MentionLimitText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Margin="16,4,16,0"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite"
+                           Foreground="{DynamicResource Nx.Warning}" />
+
                 <!-- Multiline IME-Safe Composer Input + Mobile Inline Actions / Desktop Send Button -->
                 <Border Padding="12,6,12,8"
                         Classes.note="{Binding IsInternalNoteMode}">

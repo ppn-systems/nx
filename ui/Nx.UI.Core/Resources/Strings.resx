@@ -1944,4 +1944,7 @@
   <data name="LabelRoomLimitExceededFormat" xml:space="preserve">
     <value>Một thẻ chỉ có thể gắn tối đa {0} cuộc trò chuyện.</value>
   </data>
+  <data name="MentionLimitExceededFormat" xml:space="preserve">
+    <value>Mỗi tin nhắn chỉ có thể nhắc tên tối đa {0} người.</value>
+  </data>
 </root>

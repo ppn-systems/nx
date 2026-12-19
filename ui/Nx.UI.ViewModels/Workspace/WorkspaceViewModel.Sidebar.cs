@@ -272,4 +272,6 @@ public sealed partial class WorkspaceViewModel
 
         return null;
     }
+    /// <summary>Localized refusal notice while the composer text resolves to more distinct mentions than one message may carry; empty otherwise.</summary>
+    public string MentionLimitText => _mentions.LimitText(this.ComposerText, _cache.ActiveMembers, this.Account.MemberId, this.IsGroupOrChannel && !this.IsOmnichannelRoom, _loc);
 }

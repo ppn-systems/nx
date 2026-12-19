@@ -52,4 +52,14 @@ internal static partial class ChatSql
         GROUP BY message_id, emoji
         ORDER BY message_id, min(created_at), emoji;
         """;
+
+    // Same cap as ListReactionAggregates; must equal ReactionEmoji.MaxReactorIds, a test pins the literal.
+    // $3 is the viewer; Guid.Empty is viewer-neutral because no member has that id.
+    internal const string ListReactionAggregatesForMessages = """
+        SELECT message_id, emoji, count(*)::int, bool_or(member_id = $3), (array_agg(member_id ORDER BY created_at, member_id))[1:100]
+        FROM message_reaction
+        WHERE organization_id = $1 AND message_id = ANY($2::uuid[])
+        GROUP BY message_id, emoji
+        ORDER BY message_id, min(created_at), emoji;
+        """;
 }
