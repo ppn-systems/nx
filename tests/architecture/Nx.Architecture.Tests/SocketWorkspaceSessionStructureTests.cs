@@ -44,6 +44,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         ["ChannelRoomStore.cs"] = 113,
         ["TagSessionService.cs"] = 278,
         ["ChannelContactSessionService.cs"] = 111,
+        ["ChannelContactMergeService.cs"] = 40,
         ["ChannelReactionSessionService.cs"] = 117,
         ["ChannelAccountRegistry.cs"] = 122,
         ["MemberDirectoryService.cs"] = 118,

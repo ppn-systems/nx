@@ -52,6 +52,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly ChannelRoomStore _channelRoomStore;
     private readonly TagSessionService _tags;
     private readonly ChannelContactSessionService _channelContacts;
+    private readonly ChannelContactMergeService _channelContactMerge;
     private readonly ChannelReactionSessionService _channelReactions;
     private readonly ChannelAccountRegistry _channelAccounts;
     private readonly MemberDirectoryService _memberDirectory;
@@ -86,6 +87,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _channelRoomStore = new ChannelRoomStore(_store);
         _tags = new TagSessionService(socket, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket, this, _channelRoomStore);
+        _channelContactMerge = new ChannelContactMergeService(socket, this, _channelRoomStore);
         _channelReactions = new ChannelReactionSessionService(socket, _channelRoomStore, _store, CachedMessageLimit);
         _channelAccounts = new ChannelAccountRegistry(socket, this, _channelRoomStore);
         _memberDirectory = new MemberDirectoryService(socket, this);
@@ -107,13 +109,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         if (PushRegistrationHost.IsActive && socket is SocketSession liveSocket)
         {
             _push = new PushRegistrationCoordinator(
-                PushRegistrationHost.TokenSource,
-                new PushDeviceSocketClient(liveSocket),
-                PushRegistrationHost.DeviceIds,
-                account.ScopeKey,
-                PushRegistrationHost.AppId,
-                _loc.ActiveCulture.Name,
-                _time);
+                PushRegistrationHost.TokenSource, new PushDeviceSocketClient(liveSocket), PushRegistrationHost.DeviceIds,
+                account.ScopeKey, PushRegistrationHost.AppId, _loc.ActiveCulture.Name, _time);
             _push.Start();
         }
 
