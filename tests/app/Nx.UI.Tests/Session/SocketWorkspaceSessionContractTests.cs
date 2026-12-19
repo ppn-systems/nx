@@ -64,7 +64,20 @@ public sealed class SocketWorkspaceSessionContractTests
     }
 
     [Fact]
-    public async Task DisposeAsync_DisposesSubscriptionsInSubscribeOrderBeforeTheSocket()
+    public async Task DisposeAsync_IsIdempotent_AndDisposesEachSubscriptionOnce()
+    {
+        SessionHarness h = new([]);
+        await h.DisposeAsync().ConfigureAwait(true);
+        string[] first = [.. h.Log];
+
+        await h.DisposeAsync().ConfigureAwait(true);
+
+        Assert.Equal(first, h.Log);
+        Assert.Equal(SessionHarness.SubscribeOrder.Length, h.Log.Count(e => e.StartsWith("Dispose:", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task DisposeAsync_DisposesSubscriptionsInReverseSubscribeOrderBeforeTheSocket()
     {
         SessionHarness h = new([]);
         await h.DisposeAsync().ConfigureAwait(true);
@@ -72,7 +85,7 @@ public sealed class SocketWorkspaceSessionContractTests
         string[] afterDispose = [.. h.Log.SkipWhile(e => e.StartsWith("Subscribe", StringComparison.Ordinal))];
         string[] expected =
         [
-            .. SessionHarness.SubscribeOrder.Select(n => "Dispose:" + n),
+            .. SessionHarness.SubscribeOrder.Reverse().Select(n => "Dispose:" + n),
             "SocketDispose",
         ];
         Assert.Equal(expected, afterDispose);
