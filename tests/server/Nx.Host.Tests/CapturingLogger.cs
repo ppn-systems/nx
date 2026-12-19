@@ -1,0 +1,32 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
+
+namespace Nx.Host.Tests;
+
+/// <summary>Records every log entry so a failing integration test can print the server log.</summary>
+internal sealed class CapturingLogger : ILogger
+{
+    private readonly ConcurrentQueue<string> _entries = new();
+
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull => null;
+
+    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    {
+        string message = "[" + logLevel + "] " + formatter(state, exception);
+        if (exception is not null)
+        {
+            message += Environment.NewLine + exception;
+        }
+
+        this._entries.Enqueue(message);
+    }
+
+    public string Dump() => string.Join(Environment.NewLine, this._entries);
+}
