@@ -70,8 +70,8 @@ public sealed class RoomSerialDispatcherTests
 
         foreach (Task t in new[] { first, second, third })
         {
-            Task done = await Task.WhenAny(t, Task.Delay(s_bound));
-            Assert.Same(t, done);
+            Exception ex = await Assert.ThrowsAnyAsync<Exception>(() => t.WaitAsync(s_bound));
+            Assert.IsNotType<TimeoutException>(ex);
             Assert.True(t.IsCanceled || t.IsFaulted);
         }
 
