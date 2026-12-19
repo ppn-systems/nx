@@ -209,7 +209,7 @@ public sealed partial class SocketWorkspaceSession
                     await _store.UpsertMessagesAsync(roomId, stored, ct).ConfigureAwait(false);
                 }
 
-                if (!outcome.Limited || outcome.Messages.Count == 0)
+                if (!outcome.HasMore || outcome.Messages.Count == 0)
                 {
                     break;
                 }

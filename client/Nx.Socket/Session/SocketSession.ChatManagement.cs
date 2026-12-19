@@ -203,13 +203,30 @@ public sealed partial class SocketSession
     }
 
     /// <summary>Lists mutual groups shared with <paramref name="peerMemberId"/>.</summary>
-    public Task<(OpStatus Status, IReadOnlyList<ChatRoomSummarySnapshot> Rooms)> ListMutualGroupsAsync(
+    public Task<(OpStatus Status, IReadOnlyList<MutualGroupSnapshot> Groups)> ListMutualGroupsAsync(
         Guid peerMemberId,
         CancellationToken ct = default)
-        => this.RequestPooledAsync<ListMutualGroups, ListMutualGroupsReply, (OpStatus, IReadOnlyList<ChatRoomSummarySnapshot>)>(
+        => this.RequestPooledAsync<ListMutualGroups, ListMutualGroupsReply, (OpStatus, IReadOnlyList<MutualGroupSnapshot>)>(
             packet => packet.PeerMemberId = peerMemberId,
-            static reply => (reply.Status, CopyRoomSummaries(reply.Rooms)),
+            static reply => (reply.Status, CopyMutualGroups(reply.Rooms)),
             ct);
+
+    private static MutualGroupSnapshot[] CopyMutualGroups(MutualGroupWire[]? wires)
+    {
+        if (wires is null || wires.Length == 0)
+        {
+            return [];
+        }
+
+        MutualGroupSnapshot[] groups = new MutualGroupSnapshot[wires.Length];
+        for (int i = 0; i < wires.Length; i++)
+        {
+            MutualGroupWire w = wires[i];
+            groups[i] = new MutualGroupSnapshot(w.RoomId, w.Kind, w.Name ?? string.Empty, w.AvatarObjectId, w.MemberCount);
+        }
+
+        return groups;
+    }
 
     /// <summary>Lists notes and reminders on a room's board.</summary>
     public async Task<(OpStatus Status, IReadOnlyList<RoomBoardItemSnapshot> Items)> ListRoomBoardItemsAsync(
@@ -285,7 +302,7 @@ public sealed partial class SocketSession
         => new(
             wire.ItemId,
             wire.RoomId,
-            wire.AuthorId,
+            wire.AuthorMemberId,
             wire.AuthorName ?? string.Empty,
             wire.Kind,
             wire.Title ?? string.Empty,

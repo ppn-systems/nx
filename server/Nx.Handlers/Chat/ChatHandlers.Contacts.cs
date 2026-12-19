@@ -75,7 +75,7 @@ public sealed partial class ChatHandlers
         CancellationToken ct = context.CancellationToken;
         MemberId targetMemberId = new(context.Packet.TargetMemberId);
         string greeting = context.Packet.Greeting;
-        string source = context.Packet.Source;
+        string source = FriendRequestSourceNames.ToName(context.Packet.Source);
 
         if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {

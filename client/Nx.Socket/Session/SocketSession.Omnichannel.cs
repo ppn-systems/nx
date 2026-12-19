@@ -39,7 +39,7 @@ public sealed partial class SocketSession
                 reply.Status,
                 reply.ConversationId,
                 reply.HeadSeq,
-                reply.Limited,
+                reply.HasMore,
                 CopyChannelMessages(reply.Messages)),
             ct);
 

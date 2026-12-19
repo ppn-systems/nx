@@ -80,7 +80,7 @@ public interface IRoomManagementSocketClient
         CancellationToken ct = default);
 
     /// <summary>Lists mutual groups shared with <paramref name="peerMemberId"/>.</summary>
-    Task<(OpStatus Status, IReadOnlyList<ChatRoomSummarySnapshot> Rooms)> ListMutualGroupsAsync(
+    Task<(OpStatus Status, IReadOnlyList<MutualGroupSnapshot> Groups)> ListMutualGroupsAsync(
         Guid peerMemberId,
         CancellationToken ct = default);
 

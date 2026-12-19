@@ -22,8 +22,8 @@ public sealed record SyncRoomResult
     /// <summary>Current room head sequence at read time.</summary>
     public long HeadSeq { get; init; }
 
-    /// <summary>Whether pending changes exceeded the page limit and the newest page was returned.</summary>
-    public bool Limited { get; init; }
+    /// <summary>Whether more changes than the requested limit existed: <see cref="Messages"/> is the newest page and the client replaces its local copy.</summary>
+    public bool HasMore { get; init; }
 
     /// <summary>Returned messages ordered by ascending <see cref="MessageRecord.RoomSeq"/>.</summary>
     public IReadOnlyList<MessageRecord> Messages { get; init; } = [];

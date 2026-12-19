@@ -34,7 +34,7 @@ public sealed partial class SyncConversationReply : PacketBase<SyncConversationR
 
     /// <summary>Whether more messages remain beyond <see cref="Messages"/>.</summary>
     [SerializeOrder(3)]
-    public bool Limited { get; set; }
+    public bool HasMore { get; set; }
 
     /// <summary>Messages in ascending sequence order.</summary>
     [SerializeOrder(4)]

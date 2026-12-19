@@ -621,7 +621,7 @@ public sealed class ProtocolContractGuardTests
             RoomId = roomId,
             RoomSeq = 7,
             ModSeq = 7,
-            SenderId = member1,
+            SenderMemberId = member1,
             ClientMessageId = clientMsgId,
             Kind = MessageKind.User,
             ReplyToMessageId = replyToId,
@@ -643,7 +643,7 @@ public sealed class ProtocolContractGuardTests
             Status = OpStatus.Ok,
             RoomId = roomId,
             HeadSeq = 7,
-            Limited = false,
+            HasMore = false,
             Messages = [wireMessage],
         };
         using SyncRoomReply syncRoomReplyCopy = SyncRoomReply.Deserialize(syncRoomReply.Serialize());
@@ -830,7 +830,7 @@ public sealed class ProtocolContractGuardTests
                     PeerEmail = "vuongbao@ppnsystems.vn",
                     PeerAvatarObjectId = Guid.Empty,
                     Greeting = "Xin chào, kết bạn nhé!",
-                    Source = "directory",
+                    Source = FriendRequestSource.Directory,
                     CreatedAtUnixMs = 1_798_000_001_000L,
                 },
             ],
@@ -856,9 +856,24 @@ public sealed class ProtocolContractGuardTests
         _ = Assert.Single(syncContactsReplyCopy.IncomingRequests);
         _ = Assert.Single(syncContactsReplyCopy.RoomInvitations);
 
-        using SendFriendRequest sendFriendReq = new() { TargetMemberId = member2, Greeting = "Chào bạn", Source = "chat" };
+        using SendFriendRequest sendFriendReq = new() { TargetMemberId = member2, Greeting = "Chào bạn", Source = FriendRequestSource.Chat };
         using SendFriendRequest sendFriendReqCopy = SendFriendRequest.Deserialize(sendFriendReq.Serialize());
         Assert.Equal("Chào bạn", sendFriendReqCopy.Greeting);
+        Assert.Equal(FriendRequestSource.Chat, sendFriendReqCopy.Source);
+
+        using ListMutualGroupsReply mutualReply = new()
+        {
+            Status = OpStatus.Ok,
+            PeerMemberId = member2,
+            Rooms = [new MutualGroupWire { RoomId = roomId, Kind = RoomKind.PrivateChannel, Name = "Nhóm", AvatarObjectId = clientMsgId, MemberCount = 2 }],
+        };
+        using ListMutualGroupsReply mutualReplyCopy = ListMutualGroupsReply.Deserialize(mutualReply.Serialize());
+        MutualGroupWire mutualGroup = Assert.Single(mutualReplyCopy.Rooms);
+        Assert.Equal(roomId, mutualGroup.RoomId);
+        Assert.Equal(RoomKind.PrivateChannel, mutualGroup.Kind);
+        Assert.Equal("Nhóm", mutualGroup.Name);
+        Assert.Equal(clientMsgId, mutualGroup.AvatarObjectId);
+        Assert.Equal(2, mutualGroup.MemberCount);
 
         using SendFriendRequestReply sendFriendReqReply = new() { Status = OpStatus.Ok, RequestId = clientMsgId, AutoAccepted = true };
         using SendFriendRequestReply sendFriendReqReplyCopy = SendFriendRequestReply.Deserialize(sendFriendReqReply.Serialize());
