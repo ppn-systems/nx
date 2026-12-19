@@ -21,10 +21,12 @@ public sealed partial class NoLineBudgetTests
         + "|\\.Read" + "Lines\\([^)]*\\)\\.Cou" + "nt\\(\\)"
         + "|\\bMax" + "Lines\\b"
         + "|\\bCount" + "Lines\\b"
+        + "|ReadAll" + "Lines\\([^)]*\\)\\.Len" + "gth"
+        + "|Split\\('\\\\" + "n'\\)\\.Len" + "gth"
         + "|lin" + "es\\s*(<=|>)\\s*\\w+"
         + "|exceeds the " + "pinned"
         + "|StaysWithin\\w*Bud" + "get|Measured" + "Budget"
-        + "|Allow" + "ance";
+        + "|Boilerplate" + "Allow" + "ance";
 
     private const string CommentIdioms = "lin" + "es counted as|lower " + "these";
 
@@ -58,6 +60,9 @@ public sealed partial class NoLineBudgetTests
         string comment = "// Measured after prompt 1 (lines counted as newline); lower these, never raise them.";
         Assert.NotEmpty(Scan(comment, CommentIdiom(), commentsOnly: true));
 
+        Assert.NotEmpty(Scan("int n = File.ReadAllLines(path).Length;", BudgetIdiom(), commentsOnly: false));
+        Assert.NotEmpty(Scan("int n = text.Split('\\n').Length;", BudgetIdiom(), commentsOnly: false));
+        Assert.NotEmpty(Scan("int n = CountLines(text);", BudgetIdiom(), commentsOnly: false));
         Assert.Empty(Scan("int count = items.Length;", BudgetIdiom(), commentsOnly: false));
     }
 

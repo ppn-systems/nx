@@ -36,9 +36,17 @@ public sealed class ChatHandlerStructureTests
     public void ChatHandlers_RequiredFilesExist()
     {
         List<string> violations = [];
-        foreach (string name in s_handlerFiles.Where(n => !File.Exists(Path.Combine(HandlersFolder, n))))
+        string[] onDisk = [.. Directory.GetFiles(HandlersFolder, "*.cs")
+            .Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal)];
+
+        foreach (string name in s_handlerFiles.Except(onDisk, StringComparer.Ordinal))
         {
             violations.Add($"{name}: required chat handler file is missing.");
+        }
+
+        foreach (string name in onDisk.Except(s_handlerFiles, StringComparer.Ordinal))
+        {
+            violations.Add($"{name}: not a listed chat handler file.");
         }
 
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
@@ -56,9 +64,7 @@ public sealed class ChatHandlerStructureTests
                 && t.CustomAttributes.Any(static a => a.AttributeType.Name == "PacketHandlerAttribute")),
         ];
 
-        Assert.True(
-            handlerTypes.Length >= s_handlerFiles.Length,
-            $"Expected at least {s_handlerFiles.Length} chat handler types, found {handlerTypes.Length}.");
+        Assert.Equal(s_handlerFiles.Length, handlerTypes.Length);
 
         List<string> violations = [];
         foreach (Type type in handlerTypes)
