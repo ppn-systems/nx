@@ -21,12 +21,10 @@ internal sealed partial class MessengerConnectorOptions
 {
     public const string PostgresVariable = "NX_POSTGRES_CONNECTION_STRING";
     public const string PageTokenVariablePrefix = "NX_MESSENGER_PAGE_TOKEN_";
-    public const string PageTokensVariable = "NX_MESSENGER_PAGE_TOKENS";
     public const string PageTokenKeyVariable = "NX_PAGE_TOKEN_KEY";
 
     private const int MaxCallTimeoutSeconds = 40;
     private const int MaxPageIdLength = 32;
-    private const int MaxTokenLength = 512;
 
     private readonly Func<string, string?> _lookup;
 
@@ -60,11 +58,6 @@ internal sealed partial class MessengerConnectorOptions
         string connectionString = lookup(PostgresVariable) is { Length: > 0 } cs
             ? cs
             : throw new MessengerConfigurationException($"Required environment variable {PostgresVariable} is not set.");
-
-        if (lookup(PageTokensVariable) is { Length: > 0 } tokenList && !IsValidPageTokenList(tokenList))
-        {
-            throw new MessengerConfigurationException($"Environment variable {PageTokensVariable} must be a comma-separated list of <pageId>=<token>.");
-        }
 
         string? pageTokenKey = null;
         if (lookup(PageTokenKeyVariable) is { Length: > 0 } keyText)
@@ -117,7 +110,8 @@ internal sealed partial class MessengerConnectorOptions
     }
 
     /// <summary>
-    /// Reads the Page access token of one Page on demand. The value is never stored, printed or logged by this type.
+    /// Development/test fallback: reads the Page access token of one Page from <c>NX_MESSENGER_PAGE_TOKEN_&lt;pageId&gt;</c>
+    /// (deployment does not forward it; stored tokens are the real source). The value is never stored, printed or logged by this type.
     /// Returns <see langword="null"/> for a malformed page id or an unset variable.
     /// </summary>
     public string? PageAccessToken(string pageId)
@@ -127,73 +121,10 @@ internal sealed partial class MessengerConnectorOptions
             return null;
         }
 
-        if (_lookup(PageTokenVariablePrefix + pageId) is { Length: > 0 } token)
-        {
-            return token;
-        }
-
-        return _lookup(PageTokensVariable) is { Length: > 0 } list ? FindInList(list, pageId) : null;
+        return _lookup(PageTokenVariablePrefix + pageId) is { Length: > 0 } token ? token : null;
     }
 
     public override string ToString() => nameof(MessengerConnectorOptions);
-
-    private static string? FindInList(string list, string pageId)
-    {
-        ReadOnlySpan<char> rest = list;
-        while (!rest.IsEmpty)
-        {
-            int comma = rest.IndexOf(',');
-            ReadOnlySpan<char> entry = comma < 0 ? rest : rest[..comma];
-            rest = comma < 0 ? default : rest[(comma + 1)..];
-
-            int eq = entry.IndexOf('=');
-            if (eq > 0 && entry[..eq].SequenceEqual(pageId))
-            {
-                return entry[(eq + 1)..].ToString();
-            }
-        }
-
-        return null;
-    }
-
-    private static bool IsValidPageTokenList(string list)
-    {
-        System.Collections.Generic.HashSet<string> seen = new(StringComparer.Ordinal);
-        ReadOnlySpan<char> rest = list;
-        while (true)
-        {
-            int comma = rest.IndexOf(',');
-            ReadOnlySpan<char> entry = comma < 0 ? rest : rest[..comma];
-
-            int eq = entry.IndexOf('=');
-            if (eq <= 0)
-            {
-                return false;
-            }
-
-            string id = entry[..eq].ToString();
-            ReadOnlySpan<char> token = entry[(eq + 1)..];
-            if (!IsPageId(id) || !seen.Add(id) || token.Length is 0 or > MaxTokenLength)
-            {
-                return false;
-            }
-
-            foreach (char c in token)
-            {
-                if (!(char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '~' or '-'))
-                {
-                    return false;
-                }
-            }
-
-            if (comma < 0)
-            {
-                return true;
-            }
-
-            rest = rest[(comma + 1)..];
-        }
-    }
 
     private static bool IsPageId(string? pageId)
     {

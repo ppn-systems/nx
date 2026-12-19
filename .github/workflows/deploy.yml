@@ -56,7 +56,7 @@ jobs:
       FACEBOOK_APP_SECRET: ${{ secrets.FACEBOOK_APP_SECRET }}
       FACEBOOK_APP_SECRET_PREVIOUS: ${{ secrets.FACEBOOK_APP_SECRET_PREVIOUS }}
       FACEBOOK_VERIFY_TOKEN: ${{ secrets.FACEBOOK_VERIFY_TOKEN }}
-      NX_MESSENGER_PAGE_TOKENS: ${{ secrets.NX_MESSENGER_PAGE_TOKENS }}
+      NX_PAGE_TOKEN_KEY: ${{ secrets.NX_PAGE_TOKEN_KEY }}
       FCM_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON_B64 }}
       APNS_AUTH_KEY_P8_B64: ${{ secrets.APNS_AUTH_KEY_P8_B64 }}
       WNS_CLIENT_SECRET: ${{ secrets.WNS_CLIENT_SECRET }}
@@ -174,15 +174,15 @@ jobs:
           if [ -n "${FACEBOOK_APP_SECRET_PREVIOUS:-}" ] && [ -z "${FACEBOOK_APP_SECRET:-}" ]; then
             echo "::error::FACEBOOK_APP_SECRET is missing"; bad=1
           fi
-          if [ -n "${NX_MESSENGER_PAGE_TOKENS:-}" ]; then
-            tokens_re='^[0-9]{1,32}=[A-Za-z0-9._~-]{1,512}(,[0-9]{1,32}=[A-Za-z0-9._~-]{1,512})*$'
-            if [[ $NX_MESSENGER_PAGE_TOKENS == *$'\n'* || $NX_MESSENGER_PAGE_TOKENS == *$'\r'* || ! $NX_MESSENGER_PAGE_TOKENS =~ $tokens_re ]]; then
-              echo "::error::NX_MESSENGER_PAGE_TOKENS is invalid"; bad=1
-            elif [ -n "$(tr ',' '\n' <<<"$NX_MESSENGER_PAGE_TOKENS" | cut -d= -f1 | sort | uniq -d)" ]; then
-              echo "::error::NX_MESSENGER_PAGE_TOKENS is invalid (duplicate Page id)"; bad=1
+          if [ -n "${NX_PAGE_TOKEN_KEY:-}" ]; then
+            key_re='^[A-Za-z0-9+/]{43}=$'
+            if [[ $NX_PAGE_TOKEN_KEY == *$'\n'* || $NX_PAGE_TOKEN_KEY == *$'\r'* || ! $NX_PAGE_TOKEN_KEY =~ $key_re ]]; then
+              echo "::error::NX_PAGE_TOKEN_KEY is invalid"; bad=1
+            elif [ -n "${NX_OMNI_SECRET_KEY:-}" ] && [ "$NX_PAGE_TOKEN_KEY" = "$NX_OMNI_SECRET_KEY" ]; then
+              echo "::error::NX_PAGE_TOKEN_KEY must differ from NX_OMNI_SECRET_KEY"; bad=1
             fi
           elif [ "$messenger" = true ]; then
-            echo "::warning::NX_MESSENGER_PAGE_TOKENS is empty; no Page can send until one is set"
+            echo "::error::NX_PAGE_TOKEN_KEY is missing"; bad=1
           fi
           exit "$bad"
 

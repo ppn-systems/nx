@@ -40,7 +40,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `FACEBOOK_APP_SECRET` | Secret | Optional (omnichannel) | sidecar | Meta for Developers → App settings → Basic | hex 32 ký tự |
 | `FACEBOOK_APP_SECRET_PREVIOUS` | Secret | Optional (omnichannel) | sidecar | Bí mật cũ giữ trong lúc xoay vòng; xóa sau khi Meta đã chuyển sang bí mật mới | hex 32 ký tự |
 | `FACEBOOK_VERIFY_TOKEN` | Secret | Optional (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
-| `NX_MESSENGER_PAGE_TOKENS` | Secret | Optional (omnichannel) | connector-messenger | Định dạng `<pageId>=<token>,...` trên một dòng; tạm thời cho tới khi có luồng kết nối Page lưu token mã hóa (xem `messenger-webhook.md`) | `123456789=EAAEXAMPLE` |
+| `NX_PAGE_TOKEN_KEY` | Secret | Optional (omnichannel); bắt buộc khi `NX_OMNICHANNEL_CONNECTORS` có `messenger` | host, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY`; đổi khóa thì token Page đã lưu không đọc được, phải kết nối lại từng Page | base64 44 ký tự |
 | `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `APNS_AUTH_KEY_P8_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `WNS_CLIENT_SECRET` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
@@ -114,12 +114,14 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `FACEBOOK_APP_SECRET` | Secret | Optional (omnichannel) | sidecar | Meta for Developers → App settings → Basic | hex 32 ký tự |
 | `FACEBOOK_APP_SECRET_PREVIOUS` | Secret | Optional (omnichannel) | sidecar | Bí mật cũ giữ trong lúc xoay vòng; xóa sau khi Meta đã chuyển sang bí mật mới | hex 32 ký tự |
 | `FACEBOOK_VERIFY_TOKEN` | Secret | Optional (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
-| `NX_MESSENGER_PAGE_TOKENS` | Secret | Optional (omnichannel) | connector-messenger | Định dạng `<pageId>=<token>,...` trên một dòng; tạm thời cho tới khi có luồng kết nối Page lưu token mã hóa (xem `messenger-webhook.md`) | `123456789=EAAEXAMPLE` |
+| `NX_PAGE_TOKEN_KEY` | Secret | Optional (omnichannel); bắt buộc khi `NX_OMNICHANNEL_CONNECTORS` có `messenger` | host, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY`; đổi khóa thì token Page đã lưu không đọc được, phải kết nối lại từng Page | base64 44 ký tự |
 | `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `APNS_AUTH_KEY_P8_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `WNS_CLIENT_SECRET` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
 | `CLOUDFLARE_API_TOKEN` | Secret | Required for admin portal | deploy-admin.yml | Cloudflare → My Profile → API Tokens → chỉ quyền `Account · Cloudflare Pages · Edit` (xem `admin-portal.md`) | `xxxxxxxx…` (40 ký tự) |
 | `CLOUDFLARE_ACCOUNT_ID` | Secret | Required for admin portal | deploy-admin.yml | Cloudflare dashboard → Workers & Pages → Account ID | chuỗi hex 32 ký tự |
+
+> `NX_PAGE_TOKEN_KEY` được tạo một lần cho mỗi GitHub Environment (staging và production dùng khóa khác nhau) và phải được sao lưu cùng các secret khác; mất khóa thì token Page đã lưu không đọc được và phải kết nối lại từng Page.
 
 ### Variables
 

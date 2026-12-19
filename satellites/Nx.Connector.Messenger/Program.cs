@@ -80,7 +80,11 @@ public static class Program
             // One long-lived client; the per-call deadline is the sender's, so the HttpClient itself never times out.
             using HttpClient http = new() { BaseAddress = new Uri(options.GraphBaseUrl), Timeout = Timeout.InfiniteTimeSpan };
             MessengerGraphClient graph = new(http, options.GraphVersion, logger);
-            _ = ChaChaPageTokenProtector.TryCreate(options.PageTokenKey, out ChaChaPageTokenProtector? pageTokens);
+            if (!ChaChaPageTokenProtector.TryCreate(options.PageTokenKey, out ChaChaPageTokenProtector? pageTokens))
+            {
+                logger.PageTokenKeyAbsent();
+            }
+
             using ChaChaPageTokenProtector? pageTokensScope = pageTokens;
             MessengerOutboundSender sender = new(outboundJobs, accounts, graph, options, TimeProvider.System, logger, pageTokens);
             MessengerOutboundDispatcher dispatcher = new(sender, logger);
