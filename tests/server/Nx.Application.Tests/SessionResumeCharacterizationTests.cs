@@ -310,29 +310,6 @@ public sealed class SessionResumeCharacterizationTests
     }
 
     [Fact]
-    public async Task Resume_CallOrder_Today()
-    {
-        ResumeHarness h = new();
-        Scenario s = await h.SeedAsync().ConfigureAwait(true);
-        h.Log.Clear();
-
-        AuthenticateSessionOutcome outcome = await h.Service.AuthenticateSessionAsync(s.Token, s.DeviceId).ConfigureAwait(true);
-
-        Assert.True(outcome.Succeeded);
-        Assert.Equal(
-            [
-                "ResolveSessionByTokenHashAsync",
-                "GetDeviceSessionAsync",
-                "GetOrganizationAsync",
-                "GetMemberAsync",
-                "ListMemberRoleAssignmentsAsync",
-                "ListOrganizationRolesAsync",
-                "RotateDeviceSessionTokenAsync",
-            ],
-            h.Log);
-    }
-
-    [Fact]
     public async Task SignIn_LockedAccount_ReturnsRateLimited_WithZeroStoreCalls()
     {
         ResumeHarness h = new();
@@ -353,7 +330,7 @@ public sealed class SessionResumeCharacterizationTests
     }
 
     [Fact]
-    public async Task SignIn_Success_StoreCallOrder_And_ExactlyOneAuditRow()
+    public async Task SignIn_Success_LeadingStoreCallOrder_And_ExactlyOneAuditRow()
     {
         ResumeHarness h = new();
         Scenario s = await h.SeedAsync(assignments: null, createSession: false).ConfigureAwait(true);
@@ -362,15 +339,12 @@ public sealed class SessionResumeCharacterizationTests
         SignInWithPasswordOutcome outcome = await h.SignInAsync(7UL, "school-a", "user@school.vn", "Test-Password-123!").ConfigureAwait(true);
 
         Assert.True(outcome.Succeeded);
+
+        // Organization lookup, member lookup and the sign-in write keep their order; the permission read that follows is
+        // pinned to exactly one call in SessionResumeReadBatchTests.
         Assert.Equal(
-            [
-                "GetOrganizationBySlugAsync",
-                "FindMemberByEmailAsync",
-                "CompletePasswordSignInAsync",
-                "ListMemberRoleAssignmentsAsync",
-                "ListOrganizationRolesAsync",
-            ],
-            h.Log);
+            ["GetOrganizationBySlugAsync", "FindMemberByEmailAsync", "CompletePasswordSignInAsync"],
+            h.Log.Take(3));
 
         IReadOnlyList<AuditLogListItem> audits = await h.Store.ListAuditLogAsync(
             s.OrgId,
