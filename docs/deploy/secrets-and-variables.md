@@ -69,6 +69,9 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_ENVIRONMENT` | Variable | Optional (mặc định `Production`) | host, sidecar, connector-* | Tên môi trường runtime | `Production` |
 | `NX_WS_PORT` | Variable | Optional (mặc định `57300`) | host | Cổng WebSocket trong container (tunnel trỏ tới đây) | `57300` |
 | `NX_WS_ALLOWED_ORIGINS` | Variable | Optional (mặc định rỗng = không kiểm tra origin) | host | Danh sách origin trình duyệt được phép mở WebSocket, phân tách bằng dấu phẩy; origin chính xác của cổng quản trị | `https://admin.example.com` |
+| `NX_MAX_CONNECTIONS` | Variable | Optional (mặc định `4096`) | host | Số kết nối WebSocket đồng thời tối đa của `Nx.Host`; bỏ trống = mặc định | `4096` |
+| `NX_TRUSTED_PROXIES` | Variable | Optional (mặc định compose `172.30.77.2/32`) | host | Danh sách IP/CIDR của reverse proxy được phép khai báo IP client (`CF-Connecting-IP`), phân tách bằng dấu phẩy; mặc định compose = địa chỉ cố định của `cloudflared`; giá trị rỗng giữ mặc định này; đặt khi dùng topology proxy khác; không chấp nhận `/0` | `172.30.77.2/32` |
+| `NX_CLIENT_IP_HEADER` | Variable | Optional (mặc định `CfConnectingIp`) | host | Header chứa IP client: `CfConnectingIp`, `XRealIp`, `XForwardedFor` hoặc `Auto` | `CfConnectingIp` |
 | `FCM_PROJECT_ID` | Variable | Required for push | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
 | `APNS_KEY_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
 | `APNS_TEAM_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
@@ -133,6 +136,9 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_ENVIRONMENT` | Variable | Optional (mặc định `Production`) | host, sidecar, connector-* | Tên môi trường runtime | `Production` |
 | `NX_WS_PORT` | Variable | Optional (mặc định `57300`) | host | Cổng WebSocket trong container (tunnel trỏ tới đây) | `57300` |
 | `NX_WS_ALLOWED_ORIGINS` | Variable | Optional (mặc định rỗng = không kiểm tra origin) | host | Danh sách origin trình duyệt được phép mở WebSocket, phân tách bằng dấu phẩy; origin chính xác của cổng quản trị | `https://admin.example.com` |
+| `NX_MAX_CONNECTIONS` | Variable | Optional (mặc định `4096`) | host | Số kết nối WebSocket đồng thời tối đa của `Nx.Host`; bỏ trống = mặc định | `4096` |
+| `NX_TRUSTED_PROXIES` | Variable | Optional (mặc định compose `172.30.77.2/32`) | host | Danh sách IP/CIDR của reverse proxy được phép khai báo IP client (`CF-Connecting-IP`), phân tách bằng dấu phẩy; mặc định compose = địa chỉ cố định của `cloudflared`; giá trị rỗng giữ mặc định này; đặt khi dùng topology proxy khác; không chấp nhận `/0` | `172.30.77.2/32` |
+| `NX_CLIENT_IP_HEADER` | Variable | Optional (mặc định `CfConnectingIp`) | host | Header chứa IP client: `CfConnectingIp`, `XRealIp`, `XForwardedFor` hoặc `Auto` | `CfConnectingIp` |
 | `FCM_PROJECT_ID` | Variable | Required for push | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
 | `APNS_KEY_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
 | `APNS_TEAM_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
@@ -143,5 +149,9 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `ADMIN_WEBSOCKET_URL` | Variable | Required for admin portal | deploy-admin.yml | URL `wss://` công khai của `Nx.Host` qua tunnel (phải bắt đầu bằng `wss://`) | `wss://nx-staging.example.com/ws/` |
 | `ADMIN_SERVER_PUBLIC_KEY` | Variable | Required for admin portal | deploy-admin.yml | Khóa công khai X25519 của `Nx.Host` (64 ký tự hex, log khi khởi động); khác nhau theo environment | `0123456789abcdef…` (64 hex, ví dụ giả) |
 | `ADMIN_ORGANIZATION_SLUG` | Variable | Optional | deploy-admin.yml | Slug tổ chức điền sẵn ở form đăng nhập; bỏ trống thì form hỏi | `acme` |
+
+### Biến đọc từ môi trường container nhưng cố ý không chuyển tiếp qua compose/workflow
+
+Các biến sau được code đọc trực tiếp; mặc định đủ dùng nên compose và deploy workflow không chuyển tiếp chúng: `NX_WS_PATH` (host, đường dẫn WebSocket), `NX_ZALO_SWEEP_SECONDS` (connector-zalo, mặc định 30), `NX_ZALO_MAX_ACCOUNTS` (connector-zalo, mặc định 50), `NX_ZALO_SEND_MIN_INTERVAL_MS` (connector-zalo, mặc định 1500), `NX_ZALO_CALL_TIMEOUT_SECONDS` (connector-zalo, mặc định 30, tối đa 40), `NX_POSTGRES_MAX_AUTO_PREPARE` và `NX_POSTGRES_AUTO_PREPARE_MIN_USAGES` (host/satellites, xem `README.md`), `NX_LOCAL_STORAGE_DIR` (sidecar, chỉ dùng khi phát triển).
 
 Environment `production` phải bật **Required reviewers** (Settings → Environments → production); workflow `deploy.yml` không và không được bỏ qua bước phê duyệt này.
