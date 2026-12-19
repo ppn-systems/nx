@@ -246,6 +246,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.OpenShareMessageModalCore);
         this.PhotoViewer = _photoViewer.Viewer;
         this.AttachConnection();
+        this.AttachRateLimit();
     }
 
     /// <summary>Opens the Photo Viewer focused on the image attached to <paramref name="targetMessageId"/>.</summary>
@@ -1109,6 +1110,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         _disposed = true;
         this.DetachConnection();
+        this.DetachRateLimit();
         _session.MessageReceived -= this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated -= this.OnSessionRoomReadStateUpdated;
         _session.LabelsChanged -= this.OnSessionLabelsChanged;
