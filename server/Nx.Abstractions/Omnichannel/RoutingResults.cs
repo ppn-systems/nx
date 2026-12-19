@@ -19,8 +19,8 @@ public sealed record RoutingSettingsResult(OpStatus Status, RoutingSettings Sett
 /// <param name="MemberId">Agent member.</param>
 /// <param name="Availability">Receive status.</param>
 /// <param name="IsOnline">Whether the agent has a live connection.</param>
-/// <param name="OpenAssigned">Open assigned conversations.</param>
-/// <param name="Unreplied">Open assigned conversations still waiting for an answer.</param>
+/// <param name="OpenAssigned">Open conversations assigned to the member; informational, not used by routing.</param>
+/// <param name="Unreplied">Conversations assigned to the member whose latest customer message has not been answered (<c>waiting_since</c> set).</param>
 public readonly record struct AgentAvailabilityRow(Guid MemberId, AgentAvailability Availability, bool IsOnline, int OpenAssigned, int Unreplied);
 
 /// <summary>Result of listing agent availability.</summary>

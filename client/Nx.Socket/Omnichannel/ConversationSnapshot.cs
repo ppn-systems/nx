@@ -17,7 +17,6 @@ public sealed record ConversationSnapshot(
     Guid ContactId,
     string ContactDisplayName,
     Guid ContactAvatarObjectId,
-    ConversationState State,
     long LastSeq,
     long LastReadSeq,
     int UnreadCount,

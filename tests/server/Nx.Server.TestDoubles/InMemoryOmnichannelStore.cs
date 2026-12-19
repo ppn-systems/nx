@@ -364,10 +364,10 @@ public sealed class InMemoryOmnichannelStore :
                 ConversationId = conversation.Id,
                 Seq = seq,
                 Id = Guid.CreateVersion7(),
-                Direction = MessageDirection.Inbound,
+                Direction = input.IsSelf ? MessageDirection.Outbound : MessageDirection.Inbound,
                 ProviderMessageId = input.ProviderMessageId,
                 Body = input.Body,
-                DeliveryState = DeliveryState.None,
+                DeliveryState = input.IsSelf ? DeliveryState.Sent : DeliveryState.None,
                 CreatedAt = input.SentAt,
             };
             list.Add(message);
@@ -375,8 +375,8 @@ public sealed class InMemoryOmnichannelStore :
             {
                 LastSeq = seq,
                 LastMessageAt = input.SentAt,
-                LastInboundAt = input.SentAt,
-                WaitingSince = conversation.WaitingSince ?? input.SentAt,
+                LastInboundAt = input.IsSelf ? conversation.LastInboundAt : input.SentAt,
+                WaitingSince = input.IsSelf ? null : conversation.WaitingSince ?? input.SentAt,
             };
             bool contactChanged = false;
             if (!input.IsSelf && VietnamesePhoneDetector.TryDetect(input.Body, out string phone))
@@ -736,25 +736,6 @@ public sealed class InMemoryOmnichannelStore :
                 AssigneeMemberIds = [.. assigneeMemberIds],
                 PreviousAssigneeMemberIds = conversation.AssigneeMemberIds.Count > 0 ? conversation.AssigneeMemberIds : conversation.PreviousAssigneeMemberIds,
             };
-            return Task.FromResult(true);
-        }
-    }
-
-    public Task<bool> SetConversationStateAsync(
-        OrganizationId organizationId,
-        Guid conversationId,
-        ConversationState state,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        lock (_gate)
-        {
-            if (!_conversations.TryGetValue((organizationId, conversationId), out ConversationRecord? conversation))
-            {
-                return Task.FromResult(false);
-            }
-
-            _conversations[(organizationId, conversationId)] = conversation with { State = state };
             return Task.FromResult(true);
         }
     }

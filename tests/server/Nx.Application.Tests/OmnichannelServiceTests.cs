@@ -65,7 +65,6 @@ public sealed class OmnichannelServiceTests
         Assert.Equal(OpStatus.Forbidden, (await service.SendReplyAsync(none, new SendReplyCommand(s_conversationId, client, "hi", Guid.Empty)).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, (await service.AddInternalNoteAsync(none, s_conversationId, client, "note").ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, await service.SetAssigneesAsync(none, s_conversationId, [s_agent.Value]).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Forbidden, await service.SetStateAsync(none, s_conversationId, ConversationState.Resolved).ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, await service.MarkReadAsync(none, s_conversationId, 1).ConfigureAwait(true));
 
         Assert.Empty(_store.Commands);
@@ -705,16 +704,6 @@ public sealed class OmnichannelServiceTests
     }
 
     [Fact]
-    public async Task SetState_AccountManagerWithoutAssign_StillReturnsForbidden()
-    {
-        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
-
-        OpStatus status = await service.SetStateAsync(ManagerCtx(s_otherAgent), s_conversationId, ConversationState.Resolved).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Forbidden, status);
-    }
-
-    [Fact]
     public async Task StartZaloQrLogin_AccountManagerWithoutManage_ReturnsForbidden()
     {
         OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
@@ -745,21 +734,6 @@ public sealed class OmnichannelServiceTests
         Assert.Null(account.LastConnectedAt);
         Assert.Equal(s_otherAgent, account.ManagerMemberId);
         Assert.False(result.CallerCanManage);
-    }
-
-    [Fact]
-    public async Task SetState_AssigneeWithHandleMayResolve_NonAssigneeMayNot()
-    {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-        RequestContext assignee = Ctx(s_agent, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle);
-        RequestContext stranger = Ctx(s_otherAgent, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle);
-
-        Assert.Equal(OpStatus.Forbidden, await service.SetStateAsync(stranger, s_conversationId, ConversationState.Resolved).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.SetStateAsync(assignee, s_conversationId, (ConversationState)99).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Ok, await service.SetStateAsync(assignee, s_conversationId, ConversationState.Resolved).ConfigureAwait(true));
-
-        ConversationRecord? stored = await _store.GetConversationAsync(s_orgA, s_conversationId).ConfigureAwait(true);
-        Assert.Equal(ConversationState.Resolved, stored!.State);
     }
 
     [Fact]

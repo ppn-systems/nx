@@ -146,21 +146,6 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     }
 
     [Fact]
-    public async Task SetConversationState_DeferredStore_SavesOneRoundTripVersusOpenAsync()
-    {
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        void Bind(NpgsqlParameterCollection p)
-        {
-            _ = p.AddWithValue(_orgA.Value);
-            _ = p.AddWithValue(_conversation);
-            _ = p.AddWithValue((short)ConversationState.Open);
-            _ = p.AddWithValue(now);
-        }
-
-        await this.AssertSavesOneTurnAsync(OmnichannelSql.SetConversationState, Bind, commit: true, () => _stores.Conversations.SetConversationStateAsync(_orgA, _conversation, ConversationState.Open)).ConfigureAwait(true);
-    }
-
-    [Fact]
     public async Task GetChannelAccount_DeferredStore_SavesOneRoundTripVersusOpenAsync()
     {
         void Bind(NpgsqlParameterCollection p)
@@ -301,10 +286,6 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     [Fact]
     public async Task GetConversation_OtherOrganization_ReturnsNull()
         => Assert.Null(await _stores.Conversations.GetConversationAsync(_orgB, _conversation).ConfigureAwait(true));
-
-    [Fact]
-    public async Task SetConversationState_OtherOrganization_ReturnsFalse()
-        => Assert.False(await _stores.Conversations.SetConversationStateAsync(_orgB, _conversation, ConversationState.Resolved).ConfigureAwait(true));
 
     [Fact]
     public async Task MarkInboundEventProcessed_OtherOrganization_ChangesNothing()

@@ -11,7 +11,6 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -302,30 +301,6 @@ public sealed class OmnichannelDetailsAndToolbarTests
     }
 
     [Fact]
-    public async Task SetOmnichannelStateResolvedCommand_UpdatesActiveRoomState()
-    {
-        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
-        ShowcaseWorkspaceSession session = new(time);
-        await using (session.ConfigureAwait(true))
-        {
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
-            await using (vm.ConfigureAwait(true))
-            {
-                await vm.InitializeAsync().ConfigureAwait(true);
-                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                Assert.True(vm.IsOmnichannelRoom);
-                Assert.Equal(vm.L.OmnichannelStatusOpen, vm.ActiveOmnichannelStateText);
-
-                await vm.SetOmnichannelStateResolvedCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-                Assert.Equal(vm.L.OmnichannelStatusResolved, vm.ActiveOmnichannelStateText);
-                IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
-                Assert.Equal(ConversationState.Resolved, rooms.Single(r => r.RoomId == vm.ActiveRoomId).ChannelState);
-            }
-        }
-    }
-
-    [Fact]
     public async Task OmnichannelConversationChanged_NewRoom_AppearsInOmnichannelSection()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
@@ -353,7 +328,6 @@ public sealed class OmnichannelDetailsAndToolbarTests
                     Kind = ConversationKind.ExternalCustomer,
                     ExternalChannel = ExternalChannelKind.ZaloPersonal,
                     Title = "Khách mới",
-                    ChannelState = ConversationState.Open,
                     LastSeq = 1,
                     UnreadCount = 1,
                     LastActivityAtUtc = time.GetUtcNow(),

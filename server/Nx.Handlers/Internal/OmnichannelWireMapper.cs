@@ -21,10 +21,6 @@ namespace Nx.Handlers.Internal;
 /// </summary>
 internal static class OmnichannelWireMapper
 {
-    /// <summary>Maps a wire conversation state to itself when it is a known state; unknown values become <c>0</c>.</summary>
-    public static ConversationState ToDomainState(ConversationState state)
-        => state is ConversationState.Open or ConversationState.Pending or ConversationState.Resolved ? state : 0;
-
     public static SendReplyCommand ToSendReplyCommand(Nx.Contracts.Omnichannel.C2S.SendReply packet)
     {
         ArgumentNullException.ThrowIfNull(packet);

@@ -119,40 +119,6 @@ public sealed class ChannelRoomStateBehaviourTests
     }
 
     [Fact]
-    public async Task SetOmnichannelState_Ok_WritesTheUpdatedRoomToTheLocalStoreOnce()
-    {
-        LoggedWorkspaceStore store = new();
-        SessionHarness h = new(s_read, store: store);
-        await using (h.ConfigureAwait(true))
-        {
-            await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_room)).ConfigureAwait(true);
-            _ = h.Socket.SetConversationStateAsync(s_room, ConversationState.Resolved, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-
-            OpStatus status = await h.Session.SetOmnichannelStateAsync(s_room, ConversationState.Resolved).ConfigureAwait(true);
-
-            Assert.Equal(OpStatus.Ok, status);
-            Assert.Equal(1, h.Log.Count(e => e == "UpsertRoom"));
-        }
-    }
-
-    [Fact]
-    public async Task SetOmnichannelState_NotOk_WritesNothing()
-    {
-        LoggedWorkspaceStore store = new();
-        SessionHarness h = new(s_read, store: store);
-        await using (h.ConfigureAwait(true))
-        {
-            await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_room)).ConfigureAwait(true);
-            _ = h.Socket.SetConversationStateAsync(s_room, ConversationState.Resolved, Arg.Any<CancellationToken>()).Returns(OpStatus.Forbidden);
-
-            OpStatus status = await h.Session.SetOmnichannelStateAsync(s_room, ConversationState.Resolved).ConfigureAwait(true);
-
-            Assert.Equal(OpStatus.Forbidden, status);
-            Assert.DoesNotContain("UpsertRoom", h.Log);
-        }
-    }
-
-    [Fact]
     public async Task UpdateRoom_StoreThrows_IsSwallowedAndMemoryStillUpdated()
     {
         LoggedWorkspaceStore store = new() { ThrowOnUpsertRoom = true };
@@ -183,11 +149,10 @@ public sealed class ChannelRoomStateBehaviourTests
         SessionHarness h = new(s_read, store: store);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.SetConversationStateAsync(s_room, ConversationState.Resolved, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = h.Socket.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
-            OpStatus status = await h.Session.SetOmnichannelStateAsync(s_room, ConversationState.Resolved).ConfigureAwait(true);
+            _ = await h.Session.UpdateOmnichannelCustomerInfoAsync(s_room, "Lan", "0901").ConfigureAwait(true);
 
-            Assert.Equal(OpStatus.Ok, status);
             Assert.DoesNotContain("UpsertRoom", h.Log);
         }
     }
@@ -241,10 +206,10 @@ public sealed class ChannelRoomStateBehaviourTests
         try
         {
             SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true);
-            SessionHarness h = new(s_read, store: store);
+            SessionHarness h = new(s_readHandle, store: store);
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_room)).ConfigureAwait(true);
-            _ = h.Socket.SetConversationStateAsync(s_room, ConversationState.Resolved, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-            _ = await h.Session.SetOmnichannelStateAsync(s_room, ConversationState.Resolved).ConfigureAwait(true);
+            _ = h.Socket.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = await h.Session.UpdateOmnichannelCustomerInfoAsync(s_room, "Lan", "0901").ConfigureAwait(true);
             await h.DisposeAsync().ConfigureAwait(true);
 
             Assert.True(File.Exists(path));
@@ -252,7 +217,7 @@ public sealed class ChannelRoomStateBehaviourTests
             await using (reopened.ConfigureAwait(true))
             {
                 ConversationRoomItem room = Assert.Single(await reopened.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_room);
-                Assert.Equal(ConversationState.Resolved, room.ChannelState);
+                Assert.Equal("0901", room.CustomerHandle);
             }
         }
         finally

@@ -11,7 +11,6 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Chat;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -133,51 +132,5 @@ public sealed class ConversationWorkflowService : IConversationWorkflowService
             .GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct)
             .ConfigureAwait(false);
         return account?.ManagerMemberId is { } manager && manager == context.MemberId;
-    }
-
-    /// <inheritdoc />
-    public async Task<OpStatus> SetStateAsync(
-        RequestContext context,
-        Guid conversationId,
-        ConversationState state,
-        CancellationToken ct = default)
-    {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
-        if (gate != OpStatus.Ok)
-        {
-            return gate;
-        }
-
-        if (conversationId == Guid.Empty || !Enum.IsDefined(state))
-        {
-            return OpStatus.Invalid;
-        }
-
-        ConversationRecord? conversation = await _conversations
-            .GetConversationAsync(context.OrganizationId, conversationId, ct)
-            .ConfigureAwait(false);
-        if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
-        {
-            return OpStatus.NotFound;
-        }
-
-        bool mayAssign = CallerAccessGuard.HasAssign(context);
-        bool assigneeWithHandle = CallerAccessGuard.IsAssignee(conversation, context)
-            && context.Permissions.HasPermission(Permissions.OmnichannelConversationHandle);
-        if (!mayAssign && !assigneeWithHandle)
-        {
-            return OpStatus.Forbidden;
-        }
-
-        bool updated = await _conversations
-            .SetConversationStateAsync(context.OrganizationId, conversationId, state, ct)
-            .ConfigureAwait(false);
-        if (!updated)
-        {
-            return OpStatus.NotFound;
-        }
-
-        await _publisher.PublishConversationChangedAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
-        return OpStatus.Ok;
     }
 }

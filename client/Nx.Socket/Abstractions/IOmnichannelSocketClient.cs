@@ -47,12 +47,6 @@ public interface IOmnichannelSocketClient
         IReadOnlyList<Guid> assigneeMemberIds,
         CancellationToken ct = default);
 
-    /// <summary>Sets the open/pending/resolved state of a conversation.</summary>
-    Task<OpStatus> SetConversationStateAsync(
-        Guid conversationId,
-        ConversationState state,
-        CancellationToken ct = default);
-
     /// <summary>Sets the caller's reaction on a message of a conversation; <see cref="Reaction.None"/> is refused by the server.</summary>
     Task<OpStatus> ReactMessageAsync(Guid conversationId, Guid messageId, Reaction reaction, CancellationToken ct = default);
 

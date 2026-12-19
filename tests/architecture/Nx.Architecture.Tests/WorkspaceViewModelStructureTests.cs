@@ -16,10 +16,10 @@ namespace Nx.Architecture.Tests;
 /// </summary>
 public sealed partial class WorkspaceViewModelStructureTests
 {
-    // measured at a9dc583 + prompt 84 changes; lower these when you extract more, never raise them.
-    private const int MeasuredTotalLines = 3899;
+    // measured at a9dc583 + prompt 84 changes, lowered by prompt 117 (support-status control removed); lower these when you extract more, never raise them.
+    private const int MeasuredTotalLines = 3840;
     private const int MeasuredObservableProperties = 64;
-    private const int MeasuredRelayCommands = 53;
+    private const int MeasuredRelayCommands = 50;
 
     private static readonly Dictionary<string, int> s_measuredFileLines = new(StringComparer.Ordinal)
     {
@@ -29,11 +29,11 @@ public sealed partial class WorkspaceViewModelStructureTests
         ["WorkspaceViewModel.Contacts.cs"] = 304,
         ["WorkspaceViewModel.Details.cs"] = 297,
         ["WorkspaceViewModel.Modals.cs"] = 116,
-        ["WorkspaceViewModel.Omnichannel.cs"] = 348,
+        ["WorkspaceViewModel.Omnichannel.cs"] = 293,
         ["WorkspaceViewModel.RoomModals.cs"] = 298,
         ["WorkspaceViewModel.Sidebar.cs"] = 277,
         ["WorkspaceViewModel.Timeline.cs"] = 360,
-        ["WorkspaceViewModel.cs"] = 1205,
+        ["WorkspaceViewModel.cs"] = 1201,
     };
 
     private static readonly string[] s_collaboratorFiles =

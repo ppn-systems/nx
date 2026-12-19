@@ -1512,18 +1512,6 @@
   <data name="InternalNoteActiveChip" xml:space="preserve">
     <value>Internal note</value>
   </data>
-  <data name="OmnichannelStatusHeader" xml:space="preserve">
-    <value>SUPPORT STATUS</value>
-  </data>
-  <data name="OmnichannelStatusOpen" xml:space="preserve">
-    <value>Open</value>
-  </data>
-  <data name="OmnichannelStatusPending" xml:space="preserve">
-    <value>Pending</value>
-  </data>
-  <data name="OmnichannelStatusResolved" xml:space="preserve">
-    <value>Resolved</value>
-  </data>
   <data name="OmnichannelUnassignedLabel" xml:space="preserve">
     <value>Unassigned</value>
   </data>

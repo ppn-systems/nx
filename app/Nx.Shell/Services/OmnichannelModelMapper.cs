@@ -51,7 +51,6 @@ internal static class OmnichannelModelMapper
             Title = title,
             AvatarColorIndex = AvatarPalette.FromId(s.ConversationId),
             AvatarObjectId = s.ContactAvatarObjectId,
-            ChannelState = s.State,
             ChannelContactId = s.ContactId,
             ChannelAccountId = s.ChannelAccountId,
             IsExternalSendUnavailable = sendUnavailable,
