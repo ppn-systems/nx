@@ -28,18 +28,14 @@ public sealed partial class SyncRoomReply : PacketBase<SyncRoomReply>, IPacketSt
     [SerializeOrder(1)]
     public Guid RoomId { get; set; }
 
-    /// <summary>Current room head sequence at read time.</summary>
-    [SerializeOrder(2)]
-    public long HeadSeq { get; set; }
-
     /// <summary>
     /// <see langword="true"/> when more changes than the requested limit existed: <see cref="Messages"/> is then
     /// the newest page, not a contiguous delta, and the client replaces its local copy.
     /// </summary>
-    [SerializeOrder(3)]
+    [SerializeOrder(2)]
     public bool HasMore { get; set; }
 
     /// <summary>Messages returned in ascending <see cref="MessageWire.RoomSeq"/> order.</summary>
-    [SerializeOrder(4)]
+    [SerializeOrder(3)]
     public MessageWire[] Messages { get; set; } = [];
 }

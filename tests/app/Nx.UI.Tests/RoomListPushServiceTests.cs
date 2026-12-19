@@ -64,7 +64,7 @@ public sealed class RoomListPushServiceTests
     }
 
     private static SyncRoomsOutcome Ok()
-        => new(OpStatus.Ok, [new ChatRoomSummarySnapshot(s_room, RoomKind.PublicChannel, "kenh", string.Empty, Guid.Empty, 1, 1, 2, RoomMemberRole.Member, 0, 0, 0, 0, IsPinned: true)]);
+        => new(OpStatus.Ok, [new ChatRoomSummarySnapshot(s_room, RoomKind.PublicChannel, "kenh", string.Empty, Guid.Empty, 1, 2, RoomMemberRole.Member, 0, 0, 0, 0, IsPinned: true)]);
 
     private static ChatRoomListPush Push(RoomListChangeKind kind) => new(s_room, kind, 5, 2, 1);
 

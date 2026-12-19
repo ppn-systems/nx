@@ -14,9 +14,7 @@ public sealed record OpenRoomOutcome(
     OpStatus Status,
     Guid RoomId,
     RoomKind Kind,
-    bool Created,
-    long LastSeq,
-    int MetadataVersion)
+    long LastSeq)
 {
     /// <summary>Gets a value indicating whether the operation succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;

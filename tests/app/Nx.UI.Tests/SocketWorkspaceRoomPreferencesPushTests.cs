@@ -91,7 +91,7 @@ public sealed class SocketWorkspaceRoomPreferencesPushTests
         _ = socket.SubscribeConversationChanges(Arg.Any<Action<Nx.Socket.Omnichannel.ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(
             OpStatus.Ok,
-            [new ChatRoomSummarySnapshot(s_room, RoomKind.PublicChannel, "kenh", string.Empty, Guid.Empty, 1, 1, 2, RoomMemberRole.Member, 0, 0, 0, 0, IsPinned: true, NotifyLevel: NotifyLevel.None)]));
+            [new ChatRoomSummarySnapshot(s_room, RoomKind.PublicChannel, "kenh", string.Empty, Guid.Empty, 1, 2, RoomMemberRole.Member, 0, 0, 0, 0, IsPinned: true, NotifyLevel: NotifyLevel.None)]));
         pushHandler = p => captured!(p);
         return socket;
     }

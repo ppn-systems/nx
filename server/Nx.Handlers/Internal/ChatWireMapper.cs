@@ -115,7 +115,6 @@ internal static class ChatWireMapper
                 Topic = r.Topic,
                 PeerMemberId = r.PeerMemberId?.Value ?? Guid.Empty,
                 LastSeq = r.LastSeq,
-                MetadataVersion = r.MetadataVersion,
                 MemberCount = r.MemberCount,
                 MyRole = r.MyRole,
                 LastReadSeq = r.LastReadSeq,
@@ -299,7 +298,6 @@ internal static class ChatWireMapper
                 DisplayName = m.DisplayName,
                 Role = m.Role,
                 AvatarObjectId = m.AvatarObjectId?.Value ?? Guid.Empty,
-                JoinedAtUnixMs = m.JoinedAt.ToUnixTimeMilliseconds(),
             };
         }
 

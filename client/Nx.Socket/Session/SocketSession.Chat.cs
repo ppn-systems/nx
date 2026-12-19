@@ -34,9 +34,7 @@ public sealed partial class SocketSession
             reply.Status,
             reply.RoomId,
             reply.Kind,
-            reply.Created,
-            reply.LastSeq,
-            reply.MetadataVersion);
+            reply.LastSeq);
     }
 
     /// <summary>Creates a public or private channel in the authenticated member's organization.</summary>
@@ -66,9 +64,7 @@ public sealed partial class SocketSession
             reply.Status,
             reply.RoomId,
             reply.Kind,
-            reply.Created,
-            reply.LastSeq,
-            reply.MetadataVersion);
+            reply.LastSeq);
     }
 
     /// <summary>Joins a public channel in the authenticated member's organization.</summary>
@@ -220,7 +216,6 @@ public sealed partial class SocketSession
         return new SyncRoomOutcome(
             reply.Status,
             reply.RoomId,
-            reply.HeadSeq,
             reply.HasMore,
             CopyMessages(reply.Messages));
     }
@@ -471,7 +466,6 @@ public sealed partial class SocketSession
             w.Topic ?? string.Empty,
             w.PeerMemberId,
             w.LastSeq,
-            w.MetadataVersion,
             w.MemberCount,
             w.MyRole,
             w.LastReadSeq,

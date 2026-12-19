@@ -263,7 +263,6 @@ public sealed partial class SocketSession
                 Slug = src.Slug,
                 DisplayName = src.DisplayName,
                 Priority = src.Priority,
-                AuthorityTier = src.AuthorityTier,
                 IsSystem = src.IsSystem,
                 Permissions = src.Permissions is null ? [] : [.. src.Permissions],
                 Inherits = src.Inherits is null ? [] : [.. src.Inherits],
@@ -482,14 +481,10 @@ public sealed partial class SocketSession
                 w.Kind,
                 w.Status,
                 w.SubjectMemberId,
-                w.SubjectContactId,
-                w.RequestedBy,
                 w.RequestedAtUnixMs,
                 w.DueAtUnixMs,
-                w.CompletedAtUnixMs,
                 w.ExpiresAtUnixMs,
                 w.ResultSizeBytes,
-                w.FailureCode,
                 w.IsOverdue);
         }
 

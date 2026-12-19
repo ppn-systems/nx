@@ -17,7 +17,6 @@ public sealed record ChatRoomSummarySnapshot(
     string Topic,
     Guid PeerMemberId,
     long LastSeq,
-    int MetadataVersion,
     int MemberCount,
     RoomMemberRole MyRole,
     long LastReadSeq,

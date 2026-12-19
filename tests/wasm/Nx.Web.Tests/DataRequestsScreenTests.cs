@@ -25,7 +25,7 @@ public sealed class DataRequestsScreenTests
     private static long Ms(TimeSpan offset) => (s_now + offset).ToUnixTimeMilliseconds();
 
     private static DataSubjectRequestSnapshot Item(DataSubjectRequestKind kind, DataSubjectRequestStatus status, TimeSpan requested, long expires = 0, bool overdue = false)
-        => new(Guid.CreateVersion7(), kind, status, s_member, Guid.Empty, Guid.CreateVersion7(), Ms(requested), Ms(TimeSpan.FromDays(15) + requested), 0, expires, 0, 0, overdue);
+        => new(Guid.CreateVersion7(), kind, status, s_member, Ms(requested), Ms(TimeSpan.FromDays(15) + requested), expires, 0, overdue);
 
     private static (IIdentitySocketClient Client, DataRequestsScreen Screen) NewScreen(params DataSubjectRequestSnapshot[] items)
     {

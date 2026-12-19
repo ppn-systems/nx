@@ -103,9 +103,9 @@ public sealed class SocketWorkspaceDeltaSyncTests
             new SyncRoomsOutcome(OpStatus.Unauthorized, []));
         _ = socket.SyncRoomAsync(s_room, Arg.Any<long>(), 200, Arg.Any<CancellationToken>()).Returns(
             Ok(false, Snap(1, 1, "a")),
-            new SyncRoomOutcome(OpStatus.Unauthorized, s_room, 0, false, []));
+            new SyncRoomOutcome(OpStatus.Unauthorized, s_room, false, []));
         _ = socket.ListRoomMembersAsync(s_room, Arg.Any<CancellationToken>()).Returns(
-            (OpStatus.Ok, (IReadOnlyList<RoomMemberSnapshot>)[new RoomMemberSnapshot(s_peer, "Peer", RoomMemberRole.Member, Guid.Empty, 1)]),
+            (OpStatus.Ok, (IReadOnlyList<RoomMemberSnapshot>)[new RoomMemberSnapshot(s_peer, "Peer", RoomMemberRole.Member, Guid.Empty)]),
             (OpStatus.Unauthorized, (IReadOnlyList<RoomMemberSnapshot>)[]));
         Guid labelId = Guid.Parse("01930000-0000-7000-8000-00000000c200");
         _ = socket.SyncConversationLabelsAsync(Arg.Any<CancellationToken>()).Returns(
@@ -252,7 +252,7 @@ public sealed class SocketWorkspaceDeltaSyncTests
     }
 
     private static SyncRoomOutcome Ok(bool limited, params ChatMessageSnapshot[] messages)
-        => new(OpStatus.Ok, s_room, messages.Length == 0 ? 0 : messages[^1].RoomSeq, limited, messages);
+        => new(OpStatus.Ok, s_room, limited, messages);
 
     private static ChatTimelinePush Push(ChatMessageSnapshot message)
         => new(s_room, message.RoomSeq, RoomTimelineEventKind.MessageCreated, message);
@@ -275,5 +275,5 @@ public sealed class SocketWorkspaceDeltaSyncTests
             false);
 
     private static ChatRoomSummarySnapshot RoomSummary()
-        => new(s_room, RoomKind.PublicChannel, "kênh", string.Empty, Guid.Empty, 1, 1, 2, RoomMemberRole.Member, 0, 0, 0, 0);
+        => new(s_room, RoomKind.PublicChannel, "kênh", string.Empty, Guid.Empty, 1, 2, RoomMemberRole.Member, 0, 0, 0, 0);
 }

@@ -292,7 +292,6 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
 
             OpenRoomOutcome dm = await alice1.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
             Assert.True(dm.IsOk);
-            Assert.True(dm.Created);
 
             ChatRoomListPush alice2JoinPush = await alice2JoinedTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
             ChatRoomListPush bobJoinPush = await bobJoinedTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
@@ -406,7 +405,6 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                 SyncRoomOutcome delta = await bob2.SyncRoomAsync(channelId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
                 Assert.True(delta.IsOk);
                 Assert.False(delta.HasMore);
-                Assert.Equal(3L, delta.HeadSeq);
                 Assert.Equal(3, delta.Messages.Count);
                 Assert.Equal(1L, delta.Messages[0].RoomSeq);
                 Assert.Equal(3L, delta.Messages[2].RoomSeq);

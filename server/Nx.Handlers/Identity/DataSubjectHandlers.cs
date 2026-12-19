@@ -136,14 +136,10 @@ public sealed class DataSubjectHandlers
                 Kind = r.Kind,
                 Status = r.Status,
                 SubjectMemberId = r.SubjectMemberId?.Value ?? Guid.Empty,
-                SubjectContactId = r.SubjectContactId ?? Guid.Empty,
-                RequestedBy = r.RequestedBy.Value,
                 RequestedAtUnixMs = r.RequestedAt.ToUnixTimeMilliseconds(),
                 DueAtUnixMs = r.DueAt.ToUnixTimeMilliseconds(),
-                CompletedAtUnixMs = r.CompletedAt?.ToUnixTimeMilliseconds() ?? 0,
                 ExpiresAtUnixMs = r.ExpiresAt?.ToUnixTimeMilliseconds() ?? 0,
                 ResultSizeBytes = r.ResultSizeBytes,
-                FailureCode = r.FailureCode ?? 0,
                 IsOverdue = items[i].IsOverdue,
             };
         }
