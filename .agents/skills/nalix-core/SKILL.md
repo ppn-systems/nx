@@ -92,6 +92,8 @@ server→client events in the band's upper half. Full rules: `reference/packets-
 Nalix's built-in orders are fixed by their attributes. Nx middleware slots in around them; do not subclass
 the built-ins to re-order. Detail: `reference/handlers-and-middleware.md`.
 
+- `RateLimitMiddleware` limiters and the `ConnectionGuard` are process-wide Nalix singletons; `Startup.BuildCore` registers fresh `TokenBucketLimiter`/`PolicyRateLimiter` per host, and any test that builds a second host with different guard settings must remove the `IConnectionGuard`/`ConnectionGuard`/`IProofOfWorkPolicy` registrations first.
+
 ## Decisions (with one-line rationale)
 
 - **Transports:** WebSocket (`MapWebSocket<DefaultProtocol>()` on `/ws/` on server, `WebSocketSession` in
