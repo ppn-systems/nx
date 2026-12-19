@@ -34,6 +34,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private readonly IdleLockMonitor _idleLockMonitor;
     private readonly Func<IWorkspaceSession>? _showcaseSessionFactory;
     private readonly IFilePickerService _filePickerService;
+    private readonly IVideoPlaybackFactory? _videoPlayback;
     private readonly IScreenCaptureService _screenCaptureService;
     private readonly IClipboardService _clipboardService;
     private readonly IServerConnectionGateway _gateway;
@@ -59,10 +60,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         TimeProvider? time = null,
         TimeSpan? idleLockTimeout = null,
         Func<IWorkspaceSession>? showcaseSessionFactory = null,
+        IVideoPlaybackFactory? videoPlayback = null,
         IPrivacyAckStore? privacyAckStore = null,
         IPrivacyNoticeClientSource? privacyNoticeClients = null,
         int privacyNoticeVersion = PrivacyNoticeContent.CurrentVersion)
     {
+        _videoPlayback = videoPlayback;
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(connectionGateway);
         ArgumentNullException.ThrowIfNull(localization);
@@ -282,7 +285,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             text => _clipboardService.SetTextAsync(text),
             () => _clipboardService.GetMediaFilesAsync(),
             includeWindow => this.CaptureScreenAsync(includeWindow),
-            bytes => _clipboardService.SetImageAsync(bytes));
+            bytes => _clipboardService.SetImageAsync(bytes),
+            _videoPlayback?.ForScope(scopeKey));
         workspace.ApplyPreferences(this.Settings.ToPreferences());
         workspace.SetCompactLayout(this.IsCompactLayout);
 
@@ -680,6 +684,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         bool wasActive = ReferenceEquals(this.ActiveWorkspace, workspace);
         _ = _scopes.Remove(scopeKey);
+        _videoPlayback?.ForScope(scopeKey).SweepTemporaryCopies();
 
         // Explicit sign-out only: stop pushes to this device and tell the server before the socket closes. A session ended
         // by the server, and app quit (which disposes workspaces elsewhere), send nothing.
@@ -832,6 +837,11 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             await this.ActiveWorkspace.SelectRoomAsync(_toastTargetRoomId).ConfigureAwait(true);
         }
     }
+
+    /// <summary>Tells the user that a picked file was rejected (for example, over the 50 MB limit) with an in-app toast.</summary>
+    /// <param name="message">The localized reason.</param>
+    public void NotifyFileRejected(string message)
+        => this.ShowInAppToast(this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty, Guid.Empty, _loc.Get("AttachmentRejectedTitle"), message, playSound: false);
 
     /// <summary>Dismisses the active in-app notification toast.</summary>
     [RelayCommand]

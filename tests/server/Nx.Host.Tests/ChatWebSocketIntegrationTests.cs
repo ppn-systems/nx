@@ -473,6 +473,39 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SearchRoomMessages_AllRooms_OverWebSocket_ReturnsOnlyMemberRooms()
+    {
+        SocketSession alice = this.CreateClient();
+        SocketSession bob = this.CreateClient();
+        try
+        {
+            _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+            _ = await this.SignInAsync(bob, "sub-bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
+
+            OpenRoomOutcome aliceRoom = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "all-search-a").ConfigureAwait(true);
+            OpenRoomOutcome bobRoom = await bob.CreateChannelAsync(RoomKind.PrivateChannel, "all-search-b").ConfigureAwait(true);
+            Assert.True(aliceRoom.IsOk);
+            Assert.True(bobRoom.IsOk);
+
+            _ = await alice.SendMessageAsync(aliceRoom.RoomId, Guid.CreateVersion7(), "Báo cáo doanh thu quý").ConfigureAwait(true);
+            _ = await bob.SendMessageAsync(bobRoom.RoomId, Guid.CreateVersion7(), "Báo cáo bí mật của Bob").ConfigureAwait(true);
+
+            (OpStatus status, IReadOnlyList<ChatMessageSnapshot> hits) = await alice
+                .SearchRoomMessagesAsync(Guid.Empty, "bao cao").ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, status);
+            ChatMessageSnapshot hit = Assert.Single(hits);
+            Assert.Equal(aliceRoom.RoomId, hit.RoomId);
+            Assert.Equal("Báo cáo doanh thu quý", hit.Body);
+        }
+        finally
+        {
+            await bob.DisposeAsync().ConfigureAwait(true);
+            await alice.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task UpsertRoomBoardItem_WithOutOfRangeDueAt_ReturnsInvalid_AndConnectionStaysUsable()
     {
         SocketSession alice = this.CreateClient();

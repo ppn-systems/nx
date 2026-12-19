@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -31,7 +32,9 @@ public sealed class RoomInChatSearchViewModelTests
 
         public FakeActiveRoomContext Context { get; } = new();
 
-        public List<Guid> Jumped { get; } = [];
+        public List<(Guid RoomId, Guid MessageId, long RoomSeq)> Jumped { get; } = [];
+
+        public bool HighlightResult { get; set; } = true;
 
         public RoomInChatSearchViewModel Vm { get; }
 
@@ -49,21 +52,35 @@ public sealed class RoomInChatSearchViewModelTests
                 };
             }
 
-            this.Vm = new RoomInChatSearchViewModel(this.Session, new LocalizationService(), new FakeTimeProvider(s_now), this.Context, this.Jumped.Add);
+            MessageJumpCoordinator jump = new(
+                this.Context,
+                _ => Task.CompletedTask,
+                id =>
+                {
+                    this.Jumped.Add((this.Context.ActiveRoomId, id, 0));
+                    return this.HighlightResult;
+                },
+                (_, _) => Task.FromResult(false),
+                id => id == s_roomId ? "Team" : "Other");
+            this.Vm = new RoomInChatSearchViewModel(this.Session, new LocalizationService(), new FakeTimeProvider(s_now), this.Context, jump);
         }
     }
 
-    private static ChatMessageItem Hit(string body)
+    private static ChatMessageItem Hit(string body, long roomSeq = 1, Guid? roomId = null, DateTimeOffset? at = null)
         => new()
         {
             MessageId = Guid.CreateVersion7(),
-            RoomId = s_roomId,
-            RoomSeq = 1,
+            RoomId = roomId ?? s_roomId,
+            RoomSeq = roomSeq,
             SenderId = Guid.CreateVersion7(),
             SenderName = "An",
             Body = body,
-            CreatedAtUtc = s_now.AddSeconds(-5),
+            CreatedAtUtc = at ?? s_now.AddSeconds(-5),
         };
+
+    private static void Returns(Harness h, Guid roomId, string query, params ChatMessageItem[] hits)
+        => _ = h.Session.SearchRoomMessagesAsync(roomId, query, null, null, null, Arg.Any<int>(), Arg.Any<MessageSearchCursor?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(hits));
 
     [Fact]
     public async Task Execute_WithoutActiveRoom_DoesNothing()
@@ -73,7 +90,7 @@ public sealed class RoomInChatSearchViewModelTests
 
         await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.DidNotReceiveWithAnyArgs().SearchRoomMessagesAsync(default, default!, default, default, default, default).ConfigureAwait(true);
+        _ = await h.Session.DidNotReceiveWithAnyArgs().SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default).ConfigureAwait(true);
         Assert.Empty(h.Vm.Results);
     }
 
@@ -81,47 +98,154 @@ public sealed class RoomInChatSearchViewModelTests
     public async Task Execute_SearchesTheActiveRoomAndMapsHits()
     {
         Harness h = new();
-        ChatMessageItem hit = Hit("xin chào");
-        _ = h.Session.SearchRoomMessagesAsync(s_roomId, "chào", null, null, null, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([hit]));
+        ChatMessageItem hit = Hit("xin chào", roomSeq: 42);
+        Returns(h, s_roomId, "chào", hit);
         h.Vm.Query = "chào";
 
         await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         RoomSearchHitViewModel row = Assert.Single(h.Vm.Results);
         Assert.Equal(hit.MessageId, row.MessageId);
+        Assert.Equal(s_roomId, row.RoomId);
+        Assert.Equal(42L, row.RoomSeq);
         Assert.Equal("An", row.SenderName);
         Assert.Equal("xin chào", row.Snippet);
         Assert.False(string.IsNullOrEmpty(row.TimestampText));
+        Assert.Equal(string.Empty, row.RoomTitle);
     }
 
     [Fact]
-    public async Task Hit_Jump_InvokesJumpToMessageWithTheMessageId()
+    public async Task Execute_QueryShorterThanTwoCharacters_DoesNotSearch()
     {
         Harness h = new();
-        ChatMessageItem hit = Hit("x");
-        _ = h.Session.SearchRoomMessagesAsync(s_roomId, "x", null, null, null, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([hit]));
-        h.Vm.Query = "x";
+        h.Vm.Query = " a ";
+
+        await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = await h.Session.DidNotReceiveWithAnyArgs().SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default).ConfigureAwait(true);
+        Assert.True(h.Vm.ShowMinLengthHint);
+    }
+
+    [Fact]
+    public async Task Execute_QueryOver200Characters_IsCutBeforeSending()
+    {
+        Harness h = new();
+        Returns(h, s_roomId, new string('a', 200));
+        h.Vm.Query = new string('a', 250);
+
+        await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = await h.Session.Received(1).SearchRoomMessagesAsync(s_roomId, new string('a', 200), null, null, null, RoomInChatSearchViewModel.PageSize, null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.True(h.Vm.HasNoResults);
+    }
+
+    [Fact]
+    public async Task ScopeSwitch_ClearsResults_AndAllChatsSearchesWithEmptyRoomId()
+    {
+        Harness h = new();
+        Returns(h, s_roomId, "xx", Hit("xx"));
+        h.Vm.Query = "xx";
+        await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+        _ = Assert.Single(h.Vm.Results);
+
+        h.Vm.Scope = SearchScope.AllChats;
+
+        Assert.Empty(h.Vm.Results);
+        Assert.False(h.Vm.HasNoResults);
+        Guid other = Guid.CreateVersion7();
+        Returns(h, Guid.Empty, "xx", Hit("xx tất cả", roomId: other));
+        await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+        RoomSearchHitViewModel row = Assert.Single(h.Vm.Results);
+        Assert.Equal(other, row.RoomId);
+        Assert.Equal("Other", row.RoomTitle);
+    }
+
+    [Fact]
+    public async Task LoadMore_PassesTheLastHitAsCursor_AndHidesButtonOnShortPage()
+    {
+        Harness h = new();
+        ChatMessageItem[] first = [.. Enumerable.Range(0, RoomInChatSearchViewModel.PageSize).Select(i => Hit($"m{i}", roomSeq: 100 - i, at: s_now.AddMinutes(-i)))];
+        Returns(h, s_roomId, "mm", first);
+        h.Vm.Query = "mm";
+        await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+        Assert.True(h.Vm.CanLoadMore);
+
+        ChatMessageItem last = first[^1];
+        ChatMessageItem tail = Hit("tail", roomSeq: 1, at: s_now.AddHours(-1));
+        MessageSearchCursor expected = new(last.CreatedAtUtc, last.MessageId);
+        _ = h.Session.SearchRoomMessagesAsync(s_roomId, "mm", null, null, null, Arg.Any<int>(), expected, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([tail]));
+
+        await h.Vm.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal(RoomInChatSearchViewModel.PageSize + 1, h.Vm.Results.Count);
+        Assert.Equal(tail.MessageId, h.Vm.Results[^1].MessageId);
+        Assert.False(h.Vm.CanLoadMore);
+    }
+
+    [Fact]
+    public async Task Execute_StaleResponse_DoesNotOverwriteNewerSearch()
+    {
+        Harness h = new();
+        TaskCompletionSource<IReadOnlyList<ChatMessageItem>> slow = new();
+        _ = h.Session.SearchRoomMessagesAsync(s_roomId, "old", null, null, null, Arg.Any<int>(), Arg.Any<MessageSearchCursor?>(), Arg.Any<CancellationToken>())
+            .Returns(slow.Task);
+        Returns(h, s_roomId, "new", Hit("new hit"));
+        h.Vm.Query = "old";
+        Task first = h.Vm.ExecuteCommand.ExecuteAsync(null);
+        h.Vm.Query = "new";
+
+        await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+        slow.SetResult([Hit("old hit")]);
+        await first.ConfigureAwait(true);
+
+        RoomSearchHitViewModel row = Assert.Single(h.Vm.Results);
+        Assert.Equal("new hit", row.Snippet);
+        Assert.False(h.Vm.IsSearching);
+    }
+
+    [Fact]
+    public async Task Hit_Jump_InvokesCoordinatorWithRoomMessageAndSeq()
+    {
+        Harness h = new();
+        ChatMessageItem hit = Hit("xx", roomSeq: 7);
+        Returns(h, s_roomId, "xx", hit);
+        h.Vm.Query = "xx";
         await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         h.Vm.Results[0].JumpCommand.Execute(null);
+        await Task.Yield();
 
-        Assert.Equal([hit.MessageId], h.Jumped);
+        Assert.Equal([(s_roomId, hit.MessageId, 0L)], h.Jumped);
+        Assert.Equal(string.Empty, h.Vm.Notice);
+    }
+
+    [Fact]
+    public async Task Hit_Jump_WhenMessageIsGone_ShowsUnavailableNotice()
+    {
+        Harness h = new() { HighlightResult = false };
+        Returns(h, s_roomId, "xx", Hit("xx", roomSeq: 7));
+        h.Vm.Query = "xx";
+        await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        h.Vm.Results[0].JumpCommand.Execute(null);
+        await Task.Delay(50).ConfigureAwait(true);
+
+        Assert.Equal(new LocalizationService().Get("SearchMessageUnavailable"), h.Vm.Notice);
     }
 
     [Fact]
     public async Task Reset_ClearsResultsAndQuery()
     {
         Harness h = new();
-        _ = h.Session.SearchRoomMessagesAsync(s_roomId, "x", null, null, null, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Hit("x")]));
-        h.Vm.Query = "x";
+        Returns(h, s_roomId, "xx", Hit("xx"));
+        h.Vm.Query = "xx";
         await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         h.Vm.Reset();
 
         Assert.Empty(h.Vm.Results);
         Assert.Equal(string.Empty, h.Vm.Query);
+        Assert.Equal(SearchScope.ThisChat, h.Vm.Scope);
     }
 }

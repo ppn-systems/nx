@@ -23,9 +23,9 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
 {
     private readonly ISocketSession _socket;
     private readonly WorkspaceObjectTransferService _objectTransfer;
-    private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly IWorkspaceSessionState _state;
+    private readonly MessageSearchSessionService _search;
 
     public RoomManagementSessionService(
         ISocketSession socket,
@@ -41,9 +41,9 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         ArgumentNullException.ThrowIfNull(state);
         _socket = socket;
         _objectTransfer = objectTransfer;
-        _loc = localization;
         _time = time;
         _state = state;
+        _search = new MessageSearchSessionService(socket, localization, state);
     }
 
     public Task<OpStatus> AddRoomMembersAsync(
@@ -115,42 +115,11 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
         => _socket.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
 
-    public async Task<IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(
-        Guid roomId,
-        string query,
-        Guid? senderMemberId = null,
-        DateTimeOffset? fromUtc = null,
-        DateTimeOffset? toUtc = null,
-        CancellationToken ct = default)
-    {
-        (OpStatus status, IReadOnlyList<ChatMessageSnapshot> snapshots) = await _socket
-            .SearchRoomMessagesAsync(
-                roomId,
-                query,
-                senderMemberId ?? Guid.Empty,
-                fromUtc?.ToUnixTimeMilliseconds() ?? 0L,
-                toUtc?.ToUnixTimeMilliseconds() ?? 0L,
-                limit: 50,
-                ct)
-            .ConfigureAwait(false);
+    public Task<IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(Guid roomId, string query, Guid? senderMemberId = null, DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, int limit = 30, MessageSearchCursor? before = null, CancellationToken ct = default)
+        => _search.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct);
 
-        if (status != OpStatus.Ok || snapshots.Count == 0)
-        {
-            return [];
-        }
-
-        List<ChatMessageItem> items = new(snapshots.Count);
-        for (int i = 0; i < snapshots.Count; i++)
-        {
-            items.Add(WorkspaceModelMapper.MapMessage(
-                snapshots[i],
-                _state.Account.MemberId,
-                _state.Account.DisplayName,
-                _loc));
-        }
-
-        return items;
-    }
+    public Task<IReadOnlyList<ChatMessageItem>> LoadMessageWindowAsync(Guid roomId, long aroundRoomSeq, CancellationToken ct = default)
+        => _search.LoadMessageWindowAsync(roomId, aroundRoomSeq, ct);
 
     public async Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(
         Guid peerMemberId,

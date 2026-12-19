@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
@@ -49,6 +50,8 @@ internal static class TimelineEntryProjector
         Func<Guid, Guid, string, byte[]?, string?, Task<string?>>? openAttachmentFolderAsync = null,
         Func<Guid, string?>? resolveSavedAttachmentPath = null,
         Func<Guid, bool>? isObjectCachedLocally = null,
+        Func<Guid, Task<byte[]?>>? downloadObjectBytes = null,
+        IVideoPlaybackService? videoPlayback = null,
         Action<ChatMessageItem>? beginEditMessage = null,
         Action<Guid>? beginRecallMessage = null)
     {
@@ -314,7 +317,11 @@ internal static class TimelineEntryProjector
                 loc.Get("AttachmentDownloadTooltip"),
                 initialLocalPath,
                 hasBottomDeliveryPill,
-                bottomDeliveryPillText)
+                bottomDeliveryPillText,
+                downloadObjectBytes,
+                videoPlayback,
+                loc.Get("AttachmentVideoOpening"),
+                loc.Get("AttachmentVideoFailed"))
             {
                 IsAttachmentCachedOnDevice = msg.Attachment is { ObjectId: Guid cachedObjectId }
                     && cachedObjectId != Guid.Empty

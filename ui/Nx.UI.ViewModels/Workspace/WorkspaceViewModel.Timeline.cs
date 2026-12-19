@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Models;
@@ -77,27 +78,12 @@ public sealed partial class WorkspaceViewModel
             _prefs.AutoPreloadMediaOnSync,
             _cache.ManuallyLoadedAttachments,
             this.ToggleReactionCoreAsync,
-            this.StartQuoteReply,
-            this.JumpToMessage,
-            _cache.MarkAttachmentLoaded,
-            this.GetAdminSenderIdSet(),
-            this.TogglePinMessageCoreAsync,
-            this.DownloadAttachmentAsync,
-            _onOpenMemberProfile,
-            knownMentionNames,
-            _cache.StarredMessages,
-            this.OpenShareMessageModalCore,
-            this.CopyMessageTextCoreAsync,
-            this.ToggleStarMessageCore,
-            this.MessageDetails.Show,
-            this.DeleteMessageForMeCore,
-            this.OpenPhotoViewer,
-            room.AvatarBytes ?? this.ActiveRoomAvatarBytes,
-            () => this.AddMembersModal.OpenCommand.Execute(null),
-            this.DownloadMessageAttachmentAsync,
-            this.OpenAttachmentFolderAsync,
+            this.StartQuoteReply, this.JumpToMessage, _cache.MarkAttachmentLoaded, this.GetAdminSenderIdSet(), this.TogglePinMessageCoreAsync, this.DownloadAttachmentAsync,
+            _onOpenMemberProfile, knownMentionNames, _cache.StarredMessages, this.OpenShareMessageModalCore, this.CopyMessageTextCoreAsync, this.ToggleStarMessageCore,
+            this.MessageDetails.Show, this.DeleteMessageForMeCore, this.OpenPhotoViewer, room.AvatarBytes ?? this.ActiveRoomAvatarBytes,
+            () => this.AddMembersModal.OpenCommand.Execute(null), this.DownloadMessageAttachmentAsync, this.OpenAttachmentFolderAsync,
             msgId => _cache.TryGetSavedAttachmentPath(msgId, out string? saved) ? saved : null,
-            _session.IsObjectCachedLocally, this.MessageActions.BeginEdit, this.MessageActions.BeginRecall);
+            _session.IsObjectCachedLocally, id => _session.DownloadObjectBytesAsync(id), _videoPlayback, this.MessageActions.BeginEdit, this.MessageActions.BeginRecall);
 
         this.TimelineEntries.ReplaceAll(entries);
 
@@ -250,11 +236,16 @@ public sealed partial class WorkspaceViewModel
         }
     }
 
-    private void JumpToMessage(Guid targetMessageId)
+    private void JumpToMessage(Guid targetMessageId) => _ = this.TryJumpToMessage(targetMessageId);
+
+    private bool TryJumpToMessage(Guid targetMessageId)
     {
-        if (targetMessageId == Guid.Empty)
+        MessageEntryViewModel? msg = targetMessageId == Guid.Empty
+            ? null
+            : this.TimelineEntries.OfType<MessageEntryViewModel>().FirstOrDefault(m => m.MessageId == targetMessageId);
+        if (msg is null)
         {
-            return;
+            return false;
         }
 
         if (this.IsCompactLayout)
@@ -262,15 +253,22 @@ public sealed partial class WorkspaceViewModel
             this.IsMobileDetailsOpen = false;
         }
 
-        for (int i = 0; i < this.TimelineEntries.Count; i++)
+        msg.IsHighlighted = true;
+        this.ScrollToEntryRequested?.Invoke(msg);
+        return true;
+    }
+
+    private async Task<bool> LoadMessageWindowAsync(Guid roomId, long roomSeq)
+    {
+        IReadOnlyList<ChatMessageItem> window = await _session.LoadMessageWindowAsync(roomId, roomSeq).ConfigureAwait(true);
+        if (window.Count == 0 || _cache.FindRoom(roomId) is not { } room || !_cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? current))
         {
-            if (this.TimelineEntries[i] is MessageEntryViewModel msg && msg.MessageId == targetMessageId)
-            {
-                msg.IsHighlighted = true;
-                this.ScrollToEntryRequested?.Invoke(msg);
-                break;
-            }
+            return false;
         }
+
+        _cache.SetRoomMessages(roomId, [.. (current ?? []).UnionBy(window, static m => m.MessageId).OrderBy(static m => m.RoomSeq)]);
+        this.RebuildTimeline(room);
+        return true;
     }
 
     private async Task ToggleReactionCoreAsync(Guid roomId, Guid messageId, string emoji)

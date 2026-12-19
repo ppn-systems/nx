@@ -69,7 +69,7 @@
 0x204C Nx.Contracts.Chat.C2S.SetRoomPreference | 0:RoomId:Guid | 1:IsPinned:Boolean | 2:MutedUntilUnixMs:Int64 | 3:IsHidden:Boolean
 0x204E Nx.Contracts.Chat.C2S.ClearRoomHistory | 0:RoomId:Guid | 1:UpToRoomSeq:Int64
 0x2050 Nx.Contracts.Chat.C2S.SetMessagePinned | 0:RoomId:Guid | 1:MessageId:Guid | 2:IsPinned:Boolean
-0x2052 Nx.Contracts.Chat.C2S.SearchRoomMessages | 0:RoomId:Guid | 1:Query:String | 2:SenderMemberId:Guid | 3:FromUnixMs:Int64 | 4:ToUnixMs:Int64 | 5:Limit:Int32
+0x2052 Nx.Contracts.Chat.C2S.SearchRoomMessages | 0:RoomId:Guid | 1:Query:String | 2:SenderMemberId:Guid | 3:FromUnixMs:Int64 | 4:ToUnixMs:Int64 | 5:Limit:Int32 | 6:BeforeUnixMs:Int64 | 7:BeforeMessageId:Guid
 0x2053 Nx.Contracts.Chat.S2C.SearchRoomMessagesReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:Messages:MessageWire[]
 0x2054 Nx.Contracts.Chat.C2S.ListMutualGroups | 0:PeerMemberId:Guid
 0x2055 Nx.Contracts.Chat.S2C.ListMutualGroupsReply | 0:Status:OpStatus | 1:PeerMemberId:Guid | 2:Rooms:MutualGroupWire[]

@@ -709,8 +709,13 @@ public sealed class SettingsViewModelTests
             Guid? senderMemberId = null,
             DateTimeOffset? fromUtc = null,
             DateTimeOffset? toUtc = null,
+            int limit = 30,
+            MessageSearchCursor? before = null,
             CancellationToken ct = default)
-            => _inner.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, ct);
+            => _inner.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct);
+
+        public Task<System.Collections.Generic.IReadOnlyList<ChatMessageItem>> LoadMessageWindowAsync(Guid roomId, long aroundRoomSeq, CancellationToken ct = default)
+            => _inner.LoadMessageWindowAsync(roomId, aroundRoomSeq, ct);
 
         public Task<System.Collections.Generic.IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(Guid peerMemberId, CancellationToken ct = default)
             => _inner.LoadMutualGroupsAsync(peerMemberId, ct);
