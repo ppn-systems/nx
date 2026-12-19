@@ -21,6 +21,7 @@ internal enum InboundEventOutcome
     Replayed,
     Failed,
     DeadLettered,
+    Dropped,
 }
 
 /// <summary>Turns one claimed <c>omni_inbound_event</c> row into a conversation message (or recall/reaction); the post-commit fan-out is <see cref="IInboundMessageFanOut"/>.</summary>
@@ -103,6 +104,13 @@ internal sealed class InboundEventProcessor
             // A structurally invalid payload can never succeed; retrying would only hide the lost message.
             await this.DeadLetterAsync(organizationId, inbound, handling.DeadLetterCode, ct).ConfigureAwait(false);
             return InboundEventOutcome.DeadLettered;
+        }
+
+        if (handling.IsDropped)
+        {
+            await _inboundEvents.MarkInboundEventProcessedAsync(organizationId, inbound.Id, ct).ConfigureAwait(false);
+            _logger.InboundEventDropped(inbound.Id, inbound.ChannelAccountId);
+            return InboundEventOutcome.Dropped;
         }
 
         // The row is committed; mark the event processed before fanning out so a push failure never replays the apply.

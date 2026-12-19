@@ -118,6 +118,63 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Worker_DisabledFacebookPage_CreatesNoConversationContactIdentityOrMessage()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAsync("disabled", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
+        await _stores!.Accounts.SetChannelAccountStateAsync(org, account, ChannelAccountState.Disabled, "disconnected").ConfigureAwait(true);
+        await this.StageAsync(org, account, Payload("psid-1", "mid-1")).ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
+
+        Assert.Equal(0, await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true));
+
+        string o = org.Value.ToString();
+        foreach (string table in new[] { "omni_conversation", "omni_message", "omni_contact", "omni_channel_identity" })
+        {
+            Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM {table} WHERE organization_id = '{o}';").ConfigureAwait(true));
+        }
+
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{o}' AND processed_at IS NOT NULL AND dead_lettered_at IS NULL AND attempts = 1;").ConfigureAwait(true));
+        Assert.Empty(_realtime.Messages);
+    }
+
+    [Fact]
+    public async Task Worker_DisabledFacebookPageThenReconnected_DeliversLaterEvents()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAsync("reconnect", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
+        await _stores!.Accounts.SetChannelAccountStateAsync(org, account, ChannelAccountState.Disabled, "disconnected").ConfigureAwait(true);
+        await this.StageAsync(org, account, Payload("psid-1", "mid-1")).ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
+        Assert.Equal(0, await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true));
+
+        await _stores.Accounts.SetChannelAccountStateAsync(org, account, ChannelAccountState.Active, string.Empty).ConfigureAwait(true);
+        await this.StageAsync(org, account, Payload("psid-1", "mid-2")).ConfigureAwait(true);
+        Assert.Equal(1, await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true));
+
+        string o = org.Value.ToString();
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{o}';").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{o}' AND provider_message_id = 'mid-2';").ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{o}' AND provider_message_id = 'mid-1';").ConfigureAwait(true));
+        _ = Assert.Single(_realtime.Messages);
+    }
+
+    [Fact]
+    public async Task Worker_DisabledPageInOrgA_DoesNotAffectActivePageInOrgB()
+    {
+        (OrganizationId orgA, Guid pageA) = await this.SeedAsync("dis-a", ChannelKind.FacebookPage, "page-da").ConfigureAwait(true);
+        (OrganizationId orgB, Guid pageB) = await this.SeedAsync("dis-b", ChannelKind.FacebookPage, "page-db").ConfigureAwait(true);
+        await _stores!.Accounts.SetChannelAccountStateAsync(orgA, pageA, ChannelAccountState.Disabled, "disconnected").ConfigureAwait(true);
+        await this.StageAsync(orgA, pageA, Payload("psid-1", "mid-a")).ConfigureAwait(true);
+        await this.StageAsync(orgB, pageB, Payload("psid-1", "mid-b")).ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
+
+        Assert.Equal(0, await worker.ProcessOrganizationAsync(orgA, CancellationToken.None).ConfigureAwait(true));
+        Assert.Equal(1, await worker.ProcessOrganizationAsync(orgB, CancellationToken.None).ConfigureAwait(true));
+
+        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{orgA.Value}';").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{orgB.Value}' AND provider_message_id = 'mid-b';").ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task Worker_MessengerAttachmentOnly_StoresTypedPlaceholderAndNoUrl()
     {
         (OrganizationId org, Guid account) = await this.SeedAsync("attach", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);

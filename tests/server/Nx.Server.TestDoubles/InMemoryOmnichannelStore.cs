@@ -412,7 +412,7 @@ public sealed class InMemoryOmnichannelStore :
                 .. _inboundEvents
                     .Where(e => !e.Processed && e.Event.OrganizationId == organizationId)
                     .Select(e => _accounts.TryGetValue((organizationId, e.Event.ChannelAccountId), out ChannelAccountRecord? account)
-                        ? e.Event with { ChannelKind = account.Kind }
+                        ? e.Event with { ChannelKind = account.Kind, AccountState = account.State }
                         : e.Event)
                     .Take(limit),
             ];

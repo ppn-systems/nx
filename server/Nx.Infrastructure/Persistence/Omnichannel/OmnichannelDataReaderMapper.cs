@@ -118,6 +118,7 @@ internal static class OmnichannelDataReaderMapper
             ReceivedAt = await reader.GetFieldValueAsync<DateTimeOffset>(5, ct).ConfigureAwait(false),
             Attempts = reader.GetInt16(6),
             ChannelKind = (ChannelKind)(byte)reader.GetInt16(7),
+            AccountState = (ChannelAccountState)(byte)reader.GetInt16(8),
         };
     }
 

@@ -53,6 +53,14 @@ internal static class OmnichannelHostLogging
         new EventId(3108, nameof(NotificationListenerFailed)),
         "Omnichannel notification listener failed Listener={Listener}, ExceptionType={ExceptionType}.");
 
+    private static readonly Action<ILogger, Guid, Guid, Exception?> s_inboundEventDropped = LoggerMessage.Define<Guid, Guid>(
+        LogLevel.Information,
+        new EventId(3109, nameof(InboundEventDropped)),
+        "Omnichannel inbound event dropped for a disabled channel account EventId={EventId}, ChannelAccountId={ChannelAccountId}.");
+
+    public static void InboundEventDropped(this ILogger logger, Guid eventId, Guid channelAccountId)
+        => s_inboundEventDropped(logger, eventId, channelAccountId, null);
+
     public static void InboundEventFailed(this ILogger logger, Guid organizationId, Guid eventId, int attempts, string reason)
         => s_inboundEventFailed(logger, organizationId, eventId, attempts, reason, null);
 

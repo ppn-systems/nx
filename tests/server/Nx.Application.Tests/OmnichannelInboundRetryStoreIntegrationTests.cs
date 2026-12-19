@@ -211,6 +211,20 @@ public sealed class OmnichannelInboundRetryStoreIntegrationTests : IAsyncLifetim
         Assert.Equal(string.Empty, await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task ClaimInboundEvents_ReturnsAccountStateOfTheEventsAccount()
+    {
+        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("state-a").ConfigureAwait(true);
+        (OrganizationId orgB, Guid accountB) = await this.SeedAccountAsync("state-b").ConfigureAwait(true);
+        await _stores!.Accounts.SetChannelAccountStateAsync(orgA, accountA, ChannelAccountState.Disabled, "disconnected").ConfigureAwait(true);
+
+        InboundEventRecord eventA = await this.EnqueueAndClaimAsync(orgA, accountA, "k1").ConfigureAwait(true);
+        InboundEventRecord eventB = await this.EnqueueAndClaimAsync(orgB, accountB, "k1").ConfigureAwait(true);
+
+        Assert.Equal(ChannelAccountState.Disabled, eventA.AccountState);
+        Assert.Equal(ChannelAccountState.Active, eventB.AccountState);
+    }
+
     private async Task<InboundEventRecord> EnqueueAndClaimAsync(OrganizationId org, Guid account, string key)
     {
         Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, key, "{\"v\":99}").ConfigureAwait(false));
