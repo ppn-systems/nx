@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nx.Client.Sessions.Abstractions;
 using Nx.Client.Sessions.Protection;
 using Nx.Shell.Platform.Protection.Abstractions;
@@ -54,7 +55,7 @@ internal static class SecretProtectorFactory
     /// <param name="protectedDataExists">Returns <see langword="true"/> when data protected under a wrap key of the given key source already exists (forbids creating that key).</param>
     /// <param name="hostProtector">The protector supplied by the platform head, if any.</param>
     /// <returns>The selection.</returns>
-#pragma warning disable CA1416 // The platform is an injected value; the stores guard themselves with OperatingSystem checks before any native call.
+    [SuppressMessage("Interoperability", "CA1416:Validate platform compatibility", Justification = "The platform is an injected value; the stores guard themselves with OperatingSystem checks before any native call.")]
     internal static SecretProtectorSelection Create(SecretPlatform platform, Func<bool> libsecretAvailable, Func<byte, bool> protectedDataExists, ISecretProtector? hostProtector)
     {
         ArgumentNullException.ThrowIfNull(libsecretAvailable);
@@ -89,8 +90,6 @@ internal static class SecretProtectorFactory
                 return FileFallback(protectedDataExists, NoOsStoreReason);
         }
     }
-
-#pragma warning restore CA1416
 
     private static SecretProtectorSelection FileFallback(Func<byte, bool> protectedDataExists, string reason)
         => WrapKey(new FileWrapKeyStore(), WrapKeySecretProtector.FileSource, protectedDataExists, "file", reason, fileReader: null);

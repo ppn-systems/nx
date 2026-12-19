@@ -97,7 +97,8 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
                 ?? throw new CryptographicException("The Keystore key is absent; it is never regenerated over existing data.");
 
             Cipher cipher = Cipher.GetInstance(Transformation)!;
-            cipher.Init(JavaCipherMode.DecryptMode, key, new GCMParameterSpec(TagBits, payload[..IvLength].ToArray()));
+            using GCMParameterSpec spec = new(TagBits, payload[..IvLength].ToArray());
+            cipher.Init(JavaCipherMode.DecryptMode, key, spec);
             cipher.UpdateAAD(Header(purpose));
             return cipher.DoFinal(payload[IvLength..].ToArray())!;
         }
