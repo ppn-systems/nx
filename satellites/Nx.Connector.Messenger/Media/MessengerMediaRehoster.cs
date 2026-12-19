@@ -13,6 +13,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Http;
+using Nx.Satellites.Media;
 
 namespace Nx.Connector.Messenger.Media;
 

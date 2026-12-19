@@ -9,34 +9,36 @@ using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 
-namespace Nx.Connector.Messenger.Media;
+namespace Nx.Satellites.Media;
 
 /// <summary>AWSSDK.S3 implementation of <see cref="IMediaBlobStore"/> for the private media bucket (R2, SeaweedFS, MinIO, AWS).</summary>
-internal sealed class S3MediaBlobStore : IMediaBlobStore, IDisposable
+public sealed class S3MediaBlobStore : IMediaBlobStore, IDisposable
 {
     private readonly AmazonS3Client _client;
     private readonly string _bucket;
     private readonly ServerSideEncryptionMethod? _sse;
 
-    public S3MediaBlobStore(MessengerMediaOptions options)
+    /// <summary>Creates the client for the bucket described by <paramref name="settings"/>.</summary>
+    public S3MediaBlobStore(S3BlobStoreSettings settings)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        _bucket = options.Bucket;
-        _sse = string.IsNullOrEmpty(options.ServerSideEncryption) ? null : ServerSideEncryptionMethod.FindValue(options.ServerSideEncryption);
+        ArgumentNullException.ThrowIfNull(settings);
+        _bucket = settings.Bucket;
+        _sse = string.IsNullOrEmpty(settings.ServerSideEncryption) ? null : ServerSideEncryptionMethod.FindValue(settings.ServerSideEncryption);
 
-        AmazonS3Config config = new() { ForcePathStyle = options.ForcePathStyle, AuthenticationRegion = options.Region };
-        if (!string.IsNullOrEmpty(options.Endpoint))
+        AmazonS3Config config = new() { ForcePathStyle = settings.ForcePathStyle, AuthenticationRegion = settings.Region };
+        if (!string.IsNullOrEmpty(settings.Endpoint))
         {
-            config.ServiceURL = options.Endpoint;
+            config.ServiceURL = settings.Endpoint;
         }
         else
         {
-            config.RegionEndpoint = Amazon.RegionEndpoint.GetBySystemName(options.Region);
+            config.RegionEndpoint = Amazon.RegionEndpoint.GetBySystemName(settings.Region);
         }
 
-        _client = new AmazonS3Client(new BasicAWSCredentials(options.AccessKey, options.SecretKey), config);
+        _client = new AmazonS3Client(new BasicAWSCredentials(settings.AccessKey, settings.SecretKey), config);
     }
 
+    /// <inheritdoc/>
     public async Task PutAsync(string key, byte[] bytes, string contentType, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
@@ -71,6 +73,7 @@ internal sealed class S3MediaBlobStore : IMediaBlobStore, IDisposable
         }
     }
 
+    /// <inheritdoc/>
     public async Task<byte[]> GetAsync(string key, long maxBytes, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
@@ -114,5 +117,6 @@ internal sealed class S3MediaBlobStore : IMediaBlobStore, IDisposable
         }
     }
 
+    /// <summary>Disposes the underlying S3 client.</summary>
     public void Dispose() => _client.Dispose();
 }
