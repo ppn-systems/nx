@@ -86,6 +86,10 @@
 0x206A Nx.Contracts.Chat.C2S.SendRoomInvitation | 0:RoomId:Guid | 1:InviteeMemberId:Guid
 0x206C Nx.Contracts.Chat.C2S.RespondRoomInvitation | 0:InvitationId:Guid | 1:Accept:Boolean
 0x206E Nx.Contracts.Chat.C2S.SetStrangerMessagingPrivacy | 0:AllowStrangerMessages:Boolean
+0x2070 Nx.Contracts.Chat.C2S.ListOverseeRooms | 0:Limit:Int32 | 1:AfterRoomId:Guid
+0x2071 Nx.Contracts.Chat.S2C.ListOverseeRoomsReply | 0:Status:OpStatus | 1:HasMore:Boolean | 2:Rooms:OverseeRoomWire[]
+0x2072 Nx.Contracts.Chat.C2S.ReadOverseeRoomHistory | 0:RoomId:Guid | 1:BeforeRoomSeq:Int64 | 2:Limit:Int32
+0x2073 Nx.Contracts.Chat.S2C.ReadOverseeRoomHistoryReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:HasMore:Boolean | 3:Messages:MessageWire[]
 0x2800 Nx.Contracts.Chat.S2C.RoomTimelineEvent | 0:RoomId:Guid | 1:RoomSeq:Int64 | 2:Kind:RoomTimelineEventKind | 3:Message:MessageWire
 0x2801 Nx.Contracts.Chat.S2C.RoomListChangedEvent | 0:RoomId:Guid | 1:ChangeKind:RoomListChangeKind | 2:LastReadSeq:Int64 | 3:MentionCount:Int32 | 4:MetadataVersion:Int32
 0x2802 Nx.Contracts.Chat.S2C.ConversationLabelsChangedEvent | 0:Labels:ConversationLabelWire[]

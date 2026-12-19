@@ -292,4 +292,6 @@ public sealed partial class WorkspaceViewModel
 
         return admins;
     }
+    /// <summary>Audited read-only oversee entry (inert unless the account holds the permission).</summary>
+    public OverseeViewModel Oversee => field ??= new(_session, _loc, this.ApplyOverseeRooms, id => this.SelectRoomAsync(id));
 }
