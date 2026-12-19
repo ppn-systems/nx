@@ -186,6 +186,15 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 return new MessageMutationResult(MessageMutationStatus.NotFound, null);
             }
 
+            if (locked.AttachmentObjectId is { } attachmentObjectId)
+            {
+                using NpgsqlCommand retire = new(ChatSql.RetireRecalledAttachmentObject, session.Connection, session.Transaction);
+                _ = retire.Parameters.AddWithValue(organizationId.Value);
+                _ = retire.Parameters.AddWithValue(roomId.Value);
+                _ = retire.Parameters.AddWithValue(attachmentObjectId);
+                _ = await retire.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
             List<Guid> mentioned = [];
             using (NpgsqlCommand delMentions = new(ChatSql.DeleteRecalledMessageMentions, session.Connection, session.Transaction))
             {

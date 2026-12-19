@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
 namespace Nx.Infrastructure.Persistence.Chat;
 
 internal static partial class ChatSql
@@ -38,6 +40,14 @@ internal static partial class ChatSql
             mod_seq = $6
         WHERE organization_id = $1 AND room_id = $2 AND id = $3
         RETURNING {MessageColumns};
+        """;
+
+    // Download authorization only serves Committed objects, so retiring the object denies every later download; the purge itself is a separate sweep.
+    internal const string RetireRecalledAttachmentObject = $"""
+        UPDATE storage_object
+        SET status = {StorageObjectStatusRecalled}
+        WHERE organization_id = $1 AND room_id = $2 AND id = $3
+          AND purpose = {StorageObjectPurposeChatAttachment} AND status = {StorageObjectStatusCommitted};
         """;
 
     internal const string DeleteRecalledMessageMentions = """

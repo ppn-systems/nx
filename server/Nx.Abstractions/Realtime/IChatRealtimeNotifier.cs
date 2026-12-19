@@ -25,6 +25,17 @@ public interface IChatRealtimeNotifier
         CancellationToken ct = default);
 
     /// <summary>
+    /// Enqueues a committed change to an existing message (edit, recall, and later reactions or mentions) as a full snapshot carrying
+    /// its new <c>ModSeq</c>, on the same single-writer room queue as creations. Callers publish strictly after the commit.
+    /// </summary>
+    Task PublishRoomMessageChangedAsync(
+        OrganizationId organizationId,
+        MessageRecord message,
+        RoomTimelineEventKind kind,
+        ulong? excludeConnectionKey = null,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Pushes a room-list or read-state change to all live connections of <paramref name="memberId"/> in <paramref name="organizationId"/>.
     /// </summary>
     Task PublishRoomListChangedAsync(
