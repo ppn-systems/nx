@@ -37,6 +37,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
     private static readonly Dictionary<string, int> s_collaboratorLines = new(StringComparer.Ordinal)
     {
         ["QuickReplySessionService.cs"] = 270,
+        ["OverseeSessionService.cs"] = 134,
         ["ContactSessionService.cs"] = 107,
         ["ProfileSessionService.cs"] = 105,
         ["RoomManagementSessionService.cs"] = 293,

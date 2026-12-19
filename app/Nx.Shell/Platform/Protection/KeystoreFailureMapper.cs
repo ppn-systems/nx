@@ -1,0 +1,36 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Security.Cryptography;
+using Nx.Client.Sessions.Protection;
+
+namespace Nx.Shell.Platform.Protection;
+
+/// <summary>How a hardware-keystore failure must be treated by callers.</summary>
+public enum KeystoreFailureKind
+{
+    /// <summary>The key or the data is unusable for good (invalidated or unrecoverable key, bad authentication tag).</summary>
+    Permanent = 0,
+
+    /// <summary>The keystore cannot be used right now (provider or keystore error, other key problem); retry later.</summary>
+    Transient = 1,
+}
+
+/// <summary>
+/// Maps a classified keystore failure to the exception contract of <see cref="Nx.Client.Sessions.Abstractions.ISecretProtector"/>.
+/// The Android head classifies Java exception types (no device-free way to throw them in tests) and calls this pure seam.
+/// The messages carry only the exception type name, never secrets.
+/// </summary>
+public static class KeystoreFailureMapper
+{
+    /// <summary>Maps a classified failure.</summary>
+    /// <param name="kind">The classification.</param>
+    /// <param name="failureTypeName">The platform exception type name (diagnostics only).</param>
+    /// <param name="inner">The underlying exception.</param>
+    /// <returns>A <see cref="CryptographicException"/> for permanent failures, a <see cref="SecretStoreUnavailableException"/> for transient ones.</returns>
+    public static Exception Map(KeystoreFailureKind kind, string failureTypeName, Exception? inner)
+        => kind == KeystoreFailureKind.Permanent
+            ? new CryptographicException("The Keystore key or the stored secret is unusable (" + failureTypeName + ").", inner)
+            : new SecretStoreUnavailableException("The Android Keystore could not be used (" + failureTypeName + ").", inner);
+}

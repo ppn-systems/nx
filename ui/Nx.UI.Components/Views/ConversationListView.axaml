@@ -113,6 +113,15 @@
                                         <TextBlock Text="{Binding L.CreateChannelTooltip}" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </StackPanel>
                                 </Button>
+                                <Button Command="{Binding Oversee.OpenCommand}"
+                                        IsVisible="{Binding Oversee.IsAvailable}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Padding="10,9"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <TextBlock Text="{Binding L.OverseeEntryLabel}" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Button>
                                 <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2" />
                                 <Button Command="{Binding MarkAllConversationsReadCommand}"
                                         HorizontalAlignment="Stretch"

@@ -76,9 +76,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _loc = localization ?? new LocalizationService();
         _time = time ?? TimeProvider.System;
         _store = localStore ?? new InMemoryLocalWorkspaceStore(account.ScopeKey, _time);
-        _objectTransfer = new WorkspaceObjectTransferService(
-            socket,
-            storageClient ?? new SidecarStorageHttpClient(account.ScopeKey));
+        _objectTransfer = new WorkspaceObjectTransferService(socket, storageClient ?? new SidecarStorageHttpClient(account.ScopeKey));
         _quickReplies = new QuickReplySessionService(socket, this);
         _contacts = new ContactSessionService(socket);
         _profile = new ProfileSessionService(socket, _objectTransfer, this);
@@ -205,9 +203,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
     {
-        if (_channelRoomStore.Contains(roomId))
+        if (_channelRoomStore.Contains(roomId) || this.Oversee.Contains(roomId))
         {
-            return await this.LoadOmnichannelMessagesAsync(roomId, ct).ConfigureAwait(false);
+            return await this.LoadRoutedMessagesAsync(roomId, ct).ConfigureAwait(false);
         }
 
         try
@@ -264,6 +262,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public async Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
     {
+        if (this.Oversee.Contains(roomId)) { return []; }
         try
         {
             (OpStatus status, IReadOnlyList<RoomMemberSnapshot> members) = await _socket

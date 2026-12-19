@@ -1746,8 +1746,50 @@
   <data name="ReactionPickerAccessibleName" xml:space="preserve">
     <value>Choose a reaction</value>
   </data>
+  <data name="OverseeEntryLabel" xml:space="preserve">
+    <value>Oversee (read-only)</value>
+  </data>
+  <data name="OverseeRoomListEmpty" xml:space="preserve">
+    <value>No rooms to review.</value>
+  </data>
+  <data name="OverseeAccessDenied" xml:space="preserve">
+    <value>You do not have oversee access.</value>
+  </data>
   <data name="RateLimitedNotice" xml:space="preserve">
     <value>Too many requests, please try again shortly</value>
+  </data>
+  <data name="PrivacyNoticeTitle" xml:space="preserve">
+    <value>Privacy notice</value>
+  </data>
+  <data name="PrivacyNoticeVersion" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="PrivacyNoticeBody" xml:space="preserve">
+    <value>Your organization processes your personal data in this system: your account details, messages, files, and sign-in and security events. The purpose is internal communication and customer support for the organization. Only the organization's authorised administrators can see this data. It is kept according to the organization's retention policy. You have the right to access, correct and erase your data and to withdraw your consent; contact your organization's administrator to exercise these rights.</value>
+  </data>
+  <data name="PrivacyNoticeAccept" xml:space="preserve">
+    <value>I have read and accept</value>
+  </data>
+  <data name="PrivacyNoticeContinue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="PrivacyNoticeError" xml:space="preserve">
+    <value>Could not record your acknowledgement. Please try again.</value>
+  </data>
+  <data name="PrivacyNoticeChecking" xml:space="preserve">
+    <value>Checking the privacy notice…</value>
+  </data>
+  <data name="PrivacyNoticeRetry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="PrivacyNoticeUnavailable" xml:space="preserve">
+    <value>Could not check the notice. Check your connection and retry.</value>
+  </data>
+  <data name="PrivacyNoticeUpdateRequired" xml:space="preserve">
+    <value>This app version cannot show the current notice. Please update the app.</value>
+  </data>
+  <data name="PrivacyNoticeSignOut" xml:space="preserve">
+    <value>Sign out</value>
   </data>
   <data name="MessageActionEdit" xml:space="preserve">
     <value>Edit</value>

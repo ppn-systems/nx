@@ -584,4 +584,5 @@ public sealed partial class WorkspaceViewModel
         _connection?.ConnectionStateChanged -= this.OnConnectionStateChanged;
         _rateLimit?.Dispose();
     }
+    private void ApplyOverseeRooms(IReadOnlyList<ConversationRoomItem> rooms) { foreach (ConversationRoomItem r in rooms) { _cache.UpsertRoom(r); } this.RefreshConversationList(); }
 }

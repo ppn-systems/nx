@@ -182,6 +182,12 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
         await this.StageAsync(org, account, payload).ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
 
+        // A fresh v1 event that still carries a provider URL is held for the connector's media re-hosting ...
+        Assert.Equal(0, await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+
+        // ... and applied with its placeholder once the hold has expired (connector down or too slow).
+        await this.ExecAsync($"UPDATE omni_inbound_event SET received_at = now() - interval '11 minutes' WHERE organization_id = '{org.Value}';").ConfigureAwait(true);
         Assert.Equal(1, await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true));
 
         Assert.Equal("[image]", await this.ScalarAsync<string>($"SELECT body FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));

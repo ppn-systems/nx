@@ -3,5 +3,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Runtime permission on Android 13 (API 33)+; requested by MainActivity. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <application android:label="Nx" />
+    <!-- Backups are disabled on purpose: a restored sessions.bin or db.key cannot be decrypted without the device's Keystore key. -->
+    <application android:label="Nx" android:allowBackup="false" />
 </manifest>

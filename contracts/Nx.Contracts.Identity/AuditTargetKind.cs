@@ -23,4 +23,7 @@ public enum AuditTargetKind : byte
 
     /// <summary>Chat message.</summary>
     Message = 5,
+
+    /// <summary>Chat room.</summary>
+    Room = 6,
 }

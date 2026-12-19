@@ -61,6 +61,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
             MemberId = _meId,
             DisplayName = "Nguyễn Văn Đạt",
             Email = "dat.nguyen@ppnsystems.vn",
+            EffectivePermissions = new HashSet<string> { "compliance.oversee.read" },
         };
 
         this.SeedShowcaseData(now);

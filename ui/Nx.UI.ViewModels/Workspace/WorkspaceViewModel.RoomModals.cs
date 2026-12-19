@@ -17,7 +17,6 @@ public sealed partial class WorkspaceViewModel
 {
     /// <summary>Edit and recall dialogs of the message menu.</summary>
     public MessageActionsViewModel MessageActions => field ??= new MessageActionsViewModel(_session, _loc, () => this.ActiveRoomId);
-
     [RelayCommand]
     private async Task HeaderEditOrProfileAsync()
     {
@@ -66,8 +65,7 @@ public sealed partial class WorkspaceViewModel
     [RelayCommand]
     private Task CreateGroupWithPeerAsync()
     {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        Guid? peer = room is not null && room.PeerMemberId != Guid.Empty ? room.PeerMemberId : null;
+        Guid? peer = _cache.FindRoom(this.ActiveRoomId) is { PeerMemberId: Guid peerId } && peerId != Guid.Empty ? peerId : null;
         return this.CreateGroupModal.OpenWithPreselectedAsync(peer, CancellationToken.None);
     }
 
@@ -295,4 +293,6 @@ public sealed partial class WorkspaceViewModel
 
         return admins;
     }
+    /// <summary>Audited read-only oversee entry (inert unless the account holds the permission).</summary>
+    public OverseeViewModel Oversee => field ??= new(_session, _loc, this.ApplyOverseeRooms, id => this.SelectRoomAsync(id));
 }

@@ -1,0 +1,101 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Linq;
+using System.Reflection;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.S2C;
+using Nx.Contracts.Common;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Chat;
+using Nx.Socket.Session;
+using Xunit;
+
+namespace Nx.Socket.Tests;
+
+public sealed class SocketSessionOverseeTests
+{
+    [Theory]
+    [InlineData(OpStatus.Forbidden)]
+    [InlineData(OpStatus.NotFound)]
+    [InlineData(OpStatus.Conflict)]
+    [InlineData(OpStatus.Fault)]
+    public void ReadOverseeRoomHistory_ForbiddenStatus_IsSurfacedWithoutRetry(OpStatus status)
+    {
+        Guid roomId = Guid.CreateVersion7();
+        using ReadOverseeRoomHistoryReply reply = new()
+        {
+            Status = status,
+            RoomId = roomId,
+            HasMore = true,
+            Messages = [new MessageWire { RoomId = roomId, RoomSeq = 1, Body = "must not surface" }],
+        };
+
+        OverseeHistoryOutcome outcome = SocketSession.ToOverseeHistoryOutcome(reply);
+
+        Assert.Equal(status, outcome.Status);
+        Assert.False(outcome.IsOk);
+        Assert.False(outcome.HasMore);
+        Assert.Empty(outcome.Messages);
+
+        using ListOverseeRoomsReply rooms = new()
+        {
+            Status = status,
+            HasMore = true,
+            Rooms = [new OverseeRoomWire { RoomId = roomId, Name = "x" }],
+        };
+        OverseeRoomsOutcome roomsOutcome = SocketSession.ToOverseeRoomsOutcome(rooms);
+        Assert.Equal(status, roomsOutcome.Status);
+        Assert.Empty(roomsOutcome.Rooms);
+
+        // One request per call and no retry loop: the oversee client surface is exactly two single-shot methods.
+        MethodInfo[] methods = [.. typeof(IOverseeSocketClient).GetMethods()];
+        Assert.Equal(2, methods.Length);
+    }
+
+    [Fact]
+    public void ReadOverseeRoomHistory_Ok_CopiesMessagesAndRooms()
+    {
+        Guid roomId = Guid.CreateVersion7();
+        using ReadOverseeRoomHistoryReply history = new()
+        {
+            Status = OpStatus.Ok,
+            RoomId = roomId,
+            HasMore = true,
+            Messages = [new MessageWire { RoomId = roomId, RoomSeq = 7, Body = "hi" }],
+        };
+        OverseeHistoryOutcome outcome = SocketSession.ToOverseeHistoryOutcome(history);
+        Assert.True(outcome.IsOk);
+        Assert.True(outcome.HasMore);
+        Assert.Equal(7, Assert.Single(outcome.Messages).RoomSeq);
+
+        using ListOverseeRoomsReply rooms = new()
+        {
+            Status = OpStatus.Ok,
+            Rooms = [new OverseeRoomWire { RoomId = roomId, Kind = RoomKind.PrivateChannel, Name = "ops", MemberCount = 3, IsArchived = true }],
+        };
+        OverseeRoomSnapshot room = Assert.Single(SocketSession.ToOverseeRoomsOutcome(rooms).Rooms);
+        Assert.Equal(roomId, room.RoomId);
+        Assert.Equal("ops", room.Name);
+        Assert.True(room.IsArchived);
+    }
+
+    [Fact]
+    public void OverseeCalls_NeverWriteLocalStore()
+    {
+        // Nx.Socket is a pure transport assembly: it must not reference any local persistence layer, so oversee results
+        // can only ever live in caller memory (PDP Law 91/2025: no auditor-device accumulation of other people's chats).
+        string[] referenced = [.. typeof(SocketSession).Assembly.GetReferencedAssemblies().Select(static a => a.Name ?? string.Empty)];
+        Assert.DoesNotContain(referenced, static n => n.Contains("Storage", StringComparison.OrdinalIgnoreCase) && n.StartsWith("Nx.UI", StringComparison.Ordinal));
+        Assert.DoesNotContain(referenced, static n => n.Contains("Sqlite", StringComparison.OrdinalIgnoreCase));
+
+        foreach (MethodInfo method in typeof(IOverseeSocketClient).GetMethods())
+        {
+            foreach (ParameterInfo parameter in method.GetParameters())
+            {
+                Assert.DoesNotContain("Storage", parameter.ParameterType.Name, StringComparison.Ordinal);
+            }
+        }
+    }
+}

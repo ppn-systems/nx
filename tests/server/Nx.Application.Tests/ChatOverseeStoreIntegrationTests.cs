@@ -1,0 +1,214 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Npgsql;
+using Nx.Abstractions.Persistence.Chat;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Infrastructure.Persistence.Chat;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary>Testcontainers evidence for the audited oversee store: real RLS, same-transaction audit row, keyset paging and zero side effects.</summary>
+[Trait("Category", "Integration")]
+public sealed class ChatOverseeStoreIntegrationTests : IAsyncLifetime
+{
+    private SendPathHarness _db = null!;
+    private PostgresRoomOverseeStore _store = null!;
+
+    public async Task InitializeAsync()
+    {
+        _db = await SendPathHarness.StartAsync().ConfigureAwait(false);
+        _store = new PostgresRoomOverseeStore(_db.Runtime);
+    }
+
+    public async Task DisposeAsync() => await _db.DisposeAsync().ConfigureAwait(false);
+
+    [Fact]
+    public async Task ReadOverseeHistory_RealRls_CrossOrg_ReturnsNotFoundAndNoRows()
+    {
+        (OrganizationId orgA, List<MemberId> membersA) = await _db.SeedOrganizationAsync("ovsa", 3).ConfigureAwait(true);
+        (OrganizationId orgB, List<MemberId> membersB) = await _db.SeedOrganizationAsync("ovsb", 2).ConfigureAwait(true);
+        RoomId roomA = await _db.CreateChannelAsync(orgA, RoomKind.PrivateChannel, membersA[1], [membersA[1], membersA[2]]).ConfigureAwait(true);
+        _ = await _db.Timeline.AppendMessageAsync(orgA, _db.Request(roomA, membersA[1], "org a secret")).ConfigureAwait(true);
+
+        OverseeReadOutcome outcome = await _store
+            .ReadOverseeHistoryAsync(orgB, membersB[0], roomA, long.MaxValue, 50, _db.Now)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, outcome.Status);
+        Assert.Empty(outcome.Messages);
+        Assert.Equal(0, await this.AuditCountAsync(orgA).ConfigureAwait(true));
+        Assert.Equal(0, await this.AuditCountAsync(orgB).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ReadOverseeHistory_InsertsOneAuditLogRowInSameTransaction()
+    {
+        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("ovsr", 3).ConfigureAwait(true);
+        MemberId auditor = members[0];
+        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, members[1], [members[1], members[2]]).ConfigureAwait(true);
+        for (int i = 1; i <= 3; i++)
+        {
+            _ = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[1], $"body-{i}")).ConfigureAwait(true);
+        }
+
+        await _db.ExecAdminAsync(
+            $"UPDATE message SET recalled_at = now() WHERE organization_id = '{org.Value}' AND room_id = '{room.Value}' AND seq = 2").ConfigureAwait(true);
+        await _db.ExecAdminAsync(
+            $"UPDATE message SET expires_at = '{_db.Now.AddMinutes(-5):O}' WHERE organization_id = '{org.Value}' AND room_id = '{room.Value}' AND seq = 3").ConfigureAwait(true);
+
+        OverseeReadOutcome outcome = await _store
+            .ReadOverseeHistoryAsync(org, auditor, room, long.MaxValue, 50, _db.Now)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, outcome.Status);
+        Assert.False(outcome.HasMore);
+        Assert.Equal([1L, 2L], [.. outcome.Messages.Select(static m => m.RoomSeq)]);
+        Assert.Equal("body-1", outcome.Messages[0].Body);
+        Assert.Null(outcome.Messages[1].Body);
+
+        List<object?[]> rows = await _db.AdminRowsAsync(
+            "SELECT action, actor_member_id, target_kind, target_id, detail_json::text FROM audit_log WHERE organization_id = $1 AND action = $2",
+            org.Value,
+            (short)AuditAction.ChatOverseeRoomRead).ConfigureAwait(true);
+        object?[] row = Assert.Single(rows);
+        Assert.Equal((short)AuditAction.ChatOverseeRoomRead, Convert.ToInt16(row[0], System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(auditor.Value, (Guid)row[1]!);
+        Assert.Equal((short)AuditTargetKind.Room, Convert.ToInt16(row[2], System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(room.Value, (Guid)row[3]!);
+        string detail = (string)row[4]!;
+        Assert.Contains("\"count\": 2", detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("body-", detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("send-path", detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReadOverseeHistory_AuditInsertFails_ReturnsNoDataAndLeavesNoAuditRow()
+    {
+        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("ovsf", 3).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[1], [members[1], members[2]]).ConfigureAwait(true);
+        _ = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[1], "must not leak")).ConfigureAwait(true);
+        await _db.ExecAdminAsync(
+            $"""
+            CREATE FUNCTION nx_test_fail_oversee_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                IF NEW.action = {(short)AuditAction.ChatOverseeRoomRead} THEN
+                    RAISE EXCEPTION 'forced audit failure';
+                END IF;
+                RETURN NEW;
+            END $$;
+            CREATE TRIGGER nx_test_fail_oversee_audit BEFORE INSERT ON audit_log
+                FOR EACH ROW EXECUTE FUNCTION nx_test_fail_oversee_audit();
+            """).ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAsync<PostgresException>(
+            () => _store.ReadOverseeHistoryAsync(org, members[0], room, long.MaxValue, 50, _db.Now)).ConfigureAwait(true);
+
+        await _db.ExecAdminAsync("DROP TRIGGER nx_test_fail_oversee_audit ON audit_log; DROP FUNCTION nx_test_fail_oversee_audit();").ConfigureAwait(true);
+        Assert.Equal(0, await this.AuditCountAsync(org, AuditAction.ChatOverseeRoomRead).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ReadOverseeHistory_DirectAndMemberRooms_AreNotFoundAndConflictWithoutAudit()
+    {
+        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("ovsd", 3).ConfigureAwait(true);
+        RoomId direct = await _db.OpenDirectAsync(org, members[1], members[2]).ConfigureAwait(true);
+        RoomId memberRoom = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[1], [members[0], members[1]]).ConfigureAwait(true);
+
+        OverseeReadOutcome dm = await _store.ReadOverseeHistoryAsync(org, members[0], direct, long.MaxValue, 50, _db.Now).ConfigureAwait(true);
+        OverseeReadOutcome mine = await _store.ReadOverseeHistoryAsync(org, members[0], memberRoom, long.MaxValue, 50, _db.Now).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, dm.Status);
+        Assert.Equal(OpStatus.Conflict, mine.Status);
+        Assert.Equal(0, await this.AuditCountAsync(org).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ListOverseeRooms_ExcludesMemberRoomsAndDirects_Keyset()
+    {
+        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("ovsk", 3).ConfigureAwait(true);
+        MemberId auditor = members[0];
+        List<RoomId> expected = [];
+        for (int i = 0; i < 5; i++)
+        {
+            expected.Add(await _db.CreateChannelAsync(
+                org,
+                i % 2 == 0 ? RoomKind.PublicChannel : RoomKind.PrivateChannel,
+                members[1],
+                [members[1], members[2]]).ConfigureAwait(true));
+        }
+
+        _ = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[1], [auditor, members[1]]).ConfigureAwait(true);
+        _ = await _db.OpenDirectAsync(org, members[1], members[2]).ConfigureAwait(true);
+        (OrganizationId otherOrg, List<MemberId> otherMembers) = await _db.SeedOrganizationAsync("ovso", 2).ConfigureAwait(true);
+        _ = await _db.CreateChannelAsync(otherOrg, RoomKind.PublicChannel, otherMembers[0], [otherMembers[0]]).ConfigureAwait(true);
+
+        List<RoomId> collected = [];
+        RoomId cursor = RoomId.Empty;
+        List<bool> hasMoreFlags = [];
+        for (int page = 0; page < 5; page++)
+        {
+            (bool hasMore, IReadOnlyList<OverseeRoomRecord> rooms) = await _store
+                .ListOverseeRoomsAsync(org, auditor, cursor, 2, _db.Now).ConfigureAwait(true);
+            hasMoreFlags.Add(hasMore);
+            collected.AddRange(rooms.Select(static r => r.RoomId));
+            if (!hasMore)
+            {
+                break;
+            }
+
+            cursor = rooms[^1].RoomId;
+        }
+
+        Assert.Equal([true, true, false], hasMoreFlags);
+        Assert.Equal([.. expected.Select(static r => r.Value).Order()], [.. collected.Select(static r => r.Value)]);
+        Assert.Equal(3, await this.AuditCountAsync(org, AuditAction.ChatOverseeRoomsListed).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task OverseeRead_LeavesRoomMemberAndMessageTablesUnchanged()
+    {
+        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("ovsu", 3).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, members[1], [members[1], members[2]]).ConfigureAwait(true);
+        for (int i = 1; i <= 3; i++)
+        {
+            _ = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[1], $"m{i}", mentions: [members[2]])).ConfigureAwait(true);
+        }
+
+        string before = await this.StateFingerprintAsync(org).ConfigureAwait(true);
+
+        _ = await _store.ListOverseeRoomsAsync(org, members[0], RoomId.Empty, 50, _db.Now).ConfigureAwait(true);
+        _ = await _store.ReadOverseeHistoryAsync(org, members[0], room, long.MaxValue, 50, _db.Now).ConfigureAwait(true);
+
+        Assert.Equal(before, await this.StateFingerprintAsync(org).ConfigureAwait(true));
+        Assert.Equal(0, await _db.AdminScalarAsync<int>("SELECT count(*)::int FROM room_member WHERE organization_id = $1 AND member_id = $2", org.Value, members[0].Value).ConfigureAwait(true));
+    }
+
+    private async Task<string> StateFingerprintAsync(OrganizationId org)
+    {
+        List<object?[]> members = await _db.AdminRowsAsync(
+            "SELECT room_id, member_id, last_read_seq, mention_count FROM room_member WHERE organization_id = $1 ORDER BY room_id, member_id",
+            org.Value).ConfigureAwait(true);
+        List<object?[]> messages = await _db.AdminRowsAsync(
+            "SELECT id, seq, mod_seq, recalled_at, edited_at FROM message WHERE organization_id = $1 ORDER BY seq, id",
+            org.Value).ConfigureAwait(true);
+        int outbox = await _db.AdminScalarAsync<int>("SELECT count(*)::int FROM notification_outbox WHERE organization_id = $1", org.Value).ConfigureAwait(true);
+        return string.Join('|', members.Select(static r => string.Join(',', r)))
+            + "#" + string.Join('|', messages.Select(static r => string.Join(',', r)))
+            + "#" + outbox;
+    }
+
+    private Task<int> AuditCountAsync(OrganizationId org, AuditAction? action = null)
+        => action is { } a
+            ? _db.AdminScalarAsync<int>("SELECT count(*)::int FROM audit_log WHERE organization_id = $1 AND action = $2", org.Value, (short)a)
+            : _db.AdminScalarAsync<int>("SELECT count(*)::int FROM audit_log WHERE organization_id = $1 AND action IN ($2, $3)", org.Value, (short)AuditAction.ChatOverseeRoomRead, (short)AuditAction.ChatOverseeRoomsListed);
+}

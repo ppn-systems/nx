@@ -58,7 +58,7 @@ internal sealed class InboundEventProcessor
 
         _inboundEvents = inboundEvents;
         _zalo = new ZaloInboundHandler(inboundMessages, media, messageStates, time);
-        _messenger = new MessengerInboundHandler(inboundMessages, time);
+        _messenger = new MessengerInboundHandler(inboundMessages, media, time, logger);
         _logger = logger;
         _fanOut = fanOut;
         _policy = policy ?? InboundRetryPolicy.Default;

@@ -51,6 +51,21 @@ public static partial class ClientStoragePaths
         return Path.Combine(ScopesDirectory, scopeKey, "workspace.db");
     }
 
+    /// <summary>
+    /// Gets the path to the per-scope privacy notice acknowledgement record (<c>scopes/&lt;scopeKey&gt;/privacy_ack.json</c>).
+    /// </summary>
+    /// <param name="scopeKey">A 16-character lowercase hex scope key.</param>
+    /// <exception cref="ArgumentException">Thrown when the key is not 16 lowercase hex characters (blocks path traversal).</exception>
+    public static string GetPrivacyAckPath(string scopeKey)
+    {
+        if (scopeKey is null || !ScopeKeyPattern().IsMatch(scopeKey))
+        {
+            throw new ArgumentException("Scope key must be 16 lowercase hex characters.", nameof(scopeKey));
+        }
+
+        return Path.Combine(ScopesDirectory, scopeKey, "privacy_ack.json");
+    }
+
     [GeneratedRegex("^[0-9a-f]{16}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex ScopeKeyPattern();
 }

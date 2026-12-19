@@ -1,0 +1,125 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Chat;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Chat;
+using Nx.Contracts.Common;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+
+namespace Nx.Application.Chat;
+
+/// <summary>
+/// Read-only, audited oversee access to channels the caller is not a member of.
+/// The constructor deliberately accepts no realtime, publisher or room-write collaborator, so the
+/// "invisible and inert" rule is enforced by the type signature.
+/// </summary>
+public sealed class RoomOverseeService : IRoomOverseeService
+{
+    private const int DefaultRoomsLimit = 50;
+    private const int MaxRoomsLimit = 200;
+
+    private readonly IRoomOverseeStore _store;
+    private readonly IMemberDirectoryReader _memberDirectory;
+    private readonly TimeProvider _time;
+
+    /// <summary>Initializes a new <see cref="RoomOverseeService"/>.</summary>
+    public RoomOverseeService(IRoomOverseeStore store, IMemberDirectoryReader memberDirectory, TimeProvider? time = null)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(memberDirectory);
+
+        this._store = store;
+        this._memberDirectory = memberDirectory;
+        this._time = time ?? TimeProvider.System;
+    }
+
+    /// <inheritdoc />
+    public async Task<OverseeRoomsResult> ListOverseeRoomsAsync(
+        RequestContext context,
+        RoomId afterRoomId,
+        int limit,
+        CancellationToken ct = default)
+    {
+        OpStatus gate = await this.CheckCallerAsync(context, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new OverseeRoomsResult { Status = gate };
+        }
+
+        int normalizedLimit = ChatDomainPolicy.ClampPageLimit(limit, DefaultRoomsLimit, MaxRoomsLimit);
+        (bool hasMore, IReadOnlyList<OverseeRoomRecord> rooms) = await this._store
+            .ListOverseeRoomsAsync(context.OrganizationId, context.MemberId, afterRoomId, normalizedLimit, this._time.GetUtcNow(), ct)
+            .ConfigureAwait(false);
+
+        return new OverseeRoomsResult { Status = OpStatus.Ok, HasMore = hasMore, Rooms = rooms };
+    }
+
+    /// <inheritdoc />
+    public async Task<OverseeHistoryResult> ReadOverseeRoomHistoryAsync(
+        RequestContext context,
+        RoomId roomId,
+        long beforeRoomSeq,
+        int limit,
+        CancellationToken ct = default)
+    {
+        OpStatus gate = await this.CheckCallerAsync(context, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new OverseeHistoryResult { Status = gate };
+        }
+
+        if (roomId.IsEmpty)
+        {
+            return new OverseeHistoryResult { Status = OpStatus.Invalid };
+        }
+
+        int normalizedLimit = ChatDomainPolicy.ClampPageLimit(
+            limit,
+            ChatDomainPolicy.DefaultHistoryLimit,
+            ChatDomainPolicy.MaxHistoryLimit);
+        long normalizedBefore = beforeRoomSeq <= 0 ? long.MaxValue : beforeRoomSeq;
+
+        OverseeReadOutcome outcome = await this._store
+            .ReadOverseeHistoryAsync(context.OrganizationId, context.MemberId, roomId, normalizedBefore, normalizedLimit, this._time.GetUtcNow(), ct)
+            .ConfigureAwait(false);
+
+        if (outcome.Status != OpStatus.Ok)
+        {
+            return new OverseeHistoryResult { Status = outcome.Status };
+        }
+
+        return new OverseeHistoryResult
+        {
+            Status = OpStatus.Ok,
+            RoomId = roomId,
+            HasMore = outcome.HasMore,
+            Messages = ChatDomainPolicy.SanitizeRecalledMessages(outcome.Messages),
+        };
+    }
+
+    private async Task<OpStatus> CheckCallerAsync(RequestContext context, CancellationToken ct)
+    {
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return OpStatus.Unauthorized;
+        }
+
+        if (!RoomAuthorizer.CanOversee(context.Permissions))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        MemberRecord? caller = await OrganizationMemberValidator
+            .GetActiveCallerAsync(this._memberDirectory, context, ct)
+            .ConfigureAwait(false);
+        return caller is null ? OpStatus.Forbidden : OpStatus.Ok;
+    }
+}

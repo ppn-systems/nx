@@ -83,11 +83,27 @@ public sealed partial class MessengerDeploymentWiringTests
     }
 
     [Fact]
-    public void ConnectorMessenger_ReceivesOnlyPageTokenKeyAndDatabase()
+    public void ConnectorMessenger_ReceivesOnlyPageTokenKeyDatabaseAndMediaStorage()
     {
         HashSet<string> keys = EnvironmentKeys(Service("connector-messenger"));
         Assert.True(
-            keys.SetEquals(["NX_ENVIRONMENT", "NX_POSTGRES_CONNECTION_STRING", "NX_PAGE_TOKEN_KEY"]),
+            keys.SetEquals(
+            [
+                "NX_ENVIRONMENT",
+                "NX_POSTGRES_CONNECTION_STRING",
+                "NX_PAGE_TOKEN_KEY",
+                "NX_S3_ENDPOINT",
+                "NX_S3_BUCKET",
+                "NX_S3_REGION",
+                "NX_S3_ACCESS_KEY",
+                "NX_S3_SECRET_KEY",
+                "NX_S3_FORCE_PATH_STYLE",
+                "NX_S3_SSE",
+                "NX_MESSENGER_MEDIA_MAX_BYTES",
+                "NX_MESSENGER_MEDIA_HOST_SUFFIXES",
+                "NX_MESSENGER_MEDIA_TIMEOUT_SECONDS",
+                "NX_MESSENGER_MEDIA_CONCURRENCY",
+            ]),
             "connector-messenger environment: " + string.Join(", ", keys.OrderBy(k => k, StringComparer.Ordinal)));
     }
 
