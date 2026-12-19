@@ -405,6 +405,22 @@ internal static class IdentitySql
         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10);
         """;
 
+    public const string GetLatestPrivacyAck =
+        """
+        SELECT notice_version, acknowledged_at
+        FROM member_privacy_ack
+        WHERE organization_id = $1 AND member_id = $2
+        ORDER BY notice_version DESC
+        LIMIT 1;
+        """;
+
+    public const string InsertPrivacyAck =
+        """
+        INSERT INTO member_privacy_ack (organization_id, member_id, notice_version, acknowledged_at)
+        VALUES ($1, $2, $3, $4)
+        ON CONFLICT (organization_id, member_id, notice_version) DO NOTHING;
+        """;
+
     // $1 org, $2 actor, $3 action (0 = any), $4 target member, $5 from, $6 to, $7 before id, $8 limit.
     public const string ListAuditLog =
         """

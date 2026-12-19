@@ -50,8 +50,11 @@ public sealed class ConnectionAuthThrottle
     public bool IsAccountLocked(string accountKey, DateTimeOffset nowUtc)
         => _accounts.TryGetValue(accountKey, out AccountEntry entry) && nowUtc < entry.LockedUntil;
 
-    /// <summary>Records a failed sign-in for an account key, whether or not the account exists.</summary>
-    public void RecordAccountFailure(string accountKey, DateTimeOffset nowUtc)
+    /// <summary>
+    /// Records a failed sign-in for an account key, whether or not the account exists, and returns the lockout
+    /// this failure applied (<see cref="TimeSpan.Zero"/> when it did not lock).
+    /// </summary>
+    public TimeSpan RecordAccountFailure(string accountKey, DateTimeOffset nowUtc)
     {
         if (!_accounts.ContainsKey(accountKey) && _accounts.Count >= MaxTrackedAccounts)
         {
@@ -59,15 +62,17 @@ public sealed class ConnectionAuthThrottle
             if (_accounts.Count >= MaxTrackedAccounts)
             {
                 // Everything tracked is currently locked: refuse to grow rather than evict an active lockout.
-                return;
+                return TimeSpan.Zero;
             }
         }
 
-        _ = _accounts.AddOrUpdate(
+        AccountEntry applied = _accounts.AddOrUpdate(
             accountKey,
             static (_, now) => Next(default, now),
             static (_, previous, now) => Next(previous, now),
             nowUtc);
+
+        return applied.LockedUntil > nowUtc ? applied.LockedUntil - nowUtc : TimeSpan.Zero;
     }
 
     /// <summary>Forgets failures for an account key after a successful sign-in.</summary>

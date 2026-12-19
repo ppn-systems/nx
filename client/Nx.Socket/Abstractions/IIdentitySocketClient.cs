@@ -130,6 +130,12 @@ public interface IIdentitySocketClient
         AuditLogFilter filter,
         CancellationToken ct = default);
 
+    /// <summary>Reads the caller's own privacy-notice acknowledgement status; <see langword="null"/> on a non-<c>Ok</c> status.</summary>
+    Task<PrivacyNoticeStatusSnapshot?> GetPrivacyNoticeStatusAsync(CancellationToken ct = default);
+
+    /// <summary>Records that the caller read and accepted privacy-notice <paramref name="version"/>.</summary>
+    Task<OpStatus> AcknowledgePrivacyNoticeAsync(int version, CancellationToken ct = default);
+
     /// <summary>Subscribes to server pushes that revoke this device session.</summary>
     IDisposable SubscribeSessionRevoked(Action<SessionRevokeReason> callback);
 
