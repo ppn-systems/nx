@@ -43,7 +43,6 @@ public sealed partial class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.ChatMessageDeleteOwn)]
     public ValueTask HandleRecallMessageAsync(IPacketContext<RecallMessage> context)
     {
         ArgumentNullException.ThrowIfNull(context);

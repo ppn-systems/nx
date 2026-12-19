@@ -185,6 +185,16 @@ public sealed class RoomMessageActionServiceTests
     }
 
     [Fact]
+    public async Task RecallMessage_ModeratorWithDeleteAnyButWithoutDeleteOwn_ReturnsOk()
+    {
+        MessageId id = this.SeedMessage(_publicRoom, _alice, 1);
+
+        OpStatus status = await _service.RecallMessageAsync(this.Context(_moderator, canDeleteAny: true, withoutDeleteOwn: true), _publicRoom, id);
+
+        Assert.Equal(OpStatus.Ok, status);
+    }
+
+    [Fact]
     public async Task RecallMessage_ByModeratorAfter24h_ReturnsOk()
     {
         MessageId id = this.SeedMessage(_publicRoom, _alice, 1);
@@ -330,7 +340,7 @@ public sealed class RoomMessageActionServiceTests
             }).GetAwaiter().GetResult();
     }
 
-    private RequestContext Context(MemberId memberId, bool canDeleteAny = false)
+    private RequestContext Context(MemberId memberId, bool canDeleteAny = false, bool withoutDeleteOwn = false)
     {
         OrganizationRole role = memberId == _admin ? OrganizationRole.Admin : OrganizationRole.Member;
         string slug = role == OrganizationRole.Admin ? SystemRoleCatalog.AdminSlug : SystemRoleCatalog.MemberSlug;
@@ -339,6 +349,11 @@ public sealed class RoomMessageActionServiceTests
         {
             // The system Member role does not grant delete_any; a custom role does.
             definition = definition with { Permissions = [.. definition.Permissions, Permissions.ChatMessageDeleteAny] };
+        }
+
+        if (withoutDeleteOwn)
+        {
+            definition = definition with { Permissions = [.. definition.Permissions.Where(p => !string.Equals(p, Permissions.ChatMessageDeleteOwn, StringComparison.Ordinal))] };
         }
 
         return new RequestContext(
