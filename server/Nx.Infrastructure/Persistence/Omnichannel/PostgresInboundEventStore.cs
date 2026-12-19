@@ -205,3 +205,125 @@ public sealed class PostgresInboundEventStore : IInboundEventStore
     private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }
+
+/// <summary>
+/// PostgreSQL implementation of <see cref="IMessengerMediaEventStore"/>: the Messenger connector's claim/complete/release of
+/// events awaiting media re-hosting, under transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
+/// </summary>
+public sealed class PostgresMessengerMediaEventStore : IMessengerMediaEventStore
+{
+    private readonly NpgsqlDataSource _dataSource;
+
+    /// <summary>Initializes a new <see cref="PostgresMessengerMediaEventStore"/>.</summary>
+    public PostgresMessengerMediaEventStore(NpgsqlDataSource dataSource)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        _dataSource = dataSource;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<InboundEventRecord>> ClaimMessengerMediaEventsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        int limit,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(OmnichannelSql.ClaimMessengerMediaEvents, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, channelAccountId);
+            Add(cmd, limit);
+
+            List<InboundEventRecord> rows = [];
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    rows.Add(await OmnichannelDataReaderMapper.ReadInboundEventAsync(reader, ct).ConfigureAwait(false));
+                }
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return rows;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> CompleteMessengerMediaAsync(
+        OrganizationId organizationId,
+        Guid eventId,
+        string rewrittenPayloadJson,
+        string? errorCode,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(rewrittenPayloadJson);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            int rows;
+            using (NpgsqlCommand update = new(OmnichannelSql.CompleteMessengerMedia, session.Connection, session.Transaction))
+            {
+                Add(update, organizationId.Value);
+                Add(update, eventId);
+                Add(update, rewrittenPayloadJson);
+                Add(update, errorCode);
+                rows = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            if (rows > 0)
+            {
+                // Wake the Host worker at once; an UPDATE does not fire the insert trigger.
+                using NpgsqlCommand notify = new(OmnichannelSql.NotifyInboundEvent, session.Connection, session.Transaction);
+                Add(notify, organizationId.Value);
+                Add(notify, eventId);
+                _ = await notify.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return rows > 0;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> ReleaseMessengerMediaAsync(
+        OrganizationId organizationId,
+        Guid eventId,
+        string errorCode,
+        TimeSpan retryDelay,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(errorCode);
+        ArgumentOutOfRangeException.ThrowIfLessThan(retryDelay, TimeSpan.Zero);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ReleaseMessengerMedia);
+            Add(first, organizationId.Value);
+            Add(first, eventId);
+            Add(first, errorCode);
+            Add(first, retryDelay.TotalSeconds);
+            int rows = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return rows > 0;
+        }
+    }
+
+    private static void Add(NpgsqlCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
+
+    private static void Add(NpgsqlBatchCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
+}

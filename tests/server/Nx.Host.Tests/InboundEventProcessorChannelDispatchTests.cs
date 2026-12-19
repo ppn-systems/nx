@@ -128,7 +128,7 @@ public sealed class InboundEventProcessorChannelDispatchTests
     [Fact]
     public async Task Process_MessengerKindUnsupportedVersion_DeadLettersWithParserCode()
     {
-        string json = JsonSerializer.Serialize(Payload() with { V = 2 }, OmnichannelPayloadJsonContext.Default.MessengerInboundPayload);
+        string json = JsonSerializer.Serialize(Payload() with { V = 3 }, OmnichannelPayloadJsonContext.Default.MessengerInboundPayload);
         InboundEventRecord inbound = Record(json, ChannelKind.FacebookPage);
 
         InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);

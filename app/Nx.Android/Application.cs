@@ -6,7 +6,9 @@ using Android.App;
 using Android.Runtime;
 using Avalonia;
 using Avalonia.Android;
+using Nx.Android.Security;
 using Nx.Shell;
+using Nx.Shell.Platform.Protection;
 
 namespace Nx.Android;
 
@@ -24,5 +26,9 @@ public sealed class AndroidApplication : AvaloniaAndroidApplication<ShellApplica
 
     /// <inheritdoc />
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
-        => base.CustomizeAppBuilder(builder).WithInterFont();
+    {
+        // The Keystore protector must be set before the shell builds the session vault and the database key store.
+        SecretProtectorHost.Protector = new AndroidKeystoreSecretProtector();
+        return base.CustomizeAppBuilder(builder).WithInterFont();
+    }
 }

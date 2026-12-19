@@ -10,7 +10,9 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Connector.Messenger.Configuration;
 using Nx.Connector.Messenger.Graph;
+using Nx.Connector.Messenger.Inbound;
 using Nx.Connector.Messenger.Internal;
+using Nx.Connector.Messenger.Media;
 using Nx.Connector.Messenger.Outbound;
 using Nx.Connector.Messenger.Runtime;
 using Nx.Infrastructure.Persistence;
@@ -88,7 +90,38 @@ public static class Program
             using ChaChaPageTokenProtector? pageTokensScope = pageTokens;
             MessengerOutboundSender sender = new(outboundJobs, accounts, graph, options, TimeProvider.System, logger, pageTokens);
             MessengerOutboundDispatcher dispatcher = new(sender, logger);
-            MessengerConnectorSupervisor supervisor = new(channelRegistry, accounts, listener, sender, dispatcher, options.SweepInterval, TimeProvider.System, logger);
+
+            // Inbound attachments are re-hosted here (never in Nx.Host or the Sidecar); without a bucket they degrade to placeholders.
+            MessengerMediaOptions? mediaOptions;
+            try
+            {
+                mediaOptions = MessengerMediaOptions.Load(static name => Environment.GetEnvironmentVariable(name));
+            }
+            catch (MessengerConfigurationException ex)
+            {
+                await Console.Error.WriteLineAsync(ex.Message).ConfigureAwait(false);
+                return 1;
+            }
+
+            if (mediaOptions is null)
+            {
+                logger.MediaNotConfigured();
+            }
+
+            S3MediaBlobStore? blobs = mediaOptions is null ? null : new S3MediaBlobStore(mediaOptions);
+            using S3MediaBlobStore? blobsScope = blobs;
+            MessengerMediaDownloader? downloader = mediaOptions is null
+                ? null
+                : new MessengerMediaDownloader(mediaOptions.HostSuffixes, mediaOptions.MaxBytes, mediaOptions.DownloadTimeout);
+            using MessengerMediaDownloader? downloaderScope = downloader;
+            MessengerMediaRehoster? rehoster = blobs is null || downloader is null
+                ? null
+                : new MessengerMediaRehoster(downloader, blobs, new PostgresMediaObjectStore(dataSource), TimeProvider.System, logger);
+            using SemaphoreSlim mediaConcurrency = new(mediaOptions?.Concurrency ?? 1);
+            PostgresInboundEventStore inboundEvents = new(dataSource);
+            MessengerInboundMediaProcessor mediaProcessor = new(inboundEvents, new PostgresMessengerMediaEventStore(dataSource), accounts, rehoster, mediaConcurrency, logger);
+            MessengerMediaDispatcher mediaDispatcher = new(mediaProcessor, logger);
+            MessengerConnectorSupervisor supervisor = new(channelRegistry, accounts, listener, sender, dispatcher, mediaDispatcher, options.SweepInterval, TimeProvider.System, logger);
 
             logger.Started(options.Environment);
             await supervisor.RunAsync(shutdown.Token).ConfigureAwait(false);

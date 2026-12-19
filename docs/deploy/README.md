@@ -19,6 +19,10 @@ Image **chỉ** được build khi publish một GitHub Release hoặc chạy ta
 
 `db-backup` (compose profile `backup`) tạo dump PostgreSQL mã hóa bằng `age` mỗi ngày và `remote-deploy.sh` chạy thêm một bản trước mỗi lần deploy, đẩy lên bucket S3 riêng (khác bucket media). **Production từ chối deploy nếu thiếu cấu hình sao lưu**; staging tùy chọn. Release đầu tiên chứa `nx-db-backup` phải được deploy staging trước production, và không thể rollback về tag cũ hơn. `db-backup` chạy bằng uid 70: file định danh host mount `:ro` phải đọc được bởi uid 70. Chi tiết, quản lý khóa, khôi phục và diễn tập hằng quý: [restore.md](restore.md). Các khóa `NX_BACKUP_*`: [secrets-and-variables.md](secrets-and-variables.md).
 
+## Sự cố và thông báo vi phạm dữ liệu
+
+Quy trình xử lý sự cố, xác định phạm vi theo tổ chức bằng nhật ký hoạt động và mẫu thông báo trong 72 giờ: [breach-notification-runbook.md](breach-notification-runbook.md).
+
 ## Self-host object storage (SeaweedFS)
 
 SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt `NX_SELF_HOST_STORAGE=true` trong `.env` trên host (hoặc variable cùng tên) để `remote-deploy.sh` bật compose profile `self-host-storage`, chạy `object-storage` (SeaweedFS, không publish cổng) và `object-storage-init` (tạo bucket private `NX_S3_BUCKET`, idempotent).

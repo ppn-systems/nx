@@ -6,7 +6,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
+using Nx.Client.Sessions.Protection;
+using Nx.UI.Core.Models;
+using Nx.UI.Tests.Protection;
 using Nx.UI.Storage.LocalStore;
 using Xunit;
 
@@ -246,6 +251,141 @@ public sealed class FileScopeKeyStoreTests : IDisposable
         Assert.False(File.Exists(this.KeyFile + ".tmp"));
         string dir = Path.GetDirectoryName(this.KeyFile)!;
         Assert.True(!Directory.Exists(dir) || Directory.GetFiles(dir).Length == 0);
+    }
+
+    private FileScopeKeyStore Rewrapping(FakeProtector fake, Func<TimeSpan, CancellationToken, Task>? delay = null)
+        => new(
+            this._root,
+            protect: key => fake.Protect(key, SecretPurpose.DatabaseKey),
+            unprotect: stored => fake.Unprotect(stored, SecretPurpose.DatabaseKey, out _),
+            retryDelay: delay,
+            isCurrentFormat: stored => fake.IsCurrent(stored, SecretPurpose.DatabaseKey));
+
+    [Fact]
+    public async Task Rewrap_LegacyKey_KeepsKeyValue_AndExistingEncryptedDatabaseStillOpens()
+    {
+        byte[] legacyKey = await new FileScopeKeyStore(this._root).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+        string dbPath = Path.Combine(this._root, ScopeKey, "workspace.db");
+        SqliteLocalWorkspaceStore db = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, dbPath, databaseKey: legacyKey).ConfigureAwait(true);
+        await using (db.ConfigureAwait(true))
+        {
+            await db.UpsertRoomAsync(new ConversationRoomItem
+            {
+                RoomId = Guid.NewGuid(),
+                Section = WorkspaceSection.InternalChat,
+                Kind = ConversationKind.PublicChannel,
+                Title = "Rewrap-Room",
+                LastActivityAtUtc = DateTimeOffset.UtcNow,
+            }).ConfigureAwait(true);
+        }
+
+        SqliteConnection.ClearAllPools();
+        Assert.Equal(32, new FileInfo(this.KeyFile).Length);
+        FileScopeKeyStore store = this.Rewrapping(new FakeProtector());
+
+        bool rewrapped = await store.RewrapAsync(ScopeKey).ConfigureAwait(true);
+        byte[] after = await store.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+
+        Assert.True(rewrapped);
+        Assert.Equal(legacyKey, after);
+        byte[] onDisk = await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true);
+        Assert.NotEqual(32, onDisk.Length);
+        Assert.Equal(0x89, onDisk[0]);
+        SqliteLocalWorkspaceStore reopened = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, dbPath, databaseKey: after).ConfigureAwait(true);
+        await using (reopened.ConfigureAwait(true))
+        {
+            Assert.Equal(["Rewrap-Room"], (await reopened.LoadRoomsAsync().ConfigureAwait(true)).Select(static r => r.Title));
+        }
+
+        SqliteConnection.ClearAllPools();
+    }
+
+    [Fact]
+    public async Task Rewrap_AlreadyCurrent_ReturnsFalse_NoWrite()
+    {
+        FileScopeKeyStore store = this.Rewrapping(new FakeProtector());
+        _ = await store.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+        byte[] before = await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true);
+        DateTime stamp = File.GetLastWriteTimeUtc(this.KeyFile);
+
+        bool rewrapped = await store.RewrapAsync(ScopeKey).ConfigureAwait(true);
+
+        Assert.False(rewrapped);
+        Assert.Equal(before, await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true));
+        Assert.Equal(stamp, File.GetLastWriteTimeUtc(this.KeyFile));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(this.KeyFile)!, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task Rewrap_VerifyMismatch_LeavesFileUntouched_NoTempLeft()
+    {
+        _ = await new FileScopeKeyStore(this._root).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+        byte[] before = await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true);
+        FakeProtector fake = new() { CorruptOnProtect = true };
+
+        bool rewrapped = false;
+        try
+        {
+            rewrapped = await this.Rewrapping(fake).RewrapAsync(ScopeKey).ConfigureAwait(true);
+        }
+        catch (ScopeKeyUnavailableException)
+        {
+            // The mismatch is reported as a failure; the assertions below pin that nothing changed.
+        }
+
+        Assert.False(rewrapped);
+        Assert.Equal(before, await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(this.KeyFile)!, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task Rewrap_WhileOtherCreatorHoldsLock_WaitsThenRuns()
+    {
+        byte[] legacyKey = await new FileScopeKeyStore(this._root).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+        string lockPath = this.KeyFile + ".lock";
+#pragma warning disable CA2000 // Disposed by the retry-delay callback, which releases the lock exactly once.
+        FileStream held = new(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+#pragma warning restore CA2000
+        int waits = 0;
+        FileScopeKeyStore store = this.Rewrapping(
+            new FakeProtector(),
+            async (_, _) =>
+            {
+                waits++;
+                await held.DisposeAsync().ConfigureAwait(false);
+            });
+
+        bool rewrapped = await store.RewrapAsync(ScopeKey).ConfigureAwait(true);
+
+        Assert.True(rewrapped);
+        Assert.Equal(1, waits);
+        Assert.Equal(legacyKey, await store.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Rewrap_DoesNotRunOnPermanentlyUnreadableKey()
+    {
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(this.KeyFile)!);
+        byte[] garbage = SecretEnvelope.Write(SecretScheme.AesGcmWrapKey, SecretPurpose.SessionVault, RandomNumberGenerator.GetBytes(60));
+        await File.WriteAllBytesAsync(this.KeyFile, garbage).ConfigureAwait(true);
+        FileScopeKeyStore store = this.Rewrapping(new FakeProtector());
+
+        ScopeKeyUnavailableException ex = await Assert.ThrowsAsync<ScopeKeyUnavailableException>(async () => await store.RewrapAsync(ScopeKey).ConfigureAwait(true)).ConfigureAwait(true);
+
+        Assert.True(ex.IsPermanent);
+        Assert.Equal(garbage, await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(this.KeyFile)!, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task GetOrCreate_LegacyKey_IsRewrappedLazilyOnFirstUse_WithSameValue()
+    {
+        byte[] legacyKey = await new FileScopeKeyStore(this._root).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+
+        byte[] first = await this.Rewrapping(new FakeProtector()).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+
+        Assert.Equal(legacyKey, first);
+        Assert.NotEqual(32, new FileInfo(this.KeyFile).Length);
     }
 
     private static byte[] Xor(byte[] data) => [.. data.Select(static b => (byte)(b ^ 0xA5))];

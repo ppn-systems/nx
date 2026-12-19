@@ -159,6 +159,18 @@ public static class ChatOpCode
     /// <summary>Client request updating whether non-friend colleagues can send direct messages to the caller.</summary>
     public const ushort SetStrangerMessagingPrivacy = 0x206E;
 
+    /// <summary>Client request listing non-member channels an auditor may review in read-only oversee mode.</summary>
+    public const ushort ListOverseeRooms = 0x2070;
+
+    /// <summary>Server reply carrying a page of rooms reviewable in oversee mode.</summary>
+    public const ushort ListOverseeRoomsReply = 0x2071;
+
+    /// <summary>Client request reading a page of one non-member channel's history in audited oversee mode.</summary>
+    public const ushort ReadOverseeRoomHistory = 0x2072;
+
+    /// <summary>Server reply carrying a page of oversee room history.</summary>
+    public const ushort ReadOverseeRoomHistoryReply = 0x2073;
+
     /// <summary>Unsolicited server push delivering a committed room timeline change.</summary>
     public const ushort RoomTimelineEvent = 0x2800;
 

@@ -138,6 +138,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                     SendPrecheck = new InMemorySendPrecheckStore(_chatStore, _chatStore, _identityStore),
                     Friendships = _chatStore,
                     Invitations = _chatStore,
+                    Oversee = _chatStore,
                 },
                 _identityStore,
                 realtime,
