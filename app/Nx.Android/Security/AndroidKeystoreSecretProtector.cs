@@ -60,9 +60,9 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
                 CryptographicOperations.ZeroMemory(payload);
             }
         }
-        catch (Exception ex) when (ex is ProviderException or KeyStoreException or Java.IO.IOException)
+        catch (Exception ex) when (Classify(ex) is KeystoreFailureKind kind)
         {
-            throw new SecretStoreUnavailableException("The Android Keystore could not be used (" + ex.GetType().Name + ").", ex);
+            throw KeystoreFailureMapper.Map(kind, ex.GetType().Name, ex);
         }
     }
 
@@ -70,6 +70,11 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
     public byte[] Unprotect(byte[] stored, SecretPurpose purpose, out bool needsUpgrade)
     {
         ArgumentNullException.ThrowIfNull(stored);
+        if (SecretEnvelope.IsNewerVersion(stored))
+        {
+            throw new SecretEnvelopeVersionException();
+        }
+
         if (SecretEnvelope.IsLegacyPlaintext(purpose, stored))
         {
             needsUpgrade = true;
@@ -98,15 +103,24 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
             cipher.UpdateAAD(Header(purpose));
             return cipher.DoFinal(payload[IvLength..].ToArray())!;
         }
-        catch (Exception ex) when (ex is KeyPermanentlyInvalidatedException or UnrecoverableKeyException or AEADBadTagException or BadPaddingException or IllegalBlockSizeException)
+        catch (Exception ex) when (Classify(ex) is KeystoreFailureKind kind)
         {
-            throw new CryptographicException("The stored secret cannot be decrypted with the Keystore key (" + ex.GetType().Name + ").");
-        }
-        catch (Exception ex) when (ex is ProviderException or KeyStoreException or Java.IO.IOException)
-        {
-            throw new SecretStoreUnavailableException("The Android Keystore could not be used (" + ex.GetType().Name + ").", ex);
+            throw KeystoreFailureMapper.Map(kind, ex.GetType().Name, ex);
         }
     }
+
+    /// <summary>
+    /// Classifies a Java failure around <c>Cipher.Init</c>, encryption, decryption and key lookup. Order matters: the permanent cases
+    /// (<see cref="KeyPermanentlyInvalidatedException"/> is an <see cref="InvalidKeyException"/>) are tested before the general transient ones.
+    /// Returns <see langword="null"/> for exceptions that are not Keystore failures (they propagate unchanged).
+    /// </summary>
+    private static KeystoreFailureKind? Classify(Exception ex)
+        => ex switch
+        {
+            KeyPermanentlyInvalidatedException or UnrecoverableKeyException or AEADBadTagException or BadPaddingException or IllegalBlockSizeException => KeystoreFailureKind.Permanent,
+            InvalidKeyException or ProviderException or KeyStoreException or GeneralSecurityException or Java.IO.IOException => KeystoreFailureKind.Transient,
+            _ => null,
+        };
 
     private static byte[] Header(SecretPurpose purpose)
         => SecretEnvelope.AssociatedData(new SecretEnvelopeHeader(SecretEnvelope.CurrentVersion, SecretScheme.AndroidKeystore, purpose));

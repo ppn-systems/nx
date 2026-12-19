@@ -23,9 +23,22 @@ public static class DesktopScopeKeyStore
         SecretProtectorSelection selection = SecretProtectorFactory.Create();
         FileScopeKeyStore store = new(
             protect: key => selection.Protector.Protect(key, SecretPurpose.DatabaseKey),
-            unprotect: stored => selection.Protector.Unprotect(stored, SecretPurpose.DatabaseKey, out _),
+            unprotect: stored => UnprotectKey(selection, stored),
             isCurrentFormat: stored => selection.IsCurrent(stored, SecretPurpose.DatabaseKey));
         MediaDiskCache.UseKeyStore(store);
         return store;
+    }
+
+    private static byte[] UnprotectKey(SecretProtectorSelection selection, byte[] stored)
+    {
+        try
+        {
+            return selection.Protector.Unprotect(stored, SecretPurpose.DatabaseKey, out _);
+        }
+        catch (SecretEnvelopeVersionException ex)
+        {
+            // A newer app wrote this key: keep it untouched and report it as unusable instead of corrupt.
+            throw new ScopeKeyUnavailableException("The database key was written by a newer app version; it was left untouched.", ex, isPermanent: true);
+        }
     }
 }

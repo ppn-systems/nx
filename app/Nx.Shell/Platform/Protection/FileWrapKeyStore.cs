@@ -103,7 +103,10 @@ internal sealed class FileWrapKeyStore : IWrapKeyStore
         }
     }
 
-    private static FileStream AcquireLock(string lockPath)
+    /// <summary>Opens <paramref name="lockPath"/> exclusively (never deleted, released by the OS on process death), waiting while another process holds it.</summary>
+    /// <param name="lockPath">The lock file path.</param>
+    /// <returns>The held lock stream.</returns>
+    internal static FileStream AcquireLock(string lockPath)
     {
         FileStreamOptions options = new() { Mode = FileMode.OpenOrCreate, Access = FileAccess.ReadWrite, Share = FileShare.None };
         if (!OperatingSystem.IsWindows())

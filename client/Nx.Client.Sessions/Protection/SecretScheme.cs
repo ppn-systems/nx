@@ -46,3 +46,16 @@ public sealed class SecretStoreUnavailableException : IOException
     {
     }
 }
+
+/// <summary>
+/// The stored secret was written by a newer app version (unknown envelope version). It is intact, not corrupt: callers must leave it untouched
+/// (never quarantine, rewrite or delete it) and ask the user to sign in again or update the app. The message never contains secrets.
+/// </summary>
+public sealed class SecretEnvelopeVersionException : Exception
+{
+    /// <summary>Initializes a new <see cref="SecretEnvelopeVersionException"/>.</summary>
+    public SecretEnvelopeVersionException()
+        : base("The stored secret was written by a newer app version; it was left untouched.")
+    {
+    }
+}

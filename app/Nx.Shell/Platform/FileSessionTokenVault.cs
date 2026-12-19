@@ -190,6 +190,15 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
                 try
                 {
                     stored = File.ReadAllBytes(path);
+                    if (_unprotect is not null && SecretEnvelope.IsNewerVersion(stored))
+                    {
+                        // Written by a newer app: intact, not corrupt. Never quarantine, back up over or replace it.
+                        throw new SessionVaultUnavailableException(
+                            "The session vault was written by a newer app version; it was left untouched.",
+                            null,
+                            isPermanent: true);
+                    }
+
                     plain = _unprotect is null ? stored : _unprotect(stored);
                     break;
                 }
@@ -209,7 +218,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
                 {
                     return ReadKind.Permanent;
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                catch (Exception ex) when (ex is not SessionVaultUnavailableException and (IOException or UnauthorizedAccessException))
                 {
                     if (attempt >= ReadAttempts)
                     {

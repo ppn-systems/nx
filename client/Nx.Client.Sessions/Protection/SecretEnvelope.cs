@@ -68,6 +68,12 @@ public static class SecretEnvelope
     public static byte[] AssociatedData(SecretEnvelopeHeader header)
         => [s_magic[0], s_magic[1], s_magic[2], s_magic[3], header.Version, (byte)header.Scheme, (byte)header.Purpose];
 
+    /// <summary>Returns <see langword="true"/> when <paramref name="bytes"/> carry the envelope magic with a version newer than this build understands.</summary>
+    /// <param name="bytes">The stored bytes.</param>
+    /// <returns>Whether a newer app wrote them; such bytes must be left untouched.</returns>
+    public static bool IsNewerVersion(ReadOnlySpan<byte> bytes)
+        => bytes.Length > HeaderLength && bytes[..4].SequenceEqual(s_magic) && bytes[4] > CurrentVersion;
+
     /// <summary>Returns <see langword="true"/> when <paramref name="stored"/> is not an envelope (plaintext JSON or a raw DPAPI blob).</summary>
     /// <param name="stored">The stored vault bytes.</param>
     /// <returns>Whether the bytes are a pre-envelope vault.</returns>

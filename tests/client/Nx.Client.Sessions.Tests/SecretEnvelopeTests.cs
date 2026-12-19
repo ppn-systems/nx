@@ -77,6 +77,18 @@ public sealed class SecretEnvelopeTests
     }
 
     [Fact]
+    public void NewerVersion_IsDetected_AndIsNotParsedOrLegacyPlaintext()
+    {
+        byte[] newer = SecretEnvelope.Write(SecretScheme.AesGcmWrapKey, SecretPurpose.SessionVault, new byte[40]);
+        newer[4] = SecretEnvelope.CurrentVersion + 1;
+
+        Assert.True(SecretEnvelope.IsNewerVersion(newer));
+        Assert.False(SecretEnvelope.TryParse(newer, out _, out _));
+        Assert.False(SecretEnvelope.IsNewerVersion(SecretEnvelope.Write(SecretScheme.AesGcmWrapKey, SecretPurpose.SessionVault, new byte[40])));
+        Assert.False(SecretEnvelope.IsNewerVersion("{}"u8));
+    }
+
+    [Fact]
     public void AssociatedData_DiffersByPurpose()
     {
         byte[] vault = SecretEnvelope.AssociatedData(new SecretEnvelopeHeader(1, SecretScheme.AesGcmWrapKey, SecretPurpose.SessionVault));

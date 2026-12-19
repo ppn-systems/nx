@@ -50,6 +50,7 @@ internal sealed class WrapKeySecretProtector : ISecretProtector
     public byte[] Protect(byte[] plain, SecretPurpose purpose)
     {
         ArgumentNullException.ThrowIfNull(plain);
+        RequireAesGcm();
         byte[] key = this.GetKeyForWrite();
         byte[] payload = new byte[1 + NonceLength + plain.Length + TagLength];
         try
@@ -75,6 +76,7 @@ internal sealed class WrapKeySecretProtector : ISecretProtector
     public byte[] Unprotect(byte[] stored, SecretPurpose purpose, out bool needsUpgrade)
     {
         ArgumentNullException.ThrowIfNull(stored);
+        RequireAesGcm();
         needsUpgrade = false;
         if (!SecretEnvelope.TryParse(stored, out SecretEnvelopeHeader header, out ReadOnlySpan<byte> payload))
         {
@@ -114,6 +116,14 @@ internal sealed class WrapKeySecretProtector : ISecretProtector
         finally
         {
             CryptographicOperations.ZeroMemory(key);
+        }
+    }
+
+    private static void RequireAesGcm()
+    {
+        if (!AesGcm.IsSupported)
+        {
+            throw new PlatformNotSupportedException("AES-GCM is not supported on this platform.");
         }
     }
 

@@ -44,6 +44,24 @@ internal sealed class EnvelopeSecretProtector : ISecretProtector
         return this;
     }
 
+    /// <summary>Decides from the envelope header alone, without decrypting, whether <paramref name="stored"/> is already in the form this protector writes.</summary>
+    /// <param name="stored">The stored bytes.</param>
+    /// <param name="purpose">What the bytes are.</param>
+    /// <returns>Whether no upgrade is needed.</returns>
+    public bool IsCurrent(byte[] stored, SecretPurpose purpose)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+        if (!(purpose == SecretPurpose.DatabaseKey && stored.Length == 32)
+            && SecretEnvelope.TryParse(stored, out SecretEnvelopeHeader header, out ReadOnlySpan<byte> payload)
+            && header.Purpose == purpose)
+        {
+            byte keySource = header.Scheme == SecretScheme.AesGcmWrapKey ? payload[0] : (byte)0;
+            return _readers.TryGetValue((header.Scheme, keySource), out ISecretProtector? reader) && ReferenceEquals(reader, _writer);
+        }
+
+        return false;
+    }
+
     /// <inheritdoc />
     public byte[] Protect(byte[] plain, SecretPurpose purpose) => _writer.Protect(plain, purpose);
 
@@ -68,6 +86,11 @@ internal sealed class EnvelopeSecretProtector : ISecretProtector
             byte[] plain = reader.Unprotect(stored, purpose, out bool readerUpgrade);
             needsUpgrade = readerUpgrade || !ReferenceEquals(reader, _writer);
             return plain;
+        }
+
+        if (!isKeyPlaintext && SecretEnvelope.IsNewerVersion(stored))
+        {
+            throw new SecretEnvelopeVersionException();
         }
 
         if (isKeyPlaintext || SecretEnvelope.IsLegacyPlaintext(purpose, stored))

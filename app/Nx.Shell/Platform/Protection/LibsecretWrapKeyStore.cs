@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.IO;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
@@ -84,6 +85,10 @@ internal sealed class LibsecretWrapKeyStore : IWrapKeyStore
 
         lock (s_create)
         {
+            // Cross-process: the Secret Service replaces an item with equal attributes, so create-if-absent runs under an OS file lock.
+            string lockPath = Path.Combine(Path.GetDirectoryName(Nx.UI.Core.Storage.ClientStoragePaths.SessionVaultFilePath) ?? ".", "secret-wrap.create.lock");
+            _ = Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(lockPath))!);
+            using FileStream creationLock = FileWrapKeyStore.AcquireLock(lockPath);
             if (this.TryGetKey(out byte[]? existing) && existing is not null)
             {
                 return existing;
@@ -107,6 +112,13 @@ internal sealed class LibsecretWrapKeyStore : IWrapKeyStore
                 if (!LibsecretNative.Store(Purpose, "Nx secret wrap key", text))
                 {
                     throw new SecretStoreUnavailableException("The Secret Service store failed.");
+                }
+
+                // Read back and adopt whatever the store now holds, so a peer that bypassed the lock can never leave two different keys in use.
+                if (this.TryGetKey(out byte[]? stored) && stored is not null)
+                {
+                    CryptographicOperations.ZeroMemory(fresh);
+                    return stored;
                 }
 
                 return fresh;

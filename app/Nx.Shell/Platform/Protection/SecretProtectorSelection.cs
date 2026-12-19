@@ -23,6 +23,17 @@ internal sealed record SecretProtectorSelection(ISecretProtector Protector, Secr
     /// <returns>Whether no upgrade is needed.</returns>
     public bool IsCurrent(byte[] stored, SecretPurpose purpose)
     {
+        if (SecretEnvelope.IsNewerVersion(stored))
+        {
+            // Written by a newer app: never rewrite it.
+            return true;
+        }
+
+        if (this.Protector is EnvelopeSecretProtector probe)
+        {
+            return probe.IsCurrent(stored, purpose);
+        }
+
         try
         {
             byte[] plain = this.Protector.Unprotect(stored, purpose, out bool needsUpgrade);
