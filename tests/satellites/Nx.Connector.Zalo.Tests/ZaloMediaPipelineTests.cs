@@ -41,7 +41,7 @@ public sealed class ZaloMediaPipelineTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
 
     private static GuardedMediaDownloader Downloader(ScriptedHandler handler)
-        => new(["zadn.vn"], 1024 * 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffImageContentType, handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") }));
+        => new(["zadn.vn"], 1024 * 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") }));
 
     private ZaloMediaRehoster Rehoster(ScriptedHandler handler)
         => new(Downloader(handler), _blobs, _media, _time, NullLogger.Instance);
