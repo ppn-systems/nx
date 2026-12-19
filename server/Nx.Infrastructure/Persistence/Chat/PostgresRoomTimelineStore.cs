@@ -386,6 +386,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
     public async Task<(long HeadSeq, bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(
         OrganizationId organizationId,
         RoomId roomId,
+        MemberId memberId,
         long sinceModSeq,
         int limit,
         CancellationToken ct = default)
@@ -411,6 +412,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                 _ = deltaCmd.Parameters.AddWithValue(roomId.Value);
                 _ = deltaCmd.Parameters.AddWithValue(sinceModSeq);
                 _ = deltaCmd.Parameters.AddWithValue(limit + 1);
+                _ = deltaCmd.Parameters.AddWithValue(memberId.Value);
 
                 NpgsqlDataReader reader = await deltaCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -431,6 +433,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                 _ = newestCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = newestCmd.Parameters.AddWithValue(roomId.Value);
                 _ = newestCmd.Parameters.AddWithValue(limit);
+                _ = newestCmd.Parameters.AddWithValue(memberId.Value);
 
                 NpgsqlDataReader reader = await newestCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -459,6 +462,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
     public async Task<(bool HasMore, IReadOnlyList<MessageRecord> Messages)> GetRoomHistoryBeforeAsync(
         OrganizationId organizationId,
         RoomId roomId,
+        MemberId memberId,
         long beforeRoomSeq,
         int limit,
         CancellationToken ct = default)
@@ -475,6 +479,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                 _ = first.Parameters.AddWithValue(roomId.Value);
                 _ = first.Parameters.AddWithValue(beforeRoomSeq);
                 _ = first.Parameters.AddWithValue(limit + 1);
+                _ = first.Parameters.AddWithValue(memberId.Value);
 
                 NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))

@@ -36,6 +36,17 @@ public sealed partial class InMemoryChatStore :
     private readonly Dictionary<(OrganizationId OrgId, MemberId MemberId, LabelId LabelId), ConversationLabelRecord> _labels = [];
     private readonly List<NotificationOutboxEntry> _outbox = [];
 
+    // The double needs a clock because PostgreSQL evaluates expiry with now(); tests pass the same FakeTimeProvider they give the services.
+    private readonly TimeProvider _time;
+
+    /// <summary>Initializes a new <see cref="InMemoryChatStore"/>.</summary>
+    /// <param name="time">Clock used for message-expiry visibility; defaults to <see cref="TimeProvider.System"/>.</param>
+    public InMemoryChatStore(TimeProvider? time = null) => _time = time ?? TimeProvider.System;
+
+    /// <summary>Mirrors the SQL visibility rule: <c>seq &gt; cleared_before_seq</c> and not expired.</summary>
+    private static bool IsVisible(MessageRecord m, long clearedBeforeSeq, DateTimeOffset nowUtc) =>
+        m.RoomSeq > clearedBeforeSeq && (m.ExpiresAt is not { } expiry || expiry > nowUtc);
+
     public void SeedRoom(RoomRecord room, params RoomMemberRecord[] members)
     {
         ArgumentNullException.ThrowIfNull(room);
@@ -484,9 +495,12 @@ public sealed partial class InMemoryChatStore :
 
             long clamped = Math.Max(member.LastReadSeq, Math.Min(upToRoomSeq, room.LastSeq));
             List<MessageRecord> roomMessages = _messages[(organizationId, roomId)];
+            long lowerBound = Math.Max(clamped, member.ClearedBeforeSeq);
+            DateTimeOffset nowUtc = _time.GetUtcNow();
             int remainingMentions = roomMessages.Count(m =>
-                m.RoomSeq > clamped
+                m.RoomSeq > lowerBound
                 && m.RecalledAt is null
+                && IsVisible(m, 0L, nowUtc)
                 && m.MentionIds.Contains(memberId));
 
             _members[(organizationId, roomId, memberId)] = member with
@@ -518,10 +532,13 @@ public sealed partial class InMemoryChatStore :
                 }
 
                 List<MessageRecord> msgs = _messages[(organizationId, membership.RoomId)];
+                DateTimeOffset nowUtc = _time.GetUtcNow();
+                long unreadFloor = Math.Max(membership.LastReadSeq, membership.ClearedBeforeSeq);
                 int unreadCapped = Math.Min(
                     100,
                     msgs.Count(m =>
-                        m.RoomSeq > membership.LastReadSeq
+                        m.RoomSeq > unreadFloor
+                        && IsVisible(m, 0L, nowUtc)
                         && m.Kind == MessageKind.User
                         && m.RecalledAt is null
                         && m.SenderId != memberId));
@@ -529,7 +546,8 @@ public sealed partial class InMemoryChatStore :
                 int allMentionsCapped = Math.Min(
                     100,
                     msgs.Count(m =>
-                        m.RoomSeq > membership.LastReadSeq
+                        m.RoomSeq > unreadFloor
+                        && IsVisible(m, 0L, nowUtc)
                         && m.MentionAll
                         && m.RecalledAt is null
                         && m.SenderId != memberId));
@@ -539,7 +557,7 @@ public sealed partial class InMemoryChatStore :
                     : null;
 
                 MessageRecord? latestPinned = msgs
-                    .Where(static m => m.PinnedAt is not null && m.RecalledAt is null)
+                    .Where(m => m.PinnedAt is not null && m.RecalledAt is null && IsVisible(m, membership.ClearedBeforeSeq, nowUtc))
                     .OrderByDescending(static m => m.PinnedAt)
                     .ThenByDescending(static m => m.RoomSeq)
                     .FirstOrDefault();
@@ -593,6 +611,7 @@ public sealed partial class InMemoryChatStore :
     public Task<(long HeadSeq, bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(
         OrganizationId organizationId,
         RoomId roomId,
+        MemberId memberId,
         long sinceModSeq,
         int limit,
         CancellationToken ct = default)
@@ -602,8 +621,9 @@ public sealed partial class InMemoryChatStore :
         {
             long headSeq = _rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) ? room.LastSeq : 0L;
             List<MessageRecord> all = _messages.TryGetValue((organizationId, roomId), out List<MessageRecord>? msgs)
-                ? msgs
-                : [];
+                && _members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? membership)
+                    ? [.. msgs.Where(m => IsVisible(m, membership.ClearedBeforeSeq, _time.GetUtcNow()))]
+                    : [];
 
             List<MessageRecord> delta =
             [
@@ -622,6 +642,7 @@ public sealed partial class InMemoryChatStore :
     public Task<(bool HasMore, IReadOnlyList<MessageRecord> Messages)> GetRoomHistoryBeforeAsync(
         OrganizationId organizationId,
         RoomId roomId,
+        MemberId memberId,
         long beforeRoomSeq,
         int limit,
         CancellationToken ct = default)
@@ -630,8 +651,9 @@ public sealed partial class InMemoryChatStore :
         lock (_gate)
         {
             List<MessageRecord> all = _messages.TryGetValue((organizationId, roomId), out List<MessageRecord>? msgs)
-                ? msgs
-                : [];
+                && _members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? membership)
+                    ? [.. msgs.Where(m => IsVisible(m, membership.ClearedBeforeSeq, _time.GetUtcNow()))]
+                    : [];
 
             List<MessageRecord> page =
             [

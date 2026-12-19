@@ -42,18 +42,25 @@ public interface IRoomTimelineStore
     /// <summary>
     /// Returns state-based delta messages (<c>mod_seq &gt; sinceModSeq</c>) up to <paramref name="limit"/>,
     /// or the newest page with <c>Limited = true</c> when more than <paramref name="limit"/> changes exist.
+    /// Rows hidden for <paramref name="memberId"/> (expired, or at or below the member's cleared-before sequence) are never
+    /// returned, and <c>Limited</c> counts visible rows only. A non-member gets no rows (fail closed).
     /// </summary>
     Task<(long HeadSeq, bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(
         OrganizationId organizationId,
         RoomId roomId,
+        MemberId memberId,
         long sinceModSeq,
         int limit,
         CancellationToken ct = default);
 
-    /// <summary>Returns an older keyset page of messages strictly before <paramref name="beforeRoomSeq"/> in ascending sequence order.</summary>
+    /// <summary>
+    /// Returns an older keyset page of messages strictly before <paramref name="beforeRoomSeq"/> in ascending sequence order.
+    /// Rows hidden for <paramref name="memberId"/> (expired or cleared) are never returned and <c>HasMore</c> counts visible rows only.
+    /// </summary>
     Task<(bool HasMore, IReadOnlyList<MessageRecord> Messages)> GetRoomHistoryBeforeAsync(
         OrganizationId organizationId,
         RoomId roomId,
+        MemberId memberId,
         long beforeRoomSeq,
         int limit,
         CancellationToken ct = default);
