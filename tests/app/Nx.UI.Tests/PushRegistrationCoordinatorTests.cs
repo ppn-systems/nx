@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Shell.Push;
@@ -25,7 +24,7 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
     private readonly FakeTokenSource _source = new();
     private readonly FakeClient _client = new();
     private readonly InMemoryPushDeviceIdStore _ids = new();
-    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+    private readonly SignalingTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
 
     [Fact]
     public async Task RegistersAfterStart_AndPersistsTheDeviceId()
@@ -70,7 +69,8 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
         await _client.WaitForRegistrationsAsync(2);
 
         Assert.Equal(["fcm-1", "fcm-2"], [.. _client.RegisteredSnapshot().Select(r => r.Token)]);
-        await WaitUntilAsync(() => _client.UnregisteredSnapshot().Contains(first));
+        await _client.WaitForUnregistrationsAsync(1);
+        Assert.Contains(first, _client.UnregisteredSnapshot());
         Assert.Equal(_client.NextDeviceId, await _ids.LoadAsync(Scope));
     }
 
@@ -130,7 +130,7 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
         PushRegistrationCoordinator coordinator = this.Create();
 
         Task<bool> register = coordinator.RegisterNowAsync();
-        await this.AdvanceUntilAsync(register).ConfigureAwait(true);
+        await this.AdvanceThroughBackoffsAsync(2).ConfigureAwait(true);
 
         Assert.True(await register.ConfigureAwait(true));
         Assert.Equal(3, _client.Attempts);
@@ -158,7 +158,7 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
         PushRegistrationCoordinator coordinator = this.Create();
 
         Task<bool> register = coordinator.RegisterNowAsync();
-        await this.AdvanceUntilAsync(register).ConfigureAwait(true);
+        await this.AdvanceThroughBackoffsAsync(2).ConfigureAwait(true);
 
         Assert.False(await register.ConfigureAwait(true));
         Assert.Equal(3, _client.Attempts);
@@ -197,25 +197,13 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
         return coordinator;
     }
 
-    // Advances the fake clock until the backoff timers (registered asynchronously) release the pending registration.
-    private async Task AdvanceUntilAsync(Task pending)
+    // Releases each backoff delay as soon as the coordinator has registered its timer (signalled by the clock), never by sleeping.
+    private async Task AdvanceThroughBackoffsAsync(int delays)
     {
-        DateTime deadline = DateTime.UtcNow.AddSeconds(10);
-        while (!pending.IsCompleted)
+        for (int i = 1; i <= delays; i++)
         {
-            Assert.True(DateTime.UtcNow < deadline, "Registration did not finish in time.");
+            await _time.WaitForTimersAsync(i).ConfigureAwait(true);
             _time.Advance(TimeSpan.FromSeconds(10));
-            await Task.Delay(5).ConfigureAwait(true);
-        }
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        DateTime deadline = DateTime.UtcNow.AddSeconds(5);
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "Condition was not met in time.");
-            await Task.Delay(5).ConfigureAwait(true);
         }
     }
 
@@ -259,6 +247,8 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
     {
         private readonly Lock _gate = new();
         private int _attempts;
+        private readonly CountSignal _registeredSignal = new();
+        private readonly CountSignal _unregisteredSignal = new();
 
         private readonly List<(PushDeviceProvider Provider, PushDevicePlatform Platform, string Token, string AppId, string Locale)> _registered = [];
         private readonly List<Guid> _unregistered = [];
@@ -316,6 +306,8 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
                 this.LastDeviceId = this.NextDeviceId;
             }
 
+            _registeredSignal.Increment();
+
             return Task.FromResult((OpStatus.Ok, this.NextDeviceId));
         }
 
@@ -331,25 +323,13 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
                 _unregistered.Add(deviceId);
             }
 
+            _unregisteredSignal.Increment();
+
             return Task.FromResult(OpStatus.Ok);
         }
 
-        public async Task WaitForRegistrationsAsync(int count)
-        {
-            DateTime deadline = DateTime.UtcNow.AddSeconds(5);
-            while (true)
-            {
-                lock (_gate)
-                {
-                    if (_registered.Count >= count)
-                    {
-                        return;
-                    }
-                }
+        public Task WaitForRegistrationsAsync(int count) => _registeredSignal.WaitAsync(count);
 
-                Assert.True(DateTime.UtcNow < deadline, "Registration did not happen in time.");
-                await Task.Delay(5).ConfigureAwait(true);
-            }
-        }
+        public Task WaitForUnregistrationsAsync(int count) => _unregisteredSignal.WaitAsync(count);
     }
 }

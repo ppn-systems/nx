@@ -214,7 +214,6 @@ public sealed class RoomInChatSearchViewModelTests
         await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         h.Vm.Results[0].JumpCommand.Execute(null);
-        await Task.Yield();
 
         Assert.Equal([(s_roomId, hit.MessageId, 0L)], h.Jumped);
         Assert.Equal(string.Empty, h.Vm.Notice);
@@ -229,7 +228,6 @@ public sealed class RoomInChatSearchViewModelTests
         await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         h.Vm.Results[0].JumpCommand.Execute(null);
-        await Task.Delay(50).ConfigureAwait(true);
 
         Assert.Equal(new LocalizationService().Get("SearchMessageUnavailable"), h.Vm.Notice);
     }

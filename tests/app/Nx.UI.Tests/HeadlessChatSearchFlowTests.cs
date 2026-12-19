@@ -34,7 +34,6 @@ public sealed class HeadlessChatSearchFlowTests
             Guid roomId = vm.ActiveRoomId;
             _ = showcase.SimulateIncomingMessage(roomId, "An", "Đặng Quốc Việt đã gửi báo cáo tuần");
             _ = time;
-            await Task.Delay(100).ConfigureAwait(true);
             Pump();
 
             TextBox box = view.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "InChatSearchBox");
@@ -54,7 +53,6 @@ public sealed class HeadlessChatSearchFlowTests
             int scrolled = 0;
             vm.ScrollToEntryRequested += _ => scrolled++;
             hits[0].Command!.Execute(null);
-            await Task.Delay(50).ConfigureAwait(true);
             Pump();
 
             Assert.True(scrolled >= 1);
@@ -86,7 +84,6 @@ public sealed class HeadlessChatSearchFlowTests
 
             Button button = hits.First(h => ReferenceEquals(h.DataContext, hit));
             button.Command!.Execute(null);
-            await Task.Delay(50).ConfigureAwait(true);
             Pump();
 
             Assert.Equal(other.RoomId, vm.ActiveRoomId);

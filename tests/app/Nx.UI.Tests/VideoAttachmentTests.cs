@@ -192,6 +192,32 @@ public sealed class VideoAttachmentTests
         }
     }
 
+    /// <summary>Awaits the shell's attach (started by the factory, whose task it does not expose) through <c>PropertyChanged</c>, not by polling.</summary>
+    private static async Task WaitForActiveWorkspaceAsync(Nx.UI.ViewModels.Shell.AppShellViewModel shell)
+    {
+        TaskCompletionSource attached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (shell.ActiveWorkspace is not null)
+            {
+                _ = attached.TrySetResult();
+            }
+        }
+
+        shell.PropertyChanged += OnChanged;
+        try
+        {
+            if (shell.ActiveWorkspace is null)
+            {
+                await attached.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            }
+        }
+        finally
+        {
+            shell.PropertyChanged -= OnChanged;
+        }
+    }
+
     [Fact]
     public async Task Shell_SignOutOfScope_SweepsOnlyThatScopesCopies()
     {
@@ -215,10 +241,7 @@ public sealed class VideoAttachmentTests
                 Nx.UI.ViewModels.Shell.AppShellViewModel shell = ShowcaseShellFactory.Create(new Nx.UI.Showcase.Fakes.SynchronousUIDispatcher(), videoPlayback: factory);
                 await using (shell.ConfigureAwait(true))
                 {
-                    for (int i = 0; i < 50 && shell.ActiveWorkspace is null; i++)
-                    {
-                        await Task.Delay(20).ConfigureAwait(true);
-                    }
+                    await WaitForActiveWorkspaceAsync(shell).ConfigureAwait(true);
 
                     string scopeKey = shell.ActiveWorkspace!.Account.ScopeKey;
                     string other = scopeKey == ScopeA ? ScopeB : ScopeA;

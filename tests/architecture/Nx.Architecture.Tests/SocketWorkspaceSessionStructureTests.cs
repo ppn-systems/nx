@@ -320,7 +320,29 @@ public sealed partial class SocketWorkspaceSessionStructureTests
     [InlineData("private CancellationTokenSource? _f;")]
     [InlineData("IDisposable x;")]
     public void FindDisposableFields_FlagsEveryDisposableFieldShape(string declaration)
-        => Assert.Single(FindDisposableFields("    " + declaration + "\n"));
+        => Assert.Single(FindDisposableFields("class C { " + declaration + " }"));
+
+    [Theory]
+    [InlineData("class C {\nprivate IDisposable? _x;\n}")]
+    [InlineData("class C {\n  private IDisposable? _x;\n}")]
+    [InlineData("class C {\n    private IDisposable? _x;\n}")]
+    [InlineData("class C {\n        private IDisposable? _x;\n}")]
+    [InlineData("class C {\n\tprivate IDisposable? _x;\n}")]
+    [InlineData("class C { class Inner { private IDisposable? _x; } }")]
+    [InlineData("class C { struct Inner { private IDisposable? _x; } }")]
+    [InlineData("class C { record Inner { private IDisposable? _x; } }")]
+    [InlineData("class C { class A { class B { private IDisposable? _x; } } }")]
+    [InlineData("namespace N;\nclass C { class Inner { void M() { int a = 1; } private IAsyncDisposable? _x = null; } }")]
+    [InlineData("class C { void M(int a = 5) { } private IDisposable? _x; }")]
+    [InlineData("class C { private readonly Action _a = () => { IDisposable l = Create(); }; private IDisposable? _x; }")]
+    public void FindDisposableFields_IsIndentationAgnosticAndScansNestedTypes(string source)
+        => Assert.Single(FindDisposableFields(source));
+
+    [Fact]
+    public void NoSubscriptionFieldsInTheFacade_ScansNestedTypes()
+        => Assert.Equal(
+            ["private IDisposable? _leak;"],
+            FindDisposableFields("class C { class Inner { private IDisposable? _leak; } }"));
 
     [Fact]
     public void FindDisposableFields_IgnoresLocalsParametersAndComments()
@@ -331,10 +353,28 @@ public sealed partial class SocketWorkspaceSessionStructureTests
                 private readonly List<IDisposable> _subscriptions = [];
 
                 // private IDisposable _x;
+                /* IDisposable _y; */
+                private const string Text = "IDisposable _z;";
                 private void Run(IDisposable d)
                 {
                     IDisposable s = Create();
                     s.Dispose();
+                }
+
+                private sealed class Nested
+                {
+                    private readonly List<IDisposable> _subscriptions = [];
+
+                    private void Run()
+                    {
+                        IDisposable s = Create();
+                        using (IDisposable u = Create())
+                        {
+                            IDisposable inner = u;
+                        }
+
+                        Action a = () => { IDisposable l = Create(); };
+                    }
                 }
             }
             """;
@@ -400,16 +440,270 @@ public sealed partial class SocketWorkspaceSessionStructureTests
     [GeneratedRegex(@"\block\s*\(\s*(?<name>[\w.]+)\s*\)")]
     private static partial Regex LockStatement();
 
-    [GeneratedRegex(@"(?m)^ {4}(?:(?:private|internal|protected|public|static|readonly|volatile)\s+)*(?:IDisposable|IAsyncDisposable|CancellationTokenSource|(?:List|IList|IReadOnlyList|HashSet)<IDisposable>|IDisposable\[\])\??\s+(?<name>_?\w+)\s*(?:[;=]|\s*$)")]
+    [GeneratedRegex(@"^\s*(?:\[[^\]]*\]\s*)*(?:(?:private|internal|protected|public|static|readonly|volatile)\s+)*(?:IDisposable|IAsyncDisposable|CancellationTokenSource|(?:List|IList|IReadOnlyList|HashSet)<IDisposable>|IDisposable\[\])\??\s+(?<name>_?\w+)\s*(?:;|=(?!>))")]
     private static partial Regex DisposableField();
 
-    /// <summary>Finds member-level disposable fields (4-space indented), except the whitelisted <c>_subscriptions</c> list.</summary>
+    [GeneratedRegex(@"\b(?:class|struct|interface|record)\s+[A-Za-z_@]")]
+    private static partial Regex TypeDeclaration();
+
+    /// <summary>
+    /// Finds member-level disposable fields in any type (top-level or nested, any indentation), except the
+    /// whitelisted <c>_subscriptions</c> list. Locals, parameters, comments and string literals are never member-level.
+    /// </summary>
     /// <param name="source">C# source text.</param>
     /// <returns>The matching declarations.</returns>
     internal static IReadOnlyList<string> FindDisposableFields(string source)
-        => [.. DisposableField().Matches(source)
-            .Where(m => m.Groups["name"].Value != "_subscriptions") // the one allowed holder of every subscription
-            .Select(m => m.Value.Trim())];
+    {
+        List<string> hits = [];
+        foreach (string statement in MemberLevelStatements(source))
+        {
+            Match match = DisposableField().Match(statement);
+            if (match.Success && match.Groups["name"].Value != "_subscriptions") // the one allowed holder of every subscription
+            {
+                hits.Add(statement.Trim());
+            }
+        }
+
+        return hits;
+    }
+
+    /// <summary>
+    /// Splits <paramref name="source"/> into the <c>;</c>-terminated statements whose innermost enclosing block is a
+    /// type body, tracking braces (not indentation) and ignoring comments, string/char literals and initialiser braces.
+    /// </summary>
+    private static List<string> MemberLevelStatements(string source)
+    {
+        List<string> result = [];
+        Stack<bool> isTypeBlock = new();
+        System.Text.StringBuilder statement = new();
+        int initializerDepth = 0;
+        int i = 0;
+        while (i < source.Length)
+        {
+            char c = source[i];
+            char next = i + 1 < source.Length ? source[i + 1] : '\0';
+
+            if (c == '/' && next == '/')
+            {
+                i = SkipLine(source, i);
+                continue;
+            }
+
+            if (c == '/' && next == '*')
+            {
+                int end = source.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                i = end < 0 ? source.Length : end + 2;
+                _ = statement.Append(' ');
+                continue;
+            }
+
+            if (c == '#' && OnlyWhitespaceBeforeOnLine(source, i))
+            {
+                i = SkipLine(source, i);
+                continue;
+            }
+
+            if (c == '"')
+            {
+                i = SkipString(source, i);
+                if (initializerDepth == 0)
+                {
+                    _ = statement.Append("\"\"");
+                }
+
+                continue;
+            }
+
+            if (c == '\'')
+            {
+                int j = i + 1;
+                if (j < source.Length && source[j] == '\\')
+                {
+                    j++;
+                }
+
+                j++;
+                while (j < source.Length && source[j] != '\'' && source[j] != '\n')
+                {
+                    j++;
+                }
+
+                i = j + 1;
+                if (initializerDepth == 0)
+                {
+                    _ = statement.Append("''");
+                }
+
+                continue;
+            }
+
+            i++;
+            switch (c)
+            {
+                case '{':
+                    if (initializerDepth > 0)
+                    {
+                        initializerDepth++;
+                        break;
+                    }
+
+                    string header = statement.ToString();
+                    if (TypeDeclaration().IsMatch(header))
+                    {
+                        isTypeBlock.Push(true);
+                        _ = statement.Clear();
+                    }
+                    else if (HasTopLevelAssignment(header))
+                    {
+                        initializerDepth = 1; // object/collection initialiser or lambda body inside a field statement
+                        _ = statement.Append("{}");
+                    }
+                    else
+                    {
+                        isTypeBlock.Push(false);
+                        _ = statement.Clear();
+                    }
+
+                    break;
+                case '}':
+                    if (initializerDepth > 0)
+                    {
+                        initializerDepth--;
+                        break;
+                    }
+
+                    if (isTypeBlock.Count > 0)
+                    {
+                        _ = isTypeBlock.Pop();
+                    }
+
+                    _ = statement.Clear();
+                    break;
+                case ';':
+                    if (initializerDepth > 0)
+                    {
+                        break;
+                    }
+
+                    if (isTypeBlock.Count > 0 && isTypeBlock.Peek())
+                    {
+                        result.Add(statement.Append(';').ToString());
+                    }
+
+                    _ = statement.Clear();
+                    break;
+                default:
+                    if (initializerDepth == 0)
+                    {
+                        _ = statement.Append(c);
+                    }
+
+                    break;
+            }
+        }
+
+        return result;
+    }
+
+    private static int SkipLine(string source, int index)
+    {
+        int end = source.IndexOf('\n', index);
+        return end < 0 ? source.Length : end;
+    }
+
+    private static bool OnlyWhitespaceBeforeOnLine(string source, int index)
+    {
+        for (int j = index - 1; j >= 0 && source[j] != '\n'; j--)
+        {
+            if (!char.IsWhiteSpace(source[j]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Returns the index just after the string literal (regular, verbatim or raw) that starts at <paramref name="index"/>.</summary>
+    private static int SkipString(string source, int index)
+    {
+        int quotes = 0;
+        while (index + quotes < source.Length && source[index + quotes] == '"')
+        {
+            quotes++;
+        }
+
+        bool verbatim = (index > 0 && source[index - 1] == '@') || (index > 1 && source[index - 1] == '$' && source[index - 2] == '@');
+        if (verbatim)
+        {
+            int j = index + 1;
+            while (j < source.Length)
+            {
+                if (source[j] == '"')
+                {
+                    if (j + 1 < source.Length && source[j + 1] == '"')
+                    {
+                        j += 2;
+                        continue;
+                    }
+
+                    return j + 1;
+                }
+
+                j++;
+            }
+
+            return source.Length;
+        }
+
+        if (quotes >= 3)
+        {
+            int end = source.IndexOf(new string('"', quotes), index + quotes, StringComparison.Ordinal);
+            return end < 0 ? source.Length : end + quotes;
+        }
+
+        if (quotes == 2)
+        {
+            return index + 2; // empty string
+        }
+
+        int k = index + 1;
+        while (k < source.Length && source[k] != '"' && source[k] != '\n')
+        {
+            k += source[k] == '\\' ? 2 : 1;
+        }
+
+        return k + 1;
+    }
+
+    /// <summary>True when <paramref name="header"/> contains a plain <c>=</c> outside parentheses and brackets (not <c>==</c>, <c>=&gt;</c>, <c>&lt;=</c>...).</summary>
+    private static bool HasTopLevelAssignment(string header)
+    {
+        int depth = 0;
+        for (int j = 0; j < header.Length; j++)
+        {
+            char c = header[j];
+            if (c is '(' or '[')
+            {
+                depth++;
+            }
+            else if (c is ')' or ']')
+            {
+                depth--;
+            }
+            else if (c == '=' && depth == 0)
+            {
+                char before = j > 0 ? header[j - 1] : ' ';
+                char after = j + 1 < header.Length ? header[j + 1] : ' ';
+                if (before is not ('=' or '!' or '<' or '>') && after is not ('=' or '>'))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 
     [GeneratedRegex(@"\bIWorkspaceSession\b")]
     private static partial Regex FacadeInterface();
