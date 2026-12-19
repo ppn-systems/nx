@@ -18,6 +18,7 @@ using Nx.Connector.Messenger.Runtime;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Security;
+using Nx.Satellites.Http;
 
 namespace Nx.Connector.Messenger;
 
@@ -110,10 +111,10 @@ public static class Program
 
             S3MediaBlobStore? blobs = mediaOptions is null ? null : new S3MediaBlobStore(mediaOptions);
             using S3MediaBlobStore? blobsScope = blobs;
-            MessengerMediaDownloader? downloader = mediaOptions is null
+            GuardedMediaDownloader? downloader = mediaOptions is null
                 ? null
-                : new MessengerMediaDownloader(mediaOptions.HostSuffixes, mediaOptions.MaxBytes, mediaOptions.DownloadTimeout);
-            using MessengerMediaDownloader? downloaderScope = downloader;
+                : new GuardedMediaDownloader(mediaOptions.HostSuffixes, mediaOptions.MaxBytes, mediaOptions.DownloadTimeout, MediaSniffer.SniffContentType);
+            using GuardedMediaDownloader? downloaderScope = downloader;
             MessengerMediaRehoster? rehoster = blobs is null || downloader is null
                 ? null
                 : new MessengerMediaRehoster(downloader, blobs, new PostgresMediaObjectStore(dataSource), TimeProvider.System, logger);

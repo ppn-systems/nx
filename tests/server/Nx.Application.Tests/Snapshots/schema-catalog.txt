@@ -185,6 +185,14 @@ column | omni_contact.phone_digits text notnull=false gen=s ident= default=regex
 column | omni_contact.phone_source smallint notnull=true gen= ident= default=0 collation=-
 column | omni_contact.provider_display_name text notnull=true gen= ident= default=''::text collation="default"
 column | omni_contact.updated_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
+column | omni_contact_merge_log.actor_member_id uuid notnull=false gen= ident= default= collation=-
+column | omni_contact_merge_log.conversation_ids uuid[] notnull=true gen= ident= default='{}'::uuid[] collation=-
+column | omni_contact_merge_log.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
+column | omni_contact_merge_log.id uuid notnull=true gen= ident= default= collation=-
+column | omni_contact_merge_log.identity_ids uuid[] notnull=true gen= ident= default='{}'::uuid[] collation=-
+column | omni_contact_merge_log.merged_id uuid notnull=true gen= ident= default= collation=-
+column | omni_contact_merge_log.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_contact_merge_log.survivor_id uuid notnull=true gen= ident= default= collation=-
 column | omni_conversation.assignee_member_ids uuid[] notnull=true gen= ident= default='{}'::uuid[] collation=-
 column | omni_conversation.channel_account_id uuid notnull=true gen= ident= default= collation=-
 column | omni_conversation.contact_id uuid notnull=true gen= ident= default= collation=-
@@ -501,6 +509,10 @@ constraint | omni_connector_command omni_connector_command_organization_id_fkey 
 constraint | omni_connector_command omni_connector_command_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | omni_contact omni_contact_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_contact omni_contact_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | omni_contact_merge_log omni_contact_merge_log_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
+constraint | omni_contact_merge_log omni_contact_merge_log_organization_id_merged_id_fkey FOREIGN KEY (organization_id, merged_id) REFERENCES omni_contact(organization_id, id) deferrable=false validated=true
+constraint | omni_contact_merge_log omni_contact_merge_log_organization_id_survivor_id_fkey FOREIGN KEY (organization_id, survivor_id) REFERENCES omni_contact(organization_id, id) deferrable=false validated=true
+constraint | omni_contact_merge_log omni_contact_merge_log_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | omni_conversation omni_conversation_organization_id_channel_account_id_fkey FOREIGN KEY (organization_id, channel_account_id) REFERENCES omni_channel_account(organization_id, id) deferrable=false validated=true
 constraint | omni_conversation omni_conversation_organization_id_contact_id_fkey FOREIGN KEY (organization_id, contact_id) REFERENCES omni_contact(organization_id, id) deferrable=false validated=true
 constraint | omni_conversation omni_conversation_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
@@ -857,6 +869,16 @@ grant-table | omni_contact nx_app DELETE grantable=false
 grant-table | omni_contact nx_app INSERT grantable=false
 grant-table | omni_contact nx_app SELECT grantable=false
 grant-table | omni_contact nx_app UPDATE grantable=false
+grant-table | omni_contact_merge_log <owner> DELETE grantable=false
+grant-table | omni_contact_merge_log <owner> INSERT grantable=false
+grant-table | omni_contact_merge_log <owner> MAINTAIN grantable=false
+grant-table | omni_contact_merge_log <owner> REFERENCES grantable=false
+grant-table | omni_contact_merge_log <owner> SELECT grantable=false
+grant-table | omni_contact_merge_log <owner> TRIGGER grantable=false
+grant-table | omni_contact_merge_log <owner> TRUNCATE grantable=false
+grant-table | omni_contact_merge_log <owner> UPDATE grantable=false
+grant-table | omni_contact_merge_log nx_app INSERT grantable=false
+grant-table | omni_contact_merge_log nx_app SELECT grantable=false
 grant-table | omni_conversation <owner> DELETE grantable=false
 grant-table | omni_conversation <owner> INSERT grantable=false
 grant-table | omni_conversation <owner> MAINTAIN grantable=false
@@ -1152,6 +1174,8 @@ index | CREATE INDEX ix_omni_channel_identity_contact ON public.omni_channel_ide
 index | CREATE INDEX ix_omni_connector_command_pending ON public.omni_connector_command USING btree (organization_id, channel_kind, created_at) WHERE (state = 1)
 index | CREATE INDEX ix_omni_contact_avatar_object ON public.omni_contact USING btree (organization_id, avatar_object_id) WHERE (avatar_object_id IS NOT NULL)
 index | CREATE INDEX ix_omni_contact_display_name_trgm ON public.omni_contact USING gin (display_name_folded gin_trgm_ops)
+index | CREATE INDEX ix_omni_contact_merge_log_survivor ON public.omni_contact_merge_log USING btree (organization_id, survivor_id)
+index | CREATE INDEX ix_omni_contact_merged_into ON public.omni_contact USING btree (organization_id, merged_into_id) WHERE (merged_into_id IS NOT NULL)
 index | CREATE INDEX ix_omni_contact_name_trgm ON public.omni_contact USING gin (display_name_folded gin_trgm_ops)
 index | CREATE INDEX ix_omni_contact_phone_digits ON public.omni_contact USING btree (organization_id, phone_digits)
 index | CREATE INDEX ix_omni_conversation_assignees ON public.omni_conversation USING gin (assignee_member_ids)
@@ -1198,6 +1222,7 @@ index | CREATE UNIQUE INDEX omni_channel_account_pkey ON public.omni_channel_acc
 index | CREATE UNIQUE INDEX omni_channel_account_registry_pkey ON public.omni_channel_account_registry USING btree (channel_account_id)
 index | CREATE UNIQUE INDEX omni_channel_identity_pkey ON public.omni_channel_identity USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_connector_command_pkey ON public.omni_connector_command USING btree (organization_id, id)
+index | CREATE UNIQUE INDEX omni_contact_merge_log_pkey ON public.omni_contact_merge_log USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_contact_pkey ON public.omni_contact USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_conversation_pkey ON public.omni_conversation USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_conversation_read_pkey ON public.omni_conversation_read USING btree (organization_id, conversation_id, member_id)
@@ -1263,6 +1288,7 @@ policy | omni_channel_account nx_omni_channel_account_org_isolation permissive=P
 policy | omni_channel_identity nx_omni_channel_identity_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_connector_command nx_omni_connector_command_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_contact nx_omni_contact_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | omni_contact_merge_log nx_omni_contact_merge_log_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_conversation nx_omni_conversation_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_conversation_read nx_omni_conversation_read_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_conversation_tag nx_omni_conversation_tag_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -1304,6 +1330,7 @@ table | omni_channel_account_registry kind=r rls=false force=false opts= owner=<
 table | omni_channel_identity kind=r rls=true force=true opts= owner=<owner>
 table | omni_connector_command kind=r rls=true force=true opts= owner=<owner>
 table | omni_contact kind=r rls=true force=true opts= owner=<owner>
+table | omni_contact_merge_log kind=r rls=true force=true opts= owner=<owner>
 table | omni_conversation kind=r rls=true force=true opts= owner=<owner>
 table | omni_conversation_read kind=r rls=true force=true opts= owner=<owner>
 table | omni_conversation_tag kind=r rls=true force=true opts= owner=<owner>
