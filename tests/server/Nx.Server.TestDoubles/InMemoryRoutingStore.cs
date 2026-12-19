@@ -28,12 +28,16 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
     private readonly Dictionary<(OrganizationId OrgId, Guid MemberId), AgentAvailability> _availability = [];
     private readonly TimeProvider _time;
 
-    /// <summary>Initializes a new <see cref="InMemoryRoutingStore"/> and links it for visibility evaluation.</summary>
-    public InMemoryRoutingStore(InMemoryOmnichannelStore conversations, TimeProvider? time = null)
+    /// <summary>
+    /// Initializes a new <see cref="InMemoryRoutingStore"/> and links it for visibility evaluation.
+    /// Pass the same clock the services under test use; assignment timestamps are taken from it.
+    /// </summary>
+    public InMemoryRoutingStore(InMemoryOmnichannelStore conversations, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(conversations);
+        ArgumentNullException.ThrowIfNull(time);
         _conversations = conversations;
-        _time = time ?? TimeProvider.System;
+        _time = time;
         conversations.Routing = this;
     }
 
