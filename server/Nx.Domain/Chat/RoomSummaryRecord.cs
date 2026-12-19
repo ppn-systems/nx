@@ -83,4 +83,7 @@ public sealed record RoomSummaryRecord
 
     /// <summary>Organization unit kind when this is the managed room of a class, campus or team; otherwise <see cref="OrgUnitKind.None"/>.</summary>
     public OrgUnitKind ManagedUnitKind { get; init; }
+
+    /// <summary>The caller's stored notification level for the room.</summary>
+    public NotifyLevel NotifyLevel { get; init; } = NotifyLevel.Default;
 }

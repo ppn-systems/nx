@@ -311,6 +311,80 @@ public sealed class RetentionPurgeServiceTests
         return id;
     }
 
+    [Fact]
+    public async Task Pass_PromotesRecalledAttachments_UsingNowMinusRecalledGraceAsCutoff_BeforeDeletingTheQueue()
+    {
+        DateTimeOffset now = _time.GetUtcNow();
+
+        _ = await this.Service().PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+
+        _ = await _retention.Received(1).QueueRecalledAttachmentsAsync(
+            _orgA,
+            now - RetentionPurgeService.RecalledAttachmentGrace,
+            now,
+            RetentionPurgeService.DefaultBatchSize,
+            Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+        // Promotion runs after the tombstone/audit phases and before the queue is read for deletion.
+        StorageObjectId id = this.QueueObject(_orgB);
+        _ = _retention.QueueRecalledAttachmentsAsync(_orgB, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(1);
+        RetentionPassResult result = await this.Service().PurgeOrganizationAsync(_orgB, CancellationToken.None).ConfigureAwait(true);
+        Assert.Equal(1, result.ObjectsDeleted);
+        Assert.Null(await _objects.GetObjectAsync(_orgB, id).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Pass_RecalledPromotion_StopsBatchingWhenBatchIsShort_AndCapsBatchesPerCall()
+    {
+        _ = _retention.QueueRecalledAttachmentsAsync(_orgA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), 50, Arg.Any<CancellationToken>())
+            .Returns(50, 7);
+
+        _ = await this.Service(batchSize: 50).PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+
+        _ = await _retention.Received(2).QueueRecalledAttachmentsAsync(
+            _orgA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), 50, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+        _retention.ClearReceivedCalls();
+        _ = _retention.QueueRecalledAttachmentsAsync(_orgA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), 50, Arg.Any<CancellationToken>())
+            .Returns(50);
+
+        _ = await this.Service(batchSize: 50, maxBatches: 3).PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+
+        _ = await _retention.Received(3).QueueRecalledAttachmentsAsync(
+            _orgA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), 50, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Pass_RecalledPromotion_CountsPromotedObjectsIntoObjectsQueued()
+    {
+        _ = _retention.TombstoneExpiredMessagesAsync(_orgA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new TombstoneBatchResult(2, 2));
+        _ = _retention.QueueRecalledAttachmentsAsync(_orgA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(3);
+
+        RetentionPassResult result = await this.Service().PurgeOrganizationAsync(_orgA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(5, result.ObjectsQueued);
+        Assert.Equal(2, result.MessagesTombstoned);
+    }
+
+    [Fact]
+    public async Task Pass_LegalHoldOrganization_NeverCallsQueueRecalledAttachments()
+    {
+        _ = _retention.ListOrganizationRetentionStateAsync(Arg.Any<CancellationToken>())
+            .Returns([new OrganizationRetentionState(_orgA, true)]);
+
+        await this.Service().PurgeAllAsync(CancellationToken.None).ConfigureAwait(true);
+
+        _ = await _retention.DidNotReceive().QueueRecalledAttachmentsAsync(
+            Arg.Any<OrganizationId>(), Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public void RecalledAttachmentGrace_IsMoreThanTwiceTheDownloadTicketLifetime()
+        => Assert.True(RetentionPurgeService.RecalledAttachmentGrace > 2 * StorageDomainPolicy.TicketLifetime);
+
     private RetentionPurgeService Service(
         int batchSize = 500,
         int maxBatches = 20,

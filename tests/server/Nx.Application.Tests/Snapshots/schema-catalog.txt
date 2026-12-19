@@ -1241,6 +1241,7 @@ index | CREATE INDEX ix_room_member_by_member ON public.room_member USING btree 
 index | CREATE INDEX ix_room_org_kind ON public.room USING btree (organization_id, kind) WHERE (archived_at IS NULL)
 index | CREATE INDEX ix_storage_object_org_uploader ON public.storage_object USING btree (organization_id, uploader_id, created_at DESC)
 index | CREATE INDEX ix_storage_object_pending_delete ON public.storage_object USING btree (organization_id, purge_next_attempt_at) WHERE (status = 3)
+index | CREATE INDEX ix_storage_object_recalled ON public.storage_object USING btree (organization_id, purge_requested_at) WHERE (status = 4)
 index | CREATE UNIQUE INDEX audit_log_pkey ON public.audit_log USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX conversation_label_organization_id_member_id_id_key ON public.conversation_label USING btree (organization_id, member_id, id)
 index | CREATE UNIQUE INDEX conversation_label_pkey ON public.conversation_label USING btree (organization_id, id)

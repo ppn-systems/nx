@@ -59,16 +59,7 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        List<string> knownMentionNames = new(_cache.ActiveMembers.Count + 1);
-        for (int i = 0; i < _cache.ActiveMembers.Count; i++)
-        {
-            knownMentionNames.Add(_cache.ActiveMembers[i].DisplayName);
-        }
-
-        if (!string.IsNullOrWhiteSpace(this.Account.DisplayName))
-        {
-            knownMentionNames.Add(this.Account.DisplayName);
-        }
+        IReadOnlyDictionary<Guid, string> mentionDirectory = MentionSpanResolver.BuildDirectory(_cache.ActiveMembers, this.Account.MemberId, this.Account.DisplayName);
 
         List<TimelineEntryViewModel> entries = TimelineEntryProjector.Project(
             room,
@@ -79,7 +70,7 @@ public sealed partial class WorkspaceViewModel
             _cache.ManuallyLoadedAttachments,
             this.ToggleReactionCoreAsync,
             this.StartQuoteReply, this.JumpToMessage, _cache.MarkAttachmentLoaded, this.GetAdminSenderIdSet(), this.TogglePinMessageCoreAsync, this.DownloadAttachmentAsync,
-            _onOpenMemberProfile, knownMentionNames, _cache.StarredMessages, this.OpenShareMessageModalCore, this.CopyMessageTextCoreAsync, this.ToggleStarMessageCore,
+            _onOpenMemberProfile, mentionDirectory, _cache.StarredMessages, this.OpenShareMessageModalCore, this.CopyMessageTextCoreAsync, this.ToggleStarMessageCore,
             this.MessageDetails.Show, this.DeleteMessageForMeCore, this.OpenPhotoViewer, room.AvatarBytes ?? this.ActiveRoomAvatarBytes,
             () => this.AddMembersModal.OpenCommand.Execute(null), this.DownloadMessageAttachmentAsync, this.OpenAttachmentFolderAsync,
             msgId => _cache.TryGetSavedAttachmentPath(msgId, out string? saved) ? saved : null,
@@ -288,7 +279,7 @@ public sealed partial class WorkspaceViewModel
 
     private void AppendOrReplaceMessage(Guid roomId, ChatMessageItem message)
     {
-        (bool isNewMessage, string roomTitle, bool isRoomMuted) = _cache.AppendOrReplaceMessage(
+        (bool isNewMessage, string roomTitle, bool isSuppressed) = _cache.AppendOrReplaceMessage(
             roomId,
             message,
             this.ActiveRoomId,
@@ -297,7 +288,7 @@ public sealed partial class WorkspaceViewModel
 
         this.RefreshConversationList();
 
-        if (isNewMessage && !message.IsMine && !isRoomMuted)
+        if (isNewMessage && !message.IsMine && !isSuppressed)
         {
             _onIncomingNotificationCandidate?.Invoke(roomId, roomTitle, message.SenderName);
         }

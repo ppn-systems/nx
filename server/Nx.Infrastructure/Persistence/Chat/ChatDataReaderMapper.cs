@@ -153,6 +153,7 @@ internal static class ChatDataReaderMapper
             PinnedMessageId = pinnedMsgGuid is { } pm ? new MessageId(pm) : null,
             PinnedMessagePreview = reader.GetString(22),
             ManagedUnitKind = OrgUnitRules.KindFromManagedSource(reader.GetString(23)),
+            NotifyLevel = (NotifyLevel)reader.GetInt16(24),
         };
     }
 
@@ -181,6 +182,7 @@ internal static class ChatDataReaderMapper
             HighlightAdminMessages = reader.GetBoolean(15),
             AllowNewMemberHistory = reader.GetBoolean(16),
             DisappearingSeconds = reader.GetInt32(17),
+            NotifyLevel = (NotifyLevel)reader.GetInt16(18),
         };
     }
 

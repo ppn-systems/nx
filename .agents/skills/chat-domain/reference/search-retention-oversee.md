@@ -89,10 +89,15 @@ org offboarding ──▶ export (if contracted) ──▶ full purge of org row
   the stream keeps its sequence (`mod_seq` is not bumped). Disappearing messages are tombstoned 1 h after `expires_at`; history that
   every member has cleared (`MIN(room_member.cleared_before_seq)`, rooms with `allow_new_member_history = false`) is tombstoned only
   when `NX_RETENTION_PURGE_CLEARED_HISTORY=true`, tracked by the server-side watermark `room.purged_below_seq`. The watermark is
-  not returned by `SyncRooms` yet, so clients do not drop purged ranges from it. `mention_count` is not corrected.
+  not returned by `SyncRooms` yet, so clients do not drop purged ranges from it. The purge recomputes `room_member.mention_count` (the `MarkRoomRead` predicate) for the
+  members whose mention rows it deletes; rows locked by a concurrent writer are skipped and healed by the next `MarkRoomRead`.
+  Tombstoned messages are not deleted, so any table that relies on `ON DELETE CASCADE` from `message` (the planned
+  `message_reaction`) is NOT cleaned by the purge and needs an explicit delete.
 - Attachment objects of tombstoned messages go through a durable queue: `storage_object.status = 3 (PendingDelete)` with attempt
   counters and exponential backoff (2^n minutes, capped at 6 h). The row is deleted only after `IStoredObjectInspector.DeleteAsync`
-  confirms the object is gone; objects still referenced by another message are not queued.
+  confirms the object is gone; objects still referenced by another message are not queued. Recalled attachments follow the same
+  queue: `Recalled (4)` objects (`purge_requested_at` = recall time) are promoted to `PendingDelete (3)` once
+  `RetentionPurgeService.RecalledAttachmentGrace` (1 h) has passed, unless the organization or room is under legal hold.
 - Member erasure request (Law 91/2025 data-subject rights): the member profile is scrubbed and flagged with
   `member.erased_at`; **messages are never deleted or rewritten**. Chat reads join that flag and set
   `MessageWire.SenderErased` (false on write-returning paths, since the writer is not erased), and clients render the

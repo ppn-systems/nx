@@ -101,6 +101,9 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     public Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default)
         => _socket.DeleteRoomAsync(roomId, ct);
 
+    public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
+        => _socket.SetRoomNotifyLevelAsync(roomId, level, ct);
+
     public Task<OpStatus> SetRoomPreferenceAsync(
         Guid roomId,
         bool isPinned,

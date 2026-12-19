@@ -48,9 +48,11 @@ internal static class RetentionSql
             DELETE FROM message_mention mm
             USING victims v
             WHERE mm.organization_id = $1::uuid AND mm.room_id = v.room_id AND mm.seq = v.seq
-            RETURNING 1
+            RETURNING mm.room_id, mm.member_id
         )
-        SELECT attachment_object_id FROM tomb;
+        SELECT t.attachment_object_id, NULL::uuid AS mention_room_id, NULL::uuid AS mention_member_id FROM tomb t
+        UNION ALL
+        SELECT NULL::uuid, x.room_id, x.member_id FROM mentions x;
         """;
 
     internal const string TombstoneClearedMessages = """
@@ -90,9 +92,11 @@ internal static class RetentionSql
             DELETE FROM message_mention mm
             USING victims v
             WHERE mm.organization_id = $1::uuid AND mm.room_id = v.room_id AND mm.seq = v.seq
-            RETURNING 1
+            RETURNING mm.room_id, mm.member_id
         )
-        SELECT attachment_object_id FROM tomb;
+        SELECT t.attachment_object_id, NULL::uuid AS mention_room_id, NULL::uuid AS mention_member_id FROM tomb t
+        UNION ALL
+        SELECT NULL::uuid, x.room_id, x.member_id FROM mentions x;
         """;
 
     // Runs as a second statement in the tombstone transaction so the NOT EXISTS checks already see the cleared message rows.
@@ -108,6 +112,49 @@ internal static class RetentionSql
           AND s.id = ANY($2::uuid[])
           AND NOT EXISTS (SELECT 1 FROM message x WHERE x.organization_id = $1::uuid AND x.attachment_object_id = s.id)
           AND NOT EXISTS (SELECT 1 FROM omni_message o WHERE o.organization_id = $1::uuid AND o.attachment_object_id = s.id);
+        """;
+
+    // Same shape as ChatSql.LockMentionTargets but never waits: a pair locked by a concurrent send or MarkRoomRead is skipped and healed by the
+    // next MarkRoomRead (a full recompute).
+    internal const string LockMentionTargetsSkipLocked = """
+        SELECT rm.room_id, rm.member_id
+        FROM room_member rm
+        JOIN unnest($2::uuid[], $3::uuid[]) AS t(room_id, member_id)
+          ON rm.room_id = t.room_id AND rm.member_id = t.member_id
+        WHERE rm.organization_id = $1
+        ORDER BY rm.room_id, rm.member_id
+        FOR UPDATE OF rm SKIP LOCKED;
+        """;
+
+    // One predicate for recall and purge.
+    internal const string RecomputeMentionCounts = Chat.ChatSql.RecomputeMentionCounts;
+
+    // Promotes Recalled chat attachments whose grace has passed to the PendingDelete queue; the existing delete step then removes the blob and the
+    // row only after IStoredObjectInspector confirms. $2 = recalled-before cutoff, $3 = now, $4 = limit.
+    internal const string QueueRecalledChatAttachments = $"""
+        WITH due AS (
+            SELECT s.id
+            FROM storage_object s
+            WHERE s.organization_id = $1::uuid
+              AND s.purpose = {StorageObjectPurposeChatAttachment}
+              AND s.status = {StorageObjectStatusRecalled}
+              AND COALESCE(s.purge_requested_at, '-infinity'::timestamptz) <= $2::timestamptz
+              AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = s.organization_id AND o.legal_hold)
+              AND (s.room_id IS NULL OR NOT EXISTS (
+                      SELECT 1 FROM room r WHERE r.organization_id = s.organization_id AND r.id = s.room_id AND r.legal_hold))
+              AND NOT EXISTS (SELECT 1 FROM message x WHERE x.organization_id = $1::uuid AND x.attachment_object_id = s.id)
+              AND NOT EXISTS (SELECT 1 FROM omni_message o2 WHERE o2.organization_id = $1::uuid AND o2.attachment_object_id = s.id)
+            ORDER BY s.purge_requested_at NULLS FIRST, s.id
+            LIMIT $4::integer
+            FOR UPDATE OF s SKIP LOCKED
+        )
+        UPDATE storage_object s
+        SET status = {StorageObjectStatusPendingDelete},
+            purge_requested_at = COALESCE(s.purge_requested_at, $3::timestamptz),
+            purge_attempts = 0,
+            purge_next_attempt_at = $3::timestamptz
+        FROM due d
+        WHERE s.organization_id = $1::uuid AND s.id = d.id AND s.status = {StorageObjectStatusRecalled};
         """;
 
     internal const string ListClearedHistoryRooms = """

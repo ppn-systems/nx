@@ -42,10 +42,12 @@ internal static partial class ChatSql
         RETURNING {MessageColumns};
         """;
 
-    // Download authorization only serves Committed objects, so retiring the object denies every later download; the purge itself is a separate sweep.
+    // Download authorization only serves Committed objects, so retiring the object denies every later download. purge_requested_at records the
+    // recall time ($4); the retention purge promotes the object to the delete queue once the recalled-attachment grace has passed.
     internal const string RetireRecalledAttachmentObject = $"""
         UPDATE storage_object
-        SET status = {StorageObjectStatusRecalled}
+        SET status = {StorageObjectStatusRecalled},
+            purge_requested_at = $4::timestamptz
         WHERE organization_id = $1 AND room_id = $2 AND id = $3
           AND purpose = {StorageObjectPurposeChatAttachment} AND status = {StorageObjectStatusCommitted};
         """;
@@ -53,14 +55,37 @@ internal static partial class ChatSql
     internal const string DeleteRecalledMessageMentions = """
         DELETE FROM message_mention
         WHERE organization_id = $1 AND room_id = $2 AND seq = $3
-        RETURNING member_id;
+        RETURNING room_id, member_id;
         """;
 
-    internal const string DecrementMentionCountsForRecall = """
-        UPDATE room_member
-        SET mention_count = GREATEST(0, mention_count - 1)
-        WHERE organization_id = $1 AND room_id = $2 AND member_id = ANY($3::uuid[])
-          AND last_read_seq < $4 AND cleared_before_seq < $4;
+    // Locks exactly the (room, member) pairs whose mention rows were deleted, in a stable order. The recompute below is a separate statement
+    // so it takes a fresh snapshot after the lock and counts a send that committed in between.
+    internal const string LockMentionTargets = """
+        SELECT rm.room_id, rm.member_id
+        FROM room_member rm
+        JOIN unnest($2::uuid[], $3::uuid[]) AS t(room_id, member_id)
+          ON rm.room_id = t.room_id AND rm.member_id = t.member_id
+        WHERE rm.organization_id = $1
+        ORDER BY rm.room_id, rm.member_id
+        FOR UPDATE OF rm;
+        """;
+
+    // Idempotent: same predicate as MarkRoomRead (recalled and expired messages are excluded), applied to exactly the given pairs.
+    internal const string RecomputeMentionCounts = """
+        UPDATE room_member rm
+        SET mention_count = (
+            SELECT count(*)::integer
+            FROM message_mention mm
+            JOIN message m
+              ON m.organization_id = mm.organization_id AND m.room_id = mm.room_id AND m.seq = mm.seq
+            WHERE mm.organization_id = rm.organization_id
+              AND mm.room_id = rm.room_id
+              AND mm.member_id = rm.member_id
+              AND mm.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
+              AND m.recalled_at IS NULL
+              AND (m.expires_at IS NULL OR m.expires_at > $4::timestamptz))
+        FROM unnest($2::uuid[], $3::uuid[]) AS t(room_id, member_id)
+        WHERE rm.organization_id = $1 AND rm.room_id = t.room_id AND rm.member_id = t.member_id;
         """;
 
     internal const string DeletePendingNotificationsForMessage = $"""
