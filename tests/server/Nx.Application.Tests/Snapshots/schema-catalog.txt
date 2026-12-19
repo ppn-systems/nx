@@ -76,6 +76,10 @@ column | member.password_hash text notnull=false gen= ident= default= collation=
 column | member.permission_epoch integer notnull=true gen= ident= default=1 collation=-
 column | member.phone_number text notnull=true gen= ident= default=''::text collation="default"
 column | member.status smallint notnull=true gen= ident= default= collation=-
+column | member_privacy_ack.acknowledged_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | member_privacy_ack.member_id uuid notnull=true gen= ident= default= collation=-
+column | member_privacy_ack.notice_version integer notnull=true gen= ident= default= collation=-
+column | member_privacy_ack.organization_id uuid notnull=true gen= ident= default= collation=-
 column | member_role.assigned_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | member_role.expires_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | member_role.member_id uuid notnull=true gen= ident= default= collation=-
@@ -450,6 +454,9 @@ constraint | friendship friendship_organization_id_member_low_id_fkey FOREIGN KE
 constraint | friendship friendship_pkey PRIMARY KEY (organization_id, member_low_id, member_high_id) deferrable=false validated=true
 constraint | member member_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | member member_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | member_privacy_ack member_privacy_ack_notice_version_check CHECK ((notice_version > 0)) deferrable=false validated=true
+constraint | member_privacy_ack member_privacy_ack_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | member_privacy_ack member_privacy_ack_pkey PRIMARY KEY (organization_id, member_id, notice_version) deferrable=false validated=true
 constraint | member_role member_role_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
 constraint | member_role member_role_organization_id_role_id_fkey FOREIGN KEY (organization_id, role_id) REFERENCES organization_role(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
 constraint | member_role member_role_pkey PRIMARY KEY (organization_id, member_id, role_id) deferrable=false validated=true
@@ -698,6 +705,16 @@ grant-table | member nx_app DELETE grantable=false
 grant-table | member nx_app INSERT grantable=false
 grant-table | member nx_app SELECT grantable=false
 grant-table | member nx_app UPDATE grantable=false
+grant-table | member_privacy_ack <owner> DELETE grantable=false
+grant-table | member_privacy_ack <owner> INSERT grantable=false
+grant-table | member_privacy_ack <owner> MAINTAIN grantable=false
+grant-table | member_privacy_ack <owner> REFERENCES grantable=false
+grant-table | member_privacy_ack <owner> SELECT grantable=false
+grant-table | member_privacy_ack <owner> TRIGGER grantable=false
+grant-table | member_privacy_ack <owner> TRUNCATE grantable=false
+grant-table | member_privacy_ack <owner> UPDATE grantable=false
+grant-table | member_privacy_ack nx_app INSERT grantable=false
+grant-table | member_privacy_ack nx_app SELECT grantable=false
 grant-table | member_role <owner> DELETE grantable=false
 grant-table | member_role <owner> INSERT grantable=false
 grant-table | member_role <owner> MAINTAIN grantable=false
@@ -1120,6 +1137,7 @@ index | CREATE UNIQUE INDEX device_session_token_lookup_pkey ON public.device_se
 index | CREATE UNIQUE INDEX friend_request_pkey ON public.friend_request USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX friendship_pkey ON public.friendship USING btree (organization_id, member_low_id, member_high_id)
 index | CREATE UNIQUE INDEX member_pkey ON public.member USING btree (organization_id, id)
+index | CREATE UNIQUE INDEX member_privacy_ack_pkey ON public.member_privacy_ack USING btree (organization_id, member_id, notice_version)
 index | CREATE UNIQUE INDEX member_role_pkey ON public.member_role USING btree (organization_id, member_id, role_id)
 index | CREATE UNIQUE INDEX message_mention_pkey ON public.message_mention USING btree (organization_id, room_id, seq, member_id)
 index | CREATE UNIQUE INDEX message_organization_id_room_id_id_key ON public.message USING btree (organization_id, room_id, id)
@@ -1182,6 +1200,7 @@ policy | device_session nx_device_session_org_isolation permissive=PERMISSIVE ro
 policy | friend_request nx_friend_request_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | friendship nx_friendship_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | member nx_member_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | member_privacy_ack nx_member_privacy_ack_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
 policy | member_role nx_member_role_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | message nx_message_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | message_mention nx_message_mention_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -1219,6 +1238,7 @@ table | device_session_token_lookup kind=r rls=false force=false opts= owner=<ow
 table | friend_request kind=r rls=true force=true opts= owner=<owner>
 table | friendship kind=r rls=true force=true opts= owner=<owner>
 table | member kind=r rls=true force=true opts= owner=<owner>
+table | member_privacy_ack kind=r rls=true force=true opts= owner=<owner>
 table | member_role kind=r rls=true force=true opts= owner=<owner>
 table | message kind=r rls=true force=true opts= owner=<owner>
 table | message_mention kind=r rls=true force=true opts= owner=<owner>
