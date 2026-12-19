@@ -13,7 +13,7 @@
 <div class="card">
     @if (_screen.IsLoaded)
     {
-        <label class="check"><input type="checkbox" id="settings-chat-receipts" checked="@_screen.ChatReceiptsEnabled" disabled="@(_screen.IsBusy || !_screen.CanManage)" @onchange="OnChatReceiptsChanged" /><span>@L["Settings_ChatReceipts_Label"]</span></label>
+        <label class="check"><input @key="_renderVersion" type="checkbox" id="settings-chat-receipts" checked="@_screen.ChatReceiptsEnabled" disabled="@(_screen.IsBusy || !_screen.CanManage)" @onchange="OnChatReceiptsChanged" /><span>@L["Settings_ChatReceipts_Label"]</span></label>
         <p class="field__help">@L["Settings_ChatReceipts_Hint"]</p>
         @if (_screen.SaveErrorKey is not null)
         {
@@ -38,6 +38,7 @@
 @code {
     private OrganizationSettingsScreen _screen = default!;
     private bool _wasOffline;
+    private int _renderVersion;
 
     protected override async Task OnInitializedAsync()
     {
@@ -56,6 +57,12 @@
         if (saved)
         {
             Toasts.Show(ToastKind.Success, "Toast_SettingsSaved");
+        }
+        else
+        {
+            // The click already flipped the DOM checkbox; the model value did not change, so Blazor would not patch it back.
+            // A new key re-creates the input from the last known server value.
+            _renderVersion++;
         }
 
         StateHasChanged();
