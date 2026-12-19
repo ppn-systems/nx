@@ -53,6 +53,9 @@ public interface IChatWorkspaceSession : IAsyncDisposable
     /// <summary>Advances the read cursor for <paramref name="roomId"/>.</summary>
     Task MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default);
 
+    /// <summary>Other members' typing and read positions (ephemeral presence).</summary>
+    IRoomPresenceSource Presence { get; }
+
     /// <summary>Notifies the room whether the local user is currently typing.</summary>
     Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default);
 

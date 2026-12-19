@@ -42,7 +42,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly RoomDraftStore _draftStore = new();
     private readonly RoomPhotoViewerAdapter _photoViewer;
     private readonly ComposerMentionTracker _mentions = new();
-    private Func<Task<string?>>? _clipboardTextProvider;
+    private readonly Func<Task<string?>>? _clipboardTextProvider;
     private WorkspacePreferences _prefs = new();
     private bool _lastSentTypingState;
     private Guid _lastTypingRoomId;
@@ -205,9 +205,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             () => this.IsComposerVisible,
             () => this.IsMobileToolsOpen = false,
             this.SendPlainMessageDirectAsync);
-        this.MessageDetails = new MessageDetailsModalViewModel(
-            _loc,
-            roomId => _cache.FindRoom(roomId)?.Title ?? this.ActiveRoomTitle);
+        this.Presence = new RoomPresenceViewModel(_session.Presence, this, () => _cache.ActiveMembers, _session.Account.MemberId, () => _prefs.SendTypingIndicator, _dispatcher, _time, _loc, this.RebuildTimeline);
+        this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? this.ActiveRoomTitle, this.Presence.SeenByDetailText);
         this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, this, new MessageJumpCoordinator(this, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync, id => _cache.FindRoom(id)?.Title));
         this.Management = new RoomManagementViewModel(
             _session,
@@ -247,9 +246,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Opens the Photo Viewer focused on the image attached to <paramref name="targetMessageId"/>.</summary>
     public void OpenPhotoViewer(Guid targetMessageId) => _photoViewer.Open(targetMessageId);
-
-    /// <summary>Updates the clipboard text provider used when <see cref="UserPreferences.SuggestClipboardLinks"/> is enabled.</summary>
-    public void SetClipboardTextProvider(Func<Task<string?>>? provider) => _clipboardTextProvider = provider;
 
     /// <summary>Raised when the View should scroll the timeline to the bottom.</summary>
     public event Action? ScrollToBottomRequested;
@@ -320,6 +316,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Message Details modal.</summary>
     public MessageDetailsModalViewModel MessageDetails { get; }
+
+    /// <summary>Typing indicator and "seen by" state of the active room.</summary>
+    public RoomPresenceViewModel Presence { get; }
 
     /// <summary>In-chat search of the details drawer.</summary>
     public RoomInChatSearchViewModel InChatSearch { get; }
@@ -1116,6 +1115,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.OmnichannelPermissionsChanged -= this.OnSessionOmnichannelPermissionsChanged;
         _session.ContactsChanged -= this.OnSessionContactsChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
+        this.Presence.Dispose();
         await _session.DisposeAsync().ConfigureAwait(true);
     }
 

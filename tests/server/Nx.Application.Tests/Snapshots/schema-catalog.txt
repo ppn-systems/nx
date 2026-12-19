@@ -373,6 +373,7 @@ column | org_unit_member.assigned_by uuid notnull=true gen= ident= default= coll
 column | org_unit_member.member_id uuid notnull=true gen= ident= default= collation=-
 column | org_unit_member.organization_id uuid notnull=true gen= ident= default= collation=-
 column | org_unit_member.unit_id uuid notnull=true gen= ident= default= collation=-
+column | organization.chat_receipts_enabled boolean notnull=true gen= ident= default=true collation=-
 column | organization.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | organization.home_websocket_url text notnull=false gen= ident= default= collation="default"
 column | organization.id uuid notnull=true gen= ident= default= collation=-

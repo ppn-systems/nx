@@ -100,6 +100,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _channelQuickRepliesSub = _socket.SubscribeQuickRepliesChanged(_quickReplies.OnChangedHint);
         _channelContactSub = _socket.SubscribeChannelContactChanged(_channelContacts.OnPush);
         _permissionsSub = _socket.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush);
+        this.Presence = new RoomPresenceBridge(socket, account.MemberId);
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
 
         // Push registration starts only now, after authentication; it never blocks and never throws into the UI.
@@ -121,6 +122,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public ServerAccountDescriptor Account { get; private set; }
+
+    /// <inheritdoc />
+    public IRoomPresenceSource Presence { get; }
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
@@ -374,12 +378,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
-    {
-        _ = roomId;
-        _ = isTyping;
-        _ = ct;
-        return Task.CompletedTask;
-    }
+        => this.Presence.SendTypingAsync(roomId, isTyping, ct);
 
     /// <inheritdoc />
     public async Task<ConversationRoomItem> CreateChannelAsync(
@@ -514,6 +513,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _channelQuickRepliesSub.Dispose();
         _channelContactSub.Dispose();
         _permissionsSub.Dispose();
+        this.Presence.Dispose();
         _objectTransfer.Dispose();
         if (_push is not null)
         {

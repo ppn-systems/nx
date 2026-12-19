@@ -30,7 +30,9 @@ internal sealed class SessionMaterialProtector : IDisposable
     private const int TagSize = 16;
     private const int HeaderSize = 1 + NonceSize + TagSize;
 
-    private readonly AesGcm _aes;
+    // AesGcm instances are not thread-safe (one native cipher context each), so one is created per call from this key.
+    private readonly byte[] _key;
+    private volatile bool _disposed;
 
     public SessionMaterialProtector(ReadOnlySpan<byte> key)
     {
@@ -39,13 +41,13 @@ internal sealed class SessionMaterialProtector : IDisposable
             throw new ArgumentException("The session material key must be exactly 32 bytes.", nameof(key));
         }
 
-        _aes = new AesGcm(key, TagSize);
+        _key = key.ToArray();
     }
 
     public byte[] Protect(OrganizationId organizationId, Guid channelAccountId, ZaloSessionMaterial material)
     {
         ArgumentNullException.ThrowIfNull(material);
-
+        byte[] key = this.CopyKey();
         byte[] plaintext = JsonSerializer.SerializeToUtf8Bytes(material, ZaloJsonContext.Default.ZaloSessionMaterial);
         try
         {
@@ -53,7 +55,8 @@ internal sealed class SessionMaterialProtector : IDisposable
             blob[0] = Version;
             Span<byte> nonce = blob.AsSpan(1, NonceSize);
             RandomNumberGenerator.Fill(nonce);
-            _aes.Encrypt(
+            using AesGcm aes = new(key, TagSize);
+            aes.Encrypt(
                 nonce,
                 plaintext,
                 blob.AsSpan(HeaderSize),
@@ -64,6 +67,7 @@ internal sealed class SessionMaterialProtector : IDisposable
         finally
         {
             CryptographicOperations.ZeroMemory(plaintext);
+            CryptographicOperations.ZeroMemory(key);
         }
     }
 
@@ -74,10 +78,12 @@ internal sealed class SessionMaterialProtector : IDisposable
             throw new SessionMaterialUnreadableException();
         }
 
+        byte[] key = this.CopyKey();
         byte[] plaintext = new byte[blob.Length - HeaderSize];
         try
         {
-            _aes.Decrypt(
+            using AesGcm aes = new(key, TagSize);
+            aes.Decrypt(
                 blob.Slice(1, NonceSize),
                 blob[HeaderSize..],
                 blob.Slice(1 + NonceSize, TagSize),
@@ -94,10 +100,30 @@ internal sealed class SessionMaterialProtector : IDisposable
         finally
         {
             CryptographicOperations.ZeroMemory(plaintext);
+            CryptographicOperations.ZeroMemory(key);
         }
     }
 
-    public void Dispose() => _aes.Dispose();
+    public void Dispose()
+    {
+        _disposed = true;
+        CryptographicOperations.ZeroMemory(_key);
+    }
+
+    // Dispose sets the flag before zeroing the stored key, so a copy that finished while the flag was still clear
+    // is a complete key; a flag seen after the copy means the copy may be partly zeroed and is discarded.
+    private byte[] CopyKey()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        byte[] key = (byte[])_key.Clone();
+        if (_disposed)
+        {
+            CryptographicOperations.ZeroMemory(key);
+            throw new ObjectDisposedException(nameof(SessionMaterialProtector));
+        }
+
+        return key;
+    }
 
     private static byte[] AssociatedData(OrganizationId organizationId, Guid channelAccountId)
         => Encoding.UTF8.GetBytes($"nx-zalo-session:v1:{organizationId.Value:D}:{channelAccountId:D}");

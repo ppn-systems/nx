@@ -104,6 +104,10 @@ public sealed class SessionLifecycleReconnectTests
 
         for (int step = 0; step < 3; step++)
         {
+            // The backoff timer for the failed attempt must be registered before time moves; advancing earlier
+            // skips it and the next attempt never fires.
+            int timers = step + 1;
+            await Spin.UntilAsync(() => h.Time.TimersCreated == timers, "backoff timer " + timers).ConfigureAwait(true);
             TimeSpan delay = ReconnectBackoff.DelayFor(step, 0.5);
             h.Time.Advance(delay - s_ms);
             await Spin.YieldManyAsync().ConfigureAwait(true);
