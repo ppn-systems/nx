@@ -574,17 +574,6 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         }
     }
 
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            object? value = await cmd.ExecuteScalarAsync().ConfigureAwait(false);
-            return (T)value!;
-        }
-    }
-
     private sealed record Fixture(
         OrganizationId Org,
         Guid AccountA,
