@@ -25,7 +25,7 @@ public sealed class AvatarBytesHydrator
     private readonly SemaphoreSlim _gate = new(MaxConcurrency, MaxConcurrency);
     private readonly Lock _sync = new();
     private readonly Dictionary<Guid, byte[]> _bytes = [];
-    private readonly Dictionary<Guid, List<Action<byte[]>>> _pending = [];
+    private readonly Dictionary<Guid, PendingLoad> _pending = [];
 
     /// <summary>Initializes a new <see cref="AvatarBytesHydrator"/>.</summary>
     public AvatarBytesHydrator(IObjectStorageWorkspaceSession storage, IUIDispatcher dispatcher)
@@ -57,14 +57,23 @@ public sealed class AvatarBytesHydrator
     /// runs on the UI dispatcher once the (single, shared) background load completes.
     /// </summary>
     public void Request(Guid objectId, Action<byte[]> onReady)
+        => _ = this.RequestAsync(objectId, onReady);
+
+    /// <summary>
+    /// Requests avatar bytes exactly like <see cref="Request"/> and returns a task that completes when the load this
+    /// request belongs to has finished; used by tests and callers that must sequence after hydration.
+    /// </summary>
+    /// <remarks>The task never faults. It is already completed for an empty id or a memoized hit.</remarks>
+    public Task RequestAsync(Guid objectId, Action<byte[]> onReady)
     {
         ArgumentNullException.ThrowIfNull(onReady);
         if (objectId == Guid.Empty)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         byte[]? memo;
+        PendingLoad? load = null;
         bool start = false;
         lock (_sync)
         {
@@ -72,13 +81,14 @@ public sealed class AvatarBytesHydrator
             {
                 // Invoke outside the lock below.
             }
-            else if (_pending.TryGetValue(objectId, out List<Action<byte[]>>? waiters))
+            else if (_pending.TryGetValue(objectId, out load))
             {
-                waiters.Add(onReady);
+                load.Waiters.Add(onReady);
             }
             else
             {
-                _pending[objectId] = [onReady];
+                load = new PendingLoad(onReady);
+                _pending[objectId] = load;
                 start = true;
             }
         }
@@ -86,66 +96,85 @@ public sealed class AvatarBytesHydrator
         if (memo is not null)
         {
             onReady(memo);
-            return;
+            return Task.CompletedTask;
         }
 
         if (start)
         {
-            _ = Task.Run(() => this.LoadAsync(objectId));
+            PendingLoad started = load!;
+            _ = Task.Run(() => this.LoadAsync(objectId, started));
         }
+
+        return load!.Done.Task;
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fire-and-forget best-effort hydration must never leak unobserved exceptions.")]
-    private async Task LoadAsync(Guid objectId)
+    private async Task LoadAsync(Guid objectId, PendingLoad load)
     {
-        byte[]? bytes = null;
         try
         {
-            await _gate.WaitAsync().ConfigureAwait(false);
+            byte[]? bytes = null;
             try
             {
-                if (_storage.IsObjectCachedLocally(objectId))
+                await _gate.WaitAsync().ConfigureAwait(false);
+                try
                 {
-                    bytes = await _storage.TryReadCachedObjectBytesAsync(objectId).ConfigureAwait(false);
-                }
+                    if (_storage.IsObjectCachedLocally(objectId))
+                    {
+                        bytes = await _storage.TryReadCachedObjectBytesAsync(objectId).ConfigureAwait(false);
+                    }
 
-                if (bytes is not { Length: > 0 })
+                    if (bytes is not { Length: > 0 })
+                    {
+                        bytes = await _storage.DownloadObjectBytesAsync(objectId).ConfigureAwait(false);
+                    }
+                }
+                finally
                 {
-                    bytes = await _storage.DownloadObjectBytesAsync(objectId).ConfigureAwait(false);
+                    _ = _gate.Release();
                 }
             }
-            finally
+            catch (Exception)
             {
-                _ = _gate.Release();
+                // Best-effort: a later Request may retry; never log payloads.
+                bytes = null;
+            }
+
+            List<Action<byte[]>> callbacks;
+            lock (_sync)
+            {
+                _ = _pending.Remove(objectId);
+                callbacks = load.Waiters;
+                if (bytes is { Length: > 0 })
+                {
+                    _bytes[objectId] = bytes;
+                }
+            }
+
+            if (bytes is not { Length: > 0 })
+            {
+                return;
+            }
+
+            byte[] ready = bytes;
+            for (int i = 0; i < callbacks.Count; i++)
+            {
+                Action<byte[]> cb = callbacks[i];
+                _dispatcher.Post(() => cb(ready));
             }
         }
-        catch (Exception)
+        finally
         {
-            // Best-effort: a later Request may retry; never log payloads.
-            bytes = null;
+            _ = load.Done.TrySetResult();
         }
+    }
 
-        List<Action<byte[]>> callbacks;
-        lock (_sync)
-        {
-            _ = _pending.Remove(objectId, out List<Action<byte[]>>? waiters);
-            callbacks = waiters ?? [];
-            if (bytes is { Length: > 0 })
-            {
-                _bytes[objectId] = bytes;
-            }
-        }
+    private sealed class PendingLoad
+    {
+        public PendingLoad(Action<byte[]> first) => this.Waiters = [first];
 
-        if (bytes is not { Length: > 0 })
-        {
-            return;
-        }
+        public List<Action<byte[]>> Waiters { get; }
 
-        byte[] ready = bytes;
-        for (int i = 0; i < callbacks.Count; i++)
-        {
-            Action<byte[]> cb = callbacks[i];
-            _dispatcher.Post(() => cb(ready));
-        }
+        public TaskCompletionSource Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 }
