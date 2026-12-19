@@ -81,4 +81,17 @@ internal static class SqlEnumValues
 
     public const string QuickReplyScopeOrganization = "1";
     public const string QuickReplyScopePersonal = "2";
+
+    public const string DataSubjectRequestStatusQueued = "1";
+    public const string DataSubjectRequestStatusRunning = "2";
+    public const string DataSubjectRequestStatusCompleted = "3";
+    public const string DataSubjectRequestStatusFailed = "4";
+    public const string DataSubjectRequestStatusExpired = "5";
+    public const string DataSubjectRequestStatusBlocked = "6";
+
+    public const string DataSubjectRequestKindExport = "1";
+    public const string DataSubjectRequestKindMemberErasure = "2";
+    public const string DataSubjectRequestKindContactErasure = "3";
+
+    public const string StorageObjectPurposeDataExport = "6";
 }

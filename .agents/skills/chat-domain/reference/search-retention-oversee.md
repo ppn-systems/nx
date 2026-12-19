@@ -65,9 +65,10 @@ org offboarding ──▶ export (if contracted) ──▶ full purge of org row
 - Attachment objects of tombstoned messages go through a durable queue: `storage_object.status = 3 (PendingDelete)` with attempt
   counters and exponential backoff (2^n minutes, capped at 6 h). The row is deleted only after `IStoredObjectInspector.DeleteAsync`
   confirms the object is gone; objects still referenced by another message are not queued.
-- Member erasure request (Law 91/2025 data-subject rights): deactivate + anonymize
-  profile (name → "Former member", email cleared); message content handling TBD with
-  legal (org is controller of work communications). Log the request and outcome.
+- Member erasure request (Law 91/2025 data-subject rights): the member profile is scrubbed and flagged with
+  `member.erased_at`; **messages are never deleted or rewritten**. Chat reads join that flag and set
+  `MessageWire.SenderErased` (false on write-returning paths, since the writer is not erased), and clients render the
+  localized "Deleted user" author label. See `vietnam-pdp-compliance.md` section 3 for scope and residual data.
 - Object deletion is async with retries; a DB row is marked `purged` only after the
   storage delete succeeds or is confirmed missing.
 - Backups: purge cannot reach backups; document backup retention so total retention =
