@@ -13,7 +13,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Testcontainers.PostgreSql;
+using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -33,9 +33,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         "omni_connector_command",
     ];
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
-        .Build();
+    private readonly PostgresTestDatabase _postgres = new();
 
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;

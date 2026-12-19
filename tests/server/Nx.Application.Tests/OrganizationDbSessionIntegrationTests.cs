@@ -12,7 +12,7 @@ using Nx.Domain.Identity;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence;
-using Testcontainers.PostgreSql;
+using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -22,9 +22,7 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
 {
     private const string MemberProbe = "SELECT organization_id FROM member;";
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
-        .Build();
+    private readonly PostgresTestDatabase _postgres = new();
 
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;

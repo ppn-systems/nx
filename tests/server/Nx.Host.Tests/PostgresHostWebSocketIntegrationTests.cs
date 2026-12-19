@@ -23,7 +23,6 @@ using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
-using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace Nx.Host.Tests;
@@ -32,9 +31,7 @@ namespace Nx.Host.Tests;
 [Collection("NxHostWebSocket")]
 public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
-        .Build();
+    private readonly PostgresTestDatabase _postgres = new();
 
     private string _tempDir = string.Empty;
     private NpgsqlDataSource? _adminDataSource;

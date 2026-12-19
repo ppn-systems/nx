@@ -23,7 +23,6 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
-using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -35,9 +34,7 @@ namespace Nx.Application.Tests;
 [Trait("Category", "Integration")]
 public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
-        .Build();
+    private readonly PostgresTestDatabase _postgres = new();
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _identity = new();

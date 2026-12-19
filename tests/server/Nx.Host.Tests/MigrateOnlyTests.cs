@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Persistence;
-using Testcontainers.PostgreSql;
+using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Host.Tests;
@@ -44,7 +44,7 @@ public sealed class MigrateOnlyTests
     [Fact]
     public async Task Success_ExitsZero_AndAppliesMigrations()
     {
-        PostgreSqlContainer postgres = new PostgreSqlBuilder().WithImage("postgres:17-alpine").Build();
+        PostgresTestDatabase postgres = new(empty: true);
         await postgres.StartAsync();
         try
         {

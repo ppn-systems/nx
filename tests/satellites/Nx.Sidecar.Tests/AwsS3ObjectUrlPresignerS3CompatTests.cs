@@ -22,24 +22,21 @@ namespace Nx.Sidecar.Tests;
 /// MinIO no longer publishes pullable community images; signatures are verified via an identities file.
 /// </summary>
 [Trait("Category", "Integration")]
-public sealed class AwsS3ObjectUrlPresignerS3CompatTests : IAsyncLifetime
+public sealed class AwsS3ObjectUrlPresignerS3CompatTests : IClassFixture<SeaweedS3Fixture>
 {
-    private const string AccessKey = "nxtestaccesskey";
-    private const string SecretKey = "nxtestsecretkey1234567890abcdef";
-    private const string S3Json =
-        "{\"identities\":[{\"name\":\"admin\",\"credentials\":[{\"accessKey\":\"" + AccessKey + "\",\"secretKey\":\"" + SecretKey
-        + "\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]}]}";
+    private const string AccessKey = SeaweedS3Fixture.AccessKey;
+    private const string SecretKey = SeaweedS3Fixture.SecretKey;
 
-    private readonly IContainer _s3 = new ContainerBuilder().WithImage("chrislusf/seaweedfs:4.58")
-        .WithPortBinding(8333, true)
-        .WithResourceMapping(Encoding.UTF8.GetBytes(S3Json), "/etc/seaweedfs/s3.json")
-        .WithCommand("server", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json")
-        .WithWaitStrategy(Wait.ForUnixContainer().UntilExternalTcpPortIsAvailable(8333))
-        .Build();
+    private readonly IContainer _s3;
 
-    public Task InitializeAsync() => _s3.StartAsync();
+    // xUnit builds a new instance per test, so every test gets its own bucket on the class-wide container.
+    private readonly string _bucket = "nx-" + Guid.NewGuid().ToString("N")[..12];
 
-    public async Task DisposeAsync() => await _s3.DisposeAsync().ConfigureAwait(false);
+    public AwsS3ObjectUrlPresignerS3CompatTests(SeaweedS3Fixture fixture)
+    {
+        ArgumentNullException.ThrowIfNull(fixture);
+        _s3 = fixture.Container;
+    }
 
     [Fact]
     public async Task PresignedPutThenGet_RoundTripsBytes_PathStyle()
@@ -49,10 +46,10 @@ public sealed class AwsS3ObjectUrlPresignerS3CompatTests : IAsyncLifetime
         using AmazonS3Client admin = new(
             new BasicAWSCredentials(AccessKey, SecretKey),
             new AmazonS3Config { ServiceURL = endpoint, ForcePathStyle = true, AuthenticationRegion = "us-east-1" });
-        await CreateBucketWithRetryAsync(admin, "nx-test").ConfigureAwait(true);
+        await CreateBucketWithRetryAsync(admin, _bucket).ConfigureAwait(true);
 
         using AwsS3ObjectUrlPresigner presigner = new(
-            endpoint, "nx-test", "us-east-1", AccessKey, SecretKey, forcePathStyle: true);
+            endpoint, _bucket, "us-east-1", AccessKey, SecretKey, forcePathStyle: true);
 
         byte[] payload = Encoding.UTF8.GetBytes("hello presign");
         using HttpClient http = new();
@@ -77,8 +74,8 @@ public sealed class AwsS3ObjectUrlPresignerS3CompatTests : IAsyncLifetime
         using AmazonS3Client admin = new(
             new BasicAWSCredentials(AccessKey, SecretKey),
             new AmazonS3Config { ServiceURL = endpoint, ForcePathStyle = true, AuthenticationRegion = "us-east-1" });
-        await CreateBucketWithRetryAsync(admin, "nx-test").ConfigureAwait(false);
-        return (new AwsS3ObjectUrlPresigner(endpoint, "nx-test", "us-east-1", AccessKey, SecretKey, forcePathStyle: true), endpoint);
+        await CreateBucketWithRetryAsync(admin, _bucket).ConfigureAwait(false);
+        return (new AwsS3ObjectUrlPresigner(endpoint, _bucket, "us-east-1", AccessKey, SecretKey, forcePathStyle: true), endpoint);
     }
 
     private static async Task<HttpResponseMessage> PutAsync(HttpClient http, string url, byte[] bytes, string contentType)
@@ -200,4 +197,25 @@ public sealed class AwsS3ObjectUrlPresignerS3CompatTests : IAsyncLifetime
             }
         }
     }
+}
+
+/// <summary>One SeaweedFS (S3-compatible) container shared by every test of a class.</summary>
+public sealed class SeaweedS3Fixture : IAsyncLifetime
+{
+    internal const string AccessKey = "nxtestaccesskey";
+    internal const string SecretKey = "nxtestsecretkey1234567890abcdef";
+    private const string S3Json =
+        "{\"identities\":[{\"name\":\"admin\",\"credentials\":[{\"accessKey\":\"" + AccessKey + "\",\"secretKey\":\"" + SecretKey
+        + "\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]}]}";
+
+    public IContainer Container { get; } = new ContainerBuilder().WithImage("chrislusf/seaweedfs:4.58")
+        .WithPortBinding(8333, true)
+        .WithResourceMapping(Encoding.UTF8.GetBytes(S3Json), "/etc/seaweedfs/s3.json")
+        .WithCommand("server", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json")
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilExternalTcpPortIsAvailable(8333))
+        .Build();
+
+    public Task InitializeAsync() => this.Container.StartAsync();
+
+    public async Task DisposeAsync() => await this.Container.DisposeAsync().ConfigureAwait(false);
 }
