@@ -47,8 +47,10 @@ The splash tokens (`--boot-*`) point at the same variables.
 **CSP rule.** `wwwroot/_headers` sends
 
 ```
-Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://localhost:*; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' ws://localhost:*; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'
 ```
+
+The repository policy is dev-only for `connect-src`; `deploy-admin.yml` rewrites `ws://localhost:*` to the exact `wss://host[:port]` origin of `ADMIN_WEBSOCKET_URL` per environment.
 
 So: no `<style>`, no `style="…"` attribute (not even from Razor), no inline script or event-handler attribute, no remote
 stylesheet, font, image or script. A state is a CSS class from a fixed set; a dynamic value is a CSS custom property set through
