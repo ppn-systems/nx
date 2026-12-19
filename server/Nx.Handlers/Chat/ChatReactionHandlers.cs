@@ -5,17 +5,32 @@ using System;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
+using Nx.Abstractions.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.C2S;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;
+using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Chat;
 
-public sealed partial class ChatHandlers
+/// <summary>Handles message reaction packets.</summary>
+[PacketHandler("Nx.Chat.Reactions")]
+public sealed class ChatReactionHandlers
 {
+    private readonly IRoomReactionService _reactions;
+    private readonly ConnectionRegistry _registry;
+
+    internal ChatReactionHandlers(IRoomReactionService reactions, ConnectionRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(reactions);
+        ArgumentNullException.ThrowIfNull(registry);
+        _reactions = reactions;
+        _registry = registry;
+    }
+
     /// <summary>Opcode <c>0x2074</c>. Sets or replaces the caller's single reaction on a message.</summary>
     [PacketOpcode(ChatOpCode.SetReaction)]
     [PacketPermission(PermissionLevel.GUEST)]
@@ -33,8 +48,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId, messageId, emoji),
-            static (rc, state, ct) => state._chatService.SetReactionAsync(rc, state.roomId, state.messageId, state.emoji, ct));
+            (_reactions, roomId, messageId, emoji),
+            static (rc, state, ct) => state._reactions.SetReactionAsync(rc, state.roomId, state.messageId, state.emoji, ct));
     }
 
     /// <summary>Opcode <c>0x2076</c>. Removes the caller's reaction from a message (idempotent).</summary>
@@ -52,7 +67,7 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId, messageId),
-            static (rc, state, ct) => state._chatService.RemoveReactionAsync(rc, state.roomId, state.messageId, ct));
+            (_reactions, roomId, messageId),
+            static (rc, state, ct) => state._reactions.RemoveReactionAsync(rc, state.roomId, state.messageId, ct));
     }
 }

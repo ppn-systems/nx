@@ -11,7 +11,6 @@ using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
-using Nx.Application.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -30,7 +29,7 @@ public sealed class RoomPresenceServiceTests
     private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryChatStore _chat;
     private readonly RecordingPresenceNotifier _presence = new();
-    private readonly ChatRoomService _service;
+    private readonly ChatTestServices _service;
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private bool _organizationSeeded;
 

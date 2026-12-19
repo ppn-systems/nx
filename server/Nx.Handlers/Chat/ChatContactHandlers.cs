@@ -17,11 +17,25 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;
+using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Chat;
 
-public sealed partial class ChatHandlers
+/// <summary>Handles intra-organization contact, friend-request, group-invitation, and stranger-privacy packets.</summary>
+[PacketHandler("Nx.Chat.Contacts")]
+public sealed class ChatContactHandlers
 {
+    private readonly IContactRelationshipService _contacts;
+    private readonly ConnectionRegistry _registry;
+
+    internal ChatContactHandlers(IContactRelationshipService contacts, ConnectionRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(contacts);
+        ArgumentNullException.ThrowIfNull(registry);
+        _contacts = contacts;
+        _registry = registry;
+    }
+
     /// <summary>Opcode <c>0x2060</c>. Synchronizes intra-organization contacts, friend requests, group invitations, and privacy.</summary>
     [PacketOpcode(ChatOpCode.SyncContacts)]
     [PacketPermission(PermissionLevel.GUEST)]
@@ -43,7 +57,7 @@ public sealed partial class ChatHandlers
             return;
         }
 
-        SyncContactsResult result = await _chatService.SyncContactsAsync(rc, ct).ConfigureAwait(false);
+        SyncContactsResult result = await _contacts.SyncContactsAsync(rc, ct).ConfigureAwait(false);
         await PacketReplies.ReplyAsync<SyncContactsReply, SyncContactsResult>(
             sender,
             result,
@@ -83,7 +97,7 @@ public sealed partial class ChatHandlers
             return;
         }
 
-        SendFriendRequestResult result = await _chatService
+        SendFriendRequestResult result = await _contacts
             .SendFriendRequestAsync(rc, targetMemberId, greeting, source, ct)
             .ConfigureAwait(false);
 
@@ -115,8 +129,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, requestId, accept),
-            static (rc, state, ct) => state._chatService.RespondFriendRequestAsync(rc, state.requestId, state.accept, ct));
+            (_contacts, requestId, accept),
+            static (rc, state, ct) => state._contacts.RespondFriendRequestAsync(rc, state.requestId, state.accept, ct));
     }
 
     /// <summary>Opcode <c>0x2066</c>. Cancels an outgoing pending friend request.</summary>
@@ -134,8 +148,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, requestId),
-            static (rc, state, ct) => state._chatService.CancelFriendRequestAsync(rc, state.requestId, ct));
+            (_contacts, requestId),
+            static (rc, state, ct) => state._contacts.CancelFriendRequestAsync(rc, state.requestId, ct));
     }
 
     /// <summary>Opcode <c>0x2068</c>. Removes an existing friend from the caller's contact list.</summary>
@@ -153,8 +167,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, peerMemberId),
-            static (rc, state, ct) => state._chatService.RemoveFriendAsync(rc, state.peerMemberId, ct));
+            (_contacts, peerMemberId),
+            static (rc, state, ct) => state._contacts.RemoveFriendAsync(rc, state.peerMemberId, ct));
     }
 
     /// <summary>Opcode <c>0x206A</c>. Sends a group or channel invitation to a colleague.</summary>
@@ -173,8 +187,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId, inviteeMemberId),
-            static (rc, state, ct) => state._chatService.SendRoomInvitationAsync(rc, state.roomId, state.inviteeMemberId, ct));
+            (_contacts, roomId, inviteeMemberId),
+            static (rc, state, ct) => state._contacts.SendRoomInvitationAsync(rc, state.roomId, state.inviteeMemberId, ct));
     }
 
     /// <summary>Opcode <c>0x206C</c>. Accepts or declines a pending group or channel invitation.</summary>
@@ -193,8 +207,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, invitationId, accept),
-            static (rc, state, ct) => state._chatService.RespondRoomInvitationAsync(rc, state.invitationId, state.accept, ct));
+            (_contacts, invitationId, accept),
+            static (rc, state, ct) => state._contacts.RespondRoomInvitationAsync(rc, state.invitationId, state.accept, ct));
     }
 
     /// <summary>Opcode <c>0x206E</c>. Updates whether non-friend colleagues may send direct messages to the caller.</summary>
@@ -212,8 +226,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, allowStrangerMessages),
-            static (rc, state, ct) => state._chatService.SetStrangerMessagingPrivacyAsync(rc, state.allowStrangerMessages, ct));
+            (_contacts, allowStrangerMessages),
+            static (rc, state, ct) => state._contacts.SetStrangerMessagingPrivacyAsync(rc, state.allowStrangerMessages, ct));
     }
 
     private static ValueTask SendSyncContactsErrorAsync(IPacketSender sender, OpStatus status, CancellationToken ct)

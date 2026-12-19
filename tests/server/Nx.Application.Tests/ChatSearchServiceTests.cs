@@ -12,7 +12,6 @@ using Nx.Abstractions.Context;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
-using Nx.Application.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -33,7 +32,7 @@ public sealed class ChatSearchServiceTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryChatStore _chat;
-    private readonly ChatRoomService _service;
+    private readonly ChatTestServices _service;
     private readonly OrganizationId _organizationA = OrganizationId.NewVersion7();
     private readonly OrganizationId _organizationB = OrganizationId.NewVersion7();
 

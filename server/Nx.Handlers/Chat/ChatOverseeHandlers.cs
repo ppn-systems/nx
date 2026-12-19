@@ -16,11 +16,25 @@ using Nx.Contracts.Chat.S2C;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Chat;
 
-public sealed partial class ChatHandlers
+/// <summary>Handles read-only audited oversee-mode packets.</summary>
+[PacketHandler("Nx.Chat.Oversee")]
+public sealed class ChatOverseeHandlers
 {
+    private readonly IRoomOverseeService _oversee;
+    private readonly ConnectionRegistry _registry;
+
+    internal ChatOverseeHandlers(IRoomOverseeService oversee, ConnectionRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(oversee);
+        ArgumentNullException.ThrowIfNull(registry);
+        _oversee = oversee;
+        _registry = registry;
+    }
+
     /// <summary>Opcode <c>0x2070</c>. Lists non-member channels reviewable in read-only oversee mode (audited).</summary>
     [PacketOpcode(ChatOpCode.ListOverseeRooms)]
     [PacketPermission(PermissionLevel.GUEST)]
@@ -53,7 +67,7 @@ public sealed partial class ChatHandlers
         OverseeRoomsResult result;
         try
         {
-            result = await _chatService.ListOverseeRoomsAsync(rc, afterRoomId, limit, ct).ConfigureAwait(false);
+            result = await _oversee.ListOverseeRoomsAsync(rc, afterRoomId, limit, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
@@ -98,7 +112,7 @@ public sealed partial class ChatHandlers
         OverseeHistoryResult result;
         try
         {
-            result = await _chatService.ReadOverseeRoomHistoryAsync(rc, roomId, beforeRoomSeq, limit, ct).ConfigureAwait(false);
+            result = await _oversee.ReadOverseeRoomHistoryAsync(rc, roomId, beforeRoomSeq, limit, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {

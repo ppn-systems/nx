@@ -13,7 +13,6 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
-using Nx.Application.Chat;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Contracts.Chat;
@@ -196,7 +195,7 @@ public sealed class MemberTargetValidationCharacterizationTests
         private readonly InMemoryOmnichannelStore _omniStore = new();
         private readonly CountingProxy _counting;
         private RoomId _room;
-        private ChatRoomService? _chat;
+        private ChatTestServices? _chat;
         private RoutingService? _routing;
         private OmnichannelService? _omnichannel;
 

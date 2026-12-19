@@ -112,7 +112,7 @@ public sealed class RoomLifecycleRoundTripTests
             await f.SeedMemberAsync(s_creator).ConfigureAwait(false);
             f.Preferences = new CountingPreferenceStore(f._store);
             MemberTargetValidationCharacterizationTests.RecordingRealtimePublisher realtime = new();
-            f.Service = new RoomLifecycleService(f._store, f._identity, realtime, realtime, f._time, NullLogger<ChatRoomService>.Instance, f.Preferences);
+            f.Service = new RoomLifecycleService(f._store, f._identity, realtime, realtime, f._time, NullLogger.Instance, f.Preferences);
             return f;
         }
 

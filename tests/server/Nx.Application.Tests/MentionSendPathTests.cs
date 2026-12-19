@@ -10,7 +10,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
-using Nx.Application.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -28,7 +27,7 @@ public sealed class MentionSendPathTests
     private readonly InMemoryIdentityStore _identityStore = new();
     private readonly InMemoryChatStore _chatStore;
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 12, 0, 0, TimeSpan.Zero));
-    private readonly ChatRoomService _service;
+    private readonly ChatTestServices _service;
 
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly MemberId _alice = MemberId.NewVersion7();

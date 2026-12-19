@@ -9,7 +9,6 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Omnichannel;
-using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
@@ -220,12 +219,12 @@ public static class Program
                         identity.AuditWriter);
                     return (service, rbacService, authThrottle.ClearConnection);
                 },
-                chatPresenceFactory: (realtime, presence) => ChatComposition.CreateChatRoomService(
+                chatPresenceFactory: (realtime, presence) => ChatComposition.CreateChatServices(
                     chatStores,
                     store,
                     realtime,
                     TimeProvider.System,
-                    loggerFactory.CreateLogger<ChatRoomService>(),
+                    loggerFactory.CreateLogger("Nx.Application.Chat"),
                     storageObjectStore,
                     identity.Organizations,
                     presence),

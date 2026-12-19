@@ -12,7 +12,6 @@ using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
-using Nx.Application.Chat;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Contracts.Common;
@@ -213,7 +212,7 @@ public sealed class MemberStatusBatchTests
 
         public CountingMemberDirectory Directory { get; }
 
-        public ChatRoomService Chat { get; private set; } = null!;
+        public ChatTestServices Chat { get; private set; } = null!;
 
         public RoutingService Routing { get; private set; } = null!;
 

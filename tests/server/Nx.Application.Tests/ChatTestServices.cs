@@ -13,15 +13,23 @@ using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Application.Chat;
+namespace Nx.Application.Tests;
 
-/// <summary>
-/// Composite facade implementing <see cref="IChatRoomService"/> by delegating to its injected collaborators:
-/// <see cref="IRoomLifecycleService"/>, <see cref="IRoomMessagingService"/>, <see cref="IRoomSyncService"/>,
-/// <see cref="IConversationLabelService"/>, <see cref="IRoomModerationService"/>, <see cref="IRoomPreferenceService"/>,
-/// <see cref="IRoomBoardService"/>, <see cref="IContactRelationshipService"/>, <see cref="IRoomOverseeService"/>, <see cref="IRoomPresenceService"/>, <see cref="IRoomMessageActionService"/>, and <see cref="IRoomReactionService"/>.
-/// </summary>
-public sealed class ChatRoomService : IChatRoomService
+/// <summary>Test-only forwarding object implementing every narrow chat interface by delegating to the composed collaborators, so tests can call them through one instance.</summary>
+internal sealed class ChatTestServices :
+    IConnectionRoomBinder,
+    IRoomLifecycleService,
+    IRoomMessagingService,
+    IRoomSyncService,
+    IConversationLabelService,
+    IRoomModerationService,
+    IRoomPreferenceService,
+    IRoomBoardService,
+    IContactRelationshipService,
+    IRoomOverseeService,
+    IRoomPresenceService,
+    IRoomMessageActionService,
+    IRoomReactionService
 {
     private readonly IConnectionRoomBinder _roomBinder;
     private readonly IRoomLifecycleService _lifecycle;
@@ -37,8 +45,8 @@ public sealed class ChatRoomService : IChatRoomService
     private readonly IRoomMessageActionService _messageActions;
     private readonly IRoomReactionService _reactions;
 
-    /// <summary>Initializes a new <see cref="ChatRoomService"/> from its collaborators.</summary>
-    public ChatRoomService(
+    /// <summary>Initializes a new <see cref="ChatTestServices"/> from its collaborators.</summary>
+    public ChatTestServices(
         IConnectionRoomBinder roomBinder,
         IRoomLifecycleService lifecycle,
         IRoomMessagingService messaging,

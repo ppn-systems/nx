@@ -12,7 +12,6 @@ using Nalix.Runtime.Groups;
 using Nalix.Runtime.Handlers;
 using Nalix.Runtime.Middleware.Standard;
 using Nalix.Runtime.Throttling;
-using Nx.Abstractions.Chat;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Push;
@@ -28,6 +27,7 @@ using Nx.Handlers.Protocol;
 using Nx.Handlers.Realtime;
 using Nx.Handlers.Session;
 using Nx.Handlers.Storage;
+using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
 
@@ -43,7 +43,7 @@ internal static class Startup
         ILogger logger,
         Func<IRealtimePublisher, (IIdentitySessionService Service, IOrganizationRbacService RbacService, Action<ulong>? OnConnectionRemoved)>? identityFactory = null,
         Action<INetworkApplicationBuilder>? configureExtraHandlers = null,
-        Func<IRealtimePublisher, IChatRoomService>? chatFactory = null,
+        Func<IRealtimePublisher, ChatServices>? chatFactory = null,
         IStorageService? storageService = null,
         Func<IOmnichannelRealtimeNotifier, IOmnichannelService>? omnichannelFactory = null,
         Func<IOmnichannelRealtimeNotifier, IAgentPresence, IRoutingService>? omniRoutingFactory = null,
@@ -55,7 +55,7 @@ internal static class Startup
         Func<IRealtimePublisher, IMemberAdminService>? memberAdminFactory = null,
         Func<IOmnichannelRealtimeNotifier, IInboxService>? omniInboxFactory = null,
         IPrivacyNoticeService? privacyNoticeService = null,
-        Func<IRealtimePublisher, IRoomPresenceNotifier, IChatRoomService>? chatPresenceFactory = null,
+        Func<IRealtimePublisher, IRoomPresenceNotifier, ChatServices>? chatPresenceFactory = null,
         Func<IRealtimePublisher, IDataSubjectService>? dataSubjectFactory = null,
         Func<IRealtimePublisher, IOrganizationUnitService>? organizationUnitFactory = null,
         Func<IOrganizationSettingsService>? organizationSettingsFactory = null)
@@ -89,7 +89,7 @@ internal static class Startup
             (identityService, rbacService, onConnectionRemoved) = identityFactory(realtimePublisher);
         }
 
-        IChatRoomService? chatService = chatPresenceFactory is not null
+        ChatServices? chatServices = chatPresenceFactory is not null
             ? chatPresenceFactory(realtimePublisher, collaborators.Presence)
             : chatFactory?.Invoke(realtimePublisher);
         IOmnichannelService? omnichannelService = omnichannelFactory is not null ? omnichannelFactory(realtimePublisher) : null;
@@ -111,7 +111,7 @@ internal static class Startup
             registry,
             identityService,
             rbacService,
-            chatService,
+            chatServices,
             storageService,
             omnichannelService,
             omniRoutingService,
@@ -145,7 +145,7 @@ internal static class Startup
         ConnectionRegistry registry,
         IIdentitySessionService? identityService,
         IOrganizationRbacService? rbacService,
-        IChatRoomService? chatService,
+        ChatServices? chatServices,
         IStorageService? storageService,
         IOmnichannelService? omnichannelService,
         IRoutingService? omniRoutingService,
@@ -198,7 +198,7 @@ internal static class Startup
                 logger.ResumeGateSized(slots, (int)ResumeAdmissionGate.DefaultQueueWait.TotalMilliseconds, options.ResumeMaxConcurrent.HasValue ? "override" : "derived", poolMax, options.MaxConnections, cpuCount);
             }
 
-            _ = builder.MapHandlers(() => new IdentityHandlers(identityService, registry, realtimePublisher, chatService));
+            _ = builder.MapHandlers(() => new IdentityHandlers(identityService, registry, realtimePublisher, chatServices?.RoomBinder));
         }
 
         if (pushDeviceService is not null)
@@ -241,9 +241,16 @@ internal static class Startup
             _ = builder.MapHandlers(() => new MemberAdminHandlers(memberAdminService, registry));
         }
 
-        if (chatService is not null)
+        if (chatServices is not null)
         {
-            _ = builder.MapHandlers(() => new ChatHandlers(chatService, registry));
+            _ = builder.MapHandlers(() => new ChatHandlers(chatServices.Lifecycle, chatServices.Messaging, chatServices.Sync, registry));
+            _ = builder.MapHandlers(() => new ChatLabelHandlers(chatServices.Labels, registry));
+            _ = builder.MapHandlers(() => new ChatContactHandlers(chatServices.Contacts, registry));
+            _ = builder.MapHandlers(() => new ChatManagementHandlers(chatServices.Moderation, chatServices.Preferences, chatServices.Board, registry));
+            _ = builder.MapHandlers(() => new ChatMessageActionHandlers(chatServices.MessageActions, registry));
+            _ = builder.MapHandlers(() => new ChatOverseeHandlers(chatServices.Oversee, registry));
+            _ = builder.MapHandlers(() => new ChatPresenceHandlers(chatServices.Presence, registry));
+            _ = builder.MapHandlers(() => new ChatReactionHandlers(chatServices.Reactions, registry));
         }
 
         if (storageService is not null)

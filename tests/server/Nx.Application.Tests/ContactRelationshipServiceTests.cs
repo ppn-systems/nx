@@ -10,7 +10,6 @@ using Nalix.Abstractions.Security;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
-using Nx.Application.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -41,7 +40,7 @@ public sealed class ContactRelationshipServiceTests
         await SeedActiveMemberAsync(identityStore, organizationA, bobA, "Bob A", "bob@organizationA.vn", time).ConfigureAwait(true);
         await SeedActiveMemberAsync(identityStore, organizationA, daveA, "Dave A", "dave@organizationA.vn", time).ConfigureAwait(true);
 
-        ChatRoomService service = ChatRoomServiceComposer.Create(
+        ChatTestServices service = ChatRoomServiceComposer.Create(
             chatStore,
             identityStore,
             realtime,
@@ -159,7 +158,7 @@ public sealed class ContactRelationshipServiceTests
                 JoinedAt = time.GetUtcNow(),
             });
 
-        ChatRoomService service = ChatRoomServiceComposer.Create(
+        ChatTestServices service = ChatRoomServiceComposer.Create(
             chatStore,
             identityStore,
             realtime,

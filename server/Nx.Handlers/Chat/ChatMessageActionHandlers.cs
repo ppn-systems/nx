@@ -5,17 +5,32 @@ using System;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
+using Nx.Abstractions.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.C2S;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;
+using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Chat;
 
-public sealed partial class ChatHandlers
+/// <summary>Handles message edit and recall packets.</summary>
+[PacketHandler("Nx.Chat.MessageActions")]
+public sealed class ChatMessageActionHandlers
 {
+    private readonly IRoomMessageActionService _messageActions;
+    private readonly ConnectionRegistry _registry;
+
+    internal ChatMessageActionHandlers(IRoomMessageActionService messageActions, ConnectionRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(messageActions);
+        ArgumentNullException.ThrowIfNull(registry);
+        _messageActions = messageActions;
+        _registry = registry;
+    }
+
     /// <summary>Opcode <c>0x2014</c>. Edits the caller's own message body. The body is never logged.</summary>
     [PacketOpcode(ChatOpCode.EditMessage)]
     [PacketPermission(PermissionLevel.GUEST)]
@@ -33,8 +48,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId, messageId, body),
-            static (rc, state, ct) => state._chatService.EditMessageAsync(rc, state.roomId, state.messageId, state.body, ct));
+            (_messageActions, roomId, messageId, body),
+            static (rc, state, ct) => state._messageActions.EditMessageAsync(rc, state.roomId, state.messageId, state.body, ct));
     }
 
     /// <summary>Opcode <c>0x2016</c>. Recalls a message (tombstone; content erased).</summary>
@@ -52,7 +67,7 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId, messageId),
-            static (rc, state, ct) => state._chatService.RecallMessageAsync(rc, state.roomId, state.messageId, ct));
+            (_messageActions, roomId, messageId),
+            static (rc, state, ct) => state._messageActions.RecallMessageAsync(rc, state.roomId, state.messageId, ct));
     }
 }

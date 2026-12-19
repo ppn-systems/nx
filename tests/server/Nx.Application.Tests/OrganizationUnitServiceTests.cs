@@ -13,7 +13,6 @@ using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
-using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
@@ -54,7 +53,7 @@ internal sealed class OrganizationUnitHarness
 
     internal OrganizationUnitService Service { get; }
 
-    internal ChatRoomService ChatService { get; }
+    internal ChatTestServices ChatService { get; }
 
     internal void SeedMember(OrganizationId organizationId, MemberId memberId, string displayName, OrganizationRole role, MemberStatus status = MemberStatus.Active)
     {

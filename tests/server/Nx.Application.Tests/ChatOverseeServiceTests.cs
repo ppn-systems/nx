@@ -30,7 +30,7 @@ public sealed class ChatOverseeServiceTests
     private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryChatStore _chat;
     private readonly CountingPublisher _realtime = new();
-    private readonly ChatRoomService _service;
+    private readonly ChatTestServices _service;
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Dictionary<RoomId, OrganizationId> _roomOrganizations = [];
 

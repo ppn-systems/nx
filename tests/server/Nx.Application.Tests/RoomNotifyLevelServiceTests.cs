@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
-using Nx.Application.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -32,7 +31,7 @@ public sealed class RoomNotifyLevelServiceTests
     private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryChatStore _store;
     private readonly MemberTargetValidationCharacterizationTests.RecordingRealtimePublisher _realtime = new();
-    private readonly ChatRoomService _chat;
+    private readonly ChatTestServices _chat;
 
     public RoomNotifyLevelServiceTests()
     {
