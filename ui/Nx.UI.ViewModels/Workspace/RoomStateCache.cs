@@ -277,6 +277,9 @@ internal sealed class RoomStateCache
             isRoomMuted = room.IsMuted;
             bool incrementUnread = existingIdx < 0 && !message.IsMine && (activeRoomId != roomId || !isAtBottom);
 
+            // A live mention of me bumps the badge once; a delta replay of history (RoomSeq <= LastSeq) never does. Muted rooms still count.
+            bool incrementMention = incrementUnread && message.MentionsMe && message.RoomSeq > room.LastSeq;
+
             // Pushes can arrive out of RoomSeq order: an older message must not regress the preview.
             bool isLatest = message.RoomSeq == 0 || message.RoomSeq >= room.LastSeq;
             ConversationRoomItem updated = room with
@@ -284,6 +287,7 @@ internal sealed class RoomStateCache
                 LastSeq = Math.Max(room.LastSeq, message.RoomSeq),
                 LastReadSeq = activeRoomId == roomId && isAtBottom ? Math.Max(room.LastReadSeq, message.RoomSeq) : room.LastReadSeq,
                 UnreadCount = incrementUnread ? room.UnreadCount + 1 : room.UnreadCount,
+                MentionCount = incrementMention ? room.MentionCount + 1 : room.MentionCount,
             };
             _rooms[roomIdx] = isLatest && !isStale
                 ? updated with

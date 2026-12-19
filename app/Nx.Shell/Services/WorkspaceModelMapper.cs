@@ -62,6 +62,8 @@ internal static class WorkspaceModelMapper
                     loc.Get("QuoteOriginalAuthorFallback"),
                     loc.Get("QuoteOriginalSnippetFallback")),
             MentionsMe = mentionsMe,
+            MentionedMemberIds = s.IsRecalled ? [] : [.. s.MentionIds],
+            MentionAll = !s.IsRecalled && s.MentionAll,
             IsEdited = s.EditedAtUnixMs > 0,
             ModSeq = s.ModSeq,
             IsRecalled = s.IsRecalled,

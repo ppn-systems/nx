@@ -36,7 +36,7 @@ internal static class TimelineEntryProjector
         Func<Guid, bool, Task>? togglePinAsync = null,
         Func<Guid, string, Task>? downloadAttachmentAsync = null,
         Func<Guid, Task>? openSenderProfileAsync = null,
-        IReadOnlyList<string>? knownMentionNames = null,
+        IReadOnlyDictionary<Guid, string>? mentionDirectory = null,
         IReadOnlySet<Guid>? starredMessageIds = null,
         Action<ChatMessageItem>? openShareModal = null,
         Func<string, Task>? copyMessageTextAsync = null,
@@ -188,7 +188,7 @@ internal static class TimelineEntryProjector
             bool showTimestamp = isLastInGroup || msg.IsEdited || msg.IsPinned || isStarred;
             IReadOnlyList<MessageTextSpan> bodySpans = msg.IsRecalled || string.IsNullOrEmpty(msg.Body)
                 ? []
-                : MessageRichTextTokenizer.Tokenize(msg.Body, knownMentionNames);
+                : MentionSpanResolver.Tokenize(msg, room, mentionDirectory);
             string? initialLocalPath = msg.Attachment is null ? null : resolveSavedAttachmentPath?.Invoke(msg.MessageId);
             bool hasBottomDeliveryPill = msg.MessageId == lastOutgoingMessageId;
             string bottomDeliveryPillText = hasBottomDeliveryPill ? FormatBottomDeliveryLabel(msg, loc) : string.Empty;
