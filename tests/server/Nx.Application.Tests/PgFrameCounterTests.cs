@@ -108,9 +108,8 @@ public sealed class PgFrameCounterTests
         return [.. stream];
     }
 
-    private static byte[] Startup()
-        // int32 length (includes itself) + int32 protocol version.
-        => [0, 0, 0, 8, 0, 3, 0, 0];
+    // int32 length (includes itself) + int32 protocol version.
+    private static byte[] Startup() => [0, 0, 0, 8, 0, 3, 0, 0];
 
     private static byte[] Message(char tag, byte[] payload)
     {
