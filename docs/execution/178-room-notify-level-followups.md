@@ -1,6 +1,7 @@
 # 178 — Room mute/notify-level follow-ups: timed-mute expiry on the client and multi-device sync of preference changes
 
 > **Coordinator decisions (binding, override anything below):**
+> - Owner directive: never abbreviate "Org". Every NEW identifier, file, test, SQL object, resx key or packet name spells "Organization". Do not rename existing `Org*` names: prompt 180 does that.
 > - D1–D8 approved as written. There is no wire change: if one turns out to be needed, open a blocked issue instead of adding it.
 > - Start only after #239 (168) and #232 (170) are on master. Both edit `SocketWorkspaceSession.cs`, and their line counts change the budgets.
 > - Re-measure every budget after each merge of master. Pay for added lines by collapsing lines in place. Never raise a budget and never add a partial. If the budget cannot be met, open a blocked issue.
