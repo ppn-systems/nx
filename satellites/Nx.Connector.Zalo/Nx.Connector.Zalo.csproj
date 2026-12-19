@@ -16,7 +16,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="AWSSDK.S3" />
         <PackageReference Include="Zalo.Net" />
         <PackageReference Include="Microsoft.Extensions.Logging.Console" />
     </ItemGroup>
