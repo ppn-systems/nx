@@ -252,6 +252,14 @@ internal sealed class RoomStateCache
         // so a recall can never be resurrected by a late "edited" snapshot.
         bool isStale = existingIdx >= 0 && message.ModSeq > 0 && list[existingIdx].ModSeq > message.ModSeq;
 
+        int roomIdx = _rooms.FindIndex(r => r.RoomId == roomId);
+
+        // A snapshot of an unknown message is "genuinely new" when it lies beyond the room head, or is still in its creation state (a message's
+        // ModSeq equals its RoomSeq until something mutates it), which covers out-of-order delivery. An edit, recall or reaction push of an
+        // older message that was never cached is still inserted by sequence, but never raises unread or a notification candidate.
+        bool isGenuinelyNew = existingIdx < 0
+            && (roomIdx < 0 || message.RoomSeq == 0 || message.RoomSeq > _rooms[roomIdx].LastSeq || message.ModSeq <= message.RoomSeq);
+
         if (existingIdx < 0)
         {
             InsertBySeq(list, message);
@@ -264,10 +272,10 @@ internal sealed class RoomStateCache
         }
         else if (!isStale)
         {
-            list[existingIdx] = message;
+            bool internalRoom = roomIdx >= 0 && _rooms[roomIdx].Section == WorkspaceSection.InternalChat;
+            list[existingIdx] = internalRoom ? KeepPreviousMineForTruncatedChips(list[existingIdx], message) : message;
         }
 
-        int roomIdx = _rooms.FindIndex(r => r.RoomId == roomId);
         string roomTitle = string.Empty;
         bool isRoomMuted = false;
         if (roomIdx >= 0)
@@ -275,7 +283,7 @@ internal sealed class RoomStateCache
             ConversationRoomItem room = _rooms[roomIdx];
             roomTitle = room.Title;
             isRoomMuted = room.IsMuted;
-            bool incrementUnread = existingIdx < 0 && !message.IsMine && (activeRoomId != roomId || !isAtBottom);
+            bool incrementUnread = isGenuinelyNew && !message.IsMine && (activeRoomId != roomId || !isAtBottom);
 
             // Pushes can arrive out of RoomSeq order: an older message must not regress the preview.
             bool isLatest = message.RoomSeq == 0 || message.RoomSeq >= room.LastSeq;
@@ -297,7 +305,39 @@ internal sealed class RoomStateCache
                 : updated;
         }
 
-        return (existingIdx < 0, roomTitle, isRoomMuted);
+        return (isGenuinelyNew, roomTitle, isRoomMuted);
+    }
+
+    // A chip with more reactors than the server lists cannot prove "mine" from its ids; keep the flag the previous snapshot carried.
+    private static ChatMessageItem KeepPreviousMineForTruncatedChips(ChatMessageItem previous, ChatMessageItem incoming)
+    {
+        if (incoming.Reactions.Count == 0 || previous.Reactions.Count == 0)
+        {
+            return incoming;
+        }
+
+        List<ReactionSummaryItem>? adjusted = null;
+        for (int i = 0; i < incoming.Reactions.Count; i++)
+        {
+            ReactionSummaryItem chip = incoming.Reactions[i];
+            if (chip.ReactedByMe || chip.Count <= chip.ReactorIds.Count)
+            {
+                continue;
+            }
+
+            for (int j = 0; j < previous.Reactions.Count; j++)
+            {
+                ReactionSummaryItem before = previous.Reactions[j];
+                if (before.ReactedByMe && string.Equals(before.Emoji, chip.Emoji, StringComparison.Ordinal))
+                {
+                    adjusted ??= [.. incoming.Reactions];
+                    adjusted[i] = chip with { ReactedByMe = true };
+                    break;
+                }
+            }
+        }
+
+        return adjusted is null ? incoming : incoming with { Reactions = adjusted };
     }
 
     private static void InsertBySeq(List<ChatMessageItem> list, ChatMessageItem message)
