@@ -155,8 +155,9 @@ public sealed class SessionLifecycleVaultFailureTests
                 return ValueTask.FromException(new IOException("vault locked"));
             }
 
+            ValueTask write = _inner.WriteAsync(entry, ct);
             _ = Interlocked.Increment(ref _writes);
-            return _inner.WriteAsync(entry, ct);
+            return write;
         }
 
         public ValueTask DeleteAsync(SessionVaultKey key, CancellationToken ct = default)

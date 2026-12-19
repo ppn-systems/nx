@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Concurrent;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
@@ -130,6 +131,50 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
         _ = _leases.Received(1).ReleaseAsync("uid-1", Arg.Any<CancellationToken>());
 
         await _registry.StopAllAsync(s_wait).ConfigureAwait(true);
+    }
+
+    // Fails without the ReleaseGateIfAlive fix: the observer's gate Release() threw ObjectDisposedException into a
+    // detached task. The observer is parked inside the lease release (holding the gate) while the registry is
+    // disposed, then resumed inline (continuations run synchronously on this thread), so the whole remainder of the
+    // observer has finished before the GC check - no clock, no delay.
+    [Fact]
+    public async Task Dispose_WhileObservedRuntimeEnds_DoesNotThrowOrLeaveAFaultedTask()
+    {
+        this.LoginFails();
+        TaskCompletionSource entered = NewSignal();
+        TaskCompletionSource block = new();
+        _ = _leases.ReleaseAsync("uid-1", Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            _ = call;
+            _ = entered.TrySetResult();
+            return block.Task;
+        });
+        ConcurrentQueue<Exception> unobserved = new();
+        void OnUnobserved(object? sender, UnobservedTaskExceptionEventArgs e)
+        {
+            _ = sender;
+            unobserved.Enqueue(e.Exception);
+        }
+
+        TaskScheduler.UnobservedTaskException += OnUnobserved;
+        try
+        {
+            Assert.True(await _registry.StartAsync(_org, _account, false, default).ConfigureAwait(true));
+            await entered.Task.WaitAsync(s_wait).ConfigureAwait(true);
+
+            _registry.Dispose();
+            block.SetResult();
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= OnUnobserved;
+        }
+
+        Assert.Empty(unobserved);
     }
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
