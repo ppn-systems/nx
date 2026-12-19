@@ -181,7 +181,7 @@ public sealed class OmnichannelMessageActionServiceTests
         foreach (ChannelMessageRecord target in new[] { note, foreign, recalled, noCli })
         {
             AppendMessageResult result = await service
-                .SendReplyAsync(Handle(s_agent), new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), "trả lời", Guid.Empty, target.Id))
+                .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "trả lời", Guid.Empty, target.Id))
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Invalid, result.Status);
         }
@@ -196,7 +196,7 @@ public sealed class OmnichannelMessageActionServiceTests
         ChannelMessageRecord inbound = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
 
         AppendMessageResult result = await service
-            .SendReplyAsync(Handle(s_agent), new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), "dạ vâng", Guid.Empty, inbound.Id))
+            .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "dạ vâng", Guid.Empty, inbound.Id))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);

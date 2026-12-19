@@ -28,11 +28,7 @@ public sealed partial class AgentAvailabilityWire
     [SerializeOrder(2)]
     public bool IsOnline { get; set; }
 
-    /// <summary>Open assigned conversation count.</summary>
+    /// <summary>Assigned conversations whose latest customer message is unanswered.</summary>
     [SerializeOrder(3)]
-    public int OpenAssigned { get; set; }
-
-    /// <summary>Unanswered conversation count.</summary>
-    [SerializeOrder(4)]
     public int Unreplied { get; set; }
 }

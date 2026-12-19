@@ -132,7 +132,6 @@ internal static class RoutingSql
     // Unreplied = waiting_since IS NOT NULL (the latest customer message is not answered yet), whatever the state.
     internal const string GetLoads = $"""
         SELECT m.member_id,
-               (COUNT(c.id) FILTER (WHERE c.state = {ConversationStateOpen}))::int,
                (COUNT(c.id) FILTER (WHERE c.waiting_since IS NOT NULL))::int
         FROM unnest($2::uuid[]) AS m(member_id)
         LEFT JOIN omni_conversation AS c

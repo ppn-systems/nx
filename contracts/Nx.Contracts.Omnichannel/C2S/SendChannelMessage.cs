@@ -9,15 +9,15 @@ using Nalix.Codec.DataFrames;
 namespace Nx.Contracts.Omnichannel.C2S;
 
 /// <summary>
-/// Sends an outbound reply to the customer.
+/// Client request sending an outbound message to the customer.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class SendReply : PacketBase<SendReply>, IPacketStaticOpcode
+public sealed partial class SendChannelMessage : PacketBase<SendChannelMessage>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => OmnichannelOpCode.SendReply;
+    public static ushort StaticOpCode => OmnichannelOpCode.SendChannelMessage;
 
     /// <summary>Conversation identifier.</summary>
     [SerializeOrder(0)]
@@ -27,7 +27,7 @@ public sealed partial class SendReply : PacketBase<SendReply>, IPacketStaticOpco
     [SerializeOrder(1)]
     public Guid ClientMessageId { get; set; }
 
-    /// <summary>Reply text.</summary>
+    /// <summary>Message text.</summary>
     [SerializeOrder(2)]
     public string Body { get; set; } = string.Empty;
 

@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using Nx.Domain.Common;
 using System.Collections.Generic;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel;
@@ -21,10 +20,10 @@ namespace Nx.Handlers.Internal;
 /// </summary>
 internal static class OmnichannelWireMapper
 {
-    public static SendReplyCommand ToSendReplyCommand(Nx.Contracts.Omnichannel.C2S.SendReply packet)
+    public static SendChannelMessageCommand ToSendChannelMessageCommand(Nx.Contracts.Omnichannel.C2S.SendChannelMessage packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
-        return new SendReplyCommand(packet.ConversationId, packet.ClientMessageId, packet.Body, packet.AttachmentObjectId, packet.QuotedMessageId);
+        return new SendChannelMessageCommand(packet.ConversationId, packet.ClientMessageId, packet.Body, packet.AttachmentObjectId, packet.QuotedMessageId);
     }
 
     public static ChannelAccountWire ToWire(ChannelAccountRecord account)
@@ -179,32 +178,6 @@ internal static class OmnichannelWireMapper
         };
     }
 
-    /// <summary>Maps the wire query to the validated-by-service domain query (unknown enum values are rejected by the service).</summary>
-    public static InboxQuery ToDomain(ConversationQueryWire? wire)
-    {
-        if (wire is null)
-        {
-            return new InboxQuery();
-        }
-
-        return new InboxQuery
-        {
-            ChannelAccountIds = wire.ChannelAccountIds ?? [],
-            States = wire.States ?? [],
-            Assignee = wire.Assignee,
-            AssigneeMemberId = wire.AssigneeMemberId,
-            TagIds = wire.TagIds ?? [],
-            TagMatchAll = wire.TagMatchAll,
-            UnreadOnly = wire.UnreadOnly,
-            Reply = wire.Reply,
-            Phone = wire.Phone,
-            From = wire.FromUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(Math.Min(wire.FromUnixMs, WireTimestamp.MaxUnixMs)) : null,
-            To = wire.ToUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(Math.Min(wire.ToUnixMs, WireTimestamp.MaxUnixMs)) : null,
-            Text = wire.Text ?? string.Empty,
-            Sort = wire.Sort == 0 ? ConversationSort.LastMessageDesc : wire.Sort,
-        };
-    }
-
     /// <summary>
     /// Maps a conversation for an organization-wide push. Per-member read state (<c>LastReadSeq</c>, <c>UnreadCount</c>)
     /// is not known for a group event and is always sent as <c>0</c>; clients must merge group pushes without touching
@@ -306,7 +279,6 @@ internal static class OmnichannelWireMapper
             MemberId = row.MemberId,
             Availability = row.Availability,
             IsOnline = row.IsOnline,
-            OpenAssigned = row.OpenAssigned,
             Unreplied = row.Unreplied,
         };
 

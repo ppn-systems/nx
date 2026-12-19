@@ -397,12 +397,12 @@ public sealed class RoutingSweepCharacterizationTests
         Assert.Equal(OpStatus.Ok, result.Status);
         Assert.Equal(
             [
-                new AgentAvailabilityRow(s_admin.Value, AgentAvailability.Available, false, 0, 0),
-                new AgentAvailabilityRow(s_a1.Value, AgentAvailability.Away, false, 0, 0),
-                new AgentAvailabilityRow(s_a2.Value, AgentAvailability.Available, true, 2, 2),
-                new AgentAvailabilityRow(s_a3.Value, AgentAvailability.Locked, false, 0, 0),
-                new AgentAvailabilityRow(s_disabled.Value, AgentAvailability.Away, false, 0, 0),
-                new AgentAvailabilityRow(s_a4.Value, AgentAvailability.Available, false, 0, 0),
+                new AgentAvailabilityRow(s_admin.Value, AgentAvailability.Available, false, 0),
+                new AgentAvailabilityRow(s_a1.Value, AgentAvailability.Away, false, 0),
+                new AgentAvailabilityRow(s_a2.Value, AgentAvailability.Available, true, 2),
+                new AgentAvailabilityRow(s_a3.Value, AgentAvailability.Locked, false, 0),
+                new AgentAvailabilityRow(s_disabled.Value, AgentAvailability.Away, false, 0),
+                new AgentAvailabilityRow(s_a4.Value, AgentAvailability.Available, false, 0),
             ],
             result.Agents);
     }

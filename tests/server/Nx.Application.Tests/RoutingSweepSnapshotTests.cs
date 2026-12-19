@@ -200,7 +200,7 @@ public sealed class RoutingSweepSnapshotTests
         Env empty = await Env.CreateAsync(0, seedAccount: false).ConfigureAwait(true);
         AgentAvailabilityResult none = await empty.Service.ListAvailabilityAsync(Env.AdminCtx).ConfigureAwait(true);
         Assert.Equal(0, empty.Settings.PoolMemberIdCalls);
-        Assert.Equal([new AgentAvailabilityRow(s_admin.Value, AgentAvailability.Available, false, 0, 0)], none.Agents);
+        Assert.Equal([new AgentAvailabilityRow(s_admin.Value, AgentAvailability.Available, false, 0)], none.Agents);
     }
 
     private sealed class Env
