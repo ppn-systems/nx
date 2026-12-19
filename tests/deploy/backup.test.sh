@@ -168,6 +168,21 @@ t_cycle_age_failure_uploads_nothing_and_leaves_no_plaintext() {
   assert_eq "$(ls -A "$SANDBOX/spool" | wc -l | tr -d ' ')" 0 "spool empty"
 }
 
+t_cycle_age_failure_with_ignored_sigpipe_still_reports_age() {
+  new_sandbox; backup_env
+  RC=0
+  OUT="$(trap '' PIPE; STUB_AGE_RC=1 STUB_PG_DUMP_DELAY=0.3 bash "$BACKUP_SH" once scheduled 2>&1)" || RC=$?
+  assert_eq "$RC" 1
+  assert_contains "$OUT" "backup: FAILURE age rc=1"
+  assert_not_contains "$OUT" "FAILURE pg_dump"
+  assert_not_contains "$(cat "$SANDBOX/calls.log")" "aws s3 cp"
+  local f
+  while IFS= read -r f; do
+    if grep -q FAKEDUMP "$f" && ! grep -q '^AGE:' "$f"; then fail "plaintext in $f"; fi
+  done < <(find "$SANDBOX" -type f -not -path "$SANDBOX/bin/*")
+  assert_eq "$(ls -A "$SANDBOX/spool" | wc -l | tr -d ' ')" 0 "spool empty"
+}
+
 t_cycle_upload_failure_exits_1_removes_spool_and_skips_retention() {
   new_sandbox; backup_env
   STUB_AWS_FAIL=cp run_backup once scheduled

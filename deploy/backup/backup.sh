@@ -51,12 +51,12 @@ age_args() {
 stamp_now() { date -u +%Y%m%dT%H%M%SZ; }
 
 # finish_part <part> <final> <name-of-first-stage> <rc1> <rc2> <what>
+# age (the consumer) is checked first: when it dies early the first stage fails
+# with EPIPE/SIGPIPE, which is a symptom and must not be blamed.
 finish_part() {
   local part="$1" final="$2" rc_first="$3" rc_age="$4" first="$5"
   local rc=0
-  if [ "$rc_first" -ne 0 ] && [ "$rc_first" -ne 141 ]; then
-    log "FAILURE $first rc=$rc_first"; rc=1
-  elif [ "$rc_age" -ne 0 ]; then
+  if [ "$rc_age" -ne 0 ]; then
     log "FAILURE age rc=$rc_age"; rc=1
   elif [ "$rc_first" -ne 0 ]; then
     log "FAILURE $first rc=$rc_first"; rc=1
