@@ -31,8 +31,11 @@ public sealed partial class SendMessageRequest : PacketBase<SendMessageRequest>,
   are a bug: tie-break by declaration order means a cosmetic reorder swaps wire bytes.
 - `[SerializeOrder]` is a sort key and must stay unique and contiguous from 0 (guard test); renumber when removing a field.
 - `IFixedSizeSerializable` only when every member is fixed-width. `IPacketValidatable` for server-side shape checks
-  (lengths, enum ranges) — call it in the handler before any domain work; Nalix's `[Length]`/`[ValueRange]`
+  (lengths, enum ranges) — the dispatcher calls `Validate` before middleware and the handler, so do not re-call it in the handler; Nalix's `[Length]`/`[ValueRange]`
   validation attributes exist in `Nalix.Abstractions.Validation` (verify enforcement path before relying on them).
+- Nalix has no per-field array bound. Cap list sizes with `IPacketValidatable.Validate` on the packet (the dispatcher runs it
+  before middleware and the handler and answers `MALFORMED_PACKET`); keep the service-level check as defense in depth.
+  Example: `SetOrgUnitMembers.MaxMemberIds`.
 - Strings and arrays cap at `SerializerBounds.MaxString`/`MaxArray` (1 MiB). Enforce Nx limits far below that
   (message text, list sizes) in `Validate` — never trust the codec cap as a product limit.
 - Types: prefer `ulong` (Snowflake) / `Guid` IDs, `long` Unix-ms timestamps, enums with explicit underlying type
