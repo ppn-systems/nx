@@ -40,7 +40,7 @@ public sealed class RoomNotifyLevelContractTests
         => Assert.Equal(typeof(byte), Enum.GetUnderlyingType(typeof(NotifyLevel)));
 
     [Fact]
-    public void RoomSummaryWire_NotifyLevel_RoundTripsAtOrder23()
+    public void RoomSummaryWire_NotifyLevel_RoundTripsAtOrder24()
     {
         using SyncRoomsReply reply = new()
         {

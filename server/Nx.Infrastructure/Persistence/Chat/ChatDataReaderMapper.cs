@@ -8,6 +8,7 @@ using Npgsql;
 using Nx.Contracts.Chat;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 
 namespace Nx.Infrastructure.Persistence.Chat;
 
@@ -148,7 +149,8 @@ internal static class ChatDataReaderMapper
             DisappearingSeconds = reader.GetInt32(20),
             PinnedMessageId = pinnedMsgGuid is { } pm ? new MessageId(pm) : null,
             PinnedMessagePreview = reader.GetString(22),
-            NotifyLevel = (NotifyLevel)reader.GetInt16(23),
+            ManagedUnitKind = OrgUnitRules.KindFromManagedSource(reader.GetString(23)),
+            NotifyLevel = (NotifyLevel)reader.GetInt16(24),
         };
     }
 

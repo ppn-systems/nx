@@ -35,6 +35,10 @@ public static class AuditText
         AuditAction.PasswordSignInFailed,
         AuditAction.SignInLockedOut,
         AuditAction.ContactsMerged,
+        AuditAction.OrgUnitCreated,
+        AuditAction.OrgUnitUpdated,
+        AuditAction.OrgUnitDeleted,
+        AuditAction.OrgUnitMembersChanged,
     ];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>

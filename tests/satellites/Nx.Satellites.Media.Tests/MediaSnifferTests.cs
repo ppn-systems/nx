@@ -3,10 +3,9 @@
 
 using System;
 using System.Text;
-using Nx.Connector.Messenger.Media;
 using Xunit;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Satellites.Media.Tests;
 
 public sealed class MediaSnifferTests
 {
@@ -65,4 +64,42 @@ public sealed class MediaSnifferTests
     [Fact]
     public void Sniff_EmptyBody_IsOctetStream()
         => Assert.Equal("application/octet-stream", MediaSniffer.SniffContentType([]));
+
+    public static TheoryData<byte[], string> ImageSamples => new()
+    {
+        { Pad(0xFF, 0xD8, 0xFF, 0xE0), "image/jpeg" },
+        { Pad(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A), "image/png" },
+        { Encoding.ASCII.GetBytes("GIF89a......"), "image/gif" },
+        { Encoding.ASCII.GetBytes("RIFF\0\0\0\0WEBPVP8 "), "image/webp" },
+    };
+
+    public static TheoryData<byte[]> NonImageSamples => new()
+    {
+        { Ftyp("isom") },
+        { Ftyp("qt  ") },
+        { Pad(0x1A, 0x45, 0xDF, 0xA3) },
+        { Encoding.ASCII.GetBytes("ID3\u0004\0\0\0\0\0\0\0\0\0") },
+        { Encoding.ASCII.GetBytes("OggS\0\u0002\0\0\0\0\0\0") },
+        { Encoding.ASCII.GetBytes("RIFF\0\0\0\0WAVEfmt ") },
+        { Encoding.ASCII.GetBytes("%PDF-1.7\n%....") },
+        { Encoding.ASCII.GetBytes("<html><body>hi</body></html>") },
+    };
+
+    [Theory]
+    [MemberData(nameof(ImageSamples))]
+    public void SniffImage_RecognisesTheFourImageTypes(byte[] bytes, string expected)
+        => Assert.Equal(expected, MediaSniffer.SniffImageContentType(bytes));
+
+    [Theory]
+    [MemberData(nameof(NonImageSamples))]
+    public void SniffImage_RecognisesOnlyTheFourImageTypes(byte[] bytes)
+        => Assert.Equal("application/octet-stream", MediaSniffer.SniffImageContentType(bytes));
+
+    [Theory]
+    [MemberData(nameof(ImageSamples))]
+    public void SniffImage_AgreesWithSniffOnImageBytes(byte[] bytes, string expected)
+    {
+        Assert.Equal(MediaSniffer.SniffContentType(bytes), MediaSniffer.SniffImageContentType(bytes));
+        Assert.Equal(expected, MediaSniffer.SniffImageContentType(bytes));
+    }
 }

@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Nx.Connector.Messenger.Configuration;
+using Nx.Satellites.Media;
 
 namespace Nx.Connector.Messenger.Media;
 
@@ -43,6 +44,9 @@ internal sealed class MessengerMediaOptions
 
     /// <summary>Maximum parallel downloads in the whole process (bodies are buffered; the container is memory-limited).</summary>
     public int Concurrency { get; init; } = 2;
+
+    /// <summary>Maps the S3 fields to the shared blob-store settings.</summary>
+    internal S3BlobStoreSettings ToS3Settings() => new(this.Bucket, this.AccessKey, this.SecretKey, this.Endpoint, this.Region, this.ForcePathStyle, this.ServerSideEncryption);
 
     /// <summary>Reads the media options; <see langword="null"/> when <c>NX_S3_BUCKET</c> is not configured.</summary>
     public static MessengerMediaOptions? Load(Func<string, string?> lookup)

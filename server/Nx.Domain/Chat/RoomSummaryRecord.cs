@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Chat;
@@ -79,6 +80,9 @@ public sealed record RoomSummaryRecord
 
     /// <summary>Preview snippet of the latest pinned message.</summary>
     public string PinnedMessagePreview { get; init; } = string.Empty;
+
+    /// <summary>Organization unit kind when this is the managed room of a class, campus or team; otherwise <see cref="OrgUnitKind.None"/>.</summary>
+    public OrgUnitKind ManagedUnitKind { get; init; }
 
     /// <summary>The caller's stored notification level for the room.</summary>
     public NotifyLevel NotifyLevel { get; init; } = NotifyLevel.Default;

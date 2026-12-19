@@ -54,7 +54,8 @@ internal static class Startup
         IAuditLogService? auditLogService = null,
         Func<IRealtimePublisher, IMemberAdminService>? memberAdminFactory = null,
         Func<IOmnichannelRealtimeNotifier, IInboxService>? omniInboxFactory = null,
-        IPrivacyNoticeService? privacyNoticeService = null)
+        IPrivacyNoticeService? privacyNoticeService = null,
+        Func<IRealtimePublisher, IOrgUnitService>? orgUnitFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -87,6 +88,7 @@ internal static class Startup
         IChatRoomService? chatService = chatFactory is not null ? chatFactory(realtimePublisher) : null;
         IOmnichannelService? omnichannelService = omnichannelFactory is not null ? omnichannelFactory(realtimePublisher) : null;
         IMemberAdminService? memberAdminService = memberAdminFactory is not null ? memberAdminFactory(realtimePublisher) : null;
+        IOrgUnitService? orgUnitService = orgUnitFactory is not null ? orgUnitFactory(realtimePublisher) : null;
         IRoutingService? omniRoutingService = omniRoutingFactory is not null
             ? omniRoutingFactory(realtimePublisher, new ConnectionRegistryAgentPresence(registry))
             : null;
@@ -113,7 +115,8 @@ internal static class Startup
             pushDeviceService,
             auditLogService,
             memberAdminService,
-            privacyNoticeService);
+            privacyNoticeService,
+            orgUnitService);
 
         return new HostRuntime
         {
@@ -144,7 +147,8 @@ internal static class Startup
         IPushDeviceService? pushDeviceService,
         IAuditLogService? auditLogService,
         IMemberAdminService? memberAdminService,
-        IPrivacyNoticeService? privacyNoticeService)
+        IPrivacyNoticeService? privacyNoticeService,
+        IOrgUnitService? orgUnitService)
     {
         string normalizedPath = HostOptions.NormalizeWebSocketPath(options.WebSocketPath);
 
@@ -203,6 +207,11 @@ internal static class Startup
         if (privacyNoticeService is not null)
         {
             _ = builder.MapHandlers(() => new PrivacyNoticeHandlers(privacyNoticeService, registry));
+        }
+
+        if (orgUnitService is not null)
+        {
+            _ = builder.MapHandlers(() => new OrgUnitHandlers(orgUnitService, registry));
         }
 
         if (memberAdminService is not null)

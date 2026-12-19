@@ -82,6 +82,12 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     /// <summary>Single-letter channel badge (<c>Z</c> or <c>M</c>).</summary>
     public string ChannelBadgeText { get; }
 
+    /// <summary>Localized badge of the managed organization unit kind; empty for ordinary rooms.</summary>
+    public string UnitBadgeText { get; init; } = string.Empty;
+
+    /// <summary>True when the room is the managed room of an organization unit.</summary>
+    public bool HasUnitBadge => this.UnitBadgeText.Length > 0;
+
     /// <summary>Whether the peer/customer is online.</summary>
     public bool IsOnline { get; }
 

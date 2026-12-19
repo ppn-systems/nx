@@ -248,6 +248,7 @@ internal static partial class ChatSql
                    ORDER BY pm.pinned_at DESC, pm.seq DESC
                    LIMIT 1
                ), '') AS pinned_message_preview,
+               coalesce(r.managed_source, '') AS managed_source,
                rm.notify_level
         FROM room_member rm
         JOIN room r ON r.organization_id = rm.organization_id AND r.id = rm.room_id
