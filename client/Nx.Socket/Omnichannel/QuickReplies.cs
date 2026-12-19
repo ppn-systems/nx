@@ -29,8 +29,8 @@ public sealed record ListQuickRepliesOutcome(OpStatus Status, IReadOnlyList<Quic
     public bool IsOk => this.Status == OpStatus.Ok;
 }
 
-/// <summary>Client outcome of <c>UpsertQuickReply</c>.</summary>
-public sealed record UpsertQuickReplyOutcome(OpStatus Status, Guid Id)
+/// <summary>Client outcome of <c>UpsertQuickReplyTemplate</c>.</summary>
+public sealed record UpsertQuickReplyTemplateOutcome(OpStatus Status, Guid Id)
 {
     /// <summary>Gets a value indicating whether the call succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;

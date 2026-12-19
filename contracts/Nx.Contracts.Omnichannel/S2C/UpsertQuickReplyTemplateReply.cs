@@ -10,15 +10,15 @@ using Nx.Contracts.Common;
 namespace Nx.Contracts.Omnichannel.S2C;
 
 /// <summary>
-/// Reply to <see cref="C2S.UpsertQuickReply"/>.
+/// Reply to <see cref="C2S.UpsertQuickReplyTemplate"/>.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class UpsertQuickReplyReply : PacketBase<UpsertQuickReplyReply>, IPacketStaticOpcode
+public sealed partial class UpsertQuickReplyTemplateReply : PacketBase<UpsertQuickReplyTemplateReply>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => OmnichannelOpCode.UpsertQuickReplyReply;
+    public static ushort StaticOpCode => OmnichannelOpCode.UpsertQuickReplyTemplateReply;
 
     /// <summary>Operation outcome status.</summary>
     [SerializeOrder(0)]

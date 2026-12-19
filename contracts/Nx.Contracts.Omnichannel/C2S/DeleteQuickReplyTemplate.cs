@@ -9,15 +9,15 @@ using Nalix.Codec.DataFrames;
 namespace Nx.Contracts.Omnichannel.C2S;
 
 /// <summary>
-/// Deletes a quick reply. Replies with <c>MutationResult</c>.
+/// Deletes a quick reply template. Replies with <c>MutationResult</c>.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class DeleteQuickReply : PacketBase<DeleteQuickReply>, IPacketStaticOpcode
+public sealed partial class DeleteQuickReplyTemplate : PacketBase<DeleteQuickReplyTemplate>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => OmnichannelOpCode.DeleteQuickReply;
+    public static ushort StaticOpCode => OmnichannelOpCode.DeleteQuickReplyTemplate;
 
     /// <summary>Quick reply identifier.</summary>
     [SerializeOrder(0)]
