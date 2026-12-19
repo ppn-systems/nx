@@ -121,6 +121,84 @@ public sealed class FacebookPageConnectFlowTests
         AssertNoToken(flow);
     }
 
+    private static (FacebookPageConnectFlow Flow, TaskCompletionSource<OpStatus> Reply, int[] Reloads) Pending()
+    {
+        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts();
+        TaskCompletionSource<OpStatus> reply = new();
+        _ = client.ConnectFacebookPageAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(reply.Task);
+        int[] reloads = [0];
+        FacebookPageConnectFlow flow = new(() => client, () =>
+        {
+            reloads[0]++;
+            return Task.CompletedTask;
+        });
+        return (flow, reply, reloads);
+    }
+
+    [Fact]
+    public async Task Submit_OkAfterDialogClosedWhileSending_ReloadsOnceAndReturnsTrue()
+    {
+        (FacebookPageConnectFlow flow, TaskCompletionSource<OpStatus> reply, int[] reloads) = Pending();
+        flow.OpenNew();
+        Task<bool> submit = flow.SubmitAsync("1", "A", Token);
+
+        flow.Close();
+        reply.SetResult(OpStatus.Ok);
+        bool ok = await submit.ConfigureAwait(true);
+
+        Assert.True(ok);
+        Assert.Equal(1, reloads[0]);
+        Assert.Equal(FacebookPagePhase.Closed, flow.Phase);
+    }
+
+    [Fact]
+    public async Task Submit_OkAfterConnectionReplacedWhileSending_ReloadsOnce()
+    {
+        (FacebookPageConnectFlow flow, TaskCompletionSource<OpStatus> reply, int[] reloads) = Pending();
+        flow.OpenNew();
+        Task<bool> submit = flow.SubmitAsync("1", "A", Token);
+
+        flow.OnConnectionReplaced();
+        reply.SetResult(OpStatus.Ok);
+        bool ok = await submit.ConfigureAwait(true);
+
+        Assert.True(ok);
+        Assert.Equal(1, reloads[0]);
+        Assert.Equal(FacebookPagePhase.Editing, flow.Phase);
+    }
+
+    [Fact]
+    public async Task Submit_FailureAfterDialogClosed_DoesNotReloadOrReopen()
+    {
+        (FacebookPageConnectFlow flow, TaskCompletionSource<OpStatus> reply, int[] reloads) = Pending();
+        flow.OpenNew();
+        Task<bool> submit = flow.SubmitAsync("1", "A", Token);
+
+        flow.Close();
+        reply.SetResult(OpStatus.Conflict);
+        bool ok = await submit.ConfigureAwait(true);
+
+        Assert.False(ok);
+        Assert.Equal(0, reloads[0]);
+        Assert.Equal(FacebookPagePhase.Closed, flow.Phase);
+    }
+
+    [Fact]
+    public async Task Submit_OkReloadThrowsTransport_StillReturnsTrue()
+    {
+        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts();
+        _ = client.ConnectFacebookPageAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(OpStatus.Ok));
+        using FacebookPageConnectFlow flow = new(() => client, () => throw new InvalidOperationException("reload"));
+        flow.OpenNew();
+
+        bool ok = await flow.SubmitAsync("1", "A", Token);
+
+        Assert.True(ok);
+        Assert.Equal(FacebookPagePhase.Done, flow.Phase);
+    }
+
     [Theory]
     [InlineData("12a", "A", Token)]
     [InlineData("", "A", Token)]

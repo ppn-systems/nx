@@ -30,6 +30,8 @@ public sealed partial class ChannelManagerAssetsTests
         "Channels_Manager_Remove", "Channels_Manager_Saved", "Channels_Manager_Removed",
         "Channels_Manager_MembersUnavailable", "Channels_Manager_NoMatch", "Channels_Manager_Assigned",
         "Audit_Name_17", "Audit_Name_18", "Audit_Sentence_17", "Audit_Sentence_18",
+        "Audit_Name_19", "Audit_Name_20", "Audit_Name_21", "Audit_Name_22",
+        "Audit_Sentence_19", "Audit_Sentence_20", "Audit_Sentence_21", "Audit_Sentence_22",
     ];
 
     private static string ManagerCss()
@@ -126,5 +128,23 @@ public sealed partial class ChannelManagerAssetsTests
         Assert.Contains(AuditAction.ChannelAccountManagerCleared, AuditText.KnownActions);
         Assert.Equal("Audit_Sentence_17", AuditText.SentenceKey(AuditAction.ChannelAccountManagerSet));
         Assert.Equal("Audit_Name_18", AuditText.NameKey(AuditAction.ChannelAccountManagerCleared));
+    }
+
+    [Fact]
+    public void AuditText_KnownActions_IncludeChannelAccountLifecycleActions()
+    {
+        AuditAction[] actions =
+        [
+            AuditAction.ChannelAccountConnected,
+            AuditAction.ChannelAccountDisconnected,
+            AuditAction.ChannelAccountRelogin,
+            AuditAction.ChannelAccountTokenUpdated,
+        ];
+        foreach (AuditAction action in actions)
+        {
+            Assert.Contains(action, AuditText.KnownActions);
+            Assert.Equal($"Audit_Sentence_{(byte)action}", AuditText.SentenceKey(action));
+            Assert.Equal($"Audit_Name_{(byte)action}", AuditText.NameKey(action));
+        }
     }
 }

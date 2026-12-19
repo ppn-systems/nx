@@ -285,6 +285,30 @@ public sealed class FacebookPageAccountServiceTests
     }
 
     [Fact]
+    public async Task Connect_NewPage_AuditsConnected()
+    {
+        OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, await this.Connect(service).ConfigureAwait(true));
+
+        Assert.Equal(AuditAction.ChannelAccountConnected, Assert.Single(this._h.Store.Audits).Action);
+    }
+
+    [Fact]
+    public async Task Connect_ExistingPage_AuditsTokenUpdated()
+    {
+        OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await this.Connect(service).ConfigureAwait(true));
+        ChannelAccountRecord first = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(true));
+
+        Assert.Equal(OpStatus.Ok, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), first.Id, string.Empty, string.Empty, "EAAFAKE.fourth").ConfigureAwait(true));
+
+        Assert.Equal(2, this._h.Store.Audits.Count);
+        Assert.Equal(1, this._h.Store.Audits.Count(static a => a.Action == AuditAction.ChannelAccountTokenUpdated));
+        Assert.Equal(1, this._h.Store.Audits.Count(static a => a.Action == AuditAction.ChannelAccountConnected));
+    }
+
+    [Fact]
     public async Task Connect_ByChannelAccountId_UpdatesNameAndTokenKeepingPageId()
     {
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);

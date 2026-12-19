@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -10,9 +11,11 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Commands;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
+using Nx.Contracts.Identity;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -30,6 +33,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
     private readonly IZaloClient _client = Substitute.For<IZaloClient>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly IZaloRuntimeController _runtimes = Substitute.For<IZaloRuntimeController>();
+    private readonly RecordingAuditStore _audit = new();
     private readonly ZaloCommandProcessor _processor;
 
     public ZaloCommandProcessorTests(PostgresFixture db)
@@ -39,7 +43,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         IZaloClientFactory factory = Substitute.For<IZaloClientFactory>();
         _ = factory.Create(Arg.Any<IWebProxy?>()).Returns(_client);
         _ = _runtimes.StartAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(true);
-        _processor = new ZaloCommandProcessor(db.Accounts, db.Commands, factory, _api, _protector, _runtimes, new FakeTimeProvider(), NullLogger.Instance);
+        _processor = new ZaloCommandProcessor(db.Accounts, db.Commands, factory, _api, _protector, _runtimes, new FakeTimeProvider(), NullLogger.Instance, audit: _audit);
     }
 
     public void Dispose()
@@ -208,6 +212,114 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         Assert.Equal(ConnectorCommandState.Failed, command.State);
         Assert.Contains("listener_unavailable", command.ResultJson, StringComparison.Ordinal);
         Assert.DoesNotContain("qrImageBase64", command.ResultJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Disconnect_WritesOneDisconnectedAuditWithActorAndAccount()
+    {
+        OrganizationId org = await _db.SeedOrganizationAsync().ConfigureAwait(true);
+        Guid accountId = Guid.CreateVersion7();
+        _ = await _db.Accounts.UpsertChannelAccountAsync(TestData.Account(org, accountId)).ConfigureAwait(true);
+
+        ConnectorCommandRecord command = await this.RunCommandAsync(org, ConnectorCommandKind.DisconnectAccount, accountId).ConfigureAwait(true);
+
+        Assert.Equal(ConnectorCommandState.Succeeded, command.State);
+        RecordedEvent audit = Assert.Single(_audit.Events);
+        Assert.Equal(org, audit.Organization);
+        Assert.Equal(command.RequestedByMemberId, audit.Actor);
+        Assert.Equal(AuditAction.ChannelAccountDisconnected, audit.Action);
+        Assert.Equal(accountId, audit.AccountId);
+    }
+
+    [Fact]
+    public async Task QrLogin_NewUid_WritesOneConnectedAudit()
+    {
+        OrganizationId org = await _db.SeedOrganizationAsync().ConfigureAwait(true);
+        this.FakeSuccessfulScan("uid-audit-new");
+
+        ConnectorCommandRecord command = await this.RunCommandAsync(org, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
+
+        ChannelAccountRecord account = Assert.Single(await _db.Accounts.ListChannelAccountsAsync(org).ConfigureAwait(true));
+        RecordedEvent audit = Assert.Single(_audit.Events);
+        Assert.Equal(AuditAction.ChannelAccountConnected, audit.Action);
+        Assert.Equal(account.Id, audit.AccountId);
+        Assert.Equal(command.RequestedByMemberId, audit.Actor);
+        this.AssertDetailIsIdsOnly(audit, "uid-audit-new", account.DisplayName);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task QrLogin_ExistingAccount_WritesOneReloginAudit(bool targeted)
+    {
+        (OrganizationId org, ChannelAccountRecord account, _) = await this.SeedLoggedOutAccountWithConversationAsync("uid-audit-re", ChannelAccountState.NeedsRelogin).ConfigureAwait(true);
+        this.FakeSuccessfulScan("uid-audit-re");
+
+        _ = await this.RunCommandAsync(org, ConnectorCommandKind.StartQrLogin, targeted ? account.Id : null).ConfigureAwait(true);
+
+        RecordedEvent audit = Assert.Single(_audit.Events);
+        Assert.Equal(AuditAction.ChannelAccountRelogin, audit.Action);
+        Assert.Equal(account.Id, audit.AccountId);
+        this.AssertDetailIsIdsOnly(audit, "uid-audit-re", account.DisplayName);
+    }
+
+    [Fact]
+    public async Task RefusedCommands_WriteNoAudit()
+    {
+        OrganizationId org = await _db.SeedOrganizationAsync().ConfigureAwait(true);
+        this.FakeSuccessfulScan("uid-audit-orig");
+        _ = await this.RunCommandAsync(org, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
+        ChannelAccountRecord account = Assert.Single(await _db.Accounts.ListChannelAccountsAsync(org).ConfigureAwait(true));
+        _audit.Events.Clear();
+
+        this.FakeSuccessfulScan("uid-audit-other");
+        _ = await this.RunCommandAsync(org, ConnectorCommandKind.StartQrLogin, account.Id).ConfigureAwait(true);
+        _ = await this.RunCommandAsync(org, ConnectorCommandKind.StartQrLogin, Guid.CreateVersion7()).ConfigureAwait(true);
+        _ = await this.RunCommandAsync(org, ConnectorCommandKind.DisconnectAccount, Guid.CreateVersion7()).ConfigureAwait(true);
+
+        Assert.Empty(_audit.Events);
+    }
+
+    [Fact]
+    public async Task ThrowingAuditStore_DoesNotChangeTheCommandResult()
+    {
+        OrganizationId org = await _db.SeedOrganizationAsync().ConfigureAwait(true);
+        this.FakeSuccessfulScan("uid-audit-throw");
+        _audit.Throw = true;
+
+        ConnectorCommandRecord command = await this.RunCommandAsync(org, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
+
+        Assert.Equal(ConnectorCommandState.Succeeded, command.State);
+        _ = Assert.Single(await _db.Accounts.ListChannelAccountsAsync(org).ConfigureAwait(true));
+        _ = _runtimes.Received(1).StartAsync(org, Arg.Any<Guid>(), false, Arg.Any<CancellationToken>());
+    }
+
+    private void AssertDetailIsIdsOnly(RecordedEvent audit, string uid, string displayName)
+    {
+        string detail = JsonSerializer.Serialize(new { audit.Organization.Value, Actor = audit.Actor?.Value, audit.Action, audit.AccountId });
+        Assert.DoesNotContain(uid, detail, StringComparison.Ordinal);
+        Assert.DoesNotContain(displayName, detail, StringComparison.Ordinal);
+        Assert.DoesNotContain(TestData.CookieSentinel, detail, StringComparison.Ordinal);
+    }
+
+    private sealed record RecordedEvent(OrganizationId Organization, MemberId? Actor, AuditAction Action, Guid AccountId);
+
+    private sealed class RecordingAuditStore : IChannelAccountAuditStore
+    {
+        public List<RecordedEvent> Events { get; } = [];
+
+        public bool Throw { get; set; }
+
+        public Task RecordChannelAccountEventAsync(OrganizationId organizationId, MemberId? actorMemberId, AuditAction action, Guid channelAccountId, DateTimeOffset nowUtc, CancellationToken ct = default)
+        {
+            if (this.Throw)
+            {
+                throw new InvalidOperationException("audit store down");
+            }
+
+            this.Events.Add(new RecordedEvent(organizationId, actorMemberId, action, channelAccountId));
+            return Task.CompletedTask;
+        }
     }
 
     private async Task<(OrganizationId Org, ChannelAccountRecord Account, Guid ConversationId)> SeedLoggedOutAccountWithConversationAsync(string uid, ChannelAccountState state)

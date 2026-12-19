@@ -75,6 +75,7 @@ public static class Program
 
             PostgresChannelRegistryStore channelRegistry = new(dataSource);
             PostgresChannelAccountStore accounts = new(dataSource);
+            PostgresChannelAccountAuditStore accountAudit = new(dataSource);
             PostgresConnectorCommandStore connectorCommands = new(dataSource);
             PostgresInboundEventStore inboundEvents = new(dataSource);
             PostgresOutboundJobStore outboundJobs = new(dataSource);
@@ -101,7 +102,7 @@ public static class Program
                 ZaloInboundMapper inbound = new(inboundEvents, logger, rehoster, avatars);
                 ZaloRuntimeServices services = new(accounts, protector, new ZaloClientFactory(), sessionApi, inbound, TimeProvider.System, logger);
                 using ZaloRuntimeRegistry registry = new(services, leases, options.MaxAccounts);
-                ZaloCommandProcessor commands = new(accounts, connectorCommands, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, registry);
+                ZaloCommandProcessor commands = new(accounts, connectorCommands, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, registry, accountAudit);
                 ZaloOutboundSender sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes, callTimeout: options.CallTimeout);
                 using ZaloConnectorSupervisor supervisor = new(accounts, channelRegistry, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger);
 
