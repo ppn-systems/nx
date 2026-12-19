@@ -3,8 +3,6 @@
 
 using System;
 using System.Threading;
-using System.Threading.Tasks;
-using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
 
 namespace Nx.Shell.Services;
@@ -25,10 +23,4 @@ public sealed partial class SocketWorkspaceSession
         Volatile.Write(ref _channelPermissions, next);
         this.OmnichannelPermissionsChanged?.Invoke(next);
     }
-
-    /// <summary>Runs a socket call; cancellation propagates, any other failure becomes <see cref="OpStatus.Fault"/>.</summary>
-    private static Task<OpStatus> GuardStatusAsync(Func<Task<OpStatus>> call) => SocketCallGuard.StatusAsync(call);
-
-    /// <summary>Runs a socket call returning a typed outcome; failures map to <paramref name="fault"/>.</summary>
-    private static Task<T> GuardAsync<T>(Func<Task<T>> call, T fault) => SocketCallGuard.OutcomeAsync(call, fault);
 }

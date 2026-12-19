@@ -17,6 +17,7 @@ using Nx.Shell.Services;
 using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
+using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
@@ -106,12 +107,23 @@ internal sealed class SessionHarness : IAsyncDisposable
     private readonly List<string> _log = [];
     private Action<ContactsChangedPush>? _contacts;
     private Action<QuickReplyScope>? _quickReplies;
+    private Action<ChannelMessageSnapshot>? _channelMessage;
+    private Action<ConversationSnapshot>? _conversation;
+    private Action<ChannelAccountSnapshot>? _channelAccount;
+    private Action<IReadOnlyList<TagSnapshot>>? _tags;
+    private Action<ChannelContactSnapshot>? _channelContact;
+    private Action<string[]>? _memberPermissions;
+    private Action<ChatTimelinePush>? _timeline;
 
-    public SessionHarness(string[] permissions, HttpClient? http = null)
+    public SessionHarness(string[] permissions, HttpClient? http = null, ILocalWorkspaceStore? store = null)
     {
         this.Socket = Substitute.For<ISocketSession>();
         _ = this.Socket.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>())
-            .Returns(_ => this.Subscribed("SubscribeRoomTimeline"));
+            .Returns(ci =>
+            {
+                _timeline = ci.Arg<Action<ChatTimelinePush>>();
+                return this.Subscribed("SubscribeRoomTimeline");
+            });
         _ = this.Socket.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>())
             .Returns(_ => this.Subscribed("SubscribeRoomListChanges"));
         _ = this.Socket.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>())
@@ -123,13 +135,29 @@ internal sealed class SessionHarness : IAsyncDisposable
                 return this.Subscribed("SubscribeContactsChanged");
             });
         _ = this.Socket.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>())
-            .Returns(_ => this.Subscribed("SubscribeChannelMessages"));
+            .Returns(ci =>
+            {
+                _channelMessage = ci.Arg<Action<ChannelMessageSnapshot>>();
+                return this.Subscribed("SubscribeChannelMessages");
+            });
         _ = this.Socket.SubscribeConversationChanges(Arg.Any<Action<ConversationSnapshot>>())
-            .Returns(_ => this.Subscribed("SubscribeConversationChanges"));
+            .Returns(ci =>
+            {
+                _conversation = ci.Arg<Action<ConversationSnapshot>>();
+                return this.Subscribed("SubscribeConversationChanges");
+            });
         _ = this.Socket.SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>())
-            .Returns(_ => this.Subscribed("SubscribeChannelAccountStatusChanges"));
+            .Returns(ci =>
+            {
+                _channelAccount = ci.Arg<Action<ChannelAccountSnapshot>>();
+                return this.Subscribed("SubscribeChannelAccountStatusChanges");
+            });
         _ = this.Socket.SubscribeTagsChanged(Arg.Any<Action<IReadOnlyList<TagSnapshot>>>())
-            .Returns(_ => this.Subscribed("SubscribeTagsChanged"));
+            .Returns(ci =>
+            {
+                _tags = ci.Arg<Action<IReadOnlyList<TagSnapshot>>>();
+                return this.Subscribed("SubscribeTagsChanged");
+            });
         _ = this.Socket.SubscribeQuickRepliesChanged(Arg.Any<Action<QuickReplyScope>>())
             .Returns(ci =>
             {
@@ -137,9 +165,17 @@ internal sealed class SessionHarness : IAsyncDisposable
                 return this.Subscribed("SubscribeQuickRepliesChanged");
             });
         _ = this.Socket.SubscribeChannelContactChanged(Arg.Any<Action<ChannelContactSnapshot>>())
-            .Returns(_ => this.Subscribed("SubscribeChannelContactChanged"));
+            .Returns(ci =>
+            {
+                _channelContact = ci.Arg<Action<ChannelContactSnapshot>>();
+                return this.Subscribed("SubscribeChannelContactChanged");
+            });
         _ = this.Socket.SubscribeMemberPermissionsChanged(Arg.Any<Action<string[]>>())
-            .Returns(_ => this.Subscribed("SubscribeMemberPermissionsChanged"));
+            .Returns(ci =>
+            {
+                _memberPermissions = ci.Arg<Action<string[]>>();
+                return this.Subscribed("SubscribeMemberPermissionsChanged");
+            });
 #pragma warning disable CA2012 // NSubstitute configuration call, the ValueTask is never consumed.
         _ = this.Socket.DisposeAsync().Returns(_ =>
         {
@@ -148,14 +184,23 @@ internal sealed class SessionHarness : IAsyncDisposable
         });
 #pragma warning restore CA2012
 
+        ILocalWorkspaceStore workspaceStore = store ?? new InMemoryLocalWorkspaceStore("0123456789abcdef");
+        if (workspaceStore is LoggedWorkspaceStore logged)
+        {
+            logged.Sink = this.Append;
+        }
+
         this.Session = new SocketWorkspaceSession(
             NewAccount(permissions),
             this.Socket,
-            localStore: new InMemoryLocalWorkspaceStore("0123456789abcdef"),
+            localStore: workspaceStore,
             storageClient: http is null ? null : new SidecarStorageHttpClient(RandomScope(), http));
     }
 
     public ISocketSession Socket { get; }
+
+    /// <summary>Gets or sets the organization directory <see cref="SeedChannelRoomsAsync"/> arranges.</summary>
+    public OrganizationMemberSnapshot[] Directory { get; set; } = [];
 
     public SocketWorkspaceSession Session { get; }
 
@@ -194,6 +239,34 @@ internal sealed class SessionHarness : IAsyncDisposable
 
     public void PushQuickReplies(QuickReplyScope scope) => _quickReplies!(scope);
 
+    public void PushChannelMessage(ChannelMessageSnapshot push) => _channelMessage!(push);
+
+    public void PushConversation(ConversationSnapshot push) => _conversation!(push);
+
+    public void PushChannelAccount(ChannelAccountSnapshot push) => _channelAccount!(push);
+
+    public void PushTags(params TagSnapshot[] tags) => _tags!(tags);
+
+    public void PushChannelContact(ChannelContactSnapshot push) => _channelContact!(push);
+
+    public void PushMemberPermissions(params string[] nodes) => _memberPermissions!(nodes);
+
+    public void PushTimeline(ChatTimelinePush push) => _timeline!(push);
+
+    /// <summary>Appends a free-form entry to <see cref="Log"/> so a test can interleave its own markers.</summary>
+    public void Mark(string entry) => this.Append(entry);
+
+    /// <summary>Loads the given conversations as omnichannel rooms (chat sync ok and empty, conversation sync ok).</summary>
+    public async Task SeedChannelRoomsAsync(params ConversationSnapshot[] conversations)
+    {
+        _ = this.Socket.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));
+        _ = this.Socket.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncConversationsOutcome(OpStatus.Ok, conversations));
+        _ = this.Socket.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
+            .Returns((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)this.Directory));
+        _ = await this.Session.LoadRoomsAsync().ConfigureAwait(false);
+    }
+
     public ValueTask DisposeAsync() => this.Session.DisposeAsync();
 
     private IDisposable Subscribed(string name)
@@ -211,6 +284,123 @@ internal sealed class SessionHarness : IAsyncDisposable
             _log.Add(entry);
         }
     }
+}
+
+/// <summary>In-memory store that logs every room write into the harness log and can be told to fail it.</summary>
+internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
+{
+    private readonly InMemoryLocalWorkspaceStore _inner = new("0123456789abcdef");
+
+    public Action<string>? Sink { get; set; }
+
+    public bool ThrowOnUpsertRoom { get; set; }
+
+    public bool CancelOnUpsertRoom { get; set; }
+
+    public string ScopeKey => _inner.ScopeKey;
+
+    public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default) => _inner.LoadRoomsAsync(ct);
+
+    public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default) => _inner.ReplaceRoomsAsync(rooms, ct);
+
+    public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
+    {
+        this.Sink?.Invoke("UpsertRoom");
+        if (this.CancelOnUpsertRoom)
+        {
+            throw new OperationCanceledException();
+        }
+
+        return this.ThrowOnUpsertRoom ? throw new InvalidOperationException("store failed") : _inner.UpsertRoomAsync(room, ct);
+    }
+
+    public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default) => _inner.RemoveRoomAsync(roomId, ct);
+
+    public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default) => _inner.LoadMessagesAsync(roomId, limit, ct);
+
+    public Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default) => _inner.UpsertMessagesAsync(roomId, messages, ct);
+
+    public Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default) => _inner.ReplaceRoomMessagesAsync(roomId, messages, ct);
+
+    public Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default) => _inner.GetHighestModSeqAsync(roomId, ct);
+
+    public Task SetHighestModSeqAsync(Guid roomId, long modSeq, CancellationToken ct = default) => _inner.SetHighestModSeqAsync(roomId, modSeq, ct);
+
+    public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default) => _inner.LoadMembersAsync(roomId, ct);
+
+    public Task ReplaceMembersAsync(Guid roomId, IReadOnlyList<ConversationMemberItem> members, CancellationToken ct = default) => _inner.ReplaceMembersAsync(roomId, members, ct);
+
+    public Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default) => _inner.LoadLabelsAsync(ct);
+
+    public Task ReplaceLabelsAsync(IReadOnlyList<ConversationLabelItem> labels, CancellationToken ct = default) => _inner.ReplaceLabelsAsync(labels, ct);
+
+    public Task<IReadOnlyDictionary<Guid, RoomDraftState>> LoadDraftsAsync(CancellationToken ct = default) => _inner.LoadDraftsAsync(ct);
+
+    public Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default) => _inner.SaveDraftAsync(roomId, draft, ct);
+
+    public Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default) => _inner.LoadSavedAttachmentPathsAsync(ct);
+
+    public Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default) => _inner.SetSavedAttachmentPathAsync(messageId, localPath, ct);
+
+    public ValueTask DisposeAsync() => _inner.DisposeAsync();
+}
+
+/// <summary>Builders for the omnichannel wire snapshots the behaviour tests push.</summary>
+internal static class ChannelSnapshots
+{
+    public static readonly Guid Contact = Guid.Parse("01930000-0000-7000-8000-00000000f401");
+    public static readonly Guid Account = Guid.Parse("01930000-0000-7000-8000-00000000f501");
+
+    public static ConversationSnapshot Conv(
+        Guid id,
+        Guid? contact = null,
+        Guid? account = null,
+        long lastSeq = 3,
+        long lastRead = 0,
+        Guid[]? tags = null,
+        Guid[]? assignees = null)
+        => new(
+            id,
+            account ?? Account,
+            ChannelKind.ZaloPersonal,
+            contact ?? Contact,
+            "Khách",
+            Guid.Empty,
+            ConversationState.Open,
+            lastSeq,
+            lastRead,
+            0,
+            1_700_000_000_000,
+            "preview",
+            assignees ?? [],
+            0,
+            tags ?? [],
+            false,
+            0,
+            0);
+
+    public static ChannelMessageSnapshot Msg(Guid conversation, long seq, Guid sender = default, MessageDirection direction = MessageDirection.Inbound)
+        => new(
+            Guid.NewGuid(),
+            conversation,
+            seq,
+            direction,
+            sender,
+            Guid.Empty,
+            $"m{seq}",
+            Guid.Empty,
+            string.Empty,
+            string.Empty,
+            0,
+            DeliveryState.Sent,
+            1_700_000_000_000 + seq,
+            Guid.Empty,
+            false,
+            Reaction.None,
+            Reaction.None);
+
+    public static ChannelAccountSnapshot AccountSnap(ChannelAccountState state, Guid? id = null, Guid manager = default, string name = "Zalo A")
+        => new(id ?? Account, ChannelKind.ZaloPersonal, name, state, string.Empty, 0, manager);
 }
 
 /// <summary>One shared body for the ten room-management pass-through methods (facade and collaborator tests).</summary>
