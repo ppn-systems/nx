@@ -132,30 +132,6 @@ internal static class ChatSessionQueries
         return result;
     }
 
-    internal static async Task<RoomMemberRecord?> GetRoomMemberCoreAsync(
-        OrganizationDbSession session,
-        OrganizationId organizationId,
-        RoomId roomId,
-        MemberId memberId,
-        CancellationToken ct)
-    {
-        using NpgsqlCommand cmd = new(ChatSql.GetRoomMember, session.Connection, session.Transaction);
-        _ = cmd.Parameters.AddWithValue(organizationId.Value);
-        _ = cmd.Parameters.AddWithValue(roomId.Value);
-        _ = cmd.Parameters.AddWithValue(memberId.Value);
-
-        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        await using (reader.ConfigureAwait(false))
-        {
-            if (!await reader.ReadAsync(ct).ConfigureAwait(false))
-            {
-                return null;
-            }
-
-            return await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false);
-        }
-    }
-
     internal static async Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersCoreAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,

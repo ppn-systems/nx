@@ -350,9 +350,9 @@ public sealed class ChatReadVisibilityTests
         public Task<IReadOnlyList<RoomSummaryRecord>> SyncRoomsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
             => _inner.SyncRoomsAsync(organizationId, memberId, ct);
 
-        public Task<(long HeadSeq, bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(
+        public Task<(bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(
             OrganizationId organizationId, RoomId roomId, MemberId memberId, long sinceModSeq, int limit, CancellationToken ct = default)
-            => Task.FromResult((5L, false, _page));
+            => Task.FromResult((false, _page));
 
         public Task<(bool HasMore, IReadOnlyList<MessageRecord> Messages)> GetRoomHistoryBeforeAsync(
             OrganizationId organizationId, RoomId roomId, MemberId memberId, long beforeRoomSeq, int limit, CancellationToken ct = default)

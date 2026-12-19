@@ -63,11 +63,25 @@ public sealed class PostgresRoomStore : IRoomStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            return await ChatSessionQueries.GetRoomMemberCoreAsync(session, organizationId, roomId, memberId, ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.GetRoomMember);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(roomId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
+
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    return null;
+                }
+
+                return await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false);
+            }
         }
     }
 
@@ -78,11 +92,25 @@ public sealed class PostgresRoomStore : IRoomStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            return await ChatSessionQueries.ListRoomMembersCoreAsync(session, organizationId, roomId, ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ListRoomMembers);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(roomId.Value);
+
+            List<RoomMemberRecord> members = [];
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    members.Add(await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false));
+                }
+            }
+
+            return members;
         }
     }
 

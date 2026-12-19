@@ -257,12 +257,6 @@ internal static partial class ChatSql
         ORDER BY rm.is_pinned DESC, r.last_seq DESC, rm.room_id ASC;
         """;
 
-    internal const string GetRoomHeadSeq = """
-        SELECT last_seq
-        FROM room
-        WHERE organization_id = $1 AND id = $2;
-        """;
-
     internal const string SyncRoomDelta = $"""
         WITH me AS (
             SELECT cleared_before_seq

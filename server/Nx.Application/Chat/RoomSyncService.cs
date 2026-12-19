@@ -126,7 +126,7 @@ public sealed class RoomSyncService : IRoomSyncService
             ChatDomainPolicy.DefaultSyncLimit,
             ChatDomainPolicy.MaxSyncLimit);
 
-        (long headSeq, bool limited, IReadOnlyList<MessageRecord> messages) = await _timelineStore
+        (bool limited, IReadOnlyList<MessageRecord> messages) = await _timelineStore
             .SyncRoomDeltaAsync(context.OrganizationId, roomId, context.MemberId, normalizedSince, normalizedLimit, ct)
             .ConfigureAwait(false);
 
@@ -134,7 +134,6 @@ public sealed class RoomSyncService : IRoomSyncService
         {
             Status = OpStatus.Ok,
             RoomId = roomId,
-            HeadSeq = headSeq,
             HasMore = limited,
             Messages = ChatDomainPolicy.FilterVisibleMessages(
                 membership,

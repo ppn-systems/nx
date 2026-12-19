@@ -161,8 +161,8 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
 
         _ = await _store.RecallMessageAsync(organization, room, sent.Message!.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now).ConfigureAwait(true);
 
-        (long head, _, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 1, 100).ConfigureAwait(true);
-        Assert.Equal(2L, head);
+        (_, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 1, 100).ConfigureAwait(true);
+        Assert.Equal(2L, await this.LastSeqAsync(room).ConfigureAwait(true));
         MessageRecord row = Assert.Single(delta);
         Assert.Equal(sent.Message.Id, row.Id);
         _ = Assert.NotNull(row.RecalledAt);
@@ -180,8 +180,8 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
         _ = await _store.EditMessageAsync(organization, room, sent.Message!.Id, members[0], "v2", _db.Now).ConfigureAwait(true);
         _ = await _store.RecallMessageAsync(organization, room, sent.Message.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now).ConfigureAwait(true);
 
-        (long head, _, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 1, 100).ConfigureAwait(true);
-        Assert.Equal(3L, head);
+        (_, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 1, 100).ConfigureAwait(true);
+        Assert.Equal(3L, await this.LastSeqAsync(room).ConfigureAwait(true));
         MessageRecord row = Assert.Single(delta);
         Assert.Equal(3L, row.ModSeq);
         _ = Assert.NotNull(row.RecalledAt);
@@ -260,7 +260,7 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
 
         _ = await _store.RecallMessageAsync(organization, room, target.Message.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now).ConfigureAwait(true);
 
-        (_, _, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 0, 100).ConfigureAwait(true);
+        (_, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 0, 100).ConfigureAwait(true);
         Assert.Equal(2, delta.Count);
         MessageRecord replyRow = delta.Single(m => m.Id == reply.Message!.Id);
         Assert.Equal(target.Message.Id, replyRow.ReplyToMessageId);

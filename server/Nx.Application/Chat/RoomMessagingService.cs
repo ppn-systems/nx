@@ -307,9 +307,12 @@ public sealed class RoomMessagingService : IRoomMessagingService
             return OpStatus.NotFound;
         }
 
-        RoomMemberRecord? prior = await _roomStore
-            .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
-            .ConfigureAwait(false);
+        // The prior position only gates the read receipt, which cannot be published unless this holds.
+        RoomMemberRecord? prior = this.CanPublishReadReceipt(room)
+            ? await _roomStore
+                .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
+                .ConfigureAwait(false)
+            : null;
 
         (long LastReadSeq, int MentionCount)? updated = await _timelineStore
             .MarkRoomReadAsync(context.OrganizationId, roomId, context.MemberId, upToRoomSeq, ct)
@@ -338,9 +341,12 @@ public sealed class RoomMessagingService : IRoomMessagingService
         return OpStatus.Ok;
     }
 
+    private bool CanPublishReadReceipt(RoomRecord room)
+        => _presence is not null && _organizations is not null && ChatReceiptPolicy.IsSmallRoom(room.MemberCount);
+
     private async Task PublishReadReceiptAsync(RequestContext context, RoomRecord room, long lastReadSeq, CancellationToken ct)
     {
-        if (_presence is null || _organizations is null || !ChatReceiptPolicy.IsSmallRoom(room.MemberCount))
+        if (!this.CanPublishReadReceipt(room) || _presence is null || _organizations is null)
         {
             return;
         }
