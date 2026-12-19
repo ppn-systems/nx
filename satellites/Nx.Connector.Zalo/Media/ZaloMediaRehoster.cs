@@ -120,7 +120,7 @@ internal sealed class ZaloMediaRehoster : IDisposable
             }
 
             // The provider's declared type is only a claim: the sniffed bytes decide whether this kind accepts them.
-            if (!Accepts(kind, download.ContentType))
+            if (!IsKindSatisfiedBy(kind, download.ContentType))
             {
                 _logger.MediaDownloadFailed(kindName, MediaDownloadFailure.TypeMismatch);
                 return null;
@@ -141,7 +141,7 @@ internal sealed class ZaloMediaRehoster : IDisposable
         }
     }
 
-    private static bool Accepts(ZaloMediaKind kind, string sniffedType)
+    private static bool IsKindSatisfiedBy(ZaloMediaKind kind, string sniffedType)
         => MediaSniffer.IsAcceptable(
             sniffedType,
             kind switch
