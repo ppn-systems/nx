@@ -98,6 +98,8 @@ internal sealed class FakeSessionTransport : ISessionTransport
 
     public bool IsConnected => IsConnectedValue;
 
+    private TaskCompletionSource? _authGate;
+
     public void EnqueueConnect(TransportConnectStatus status) => _connects.Enqueue(status);
 
     public void EnqueueConnectFailure() => _connects.Enqueue(new IOException("connect"));
@@ -135,12 +137,32 @@ internal sealed class FakeSessionTransport : ISessionTransport
         return Next(_signIns, TestData.Reply("tok-1"));
     }
 
+    /// <summary>Holds every <see cref="AuthenticateAsync"/> call until the returned action is invoked.</summary>
+    public Action HoldAuth()
+    {
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _authGate = gate;
+        return () => gate.TrySetResult();
+    }
+
     public Task<SessionAuthReply> AuthenticateAsync(string sessionToken, Guid deviceId, CancellationToken ct = default)
     {
         this.AuthTokens.Enqueue(sessionToken);
         this.AuthDeviceIds.Enqueue(deviceId);
         _ = Interlocked.Increment(ref _authCalls);
-        return Next(_auths, TestData.Reply("tok-rotated"));
+        TaskCompletionSource? gate = _authGate;
+        if (gate is null)
+        {
+            return Next(_auths, TestData.Reply("tok-rotated"));
+        }
+
+        return this.AuthenticateGatedAsync(gate, ct);
+    }
+
+    private async Task<SessionAuthReply> AuthenticateGatedAsync(TaskCompletionSource gate, CancellationToken ct)
+    {
+        await gate.Task.WaitAsync(ct).ConfigureAwait(false);
+        return await Next(_auths, TestData.Reply("tok-rotated")).ConfigureAwait(false);
     }
 
     public Task<OpStatus> SignOutAsync(CancellationToken ct = default)
