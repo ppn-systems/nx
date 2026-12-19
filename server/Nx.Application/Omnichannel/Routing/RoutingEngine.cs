@@ -218,17 +218,14 @@ public sealed class RoutingEngine : IRoutingEngine
         }
 
         // Evaluated per conversation with a fresh clock reading: working hours can end in the middle of a pass.
-        if (!TryResolveOnlineOnly(settings, _time.GetUtcNow(), out bool onlineOnly))
+        if (!RoutingEligibility.TryResolveOnlineOnly(settings, _time.GetUtcNow(), out bool onlineOnly))
         {
             return null;
         }
 
         await this.EnsureEligibleAsync(pass, account, settings, ct).ConfigureAwait(false);
-        Guid? sticky = null; // StickyEligible stays empty unless the account keeps returning customers with their agent.
-        for (int i = 0; i < conversation.PreviousAssigneeMemberIds.Count && sticky is null; i++)
-        {
-            sticky = account.StickyEligible.Contains(conversation.PreviousAssigneeMemberIds[i]) ? conversation.PreviousAssigneeMemberIds[i] : null;
-        }
+        // StickyEligible stays empty unless the account keeps returning customers with their agent.
+        Guid? sticky = RoutingEligibility.PickSticky(conversation.PreviousAssigneeMemberIds, account.StickyEligible);
 
         List<Guid> candidates = await this
             .ApplyLoadAndPresenceAsync(organizationId, account.Available, settings, onlineOnly, ct)
@@ -251,52 +248,11 @@ public sealed class RoutingEngine : IRoutingEngine
         return new MemberId(assigned);
     }
 
-    // True only when every queued conversation of the account fails identically right now: off-hours with the Queue policy, or (no
-    // sticky agent is possible and (nobody is available, or only online agents count and none of the available agents is online)).
     private bool CannotRouteNow(RoutingPass pass, AccountRouting account, RoutingSettings settings, DateTimeOffset now)
-    {
-        if (!TryResolveOnlineOnly(settings, now, out bool onlineOnly))
-        {
-            return true;
-        }
+        => RoutingEligibility.IsStalled(settings, now, account.EligibleLoaded, account.Available, account.StickyEligible.Count, this.PresenceProbe(pass.OrganizationId));
 
-        if (!account.EligibleLoaded)
-        {
-            return false;
-        }
-
-        bool stickyPossible = settings.KeepReturningCustomerAgent && account.StickyEligible.Count > 0;
-        return !stickyPossible && (account.Available.Count == 0 || (onlineOnly && !this.AnyOnline(pass.OrganizationId, account.Available)));
-    }
-
-    private static bool TryResolveOnlineOnly(RoutingSettings settings, DateTimeOffset now, out bool onlineOnly)
-    {
-        onlineOnly = settings.OnlinePolicy == OnlinePolicy.OnlineOnly;
-        if (settings.UseWorkingHours && !WorkingHoursCalculator.IsWithin(now, settings.UtcOffsetMinutes, settings.WorkingDays))
-        {
-            if (settings.OffHoursPolicy == OffHoursPolicy.Queue)
-            {
-                return false;
-            }
-
-            onlineOnly |= settings.OffHoursPolicy == OffHoursPolicy.OnlineOnly;
-        }
-
-        return true;
-    }
-
-    private bool AnyOnline(OrganizationId organizationId, List<Guid> ids)
-    {
-        for (int i = 0; i < ids.Count; i++)
-        {
-            if (_presence.IsOnline(organizationId, new MemberId(ids[i])))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private Func<Guid, bool> PresenceProbe(OrganizationId organizationId)
+        => id => _presence.IsOnline(organizationId, new MemberId(id));
 
     private async Task<RoutingSettings> GetSettingsAsync(RoutingPass pass, AccountRouting account, CancellationToken ct)
         => account.Settings ??= await _settings.GetSettingsAsync(pass.OrganizationId, account.ChannelAccountId, ct).ConfigureAwait(false);
@@ -313,19 +269,14 @@ public sealed class RoutingEngine : IRoutingEngine
         }
 
         pass.Statuses ??= await this.LoadStatusesAsync(pass.OrganizationId, ct).ConfigureAwait(false);
-        List<RoutingAgent> ordered = [.. account.Pool!];
-        ordered.Sort(static (a, b) =>
-        {
-            int byOrder = a.SortOrder.CompareTo(b.SortOrder);
-            return byOrder != 0 ? byOrder : a.MemberId.CompareTo(b.MemberId);
-        });
+        List<RoutingAgent> ordered = RoutingEligibility.OrderPool(account.Pool!);
 
         bool keep = settings.KeepReturningCustomerAgent;
         List<MemberId> lookup = [];
         for (int i = 0; i < ordered.Count; i++)
         {
             AgentAvailability status = StatusOf(pass, ordered[i].MemberId);
-            if (status == AgentAvailability.Available || (keep && status != AgentAvailability.Locked))
+            if (RoutingEligibility.NeedsMemberStatusLookup(status, keep))
             {
                 lookup.Add(new MemberId(ordered[i].MemberId));
             }
@@ -351,7 +302,7 @@ public sealed class RoutingEngine : IRoutingEngine
                 account.Available.Add(id);
             }
 
-            if (keep && status != AgentAvailability.Locked)
+            if (RoutingEligibility.IsStickyEligible(status, keep))
             {
                 _ = account.StickyEligible.Add(id);
             }
@@ -371,7 +322,8 @@ public sealed class RoutingEngine : IRoutingEngine
         bool onlineOnly,
         CancellationToken ct)
     {
-        if (available.Count == 0 || (onlineOnly && !this.AnyOnline(organizationId, available)))
+        Func<Guid, bool> isOnline = this.PresenceProbe(organizationId);
+        if (available.Count == 0 || (onlineOnly && !RoutingEligibility.AnyOnline(available, isOnline)))
         {
             return [];
         }
@@ -380,40 +332,10 @@ public sealed class RoutingEngine : IRoutingEngine
         if (settings.MaxUnrepliedPerAgent > 0)
         {
             IReadOnlyList<AgentLoad> loads = await _availability.GetLoadsAsync(organizationId, available, ct).ConfigureAwait(false);
-            Dictionary<Guid, int> unreplied = [];
-            for (int i = 0; i < loads.Count; i++)
-            {
-                unreplied[loads[i].MemberId] = loads[i].Unreplied;
-            }
-
-            underCap = [];
-            for (int i = 0; i < available.Count; i++)
-            {
-                if (!unreplied.TryGetValue(available[i], out int count) || count < settings.MaxUnrepliedPerAgent)
-                {
-                    underCap.Add(available[i]);
-                }
-            }
+            underCap = RoutingEligibility.FilterUnderUnrepliedCap(available, loads, settings.MaxUnrepliedPerAgent);
         }
 
-        if (onlineOnly || settings.OnlinePolicy == OnlinePolicy.PreferOnline)
-        {
-            List<Guid> online = [];
-            for (int i = 0; i < underCap.Count; i++)
-            {
-                if (_presence.IsOnline(organizationId, new MemberId(underCap[i])))
-                {
-                    online.Add(underCap[i]);
-                }
-            }
-
-            if (onlineOnly || online.Count > 0)
-            {
-                return online;
-            }
-        }
-
-        return underCap;
+        return RoutingEligibility.ApplyPresence(underCap, isOnline, onlineOnly, settings.OnlinePolicy);
     }
 
     private sealed class RoutingPass(OrganizationId organizationId)
