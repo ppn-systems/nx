@@ -208,7 +208,7 @@ public sealed class ChannelAccountsScreenTests
         params ChannelAccountSnapshot[] first)
     {
         IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(first);
-        List<TaskCompletionSource<ListChannelAccountsOutcome>> gates = [];
+        GateList gates = [];
         int calls = 0;
         _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(_ =>
         {
@@ -218,7 +218,7 @@ public sealed class ChannelAccountsScreenTests
             }
 
             TaskCompletionSource<ListChannelAccountsOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            gates.Add(gate);
+            gates.AddGate(gate);
             return gate.Task;
         });
         return (client, gates);
@@ -294,7 +294,7 @@ public sealed class ChannelAccountsScreenTests
         _ = await client.Received(2).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
 
         gates[0].SetResult(Ok());
-        _ = SpinWait.SpinUntil(() => gates.Count == 2, TimeSpan.FromSeconds(10));
+        await WaitForGates(gates, 2);
         Assert.False(second.IsCompleted);
         Assert.False(third.IsCompleted);
         gates[1].SetResult(Ok());
@@ -334,9 +334,19 @@ public sealed class ChannelAccountsScreenTests
         _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
             .Returns<Task<ListChannelAccountsOutcome>>(_ => throw new TaskCanceledException());
 
-        time.Advance(TimeSpan.FromSeconds(60));
+        TaskCompletionSource failed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        screen.Changed += () =>
+        {
+            if (screen.ErrorKey is not null)
+            {
+                _ = failed.TrySetResult();
+            }
+        };
 
-        Assert.True(SpinWait.SpinUntil(() => screen.ErrorKey is not null, TimeSpan.FromSeconds(10)));
+        time.Advance(TimeSpan.FromSeconds(60));
+        await failed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.NotNull(screen.ErrorKey);
         Assert.Equal("Error_Network", screen.ErrorKey);
         Assert.False(screen.IsLoading);
         _ = Assert.Single(screen.Rows);
@@ -372,7 +382,7 @@ public sealed class ChannelAccountsScreenTests
         params ChannelAccountSnapshot[] first)
     {
         IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(first);
-        List<TaskCompletionSource<ListChannelAccountsOutcome>> gates = [];
+        GateList gates = [];
         int calls = 0;
         _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(call =>
         {
@@ -382,14 +392,59 @@ public sealed class ChannelAccountsScreenTests
             }
 
             TaskCompletionSource<ListChannelAccountsOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            gates.Add(gate);
+            gates.AddGate(gate);
             return gate.Task.WaitAsync(call.Arg<CancellationToken>());
         });
         return (client, gates);
     }
 
-    private static void WaitForGates(List<TaskCompletionSource<ListChannelAccountsOutcome>> gates, int count)
-        => Assert.True(SpinWait.SpinUntil(() => gates.Count >= count, TimeSpan.FromSeconds(10)));
+    /// <summary>Gate list whose additions are signalled, so tests await "gate n was created" instead of polling the count.</summary>
+    private sealed class GateList : List<TaskCompletionSource<ListChannelAccountsOutcome>>
+    {
+        private readonly Lock _sync = new();
+        private readonly List<(int Target, TaskCompletionSource Source)> _waiters = [];
+
+        public void AddGate(TaskCompletionSource<ListChannelAccountsOutcome> gate)
+        {
+            List<TaskCompletionSource> ready = [];
+            lock (this._sync)
+            {
+                this.Add(gate);
+                for (int i = this._waiters.Count - 1; i >= 0; i--)
+                {
+                    if (this._waiters[i].Target <= this.Count)
+                    {
+                        ready.Add(this._waiters[i].Source);
+                        this._waiters.RemoveAt(i);
+                    }
+                }
+            }
+
+            foreach (TaskCompletionSource source in ready)
+            {
+                _ = source.TrySetResult();
+            }
+        }
+
+        public Task WaitForAsync(int count)
+        {
+            TaskCompletionSource source = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (this._sync)
+            {
+                if (this.Count >= count)
+                {
+                    return Task.CompletedTask;
+                }
+
+                this._waiters.Add((count, source));
+            }
+
+            return source.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+    }
+
+    private static Task WaitForGates(List<TaskCompletionSource<ListChannelAccountsOutcome>> gates, int count)
+        => ((GateList)gates).WaitForAsync(count);
 
     [Fact]
     public async Task LoadAsync_CallerArrivingDuringFollowUp_GetsItsOwnLaterLoad()
@@ -403,11 +458,11 @@ public sealed class ChannelAccountsScreenTests
         Task second = screen.LoadAsync();
 
         gates[0].SetResult(Ok());
-        WaitForGates(gates, 2);
+        await WaitForGates(gates, 2);
         Task third = screen.LoadAsync();
         Assert.False(third.IsCompleted);
         gates[1].SetResult(Ok());
-        WaitForGates(gates, 3);
+        await WaitForGates(gates, 3);
         await second.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.False(third.IsCompleted);
         gates[2].SetResult(Ok());
@@ -428,7 +483,7 @@ public sealed class ChannelAccountsScreenTests
         Task second = screen.LoadAsync();
 
         gates[0].SetResult(Ok(ChannelTestSupport.Account("X", ChannelAccountState.Active)));
-        WaitForGates(gates, 2);
+        await WaitForGates(gates, 2);
         gates[1].SetException(new System.Net.Http.HttpRequestException("down"));
 
         await Task.WhenAll(running, second).WaitAsync(TimeSpan.FromSeconds(10));
@@ -464,7 +519,7 @@ public sealed class ChannelAccountsScreenTests
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => t1);
         Assert.False(t2.IsCompleted);
         gates[0].SetResult(Ok(ChannelTestSupport.Account("Old", ChannelAccountState.Active)));
-        WaitForGates(gates, 2);
+        await WaitForGates(gates, 2);
         Assert.False(t2.IsCompleted);
         gates[1].SetResult(Ok(ChannelTestSupport.Account("New", ChannelAccountState.Active)));
 
@@ -507,7 +562,7 @@ public sealed class ChannelAccountsScreenTests
 
         await cts.CancelAsync();
         gates[0].SetResult(Ok());
-        WaitForGates(gates, 2);
+        await WaitForGates(gates, 2);
         gates[1].SetResult(Ok());
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => a);

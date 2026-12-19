@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
@@ -37,8 +38,17 @@ public sealed class AvatarHydrationTests
         private int _downloadCalls;
         private int _failuresRemaining;
         private readonly TaskCompletionSource _firstDownloadReturned = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _firstDownloadStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private TaskCompletionSource<byte[]?>? _held;
 
         public Task FirstDownloadReturned => this._firstDownloadReturned.Task;
+
+        public Task FirstDownloadStarted => this._firstDownloadStarted.Task;
+
+        /// <summary>Makes the next download wait until <see cref="CompleteHeld"/>, so callers can pile up on one pending load.</summary>
+        public void HoldNextDownload() => this._held = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void CompleteHeld(byte[]? bytes) => this._held!.SetResult(bytes);
 
         public int DownloadCalls => Volatile.Read(ref _downloadCalls);
 
@@ -46,18 +56,24 @@ public sealed class AvatarHydrationTests
 
         public void FailNextDownloads(int count) => _failuresRemaining = count;
 
-        public async Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
+        public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
         {
             _ = Interlocked.Increment(ref _downloadCalls);
-            await Task.Delay(20, ct).ConfigureAwait(false);
+            _ = this._firstDownloadStarted.TrySetResult();
+            TaskCompletionSource<byte[]?>? held = this._held;
+            if (held is not null)
+            {
+                return held.Task;
+            }
+
             if (_failuresRemaining > 0)
             {
                 _failuresRemaining--;
                 _ = this._firstDownloadReturned.TrySetResult();
-                return null;
+                return Task.FromResult<byte[]?>(null);
             }
 
-            return [9, 9, 9];
+            return Task.FromResult<byte[]?>([9, 9, 9]);
         }
 
         public bool IsObjectCachedLocally(Guid objectId) => _cached.Contains(objectId);
@@ -66,22 +82,29 @@ public sealed class AvatarHydrationTests
             => Task.FromResult<byte[]?>(_cached.Contains(objectId) ? [1, 2, 3] : null);
     }
 
-    private static async Task<T> WaitAsync<T>(Func<T?> probe)
-        where T : class
+    /// <summary>Awaits the first non-null value of a byte-array property, signalled by <c>PropertyChanged</c> (no polling).</summary>
+    private static async Task<byte[]> NextNonNullAsync(INotifyPropertyChanged source, string propertyName, Func<byte[]?> read)
     {
-        DateTime deadline = DateTime.UtcNow.AddSeconds(10);
-        while (DateTime.UtcNow < deadline)
+        TaskCompletionSource<byte[]> signal = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnChanged(object? sender, PropertyChangedEventArgs e)
         {
-            T? v = probe();
-            if (v is not null)
+            if (e.PropertyName == propertyName && read() is { } value)
             {
-                return v;
+                _ = signal.TrySetResult(value);
             }
-
-            await Task.Delay(10).ConfigureAwait(true);
         }
 
-        throw new TimeoutException("Condition not met in time.");
+        source.PropertyChanged += OnChanged;
+        try
+        {
+            // Subscribe first, then read: the value is either already set or its change event is still to come.
+            byte[]? current = read();
+            return current ?? await signal.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        }
+        finally
+        {
+            source.PropertyChanged -= OnChanged;
+        }
     }
 
     [Fact]
@@ -106,18 +129,22 @@ public sealed class AvatarHydrationTests
     {
         FakeStorage storage = new();
         AvatarBytesHydrator hydrator = new(storage, new SynchronousUIDispatcher());
-        byte[]? room = null;
-        byte[]? member = null;
-        byte[]? friend = null;
+        TaskCompletionSource<byte[]> room = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<byte[]> member = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<byte[]> friend = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        hydrator.Request(s_avatar, b => room = b);
-        hydrator.Request(s_avatar, b => member = b);
-        hydrator.Request(s_avatar, b => friend = b);
+        // Hold the single shared load until every requester has queued behind it.
+        storage.HoldNextDownload();
+        hydrator.Request(s_avatar, b => room.TrySetResult(b));
+        await storage.FirstDownloadStarted.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        hydrator.Request(s_avatar, b => member.TrySetResult(b));
+        hydrator.Request(s_avatar, b => friend.TrySetResult(b));
+        storage.CompleteHeld([9, 9, 9]);
 
-        _ = await WaitAsync(() => friend).ConfigureAwait(true);
+        _ = await friend.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        _ = await room.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        _ = await member.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
         Assert.Equal(1, storage.DownloadCalls);
-        Assert.NotNull(room);
-        Assert.NotNull(member);
 
         // A late requester is served from the memo with no further download.
         byte[]? late = null;
@@ -141,7 +168,7 @@ public sealed class AvatarHydrationTests
 
         // The hydrator clears its pending entry slightly after the fake returns. A Request made before that joins
         // the failed load's waiter list and is dropped; the first Request after it starts the second download.
-        byte[]? retried = null;
+        TaskCompletionSource<byte[]> retried = new(TaskCreationOptions.RunContinuationsAsynchronously);
         DateTime deadline = DateTime.UtcNow.AddSeconds(10);
         while (storage.DownloadCalls < 2)
         {
@@ -150,11 +177,11 @@ public sealed class AvatarHydrationTests
                 throw new TimeoutException("Retry download was not started in time.");
             }
 
-            hydrator.Request(s_avatar, b => retried = b);
+            hydrator.Request(s_avatar, b => retried.TrySetResult(b));
             await Task.Delay(10).ConfigureAwait(true);
         }
 
-        byte[] retriedBytes = await WaitAsync(() => retried).ConfigureAwait(true);
+        byte[] retriedBytes = await retried.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
         Assert.Equal(2, storage.DownloadCalls);
         Assert.Equal<byte>([9, 9, 9], retriedBytes);
     }
@@ -169,7 +196,7 @@ public sealed class AvatarHydrationTests
             await vm.InitializeAsync().ConfigureAwait(true);
 
             ConversationListItemViewModel item = vm.Conversations[0].RoomId == s_roomA ? vm.Conversations[0] : vm.Conversations[1];
-            byte[] bytes = await WaitAsync(() => item.AvatarBytes).ConfigureAwait(true);
+            byte[] bytes = await NextNonNullAsync(item, nameof(item.AvatarBytes), () => item.AvatarBytes).ConfigureAwait(true);
 
             Assert.Equal(s_avatar, item.AvatarObjectId);
             Assert.Equal<byte>([9, 9, 9], bytes);
@@ -186,7 +213,7 @@ public sealed class AvatarHydrationTests
         {
             await vm.InitializeAsync().ConfigureAwait(true);
             await vm.SelectRoomAsync(s_roomA).ConfigureAwait(true);
-            _ = await WaitAsync(() => vm.ActiveRoomAvatarBytes).ConfigureAwait(true);
+            _ = await NextNonNullAsync(vm, nameof(vm.ActiveRoomAvatarBytes), () => vm.ActiveRoomAvatarBytes).ConfigureAwait(true);
             await vm.SelectRoomAsync(s_roomB).ConfigureAwait(true);
             await vm.SelectRoomAsync(s_roomA).ConfigureAwait(true);
 

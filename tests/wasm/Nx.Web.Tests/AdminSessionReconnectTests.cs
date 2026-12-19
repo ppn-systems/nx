@@ -11,6 +11,7 @@ using Nx.Contracts.Identity;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
+using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;
 using NSubstitute;
@@ -28,7 +29,82 @@ public sealed class AdminSessionReconnectTests : IAsyncLifetime
     private readonly InMemoryVault _vault = new();
     private readonly RecordingLock _lock = new();
     private readonly SessionFactoryFake _factory = new();
-    private readonly FakeTimeProvider _time = new();
+    private readonly CreatedProbe _probe;
+    private readonly TimerSignalingTimeProvider _time = new();
+
+    public AdminSessionReconnectTests() => this._probe = new CreatedProbe(this._factory);
+
+    /// <summary>A counter whose waiters complete when it reaches a target; the timeout only guards against a hung test.</summary>
+    private sealed class CountGate
+    {
+        private readonly Lock _gate = new();
+        private readonly List<(int Target, TaskCompletionSource Source)> _waiters = [];
+        private int _count;
+
+        public void Increment()
+        {
+            List<TaskCompletionSource> ready = [];
+            lock (this._gate)
+            {
+                this._count++;
+                for (int i = this._waiters.Count - 1; i >= 0; i--)
+                {
+                    if (this._waiters[i].Target <= this._count)
+                    {
+                        ready.Add(this._waiters[i].Source);
+                        this._waiters.RemoveAt(i);
+                    }
+                }
+            }
+
+            foreach (TaskCompletionSource source in ready)
+            {
+                _ = source.TrySetResult();
+            }
+        }
+
+        public Task WaitAsync(int target)
+        {
+            TaskCompletionSource source = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (this._gate)
+            {
+                if (this._count >= target)
+                {
+                    return Task.CompletedTask;
+                }
+
+                this._waiters.Add((target, source));
+            }
+
+            return source.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+    }
+
+    /// <summary>A fake clock that signals each created timer, published after the timer is registered, so tests never sleep.</summary>
+    private sealed class TimerSignalingTimeProvider : FakeTimeProvider
+    {
+        public CountGate Timers { get; } = new();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            ITimer timer = base.CreateTimer(callback, state, dueTime, period);
+            this.Timers.Increment();
+            return timer;
+        }
+    }
+
+    /// <summary>Wraps the session factory and signals each created session, after the inner factory counted it.</summary>
+    private sealed class CreatedProbe(SessionFactoryFake inner) : ISocketSessionFactory
+    {
+        public CountGate Created { get; } = new();
+
+        public ISocketSession Create()
+        {
+            ISocketSession session = inner.Create();
+            this.Created.Increment();
+            return session;
+        }
+    }
 
     public Task InitializeAsync() => Task.CompletedTask;
 
@@ -56,17 +132,19 @@ public sealed class AdminSessionReconnectTests : IAsyncLifetime
         Assert.Equal(1, this._factory.Created);
 
         // Delay-first schedule: 1 s, 2 s, 5 s, then the steady 10 s.
+        // Each wait step is parked in exactly one delay timer, so "timer registered" is the quiescence signal.
         int expected = 1;
+        int timers = 0;
         foreach (int seconds in new[] { 1, 2, 5, 10, 10 })
         {
-            await SettleAsync();
+            timers++;
+            await this._time.Timers.WaitAsync(timers).ConfigureAwait(true);
             this._time.Advance(TimeSpan.FromSeconds(seconds) - TimeSpan.FromMilliseconds(1));
-            await SettleAsync();
             Assert.Equal(expected, this._factory.Created);
 
             this._time.Advance(TimeSpan.FromMilliseconds(1));
             expected++;
-            Assert.True(SpinWait.SpinUntil(() => this._factory.Created >= expected, TimeSpan.FromSeconds(10)));
+            await this._probe.Created.WaitAsync(expected).ConfigureAwait(true);
             Assert.Equal(expected, this._factory.Created);
         }
 
@@ -113,9 +191,21 @@ public sealed class AdminSessionReconnectTests : IAsyncLifetime
             .Returns(Task.FromResult(new SessionAuthOutcome(OpStatus.Unauthorized, IdentityAuthFailure.SessionRevoked, string.Empty, Guid.Empty, Guid.Empty, Guid.Empty, string.Empty)));
         this._factory.Enqueue(second);
 
-        this._time.Advance(TimeSpan.FromSeconds(3));
+        TaskCompletionSource signedOut = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        admin.Changed += () =>
+        {
+            if (admin.State == AdminState.SignedOut)
+            {
+                _ = signedOut.TrySetResult();
+            }
+        };
 
-        Assert.True(SpinWait.SpinUntil(() => admin.State == AdminState.SignedOut, TimeSpan.FromSeconds(10)));
+        // The monitor delay must be registered before time can release it.
+        await this._time.Timers.WaitAsync(1).ConfigureAwait(true);
+        this._time.Advance(TimeSpan.FromSeconds(3));
+        await signedOut.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        Assert.Equal(AdminState.SignedOut, admin.State);
         Assert.Equal(1, this._vault.ClearCount);
         Assert.Null(this._vault.Local);
     }
@@ -186,8 +276,6 @@ public sealed class AdminSessionReconnectTests : IAsyncLifetime
         Assert.True(stored.Persistent);
     }
 
-    private static async Task SettleAsync() => await Task.Delay(75).ConfigureAwait(false);
-
     private static ISocketSession UnreachableSession()
     {
         ISocketSession session = SessionFactoryFake.NewSession();
@@ -204,7 +292,7 @@ public sealed class AdminSessionReconnectTests : IAsyncLifetime
         AdminSession admin = new(
             new ServerOptions { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" },
             "admin.example.com",
-            this._factory,
+            this._probe,
             this._vault,
             this._lock,
             this._time);

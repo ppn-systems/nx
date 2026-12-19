@@ -387,10 +387,21 @@ public sealed class AdminSessionTests : IAsyncLifetime
         _ = first.IsNegotiated.Returns(false);
         TaskCompletionSource<string> seen = this.QueueReconnect("nxs_rotated2");
 
+        // The rotated token write clears the notice and raises Changed; await that, never poll.
+        TaskCompletionSource notSavedCleared = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        admin.Changed += () =>
+        {
+            if (!admin.SessionNotSaved)
+            {
+                _ = notSavedCleared.TrySetResult();
+            }
+        };
+
         this._time.Advance(TimeSpan.FromSeconds(3));
         _ = await seen.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await notSavedCleared.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.True(SpinWait.SpinUntil(() => !admin.SessionNotSaved, TimeSpan.FromSeconds(10)));
+        Assert.False(admin.SessionNotSaved);
         Assert.Equal("nxs_rotated2", this._vault.Local!.Token);
     }
 

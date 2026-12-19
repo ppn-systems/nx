@@ -188,17 +188,15 @@ public sealed class FileScopeKeyStoreTests : IDisposable
         TaskCompletionSource aHoldsLock = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource releaseA = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource bMayRetry = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource bRetrying = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int bDelays = 0;
         FileScopeKeyStore a = new(this._root, null, null, null, null, async _ => { aHoldsLock.SetResult(); await releaseA.Task.ConfigureAwait(false); });
-        FileScopeKeyStore b = new(this._root, null, null, async (_, _) => { bDelays++; await bMayRetry.Task.ConfigureAwait(false); });
+        FileScopeKeyStore b = new(this._root, null, null, async (_, _) => { _ = Interlocked.Increment(ref bDelays); _ = bRetrying.TrySetResult(); await bMayRetry.Task.ConfigureAwait(false); });
 
         Task<byte[]> ta = Task.Run(() => a.GetOrCreateDatabaseKeyAsync(ScopeKey));
         await aHoldsLock.Task.ConfigureAwait(true);
         Task<byte[]> tb = Task.Run(() => b.GetOrCreateDatabaseKeyAsync(ScopeKey));
-        while (Volatile.Read(ref bDelays) == 0)
-        {
-            await Task.Yield();
-        }
+        await bRetrying.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         releaseA.SetResult();
         byte[] keyA = await ta.ConfigureAwait(true);

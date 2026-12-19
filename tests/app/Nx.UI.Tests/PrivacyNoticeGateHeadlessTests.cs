@@ -3,11 +3,13 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Identity;
@@ -32,6 +34,35 @@ public sealed class PrivacyNoticeGateHeadlessTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
     private readonly PrivacyNoticeGateViewModelTests.MemoryAckStore _store = new();
     private readonly PrivacyNoticeGateViewModelTests.FakeClient _client = new();
+    private readonly CountingClient _counting;
+
+    public PrivacyNoticeGateHeadlessTests() => this._counting = new CountingClient(this._client);
+
+    /// <summary>Delegates to the fake client and signals every status query, so "a re-check ran" is observable without sleeping.</summary>
+    private sealed class CountingClient(PrivacyNoticeGateViewModelTests.FakeClient inner) : IPrivacyNoticeClient
+    {
+        private TaskCompletionSource _nextStatusQuery = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _statusQueries;
+
+        public int StatusQueries => Volatile.Read(ref this._statusQueries);
+
+        /// <summary>Arms and returns a task completed by the next status query.</summary>
+        public Task ArmNextStatusQuery()
+        {
+            TaskCompletionSource next = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Volatile.Write(ref this._nextStatusQuery, next);
+            return next.Task;
+        }
+
+        public Task<PrivacyNoticeStatus?> GetStatusAsync(CancellationToken ct = default)
+        {
+            _ = Interlocked.Increment(ref this._statusQueries);
+            _ = Volatile.Read(ref this._nextStatusQuery).TrySetResult();
+            return inner.GetStatusAsync(ct);
+        }
+
+        public Task<OpStatus> AcknowledgeAsync(int version, CancellationToken ct = default) => inner.AcknowledgeAsync(version, ct);
+    }
 
     [Fact]
     public async Task FreshSignIn_NotAcknowledged_BlocksUntilAccepted()
@@ -77,7 +108,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
                     await SignInAsync(shell).ConfigureAwait(true);
                     shell.PrivacyNotice.IsAcceptChecked = true;
                     await shell.PrivacyNotice.AcceptCommand.ExecuteAsync(null).ConfigureAwait(true);
-                    await WaitUntilAsync(() => shell.ActiveWorkspace is not null).ConfigureAwait(true);
+                    await WaitUntilAsync(shell, () => shell.ActiveWorkspace is not null).ConfigureAwait(true);
 
                     Assert.Same(session, shell.ActiveWorkspace!.Session);
                     Assert.False(shell.IsShowingChooseServer);
@@ -107,7 +138,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
                     _client.Status = new PrivacyNoticeStatus(2, 1);
                     await shell.RestoreLastSessionAsync().ConfigureAwait(true);
                     connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
-                    await WaitUntilAsync(() => shell.PrivacyNotice.State == PrivacyNoticeGateState.Required).ConfigureAwait(true);
+                    await WaitUntilAsync(shell.PrivacyNotice, () => shell.PrivacyNotice.State == PrivacyNoticeGateState.Required).ConfigureAwait(true);
 
                     Assert.Empty(_client.Acknowledged);
                     shell.PrivacyNotice.IsAcceptChecked = true;
@@ -139,8 +170,14 @@ public sealed class PrivacyNoticeGateHeadlessTests
                     Assert.False(shell.PrivacyNotice.IsBlocking);
 
                     _client.Status = new PrivacyNoticeStatus(1, 1);
+                    int queriesBefore = this._counting.StatusQueries;
+                    Task statusQueried = this._counting.ArmNextStatusQuery();
                     connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
-                    await Task.Delay(50).ConfigureAwait(true);
+
+                    // The re-check runs through the synchronous dispatcher; once it has queried the server and the UI jobs drain, nothing is pending.
+                    await statusQueried.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.True(this._counting.StatusQueries > queriesBefore);
                     Assert.False(shell.PrivacyNotice.IsBlocking);
                 }
 
@@ -166,7 +203,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
                     Assert.True(shell.PrivacyNotice.IsBlocking);
 
                     shell.PrivacyNotice.SignOutCommand.Execute(null);
-                    await WaitUntilAsync(() => !shell.PrivacyNotice.IsBlocking).ConfigureAwait(true);
+                    await WaitUntilAsync(shell.PrivacyNotice, () => !shell.PrivacyNotice.IsBlocking).ConfigureAwait(true);
 
                     await ((ISessionConnectionWorkspaceSession)session).Received(1).SignOutAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
                     await session.Received(1).DisposeAsync().ConfigureAwait(true);
@@ -180,11 +217,30 @@ public sealed class PrivacyNoticeGateHeadlessTests
             CancellationToken.None).ConfigureAwait(true);
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition)
+    /// <summary>Awaits <paramref name="condition"/> becoming true, re-evaluated on every <c>PropertyChanged</c> of <paramref name="source"/> (no polling).</summary>
+    private static async Task WaitUntilAsync(INotifyPropertyChanged source, Func<bool> condition)
     {
-        for (int i = 0; i < 200 && !condition(); i++)
+        TaskCompletionSource signal = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnChanged(object? sender, PropertyChangedEventArgs e)
         {
-            await Task.Delay(25).ConfigureAwait(true);
+            if (condition())
+            {
+                _ = signal.TrySetResult();
+            }
+        }
+
+        source.PropertyChanged += OnChanged;
+        try
+        {
+            // Subscribe first, then test: the condition either already holds or its change event is still to come.
+            if (!condition())
+            {
+                await signal.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            }
+        }
+        finally
+        {
+            source.PropertyChanged -= OnChanged;
         }
 
         Assert.True(condition());
@@ -214,7 +270,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
             new InMemoryFilePickerService(),
             _time,
             privacyAckStore: _store,
-            privacyNoticeClients: new PrivacyNoticeGateViewModelTests.Source(_client),
+            privacyNoticeClients: new PrivacyNoticeGateViewModelTests.Source(this._counting),
             privacyNoticeVersion: appVersion);
 
     private static IWorkspaceSession CreateSession()
