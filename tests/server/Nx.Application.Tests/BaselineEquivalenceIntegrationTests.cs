@@ -46,7 +46,7 @@ public sealed class BaselineEquivalenceIntegrationTests : IAsyncLifetime
         _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
         foreach (string statement in new[] { "CREATE DATABASE nx_legacy", "CREATE DATABASE nx_baseline", "CREATE DATABASE nx_legacy_plus" })
         {
-            await using NpgsqlCommand create = _adminDataSource.CreateCommand(statement);
+            using NpgsqlCommand create = _adminDataSource.CreateCommand(statement);
             _ = await create.ExecuteNonQueryAsync().ConfigureAwait(false);
         }
 
@@ -76,11 +76,11 @@ public sealed class BaselineEquivalenceIntegrationTests : IAsyncLifetime
         Assert.Equal(13, legacyScripts.Count);
         _ = Assert.Single(baselineScripts);
 
-        await ApplyAsync(_legacy!, legacyScripts).ConfigureAwait(false);
-        await ApplyAsync(_baseline!, baselineScripts).ConfigureAwait(false);
+        await ApplyAsync(_legacy!, legacyScripts).ConfigureAwait(true);
+        await ApplyAsync(_baseline!, baselineScripts).ConfigureAwait(true);
 
-        IReadOnlyList<string> legacyDump = await SchemaCatalogDump.ReadAsync(_legacy!).ConfigureAwait(false);
-        IReadOnlyList<string> baselineDump = await SchemaCatalogDump.ReadAsync(_baseline!).ConfigureAwait(false);
+        IReadOnlyList<string> legacyDump = await SchemaCatalogDump.ReadAsync(_legacy!).ConfigureAwait(true);
+        IReadOnlyList<string> baselineDump = await SchemaCatalogDump.ReadAsync(_baseline!).ConfigureAwait(true);
 
         // Guard against a vacuous equality (an empty or truncated dump on both sides).
         Assert.True(legacyDump.Count > 1000, "legacy dump too small: " + SchemaCatalogDump.Describe(legacyDump));
@@ -98,7 +98,7 @@ public sealed class BaselineEquivalenceIntegrationTests : IAsyncLifetime
         string? summaryFile = Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY");
         if (!string.IsNullOrEmpty(summaryFile))
         {
-            File.AppendAllText(summaryFile, summary + "\n");
+            await File.AppendAllTextAsync(summaryFile, summary + "\n").ConfigureAwait(true);
         }
 
         Assert.True(lines.Length == 0, summary + "\n" + string.Join("\n", lines));
@@ -107,12 +107,12 @@ public sealed class BaselineEquivalenceIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Catalog_BaselineOnLegacyMigrated_IsUnchanged()
     {
-        await ApplyAsync(_legacyPlus!, LegacyResources()).ConfigureAwait(false);
-        IReadOnlyList<string> before = await SchemaCatalogDump.ReadAsync(_legacyPlus!).ConfigureAwait(false);
+        await ApplyAsync(_legacyPlus!, LegacyResources()).ConfigureAwait(true);
+        IReadOnlyList<string> before = await SchemaCatalogDump.ReadAsync(_legacyPlus!).ConfigureAwait(true);
         Assert.True(before.Count > 1000);
 
-        await ApplyAsync(_legacyPlus!, BaselineResources()).ConfigureAwait(false);
-        IReadOnlyList<string> after = await SchemaCatalogDump.ReadAsync(_legacyPlus!).ConfigureAwait(false);
+        await ApplyAsync(_legacyPlus!, BaselineResources()).ConfigureAwait(true);
+        IReadOnlyList<string> after = await SchemaCatalogDump.ReadAsync(_legacyPlus!).ConfigureAwait(true);
 
         IReadOnlyList<string> diff = SchemaCatalogDump.Diff(before, after);
         Assert.True(diff.Count == 0, string.Join("\n", diff));
@@ -121,12 +121,12 @@ public sealed class BaselineEquivalenceIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Catalog_BaselineAppliedTwice_IsUnchanged()
     {
-        await ApplyAsync(_baseline!, BaselineResources()).ConfigureAwait(false);
-        IReadOnlyList<string> first = await SchemaCatalogDump.ReadAsync(_baseline!).ConfigureAwait(false);
+        await ApplyAsync(_baseline!, BaselineResources()).ConfigureAwait(true);
+        IReadOnlyList<string> first = await SchemaCatalogDump.ReadAsync(_baseline!).ConfigureAwait(true);
         Assert.True(first.Count > 1000);
 
-        await ApplyAsync(_baseline!, BaselineResources()).ConfigureAwait(false);
-        IReadOnlyList<string> second = await SchemaCatalogDump.ReadAsync(_baseline!).ConfigureAwait(false);
+        await ApplyAsync(_baseline!, BaselineResources()).ConfigureAwait(true);
+        IReadOnlyList<string> second = await SchemaCatalogDump.ReadAsync(_baseline!).ConfigureAwait(true);
 
         IReadOnlyList<string> diff = SchemaCatalogDump.Diff(first, second);
         Assert.True(diff.Count == 0, string.Join("\n", diff));

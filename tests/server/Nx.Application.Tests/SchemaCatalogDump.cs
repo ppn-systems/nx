@@ -105,7 +105,7 @@ internal static class SchemaCatalogDump
             {
                 while (await reader.ReadAsync().ConfigureAwait(false))
                 {
-                    lines.Add(reader.IsDBNull(0) ? "<null>" : reader.GetString(0));
+                    lines.Add(await reader.IsDBNullAsync(0).ConfigureAwait(false) ? "<null>" : reader.GetString(0));
                 }
             }
         }

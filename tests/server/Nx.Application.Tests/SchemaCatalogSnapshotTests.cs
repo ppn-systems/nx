@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -48,7 +47,7 @@ public sealed class SchemaCatalogSnapshotTests : IAsyncLifetime
     public async Task Catalog_AfterMigrateFromEmpty_MatchesGolden()
     {
         IReadOnlyList<string> golden = SchemaCatalogDump.ReadGolden();
-        IReadOnlyList<string> actual = await SchemaCatalogDump.ReadAsync(_adminDataSource!).ConfigureAwait(false);
+        IReadOnlyList<string> actual = await SchemaCatalogDump.ReadAsync(_adminDataSource!).ConfigureAwait(true);
 
         if (golden.Count == 0)
         {
@@ -68,32 +67,32 @@ public sealed class SchemaCatalogSnapshotTests : IAsyncLifetime
     [Fact]
     public async Task Baseline_AppliedAgain_LeavesCatalogUnchanged()
     {
-        IReadOnlyList<string> before = await SchemaCatalogDump.ReadAsync(_adminDataSource!).ConfigureAwait(false);
+        IReadOnlyList<string> before = await SchemaCatalogDump.ReadAsync(_adminDataSource!).ConfigureAwait(true);
 
         using Stream? stream = typeof(SqlMigrationRunner).Assembly.GetManifestResourceStream(BaselineResourceName);
         Assert.NotNull(stream);
         using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        string sql = await reader.ReadToEndAsync().ConfigureAwait(false);
+        string sql = await reader.ReadToEndAsync().ConfigureAwait(true);
 
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (conn.ConfigureAwait(true))
         {
             for (int i = 0; i < 2; i++)
             {
-                NpgsqlTransaction tx = await conn.BeginTransactionAsync().ConfigureAwait(false);
-                await using (tx.ConfigureAwait(false))
+                NpgsqlTransaction tx = await conn.BeginTransactionAsync().ConfigureAwait(true);
+                await using (tx.ConfigureAwait(true))
                 {
                     using (NpgsqlCommand cmd = new(sql, conn, tx))
                     {
-                        _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+                        _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(true);
                     }
 
-                    await tx.CommitAsync().ConfigureAwait(false);
+                    await tx.CommitAsync().ConfigureAwait(true);
                 }
             }
         }
 
-        IReadOnlyList<string> after = await SchemaCatalogDump.ReadAsync(_adminDataSource!).ConfigureAwait(false);
+        IReadOnlyList<string> after = await SchemaCatalogDump.ReadAsync(_adminDataSource!).ConfigureAwait(true);
         IReadOnlyList<string> diff = SchemaCatalogDump.Diff(before, after);
         Assert.True(diff.Count == 0, string.Join("\n", diff));
     }
@@ -116,14 +115,14 @@ public sealed class SchemaCatalogSnapshotTests : IAsyncLifetime
             """;
 
         List<string> unforced = [];
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (conn.ConfigureAwait(true))
         {
             using NpgsqlCommand cmd = new(query, conn);
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync().ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync().ConfigureAwait(true);
+            await using (reader.ConfigureAwait(true))
             {
-                while (await reader.ReadAsync().ConfigureAwait(false))
+                while (await reader.ReadAsync().ConfigureAwait(true))
                 {
                     unforced.Add(reader.GetString(0));
                 }
@@ -131,6 +130,7 @@ public sealed class SchemaCatalogSnapshotTests : IAsyncLifetime
         }
 
         // Both are pre-auth / global lookup tables by design (token lookup before a tenant session exists, channel account registry for satellites).
-        Assert.Equal(["device_session_token_lookup", "omni_channel_account_registry"], unforced.ToArray());
+        string[] actual = [.. unforced];
+        Assert.Equal(["device_session_token_lookup", "omni_channel_account_registry"], actual);
     }
 }
