@@ -68,6 +68,8 @@ public sealed partial class WorkspaceViewModel
         return this.CreateGroupModal.OpenWithPreselectedAsync(peer, CancellationToken.None);
     }
 
+    private int _pickerOpen;
+
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task PickAndSendImageAsync(CancellationToken ct)
     {
@@ -76,22 +78,7 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        IReadOnlyList<PickedMediaFile> files = await _filePickerService.PickImagesAsync(ct).ConfigureAwait(true);
-        if (files.Count == 0)
-        {
-            PickedMediaFile? single = await _filePickerService.PickImageAsync(ct).ConfigureAwait(true);
-            if (single is not null)
-            {
-                this.StagePickedFile(single, isImage: true);
-            }
-
-            return;
-        }
-
-        for (int i = 0; i < files.Count; i++)
-        {
-            this.StagePickedFile(files[i], isImage: true);
-        }
+        await this.PickAndStageAsync(_filePickerService.PickImagesAsync, isImage: true, ct).ConfigureAwait(true);
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -102,21 +89,31 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        IReadOnlyList<PickedMediaFile> files = await _filePickerService.PickAttachmentFilesAsync(ct).ConfigureAwait(true);
-        if (files.Count == 0)
-        {
-            PickedMediaFile? single = await _filePickerService.PickAttachmentFileAsync(ct).ConfigureAwait(true);
-            if (single is not null)
-            {
-                this.StagePickedFile(single, isImage: false);
-            }
+        await this.PickAndStageAsync(_filePickerService.PickAttachmentFilesAsync, isImage: false, ct).ConfigureAwait(true);
+    }
 
+    private async Task PickAndStageAsync(
+        Func<CancellationToken, Task<IReadOnlyList<PickedMediaFile>>> pick,
+        bool isImage,
+        CancellationToken ct)
+    {
+        // AsyncRelayCommand only guards Execute/CanExecute, not a direct ExecuteAsync: allow one OS picker at a time.
+        if (Interlocked.Exchange(ref _pickerOpen, 1) != 0)
+        {
             return;
         }
 
-        for (int i = 0; i < files.Count; i++)
+        try
         {
-            this.StagePickedFile(files[i], isImage: false);
+            IReadOnlyList<PickedMediaFile> files = await pick(ct).ConfigureAwait(true);
+            for (int i = 0; i < files.Count; i++)
+            {
+                this.StagePickedFile(files[i], isImage);
+            }
+        }
+        finally
+        {
+            Volatile.Write(ref _pickerOpen, 0);
         }
     }
 
