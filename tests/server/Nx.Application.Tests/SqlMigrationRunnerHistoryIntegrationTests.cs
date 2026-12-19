@@ -47,7 +47,7 @@ public sealed class SqlMigrationRunnerHistoryIntegrationTests : IAsyncLifetime
                 checksum        bytea NOT NULL,
                 applied_at      timestamptz NOT NULL DEFAULT now()
             );
-            INSERT INTO schema_migrations (version, checksum) VALUES ('0013_omni_inbound_event_backoff.sql', '\x00');
+            INSERT INTO schema_migrations (version, checksum) VALUES ('0005_pre_baseline_script.sql', '\x00');
             """).ConfigureAwait(true);
 
         // Twice: the second call proves the advisory lock was released by the first refusal.
