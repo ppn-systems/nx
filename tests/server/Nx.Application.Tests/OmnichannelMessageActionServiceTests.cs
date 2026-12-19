@@ -137,6 +137,28 @@ public sealed class OmnichannelMessageActionServiceTests
         Assert.Contains(_store.OutboundJobs, j => j.Reaction == Reaction.Heart && j.MessageId == inbound.Id);
     }
 
+    [Theory]
+    [InlineData(Reaction.Like)]
+    [InlineData(Reaction.Heart)]
+    [InlineData(Reaction.Haha)]
+    [InlineData(Reaction.Wow)]
+    [InlineData(Reaction.Cry)]
+    [InlineData(Reaction.Angry)]
+    public async Task ReactMessage_EachOfSixKinds_QueuesOneReactionJobWithThatKind(Reaction reaction)
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord inbound = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
+
+        Assert.Equal(OpStatus.Ok, await service.ReactMessageAsync(Handle(s_agent), s_conversationId, inbound.Id, reaction).ConfigureAwait(true));
+
+        _ = Assert.Single(_store.OutboundJobs);
+        Assert.All(_store.OutboundJobs, j =>
+        {
+            Assert.Equal(OutboundJobKind.React, j.Kind);
+            Assert.Equal(reaction, j.Reaction);
+        });
+    }
+
     [Fact]
     public async Task React_ByCallerWhoIsNeitherAssigneeNorAssigner_IsForbidden()
     {
