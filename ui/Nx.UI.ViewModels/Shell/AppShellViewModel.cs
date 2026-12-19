@@ -40,6 +40,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private readonly Dictionary<string, WorkspaceViewModel> _scopes = new(StringComparer.Ordinal);
     private string _toastTargetScopeKey = string.Empty;
     private Guid _toastTargetRoomId;
+    private IWorkspaceSession? _pendingGateSession;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="AppShellViewModel"/>.</summary>
@@ -56,7 +57,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         IFilePickerService filePickerService,
         TimeProvider? time = null,
         TimeSpan? idleLockTimeout = null,
-        Func<IWorkspaceSession>? showcaseSessionFactory = null)
+        Func<IWorkspaceSession>? showcaseSessionFactory = null,
+        IPrivacyAckStore? privacyAckStore = null,
+        IPrivacyNoticeClientSource? privacyNoticeClients = null,
+        int privacyNoticeVersion = PrivacyNoticeContent.CurrentVersion)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(connectionGateway);
@@ -82,10 +86,20 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         _loc.LocaleChanged += this.OnLocaleChanged;
 
+        // Without a store and a client source the gate is disabled: it always lets the workspace through.
+        this.PrivacyNotice = new PrivacyNoticeGateViewModel(
+            _loc,
+            privacyAckStore ?? NullPrivacyAckStore.Instance,
+            privacyNoticeClients ?? NullPrivacyNoticeClientSource.Instance,
+            _time,
+            privacyNoticeVersion);
+        this.PrivacyNotice.Cleared += this.OnPrivacyNoticeCleared;
+        this.PrivacyNotice.SignOutRequested = () => _ = this.SignOutFromPrivacyGateAsync();
+
         this.ChooseServer = new ChooseServerViewModel(
             connectionGateway,
             _loc,
-            this.AttachSessionAsync,
+            this.OnSignedInAsync,
             showcaseSessionFactory is null ? null : this.OpenShowcaseAsync,
             this.CancelAddServer);
 
@@ -133,6 +147,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     /// <summary>Choose-Server, SSH TOFU, and Sign-In ViewModel.</summary>
     public ChooseServerViewModel ChooseServer { get; }
+
+    /// <summary>Blocking privacy notice acknowledgement gate shown before a workspace is attached.</summary>
+    public PrivacyNoticeGateViewModel PrivacyNotice { get; }
 
     /// <summary>Multi-category Settings modal ViewModel.</summary>
     public SettingsViewModel Settings { get; }
@@ -270,6 +287,13 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         if (session is ISessionConnectionWorkspaceSession connection)
         {
             connection.SessionEnded += () => _dispatcher.Post(() => this.OnSessionEnded(scopeKey, session));
+            connection.ConnectionStateChanged += state =>
+            {
+                if (state == WorkspaceConnectionState.Connected)
+                {
+                    _dispatcher.Post(() => _ = this.RecheckPrivacyNoticeAsync(scopeKey));
+                }
+            };
             if (connection.ConnectionState == WorkspaceConnectionState.SignedOut)
             {
                 // The server ended the session before this subscription existed.
@@ -317,7 +341,17 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
                 return;
             }
 
-            await this.AttachSessionAsync(session).ConfigureAwait(true);
+            if (await this.PrivacyNotice.IsLocallyAcknowledgedAsync(session.Account.ScopeKey, ct).ConfigureAwait(true))
+            {
+                await this.AttachSessionAsync(session).ConfigureAwait(true);
+            }
+            else
+            {
+                // Not covered locally: hold the session out of the workspace until the server confirms the acknowledgement.
+                _pendingGateSession = session;
+                _ = this.EvaluatePendingRestoreAsync(session);
+            }
+
             attached = true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -331,6 +365,175 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
                 await session.DisposeAsync().ConfigureAwait(true);
             }
         }
+    }
+
+    private async Task OnSignedInAsync(IWorkspaceSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+
+        if (await this.PrivacyNotice.EvaluateAsync(session.Account.ScopeKey, mayBlockOnTransportFailure: true).ConfigureAwait(true))
+        {
+            await this.AttachSessionAsync(session).ConfigureAwait(true);
+            return;
+        }
+
+        await this.DiscardPendingGateSessionAsync().ConfigureAwait(true);
+        _pendingGateSession = session;
+    }
+
+    private async Task EvaluatePendingRestoreAsync(IWorkspaceSession session)
+    {
+        try
+        {
+            if (session is ISessionConnectionWorkspaceSession connection
+                && connection.ConnectionState != WorkspaceConnectionState.Connected)
+            {
+                TaskCompletionSource connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                void OnState(WorkspaceConnectionState state)
+                {
+                    if (state is WorkspaceConnectionState.Connected or WorkspaceConnectionState.SignedOut)
+                    {
+                        _ = connected.TrySetResult();
+                    }
+                }
+
+                connection.ConnectionStateChanged += OnState;
+                try
+                {
+                    if (connection.ConnectionState == WorkspaceConnectionState.Connected)
+                    {
+                        _ = connected.TrySetResult();
+                    }
+
+                    this.PrivacyNotice.ShowChecking();
+                    try
+                    {
+                        await connected.Task.WaitAsync(TimeSpan.FromSeconds(15), _time).ConfigureAwait(true);
+                    }
+                    catch (TimeoutException)
+                    {
+                        // Evaluate anyway: a failed check shows the retry screen.
+                    }
+                }
+                finally
+                {
+                    connection.ConnectionStateChanged -= OnState;
+                }
+            }
+
+            if (!ReferenceEquals(_pendingGateSession, session))
+            {
+                return;
+            }
+
+            if (await this.PrivacyNotice.EvaluateAsync(session.Account.ScopeKey, mayBlockOnTransportFailure: true).ConfigureAwait(true))
+            {
+                this.OnPrivacyNoticeCleared();
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A failed evaluation leaves the gate in its last blocking state; the member can retry or sign out.
+        }
+    }
+
+    private void OnPrivacyNoticeCleared()
+    {
+        IWorkspaceSession? pending = _pendingGateSession;
+        if (pending is null)
+        {
+            return;
+        }
+
+        _pendingGateSession = null;
+        _ = this.AttachPendingAsync(pending);
+    }
+
+    private async Task AttachPendingAsync(IWorkspaceSession session)
+    {
+        try
+        {
+            await this.AttachSessionAsync(session).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    private async Task RecheckPrivacyNoticeAsync(string scopeKey)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            _ = await this.PrivacyNotice.RecheckAsync(scopeKey).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A background re-check never surfaces an exception to the UI thread.
+        }
+    }
+
+    private async Task SignOutFromPrivacyGateAsync()
+    {
+        try
+        {
+            if (_pendingGateSession is not null)
+            {
+                await this.DiscardPendingGateSessionAsync().ConfigureAwait(true);
+                this.IsShowingChooseServer = true;
+            }
+            else if (this.ActiveWorkspace is not null)
+            {
+                await this.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Sign-out never surfaces an exception to the UI thread.
+        }
+        finally
+        {
+            this.PrivacyNotice.Reset();
+        }
+    }
+
+    /// <summary>Signs out and disposes a session held back by the gate; deletes no local data, scope key or acknowledgement.</summary>
+    private async Task DiscardPendingGateSessionAsync()
+    {
+        IWorkspaceSession? pending = _pendingGateSession;
+        _pendingGateSession = null;
+        if (pending is null)
+        {
+            return;
+        }
+
+        if (pending is ISessionConnectionWorkspaceSession connection)
+        {
+            await connection.SignOutAsync().ConfigureAwait(true);
+        }
+
+        await pending.DisposeAsync().ConfigureAwait(true);
+    }
+
+    private sealed class NullPrivacyAckStore : IPrivacyAckStore
+    {
+        public static NullPrivacyAckStore Instance { get; } = new();
+
+        public Task<PrivacyAckRecord?> GetAsync(string scopeKey, CancellationToken ct = default) => Task.FromResult<PrivacyAckRecord?>(null);
+
+        public Task SaveAsync(string scopeKey, PrivacyAckRecord record, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private sealed class NullPrivacyNoticeClientSource : IPrivacyNoticeClientSource
+    {
+        public static NullPrivacyNoticeClientSource Instance { get; } = new();
+
+        public IPrivacyNoticeClient? Find(string scopeKey) => null;
     }
 
     private void OnSessionEnded(string scopeKey, IWorkspaceSession session)
@@ -641,6 +844,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         _scopes.Clear();
+
+        if (_pendingGateSession is { } held)
+        {
+            _pendingGateSession = null;
+            await held.DisposeAsync().ConfigureAwait(true);
+        }
     }
 
     private void ActivateScope(string scopeKey)

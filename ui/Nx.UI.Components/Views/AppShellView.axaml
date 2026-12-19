@@ -153,5 +153,8 @@
                 </StackPanel>
             </Border>
         </Border>
+
+        <!-- Blocking privacy notice gate: above every other overlay -->
+        <views:PrivacyNoticeGateView DataContext="{Binding PrivacyNotice}" />
     </Grid>
 </UserControl>

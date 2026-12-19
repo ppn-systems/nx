@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
@@ -23,8 +24,9 @@ namespace Nx.Shell.Services;
 /// <summary>
 /// Production <see cref="IServerConnectionGateway"/> backed by <see cref="ServerProbeClient"/> and <see cref="IKnownHostStore"/>.
 /// </summary>
-public sealed class ServerConnectionGateway : IServerConnectionGateway, ISessionRestoreGateway
+public sealed class ServerConnectionGateway : IServerConnectionGateway, ISessionRestoreGateway, IPrivacyNoticeClientSource
 {
+    private readonly ConcurrentDictionary<string, SocketPrivacyNoticeClient> _privacyClients = new(StringComparer.Ordinal);
     private readonly IKnownHostStore _knownHosts;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
@@ -200,6 +202,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 _time,
                 localStore: localStore,
                 lifecycle: lifecycle);
+            _privacyClients[descriptor.ScopeKey] = new SocketPrivacyNoticeClient(session);
             session = null;
             localStore = null;
             lifecycle = null;
@@ -279,6 +282,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 _time,
                 localStore: localStore,
                 lifecycle: lifecycle);
+            _privacyClients[descriptor.ScopeKey] = new SocketPrivacyNoticeClient(session);
             SessionLifecycle started = lifecycle;
             session = null;
             localStore = null;
@@ -298,6 +302,10 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
             await DisposeAllAsync(lifecycle, session, localStore).ConfigureAwait(false);
         }
     }
+
+    /// <inheritdoc />
+    public IPrivacyNoticeClient? Find(string scopeKey)
+        => scopeKey is not null && _privacyClients.TryGetValue(scopeKey, out SocketPrivacyNoticeClient? client) ? client : null;
 
     private static SocketSession CreateSocket(string webSocketUrl, string serverPublicKeyHex)
         => new(new SocketSessionOptions
