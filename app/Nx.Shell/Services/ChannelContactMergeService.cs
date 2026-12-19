@@ -23,7 +23,7 @@ internal sealed class ChannelContactMergeService(ISocketSession socket, IWorkspa
             return OpStatus.Forbidden;
         }
 
-        if (sourceContactIds is null || sourceContactIds.Count == 0)
+        if (sourceContactIds is null || sourceContactIds.Count is 0 or > Nx.UI.ViewModels.Composer.ComposerLimits.MaxMergeSources)
         {
             return OpStatus.Invalid;
         }

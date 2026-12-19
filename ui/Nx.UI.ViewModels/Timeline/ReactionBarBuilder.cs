@@ -22,7 +22,7 @@ internal static class ReactionBarBuilder
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(msg);
 
-        if (msg.IsInternalNote || msg.IsRecalled)
+        if (msg.IsInternalNote || msg.IsRecalled || room.IsOverseeReadOnly)
         {
             return false;
         }

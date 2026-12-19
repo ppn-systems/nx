@@ -18,6 +18,7 @@ using Nx.Application.Identity;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Composition;
@@ -239,6 +240,47 @@ public sealed class ChatOverseeWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(bobTimelineBefore + 1, bobTimeline.Count);
             Assert.Empty(auditorTimeline);
             Assert.Empty(auditorRoomList);
+        }
+        finally
+        {
+            await alice.DisposeAsync().ConfigureAwait(true);
+            await bob.DisposeAsync().ConfigureAwait(true);
+            await auditor.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ReadOverseeRoomHistory_ReplyCarriesChips_AndSetReactionByOverseerIsRejected()
+    {
+        SocketSession alice = this.CreateClient();
+        SocketSession bob = this.CreateClient();
+        SocketSession auditor = this.CreateClient();
+        try
+        {
+            _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+            _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
+            _ = await this.SignInAsync(auditor, "auditor", "auditor@chata.vn", "Auditor", "chat-a").ConfigureAwait(true);
+
+            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "chips-ops", "topic", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
+            Assert.True(room.IsOk);
+            SendMessageOutcome sent = await alice.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "co phan ung").ConfigureAwait(true);
+            Assert.True(sent.IsOk);
+            const string Like = "\U0001F44D";
+            Assert.Equal(OpStatus.Ok, await bob.SetReactionAsync(room.RoomId, sent.MessageId, Like).ConfigureAwait(true));
+
+            OverseeHistoryOutcome first = await auditor.ReadOverseeRoomHistoryAsync(room.RoomId, 0, 50).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, first.Status);
+            ChatReactionSnapshot chip = Assert.Single(Assert.Single(first.Messages).Reactions!);
+            Assert.Equal((Like, 1, false), (chip.Emoji, chip.Count, chip.ReactedByMe));
+
+            OpStatus rejected = await auditor.SetReactionAsync(room.RoomId, sent.MessageId, Like).ConfigureAwait(true);
+            Assert.NotEqual(OpStatus.Ok, rejected);
+            // The auditor holds no post permission and no membership: either gate refuses (permission gate Forbidden, or the non-member status of the room kind).
+            Assert.Contains(rejected, new[] { OpStatus.Forbidden, ChatDomainPolicy.ResolveNonMemberStatus(RoomKind.PrivateChannel) });
+
+            OverseeHistoryOutcome second = await auditor.ReadOverseeRoomHistoryAsync(room.RoomId, 0, 50).ConfigureAwait(true);
+            ChatReactionSnapshot after = Assert.Single(Assert.Single(second.Messages).Reactions!);
+            Assert.Equal((Like, 1, false), (after.Emoji, after.Count, after.ReactedByMe));
         }
         finally
         {
