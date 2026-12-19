@@ -7,7 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat;
-using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Chat;
@@ -26,6 +25,18 @@ public sealed partial class InMemoryChatStore
     /// </summary>
     public Action<AuditLogEntry>? OverseeAuditHook { get; set; }
 
+    /// <summary>Rewrites the stored message with <paramref name="roomSeq"/> in place (test seam for recalled/expired rows).</summary>
+    public void RewriteMessage(OrganizationId organizationId, RoomId roomId, long roomSeq, Func<MessageRecord, MessageRecord> rewrite)
+    {
+        ArgumentNullException.ThrowIfNull(rewrite);
+        lock (_gate)
+        {
+            List<MessageRecord> msgs = _messages[(organizationId, roomId)];
+            int idx = msgs.FindIndex(m => m.RoomSeq == roomSeq);
+            msgs[idx] = rewrite(msgs[idx]);
+        }
+    }
+
     /// <summary>Returns a snapshot of the audit rows written by oversee reads.</summary>
     public IReadOnlyList<AuditLogEntry> OverseeAuditSnapshot()
     {
@@ -36,7 +47,7 @@ public sealed partial class InMemoryChatStore
     }
 
     /// <summary>Returns a snapshot of every member's <c>last_read_seq</c> and <c>mention_count</c> plus the member and outbox row counts.</summary>
-    public (IReadOnlyDictionary<(OrganizationId OrgId, RoomId RoomId, MemberId MemberId), (long LastReadSeq, int MentionCount)> ReadState, int MemberRows, int OutboxRows) OverseeSideEffectSnapshot()
+    public OverseeSideEffects OverseeSideEffectSnapshot()
     {
         lock (_gate)
         {
@@ -46,7 +57,7 @@ public sealed partial class InMemoryChatStore
                 state[kv.Key] = (kv.Value.LastReadSeq, kv.Value.MentionCount);
             }
 
-            return (state, _members.Count, _outbox.Count);
+            return new OverseeSideEffects(state, _members.Count, _outbox.Count);
         }
     }
 
@@ -163,3 +174,12 @@ public sealed partial class InMemoryChatStore
         _overseeAudits.Add(entry);
     }
 }
+
+/// <summary>Snapshot of state an oversee read must never change: per-member read cursors, member rows and outbox rows.</summary>
+/// <param name="ReadState">Per-member <c>last_read_seq</c> and <c>mention_count</c>.</param>
+/// <param name="MemberRows">Number of <c>room_member</c> rows.</param>
+/// <param name="OutboxRows">Number of notification outbox rows.</param>
+public sealed record OverseeSideEffects(
+    IReadOnlyDictionary<(OrganizationId OrgId, RoomId RoomId, MemberId MemberId), (long LastReadSeq, int MentionCount)> ReadState,
+    int MemberRows,
+    int OutboxRows);
