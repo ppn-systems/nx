@@ -13,6 +13,7 @@ namespace Nx.Application.Tests;
 
 public sealed class BaselineSchemaMigrationTests
 {
+    private const string NewBaselineResourceName = "Nx.Infrastructure.Migrations.Scripts.0001_baseline.sql";
     private const string BaselineResourceName = "Nx.Infrastructure.Migrations.Scripts.0001_initial_schema.sql";
     private const string OmnichannelResourceName = "Nx.Infrastructure.Migrations.Scripts.0002_omnichannel.sql";
     private const string PushResourceName = "Nx.Infrastructure.Migrations.Scripts.0003_push_delivery.sql";
@@ -94,7 +95,7 @@ public sealed class BaselineSchemaMigrationTests
                 .OrderBy(static name => name, StringComparer.Ordinal),
         ];
 
-        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName, OmnichannelRoutingResourceName, OmnichannelTagsQuickRepliesResourceName, OmnichannelInboxQueryResourceName, OmnichannelMediaResourceName, OmnichannelMessageActionsResourceName, AuditLogTargetsResourceName, OmnichannelClaimLeaseResourceName, OmnichannelAccountManagerResourceName, OmnichannelInboundBackoffResourceName], sqlResources);
+        Assert.Equal([NewBaselineResourceName, BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName, OmnichannelRoutingResourceName, OmnichannelTagsQuickRepliesResourceName, OmnichannelInboxQueryResourceName, OmnichannelMediaResourceName, OmnichannelMessageActionsResourceName, AuditLogTargetsResourceName, OmnichannelClaimLeaseResourceName, OmnichannelAccountManagerResourceName, OmnichannelInboundBackoffResourceName], sqlResources);
 
         using Stream? stream = infrastructureAssembly.GetManifestResourceStream(BaselineResourceName);
         Assert.NotNull(stream);
