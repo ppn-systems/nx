@@ -123,7 +123,7 @@ internal static class ChatSessionQueries
         List<MemberId> result = new(inserted.Count);
         for (int i = 0; i < members.Count; i++)
         {
-            if (inserted.Contains(members[i].MemberId.Value))
+            if (inserted.Remove(members[i].MemberId.Value))
             {
                 result.Add(members[i].MemberId);
             }
