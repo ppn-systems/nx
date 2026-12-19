@@ -1,33 +1,35 @@
 @inject IStringLocalizer<Strings> L
 
-@if (Screen.ExportTarget is not null)
+@if (Dialog.Target is not null)
 {
     <div class="backdrop">
         <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="dx-title" @onsubmit="OnSubmit" @onsubmit:preventDefault>
             <div class="dialog__header"><h2 id="dx-title">@L["Dsr_Export_Title"]</h2></div>
             <div class="dialog__body">
-                <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Dsr_Export_Body"].Value, Screen.ExportTarget.DisplayName)</p>
+                <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Dsr_Export_Body"].Value, Dialog.Target.DisplayName)</p>
                 <ul>
                     <li>@L["Dsr_Export_Includes_1"]</li>
                     <li>@L["Dsr_Export_Includes_2"]</li>
                     <li>@L["Dsr_Export_Includes_3"]</li>
                 </ul>
                 <p class="muted">@L["Dsr_Export_Expiry"]</p>
-                @if (Screen.ExportErrorKey is not null)
+                @if (Dialog.ErrorKey is not null)
                 {
-                    <p class="error" role="alert">@L[Screen.ExportErrorKey]</p>
+                    <p class="error" role="alert">@L[Dialog.ErrorKey]</p>
                 }
             </div>
             <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" @onclick="Screen.CloseExport">@L["Common_Cancel"]</button>
-                <button id="export-confirm" class="@("btn btn--primary" + (Screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@Screen.IsBusy" aria-busy="@(Screen.IsBusy ? "true" : "false")">@L["Dsr_Export_Confirm"]</button>
+                <button type="button" class="btn btn--secondary" @onclick="Dialog.Close">@L["Common_Cancel"]</button>
+                <button id="export-confirm" class="@("btn btn--primary" + (IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@IsBusy" aria-busy="@(IsBusy ? "true" : "false")">@L["Dsr_Export_Confirm"]</button>
             </div>
         </form>
     </div>
 }
 
 @code {
-    [Parameter, EditorRequired] public MembersScreen Screen { get; set; } = default!;
+    [Parameter, EditorRequired] public MemberExportDialog Dialog { get; set; } = default!;
+
+    [Parameter] public bool IsBusy { get; set; }
 
     [Parameter] public EventCallback OnSubmit { get; set; }
 }

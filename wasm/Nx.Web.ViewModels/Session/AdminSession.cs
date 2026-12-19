@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Web.ViewModels.Abstractions;
@@ -12,7 +11,6 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.Socket.Session;
 
 namespace Nx.Web.ViewModels.Session;
 
@@ -32,26 +30,21 @@ public sealed class AdminSession : IAsyncDisposable
 
     private const string DeviceName = "Web admin";
 
-    private static readonly TimeSpan[] s_backoff = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5)];
-    private static readonly TimeSpan s_steadyBackoff = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan s_monitorInterval = TimeSpan.FromSeconds(3);
-
     private readonly ServerOptions _options;
     private readonly string _pageHost;
-    private readonly ISocketSessionFactory _factory;
     private readonly ISessionVault _vault;
-    private readonly ICrossTabLock _lock;
-    private readonly TimeProvider _time;
-    private readonly SemaphoreSlim _restoreGate = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
     private readonly List<IDisposable> _subscriptions = [];
+    private readonly PendingSignIn _pending = new();
+    private readonly SessionConnector _connector;
+    private readonly SessionVaultKeeper _keeper;
+    private readonly SessionRestorer _restorer;
+    private readonly ReconnectLoop _reconnect;
 
     private ISocketSession? _session;
     private IDisposable? _vaultSubscription;
-    private Task? _loop;
     private Guid _deviceSessionId;
     private bool _disposed;
-    private VaultEntry? _unsaved;
 
     /// <summary>Initializes a new <see cref="AdminSession"/>.</summary>
     /// <param name="options">Server configuration.</param>
@@ -76,10 +69,23 @@ public sealed class AdminSession : IAsyncDisposable
 
         _options = options;
         _pageHost = pageHost ?? string.Empty;
-        _factory = factory;
         _vault = vault;
-        _lock = crossTabLock;
-        _time = time;
+        _connector = new SessionConnector(factory, () => this.UpdateRequired?.Invoke());
+        _keeper = new SessionVaultKeeper(vault, crossTabLock, this.RaiseChanged);
+        _restorer = new SessionRestorer(_connector, _keeper, vault, crossTabLock);
+        _reconnect = new ReconnectLoop(
+            time,
+            _lifetime.Token,
+            () => this.State,
+            () => _session is { IsNegotiated: true },
+            () => this.IsOffline,
+            offline =>
+            {
+                this.IsOffline = offline;
+                this.RaiseChanged();
+            },
+            this.AttemptRestoreAsync,
+            this.LocalSignOut);
         this.ConfigStatus = options.Validate(_pageHost);
     }
 
@@ -102,7 +108,7 @@ public sealed class AdminSession : IAsyncDisposable
     /// Gets a value indicating whether the current session cannot be restored after the tab is closed because
     /// browser storage refused the token. The session itself stays signed in on the in-memory token.
     /// </summary>
-    public bool SessionNotSaved { get; private set; }
+    public bool SessionNotSaved => _keeper.SessionNotSaved;
 
     /// <summary>Gets a value indicating whether the last sign-out happened because the account lacks administration rights.</summary>
     public bool NoAdminAccess { get; private set; }
@@ -167,13 +173,13 @@ public sealed class AdminSession : IAsyncDisposable
         RestoreOutcome outcome = await this.AttemptRestoreAsync(ct).ConfigureAwait(false);
         if (outcome == RestoreOutcome.Restored)
         {
-            this.EnsureLoop(initialDelay: false);
+            this.StartLoop(initialDelay: false);
         }
         else if (outcome == RestoreOutcome.Unreachable)
         {
             this.IsOffline = true;
             this.RaiseChanged();
-            this.EnsureLoop(initialDelay: true);
+            this.StartLoop(initialDelay: true);
         }
         else
         {
@@ -191,7 +197,7 @@ public sealed class AdminSession : IAsyncDisposable
         CancellationToken ct = default)
     {
         this.NoAdminAccess = false;
-        (ISocketSession? session, SignInProblem problem) = await this.ConnectAsync(ct).ConfigureAwait(false);
+        (ISocketSession? session, SignInProblem problem) = await _connector.ConnectAsync(ct).ConfigureAwait(false);
         if (session is null)
         {
             return new SignInResult(problem);
@@ -210,7 +216,7 @@ public sealed class AdminSession : IAsyncDisposable
             await session.DisposeAsync().ConfigureAwait(false);
             throw;
         }
-        catch (Exception ex) when (IsTransportFailure(ex))
+        catch (Exception ex) when (SessionTransport.IsTransportFailure(ex))
         {
             await session.DisposeAsync().ConfigureAwait(false);
             return new SignInResult(SignInProblem.Unreachable);
@@ -219,7 +225,7 @@ public sealed class AdminSession : IAsyncDisposable
         if (outcome.Status != OpStatus.Ok)
         {
             await session.DisposeAsync().ConfigureAwait(false);
-            return IsTransient(outcome.Status)
+            return SessionTransport.IsTransient(outcome.Status)
                 ? new SignInResult(SignInProblem.ServerBusy)
                 : new SignInResult(SignInProblem.Rejected, outcome.Failure);
         }
@@ -240,22 +246,18 @@ public sealed class AdminSession : IAsyncDisposable
         if (outcome.MustChangePassword)
         {
             // Nothing is persisted until the temporary password is replaced.
-            _pendingRemember = remember;
-            _pendingToken = outcome.SessionToken;
-            _pendingStored = false;
+            _pending.Set(outcome.SessionToken, remember);
             this.State = AdminState.MustChangePassword;
             this.RaiseChanged();
             return new SignInResult(SignInProblem.None);
         }
 
-        _pendingRemember = remember;
-        _pendingToken = outcome.SessionToken;
-        _pendingStored = false;
+        _pending.Set(outcome.SessionToken, remember);
         if (!await this.CompleteSignInAsync(ct).ConfigureAwait(false))
         {
             // The notice status could not be read: stay out of SignedIn and drop the freshly created device session.
             await this.RevokeQuietlyAsync(session, outcome.MemberId, outcome.DeviceSessionId, ct).ConfigureAwait(false);
-            _pendingToken = string.Empty;
+            _pending.Reset();
             this.LocalSignOut();
             return new SignInResult(SignInProblem.Unreachable);
         }
@@ -271,7 +273,7 @@ public sealed class AdminSession : IAsyncDisposable
     private async Task<bool> CompleteSignInAsync(CancellationToken ct)
     {
         ISocketSession? session = _session;
-        PrivacyNoticeStatusSnapshot? notice = session is null ? null : await ReadNoticeAsync(session, ct).ConfigureAwait(false);
+        PrivacyNoticeStatusSnapshot? notice = session is null ? null : await SessionTransport.ReadNoticeAsync(session, ct).ConfigureAwait(false);
         if (notice is null)
         {
             return false;
@@ -292,33 +294,16 @@ public sealed class AdminSession : IAsyncDisposable
 
     private async Task EnterSignedInAsync()
     {
-        if (!_pendingStored)
+        if (!_pending.Stored)
         {
-            await this.StoreAsync(_pendingToken, _pendingRemember).ConfigureAwait(false);
+            await this.StoreAsync(_pending.Token, _pending.Remember).ConfigureAwait(false);
         }
 
-        _pendingToken = string.Empty;
-        _pendingStored = false;
+        _pending.Reset();
         this.State = AdminState.SignedIn;
         this.IsOffline = false;
         this.RaiseChanged();
-        this.EnsureLoop(initialDelay: false);
-    }
-
-    private static async Task<PrivacyNoticeStatusSnapshot?> ReadNoticeAsync(ISocketSession session, CancellationToken ct)
-    {
-        try
-        {
-            return await session.GetPrivacyNoticeStatusAsync(ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex) when (IsTransportFailure(ex))
-        {
-            return null;
-        }
+        this.StartLoop(initialDelay: false);
     }
 
     /// <summary>Records that the member accepted the displayed privacy notice; on success completes the sign-in.</summary>
@@ -339,7 +324,7 @@ public sealed class AdminSession : IAsyncDisposable
         {
             throw;
         }
-        catch (Exception ex) when (IsTransportFailure(ex))
+        catch (Exception ex) when (SessionTransport.IsTransportFailure(ex))
         {
             return OpStatus.Unavailable;
         }
@@ -370,7 +355,7 @@ public sealed class AdminSession : IAsyncDisposable
         {
             throw;
         }
-        catch (Exception ex) when (IsTransportFailure(ex))
+        catch (Exception ex) when (SessionTransport.IsTransportFailure(ex))
         {
             return OpStatus.Unavailable;
         }
@@ -381,7 +366,7 @@ public sealed class AdminSession : IAsyncDisposable
             {
                 // The password is already changed but the notice status is unreadable: sign in again with the new one.
                 await this.RevokeQuietlyAsync(session, this.MemberId, _deviceSessionId, ct).ConfigureAwait(false);
-                _pendingToken = string.Empty;
+                _pending.Reset();
                 this.LocalSignOut();
             }
         }
@@ -414,11 +399,11 @@ public sealed class AdminSession : IAsyncDisposable
         await _lifetime.CancelAsync().ConfigureAwait(false);
         _vaultSubscription?.Dispose();
         this.ReleaseSession();
-        if (_loop is not null)
+        if (_reconnect.Running is { } loop)
         {
             try
             {
-                await _loop.ConfigureAwait(false);
+                await loop.ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -427,91 +412,13 @@ public sealed class AdminSession : IAsyncDisposable
         }
 
         _lifetime.Dispose();
-        _restoreGate.Dispose();
+        _restorer.Dispose();
     }
 
-    private string _pendingToken = string.Empty;
-    private bool _pendingRemember = true;
-    private bool _pendingStored;
-
-    private async Task<RestoreOutcome> AttemptRestoreAsync(CancellationToken ct)
-    {
-        await _restoreGate.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            (RestoreOutcome outcome, ISocketSession? session, SessionAuthOutcome auth, string slug) = await _lock
-                .RunExclusiveAsync(LockName, () => this.RestoreLockedAsync(ct), ct)
-                .ConfigureAwait(false);
-
-            if (outcome != RestoreOutcome.Restored || session is null)
-            {
-                return outcome;
-            }
-
-            return await this.AdoptRestoredAsync(session, auth, slug, ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = _restoreGate.Release();
-        }
-    }
-
-    // Runs while the cross-tab lock is held: re-read the vault, authenticate, write the rotated token.
-    private async Task<(RestoreOutcome, ISocketSession?, SessionAuthOutcome, string)> RestoreLockedAsync(CancellationToken ct)
-    {
-        // After a refused write the newest token lives only in memory; the stored one is retired and never presented.
-        VaultEntry? entry = _unsaved ?? await _vault.ReadAsync().ConfigureAwait(false);
-        if (entry is null)
-        {
-            return (RestoreOutcome.NoEntry, null, default, string.Empty);
-        }
-
-        (ISocketSession? session, _) = await this.ConnectAsync(ct).ConfigureAwait(false);
-        if (session is null)
-        {
-            return (RestoreOutcome.Unreachable, null, default, string.Empty);
-        }
-
-        SessionAuthOutcome auth;
-        try
-        {
-            Guid deviceId = await _vault.GetOrCreateDeviceIdAsync().ConfigureAwait(false);
-            auth = await session.AuthenticateSessionAsync(entry.Token, deviceId, ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            await session.DisposeAsync().ConfigureAwait(false);
-            throw;
-        }
-        catch (Exception ex) when (IsTransportFailure(ex))
-        {
-            await session.DisposeAsync().ConfigureAwait(false);
-            return (RestoreOutcome.Unreachable, null, default, string.Empty);
-        }
-
-        if (auth.Status == OpStatus.Ok)
-        {
-            _ = await this.PersistAsync(entry with
-            {
-                // The rotation-overlap branch answers OK with an empty token: keep the stored one then.
-                Token = string.IsNullOrEmpty(auth.RotatedSessionToken) ? entry.Token : auth.RotatedSessionToken,
-                MemberId = auth.MemberId.ToString(),
-                DisplayName = auth.DisplayName,
-            }).ConfigureAwait(false);
-            return (RestoreOutcome.Restored, session, auth, entry.OrganizationSlug);
-        }
-
-        await session.DisposeAsync().ConfigureAwait(false);
-        if (IsTransient(auth.Status))
-        {
-            return (RestoreOutcome.Unreachable, null, default, string.Empty);
-        }
-
-        // The server answered and rejected the token: the only case that clears the vault.
-        await _vault.ClearAsync().ConfigureAwait(false);
-        this.ClearUnsaved();
-        return (RestoreOutcome.Rejected, null, default, string.Empty);
-    }
+    private Task<RestoreOutcome> AttemptRestoreAsync(CancellationToken ct)
+        => _restorer.AttemptAsync(
+            attempt => this.AdoptRestoredAsync(attempt.Session!, attempt.Auth, attempt.OrganizationSlug, ct),
+            ct);
 
     private async Task<RestoreOutcome> AdoptRestoredAsync(
         ISocketSession session,
@@ -526,13 +433,12 @@ public sealed class AdminSession : IAsyncDisposable
         {
             await this.RevokeQuietlyAsync(session, auth.MemberId, auth.DeviceSessionId, ct).ConfigureAwait(false);
             await session.DisposeAsync().ConfigureAwait(false);
-            await _vault.ClearAsync().ConfigureAwait(false);
-            this.ClearUnsaved();
+            await _keeper.ClearAllAsync().ConfigureAwait(false);
             this.NoAdminAccess = true;
             return RestoreOutcome.Rejected;
         }
 
-        PrivacyNoticeStatusSnapshot? notice = await ReadNoticeAsync(session, ct).ConfigureAwait(false);
+        PrivacyNoticeStatusSnapshot? notice = await SessionTransport.ReadNoticeAsync(session, ct).ConfigureAwait(false);
         if (notice is null)
         {
             // Treated like any other transport failure: keep the stored session and retry with backoff.
@@ -544,8 +450,7 @@ public sealed class AdminSession : IAsyncDisposable
         if (notice.NeedsAcknowledgement)
         {
             // The restored token is already stored (rotated by the restore itself); acknowledging only unlocks the UI.
-            _pendingToken = string.Empty;
-            _pendingStored = true;
+            _pending.MarkStored();
             this.PrivacyNoticeVersion = notice.CurrentVersion;
             this.State = AdminState.PrivacyNoticeRequired;
             this.RaiseChanged();
@@ -556,38 +461,6 @@ public sealed class AdminSession : IAsyncDisposable
         this.IsOffline = false;
         this.RaiseChanged();
         return RestoreOutcome.Restored;
-    }
-
-    private async Task<(ISocketSession? Session, SignInProblem Problem)> ConnectAsync(CancellationToken ct)
-    {
-        ISocketSession session = _factory.Create();
-        try
-        {
-            WireHelloOutcome hello = await session.ConnectAndNegotiateAsync(ct).ConfigureAwait(false);
-            if (hello.IsOk)
-            {
-                return (session, SignInProblem.None);
-            }
-
-            await session.DisposeAsync().ConfigureAwait(false);
-            if (hello.Status == WireHelloStatus.VersionMismatch)
-            {
-                UpdateRequired?.Invoke();
-                return (null, SignInProblem.UpdateRequired);
-            }
-
-            return (null, SignInProblem.Unreachable);
-        }
-        catch (OperationCanceledException)
-        {
-            await session.DisposeAsync().ConfigureAwait(false);
-            throw;
-        }
-        catch (Exception ex) when (IsTransportFailure(ex))
-        {
-            await session.DisposeAsync().ConfigureAwait(false);
-            return (null, SignInProblem.Unreachable);
-        }
     }
 
     private void Adopt(
@@ -630,50 +503,13 @@ public sealed class AdminSession : IAsyncDisposable
         }
     }
 
-    private async Task StoreAsync(string token, bool remember)
-    {
-        VaultEntry entry = new(token, this.OrganizationSlug, this.MemberId.ToString(), this.DisplayName, remember);
-        _ = await _lock.RunExclusiveAsync(LockName, async () =>
-        {
-            _ = await this.PersistAsync(entry).ConfigureAwait(false);
-            return true;
-        }).ConfigureAwait(false);
-    }
-
-    // Writes the entry; when storage refuses it the retired stored token is cleared (it must never be presented
-    // again) and the newest token is kept in memory, flagging the "not saved" notice.
-    private async Task<bool> PersistAsync(VaultEntry entry)
-    {
-        if (await _vault.WriteAsync(entry).ConfigureAwait(false))
-        {
-            bool changed = this.SessionNotSaved;
-            _unsaved = null;
-            this.SessionNotSaved = false;
-            if (changed)
-            {
-                this.RaiseChanged();
-            }
-
-            return true;
-        }
-
-        _unsaved = entry;
-        this.SessionNotSaved = true;
-        await _vault.ClearAsync().ConfigureAwait(false);
-        this.RaiseChanged();
-        return false;
-    }
-
-    private void ClearUnsaved()
-    {
-        _unsaved = null;
-        this.SessionNotSaved = false;
-    }
+    private Task StoreAsync(string token, bool remember)
+        => _keeper.StoreAsync(new VaultEntry(token, this.OrganizationSlug, this.MemberId.ToString(), this.DisplayName, remember));
 
     private void OnSessionRevoked(SessionRevokeReason reason)
     {
         _ = reason;
-        _ = this.RunTrackedAsync(async () =>
+        _ = _reconnect.RunTrackedAsync(async () =>
         {
             await _vault.ClearAsync().ConfigureAwait(false);
             this.LocalSignOut();
@@ -701,8 +537,8 @@ public sealed class AdminSession : IAsyncDisposable
     private void LocalSignOut()
     {
         this.ReleaseSession();
-        this.ClearUnsaved();
-        _pendingStored = false;
+        _keeper.ClearUnsaved();
+        _pending.Reset();
         this.Permissions = PermissionSet.Empty;
         this.DisplayName = string.Empty;
         this.MemberId = Guid.Empty;
@@ -711,68 +547,13 @@ public sealed class AdminSession : IAsyncDisposable
         this.RaiseChanged();
     }
 
-    private void EnsureLoop(bool initialDelay)
+    private void StartLoop(bool initialDelay)
     {
-        if (_loop is { IsCompleted: false } || _disposed)
+        if (!_disposed)
         {
-            return;
-        }
-
-        _loop = this.RunTrackedAsync(() => this.ConnectionLoopAsync(initialDelay, _lifetime.Token));
-    }
-
-    private async Task ConnectionLoopAsync(bool initialDelay, CancellationToken ct)
-    {
-        int attempt = 0;
-        bool delayFirst = initialDelay;
-        while (!ct.IsCancellationRequested
-            && this.State is AdminState.Starting or AdminState.SignedIn or AdminState.MustChangePassword)
-        {
-            if (delayFirst)
-            {
-                delayFirst = false;
-                await Task.Delay(BackoffFor(attempt++), _time, ct).ConfigureAwait(false);
-                continue;
-            }
-
-            ISocketSession? session = _session;
-            if (session is not null && session.IsNegotiated)
-            {
-                attempt = 0;
-                await Task.Delay(s_monitorInterval, _time, ct).ConfigureAwait(false);
-                continue;
-            }
-
-            if (this.State == AdminState.MustChangePassword)
-            {
-                return;
-            }
-
-            if (!this.IsOffline)
-            {
-                this.IsOffline = true;
-                this.RaiseChanged();
-            }
-
-            RestoreOutcome outcome = await this.AttemptRestoreAsync(ct).ConfigureAwait(false);
-            if (outcome == RestoreOutcome.Restored)
-            {
-                attempt = 0;
-                continue;
-            }
-
-            if (outcome != RestoreOutcome.Unreachable)
-            {
-                this.LocalSignOut();
-                return;
-            }
-
-            await Task.Delay(BackoffFor(attempt++), _time, ct).ConfigureAwait(false);
+            _reconnect.EnsureLoop(initialDelay);
         }
     }
-
-    private static TimeSpan BackoffFor(int attempt)
-        => attempt < s_backoff.Length ? s_backoff[attempt] : s_steadyBackoff;
 
     private async Task RevokeQuietlyAsync(
         ISocketSession session,
@@ -788,34 +569,11 @@ public sealed class AdminSession : IAsyncDisposable
         {
             throw;
         }
-        catch (Exception ex) when (IsTransportFailure(ex))
+        catch (Exception ex) when (SessionTransport.IsTransportFailure(ex))
         {
             // Offline sign-out still clears the local vault; the server expires the session on its own.
         }
     }
-
-    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Background loop must never surface an unobserved exception; failures only end the loop.")]
-    private async Task RunTrackedAsync(Func<Task> work)
-    {
-        try
-        {
-            await work().ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // Normal shutdown.
-        }
-        catch (Exception)
-        {
-            // Nothing sensitive is logged; the next trigger (visibility, sign-in) restarts the loop.
-        }
-    }
-
-    private static bool IsTransient(OpStatus status)
-        => status is OpStatus.RateLimited or OpStatus.Unavailable or OpStatus.Fault;
-
-    private static bool IsTransportFailure(Exception ex)
-        => ex is not (OutOfMemoryException or OperationCanceledException);
 
     private void RaiseChanged() => Changed?.Invoke();
 }

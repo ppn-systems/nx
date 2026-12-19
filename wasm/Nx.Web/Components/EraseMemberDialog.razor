@@ -1,6 +1,6 @@
 @inject IStringLocalizer<Strings> L
 
-@if (Screen.EraseTarget is not null)
+@if (Dialog.Target is not null)
 {
     <div class="backdrop">
         <form class="dialog dialog--md dialog--confirm" role="dialog" aria-modal="true" aria-labelledby="er-title" @onsubmit="OnSubmit" @onsubmit:preventDefault autocomplete="off">
@@ -13,24 +13,26 @@
                     <li>@L["Dsr_Erase_Effect_3"]</li>
                 </ul>
                 <div class="field">
-                    <label class="field__label" for="er-confirm">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Dsr_Erase_TypeEmail"].Value, Screen.EraseDraft.Expected)</label>
-                    <input id="er-confirm" type="text" autocomplete="off" spellcheck="false" @bind="Screen.EraseDraft.Confirmation" @bind:event="oninput" />
+                    <label class="field__label" for="er-confirm">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Dsr_Erase_TypeEmail"].Value, Dialog.Draft.Expected)</label>
+                    <input id="er-confirm" type="text" autocomplete="off" spellcheck="false" @bind="Dialog.Draft.Confirmation" @bind:event="oninput" />
                 </div>
-                @if (Screen.EraseErrorKey is not null)
+                @if (Dialog.ErrorKey is not null)
                 {
-                    <p class="error" role="alert">@L[Screen.EraseErrorKey]</p>
+                    <p class="error" role="alert">@L[Dialog.ErrorKey]</p>
                 }
             </div>
             <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" @onclick="Screen.CloseErase">@L["Common_Cancel"]</button>
-                <button id="erase-confirm" class="@("btn btn--danger btn--solid" + (Screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@(Screen.IsBusy || !Screen.EraseDraft.IsConfirmed)" aria-busy="@(Screen.IsBusy ? "true" : "false")">@L["Dsr_Erase_Confirm"]</button>
+                <button type="button" class="btn btn--secondary" @onclick="Dialog.Close">@L["Common_Cancel"]</button>
+                <button id="erase-confirm" class="@("btn btn--danger btn--solid" + (IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@(IsBusy || !Dialog.Draft.IsConfirmed)" aria-busy="@(IsBusy ? "true" : "false")">@L["Dsr_Erase_Confirm"]</button>
             </div>
         </form>
     </div>
 }
 
 @code {
-    [Parameter, EditorRequired] public MembersScreen Screen { get; set; } = default!;
+    [Parameter, EditorRequired] public MemberEraseDialog Dialog { get; set; } = default!;
+
+    [Parameter] public bool IsBusy { get; set; }
 
     [Parameter] public EventCallback OnSubmit { get; set; }
 }

@@ -66,14 +66,14 @@ public sealed class EraseMemberDraftTests
         _ = client.CreateDataSubjectRequestAsync(DataSubjectRequestKind.MemberErasure, s_other, Guid.Empty, "An@acme.vn", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, Guid.CreateVersion7())));
         MembersScreen screen = await LoadedAsync(client);
-        screen.OpenErase(Assert.Single(screen.Visible, r => r.MemberId == s_other));
-        EraseMemberDraft draft = screen.EraseDraft;
+        screen.Erase.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        EraseMemberDraft draft = screen.Erase.Draft;
         draft.Confirmation = "an@acme.vn";
 
-        Assert.True(await screen.ConfirmEraseAsync());
+        Assert.True(await screen.Erase.ConfirmAsync());
 
         Assert.Equal(string.Empty, draft.Confirmation);
-        Assert.Null(screen.EraseTarget);
+        Assert.Null(screen.Erase.Target);
     }
 
     [Fact]
@@ -83,14 +83,14 @@ public sealed class EraseMemberDraftTests
         _ = client.CreateDataSubjectRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Conflict, Guid.Empty)));
         MembersScreen screen = await LoadedAsync(client);
-        screen.OpenErase(Assert.Single(screen.Visible, r => r.MemberId == s_other));
-        EraseMemberDraft draft = screen.EraseDraft;
+        screen.Erase.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        EraseMemberDraft draft = screen.Erase.Draft;
         draft.Confirmation = "an@acme.vn";
 
-        Assert.False(await screen.ConfirmEraseAsync());
+        Assert.False(await screen.Erase.ConfirmAsync());
 
         Assert.Equal(string.Empty, draft.Confirmation);
-        Assert.Equal("Dsr_Erase_Blocked_LegalHold", screen.EraseErrorKey);
+        Assert.Equal("Dsr_Erase_Blocked_LegalHold", screen.Erase.ErrorKey);
     }
 
     [Fact]
@@ -98,10 +98,10 @@ public sealed class EraseMemberDraftTests
     {
         IIdentitySocketClient client = NewClient();
         MembersScreen screen = await LoadedAsync(client);
-        screen.OpenErase(Assert.Single(screen.Visible, r => r.MemberId == s_other));
-        screen.EraseDraft.Confirmation = "wrong";
+        screen.Erase.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Erase.Draft.Confirmation = "wrong";
 
-        Assert.False(await screen.ConfirmEraseAsync());
+        Assert.False(await screen.Erase.ConfirmAsync());
 
         _ = await client.DidNotReceiveWithAnyArgs().CreateDataSubjectRequestAsync(default, default, default, string.Empty, default);
     }
