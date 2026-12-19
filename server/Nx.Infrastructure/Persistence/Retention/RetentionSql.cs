@@ -49,6 +49,11 @@ internal static class RetentionSql
             USING victims v
             WHERE mm.organization_id = $1::uuid AND mm.room_id = v.room_id AND mm.seq = v.seq
             RETURNING 1
+        ), reactions AS (
+            DELETE FROM message_reaction mr
+            USING victims v
+            WHERE mr.organization_id = $1::uuid AND mr.room_id = v.room_id AND mr.message_id = v.id
+            RETURNING 1
         )
         SELECT attachment_object_id FROM tomb;
         """;
@@ -90,6 +95,11 @@ internal static class RetentionSql
             DELETE FROM message_mention mm
             USING victims v
             WHERE mm.organization_id = $1::uuid AND mm.room_id = v.room_id AND mm.seq = v.seq
+            RETURNING 1
+        ), reactions AS (
+            DELETE FROM message_reaction mr
+            USING victims v
+            WHERE mr.organization_id = $1::uuid AND mr.room_id = v.room_id AND mr.message_id = v.id
             RETURNING 1
         )
         SELECT attachment_object_id FROM tomb;
