@@ -10,6 +10,7 @@ using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.C2S;
 using Nx.Contracts.Chat.S2C;
@@ -277,14 +278,16 @@ public sealed partial class ChatHandlers
         }
 
         if (!WireTimestamp.TryFromOptionalUnixMs(context.Packet.FromUnixMs, out DateTimeOffset? fromUtc)
-            || !WireTimestamp.TryFromOptionalUnixMs(context.Packet.ToUnixMs, out DateTimeOffset? toUtc))
+            || !WireTimestamp.TryFromOptionalUnixMs(context.Packet.ToUnixMs, out DateTimeOffset? toUtc)
+            || !WireTimestamp.TryFromOptionalUnixMs(context.Packet.BeforeUnixMs, out DateTimeOffset? beforeUtc))
         {
             await SendSearchReplyAsync(sender, OpStatus.Invalid, roomGuid, [], ct).ConfigureAwait(false);
             return;
         }
 
+        SearchCursor? before = beforeUtc is { } beforeAt ? new SearchCursor(beforeAt, new MessageId(context.Packet.BeforeMessageId)) : null;
         (OpStatus status, IReadOnlyList<MessageRecord> messages) = await _chatService
-            .SearchRoomMessagesAsync(rc, roomId, query, senderFilter, fromUtc, toUtc, limit, ct)
+            .SearchRoomMessagesAsync(rc, roomId, query, senderFilter, fromUtc, toUtc, limit, before, ct)
             .ConfigureAwait(false);
 
         MessageWire[] wires = status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(messages) : [];

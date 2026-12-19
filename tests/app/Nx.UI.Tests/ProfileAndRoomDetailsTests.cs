@@ -151,7 +151,7 @@ public sealed class ProfileAndRoomDetailsTests
                 // Search in chat
                 vm.DetailsDrawer.OpenSearchInChatCommand.Execute(null);
                 Assert.True(vm.DetailsDrawer.IsSearchInChat);
-                vm.InChatSearch.Query = "a";
+                vm.InChatSearch.Query = "an";
                 await vm.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.NotEmpty(vm.InChatSearch.Results);
 

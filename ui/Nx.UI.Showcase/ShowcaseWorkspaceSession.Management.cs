@@ -3,12 +3,14 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Storage;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
@@ -384,19 +386,35 @@ public sealed partial class ShowcaseWorkspaceSession
         Guid? senderMemberId = null,
         DateTimeOffset? fromUtc = null,
         DateTimeOffset? toUtc = null,
+        int limit = 30,
+        MessageSearchCursor? before = null,
         CancellationToken ct = default)
     {
         _ = ct;
-        if (!_messages.TryGetValue(roomId, out List<ChatMessageItem>? list))
+        List<ChatMessageItem> source = [];
+        if (roomId == Guid.Empty)
         {
-            return Task.FromResult<IReadOnlyList<ChatMessageItem>>([]);
+            foreach (List<ChatMessageItem> roomMessages in _messages.Values)
+            {
+                source.AddRange(roomMessages);
+            }
+        }
+        else if (_messages.TryGetValue(roomId, out List<ChatMessageItem>? list))
+        {
+            source.AddRange(list);
         }
 
         List<ChatMessageItem> matches = [];
-        for (int i = list.Count - 1; i >= 0; i--)
+        foreach (ChatMessageItem msg in source.OrderByDescending(static m => m.CreatedAtUtc).ThenByDescending(static m => m.MessageId))
         {
-            ChatMessageItem msg = list[i];
             if (msg.IsSystem || msg.IsRecalled)
+            {
+                continue;
+            }
+
+            if (before is { } cursor
+                && (msg.CreatedAtUtc > cursor.CreatedAtUtc
+                    || (msg.CreatedAtUtc == cursor.CreatedAtUtc && msg.MessageId.CompareTo(cursor.MessageId) >= 0)))
             {
                 continue;
             }
@@ -418,15 +436,29 @@ public sealed partial class ShowcaseWorkspaceSession
 
             if (!string.IsNullOrWhiteSpace(query)
                 && !VietnameseTextFolder.ContainsFolded(msg.Body, query)
-                && !VietnameseTextFolder.ContainsFolded(msg.Attachment?.FileName ?? string.Empty, query))
+                && (roomId == Guid.Empty || !VietnameseTextFolder.ContainsFolded(msg.Attachment?.FileName ?? string.Empty, query)))
             {
                 continue;
             }
 
             matches.Add(msg);
+            if (matches.Count >= Math.Clamp(limit, 1, 100))
+            {
+                break;
+            }
         }
 
         return Task.FromResult<IReadOnlyList<ChatMessageItem>>(matches);
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ChatMessageItem>> LoadMessageWindowAsync(Guid roomId, long aroundRoomSeq, CancellationToken ct = default)
+    {
+        _ = ct;
+        IReadOnlyList<ChatMessageItem> window = _messages.TryGetValue(roomId, out List<ChatMessageItem>? list)
+            ? [.. list.Where(m => !m.IsSystem && m.RoomSeq <= aroundRoomSeq + 20 && m.RoomSeq > aroundRoomSeq - 20)]
+            : [];
+        return Task.FromResult(window);
     }
 
     /// <inheritdoc />

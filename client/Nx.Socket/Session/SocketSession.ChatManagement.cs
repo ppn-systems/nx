@@ -193,6 +193,8 @@ public sealed partial class SocketSession
         long fromUnixMs = 0,
         long toUnixMs = 0,
         int limit = 50,
+        long beforeUnixMs = 0,
+        Guid beforeMessageId = default,
         CancellationToken ct = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -204,6 +206,8 @@ public sealed partial class SocketSession
         lease.Value.FromUnixMs = fromUnixMs;
         lease.Value.ToUnixMs = toUnixMs;
         lease.Value.Limit = limit;
+        lease.Value.BeforeUnixMs = beforeUnixMs;
+        lease.Value.BeforeMessageId = beforeMessageId;
 
         using SearchRoomMessagesReply reply = await this
             .RequestAsync<SearchRoomMessagesReply>(lease.Value, DefaultRequestTimeoutMs, ct)

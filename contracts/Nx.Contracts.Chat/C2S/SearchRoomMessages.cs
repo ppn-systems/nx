@@ -19,7 +19,9 @@ public sealed partial class SearchRoomMessages : PacketBase<SearchRoomMessages>,
     /// <inheritdoc />
     public static ushort StaticOpCode => ChatOpCode.SearchRoomMessages;
 
-    /// <summary>Target room identifier.</summary>
+    /// <summary>
+    /// Target room identifier, or <see cref="Guid.Empty"/> to search every room the caller belongs to.
+    /// </summary>
     [SerializeOrder(0)]
     public Guid RoomId { get; set; }
 
@@ -42,4 +44,15 @@ public sealed partial class SearchRoomMessages : PacketBase<SearchRoomMessages>,
     /// <summary>Maximum number of matching messages to return.</summary>
     [SerializeOrder(5)]
     public int Limit { get; set; } = 50;
+
+    /// <summary>
+    /// Keyset cursor timestamp in UTC Unix milliseconds, or <c>0</c> for none. Together with
+    /// <see cref="BeforeMessageId"/> it returns only rows strictly older than <c>(created_at, id)</c>, newest first.
+    /// </summary>
+    [SerializeOrder(6)]
+    public long BeforeUnixMs { get; set; }
+
+    /// <summary>Keyset cursor message identifier paired with <see cref="BeforeUnixMs"/>, or <see cref="Guid.Empty"/> for none.</summary>
+    [SerializeOrder(7)]
+    public Guid BeforeMessageId { get; set; }
 }

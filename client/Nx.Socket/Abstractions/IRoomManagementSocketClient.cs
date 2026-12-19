@@ -72,7 +72,10 @@ public interface IRoomManagementSocketClient
         bool isPinned,
         CancellationToken ct = default);
 
-    /// <summary>Searches messages inside a room.</summary>
+    /// <summary>
+    /// Searches messages inside a room, or every room the caller belongs to when <paramref name="roomId"/> is empty.
+    /// <paramref name="beforeUnixMs"/> and <paramref name="beforeMessageId"/> form a newest-first keyset cursor.
+    /// </summary>
     Task<(OpStatus Status, IReadOnlyList<ChatMessageSnapshot> Messages)> SearchRoomMessagesAsync(
         Guid roomId,
         string query,
@@ -80,6 +83,8 @@ public interface IRoomManagementSocketClient
         long fromUnixMs = 0,
         long toUnixMs = 0,
         int limit = 50,
+        long beforeUnixMs = 0,
+        Guid beforeMessageId = default,
         CancellationToken ct = default);
 
     /// <summary>Lists mutual groups shared with <paramref name="peerMemberId"/>.</summary>

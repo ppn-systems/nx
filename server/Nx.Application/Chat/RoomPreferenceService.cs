@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Chat;
@@ -216,38 +217,62 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
         DateTimeOffset? fromUtc,
         DateTimeOffset? toUtc,
         int limit,
+        SearchCursor? before = null,
         CancellationToken ct = default)
     {
-        if ((query ?? string.Empty).Trim().Length > ChatDomainPolicy.MaxSearchQueryLength)
+        string normalizedQuery = (query ?? string.Empty).Normalize(NormalizationForm.FormC);
+        if (normalizedQuery.Trim().Length > ChatDomainPolicy.MaxSearchQueryLength)
         {
             return (OpStatus.Invalid, []);
-        }
-
-        RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
-            .ConfigureAwait(false);
-        if (!access.IsOk)
-        {
-            return (access.Status, []);
         }
 
         int clampedLimit = Math.Clamp(
             limit <= 0 ? ChatDomainPolicy.DefaultSearchLimit : limit,
             1,
             ChatDomainPolicy.MaxSearchLimit);
+        MemberId? senderFilter = senderMemberId is { IsEmpty: false } s ? s : null;
 
-        IReadOnlyList<MessageRecord> matches = await _searchStore
-            .SearchRoomMessagesAsync(
-                context.OrganizationId,
-                roomId,
-                context.MemberId,
-                query,
-                senderMemberId is { IsEmpty: false } s ? s : null,
-                fromUtc,
-                toUtc,
-                clampedLimit,
-                ct)
-            .ConfigureAwait(false);
+        IReadOnlyList<MessageRecord> matches;
+        if (roomId.IsEmpty)
+        {
+            // All-chats scope: membership comes from the SQL join on room_member for the caller; no room guard applies.
+            matches = await _searchStore
+                .SearchMessagesAllRoomsAsync(
+                    context.OrganizationId,
+                    context.MemberId,
+                    normalizedQuery,
+                    senderFilter,
+                    fromUtc,
+                    toUtc,
+                    clampedLimit,
+                    before,
+                    ct)
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            RoomAccessCheck access = await CallerRoomAccessGuard
+                .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
+                .ConfigureAwait(false);
+            if (!access.IsOk)
+            {
+                return (access.Status, []);
+            }
+
+            matches = await _searchStore
+                .SearchRoomMessagesAsync(
+                    context.OrganizationId,
+                    roomId,
+                    context.MemberId,
+                    normalizedQuery,
+                    senderFilter,
+                    fromUtc,
+                    toUtc,
+                    clampedLimit,
+                    before,
+                    ct)
+                .ConfigureAwait(false);
+        }
 
         return (OpStatus.Ok, ChatDomainPolicy.SanitizeRecalledMessages(matches));
     }
