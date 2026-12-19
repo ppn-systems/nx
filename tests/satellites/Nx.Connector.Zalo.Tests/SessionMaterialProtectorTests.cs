@@ -3,6 +3,8 @@
 
 using System;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using Nx.Connector.Zalo.Security;
 using Nx.Domain.Identifiers;
 using Xunit;
@@ -26,6 +28,37 @@ public sealed class SessionMaterialProtectorTests
 
         Assert.Equal(material, restored);
         Assert.Equal(1, blob[0]);
+    }
+
+    // Fails without the per-call AesGcm: one shared instance has one native cipher context and returns wrong
+    // plaintext or throws when decrypted from several threads (the Zalo test-host SIGSEGV, issue 242).
+    [Fact]
+    public void Unprotect_FromEightThreadsOnOneProtector_AlwaysReturnsTheMaterial()
+    {
+        using SessionMaterialProtector protector = new(TestData.NewKey());
+        ZaloSessionMaterial material = TestData.Material();
+        byte[] blob = protector.Protect(s_org, s_account, material);
+        int bad = 0;
+
+        _ = Parallel.For(0, 8, new ParallelOptions { MaxDegreeOfParallelism = 8 }, _ =>
+        {
+            for (int i = 0; i < 500; i++)
+            {
+                try
+                {
+                    if (!material.Equals(protector.Unprotect(s_org, s_account, blob)))
+                    {
+                        _ = Interlocked.Increment(ref bad);
+                    }
+                }
+                catch (SessionMaterialUnreadableException)
+                {
+                    _ = Interlocked.Increment(ref bad);
+                }
+            }
+        });
+
+        Assert.Equal(0, bad);
     }
 
     [Fact]
