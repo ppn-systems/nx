@@ -107,6 +107,9 @@ public sealed class AdminSession : IAsyncDisposable
     /// <summary>Gets a value indicating whether the last sign-out happened because the account lacks administration rights.</summary>
     public bool NoAdminAccess { get; private set; }
 
+    /// <summary>Gets the privacy-notice version the member is asked to acknowledge (valid in <see cref="AdminState.PrivacyNoticeRequired"/>).</summary>
+    public int PrivacyNoticeVersion { get; private set; }
+
     /// <summary>Gets the configured organization slug (empty when the form asks for it).</summary>
     public string ConfiguredOrganizationSlug => _options.OrganizationSlug;
 
@@ -239,17 +242,114 @@ public sealed class AdminSession : IAsyncDisposable
             // Nothing is persisted until the temporary password is replaced.
             _pendingRemember = remember;
             _pendingToken = outcome.SessionToken;
+            _pendingStored = false;
             this.State = AdminState.MustChangePassword;
             this.RaiseChanged();
             return new SignInResult(SignInProblem.None);
         }
 
-        await this.StoreAsync(outcome.SessionToken, remember).ConfigureAwait(false);
+        _pendingRemember = remember;
+        _pendingToken = outcome.SessionToken;
+        _pendingStored = false;
+        if (!await this.CompleteSignInAsync(ct).ConfigureAwait(false))
+        {
+            // The notice status could not be read: stay out of SignedIn and drop the freshly created device session.
+            await this.RevokeQuietlyAsync(session, outcome.MemberId, outcome.DeviceSessionId, ct).ConfigureAwait(false);
+            _pendingToken = string.Empty;
+            this.LocalSignOut();
+            return new SignInResult(SignInProblem.Unreachable);
+        }
+
+        return new SignInResult(SignInProblem.None);
+    }
+
+    /// <summary>
+    /// Finishes a sign-in whose password step is done: shows the notice gate when the current privacy notice is not
+    /// acknowledged, otherwise stores the token and enters <see cref="AdminState.SignedIn"/>.
+    /// </summary>
+    /// <returns><see langword="false"/> when the notice status could not be read; nothing was changed then.</returns>
+    private async Task<bool> CompleteSignInAsync(CancellationToken ct)
+    {
+        ISocketSession? session = _session;
+        PrivacyNoticeStatusSnapshot? notice = session is null ? null : await ReadNoticeAsync(session, ct).ConfigureAwait(false);
+        if (notice is null)
+        {
+            return false;
+        }
+
+        if (notice.NeedsAcknowledgement)
+        {
+            // Nothing is persisted and no poll loop runs until the notice is acknowledged.
+            this.PrivacyNoticeVersion = notice.CurrentVersion;
+            this.State = AdminState.PrivacyNoticeRequired;
+            this.RaiseChanged();
+            return true;
+        }
+
+        await this.EnterSignedInAsync().ConfigureAwait(false);
+        return true;
+    }
+
+    private async Task EnterSignedInAsync()
+    {
+        if (!_pendingStored)
+        {
+            await this.StoreAsync(_pendingToken, _pendingRemember).ConfigureAwait(false);
+        }
+
+        _pendingToken = string.Empty;
+        _pendingStored = false;
         this.State = AdminState.SignedIn;
         this.IsOffline = false;
         this.RaiseChanged();
         this.EnsureLoop(initialDelay: false);
-        return new SignInResult(SignInProblem.None);
+    }
+
+    private static async Task<PrivacyNoticeStatusSnapshot?> ReadNoticeAsync(ISocketSession session, CancellationToken ct)
+    {
+        try
+        {
+            return await session.GetPrivacyNoticeStatusAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (IsTransportFailure(ex))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Records that the member accepted the displayed privacy notice; on success completes the sign-in.</summary>
+    public async Task<OpStatus> AcknowledgePrivacyNoticeAsync(CancellationToken ct = default)
+    {
+        ISocketSession? session = _session;
+        if (session is null || this.State != AdminState.PrivacyNoticeRequired)
+        {
+            return OpStatus.Unavailable;
+        }
+
+        OpStatus status;
+        try
+        {
+            status = await session.AcknowledgePrivacyNoticeAsync(this.PrivacyNoticeVersion, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (IsTransportFailure(ex))
+        {
+            return OpStatus.Unavailable;
+        }
+
+        if (status == OpStatus.Ok)
+        {
+            await this.EnterSignedInAsync().ConfigureAwait(false);
+        }
+
+        return status;
     }
 
     /// <summary>Changes the caller's own password; when the sign-in required it, completes the sign-in.</summary>
@@ -277,11 +377,13 @@ public sealed class AdminSession : IAsyncDisposable
 
         if (status == OpStatus.Ok && this.State == AdminState.MustChangePassword)
         {
-            await this.StoreAsync(_pendingToken, _pendingRemember).ConfigureAwait(false);
-            _pendingToken = string.Empty;
-            this.State = AdminState.SignedIn;
-            this.RaiseChanged();
-            this.EnsureLoop(initialDelay: false);
+            if (!await this.CompleteSignInAsync(ct).ConfigureAwait(false))
+            {
+                // The password is already changed but the notice status is unreadable: sign in again with the new one.
+                await this.RevokeQuietlyAsync(session, this.MemberId, _deviceSessionId, ct).ConfigureAwait(false);
+                _pendingToken = string.Empty;
+                this.LocalSignOut();
+            }
         }
 
         return status;
@@ -291,7 +393,7 @@ public sealed class AdminSession : IAsyncDisposable
     public async Task SignOutAsync(CancellationToken ct = default)
     {
         ISocketSession? session = _session;
-        if (session is not null && this.State is AdminState.SignedIn or AdminState.MustChangePassword)
+        if (session is not null && this.State is AdminState.SignedIn or AdminState.MustChangePassword or AdminState.PrivacyNoticeRequired)
         {
             await this.RevokeQuietlyAsync(session, this.MemberId, _deviceSessionId, ct).ConfigureAwait(false);
         }
@@ -330,6 +432,7 @@ public sealed class AdminSession : IAsyncDisposable
 
     private string _pendingToken = string.Empty;
     private bool _pendingRemember = true;
+    private bool _pendingStored;
 
     private async Task<RestoreOutcome> AttemptRestoreAsync(CancellationToken ct)
     {
@@ -429,7 +532,26 @@ public sealed class AdminSession : IAsyncDisposable
             return RestoreOutcome.Rejected;
         }
 
+        PrivacyNoticeStatusSnapshot? notice = await ReadNoticeAsync(session, ct).ConfigureAwait(false);
+        if (notice is null)
+        {
+            // Treated like any other transport failure: keep the stored session and retry with backoff.
+            await session.DisposeAsync().ConfigureAwait(false);
+            return RestoreOutcome.Unreachable;
+        }
+
         this.Adopt(session, auth.MemberId, auth.DeviceSessionId, auth.DisplayName, slug, permissions);
+        if (notice.NeedsAcknowledgement)
+        {
+            // The restored token is already stored (rotated by the restore itself); acknowledging only unlocks the UI.
+            _pendingToken = string.Empty;
+            _pendingStored = true;
+            this.PrivacyNoticeVersion = notice.CurrentVersion;
+            this.State = AdminState.PrivacyNoticeRequired;
+            this.RaiseChanged();
+            return RestoreOutcome.Restored;
+        }
+
         this.State = AdminState.SignedIn;
         this.IsOffline = false;
         this.RaiseChanged();
@@ -580,6 +702,7 @@ public sealed class AdminSession : IAsyncDisposable
     {
         this.ReleaseSession();
         this.ClearUnsaved();
+        _pendingStored = false;
         this.Permissions = PermissionSet.Empty;
         this.DisplayName = string.Empty;
         this.MemberId = Guid.Empty;

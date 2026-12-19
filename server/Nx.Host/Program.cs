@@ -206,7 +206,8 @@ public static class Program
                         realtime,
                         TimeProvider.System,
                         loggerFactory.CreateLogger<IdentitySessionService>(),
-                        pushStore);
+                        pushStore,
+                        identity.AuditWriter);
                     return (service, rbacService, authThrottle.ClearConnection);
                 },
                 chatFactory: realtime => ChatComposition.CreateChatRoomService(
@@ -252,6 +253,7 @@ public static class Program
                     loggerFactory),
                 pushDeviceService: new PushDeviceService(pushStore),
                 auditLogService: new AuditLogService(identity.Audit),
+                privacyNoticeService: new PrivacyNoticeService(identity.PrivacyNotices, TimeProvider.System),
                 memberAdminFactory: realtime => new MemberAdminService(
                     store,
                     identity.Administration,

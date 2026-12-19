@@ -22,4 +22,7 @@ public enum AdminState
 
     /// <summary>Signed in with at least one administration permission.</summary>
     SignedIn = 4,
+
+    /// <summary>Signed in but the current privacy notice version has not been acknowledged yet.</summary>
+    PrivacyNoticeRequired = 5,
 }
