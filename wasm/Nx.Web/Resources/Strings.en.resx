@@ -315,6 +315,8 @@
   <data name="Audit_Sentence_23" xml:space="preserve"><value>failed to sign in</value></data>
   <data name="Audit_Name_24" xml:space="preserve"><value>Sign-in temporarily locked (too many attempts)</value></data>
   <data name="Audit_Sentence_24" xml:space="preserve"><value>was temporarily locked out after repeated failed sign-ins</value></data>
+  <data name="Audit_Name_27" xml:space="preserve"><value>Customers merged</value></data>
+  <data name="Audit_Sentence_27" xml:space="preserve"><value>merged customers in the omnichannel inbox</value></data>
   <data name="PrivacyNotice_Title" xml:space="preserve"><value>Privacy notice</value></data>
   <data name="PrivacyNotice_Version" xml:space="preserve"><value>Version {0}</value></data>
   <data name="PrivacyNotice_Body" xml:space="preserve"><value>Your organization processes your personal data in this system: your account details, messages, files, and sign-in and security events. The purpose is internal communication and customer support for the organization. Only the organization's authorised administrators can see this data. It is kept according to the organization's retention policy. You have the right to access, correct and erase your data and to withdraw your consent; contact your organization's administrator to exercise these rights.</value></data>

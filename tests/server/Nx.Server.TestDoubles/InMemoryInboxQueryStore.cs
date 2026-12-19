@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -44,6 +45,9 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
 
     /// <summary>Gets the ids of the last batch row read.</summary>
     public IReadOnlyList<Guid>? LastRowIds { get; private set; }
+
+    /// <summary>Gets how many merge calls reached the store.</summary>
+    public int MergeCalls { get; private set; }
 
     /// <summary>Seeds a contact.</summary>
     public void SeedContact(OrganizationId organizationId, ContactProfile contact)
@@ -203,6 +207,54 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
         }
 
         return updated;
+    }
+
+    /// <inheritdoc />
+    public async Task<MergeContactsOutcome> MergeContactsAsync(
+        OrganizationId organizationId,
+        MemberId actorMemberId,
+        Guid targetContactId,
+        IReadOnlyList<Guid> sourceContactIds,
+        DateTimeOffset now,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sourceContactIds);
+        this.MergeCalls++;
+        ContactProfile? target = await this.GetContactAsync(organizationId, targetContactId, ct).ConfigureAwait(false);
+        if (target is null)
+        {
+            return new MergeContactsOutcome(OpStatus.NotFound, null, [], []);
+        }
+
+        HashSet<Guid> roots = [];
+        foreach (Guid source in sourceContactIds)
+        {
+            ContactProfile? resolved = await this.GetContactAsync(organizationId, source, ct).ConfigureAwait(false);
+            if (resolved is null)
+            {
+                return new MergeContactsOutcome(OpStatus.NotFound, null, [], []);
+            }
+
+            if (resolved.Id != target.Id)
+            {
+                _ = roots.Add(resolved.Id);
+            }
+        }
+
+        if (roots.Count == 0)
+        {
+            return new MergeContactsOutcome(OpStatus.Invalid, null, [], []);
+        }
+
+        List<Guid> moved = [];
+        foreach (Guid root in roots)
+        {
+            ContactProfile? profile = await this.GetContactAsync(organizationId, root, ct).ConfigureAwait(false);
+            moved.AddRange(profile?.ConversationIds ?? []);
+            this.SeedMerge(organizationId, root, target.Id);
+        }
+
+        return new MergeContactsOutcome(OpStatus.Ok, target, moved, [.. roots]);
     }
 
     /// <inheritdoc />

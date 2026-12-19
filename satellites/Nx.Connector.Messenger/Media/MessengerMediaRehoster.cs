@@ -12,6 +12,7 @@ using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Omnichannel;
+using Nx.Satellites.Http;
 
 namespace Nx.Connector.Messenger.Media;
 
@@ -30,14 +31,14 @@ internal sealed record MessengerRehostResult(MessengerInboundAttachment? Attachm
 /// </summary>
 internal sealed class MessengerMediaRehoster
 {
-    private readonly MessengerMediaDownloader _downloader;
+    private readonly GuardedMediaDownloader _downloader;
     private readonly IMediaBlobStore _blobs;
     private readonly IMediaObjectStore _media;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
     public MessengerMediaRehoster(
-        MessengerMediaDownloader downloader,
+        GuardedMediaDownloader downloader,
         IMediaBlobStore blobs,
         IMediaObjectStore media,
         TimeProvider time,

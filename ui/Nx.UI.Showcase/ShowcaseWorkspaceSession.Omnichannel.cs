@@ -168,6 +168,18 @@ public sealed partial class ShowcaseWorkspaceSession
     }
 
     /// <inheritdoc />
+    public Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default)
+    {
+        _ = ct;
+        if (!_rooms.ContainsKey(roomId))
+        {
+            return Task.FromResult(OpStatus.NotFound);
+        }
+
+        return Task.FromResult(sourceContactIds is { Count: > 0 } ? OpStatus.Ok : OpStatus.Invalid);
+    }
+
+    /// <inheritdoc />
     public Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> UpsertQuickReplyAsync(
         Guid id,
         QuickReplyScope scope,

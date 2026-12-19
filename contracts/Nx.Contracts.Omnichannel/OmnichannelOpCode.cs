@@ -155,6 +155,9 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>BulkMarkConversationsRead</c>.</summary>
     public const ushort BulkMarkConversationsReadReply = 0x4057;
 
+    /// <summary>Client request folding other contacts into a surviving contact. Replies with <c>MutationResult</c>.</summary>
+    public const ushort MergeContacts = 0x4058;
+
     /// <summary>Client request recalling an outbound message. Replies with <c>MutationResult</c>.</summary>
     public const ushort RecallMessage = 0x4062;
 

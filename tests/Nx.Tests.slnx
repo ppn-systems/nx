@@ -18,6 +18,7 @@
     <Project Path="../satellites/Nx.Connector.Messenger/Nx.Connector.Messenger.csproj" />
     <Project Path="../satellites/Nx.Connector.Zalo/Nx.Connector.Zalo.csproj" />
     <Project Path="../satellites/Nx.FCM/Nx.FCM.csproj" />
+    <Project Path="../satellites/Nx.Satellites.Http/Nx.Satellites.Http.csproj" />
     <Project Path="../satellites/Nx.Sidecar/Nx.Sidecar.csproj" />
   </Folder>
   <Folder Name="/ui/">
@@ -55,6 +56,7 @@
     <Project Path="satellites/Nx.FCM.Tests/Nx.FCM.Tests.csproj" />
     <Project Path="satellites/Nx.Connector.Messenger.Tests/Nx.Connector.Messenger.Tests.csproj" />
     <Project Path="satellites/Nx.Connector.Zalo.Tests/Nx.Connector.Zalo.Tests.csproj" />
+    <Project Path="satellites/Nx.Satellites.Http.Tests/Nx.Satellites.Http.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/client/">
     <Project Path="client/Nx.Socket.Tests/Nx.Socket.Tests.csproj" />

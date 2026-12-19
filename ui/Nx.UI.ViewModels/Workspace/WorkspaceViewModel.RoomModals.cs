@@ -15,6 +15,8 @@ namespace Nx.UI.ViewModels.Workspace;
 
 public sealed partial class WorkspaceViewModel
 {
+    /// <summary>"Merge customers" flow of the omnichannel details pane.</summary>
+    public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, this, () => _channelPermissions.CanHandle, () => _cache.Rooms);
     [RelayCommand]
     private async Task HeaderEditOrProfileAsync()
     {
@@ -69,7 +71,6 @@ public sealed partial class WorkspaceViewModel
     }
 
     private int _pickerOpen;
-
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task PickAndSendImageAsync(CancellationToken ct)
     {

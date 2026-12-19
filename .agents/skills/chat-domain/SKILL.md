@@ -59,6 +59,16 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
   buffer briefly, then `SyncRoom(since = cursor)`. See `reference/sync-protocol.md`.
 - **Ephemeral stays in memory.** Typing and presence live only in the owning node's
   memory with TTLs. Never write typing to the DB; persist only coarse `last_seen_at`.
+- **Typing (prompt 170).** `SetTyping` (`0x2080`) is a pure ephemeral signal: the server
+  keeps no state and fans a `RoomTypingEvent` (`0x2804`) to the `r:` group only when
+  `MemberCount <= 50` (`ChatReceiptPolicy.TypingMaxRoomMembers`); throttling is Nalix
+  `[PacketRateLimit]` only, receivers expire an entry 6 s after the last `true`.
+- **Read receipts (prompt 170).** They reuse `room_member.last_read_seq` (no new table
+  or cursor). Rooms with `MemberCount <= 20` push `RoomReadReceiptEvent` (`0x2805`) on
+  every advance and `GetRoomReadStates` (`0x2082`) returns member ids ("Seen by A, B +N");
+  larger rooms never push and return an aggregate (positions only, no ids; "Seen by N" in
+  message details). One org switch `organization.chat_receipts_enabled` governs typing and
+  receipts together (no per-member opt-out; the member's own cursor always advances).
 - **Push payloads never contain message text** (or file names, or sender-written room
   names). Only ids + a generic reason; the client fetches content after wake.
 - **Privileged reads are audited before data is returned.** Oversee mode is read-only,

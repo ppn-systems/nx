@@ -17,6 +17,7 @@ using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Satellites.Http;
 
 namespace Nx.Connector.Zalo;
 
@@ -89,8 +90,8 @@ public static class Program
             await using (leases.ConfigureAwait(false))
             {
                 ZaloSessionApi sessionApi = new();
-                using ZaloMediaDownloader? downloader = options.Media is { } media
-                    ? new ZaloMediaDownloader(media.HostSuffixes, media.MaxBytes, media.DownloadTimeout)
+                using GuardedMediaDownloader? downloader = options.Media is { } media
+                    ? new GuardedMediaDownloader(media.HostSuffixes, media.MaxBytes, media.DownloadTimeout, MediaSniffer.SniffContentType)
                     : null;
                 using S3MediaBlobStore? blobs = options.Media is { } s3 ? new S3MediaBlobStore(s3) : null;
                 ZaloMediaRehoster? rehoster = downloader is not null && blobs is not null
