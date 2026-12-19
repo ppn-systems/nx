@@ -29,6 +29,9 @@ public sealed class PostgresIdentityStores
     /// <summary>Gets the organization role store.</summary>
     public PostgresOrganizationRoleStore Roles { get; }
 
+    /// <summary>Gets the batched member role store.</summary>
+    public PostgresMemberRoleBatchStore RoleBatch { get; }
+
     /// <summary>Gets the identity audit reader.</summary>
     public PostgresIdentityAuditReader Audit { get; }
 
@@ -42,6 +45,7 @@ public sealed class PostgresIdentityStores
         this.Administration = new PostgresMemberAdministrationStore(dataSource);
         this.Sessions = new PostgresDeviceSessionStore(dataSource);
         this.Roles = new PostgresOrganizationRoleStore(dataSource);
+        this.RoleBatch = new PostgresMemberRoleBatchStore(dataSource);
         this.Audit = new PostgresIdentityAuditReader(dataSource);
     }
 }

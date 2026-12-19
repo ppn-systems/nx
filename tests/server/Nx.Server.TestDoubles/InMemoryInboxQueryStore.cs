@@ -46,6 +46,12 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
     /// <summary>Gets the ids of the last visibility query.</summary>
     public IReadOnlyList<Guid>? LastVisibleProbeIds { get; private set; }
 
+    /// <summary>Gets how many batch row reads (<see cref="GetRowsAsync"/>) were issued.</summary>
+    public int RowQueries { get; private set; }
+
+    /// <summary>Gets the ids of the last batch row read.</summary>
+    public IReadOnlyList<Guid>? LastRowIds { get; private set; }
+
     /// <summary>Seeds a contact.</summary>
     public void SeedContact(OrganizationId organizationId, ContactProfile contact)
     {
@@ -108,6 +114,8 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(conversationIds);
+        this.RowQueries++;
+        this.LastRowIds = [.. conversationIds];
         List<ConversationSummary> rows = [];
         for (int i = 0; i < conversationIds.Count; i++)
         {

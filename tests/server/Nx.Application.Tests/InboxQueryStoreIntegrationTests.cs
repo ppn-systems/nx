@@ -473,6 +473,64 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(Set(f.C1, f.C5), await this.SetAsync(f.Org, new InboxQuery { Reply = ReplyFilter.ReadNotReplied }, s_m2).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task GetRows_EqualsGetConversationSummary_ForEveryField_WithAndWithoutRoutingSettings()
+    {
+        Fixture f = await this.SeedFixtureAsync("rowsparity").ConfigureAwait(true);
+        Guid[] ids = [f.C1, f.C2, f.C3, f.C4, f.C5];
+        _ = await _stores!.Conversations.MarkConversationReadAsync(f.Org, f.C3, s_m1, 1).ConfigureAwait(true);
+        _ = await _stores.OutboundMessages.AppendInternalNoteAsync(f.Org, f.C1, Guid.CreateVersion7(), s_m1, "ghi chú nội bộ").ConfigureAwait(true);
+        _ = await _routing!.SaveSettingsAsync(
+            f.Org,
+            new RoutingSettings { ChannelAccountId = f.AccountA, Visibility = VisibilityMode.AssignedOnly },
+            [],
+            false,
+            s_m1).ConfigureAwait(true);
+
+        foreach (MemberId member in new[] { MemberId.Empty, s_m1 })
+        {
+            IReadOnlyList<ConversationSummary> rows = await _query!.GetRowsAsync(f.Org, member, ids).ConfigureAwait(true);
+            Assert.Equal(ids.Length, rows.Count);
+            foreach (Guid id in ids)
+            {
+                ConversationSummary row = rows.Single(r => r.Conversation.Id == id);
+                ConversationSummary single = (await _stores.Conversations.GetConversationSummaryAsync(f.Org, member, id).ConfigureAwait(true))!;
+                AssertConversationEqual(single.Conversation, row.Conversation);
+                Assert.Equal(single.ContactDisplayName, row.ContactDisplayName);
+                Assert.Equal(single.ContactAvatarObjectId, row.ContactAvatarObjectId);
+                Assert.Equal(single.LastReadSeq, row.LastReadSeq);
+                Assert.Equal(single.UnreadCount, row.UnreadCount);
+                Assert.Equal(single.LastMessagePreview, row.LastMessagePreview);
+                Assert.Equal(single.HasPhone, row.HasPhone);
+                Assert.Equal(single.LastOutboundAt, row.LastOutboundAt);
+                Assert.Equal(single.TagIds, row.TagIds);
+            }
+        }
+
+        OrganizationId other = await this.SeedOrgAsync("rowsparity-other").ConfigureAwait(true);
+        Assert.Empty(await _query!.GetRowsAsync(other, MemberId.Empty, ids).ConfigureAwait(true));
+        Assert.Empty(await _query.GetRowsAsync(f.Org, MemberId.Empty, [Guid.CreateVersion7()]).ConfigureAwait(true));
+    }
+
+    private static void AssertConversationEqual(ConversationRecord e, ConversationRecord a)
+    {
+        Assert.Equal(e.OrganizationId, a.OrganizationId);
+        Assert.Equal(e.Id, a.Id);
+        Assert.Equal(e.ChannelAccountId, a.ChannelAccountId);
+        Assert.Equal(e.ContactId, a.ContactId);
+        Assert.Equal(e.ProviderThreadId, a.ProviderThreadId);
+        Assert.Equal(e.State, a.State);
+        Assert.Equal(e.LastSeq, a.LastSeq);
+        Assert.Equal(e.LastMessageAt, a.LastMessageAt);
+        Assert.Equal(e.LastInboundAt, a.LastInboundAt);
+        Assert.Equal(e.AssigneeMemberIds, a.AssigneeMemberIds);
+        Assert.Equal(e.WaitingSince, a.WaitingSince);
+        Assert.Equal(e.PreviousAssigneeMemberIds, a.PreviousAssigneeMemberIds);
+        Assert.Equal(e.EscalationCount, a.EscalationCount);
+        Assert.Equal(e.CreatedAt, a.CreatedAt);
+        Assert.Equal(e.UpdatedAt, a.UpdatedAt);
+    }
+
     private static HashSet<Guid> Set(params Guid[] ids) => [.. ids];
 
     private static DateTimeOffset At(int minutes) => new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero).AddMinutes(minutes);

@@ -19,6 +19,8 @@ namespace Nx.Application.Chat;
 
 /// <summary>
 /// Serves room summary synchronization, delta timeline catch-up, and keyset history pagination.
+/// The store's SQL is the primary visibility filter (expired and cleared-before rows are never selected for the calling member);
+/// <see cref="ChatDomainPolicy.FilterVisibleMessages"/> stays as a defensive second check at this service boundary.
 /// </summary>
 public sealed class RoomSyncService : IRoomSyncService
 {
@@ -125,7 +127,7 @@ public sealed class RoomSyncService : IRoomSyncService
             ChatDomainPolicy.MaxSyncLimit);
 
         (long headSeq, bool limited, IReadOnlyList<MessageRecord> messages) = await _timelineStore
-            .SyncRoomDeltaAsync(context.OrganizationId, roomId, normalizedSince, normalizedLimit, ct)
+            .SyncRoomDeltaAsync(context.OrganizationId, roomId, context.MemberId, normalizedSince, normalizedLimit, ct)
             .ConfigureAwait(false);
 
         return new SyncRoomResult
@@ -183,7 +185,7 @@ public sealed class RoomSyncService : IRoomSyncService
             ChatDomainPolicy.MaxHistoryLimit);
 
         (bool hasMore, IReadOnlyList<MessageRecord> messages) = await _timelineStore
-            .GetRoomHistoryBeforeAsync(context.OrganizationId, roomId, normalizedBefore, normalizedLimit, ct)
+            .GetRoomHistoryBeforeAsync(context.OrganizationId, roomId, context.MemberId, normalizedBefore, normalizedLimit, ct)
             .ConfigureAwait(false);
 
         return new GetRoomHistoryResult

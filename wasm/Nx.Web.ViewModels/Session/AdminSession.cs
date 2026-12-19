@@ -51,6 +51,7 @@ public sealed class AdminSession : IAsyncDisposable
     private Task? _loop;
     private Guid _deviceSessionId;
     private bool _disposed;
+    private VaultEntry? _unsaved;
 
     /// <summary>Initializes a new <see cref="AdminSession"/>.</summary>
     /// <param name="options">Server configuration.</param>
@@ -96,6 +97,12 @@ public sealed class AdminSession : IAsyncDisposable
 
     /// <summary>Gets a value indicating whether the connection is currently lost (the "Mất kết nối" banner).</summary>
     public bool IsOffline { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the current session cannot be restored after the tab is closed because
+    /// browser storage refused the token. The session itself stays signed in on the in-memory token.
+    /// </summary>
+    public bool SessionNotSaved { get; private set; }
 
     /// <summary>Gets a value indicating whether the last sign-out happened because the account lacks administration rights.</summary>
     public bool NoAdminAccess { get; private set; }
@@ -349,7 +356,8 @@ public sealed class AdminSession : IAsyncDisposable
     // Runs while the cross-tab lock is held: re-read the vault, authenticate, write the rotated token.
     private async Task<(RestoreOutcome, ISocketSession?, SessionAuthOutcome, string)> RestoreLockedAsync(CancellationToken ct)
     {
-        VaultEntry? entry = await _vault.ReadAsync().ConfigureAwait(false);
+        // After a refused write the newest token lives only in memory; the stored one is retired and never presented.
+        VaultEntry? entry = _unsaved ?? await _vault.ReadAsync().ConfigureAwait(false);
         if (entry is null)
         {
             return (RestoreOutcome.NoEntry, null, default, string.Empty);
@@ -380,7 +388,7 @@ public sealed class AdminSession : IAsyncDisposable
 
         if (auth.Status == OpStatus.Ok)
         {
-            await _vault.WriteAsync(entry with
+            _ = await this.PersistAsync(entry with
             {
                 // The rotation-overlap branch answers OK with an empty token: keep the stored one then.
                 Token = string.IsNullOrEmpty(auth.RotatedSessionToken) ? entry.Token : auth.RotatedSessionToken,
@@ -398,6 +406,7 @@ public sealed class AdminSession : IAsyncDisposable
 
         // The server answered and rejected the token: the only case that clears the vault.
         await _vault.ClearAsync().ConfigureAwait(false);
+        this.ClearUnsaved();
         return (RestoreOutcome.Rejected, null, default, string.Empty);
     }
 
@@ -415,6 +424,7 @@ public sealed class AdminSession : IAsyncDisposable
             await this.RevokeQuietlyAsync(session, auth.MemberId, auth.DeviceSessionId, ct).ConfigureAwait(false);
             await session.DisposeAsync().ConfigureAwait(false);
             await _vault.ClearAsync().ConfigureAwait(false);
+            this.ClearUnsaved();
             this.NoAdminAccess = true;
             return RestoreOutcome.Rejected;
         }
@@ -503,9 +513,39 @@ public sealed class AdminSession : IAsyncDisposable
         VaultEntry entry = new(token, this.OrganizationSlug, this.MemberId.ToString(), this.DisplayName, remember);
         _ = await _lock.RunExclusiveAsync(LockName, async () =>
         {
-            await _vault.WriteAsync(entry).ConfigureAwait(false);
+            _ = await this.PersistAsync(entry).ConfigureAwait(false);
             return true;
         }).ConfigureAwait(false);
+    }
+
+    // Writes the entry; when storage refuses it the retired stored token is cleared (it must never be presented
+    // again) and the newest token is kept in memory, flagging the "not saved" notice.
+    private async Task<bool> PersistAsync(VaultEntry entry)
+    {
+        if (await _vault.WriteAsync(entry).ConfigureAwait(false))
+        {
+            bool changed = this.SessionNotSaved;
+            _unsaved = null;
+            this.SessionNotSaved = false;
+            if (changed)
+            {
+                this.RaiseChanged();
+            }
+
+            return true;
+        }
+
+        _unsaved = entry;
+        this.SessionNotSaved = true;
+        await _vault.ClearAsync().ConfigureAwait(false);
+        this.RaiseChanged();
+        return false;
+    }
+
+    private void ClearUnsaved()
+    {
+        _unsaved = null;
+        this.SessionNotSaved = false;
     }
 
     private void OnSessionRevoked(SessionRevokeReason reason)
@@ -539,6 +579,7 @@ public sealed class AdminSession : IAsyncDisposable
     private void LocalSignOut()
     {
         this.ReleaseSession();
+        this.ClearUnsaved();
         this.Permissions = PermissionSet.Empty;
         this.DisplayName = string.Empty;
         this.MemberId = Guid.Empty;

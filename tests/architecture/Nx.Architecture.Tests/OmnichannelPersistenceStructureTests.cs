@@ -102,7 +102,7 @@ public sealed class OmnichannelPersistenceStructureTests
 
         (string Port, string Store, int Methods)[] expected =
         [
-            ("IRoutingSettingsStore", "PostgresRoutingSettingsStore", 5),
+            ("IRoutingSettingsStore", "PostgresRoutingSettingsStore", 6),
             ("IAgentAvailabilityStore", "PostgresAgentAvailabilityStore", 4),
             ("IAutoAssignStore", "PostgresAutoAssignStore", 2),
             ("IRoutingQueueStore", "PostgresRoutingQueueStore", 3),
@@ -123,7 +123,7 @@ public sealed class OmnichannelPersistenceStructureTests
             Assert.Equal(port, Assert.Single(ports));
         }
 
-        Assert.Equal(14, total);
+        Assert.Equal(15, total);
         Assert.DoesNotContain(abstractions.GetTypes(), static t => t.Name == RemovedRoutingPortName);
         Assert.DoesNotContain(infrastructure.GetTypes(), static t => t.Name == RemovedRoutingStoreName);
     }

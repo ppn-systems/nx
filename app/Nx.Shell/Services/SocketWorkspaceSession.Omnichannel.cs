@@ -18,21 +18,30 @@ public sealed partial class SocketWorkspaceSession
     private const int ConversationSyncLimit = 200;
     private const int MaxPages = 5;
 
-    private readonly Lock _namesLock = new();
-    private IReadOnlyDictionary<Guid, string>? _memberNames;
+    /// <inheritdoc />
+    public event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged
+    {
+        add => _tags.OmnichannelLabelsChanged += value;
+        remove => _tags.OmnichannelLabelsChanged -= value;
+    }
 
     /// <inheritdoc />
-    public event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged;
+    public event Action<ConversationRoomItem>? OmnichannelConversationChanged
+    {
+        add => _channelRoomStore.RoomChanged += value;
+        remove => _channelRoomStore.RoomChanged -= value;
+    }
 
     /// <inheritdoc />
-    public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
-
-    /// <inheritdoc />
-    public event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged;
+    public event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged
+    {
+        add => _channelAccounts.ChannelAccountNoticesChanged += value;
+        remove => _channelAccounts.ChannelAccountNoticesChanged -= value;
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default)
-        => Task.FromResult(this.BuildChannelAccountNotices());
+        => _channelAccounts.LoadChannelAccountNoticesAsync();
 
     /// <inheritdoc />
     public async Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(
@@ -42,7 +51,7 @@ public sealed partial class SocketWorkspaceSession
     {
         ArgumentNullException.ThrowIfNull(assigneeMemberIds);
 
-        IReadOnlyDictionary<Guid, string> names = await this.GetMemberNamesAsync(assigneeMemberIds, ct).ConfigureAwait(false);
+        IReadOnlyDictionary<Guid, string> names = await _memberDirectory.GetMemberNamesAsync(assigneeMemberIds, ct).ConfigureAwait(false);
         List<Guid> requestedIds = [];
         List<Guid> resolvedIds = [];
         List<string> resolvedNames = [];
@@ -73,7 +82,7 @@ public sealed partial class SocketWorkspaceSession
         }
 
         string summary = string.Join(", ", resolvedNames);
-        await this.UpdateChannelRoomAsync(
+        await _channelRoomStore.UpdateAsync(
             roomId,
             r => r with { AssigneeMemberIds = resolvedIds, AssigneeName = summary },
             ct).ConfigureAwait(false);
@@ -89,7 +98,7 @@ public sealed partial class SocketWorkspaceSession
         OpStatus status = await _socket.SetConversationStateAsync(roomId, state, ct).ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
-            await this.UpdateChannelRoomAsync(roomId, r => r with { ChannelState = state }, ct).ConfigureAwait(false);
+            await _channelRoomStore.UpdateAsync(roomId, r => r with { ChannelState = state }, ct).ConfigureAwait(false);
         }
 
         return status;
@@ -105,7 +114,7 @@ public sealed partial class SocketWorkspaceSession
 
             if (outcome.Status == OpStatus.Forbidden)
             {
-                _channelRooms.Clear();
+                _channelRoomStore.Clear();
                 return;
             }
 
@@ -117,24 +126,24 @@ public sealed partial class SocketWorkspaceSession
                     assigneeIds.AddRange(outcome.Conversations[i].AssigneeMemberIds);
                 }
 
-                IReadOnlyDictionary<Guid, string> names = await this.GetMemberNamesAsync(assigneeIds, ct).ConfigureAwait(false);
-                await this.RefreshChannelAccountsAsync(ct).ConfigureAwait(false);
+                IReadOnlyDictionary<Guid, string> names = await _memberDirectory.GetMemberNamesAsync(assigneeIds, ct).ConfigureAwait(false);
+                await _channelAccounts.RefreshAsync(ct).ConfigureAwait(false);
                 Dictionary<Guid, string> knownPhones = [];
-                foreach (KeyValuePair<Guid, ConversationRoomItem> previous in _channelRooms)
+                foreach (KeyValuePair<Guid, ConversationRoomItem> previous in _channelRoomStore.Entries)
                 {
                     knownPhones[previous.Key] = previous.Value.CustomerHandle;
                 }
 
-                _channelRooms.Clear();
+                _channelRoomStore.Clear();
                 for (int i = 0; i < outcome.Conversations.Count; i++)
                 {
-                    ConversationRoomItem room = OmnichannelModelMapper.MapConversation(outcome.Conversations[i], names, _loc, this.IsSendUnavailable(outcome.Conversations[i].ChannelAccountId));
+                    ConversationRoomItem room = OmnichannelModelMapper.MapConversation(outcome.Conversations[i], names, _loc, _channelAccounts.IsSendUnavailable(outcome.Conversations[i].ChannelAccountId));
                     if (knownPhones.TryGetValue(room.RoomId, out string? phone))
                     {
                         room = room with { CustomerHandle = phone };
                     }
 
-                    _channelRooms[room.RoomId] = room;
+                    _channelRoomStore[room.RoomId] = room;
                     rooms.Add(room);
                 }
 
@@ -156,7 +165,7 @@ public sealed partial class SocketWorkspaceSession
         {
             if (cached[i].Section == WorkspaceSection.Omnichannel)
             {
-                _channelRooms[cached[i].RoomId] = cached[i];
+                _channelRoomStore[cached[i].RoomId] = cached[i];
                 rooms.Add(cached[i]);
             }
         }
@@ -176,7 +185,7 @@ public sealed partial class SocketWorkspaceSession
                 }
             }
 
-            ConversationRoomItem room = _channelRooms[roomId];
+            ConversationRoomItem room = _channelRoomStore[roomId];
             if (cached.Count == 0)
             {
                 afterSeq = Math.Max(0, room.LastSeq - CachedMessageLimit);
@@ -200,7 +209,7 @@ public sealed partial class SocketWorkspaceSession
                         senderIds.Add(outcome.Messages[i].SenderMemberId);
                     }
 
-                    IReadOnlyDictionary<Guid, string> names = await this.GetMemberNamesAsync(senderIds, ct).ConfigureAwait(false);
+                    IReadOnlyDictionary<Guid, string> names = await _memberDirectory.GetMemberNamesAsync(senderIds, ct).ConfigureAwait(false);
                     List<StoredMessage> stored = new(outcome.Messages.Count);
                     for (int i = 0; i < outcome.Messages.Count; i++)
                     {
@@ -264,10 +273,10 @@ public sealed partial class SocketWorkspaceSession
         if (!isInternalNote && outcome.Status == OpStatus.Unavailable)
         {
             // The server refused because the account cannot send; remember it so the composer shows the same state.
-            await this.UpdateChannelRoomAsync(roomId, r => r with { IsExternalSendUnavailable = true }, ct).ConfigureAwait(false);
-            if (_channelRooms.TryGetValue(roomId, out ConversationRoomItem? unavailableRoom))
+            await _channelRoomStore.UpdateAsync(roomId, r => r with { IsExternalSendUnavailable = true }, ct).ConfigureAwait(false);
+            if (_channelRoomStore.TryGet(roomId, out ConversationRoomItem? unavailableRoom))
             {
-                this.OmnichannelConversationChanged?.Invoke(unavailableRoom);
+                _channelRoomStore.RaiseRoomChanged(unavailableRoom);
             }
         }
 
@@ -291,94 +300,19 @@ public sealed partial class SocketWorkspaceSession
         OpStatus status = await _socket.MarkConversationReadAsync(roomId, upToSeq, ct).ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
-            await this.UpdateChannelRoomAsync(roomId, r => r with { LastReadSeq = upToSeq, UnreadCount = 0 }, ct).ConfigureAwait(false);
-        }
-    }
-
-    private async Task UpdateChannelRoomAsync(Guid roomId, Func<ConversationRoomItem, ConversationRoomItem> update, CancellationToken ct)
-    {
-        if (!_channelRooms.TryGetValue(roomId, out ConversationRoomItem? room))
-        {
-            return;
-        }
-
-        ConversationRoomItem updated = update(room);
-        _channelRooms[roomId] = updated;
-        try
-        {
-            await _store.UpsertRoomAsync(updated, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // Best-effort cache write.
-        }
-    }
-
-    /// <summary>Returns member id to display name, refreshing the cached directory when an id is unknown.</summary>
-    private async Task<IReadOnlyDictionary<Guid, string>> GetMemberNamesAsync(IReadOnlyList<Guid> neededIds, CancellationToken ct)
-    {
-        IReadOnlyDictionary<Guid, string>? current;
-        lock (_namesLock)
-        {
-            current = _memberNames;
-        }
-
-        if (current is not null)
-        {
-            bool allKnown = true;
-            for (int i = 0; i < neededIds.Count; i++)
-            {
-                if (neededIds[i] != Guid.Empty && !current.ContainsKey(neededIds[i]))
-                {
-                    allKnown = false;
-                    break;
-                }
-            }
-
-            if (allKnown)
-            {
-                return current;
-            }
-        }
-
-        try
-        {
-            IReadOnlyList<ConversationMemberItem> directory = await this.LoadOrganizationDirectoryAsync(ct).ConfigureAwait(false);
-            Dictionary<Guid, string> map = new(directory.Count + 1)
-            {
-                [this.Account.MemberId] = this.Account.DisplayName,
-            };
-            for (int i = 0; i < directory.Count; i++)
-            {
-                map[directory[i].MemberId] = directory[i].DisplayName;
-            }
-
-            lock (_namesLock)
-            {
-                _memberNames = map;
-            }
-
-            return map;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return current ?? new Dictionary<Guid, string> { [this.Account.MemberId] = this.Account.DisplayName };
+            await _channelRoomStore.UpdateAsync(roomId, r => r with { LastReadSeq = upToSeq, UnreadCount = 0 }, ct).ConfigureAwait(false);
         }
     }
 
     private void OnChannelMessagePush(ChannelMessageSnapshot push)
     {
-        if (!_channelRooms.TryGetValue(push.ConversationId, out ConversationRoomItem? room))
+        if (!_channelRoomStore.TryGet(push.ConversationId, out ConversationRoomItem? room))
         {
             // The conversation event that follows adds the room.
             return;
         }
 
-        IReadOnlyDictionary<Guid, string> names;
-        lock (_namesLock)
-        {
-            names = _memberNames ?? new Dictionary<Guid, string>();
-        }
+        IReadOnlyDictionary<Guid, string> names = _memberDirectory.CachedNames();
 
         ChatMessageItem item = OmnichannelModelMapper.MapMessage(push, room, this.Account.MemberId, this.Account.DisplayName, names);
         _ = this.PersistPushAsync(new StoredMessage(item, 0, 0));
@@ -387,16 +321,12 @@ public sealed partial class SocketWorkspaceSession
 
     private void OnConversationPush(ConversationSnapshot push)
     {
-        IReadOnlyDictionary<Guid, string> names;
-        lock (_namesLock)
-        {
-            names = _memberNames ?? new Dictionary<Guid, string>();
-        }
+        IReadOnlyDictionary<Guid, string> names = _memberDirectory.CachedNames();
 
         // The server zeroes LastReadSeq/UnreadCount on group pushes: read state stays local.
-        ConversationRoomItem mapped = OmnichannelModelMapper.MapConversation(push, names, _loc, this.IsSendUnavailable(push.ChannelAccountId));
+        ConversationRoomItem mapped = OmnichannelModelMapper.MapConversation(push, names, _loc, _channelAccounts.IsSendUnavailable(push.ChannelAccountId));
         ConversationRoomItem room;
-        if (_channelRooms.TryGetValue(push.ConversationId, out ConversationRoomItem? existing))
+        if (_channelRoomStore.TryGet(push.ConversationId, out ConversationRoomItem? existing))
         {
             room = mapped with
             {
@@ -413,104 +343,18 @@ public sealed partial class SocketWorkspaceSession
             room = mapped with { LastReadSeq = 0, UnreadCount = (int)push.LastSeq };
         }
 
-        bool tagsChanged = !_channelRooms.TryGetValue(room.RoomId, out ConversationRoomItem? before)
+        bool tagsChanged = !_channelRoomStore.TryGet(room.RoomId, out ConversationRoomItem? before)
             ? room.ChannelTagIds.Count > 0
             : !before.ChannelTagIds.SequenceEqual(room.ChannelTagIds);
-        _channelRooms[room.RoomId] = room;
-        _ = this.PersistChannelRoomAsync(room);
-        this.OmnichannelConversationChanged?.Invoke(room);
+        _channelRoomStore[room.RoomId] = room;
+        _ = _channelRoomStore.PersistAsync(room);
+        _channelRoomStore.RaiseRoomChanged(room);
         if (tagsChanged)
         {
-            this.OmnichannelLabelsChanged?.Invoke(this.BuildLabels());
+            _tags.RaiseLabelsChanged();
         }
     }
-
-    // A conversation cannot send when its account is known and not Active; an unknown account counts as available
-    // (the server stays the guard). Only the state is kept here, never the reason.
-    private bool IsSendUnavailable(Guid channelAccountId)
-        => channelAccountId != Guid.Empty
-        && _channelAccounts.TryGetValue(channelAccountId, out (ChannelKind Kind, string DisplayName, ChannelAccountState State, Guid ManagerMemberId) account)
-        && account.State != ChannelAccountState.Active;
 
     /// <inheritdoc />
-    public bool IsChannelAccountManager(Guid channelAccountId)
-        => channelAccountId != Guid.Empty
-        && this.Account.MemberId != Guid.Empty
-        && _channelAccounts.TryGetValue(channelAccountId, out (ChannelKind Kind, string DisplayName, ChannelAccountState State, Guid ManagerMemberId) account)
-        && account.ManagerMemberId == this.Account.MemberId;
-
-    private async Task RefreshChannelAccountsAsync(CancellationToken ct)
-    {
-        try
-        {
-            ListChannelAccountsOutcome outcome = await _socket.ListChannelAccountsAsync(ct).ConfigureAwait(false);
-            if (!outcome.IsOk)
-            {
-                return;
-            }
-
-            _channelAccounts.Clear();
-            for (int i = 0; i < outcome.Accounts.Count; i++)
-            {
-                ChannelAccountSnapshot account = outcome.Accounts[i];
-                _channelAccounts[account.ChannelAccountId] = (account.Kind, account.DisplayName, account.State, account.ManagerMemberId);
-            }
-
-            _callerCanManageChannelAccounts = outcome.CallerCanManage;
-            this.ChannelAccountNoticesChanged?.Invoke(this.BuildChannelAccountNotices());
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // A failed account list never fails the room sync; the previous states stay.
-        }
-    }
-
-    private void OnChannelAccountPush(ChannelAccountSnapshot push)
-    {
-        _channelAccounts[push.ChannelAccountId] = (push.Kind, push.DisplayName, push.State, push.ManagerMemberId);
-        bool unavailable = push.State != ChannelAccountState.Active;
-        foreach (KeyValuePair<Guid, ConversationRoomItem> pair in _channelRooms)
-        {
-            ConversationRoomItem room = pair.Value;
-            if (room.ChannelAccountId != push.ChannelAccountId || room.IsExternalSendUnavailable == unavailable)
-            {
-                continue;
-            }
-
-            ConversationRoomItem updated = room with { IsExternalSendUnavailable = unavailable };
-            _channelRooms[pair.Key] = updated;
-            _ = this.PersistChannelRoomAsync(updated);
-            this.OmnichannelConversationChanged?.Invoke(updated);
-        }
-
-        this.ChannelAccountNoticesChanged?.Invoke(this.BuildChannelAccountNotices());
-    }
-
-    private IReadOnlyList<ChannelAccountNoticeItem> BuildChannelAccountNotices()
-    {
-        if (!_callerCanManageChannelAccounts)
-        {
-            return [];
-        }
-
-        return
-        [
-            .. _channelAccounts
-                .Where(static a => a.Value.Kind == ChannelKind.ZaloPersonal && a.Value.State == ChannelAccountState.NeedsRelogin)
-                .Select(static a => new ChannelAccountNoticeItem(a.Key, a.Value.DisplayName))
-                .OrderBy(static n => n.DisplayName, StringComparer.OrdinalIgnoreCase),
-        ];
-    }
-
-    private async Task PersistChannelRoomAsync(ConversationRoomItem room)
-    {
-        try
-        {
-            await _store.UpsertRoomAsync(room, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // Best-effort cache write.
-        }
-    }
+    public bool IsChannelAccountManager(Guid channelAccountId) => _channelAccounts.IsChannelAccountManager(channelAccountId);
 }

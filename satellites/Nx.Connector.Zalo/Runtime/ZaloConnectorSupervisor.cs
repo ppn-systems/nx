@@ -40,6 +40,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly SemaphoreSlim _sweepGate = new(1, 1);
+    private readonly ZaloOutboundDispatcher _dispatcher;
 
     public ZaloConnectorSupervisor(
         IChannelAccountStore accounts,
@@ -63,7 +64,17 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         _sweepInterval = sweepInterval;
         _time = time;
         _logger = logger;
+        _dispatcher = new ZaloOutboundDispatcher(sender, logger);
     }
+
+    /// <summary>Observer for the notification listener's failures: logs the exception type name only.</summary>
+    internal static Action<Exception> CreateListenerErrorObserver(ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        return ex => logger.ListenerFailed(ex.GetType().Name);
+    }
+
+    internal ZaloOutboundDispatcher Dispatcher => _dispatcher;
 
     public void Dispose() => _sweepGate.Dispose();
 
@@ -82,6 +93,15 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         }
         finally
         {
+            try
+            {
+                await _dispatcher.WhenIdleAsync().WaitAsync(s_shutdownBudget, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                // Bounded by the shutdown budget; unfinished never-started jobs are recovered by the lease sweep.
+            }
+
             await _registry.StopAllAsync(s_shutdownBudget).ConfigureAwait(false);
         }
     }
@@ -97,12 +117,20 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
 
             foreach (OrganizationId organizationId in await _channelRegistry.ListOrganizationIdsAsync(ct).ConfigureAwait(false))
             {
-                await _commands.ProcessOrganizationAsync(organizationId, ct).ConfigureAwait(false);
+                try
+                {
+                    await _commands.ProcessOrganizationAsync(organizationId, ct).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+                {
+                    _logger.SweepItemFailed("commands", ex.GetType().Name);
+                }
             }
 
+            // Sends run on per-account pumps: a sweep (including the catch-up on every reconnect) never waits for Zalo.
             foreach ((OrganizationId organizationId, Guid accountId) in _registry.ManagedAccounts)
             {
-                await _sender.ProcessAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+                _dispatcher.Signal(organizationId, accountId, ct);
             }
         }
         finally
@@ -139,15 +167,22 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
                 continue;
             }
 
-            ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
-            if (account is { State: ChannelAccountState.Active or ChannelAccountState.Degraded or ChannelAccountState.Connecting })
+            try
             {
-                _ = await _registry.StartAsync(organizationId, accountId, false, ct).ConfigureAwait(false);
+                ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+                if (account is { State: ChannelAccountState.Active or ChannelAccountState.Degraded or ChannelAccountState.Connecting })
+                {
+                    _ = await _registry.StartAsync(organizationId, accountId, false, ct).ConfigureAwait(false);
+                }
+                else if (account is { State: ChannelAccountState.NeedsRelogin or ChannelAccountState.Disabled })
+                {
+                    // A removed runtime no longer drains its account's jobs; fail them here so they are not left pending.
+                    await _sender.FailPendingAsync(organizationId, accountId, ct).ConfigureAwait(false);
+                }
             }
-            else if (account is { State: ChannelAccountState.NeedsRelogin or ChannelAccountState.Disabled })
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                // A removed runtime no longer drains its account's jobs; fail them here so they are not left pending.
-                await _sender.FailPendingAsync(organizationId, accountId, ct).ConfigureAwait(false);
+                _logger.SweepItemFailed("restore", ex.GetType().Name);
             }
         }
     }
@@ -171,7 +206,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             && Guid.TryParse(parts[2], CultureInfo.InvariantCulture, out Guid accountId)
             && _registry.IsManaged(accountId))
         {
-            await _sender.ProcessAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+            _dispatcher.Signal(organizationId, accountId, ct);
         }
     }
 }

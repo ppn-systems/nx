@@ -178,7 +178,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
         // Org B cannot see Org A's room, messages, or outbox entries.
         Assert.Null(await roomStore.GetRoomAsync(orgB, dmRoomId).ConfigureAwait(true));
         (long orgBHead, _, IReadOnlyList<MessageRecord> orgBDelta) = await timelineStore
-            .SyncRoomDeltaAsync(orgB, dmRoomId, 0, 50)
+            .SyncRoomDeltaAsync(orgB, dmRoomId, malloryB, 0, 50)
             .ConfigureAwait(true);
         Assert.Equal(0L, orgBHead);
         Assert.Empty(orgBDelta);

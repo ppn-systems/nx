@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System.Collections.Generic;
+
 namespace Nx.UI.Storage.LocalStore;
 
 /// <summary>Versioned DDL of the per-scope workspace database.</summary>
@@ -19,4 +21,11 @@ internal static class LocalStoreSchema
         CREATE TABLE room_sync_state(room_id TEXT PRIMARY KEY, highest_mod_seq INTEGER NOT NULL) WITHOUT ROWID;
         CREATE TABLE kv(key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
         """;
+
+    /// <summary>
+    /// <c>Steps[i]</c> is the DDL that brings a database from version <c>i</c> to <c>i + 1</c>.
+    /// To add schema version N: append the DDL (no <c>CREATE</c> of existing tables) to <see cref="Steps"/>,
+    /// raise <see cref="CurrentVersion"/> to N, and add a migration test that starts from the previous version's DDL.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> Steps = [V1];
 }

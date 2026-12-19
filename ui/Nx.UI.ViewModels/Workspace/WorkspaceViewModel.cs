@@ -33,12 +33,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly IFilePickerService _filePickerService;
     private readonly Func<Guid, Task>? _onOpenMemberProfile;
     private readonly Func<string, Task>? _clipboardTextWriter;
-    private readonly Func<byte[], Task>? _clipboardImageWriter;
     private readonly Func<Task<IReadOnlyList<PickedMediaFile>>>? _clipboardMediaProvider;
     private readonly Func<bool, Task>? _captureScreenRequested;
 
     private readonly RoomStateCache _cache = new();
     private readonly RoomDraftStore _draftStore = new();
+    private readonly RoomPhotoViewerAdapter _photoViewer;
     private readonly List<Guid> _pendingMentionIds = [];
     private Func<Task<string?>>? _clipboardTextProvider;
     private WorkspacePreferences _prefs = new();
@@ -80,7 +80,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _filePickerService = filePickerService;
         _onOpenMemberProfile = onOpenMemberProfile;
         _clipboardTextWriter = clipboardTextWriter;
-        _clipboardImageWriter = clipboardImageWriter;
         _clipboardMediaProvider = clipboardMediaProvider;
         _captureScreenRequested = captureScreenRequested;
 
@@ -227,15 +226,30 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.RefreshConversationList,
             this.ApplyRoomHistoryCleared,
             this.RemoveActiveRoomFromListAsync);
-        this.PhotoViewer = new PhotoViewerViewModel(
+        this.DetailsDrawer = new DetailsDrawerViewModel(
             _loc,
-            this.DownloadPhotoBytesForViewerAsync,
-            this.TogglePhotoLikeAsync,
-            this.SharePhotoFromViewer,
-            this.CopyPhotoToClipboardAsync,
-            this.SavePhotoFromViewerAsync);
+            this,
+            () => this.IsCompactLayout,
+            () => this.IsDirectRoom,
+            () => this.CanManageActiveRoom,
+            () => this.IsDetailsPaneOpen = true,
+            open => this.IsMobileDetailsOpen = open);
+        _photoViewer = new RoomPhotoViewerAdapter(
+            _session,
+            _loc,
+            _time,
+            this,
+            _filePickerService,
+            clipboardImageWriter,
+            roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null,
+            this.ApplyPhotoReactions,
+            this.OpenShareMessageModalCore);
+        this.PhotoViewer = _photoViewer.Viewer;
         this.AttachConnection();
     }
+
+    /// <summary>Opens the Photo Viewer focused on the image attached to <paramref name="targetMessageId"/>.</summary>
+    public void OpenPhotoViewer(Guid targetMessageId) => _photoViewer.Open(targetMessageId);
 
     /// <summary>Updates the clipboard text provider used when <see cref="UserPreferences.SuggestClipboardLinks"/> is enabled.</summary>
     public void SetClipboardTextProvider(Func<Task<string?>>? provider) => _clipboardTextProvider = provider;
@@ -321,6 +335,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Members sub-pane of the details drawer.</summary>
     public RoomMembersViewModel RoomMembers { get; }
+
+    /// <summary>Sub-pane navigation, header title and overview-card expanders of the details drawer.</summary>
+    public DetailsDrawerViewModel DetailsDrawer { get; }
+
+    /// <summary>Dark Zalo-style Photo Viewer controller for inspecting conversation images.</summary>
+    public PhotoViewerViewModel PhotoViewer { get; }
 
     /// <summary>Intra-organization Contacts, Joined Groups, Friend Requests &amp; Group Invitations controller.</summary>
     public ContactsViewModel Contacts { get; }
@@ -411,7 +431,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [NotifyPropertyChangedFor(nameof(IsInternalNoteMode))]
     [NotifyPropertyChangedFor(nameof(SendButtonLabel))]
     [NotifyPropertyChangedFor(nameof(IsDirectRoom))]
-    [NotifyPropertyChangedFor(nameof(DetailsHeaderTitle))]
     [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
     [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
     [NotifyPropertyChangedFor(nameof(CanSendMessage))]
@@ -421,6 +440,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         _ = value;
         this.OmnichannelAssignment.NotifyActiveRoomKindChanged();
+        this.DetailsDrawer.NotifyRoomKindChanged();
     }
 
     /// <summary>True when replies to the customer of the active omnichannel conversation cannot be sent right now.</summary>
@@ -505,9 +525,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [NotifyPropertyChangedFor(nameof(IsMobileToolsPanelVisible))]
     [NotifyPropertyChangedFor(nameof(IsMobileQuickRepliesPanelVisible))]
     [NotifyPropertyChangedFor(nameof(IsMobileStickerPanelVisible))]
-    [NotifyPropertyChangedFor(nameof(HasDetailsBackButton))]
-    [NotifyPropertyChangedFor(nameof(DetailsHeaderTitle))]
     public partial bool IsCompactLayout { get; set; }
+
+    partial void OnIsCompactLayoutChanged(bool value)
+    {
+        _ = value;
+        this.DetailsDrawer.NotifyLayoutChanged();
+    }
 
     /// <summary>True on narrow/mobile viewports when the timeline screen is pushed onto the stack.</summary>
     [ObservableProperty]

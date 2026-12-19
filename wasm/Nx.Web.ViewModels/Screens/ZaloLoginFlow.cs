@@ -377,9 +377,10 @@ public sealed class ZaloLoginFlow : IDisposable
         {
             await _onConnected().ConfigureAwait(false);
         }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex) || ex is OperationCanceledException)
         {
-            // The list keeps its previous rows; the next poll retries.
+            // The list keeps its previous rows; the next poll retries. This callback has no caller token,
+            // so a cancellation is a client-side time-out and must not fault the discarded task.
         }
     }
 

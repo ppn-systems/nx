@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 
@@ -40,13 +39,7 @@ public sealed class RoutingEventPublisher
     {
         try
         {
-            ConversationSummary? summary = await _conversations
-                .GetConversationSummaryAsync(organizationId, MemberId.Empty, conversationId, ct)
-                .ConfigureAwait(false);
-            if (summary is not null)
-            {
-                await _realtime.PublishConversationChangedAsync(organizationId, summary, ct).ConfigureAwait(false);
-            }
+            await ConversationSummaryPublishing.PublishChangedAsync(_conversations, _realtime, organizationId, conversationId, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {

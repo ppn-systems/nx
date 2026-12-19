@@ -83,7 +83,7 @@ public static class Program
             PostgresMediaObjectStore mediaObjects = new(dataSource);
             PostgresContactAvatarStore contactAvatars = new(dataSource);
             using SessionMaterialProtector protector = new(options.SecretKey);
-            PostgresNotificationListener listener = new(options.ConnectionString);
+            PostgresNotificationListener listener = new(options.ConnectionString, errorObserver: ZaloConnectorSupervisor.CreateListenerErrorObserver(logger));
             ZaloLeaseManager leases = new(dataSource);
             await using (leases.ConfigureAwait(false))
             {
@@ -102,7 +102,7 @@ public static class Program
                 ZaloRuntimeServices services = new(accounts, protector, new ZaloClientFactory(), sessionApi, inbound, TimeProvider.System, logger);
                 using ZaloRuntimeRegistry registry = new(services, leases, options.MaxAccounts);
                 ZaloCommandProcessor commands = new(accounts, connectorCommands, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, registry);
-                ZaloOutboundSender sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes);
+                ZaloOutboundSender sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes, callTimeout: options.CallTimeout);
                 using ZaloConnectorSupervisor supervisor = new(accounts, channelRegistry, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger);
 
                 logger.Started(options.Environment);

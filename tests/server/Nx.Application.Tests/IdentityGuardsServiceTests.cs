@@ -287,7 +287,7 @@ public sealed class IdentityGuardsServiceTests
                     OwnerPassword = "Owner-Password-123!",
                 }).ConfigureAwait(false);
 
-            MemberPermissionResolver resolver = new(store, store, realtime, time);
+            MemberPermissionResolver resolver = new(store, store, store, realtime, time);
             OrganizationRbacService rbac = new(store, store, resolver, realtime, time);
             IdentitySessionService sessions = new(
                 store,

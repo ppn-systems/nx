@@ -26,18 +26,19 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     /// <summary>The PostgreSQL notification channel written by the inbound-event insert trigger.</summary>
     public const string InboundChannel = "nx_omni_inbound";
 
+    /// <summary>Organizations processed at the same time on one node; bounded so the shared Npgsql pool keeps headroom for request handlers.</summary>
+    public const int MaxParallelOrganizations = 4;
     private const int ClaimBatchSize = 50;
-    private static readonly TimeSpan s_deadLetterReportInterval = TimeSpan.FromHours(1);
 
     private readonly IChannelRegistryStore _registry;
     private readonly IInboundEventStore _inboundEvents;
+    private readonly InboundDeadLetterReporter _deadLetters;
     private readonly IPostgresNotificationListener _listener;
     private readonly InboundEventProcessor _processor;
     private readonly TimeProvider _time;
     private readonly TimeSpan _sweepInterval;
     private readonly ILogger _logger;
-    private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly Dictionary<OrganizationId, DateTimeOffset> _lastBacklogReport = [];
+    private readonly OrganizationWorkGate _gate = new(MaxParallelOrganizations);
 
     /// <summary>Initializes a new <see cref="OmnichannelInboundWorker"/>.</summary>
     public OmnichannelInboundWorker(
@@ -65,6 +66,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
 
         _registry = registry;
         _inboundEvents = inboundEvents;
+        _deadLetters = new InboundDeadLetterReporter(inboundEvents, time, logger);
         _listener = listener;
         _time = time;
         _sweepInterval = sweepInterval;
@@ -77,11 +79,15 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     {
         try
         {
-            await Task.WhenAll(_listener.RunAsync([InboundChannel], this.OnNotificationAsync, this.SweepAsync, ct), this.PeriodicSweepAsync(ct)).ConfigureAwait(false);
+            await Task.WhenAll(_listener.RunAsync([InboundChannel], this.OnNotificationAsync, this.ScheduleSweepAsync, ct), this.PeriodicSweepAsync(ct)).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // Shutdown requested.
+        }
+        finally
+        {
+            await _gate.WhenIdleAsync().ConfigureAwait(false);
         }
     }
 
@@ -89,11 +95,10 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     public async Task SweepAsync(CancellationToken ct)
     {
         IReadOnlyList<OrganizationId> organizations = await _registry.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
-        for (int i = 0; i < organizations.Count; i++)
-        {
-            _ = await this.ProcessOrganizationAsync(organizations[i], ct).ConfigureAwait(false);
-            await this.ReportDeadLetterBacklogAsync(organizations[i], ct).ConfigureAwait(false);
-        }
+        await Parallel.ForEachAsync(
+            organizations,
+            new ParallelOptions { MaxDegreeOfParallelism = MaxParallelOrganizations, CancellationToken = ct },
+            (organizationId, token) => new ValueTask(this.SweepOrganizationAsync(organizationId, token))).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -101,84 +106,79 @@ internal sealed class OmnichannelInboundWorker : IDisposable
 
     /// <summary>Claims and processes pending events of one organization until a batch makes no progress.</summary>
     /// <returns>The number of messages created.</returns>
-    public async Task<int> ProcessOrganizationAsync(OrganizationId organizationId, CancellationToken ct)
+    public Task<int> ProcessOrganizationAsync(OrganizationId organizationId, CancellationToken ct)
+        => _gate.RunAsync(organizationId, token => this.ClaimAndProcessAsync(organizationId, token), ct);
+
+    private async Task<int> ClaimAndProcessAsync(OrganizationId organizationId, CancellationToken ct)
     {
-        await _gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        int created = 0;
+        while (true)
         {
-            int created = 0;
-            while (true)
+            IReadOnlyList<InboundEventRecord> batch = await _inboundEvents.ClaimInboundEventsAsync(organizationId, ClaimBatchSize, ct).ConfigureAwait(false);
+            if (batch.Count == 0)
             {
-                IReadOnlyList<InboundEventRecord> batch = await _inboundEvents.ClaimInboundEventsAsync(organizationId, ClaimBatchSize, ct).ConfigureAwait(false);
-                if (batch.Count == 0)
-                {
-                    break;
-                }
-
-                int succeeded = 0;
-                int progressed = 0;
-                for (int i = 0; i < batch.Count; i++)
-                {
-                    InboundEventOutcome outcome = await _processor.ProcessAsync(organizationId, batch[i], ct).ConfigureAwait(false);
-                    succeeded += outcome is InboundEventOutcome.Created or InboundEventOutcome.Replayed ? 1 : 0;
-                    progressed += outcome != InboundEventOutcome.Failed ? 1 : 0;
-                    created += outcome == InboundEventOutcome.Created ? 1 : 0;
-                }
-
-                _logger.InboundBatch(organizationId.Value, succeeded, created);
-                if (progressed == 0)
-                {
-                    // Every event was released with a delay; the next notification or sweep picks them up when due.
-                    break;
-                }
+                break;
             }
-            return created;
+            int succeeded = 0;
+            int progressed = 0;
+            foreach (InboundEventRecord inbound in batch)
+            {
+                InboundEventOutcome outcome = await _processor.ProcessAsync(organizationId, inbound, ct).ConfigureAwait(false);
+                succeeded += outcome is InboundEventOutcome.Created or InboundEventOutcome.Replayed ? 1 : 0;
+                progressed += outcome != InboundEventOutcome.Failed ? 1 : 0;
+                created += outcome == InboundEventOutcome.Created ? 1 : 0;
+            }
+            _logger.InboundBatch(organizationId.Value, succeeded, created);
+            if (progressed == 0)
+            {
+                // Every event was released with a delay; the next notification or sweep picks them up when due.
+                break;
+            }
         }
-        finally
-        {
-            _ = _gate.Release();
-        }
+        return created;
     }
 
-    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A failing backlog count must not stop the sweep of other organizations.")]
-    private async Task ReportDeadLetterBacklogAsync(OrganizationId organizationId, CancellationToken ct)
+    private Task SweepOrganizationAsync(OrganizationId organizationId, CancellationToken ct)
+        => _gate.RunAsync(organizationId, async token =>
+        {
+            await this.DrainScheduledAsync(organizationId, token).ConfigureAwait(false);
+            await _deadLetters.ReportIfDueAsync(organizationId, token).ConfigureAwait(false);
+            return 0;
+        }, ct);
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "One organization failing must not block the others.")]
+    private async Task DrainScheduledAsync(OrganizationId organizationId, CancellationToken ct)
     {
         try
         {
-            int count = await _inboundEvents.CountDeadLetteredInboundEventsAsync(organizationId, ct).ConfigureAwait(false);
-            DateTimeOffset now = _time.GetUtcNow();
-            bool due;
-            lock (_lastBacklogReport)
-            {
-                due = count > 0
-                    && (!_lastBacklogReport.TryGetValue(organizationId, out DateTimeOffset last) || now - last >= s_deadLetterReportInterval);
-                if (due)
-                {
-                    _lastBacklogReport[organizationId] = now;
-                }
-            }
-
-            if (due)
-            {
-                _logger.InboundDeadLetterBacklog(organizationId.Value, count);
-            }
+            _ = await this.ClaimAndProcessAsync(organizationId, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
-            _logger.SweepFailed(ex);
+            _logger.InboundOrganizationFailed(organizationId.Value, ex.GetType().Name);
         }
     }
 
-    // Payloads are "<organization>:<event>" routing hints; the sweep logic re-reads the tables.
-    private async Task OnNotificationAsync(string channel, string payload, CancellationToken ct)
+    // Catch-up after (re)connect: schedules every organization without waiting for the backlog.
+    private async Task ScheduleSweepAsync(CancellationToken ct)
     {
-        _ = channel;
+        IReadOnlyList<OrganizationId> organizations = await _registry.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
+        foreach (OrganizationId organizationId in organizations)
+        {
+            _gate.Schedule(organizationId, this.DrainScheduledAsync, ct);
+        }
+    }
+
+    // Payloads are "<organization>:<event>" routing hints; the claim re-reads the tables. Never blocks the listener loop.
+    private Task OnNotificationAsync(string _, string payload, CancellationToken ct)
+    {
         int separator = payload.IndexOf(':', StringComparison.Ordinal);
         string organization = separator < 0 ? payload : payload[..separator];
         if (Guid.TryParse(organization, CultureInfo.InvariantCulture, out Guid organizationGuid))
         {
-            _ = await this.ProcessOrganizationAsync(new OrganizationId(organizationGuid), ct).ConfigureAwait(false);
+            _gate.Schedule(new OrganizationId(organizationGuid), this.DrainScheduledAsync, ct);
         }
+        return Task.CompletedTask;
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A failing sweep must not stop the periodic loop.")]

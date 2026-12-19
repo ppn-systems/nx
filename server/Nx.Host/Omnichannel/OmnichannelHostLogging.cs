@@ -7,9 +7,9 @@ using Microsoft.Extensions.Logging;
 namespace Nx.Host.Omnichannel;
 
 /// <summary>
-/// Log definitions for the omnichannel host workers (ids and counts only). They use
-/// <see cref="LoggerMessage.Define{T1,T2}(LogLevel, EventId, string)"/> delegates (AOT-safe, no reflection) because
-/// the central <c>Internal/Logging.cs</c> is outside this change's declared paths.
+/// Log definitions for the omnichannel host workers (ids, counts and exception type names only). They use
+/// <see cref="LoggerMessage.Define{T1,T2}(LogLevel, EventId, string)"/> delegates (AOT-safe, no reflection) because the
+/// architecture tests reserve generated logger messages for the central <c>Internal/Logging.cs</c>, which is outside this change's declared paths.
 /// </summary>
 internal static class OmnichannelHostLogging
 {
@@ -43,6 +43,16 @@ internal static class OmnichannelHostLogging
         new EventId(3106, nameof(InboundDeadLetterBacklog)),
         "Omnichannel inbound dead-letter backlog OrganizationId={OrganizationId}, Count={Count}.");
 
+    private static readonly Action<ILogger, Guid, string, Exception?> s_inboundOrganizationFailed = LoggerMessage.Define<Guid, string>(
+        LogLevel.Warning,
+        new EventId(3107, nameof(InboundOrganizationFailed)),
+        "Omnichannel inbound organization run failed OrganizationId={OrganizationId}, ExceptionType={ExceptionType}.");
+
+    private static readonly Action<ILogger, string, string, Exception?> s_notificationListenerFailed = LoggerMessage.Define<string, string>(
+        LogLevel.Warning,
+        new EventId(3108, nameof(NotificationListenerFailed)),
+        "Omnichannel notification listener failed Listener={Listener}, ExceptionType={ExceptionType}.");
+
     public static void InboundEventFailed(this ILogger logger, Guid organizationId, Guid eventId, int attempts, string reason)
         => s_inboundEventFailed(logger, organizationId, eventId, attempts, reason, null);
 
@@ -60,4 +70,22 @@ internal static class OmnichannelHostLogging
 
     public static void RelayFailed(this ILogger logger, Exception exception, string channel)
         => s_relayFailed(logger, channel, exception);
+
+    public static void InboundOrganizationFailed(this ILogger logger, Guid organizationId, string exceptionType)
+        => s_inboundOrganizationFailed(logger, organizationId, exceptionType, null);
+
+    public static void NotificationListenerFailed(this ILogger logger, string listener, string exceptionType)
+        => s_notificationListenerFailed(logger, listener, exceptionType, null);
+
+    /// <summary>Builds a listener error observer that logs only the exception type name (never message or payload).</summary>
+    public static Action<Exception> ListenerErrorObserver(ILogger logger, string listener)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(listener);
+        return ex =>
+        {
+            ArgumentNullException.ThrowIfNull(ex);
+            logger.NotificationListenerFailed(listener, ex.GetType().Name);
+        };
+    }
 }

@@ -3,7 +3,9 @@
 
 using System;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
+using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.Components.Views;
@@ -21,6 +23,27 @@ public sealed partial class ContactsView : UserControl
     {
         this.InitializeComponent();
         this.DataContextChanged += this.OnDataContextChanged;
+        this.FriendsListBox.ContainerPrepared += OnFriendContainerPrepared;
+        this.FriendsListBox.KeyDown += OnFriendsListKeyDown;
+    }
+
+    private static void OnFriendContainerPrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (e.Container is ListBoxItem item)
+        {
+            item.Classes.Set("friend", item.DataContext is FriendContactItemViewModel);
+        }
+    }
+
+    private static void OnFriendsListKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter
+            && !e.Handled
+            && sender is ListBox { SelectedItem: FriendContactItemViewModel friend })
+        {
+            friend.OpenChatCommand.Execute(null);
+            e.Handled = true;
+        }
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
@@ -39,11 +62,15 @@ public sealed partial class ContactsView : UserControl
                 return;
             }
 
-            int index = _attachedVm.Contacts.FriendGroups.IndexOf(group);
-            if (index >= 0)
+            ObservableRangeList<ContactListRowViewModel> rows = _attachedVm.Contacts.FriendRows;
+            for (int i = 0; i < rows.Count; i++)
             {
-                Control? container = this.FriendsGroupsItemsControl.ContainerFromIndex(index);
-                container?.BringIntoView();
+                if (rows[i] is ContactAlphaHeaderRowViewModel header
+                    && string.Equals(header.Letter, group.Letter, StringComparison.Ordinal))
+                {
+                    this.FriendsListBox.ScrollIntoView(header);
+                    break;
+                }
             }
         }, DispatcherPriority.Background);
 }

@@ -12,7 +12,6 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
 
@@ -75,81 +74,13 @@ public sealed class RoutingEngine : IRoutingEngine
     }
 
     /// <inheritdoc />
-    public async Task<MemberId?> RouteConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default)
-    {
-        ConversationRecord? conversation = await _conversations.GetConversationAsync(organizationId, conversationId, ct).ConfigureAwait(false);
-        if (conversation is null
-            || conversation.State != ConversationState.Open
-            || conversation.AssigneeMemberIds.Count > 0)
-        {
-            return null;
-        }
-
-        RoutingSettings settings = await _settings.GetSettingsAsync(organizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
-        if (settings.Mode is not (RoutingMode.RoundRobin or RoutingMode.LoadBalanced))
-        {
-            return null;
-        }
-
-        IReadOnlyList<RoutingAgent> pool = await _settings.GetAgentsAsync(organizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
-        if (pool.Count == 0)
-        {
-            return null;
-        }
-
-        DateTimeOffset now = _time.GetUtcNow();
-        bool onlineOnly = settings.OnlinePolicy == OnlinePolicy.OnlineOnly;
-        if (settings.UseWorkingHours && !WorkingHoursCalculator.IsWithin(now, settings.UtcOffsetMinutes, settings.WorkingDays))
-        {
-            switch (settings.OffHoursPolicy)
-            {
-                case OffHoursPolicy.Queue:
-                    return null;
-                case OffHoursPolicy.OnlineOnly:
-                    onlineOnly = true;
-                    break;
-                case OffHoursPolicy.AssignAnyway:
-                default:
-                    break;
-            }
-        }
-
-        Dictionary<Guid, AgentAvailability> statuses = await this.LoadStatusesAsync(organizationId, ct).ConfigureAwait(false);
-        Guid? sticky = null;
-        if (settings.KeepReturningCustomerAgent)
-        {
-            sticky = await this.FindStickyAsync(organizationId, conversation, pool, statuses, ct).ConfigureAwait(false);
-        }
-
-        List<Guid> candidates = await this.BuildCandidatesAsync(
-            organizationId,
-            pool,
-            statuses,
-            settings,
-            onlineOnly,
-            excluded: [],
-            ct).ConfigureAwait(false);
-        if (candidates.Count == 0 && sticky is null)
-        {
-            return null;
-        }
-
-        AutoAssignResult result = await _autoAssign
-            .TryAutoAssignAsync(organizationId, conversationId, BuildRequest(settings, candidates, sticky), ct)
-            .ConfigureAwait(false);
-        if (result.AssignedMemberId is not { } assigned)
-        {
-            return null;
-        }
-
-        _logger.ConversationRouted(organizationId.Value, conversationId, assigned);
-        await _events.PublishConversationChangedAsync(organizationId, conversationId, ct).ConfigureAwait(false);
-        return new MemberId(assigned);
-    }
+    public Task<MemberId?> RouteConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default)
+        => this.RouteInPassAsync(new RoutingPass(organizationId), conversationId, ct);
 
     /// <inheritdoc />
     public async Task<int> DrainQueueAsync(OrganizationId organizationId, CancellationToken ct = default)
     {
+        RoutingPass pass = new(organizationId);
         IReadOnlyList<Guid> accounts = await _queue.ListAutoRoutedAccountsAsync(organizationId, ct).ConfigureAwait(false);
         int assigned = 0;
         for (int i = 0; i < accounts.Count; i++)
@@ -157,10 +88,28 @@ public sealed class RoutingEngine : IRoutingEngine
             IReadOnlyList<QueuedConversation> queued = await _queue
                 .ListQueuedConversationsAsync(organizationId, accounts[i], DrainBatchSize, ct)
                 .ConfigureAwait(false);
+            if (queued.Count == 0)
+            {
+                continue;
+            }
+
+            AccountRouting account = pass.Account(accounts[i]);
+            RoutingSettings settings = await this.GetSettingsAsync(pass, account, ct).ConfigureAwait(false);
+            if (settings.Mode is not (RoutingMode.RoundRobin or RoutingMode.LoadBalanced)
+                || (await this.GetPoolAsync(pass, account, ct).ConfigureAwait(false)).Count == 0)
+            {
+                continue;
+            }
+
             for (int j = 0; j < queued.Count; j++)
             {
                 ct.ThrowIfCancellationRequested();
-                MemberId? member = await this.RouteConversationAsync(organizationId, queued[j].ConversationId, ct).ConfigureAwait(false);
+                if (this.CannotRouteNow(pass, account, settings, _time.GetUtcNow()))
+                {
+                    continue;
+                }
+
+                MemberId? member = await this.RouteInPassAsync(pass, queued[j].ConversationId, ct).ConfigureAwait(false);
                 if (member is not null)
                 {
                     assigned++;
@@ -177,6 +126,7 @@ public sealed class RoutingEngine : IRoutingEngine
         IReadOnlyList<EscalationCandidate> candidates = await _queue
             .ListEscalationCandidatesAsync(organizationId, _time.GetUtcNow(), EscalationBatchSize, ct)
             .ConfigureAwait(false);
+        RoutingPass pass = new(organizationId);
         int escalated = 0;
         for (int i = 0; i < candidates.Count; i++)
         {
@@ -190,33 +140,26 @@ public sealed class RoutingEngine : IRoutingEngine
                 continue;
             }
 
-            RoutingSettings settings = await _settings.GetSettingsAsync(organizationId, candidate.ChannelAccountId, ct).ConfigureAwait(false);
-            IReadOnlyList<RoutingAgent> pool = await _settings.GetAgentsAsync(organizationId, candidate.ChannelAccountId, ct).ConfigureAwait(false);
-            if (pool.Count == 0)
+            AccountRouting account = pass.Account(candidate.ChannelAccountId);
+            RoutingSettings settings = await this.GetSettingsAsync(pass, account, ct).ConfigureAwait(false);
+            if ((await this.GetPoolAsync(pass, account, ct).ConfigureAwait(false)).Count == 0)
             {
                 continue;
             }
 
-            Dictionary<Guid, AgentAvailability> statuses = await this.LoadStatusesAsync(organizationId, ct).ConfigureAwait(false);
-            List<Guid> eligible = await this.BuildCandidatesAsync(
-                organizationId,
-                pool,
-                statuses,
-                settings,
-                settings.OnlinePolicy == OnlinePolicy.OnlineOnly,
-                conversation.AssigneeMemberIds,
-                ct).ConfigureAwait(false);
+            await this.EnsureEligibleAsync(pass, account, settings, ct).ConfigureAwait(false);
+            HashSet<Guid> current = [.. conversation.AssigneeMemberIds];
+            List<Guid> eligible = await this
+                .ApplyLoadAndPresenceAsync(organizationId, account.Available.FindAll(id => !current.Contains(id)), settings, settings.OnlinePolicy == OnlinePolicy.OnlineOnly, ct)
+                .ConfigureAwait(false);
             if (eligible.Count == 0)
             {
                 continue;
             }
 
-            AutoAssignRequest request = new()
+            AutoAssignRequest request = BuildRequest(settings, eligible, null) with
             {
                 Mode = settings.Mode == RoutingMode.LoadBalanced ? RoutingMode.LoadBalanced : RoutingMode.RoundRobin,
-                Candidates = eligible,
-                MaxUnrepliedPerAgent = settings.MaxUnrepliedPerAgent,
-                ShuffleEachCycle = settings.ShuffleEachCycle,
             };
             AutoAssignResult result = await _autoAssign
                 .TryEscalateAsync(organizationId, candidate.ConversationId, request, ct)
@@ -243,19 +186,6 @@ public sealed class RoutingEngine : IRoutingEngine
             StickyMemberId = sticky,
         };
 
-    private static bool Contains(IReadOnlyList<Guid> ids, Guid id)
-    {
-        for (int i = 0; i < ids.Count; i++)
-        {
-            if (ids[i] == id)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     private async Task<Dictionary<Guid, AgentAvailability>> LoadStatusesAsync(OrganizationId organizationId, CancellationToken ct)
     {
         IReadOnlyList<AgentStatus> rows = await _availability.ListAvailabilityAsync(organizationId, ct).ConfigureAwait(false);
@@ -268,84 +198,182 @@ public sealed class RoutingEngine : IRoutingEngine
         return statuses;
     }
 
-    private async Task<Guid?> FindStickyAsync(
-        OrganizationId organizationId,
-        ConversationRecord conversation,
-        IReadOnlyList<RoutingAgent> pool,
-        Dictionary<Guid, AgentAvailability> statuses,
-        CancellationToken ct)
+    private async Task<MemberId?> RouteInPassAsync(RoutingPass pass, Guid conversationId, CancellationToken ct)
     {
-        for (int i = 0; i < conversation.PreviousAssigneeMemberIds.Count; i++)
+        OrganizationId organizationId = pass.OrganizationId;
+        ConversationRecord? conversation = await _conversations.GetConversationAsync(organizationId, conversationId, ct).ConfigureAwait(false);
+        if (conversation is null
+            || conversation.State != ConversationState.Open
+            || conversation.AssigneeMemberIds.Count > 0)
         {
-            Guid previous = conversation.PreviousAssigneeMemberIds[i];
-            bool inPool = false;
-            for (int j = 0; j < pool.Count; j++)
+            return null;
+        }
+
+        AccountRouting account = pass.Account(conversation.ChannelAccountId);
+        RoutingSettings settings = await this.GetSettingsAsync(pass, account, ct).ConfigureAwait(false);
+        if (settings.Mode is not (RoutingMode.RoundRobin or RoutingMode.LoadBalanced)
+            || (await this.GetPoolAsync(pass, account, ct).ConfigureAwait(false)).Count == 0)
+        {
+            return null;
+        }
+
+        // Evaluated per conversation with a fresh clock reading: working hours can end in the middle of a pass.
+        if (!TryResolveOnlineOnly(settings, _time.GetUtcNow(), out bool onlineOnly))
+        {
+            return null;
+        }
+
+        await this.EnsureEligibleAsync(pass, account, settings, ct).ConfigureAwait(false);
+        Guid? sticky = null; // StickyEligible stays empty unless the account keeps returning customers with their agent.
+        for (int i = 0; i < conversation.PreviousAssigneeMemberIds.Count && sticky is null; i++)
+        {
+            sticky = account.StickyEligible.Contains(conversation.PreviousAssigneeMemberIds[i]) ? conversation.PreviousAssigneeMemberIds[i] : null;
+        }
+
+        List<Guid> candidates = await this
+            .ApplyLoadAndPresenceAsync(organizationId, account.Available, settings, onlineOnly, ct)
+            .ConfigureAwait(false);
+        if (candidates.Count == 0 && sticky is null)
+        {
+            return null;
+        }
+
+        AutoAssignResult result = await _autoAssign
+            .TryAutoAssignAsync(organizationId, conversationId, BuildRequest(settings, candidates, sticky), ct)
+            .ConfigureAwait(false);
+        if (result.AssignedMemberId is not { } assigned)
+        {
+            return null;
+        }
+
+        _logger.ConversationRouted(organizationId.Value, conversationId, assigned);
+        await _events.PublishConversationChangedAsync(organizationId, conversationId, ct).ConfigureAwait(false);
+        return new MemberId(assigned);
+    }
+
+    // True only when every queued conversation of the account fails identically right now: off-hours with the Queue policy, or (no
+    // sticky agent is possible and (nobody is available, or only online agents count and none of the available agents is online)).
+    private bool CannotRouteNow(RoutingPass pass, AccountRouting account, RoutingSettings settings, DateTimeOffset now)
+    {
+        if (!TryResolveOnlineOnly(settings, now, out bool onlineOnly))
+        {
+            return true;
+        }
+
+        if (!account.EligibleLoaded)
+        {
+            return false;
+        }
+
+        bool stickyPossible = settings.KeepReturningCustomerAgent && account.StickyEligible.Count > 0;
+        return !stickyPossible && (account.Available.Count == 0 || (onlineOnly && !this.AnyOnline(pass.OrganizationId, account.Available)));
+    }
+
+    private static bool TryResolveOnlineOnly(RoutingSettings settings, DateTimeOffset now, out bool onlineOnly)
+    {
+        onlineOnly = settings.OnlinePolicy == OnlinePolicy.OnlineOnly;
+        if (settings.UseWorkingHours && !WorkingHoursCalculator.IsWithin(now, settings.UtcOffsetMinutes, settings.WorkingDays))
+        {
+            if (settings.OffHoursPolicy == OffHoursPolicy.Queue)
             {
-                if (pool[j].MemberId == previous)
-                {
-                    inPool = true;
-                    break;
-                }
+                return false;
             }
 
-            if (!inPool || (statuses.TryGetValue(previous, out AgentAvailability status) && status == AgentAvailability.Locked))
-            {
-                continue;
-            }
+            onlineOnly |= settings.OffHoursPolicy == OffHoursPolicy.OnlineOnly;
+        }
 
-            MemberRecord? member = await _members.GetMemberAsync(organizationId, new MemberId(previous), ct).ConfigureAwait(false);
-            if (member is not null && member.Status == MemberStatus.Active)
+        return true;
+    }
+
+    private bool AnyOnline(OrganizationId organizationId, List<Guid> ids)
+    {
+        for (int i = 0; i < ids.Count; i++)
+        {
+            if (_presence.IsOnline(organizationId, new MemberId(ids[i])))
             {
-                return previous;
+                return true;
             }
         }
 
-        return null;
+        return false;
     }
 
-    private async Task<List<Guid>> BuildCandidatesAsync(
-        OrganizationId organizationId,
-        IReadOnlyList<RoutingAgent> pool,
-        Dictionary<Guid, AgentAvailability> statuses,
-        RoutingSettings settings,
-        bool onlineOnly,
-        IReadOnlyList<Guid> excluded,
-        CancellationToken ct)
+    private async Task<RoutingSettings> GetSettingsAsync(RoutingPass pass, AccountRouting account, CancellationToken ct)
+        => account.Settings ??= await _settings.GetSettingsAsync(pass.OrganizationId, account.ChannelAccountId, ct).ConfigureAwait(false);
+
+    private async Task<IReadOnlyList<RoutingAgent>> GetPoolAsync(RoutingPass pass, AccountRouting account, CancellationToken ct)
+        => account.Pool ??= await _settings.GetAgentsAsync(pass.OrganizationId, account.ChannelAccountId, ct).ConfigureAwait(false);
+
+    // Stage 2: only invariant data of the pass (pool order, availability, member status). Loads and presence stay per conversation.
+    private async Task EnsureEligibleAsync(RoutingPass pass, AccountRouting account, RoutingSettings settings, CancellationToken ct)
     {
-        List<RoutingAgent> ordered = [.. pool];
+        if (account.EligibleLoaded)
+        {
+            return;
+        }
+
+        pass.Statuses ??= await this.LoadStatusesAsync(pass.OrganizationId, ct).ConfigureAwait(false);
+        List<RoutingAgent> ordered = [.. account.Pool!];
         ordered.Sort(static (a, b) =>
         {
             int byOrder = a.SortOrder.CompareTo(b.SortOrder);
             return byOrder != 0 ? byOrder : a.MemberId.CompareTo(b.MemberId);
         });
 
-        List<Guid> available = [];
+        bool keep = settings.KeepReturningCustomerAgent;
+        List<MemberId> lookup = [];
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            AgentAvailability status = StatusOf(pass, ordered[i].MemberId);
+            if (status == AgentAvailability.Available || (keep && status != AgentAvailability.Locked))
+            {
+                lookup.Add(new MemberId(ordered[i].MemberId));
+            }
+        }
+
+        IReadOnlyDictionary<MemberId, MemberStatus> memberStatuses = lookup.Count == 0
+            ? new Dictionary<MemberId, MemberStatus>()
+            : await _members.GetMemberStatusesAsync(pass.OrganizationId, lookup, ct).ConfigureAwait(false);
+
+        account.Available = [];
+        account.StickyEligible = [];
         for (int i = 0; i < ordered.Count; i++)
         {
             Guid id = ordered[i].MemberId;
-            if (Contains(excluded, id))
+            if (!memberStatuses.TryGetValue(new MemberId(id), out MemberStatus member) || member != MemberStatus.Active)
             {
                 continue;
             }
 
-            AgentAvailability status = statuses.TryGetValue(id, out AgentAvailability found) ? found : AgentAvailability.Available;
-            if (status != AgentAvailability.Available)
+            AgentAvailability status = StatusOf(pass, id);
+            if (status == AgentAvailability.Available)
             {
-                continue;
+                account.Available.Add(id);
             }
 
-            MemberRecord? member = await _members.GetMemberAsync(organizationId, new MemberId(id), ct).ConfigureAwait(false);
-            if (member is null || member.Status != MemberStatus.Active)
+            if (keep && status != AgentAvailability.Locked)
             {
-                continue;
+                _ = account.StickyEligible.Add(id);
             }
-
-            available.Add(id);
         }
 
-        if (available.Count == 0)
+        account.EligibleLoaded = true;
+    }
+
+    private static AgentAvailability StatusOf(RoutingPass pass, Guid memberId)
+        => pass.Statuses!.TryGetValue(memberId, out AgentAvailability found) ? found : AgentAvailability.Available;
+
+    // The unchanged tail of the former candidate builder: the cap is read per call, then the presence step.
+    private async Task<List<Guid>> ApplyLoadAndPresenceAsync(
+        OrganizationId organizationId,
+        List<Guid> available,
+        RoutingSettings settings,
+        bool onlineOnly,
+        CancellationToken ct)
+    {
+        if (available.Count == 0 || (onlineOnly && !this.AnyOnline(organizationId, available)))
         {
-            return available;
+            return [];
         }
 
         List<Guid> underCap = available;
@@ -386,5 +414,36 @@ public sealed class RoutingEngine : IRoutingEngine
         }
 
         return underCap;
+    }
+
+    private sealed class RoutingPass(OrganizationId organizationId)
+    {
+        private readonly Dictionary<Guid, AccountRouting> _accounts = [];
+
+        public OrganizationId OrganizationId { get; } = organizationId;
+
+        public Dictionary<Guid, AgentAvailability>? Statuses { get; set; }
+
+        public AccountRouting Account(Guid channelAccountId)
+        {
+            return _accounts.TryGetValue(channelAccountId, out AccountRouting? account)
+                ? account
+                : _accounts[channelAccountId] = new AccountRouting(channelAccountId);
+        }
+    }
+
+    private sealed class AccountRouting(Guid channelAccountId)
+    {
+        public Guid ChannelAccountId { get; } = channelAccountId;
+
+        public RoutingSettings? Settings { get; set; }
+
+        public IReadOnlyList<RoutingAgent>? Pool { get; set; }
+
+        public bool EligibleLoaded { get; set; }
+
+        public List<Guid> Available { get; set; } = [];
+
+        public HashSet<Guid> StickyEligible { get; set; } = [];
     }
 }

@@ -166,7 +166,7 @@ public static class Program
                     OrganizationRbacService rbacService = new(
                         identity.Roles,
                         store,
-                        new MemberPermissionResolver(identity.Roles, store, realtime, TimeProvider.System),
+                        new MemberPermissionResolver(identity.Roles, identity.RoleBatch, store, realtime, TimeProvider.System),
                         realtime,
                         TimeProvider.System);
                     MemberAccountService memberAccountService = new(
@@ -216,7 +216,6 @@ public static class Program
                     loggerFactory),
                 omniAudienceResolver: omniAudienceResolver,
                 omniTagFactory: notifier => OmnichannelComposition.CreateTagService(
-                    omnichannelStores,
                     omniTagStore,
                     omniInboxQueryStore,
                     store,
@@ -237,7 +236,7 @@ public static class Program
                     store,
                     identity.Administration,
                     identity.Sessions,
-                    new MemberPermissionResolver(identity.Roles, store, realtime, TimeProvider.System),
+                    new MemberPermissionResolver(identity.Roles, identity.RoleBatch, store, realtime, TimeProvider.System),
                     realtime,
                     TimeProvider.System,
                     pushStore),
@@ -260,7 +259,7 @@ public static class Program
                     omnichannelStores.Conversations,
                     omnichannelStores.Messages,
                     omnichannelStores.MessageStates,
-                    new PostgresNotificationListener(options.PostgresConnectionString),
+                    new PostgresNotificationListener(options.PostgresConnectionString, errorObserver: OmnichannelHostLogging.ListenerErrorObserver(loggerFactory.CreateLogger<OmnichannelInboundWorker>(), "inbound")),
                     omnichannelNotifier,
                     TimeProvider.System,
                     TimeSpan.FromSeconds(30),
@@ -277,7 +276,7 @@ public static class Program
                     omnichannelStores.Accounts,
                     omnichannelStores.Commands,
                     omnichannelStores.Messages,
-                    new PostgresNotificationListener(options.PostgresConnectionString),
+                    new PostgresNotificationListener(options.PostgresConnectionString, errorObserver: OmnichannelHostLogging.ListenerErrorObserver(loggerFactory.CreateLogger<OmnichannelEventRelay>(), "relay")),
                     omnichannelNotifier,
                     loggerFactory.CreateLogger<OmnichannelEventRelay>());
                 Task inboundTask = inboundWorker.RunAsync(cts.Token);

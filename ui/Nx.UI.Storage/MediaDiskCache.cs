@@ -2,33 +2,84 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Storage;
 
 namespace Nx.UI.Storage;
 
 /// <summary>
 /// Per-scope on-disk cache of immutable object bytes stored at <c>media/&lt;scope&gt;/&lt;objectId:N&gt;</c>.
-/// Keyed strictly by object id (never by presigned URL). Never evicts files.
+/// Keyed strictly by object id (never by presigned URL). Files are authenticated-encrypted at rest with a key
+/// derived from the scope's database key; the cache evicts by total size and idle age, never on sign-out.
+/// <see cref="GetPath"/> returns the path of an encrypted file that no decoder or OS handler can open directly.
 /// </summary>
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "SemaphoreSlim never allocates a wait handle here; the public API is intentionally not IDisposable.")]
 public sealed class MediaDiskCache
 {
+    /// <summary>Default per-scope size cap (1 GiB).</summary>
+    public const long DefaultMaxBytes = 1L << 30;
+
+    /// <summary>Default idle age after which a file is evicted.</summary>
+    public static readonly TimeSpan DefaultMaxAge = TimeSpan.FromDays(90);
+
+    private const double SweepLowWaterFraction = 0.9;
+    private static readonly TimeSpan s_recentWriteGrace = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan s_staleTempAge = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan s_touchInterval = TimeSpan.FromMinutes(10);
+
+    private static readonly EphemeralScopeKeyStore s_ephemeral = new();
+    private static volatile IScopeKeyStore? s_ambient;
+
+    private readonly string _scopeKey;
     private readonly string _directory;
+    private readonly IScopeKeyStore? _explicitStore;
+    private readonly long _maxBytes;
+    private readonly TimeSpan _maxAge;
+    private readonly TimeProvider _time;
+    private readonly SemaphoreSlim _sweepLock = new(1, 1);
+    private long _approxBytes;
+    private int _startupSweepStarted;
 
     /// <summary>Initializes a cache for <paramref name="scopeKey"/> (16 lowercase hex chars) under <paramref name="rootDirectory"/>.</summary>
-    public MediaDiskCache(string scopeKey, string? rootDirectory = null)
+    public MediaDiskCache(
+        string scopeKey,
+        string? rootDirectory = null,
+        IScopeKeyStore? keyStore = null,
+        long maxBytes = DefaultMaxBytes,
+        TimeSpan? maxAge = null,
+        TimeProvider? time = null)
     {
         if (!IsValidScopeKey(scopeKey))
         {
             throw new ArgumentException("Scope key must be 16 lowercase hex characters.", nameof(scopeKey));
         }
 
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBytes);
+        _scopeKey = scopeKey;
         _directory = Path.Combine(rootDirectory ?? ClientStoragePaths.MediaDirectory, scopeKey);
+        _explicitStore = keyStore;
+        _maxBytes = maxBytes;
+        _maxAge = maxAge ?? DefaultMaxAge;
+        _time = time ?? TimeProvider.System;
     }
 
-    /// <summary>Returns the cache file path for <paramref name="objectId"/>.</summary>
+    /// <summary>
+    /// Sets the process-wide key store used by caches created without an explicit one. It must be the instance that
+    /// backs the database key (<c>DesktopScopeKeyStore.Create()</c>), never a new <c>FileScopeKeyStore</c>.
+    /// </summary>
+    public static void UseKeyStore(IScopeKeyStore keyStore)
+    {
+        ArgumentNullException.ThrowIfNull(keyStore);
+        s_ambient = keyStore;
+    }
+
+    /// <summary>Returns the (encrypted) cache file path for <paramref name="objectId"/>.</summary>
     public string GetPath(Guid objectId)
     {
         if (objectId == Guid.Empty)
@@ -39,7 +90,7 @@ public sealed class MediaDiskCache
         return Path.Combine(_directory, objectId.ToString("N"));
     }
 
-    /// <summary>True when a non-empty cached file exists for <paramref name="objectId"/>. No network.</summary>
+    /// <summary>True when a non-empty cached file exists for <paramref name="objectId"/>. No network, no key access.</summary>
     public bool Contains(Guid objectId)
     {
         if (objectId == Guid.Empty)
@@ -47,11 +98,12 @@ public sealed class MediaDiskCache
             return false;
         }
 
+        this.StartStartupSweep();
         FileInfo info = new(this.GetPath(objectId));
-        return info.Exists && info.Length > 0;
+        return MediaFileCipher.IsAvailable && info.Exists && info.Length > MediaFileCipher.HeaderLength + MediaFileCipher.TagLength;
     }
 
-    /// <summary>Reads cached bytes, or <c>null</c> when absent or empty.</summary>
+    /// <summary>Reads cached bytes, or <c>null</c> when absent, empty, unreadable or failing authentication.</summary>
     public async Task<byte[]?> TryReadAsync(Guid objectId, CancellationToken ct = default)
     {
         if (!this.Contains(objectId))
@@ -59,10 +111,32 @@ public sealed class MediaDiskCache
             return null;
         }
 
+        string path = this.GetPath(objectId);
+        byte[]? key = await this.TryGetKeyAsync(ct).ConfigureAwait(false);
+        if (key is null)
+        {
+            return null;
+        }
+
+        byte[]? data = null;
+        bool corrupt = false;
         try
         {
-            byte[] data = await File.ReadAllBytesAsync(this.GetPath(objectId), ct).ConfigureAwait(false);
-            return data.Length == 0 ? null : data;
+            FileStream fs = new(
+                path,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read | FileShare.Delete,
+                bufferSize: 1,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await using (fs.ConfigureAwait(false))
+            {
+                data = await MediaFileCipher.DecryptAsync(fs, fs.Length, key, objectId, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is CryptographicException or InvalidDataException or EndOfStreamException)
+        {
+            corrupt = true;
         }
         catch (IOException)
         {
@@ -72,43 +146,320 @@ public sealed class MediaDiskCache
         {
             return null;
         }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(key);
+        }
+
+        if (corrupt)
+        {
+            _ = TryDelete(path);
+            return null;
+        }
+
+        this.Touch(path);
+        return data;
     }
 
-    /// <summary>Atomically writes <paramref name="data"/> (temp file then move).</summary>
+    /// <summary>Atomically writes <paramref name="data"/> encrypted (temp file then move). Best effort when no key is available.</summary>
     public async Task WriteAsync(Guid objectId, byte[] data, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(data);
         string path = this.GetPath(objectId);
-
-        DirectoryInfo dir = Directory.CreateDirectory(_directory);
-        if (!OperatingSystem.IsWindows())
+        this.StartStartupSweep();
+        if (data.Length == 0 || !MediaFileCipher.IsAvailable)
         {
-            dir.UnixFileMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            return;
         }
 
-        string tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        byte[]? key = await this.TryGetKeyAsync(ct).ConfigureAwait(false);
+        if (key is null)
+        {
+            return;
+        }
+
+        long written;
+        long replaced = 0;
         try
         {
-            await File.WriteAllBytesAsync(tmp, data, ct).ConfigureAwait(false);
+            DirectoryInfo dir = Directory.CreateDirectory(_directory);
             if (!OperatingSystem.IsWindows())
             {
-                File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                dir.UnixFileMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
             }
 
-            File.Move(tmp, path, overwrite: true);
-        }
-        catch
-        {
+            string tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                File.Delete(tmp);
+                FileStreamOptions options = new()
+                {
+                    Mode = FileMode.CreateNew,
+                    Access = FileAccess.Write,
+                    Share = FileShare.None,
+                    Options = FileOptions.Asynchronous,
+                    BufferSize = 1,
+                };
+                if (!OperatingSystem.IsWindows())
+                {
+                    options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+                }
+
+                FileStream fs = new(tmp, options);
+                await using (fs.ConfigureAwait(false))
+                {
+                    await MediaFileCipher.EncryptAsync(fs, data, key, objectId, ct).ConfigureAwait(false);
+                    written = fs.Length;
+                }
+
+                if (!OperatingSystem.IsWindows())
+                {
+                    File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                }
+
+                File.SetLastWriteTimeUtc(tmp, _time.GetUtcNow().UtcDateTime);
+                FileInfo existing = new(path);
+                if (existing.Exists)
+                {
+                    replaced = existing.Length;
+                }
+
+                File.Move(tmp, path, overwrite: true);
             }
-            catch (IOException)
+            catch
             {
-                // best effort cleanup
+                _ = TryDelete(tmp);
+                throw;
+            }
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(key);
+        }
+
+        long approx = Interlocked.Add(ref _approxBytes, written - replaced);
+        if (approx > _maxBytes)
+        {
+            await this.SweepAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Evicts, within this scope only: stale temp files, legacy plaintext or foreign files, files idle beyond the max age,
+    /// then oldest files until the cache is at or below 90% of the size cap. Recently written files are never evicted by size.
+    /// </summary>
+    public async Task SweepAsync(CancellationToken ct = default)
+    {
+        await _sweepLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            this.SweepCore(ct);
+            await Task.CompletedTask.ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = _sweepLock.Release();
+        }
+    }
+
+    private void SweepCore(CancellationToken ct)
+    {
+        if (!Directory.Exists(_directory))
+        {
+            _ = Interlocked.Exchange(ref _approxBytes, 0);
+            return;
+        }
+
+        DateTime now = _time.GetUtcNow().UtcDateTime;
+        List<FileInfo> kept = [];
+        try
+        {
+            foreach (FileInfo file in new DirectoryInfo(_directory).EnumerateFiles())
+            {
+                ct.ThrowIfCancellationRequested();
+                if (file.Name.EndsWith(".tmp", StringComparison.Ordinal))
+                {
+                    if (now - file.LastWriteTimeUtc > s_staleTempAge)
+                    {
+                        _ = TryDelete(file.FullName);
+                    }
+
+                    continue;
+                }
+
+                if (!IsObjectFileName(file.Name) || IsLegacyPlaintext(file.FullName))
+                {
+                    _ = TryDelete(file.FullName);
+                    continue;
+                }
+
+                if (now - file.LastWriteTimeUtc > _maxAge && TryDelete(file.FullName))
+                {
+                    continue;
+                }
+
+                kept.Add(file);
+            }
+        }
+        catch (DirectoryNotFoundException)
+        {
+            _ = Interlocked.Exchange(ref _approxBytes, 0);
+            return;
+        }
+
+        long total = 0;
+        foreach (FileInfo f in kept)
+        {
+            total += f.Length;
+        }
+
+        if (total > _maxBytes)
+        {
+            long target = (long)(_maxBytes * SweepLowWaterFraction);
+            kept.Sort(static (a, b) => a.LastWriteTimeUtc.CompareTo(b.LastWriteTimeUtc));
+            foreach (FileInfo f in kept)
+            {
+                if (total <= target)
+                {
+                    break;
+                }
+
+                if (now - f.LastWriteTimeUtc < s_recentWriteGrace)
+                {
+                    continue;
+                }
+
+                long len = f.Length;
+                if (TryDelete(f.FullName))
+                {
+                    total -= len;
+                }
+            }
+        }
+
+        _ = Interlocked.Exchange(ref _approxBytes, total);
+    }
+
+    private static bool IsObjectFileName(string name)
+    {
+        if (name.Length != 32)
+        {
+            return false;
+        }
+
+        foreach (char c in name)
+        {
+            if (c is not ((>= '0' and <= '9') or (>= 'a' and <= 'f')))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsLegacyPlaintext(string path)
+    {
+        try
+        {
+            using FileStream fs = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            Span<byte> head = stackalloc byte[5];
+            int read = fs.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+            return !MediaFileCipher.HasHeader(head[..read]);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+            return !File.Exists(path);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private void Touch(string path)
+    {
+        try
+        {
+            DateTime now = _time.GetUtcNow().UtcDateTime;
+            if (now - File.GetLastWriteTimeUtc(path) > s_touchInterval)
+            {
+                File.SetLastWriteTimeUtc(path, now);
+            }
+        }
+        catch (IOException)
+        {
+            // LRU stamp is best effort.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // LRU stamp is best effort.
+        }
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A key store failure degrades the best-effort cache to a miss; never to plaintext.")]
+    private async Task<byte[]?> TryGetKeyAsync(CancellationToken ct)
+    {
+        IScopeKeyStore store = _explicitStore ?? s_ambient ?? s_ephemeral;
+        try
+        {
+            byte[] key = await store.GetOrCreateDatabaseKeyAsync(_scopeKey, ct).ConfigureAwait(false);
+            if (key is { Length: 32 })
+            {
+                return key;
             }
 
+            if (key is not null)
+            {
+                CryptographicOperations.ZeroMemory(key);
+            }
+
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
             throw;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private void StartStartupSweep()
+    {
+        if (Interlocked.CompareExchange(ref _startupSweepStarted, 1, 0) == 0)
+        {
+            _ = Task.Run(this.StartupSweepAsync);
+        }
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fire-and-forget best-effort sweep must never leak unobserved exceptions.")]
+    private async Task StartupSweepAsync()
+    {
+        try
+        {
+            await this.SweepAsync().ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // best effort
         }
     }
 

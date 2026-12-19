@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
@@ -29,6 +30,17 @@ public interface IMemberPermissionResolver
         OrganizationId organizationId,
         MemberId memberId,
         bool forceEmptyWhenNoAssignments,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Recomputes live permissions for every member in <paramref name="memberIds"/> with one batched assignment read,
+    /// one catalog compile and one batched summary/epoch write, then pushes <c>MemberPermissionsChanged</c> in input order.
+    /// Members left without live assignments receive <see cref="EffectivePermissionSet.Empty"/>.
+    /// The result is index-aligned with <paramref name="memberIds"/>.
+    /// </summary>
+    Task<IReadOnlyList<EffectivePermissionSet>> RefreshMembersPermissionsAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<MemberId> memberIds,
         CancellationToken ct = default);
 
     /// <summary>
