@@ -340,6 +340,7 @@ column | org_unit_member.unit_id uuid notnull=true gen= ident= default= collatio
 column | organization.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | organization.home_websocket_url text notnull=false gen= ident= default= collation="default"
 column | organization.id uuid notnull=true gen= ident= default= collation=-
+column | organization.legal_hold boolean notnull=true gen= ident= default=false collation=-
 column | organization.name text notnull=true gen= ident= default= collation="default"
 column | organization.permission_epoch integer notnull=true gen= ident= default=1 collation=-
 column | organization.slug text notnull=true gen= ident= default= collation="default"
@@ -387,6 +388,7 @@ column | room.meta_ver integer notnull=true gen= ident= default=1 collation=-
 column | room.name text notnull=false gen= ident= default= collation="default"
 column | room.organization_id uuid notnull=true gen= ident= default= collation=-
 column | room.post_policy smallint notnull=true gen= ident= default=0 collation=-
+column | room.purged_below_seq bigint notnull=true gen= ident= default=0 collation=-
 column | room.topic text notnull=false gen= ident= default= collation="default"
 column | room_board_item.author_id uuid notnull=true gen= ident= default= collation=-
 column | room_board_item.content text notnull=true gen= ident= default=''::text collation="default"
@@ -433,6 +435,9 @@ column | storage_object.image_width integer notnull=true gen= ident= default=0 c
 column | storage_object.object_key text notnull=true gen= ident= default= collation="default"
 column | storage_object.organization_id uuid notnull=true gen= ident= default= collation=-
 column | storage_object.original_file_name text notnull=true gen= ident= default= collation="default"
+column | storage_object.purge_attempts integer notnull=true gen= ident= default=0 collation=-
+column | storage_object.purge_next_attempt_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | storage_object.purge_requested_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | storage_object.purpose smallint notnull=true gen= ident= default= collation=-
 column | storage_object.room_id uuid notnull=false gen= ident= default= collation=-
 column | storage_object.size_bytes bigint notnull=true gen= ident= default= collation=-
@@ -588,6 +593,7 @@ function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_inbound() RETURNS tr
 function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_outbound() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify( 'nx_omni_outbound', NEW.organization_id::text || ':' || NEW.id::text || ':' || NEW.channel_account_id::text); RETURN NULL; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_outbound_job_guard() RETURNS trigger LANGUAGE plpgsql AS $function$ DECLARE v_direction smallint; BEGIN SELECT direction INTO v_direction FROM omni_message WHERE organization_id = NEW.organization_id AND id = NEW.message_id; IF v_direction = 3 THEN RAISE EXCEPTION 'internal notes cannot be queued for outbound delivery' USING ERRCODE = 'check_violation'; END IF; IF NEW.kind = 2 AND v_direction IS DISTINCT FROM 2 THEN RAISE EXCEPTION 'only outbound messages can be recalled' USING ERRCODE = 'check_violation'; END IF; IF NEW.kind = 3 AND v_direction NOT IN (1, 2) THEN RAISE EXCEPTION 'only inbound or outbound messages can be reacted to' USING ERRCODE = 'check_violation'; END IF; RETURN NEW; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_registry_sync_external_uid() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $function$ BEGIN UPDATE omni_channel_account_registry SET external_account_uid = NEW.external_account_uid WHERE organization_id = NEW.organization_id AND channel_account_id = NEW.id; RETURN NULL; END; $function$ 
+function | CREATE OR REPLACE FUNCTION public.nx_purge_audit_log(p_organization_id uuid, p_sign_in_cutoff timestamp with time zone, p_audit_cutoff timestamp with time zone, p_limit integer) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $function$ DECLARE v_current uuid := NULLIF(current_setting('nx.organization_id', true), '')::uuid; v_deleted integer; BEGIN IF v_current IS NULL OR p_organization_id IS DISTINCT FROM v_current THEN RAISE EXCEPTION 'nx_purge_audit_log: organization mismatch' USING ERRCODE = '42501'; END IF; -- Legal hold wins over every purge. IF EXISTS (SELECT 1 FROM organization o WHERE o.id = p_organization_id AND o.legal_hold) THEN RETURN 0; END IF; WITH victims AS ( SELECT a.id FROM audit_log a WHERE a.organization_id = p_organization_id AND ((a.action = 6 AND a.created_at < p_sign_in_cutoff) OR a.created_at < p_audit_cutoff) ORDER BY a.created_at LIMIT GREATEST(p_limit, 0) ), removed AS ( DELETE FROM audit_log d USING victims v WHERE d.organization_id = p_organization_id AND d.id = v.id RETURNING 1 ) SELECT count(*)::integer INTO v_deleted FROM removed; RETURN v_deleted; END; $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_unaccent(text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT RETURN unaccent('unaccent'::regdictionary, $1) 
 function-attrs | nx_notify_push() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_clear_manager_on_member_disabled() secdef=false volatile=v parallel=u strict=false
@@ -599,6 +605,7 @@ function-attrs | nx_omni_notify_inbound() secdef=false volatile=v parallel=u str
 function-attrs | nx_omni_notify_outbound() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_outbound_job_guard() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_registry_sync_external_uid() secdef=true volatile=v parallel=u strict=false
+function-attrs | nx_purge_audit_log(uuid,timestamp with time zone,timestamp with time zone,integer) secdef=true volatile=v parallel=u strict=false
 function-attrs | nx_unaccent(text) secdef=false volatile=i parallel=s strict=true
 grant-function | nx_notify_push() <owner> EXECUTE
 grant-function | nx_notify_push() PUBLIC EXECUTE
@@ -619,6 +626,8 @@ grant-function | nx_omni_notify_outbound() PUBLIC EXECUTE
 grant-function | nx_omni_outbound_job_guard() <owner> EXECUTE
 grant-function | nx_omni_outbound_job_guard() PUBLIC EXECUTE
 grant-function | nx_omni_registry_sync_external_uid() <owner> EXECUTE
+grant-function | nx_purge_audit_log(uuid,timestamp with time zone,timestamp with time zone,integer) <owner> EXECUTE
+grant-function | nx_purge_audit_log(uuid,timestamp with time zone,timestamp with time zone,integer) nx_app EXECUTE
 grant-function | nx_unaccent(text) <owner> EXECUTE
 grant-function | nx_unaccent(text) PUBLIC EXECUTE
 grant-function | nx_unaccent(text) nx_app EXECUTE
@@ -1118,6 +1127,7 @@ index | CREATE INDEX ix_audit_log_org_at ON public.audit_log USING btree (organi
 index | CREATE INDEX ix_audit_log_target_member ON public.audit_log USING btree (organization_id, target_member_id, id DESC)
 index | CREATE INDEX ix_conversation_label_member_sort ON public.conversation_label USING btree (organization_id, member_id, sort_order, name)
 index | CREATE INDEX ix_conversation_room_label_by_room ON public.conversation_room_label USING btree (organization_id, member_id, room_id)
+index | CREATE INDEX ix_device_session_retention ON public.device_session USING btree (organization_id, absolute_expires_at)
 index | CREATE INDEX ix_device_session_token_lookup_session ON public.device_session_token_lookup USING btree (organization_id, session_id)
 index | CREATE INDEX ix_friend_request_recipient_pending ON public.friend_request USING btree (organization_id, recipient_id, created_at DESC) WHERE (status = 1)
 index | CREATE INDEX ix_friend_request_sender_pending ON public.friend_request USING btree (organization_id, sender_id, created_at DESC) WHERE (status = 1)
@@ -1133,6 +1143,7 @@ index | CREATE INDEX ix_message_fts ON public.message USING gin (search_tsv)
 index | CREATE INDEX ix_message_pinned ON public.message USING btree (organization_id, room_id, seq) WHERE (pinned_at IS NOT NULL)
 index | CREATE INDEX ix_message_reply_to ON public.message USING btree (organization_id, room_id, reply_to_message_id) WHERE (reply_to_message_id IS NOT NULL)
 index | CREATE INDEX ix_message_sync ON public.message USING btree (organization_id, room_id, mod_seq)
+index | CREATE INDEX ix_message_unpurged_expired ON public.message USING btree (organization_id, expires_at) WHERE ((expires_at IS NOT NULL) AND ((body IS NOT NULL) OR (attachment_object_id IS NOT NULL)))
 index | CREATE INDEX ix_notification_outbox_due ON public.notification_outbox USING btree (organization_id, due_at)
 index | CREATE INDEX ix_notification_outbox_pending ON public.notification_outbox USING btree (organization_id, due_at) WHERE (state = 1)
 index | CREATE INDEX ix_notification_outbox_sending ON public.notification_outbox USING btree (organization_id, claimed_at) WHERE (state = 2)
@@ -1165,6 +1176,7 @@ index | CREATE INDEX ix_room_invitation_invitee_pending ON public.room_invitatio
 index | CREATE INDEX ix_room_member_by_member ON public.room_member USING btree (organization_id, member_id) INCLUDE (room_id)
 index | CREATE INDEX ix_room_org_kind ON public.room USING btree (organization_id, kind) WHERE (archived_at IS NULL)
 index | CREATE INDEX ix_storage_object_org_uploader ON public.storage_object USING btree (organization_id, uploader_id, created_at DESC)
+index | CREATE INDEX ix_storage_object_pending_delete ON public.storage_object USING btree (organization_id, purge_next_attempt_at) WHERE (status = 3)
 index | CREATE UNIQUE INDEX audit_log_pkey ON public.audit_log USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX conversation_label_organization_id_member_id_id_key ON public.conversation_label USING btree (organization_id, member_id, id)
 index | CREATE UNIQUE INDEX conversation_label_pkey ON public.conversation_label USING btree (organization_id, id)

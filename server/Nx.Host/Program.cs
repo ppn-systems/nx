@@ -14,16 +14,20 @@ using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Application.Push;
+using Nx.Application.Retention;
 using Nx.Application.Storage;
+using Nx.Domain.Storage;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
 using Nx.Host.Omnichannel;
+using Nx.Host.Retention;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Persistence.Push;
+using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Storage;
 
 namespace Nx.Host;
@@ -316,9 +320,23 @@ public static class Program
                         storageInspector,
                         TimeProvider.System,
                         TimeSpan.FromMinutes(10),
-                        Nx.Domain.Storage.StorageDomainPolicy.PendingUploadRetention,
+                        StorageDomainPolicy.PendingUploadRetention,
                         100,
                         loggerFactory.CreateLogger<StoragePendingObjectSweeper>()).RunAsync(cts.Token);
+                Task retentionTask = !options.Retention.Enabled
+                    ? Task.CompletedTask
+                    : new RetentionPurgeWorker(
+                        new RetentionPurgeService(
+                            new PostgresRetentionStore(dataSource),
+                            storageObjectStore,
+                            storageInspector is null or UnavailableStoredObjectInspector ? null : storageInspector,
+                            new GlobalRetentionPolicyProvider(options.Retention.ToPolicy()),
+                            TimeProvider.System,
+                            loggerFactory.CreateLogger<RetentionPurgeService>(),
+                            options.Retention.BatchSize),
+                        options.Retention,
+                        TimeProvider.System,
+                        loggerFactory.CreateLogger<RetentionPurgeWorker>()).RunAsync(cts.Token);
 
                 try
                 {
@@ -327,7 +345,7 @@ public static class Program
                 finally
                 {
                     await cts.CancelAsync().ConfigureAwait(false);
-                    await Task.WhenAll(inboundTask, relayTask, routingTask, storageSweepTask).ConfigureAwait(false);
+                    await Task.WhenAll(inboundTask, relayTask, routingTask, storageSweepTask, retentionTask).ConfigureAwait(false);
                 }
             }
         }

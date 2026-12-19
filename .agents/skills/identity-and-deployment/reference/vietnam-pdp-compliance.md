@@ -44,9 +44,13 @@ launch. Re-check for implementing circulars/amendments.
 
 ## 4. Retention
 
-- Org-configurable retention per data class: messages, files, omnichannel conversations, audit logs,
-  sign-in logs. Defaults TBD (proposal: messages indefinite unless org sets; sign-in/IP logs 12 mo;
-  audit 24 mo — verify against other VN rules e.g. cybersecurity log-retention requirements).
+- Retention per data class. Shipped defaults (global, overridable by `NX_RETENTION_*` environment variables; the numbers need
+  legal sign-off and must be checked against other VN rules, e.g. cybersecurity log-retention requirements): disappearing
+  messages are tombstoned 1 h after `expires_at` (body and attachment columns cleared, row and `seq` kept, attachment object
+  deleted through a retry queue); sign-in audit rows and revoked or expired device sessions 365 days; other audit rows 730 days
+  (bounded 90-3650 days); ordinary messages and files indefinite; tombstoning history cleared by every member is off unless
+  `NX_RETENTION_PURGE_CLEARED_HISTORY=true` (irreversible). Per-organization configuration and the legal-hold setter are not
+  shipped yet (`organization.legal_hold` and `room.legal_hold` are honoured by the purge).
 - Retention jobs are org-scoped, batched, idempotent; purge object storage keys too.
 - Legal hold flag per org/room overrides deletion (audited).
 

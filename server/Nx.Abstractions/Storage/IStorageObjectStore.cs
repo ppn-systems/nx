@@ -9,6 +9,12 @@ using Nx.Domain.Storage;
 
 namespace Nx.Abstractions.Storage;
 
+/// <summary>An object queued for deletion with the number of failed deletion attempts so far (drives the retry backoff).</summary>
+/// <param name="Id">Storage object id.</param>
+/// <param name="ObjectKey">Server-generated object key (never logged).</param>
+/// <param name="Attempts">Failed deletion attempts so far.</param>
+public sealed record PendingObjectDeletion(StorageObjectId Id, string ObjectKey, int Attempts);
+
 /// <summary>
 /// Organization-isolated persistence port for tracked S3 storage object metadata.
 /// </summary>
@@ -53,4 +59,27 @@ public interface IStorageObjectStore
         StorageObjectId objectId,
         System.DateTimeOffset createdBeforeUtc,
         CancellationToken ct = default);
+
+    /// <summary>Lists objects of <paramref name="organizationId"/> queued for deletion whose next attempt is due at <paramref name="nowUtc"/>.</summary>
+    Task<IReadOnlyList<PendingObjectDeletion>> ListObjectsPendingDeletionAsync(
+        OrganizationId organizationId,
+        System.DateTimeOffset nowUtc,
+        int limit,
+        CancellationToken ct = default)
+        => throw new System.NotSupportedException("This store does not implement the retention delete queue.");
+
+    /// <summary>Removes the row of a queued object; call only after the stored object was confirmed deleted. Returns whether a row was removed.</summary>
+    Task<bool> CompleteObjectDeletionAsync(
+        OrganizationId organizationId,
+        StorageObjectId objectId,
+        CancellationToken ct = default)
+        => throw new System.NotSupportedException("This store does not implement the retention delete queue.");
+
+    /// <summary>Records a failed deletion attempt and schedules the next one at <paramref name="nextAttemptUtc"/>.</summary>
+    Task RecordObjectDeletionFailureAsync(
+        OrganizationId organizationId,
+        StorageObjectId objectId,
+        System.DateTimeOffset nextAttemptUtc,
+        CancellationToken ct = default)
+        => throw new System.NotSupportedException("This store does not implement the retention delete queue.");
 }
