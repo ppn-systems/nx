@@ -776,6 +776,13 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         Assert.Equal("profile", source);
     }
 
+    [Fact]
+    public async Task SendFriendRequest_UnknownSourceLabel_IsStoredAsEmpty()
+    {
+        string? source = await this.SendRequestWithSourceAsync("src").ConfigureAwait(true);
+        Assert.Equal(string.Empty, source);
+    }
+
     private async Task<string?> SendRequestWithSourceAsync(string label)
     {
         SocketSession alice = this.CreateClient();

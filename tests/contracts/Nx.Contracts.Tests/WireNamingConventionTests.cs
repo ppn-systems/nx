@@ -79,6 +79,37 @@ public sealed class WireNamingConventionTests
         Assert.True(offenders.Count == 0, "Removed Identity wire members came back: " + string.Join(", ", offenders));
     }
 
+    [Fact]
+    public void RetiredChatWireMemberNames_StayRetired()
+    {
+        string[] retired = ["SenderId", "AuthorId", "Limited"];
+        List<string> offenders = [];
+        foreach (Type type in ContractReflection.GetPackets().Concat(ContractReflection.GetWireDtos()))
+        {
+            foreach (string name in retired)
+            {
+                if (type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance) is not null)
+                {
+                    offenders.Add(type.Name + "." + name);
+                }
+            }
+        }
+
+        Assert.True(offenders.Count == 0, "Retired wire member names came back: " + string.Join(", ", offenders));
+    }
+
+    [Fact]
+    public void SyncReplies_ExposeBooleanHasMore()
+    {
+        foreach (string typeName in new[] { "SyncRoomReply", "SyncConversationReply", "GetRoomHistoryReply" })
+        {
+            Type type = PacketTypes(".S2C").Single(t => t.Name == typeName);
+            PropertyInfo? property = type.GetProperty("HasMore", BindingFlags.Public | BindingFlags.Instance);
+            Assert.NotNull(property);
+            Assert.Equal(typeof(bool), property.PropertyType);
+        }
+    }
+
     private static void Collect(List<string> offenders, string typeName, string[] forbidden)
     {
         Type type = PacketTypes(".C2S").Concat(PacketTypes(".S2C")).Single(t => t.Name == typeName);

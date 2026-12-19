@@ -321,7 +321,7 @@ internal static class ChatWireMapper
                 PeerEmail = r.PeerEmail,
                 PeerAvatarObjectId = r.PeerAvatarObjectId?.Value ?? Guid.Empty,
                 Greeting = r.Greeting,
-                Source = r.Source,
+                Source = FriendRequestSourceNames.Parse(r.Source),
                 CreatedAtUnixMs = r.CreatedAt.ToUnixTimeMilliseconds(),
             };
         }

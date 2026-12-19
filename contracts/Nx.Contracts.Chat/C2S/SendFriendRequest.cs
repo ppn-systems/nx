@@ -27,7 +27,7 @@ public sealed partial class SendFriendRequest : PacketBase<SendFriendRequest>, I
     [SerializeOrder(1)]
     public string Greeting { get; set; } = string.Empty;
 
-    /// <summary>Origin source identifier (e.g. directory, chat, profile).</summary>
+    /// <summary>Where the request was initiated.</summary>
     [SerializeOrder(2)]
-    public string Source { get; set; } = string.Empty;
+    public FriendRequestSource Source { get; set; }
 }

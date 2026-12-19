@@ -75,7 +75,7 @@
 0x205A Nx.Contracts.Chat.C2S.DeleteRoomBoardItem | 0:RoomId:Guid | 1:ItemId:Guid
 0x2060 Nx.Contracts.Chat.C2S.SyncContacts | 
 0x2061 Nx.Contracts.Chat.S2C.SyncContactsReply | 0:Status:OpStatus | 1:AllowStrangerMessages:Boolean | 2:Friends:FriendContactWire[] | 3:IncomingRequests:FriendRequestWire[] | 4:OutgoingRequests:FriendRequestWire[] | 5:RoomInvitations:RoomInvitationWire[]
-0x2062 Nx.Contracts.Chat.C2S.SendFriendRequest | 0:TargetMemberId:Guid | 1:Greeting:String | 2:Source:String
+0x2062 Nx.Contracts.Chat.C2S.SendFriendRequest | 0:TargetMemberId:Guid | 1:Greeting:String | 2:Source:FriendRequestSource
 0x2063 Nx.Contracts.Chat.S2C.SendFriendRequestReply | 0:Status:OpStatus | 1:RequestId:Guid | 2:AutoAccepted:Boolean
 0x2064 Nx.Contracts.Chat.C2S.RespondFriendRequest | 0:RequestId:Guid | 1:Accept:Boolean
 0x2066 Nx.Contracts.Chat.C2S.CancelFriendRequest | 0:RequestId:Guid

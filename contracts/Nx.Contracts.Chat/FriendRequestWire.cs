@@ -40,9 +40,9 @@ public sealed partial class FriendRequestWire
     [SerializeOrder(5)]
     public string Greeting { get; set; } = string.Empty;
 
-    /// <summary>Origin source label (e.g. directory, chat, profile).</summary>
+    /// <summary>Where the request was initiated.</summary>
     [SerializeOrder(6)]
-    public string Source { get; set; } = string.Empty;
+    public FriendRequestSource Source { get; set; }
 
     /// <summary>UTC Unix milliseconds when the request was created.</summary>
     [SerializeOrder(7)]
