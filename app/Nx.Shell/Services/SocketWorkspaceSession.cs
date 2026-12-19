@@ -2,14 +2,12 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Client.Sessions;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
 using Nx.Shell.Push;
 using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;
@@ -51,11 +49,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly IDisposable _channelContactSub;
     private readonly IDisposable _permissionsSub;
     private readonly IDisposable _channelAccountsSub;
-    private readonly ConcurrentDictionary<Guid, (ChannelKind Kind, string DisplayName, ChannelAccountState State, Guid ManagerMemberId)> _channelAccounts = new();
-    private volatile bool _callerCanManageChannelAccounts;
     private readonly ChannelRoomStore _channelRoomStore;
     private readonly TagSessionService _tags;
     private readonly ChannelContactSessionService _channelContacts;
+    private readonly ChannelAccountRegistry _channelAccounts;
     private readonly PushRegistrationCoordinator? _push;
     private bool _disposed;
 
@@ -87,6 +84,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _channelRoomStore = new ChannelRoomStore(_store);
         _tags = new TagSessionService(socket, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket, this, _channelRoomStore);
+        _channelAccounts = new ChannelAccountRegistry(socket, this, _channelRoomStore);
 
         _timelineSub = _socket.SubscribeRoomTimeline(this.OnTimelinePush);
         _listSub = _socket.SubscribeRoomListChanges(this.OnListPush);
@@ -94,7 +92,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _contactsSub = _socket.SubscribeContactsChanged(_contacts.OnPush);
         _channelMessagesSub = _socket.SubscribeChannelMessages(this.OnChannelMessagePush);
         _channelConversationsSub = _socket.SubscribeConversationChanges(this.OnConversationPush);
-        _channelAccountsSub = _socket.SubscribeChannelAccountStatusChanges(this.OnChannelAccountPush);
+        _channelAccountsSub = _socket.SubscribeChannelAccountStatusChanges(_channelAccounts.OnPush);
         _channelTagsSub = _socket.SubscribeTagsChanged(_tags.OnPush);
         _channelQuickRepliesSub = _socket.SubscribeQuickRepliesChanged(_quickReplies.OnChangedHint);
         _channelContactSub = _socket.SubscribeChannelContactChanged(_channelContacts.OnPush);

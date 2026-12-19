@@ -20,14 +20,14 @@ public sealed partial class SocketWorkspaceSessionStructureTests
     // Measured after prompt 85 (lines counted as '\n'); lower these when you extract more, never raise them.
     private static readonly Dictionary<string, int> s_partialLines = new(StringComparer.Ordinal)
     {
-        ["SocketWorkspaceSession.cs"] = 581,
+        ["SocketWorkspaceSession.cs"] = 579,
         ["SocketWorkspaceSession.ChannelContacts.cs"] = 24,
         ["SocketWorkspaceSession.ChannelGuards.cs"] = 26,
         ["SocketWorkspaceSession.Connection.cs"] = 81,
         ["SocketWorkspaceSession.Contacts.cs"] = 56,
         ["SocketWorkspaceSession.LocalCache.cs"] = 85,
         ["SocketWorkspaceSession.Management.cs"] = 189,
-        ["SocketWorkspaceSession.Omnichannel.cs"] = 493,
+        ["SocketWorkspaceSession.Omnichannel.cs"] = 423,
         ["SocketWorkspaceSession.QuickReplies.cs"] = 42,
         ["SocketWorkspaceSession.Tags.cs"] = 39,
     };
@@ -44,6 +44,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         ["ChannelRoomStore.cs"] = 113,
         ["TagSessionService.cs"] = 274,
         ["ChannelContactSessionService.cs"] = 111,
+        ["ChannelAccountRegistry.cs"] = 122,
         ["OmnichannelColorMapper.cs"] = 52,
     };
 
