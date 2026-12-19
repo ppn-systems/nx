@@ -63,6 +63,7 @@ internal static class WorkspaceModelMapper
                     loc.Get("QuoteOriginalSnippetFallback")),
             MentionsMe = mentionsMe,
             IsEdited = s.EditedAtUnixMs > 0,
+            ModSeq = s.ModSeq,
             IsRecalled = s.IsRecalled,
             IsPinned = s.IsPinned,
             Attachment = s.AttachmentObjectId == Guid.Empty || s.IsRecalled

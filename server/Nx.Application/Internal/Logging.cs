@@ -36,6 +36,18 @@ internal static partial class Logging
         long roomSeq);
 
     [LoggerMessage(
+        EventId = 2103,
+        Level = LogLevel.Debug,
+        Message = "Message edited OrganizationId={OrganizationId}, RoomId={RoomId}, MessageId={MessageId}, ModSeq={ModSeq}.")]
+    public static partial void MessageEdited(this ILogger logger, Guid organizationId, Guid roomId, Guid messageId, long modSeq);
+
+    [LoggerMessage(
+        EventId = 2104,
+        Level = LogLevel.Debug,
+        Message = "Message recalled OrganizationId={OrganizationId}, RoomId={RoomId}, MessageId={MessageId}, ModSeq={ModSeq}.")]
+    public static partial void MessageRecalled(this ILogger logger, Guid organizationId, Guid roomId, Guid messageId, long modSeq);
+
+    [LoggerMessage(
         EventId = 2201,
         Level = LogLevel.Information,
         Message = "Storage pending sweep removed {Count} abandoned upload(s) for organization {OrganizationId}.")]

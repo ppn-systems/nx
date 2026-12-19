@@ -36,6 +36,12 @@ public static class ChatOpCode
     /// <summary>Client request advancing the caller's monotonic read cursor in a room.</summary>
     public const ushort MarkRoomRead = 0x2012;
 
+    /// <summary>Client request editing the text body of the caller's own message.</summary>
+    public const ushort EditMessage = 0x2014;
+
+    /// <summary>Client request recalling (tombstoning) a message and erasing its content.</summary>
+    public const ushort RecallMessage = 0x2016;
+
     /// <summary>Client request synchronizing the caller's authoritative room list and unread state.</summary>
     public const ushort SyncRooms = 0x2020;
 

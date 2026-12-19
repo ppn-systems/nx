@@ -83,6 +83,9 @@ public enum AuditAction : byte
     /// <summary>An agent merged one or more omnichannel contacts into a surviving contact.</summary>
     ContactsMerged = 27,
 
+    /// <summary>A room moderator or administrator recalled another member's message.</summary>
+    ChatMessageRemovedByModerator = 29,
+
     /// <summary>An administrator requested a member data export.</summary>
     DataSubjectExportRequested = 35,
 
