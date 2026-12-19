@@ -8,14 +8,15 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
-using Nx.Abstractions.Persistence.Identity;
+using Nx.Abstractions.Persistence.OrgUnits;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Persistence.Chat;
+using Nx.Infrastructure.Persistence.Identity;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.OrgUnits;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IOrgUnitStore"/>. Every mutation is a single transaction under forced row-level security;

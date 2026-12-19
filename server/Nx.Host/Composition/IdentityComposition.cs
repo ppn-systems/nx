@@ -6,12 +6,12 @@ using Microsoft.Extensions.Logging;
 using Nalix.Hosting;
 using Npgsql;
 using Nx.Abstractions.Identity;
-using Nx.Abstractions.Persistence.Identity;
+using Nx.Abstractions.Persistence.OrgUnits;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
 using Nx.Handlers.Identity;
 using Nx.Handlers.Session;
-using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.OrgUnits;
 
 namespace Nx.Host.Composition;
 

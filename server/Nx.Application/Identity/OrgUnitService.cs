@@ -8,8 +8,9 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
-using Nx.Abstractions.Persistence.Identity;
+using Nx.Abstractions.Persistence.OrgUnits;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Internal;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
@@ -22,7 +23,7 @@ namespace Nx.Application.Identity;
 /// <see cref="Permissions.OrganizationUnitManage"/> node (never implied by member administration), then runs one store
 /// transaction; realtime fan-out happens only after that transaction commits and never fails the request.
 /// </summary>
-public sealed partial class OrgUnitService : IOrgUnitService
+public sealed class OrgUnitService : IOrgUnitService
 {
     private readonly IOrgUnitStore _store;
     private readonly IChatRealtimeNotifier _notifier;
@@ -293,13 +294,7 @@ public sealed partial class OrgUnitService : IOrgUnitService
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Commit first, then fan out best effort: correctness comes from SyncRooms. Ids only, no names.
-            RealtimeFanOutFailed(this._logger, ex, organizationId.Value, unitId, memberId.Value);
+            this._logger.OrgUnitRealtimeFanOutFailed(ex, organizationId.Value, unitId, memberId.Value);
         }
     }
-
-    [LoggerMessage(
-        EventId = 2301,
-        Level = LogLevel.Warning,
-        Message = "Organization unit realtime fan-out failed OrganizationId={OrganizationId}, UnitId={UnitId}, MemberId={MemberId}.")]
-    private static partial void RealtimeFanOutFailed(ILogger logger, Exception exception, Guid organizationId, Guid unitId, Guid memberId);
 }

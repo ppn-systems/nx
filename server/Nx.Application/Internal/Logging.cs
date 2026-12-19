@@ -52,4 +52,10 @@ internal static partial class Logging
         Level = LogLevel.Error,
         Message = "Storage pending sweep failed (scope {Scope}).")]
     public static partial void StoragePendingSweepFailed(this ILogger logger, Exception exception, string scope);
+
+    [LoggerMessage(
+        EventId = 2301,
+        Level = LogLevel.Warning,
+        Message = "Organization unit realtime fan-out failed OrganizationId={OrganizationId}, UnitId={UnitId}, MemberId={MemberId}.")]
+    public static partial void OrgUnitRealtimeFanOutFailed(this ILogger logger, Exception exception, Guid organizationId, Guid unitId, Guid memberId);
 }

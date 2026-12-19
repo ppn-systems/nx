@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.OrgUnits;
 
 /// <summary>Hand-written, fully parameterized SQL for organization units. Every statement filters <c>organization_id</c>.</summary>
 internal static class OrgUnitSql

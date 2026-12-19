@@ -9,7 +9,7 @@ using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Abstractions.Persistence.Identity;
+namespace Nx.Abstractions.Persistence.OrgUnits;
 
 /// <summary>
 /// Result of one organization-unit mutation transaction: the status plus the post-commit delta the service needs for realtime fan-out.
