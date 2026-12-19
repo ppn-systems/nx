@@ -15,6 +15,7 @@ using Nx.Connector.Messenger.Outbound;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Messenger.Runtime;
 
@@ -33,7 +34,7 @@ internal sealed class MessengerConnectorSupervisor
     private readonly IChannelAccountStore _accounts;
     private readonly IPostgresNotificationListener _listener;
     private readonly MessengerOutboundSender _sender;
-    private readonly MessengerOutboundDispatcher _dispatcher;
+    private readonly AccountPassPump<OrganizationId> _dispatcher;
     private readonly IMessengerMediaSignal _media;
     private readonly TimeSpan _sweepInterval;
     private readonly TimeProvider _time;
@@ -48,7 +49,6 @@ internal sealed class MessengerConnectorSupervisor
         IChannelAccountStore accounts,
         IPostgresNotificationListener listener,
         MessengerOutboundSender sender,
-        MessengerOutboundDispatcher dispatcher,
         IMessengerMediaSignal media,
         TimeSpan sweepInterval,
         TimeProvider time,
@@ -58,7 +58,6 @@ internal sealed class MessengerConnectorSupervisor
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(listener);
         ArgumentNullException.ThrowIfNull(sender);
-        ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(media);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
@@ -66,7 +65,9 @@ internal sealed class MessengerConnectorSupervisor
         _accounts = accounts;
         _listener = listener;
         _sender = sender;
-        _dispatcher = dispatcher;
+        _dispatcher = new AccountPassPump<OrganizationId>(
+            sender.ProcessAccountAsync,
+            (accountId, ex) => logger.OutboundPumpFailed(accountId, ex.GetType().Name));
         _media = media;
         _sweepInterval = sweepInterval;
         _time = time;
@@ -80,11 +81,13 @@ internal sealed class MessengerConnectorSupervisor
         return ex => logger.ListenerFailed(ex.GetType().Name);
     }
 
+    internal AccountPassPump<OrganizationId> Dispatcher => _dispatcher;
+
     /// <summary>Runs until <paramref name="ct"/> is cancelled, then waits up to 10 seconds for running pumps.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
         Task listen = _listener.RunAsync([OutboundChannel, InboundChannel], this.OnNotificationAsync, this.SweepAsync, ct);
-        Task periodic = this.PeriodicSweepAsync(ct);
+        Task periodic = PeriodicSweep.RunAsync(_sweepInterval, _time, this.SweepAsync, _logger.SweepFailed, ct);
         try
         {
             await Task.WhenAll(listen, periodic).ConfigureAwait(false);
@@ -155,22 +158,6 @@ internal sealed class MessengerConnectorSupervisor
 
         _managed = next;
         _mediaAccounts = nextMedia;
-    }
-
-    private async Task PeriodicSweepAsync(CancellationToken ct)
-    {
-        using PeriodicTimer timer = new(_sweepInterval, _time);
-        while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
-        {
-            try
-            {
-                await this.SweepAsync(ct).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _logger.SweepFailed(ex);
-            }
-        }
     }
 
     // Outbound payloads are "<organization>:<job>:<channelAccountId>"; inbound payloads are "<organization>:<eventId>". They are routing hints only, the

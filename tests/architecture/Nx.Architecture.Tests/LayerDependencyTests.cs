@@ -43,11 +43,12 @@ public sealed partial class LayerDependencyTests
     private static readonly Dictionary<string, string[]> s_allowedSatelliteReferences = new(StringComparer.Ordinal)
     {
         ["Nx.Sidecar"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure"],
-        ["Nx.Connector.Zalo"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure", "Nx.Satellites.Http", "Nx.Satellites.Media"],
-        ["Nx.Connector.Messenger"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure", "Nx.Satellites.Http", "Nx.Satellites.Media"],
+        ["Nx.Connector.Zalo"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure", "Nx.Satellites.Http", "Nx.Satellites.Media", "Nx.Satellites.Runtime"],
+        ["Nx.Connector.Messenger"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure", "Nx.Satellites.Http", "Nx.Satellites.Media", "Nx.Satellites.Runtime"],
         ["Nx.FCM"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure"],
         ["Nx.Satellites.Http"] = [],
         ["Nx.Satellites.Media"] = [],
+        ["Nx.Satellites.Runtime"] = [],
     };
 
     private static readonly Dictionary<string, string[]> s_allowedClientReferences = new(StringComparer.Ordinal)
@@ -237,6 +238,15 @@ public sealed partial class LayerDependencyTests
     public void SatelliteHttpLibrary_ReferencesNoProjectsOrPackages()
     {
         ProductionProject project = Assert.Single(RepositoryLayout.Projects, static p => p.AssemblyName == "Nx.Satellites.Http");
+
+        Assert.Empty(project.ProjectReferences);
+        Assert.Empty(project.PackageReferences);
+    }
+
+    [Fact]
+    public void SatelliteRuntimeLibrary_ReferencesNoProjectsOrPackages()
+    {
+        ProductionProject project = Assert.Single(RepositoryLayout.Projects, static p => p.AssemblyName == "Nx.Satellites.Runtime");
 
         Assert.Empty(project.ProjectReferences);
         Assert.Empty(project.PackageReferences);
