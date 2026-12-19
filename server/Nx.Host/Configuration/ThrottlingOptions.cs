@@ -10,7 +10,7 @@ using Nalix.Runtime.Options;
 namespace Nx.Host.Configuration;
 
 /// <summary>
-/// Per-client-address throttling: connection quotas and the global (framework-packet) token bucket. Defaults are sized for an office behind one NAT address.
+/// Throttling: per-address connection quotas, plus per-connection token buckets (<see cref="RateLimitPartition.Connection"/>) with a soft-only per-address aggregate. Rate-limit numbers are per connection, so an office behind one NAT address does not share a bucket.
 /// </summary>
 internal sealed class ThrottlingOptions
 {
@@ -18,23 +18,27 @@ internal sealed class ThrottlingOptions
     internal const string ConnectAttemptsVariable = "NX_CONNECT_ATTEMPTS_PER_IP_WINDOW";
     internal const string RateLimitCapacityVariable = "NX_RATE_LIMIT_CAPACITY";
     internal const string RateLimitRefillVariable = "NX_RATE_LIMIT_REFILL_PER_SECOND";
+    internal const string RateLimitAggregateMultiplierVariable = "NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER";
 
     public int MaxConnectionsPerIp { get; init; } = 600;
 
     public int ConnectAttemptsPerWindow { get; init; } = 1500;
 
-    public int RateLimitCapacity { get; init; } = 1500;
+    public int RateLimitCapacity { get; init; } = 64;
 
-    public int RateLimitRefillPerSecond { get; init; } = 200;
+    public int RateLimitRefillPerSecond { get; init; } = 32;
 
-    /// <summary>Parses the four environment values; empty means default, and errors name the variable only, never the value.</summary>
-    internal static ThrottlingOptions Parse(string? perIp, string? window, string? capacity, string? refill)
+    public int RateLimitAggregateMultiplier { get; init; } = 100;
+
+    /// <summary>Parses the five environment values; empty means default, and errors name the variable only, never the value.</summary>
+    internal static ThrottlingOptions Parse(string? perIp, string? window, string? capacity, string? refill, string? aggregateMultiplier)
         => new()
         {
             MaxConnectionsPerIp = ParseInt(perIp, MaxConnectionsPerIpVariable, 600, 1, 10_000),
             ConnectAttemptsPerWindow = ParseInt(window, ConnectAttemptsVariable, 1500, 1, 1_000_000),
-            RateLimitCapacity = ParseInt(capacity, RateLimitCapacityVariable, 1500, 1, 1_000_000),
-            RateLimitRefillPerSecond = ParseInt(refill, RateLimitRefillVariable, 200, 1, 100_000),
+            RateLimitCapacity = ParseInt(capacity, RateLimitCapacityVariable, 64, 1, 1_000_000),
+            RateLimitRefillPerSecond = ParseInt(refill, RateLimitRefillVariable, 32, 1, 100_000),
+            RateLimitAggregateMultiplier = ParseInt(aggregateMultiplier, RateLimitAggregateMultiplierVariable, 100, 0, 10_000),
         };
 
     private static int ParseInt(string? raw, string variable, int fallback, int min, int max)
@@ -53,12 +57,14 @@ internal sealed class ThrottlingOptions
     }
 
     /// <summary>Sets every connection-quota field explicitly: Nalix option instances are process-wide, so a host must not inherit a previous host's values.</summary>
-    internal INetworkApplicationBuilder Apply(INetworkApplicationBuilder builder)
+    internal INetworkApplicationBuilder Apply(INetworkApplicationBuilder builder, int maxConnections)
     {
         int perIp = this.MaxConnectionsPerIp;
         int window = this.ConnectAttemptsPerWindow;
         int capacity = this.RateLimitCapacity;
         int refill = this.RateLimitRefillPerSecond;
+        int aggregate = this.RateLimitAggregateMultiplier;
+        int trackedEndpoints = TrackedEndpointBudget(maxConnections);
         _ = builder.Configure<ConnectionQuotaOptions>(o =>
         {
             o.MaxConnectionsPerIpAddress = perIp;
@@ -68,13 +74,20 @@ internal sealed class ThrottlingOptions
             o.MinConnectionIntervalMs = 0;
         });
 
-        // Only the global bucket fields: HardLockoutSeconds and MaxSoftViolations also feed every attributed handler's default.
+        // Per-connection buckets with a soft-only per-IP aggregate. Only these fields: HardLockoutSeconds and MaxSoftViolations also feed every attributed handler's default.
         _ = builder.Configure<TokenBucketOptions>(o =>
         {
             o.CapacityTokens = capacity;
             o.RefillTokensPerSecond = refill;
+            o.Partition = RateLimitPartition.Connection;
+            o.EndpointAggregateMultiplier = aggregate;
+            o.MaxTrackedEndpoints = trackedEndpoints;
         });
 
         return builder;
     }
+
+    // Budget: 128 opcode keys per connection + 128 per-IP aggregate keys, clamped to 100,000 .. 4,000,000.
+    // Past the cap Nalix denies new keys (fail closed), so this must cover live connections x limited opcodes.
+    internal static int TrackedEndpointBudget(int maxConnections) => (int)Math.Clamp(maxConnections * 256L, 100_000L, 4_000_000L);
 }

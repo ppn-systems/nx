@@ -102,7 +102,7 @@ short-circuits. Register with `ConfigureDispatchOptions(o => o.WithMiddleware(in
 | :--- | :--- | :--- | :--- | :--- |
 | -50 | `PermissionMiddleware` | Nalix (fixed) | Coarse `PermissionLevel` gate, fail-closed. | — |
 | 10 | `ProtocolGateMiddleware` | `Nx.Handlers` | Allow Nalix `< 0x0100`, `WireHello` (`0x7F01`), and connections with `WireHello` accepted on **this** `ConnectionId`; disconnect otherwise. | Read the DB; trust connection attributes (copied on resume). |
-| 50 | `RateLimitMiddleware` | Nalix (standard) | Per-address token buckets from `[PacketRateLimit]` plus one global bucket (`NX_RATE_LIMIT_CAPACITY` / `NX_RATE_LIMIT_REFILL_PER_SECOND`). | — |
+| 50 | `RateLimitMiddleware` | Nalix (standard) | Per-connection token buckets (`Partition = Connection`) from `[PacketRateLimit]` plus a per-connection global bucket (`NX_RATE_LIMIT_CAPACITY` 64 / `NX_RATE_LIMIT_REFILL_PER_SECOND` 32) and a soft per-IP aggregate (`NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER` 100). | — |
 | 75 | `TimeoutMiddleware` | Nalix (fixed) | Enforce `[PacketTimeout]`. | — |
 | 100 | `OrganizationScopeMiddleware` | `Nx.Handlers` | Resolve principal/organization from registry; evaluate `[NxRequire]` against role/capabilities; reject unauthenticated/forbidden targets with `MutationResult`. | DB round-trips per packet. |
 | 110 | `HandlerFaultMiddleware` | `Nx.Handlers` | Catch unhandled middleware exceptions, log with correlation ID, and reply with `OpStatus.Fault`. Note: in Nalix 14.4.3, terminal `AwaitHandlerAndRespondAsync` catches handler exceptions internally, invokes `WithErrorHandling`, and emits a `Control` `FAIL` directive. | Swallow `OperationCanceledException` silently without tracking; log secrets or message bodies. |

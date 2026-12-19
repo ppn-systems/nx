@@ -43,7 +43,7 @@ public sealed class ConnectionQuotaWebSocketIntegrationTests
     [Fact]
     public async Task ForwardedAddress_QuotaOfThree_RefusesTheFourthAndStillAdmitsAnotherAddress()
     {
-        await this.RunAsync(ThrottlingOptions.Parse("3", "100", null, null), async connect =>
+        await this.RunAsync(ThrottlingOptions.Parse("3", "100", null, null, null), async connect =>
         {
             for (int i = 0; i < 3; i++)
             {
@@ -58,9 +58,28 @@ public sealed class ConnectionQuotaWebSocketIntegrationTests
     [Fact]
     public async Task Apply_SetsGlobalBucketThroughStandardTokenBucketOptions()
     {
-        await this.RunAsync(ThrottlingOptions.Parse(null, null, "321", "45"), _ =>
+        await this.RunAsync(ThrottlingOptions.Parse(null, null, "321", "45", null), _ =>
         {
             TokenBucketOptions bucket = ConfigurationManager.Instance.Get<TokenBucketOptions>();
+            Assert.Equal(RateLimitPartition.Connection, bucket.Partition);
+            Assert.Equal(100, bucket.EndpointAggregateMultiplier);
+            Assert.Equal(100_000, bucket.MaxTrackedEndpoints);
+            Assert.Equal(321, bucket.CapacityTokens);
+            Assert.Equal(45.0, bucket.RefillTokensPerSecond);
+            Assert.Equal(30, bucket.HardLockoutSeconds);
+            Assert.Equal(5, bucket.MaxSoftViolations);
+            return Task.CompletedTask;
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Apply_SetsConnectionPartitionAndAggregateThroughStandardTokenBucketOptions()
+    {
+        await this.RunAsync(ThrottlingOptions.Parse(null, null, "321", "45", "7"), _ =>
+        {
+            TokenBucketOptions bucket = ConfigurationManager.Instance.Get<TokenBucketOptions>();
+            Assert.Equal(RateLimitPartition.Connection, bucket.Partition);
+            Assert.Equal(7, bucket.EndpointAggregateMultiplier);
             Assert.Equal(321, bucket.CapacityTokens);
             Assert.Equal(45.0, bucket.RefillTokensPerSecond);
             Assert.Equal(30, bucket.HardLockoutSeconds);
