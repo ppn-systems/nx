@@ -147,7 +147,7 @@ public sealed class QuickReplyService : IQuickReplyService
             Scope = command.Scope,
             OwnerMemberId = personal ? context.MemberId.Value : null,
             TopicId = command.TopicId == Guid.Empty ? null : command.TopicId,
-            Shortcut = QuickReplyTemplateRenderer.FoldShortcut(command.Shortcut),
+            Shortcut = QuickReplyRules.FoldShortcut(command.Shortcut),
             Title = command.Title.Trim(),
             Body = command.Body,
             AttachmentObjectIds = [.. command.AttachmentObjectIds],
@@ -287,11 +287,11 @@ public sealed class QuickReplyService : IQuickReplyService
         ArgumentNullException.ThrowIfNull(command.AttachmentObjectIds);
 
         string title = command.Title.Trim();
-        if (!QuickReplyTemplateRenderer.IsValidShortcut(command.Shortcut)
+        if (!QuickReplyRules.IsValidShortcut(command.Shortcut)
             || title.Length is < 1 or > TitleMaxLength
-            || command.Body.Length > QuickReplyTemplateRenderer.BodyMaxLength
-            || !QuickReplyTemplateRenderer.TryValidate(command.Body, out _)
-            || command.AttachmentObjectIds.Count > QuickReplyTemplateRenderer.MaxAttachments
+            || command.Body.Length > QuickReplyRules.BodyMaxLength
+            || !QuickReplyRules.TryValidate(command.Body, out _)
+            || command.AttachmentObjectIds.Count > QuickReplyRules.MaxAttachments
             || command.AttachmentObjectIds.Distinct().Count() != command.AttachmentObjectIds.Count
             || (command.Body.Trim().Length == 0 && command.AttachmentObjectIds.Count == 0))
         {
