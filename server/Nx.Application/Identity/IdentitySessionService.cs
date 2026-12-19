@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -39,6 +40,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
     private readonly ILogger<IdentitySessionService> _logger;
     private readonly string _dummyPasswordHash;
     private readonly IPushDeviceRegistry? _pushDevices;
+    private readonly IIdentityAuditWriter? _auditWriter;
 
     /// <summary>Initializes a new <see cref="IdentitySessionService"/>.</summary>
     public IdentitySessionService(
@@ -51,7 +53,8 @@ public sealed class IdentitySessionService : IIdentitySessionService
         ISessionRealtimeControl realtimeControl,
         TimeProvider timeProvider,
         ILogger<IdentitySessionService> logger,
-        IPushDeviceRegistry? pushDevices = null)
+        IPushDeviceRegistry? pushDevices = null,
+        IIdentityAuditWriter? auditWriter = null)
     {
         ArgumentNullException.ThrowIfNull(organizationStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
@@ -73,6 +76,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
         _timeProvider = timeProvider;
         _logger = logger;
         _pushDevices = pushDevices;
+        _auditWriter = auditWriter;
         _dummyPasswordHash = Pbkdf2.Encoded.Hash("nx-constant-time-dummy-password-guard");
     }
 
@@ -117,7 +121,14 @@ public sealed class IdentitySessionService : IIdentitySessionService
         if (!hashPresent || !passwordMatches || organization is null || member is null)
         {
             bool disconnect = _authThrottle.RecordFailedAttempt(command.ConnectionKey);
-            _authThrottle.RecordAccountFailure(accountKey, now);
+            TimeSpan lockout = _authThrottle.RecordAccountFailure(accountKey, now);
+            if (organization is not null)
+            {
+                // Awaited on every path that has an organization (unknown e-mail included), so the write cost
+                // does not reveal whether the address exists. Unknown organization slugs are never logged.
+                await this.AppendSignInFailureAsync(organization.Id, member?.Id, IdentityAuthFailure.InvalidCredentials, lockout, now, ct).ConfigureAwait(false);
+            }
+
             return new SignInWithPasswordOutcome
             {
                 Succeeded = false,
@@ -129,11 +140,13 @@ public sealed class IdentitySessionService : IIdentitySessionService
         // The password is proven: only now may the account state be revealed.
         if (organization.Status == OrganizationStatus.Suspended)
         {
+            await this.AppendSignInFailureAsync(organization.Id, member.Id, IdentityAuthFailure.OrganizationSuspended, TimeSpan.Zero, now, ct).ConfigureAwait(false);
             return new SignInWithPasswordOutcome { Succeeded = false, Failure = IdentityAuthFailure.OrganizationSuspended };
         }
 
         if (member.Status != MemberStatus.Active && member.Status != MemberStatus.Invited)
         {
+            await this.AppendSignInFailureAsync(organization.Id, member.Id, IdentityAuthFailure.AccountDisabled, TimeSpan.Zero, now, ct).ConfigureAwait(false);
             return new SignInWithPasswordOutcome { Succeeded = false, Failure = IdentityAuthFailure.AccountDisabled };
         }
 
@@ -183,6 +196,56 @@ public sealed class IdentitySessionService : IIdentitySessionService
             HomeWebSocketUrl = organization.HomeWebSocketUrl ?? string.Empty,
         };
     }
+
+    /// <summary>
+    /// Appends the failed sign-in row (and a lockout row when <paramref name="lockout"/> is positive). Ids and integer
+    /// codes only: never the e-mail, slug, password, device name, connection key or any hash. An audit outage must not
+    /// change the sign-in reply, so non-cancellation failures are logged by exception type only.
+    /// </summary>
+    private async Task AppendSignInFailureAsync(
+        OrganizationId organizationId,
+        MemberId? memberId,
+        IdentityAuthFailure failure,
+        TimeSpan lockout,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        if (_auditWriter is null)
+        {
+            return;
+        }
+
+        try
+        {
+            string failedDetail = string.Create(CultureInfo.InvariantCulture, $"{{\"failure\":{(int)failure}}}");
+            await _auditWriter
+                .AppendAsync(
+                    organizationId,
+                    AuditLogEntry.Create(organizationId, memberId, AuditAction.PasswordSignInFailed, now, targetMemberId: memberId, detailJson: failedDetail),
+                    ct)
+                .ConfigureAwait(false);
+
+            if (lockout > TimeSpan.Zero)
+            {
+                string lockedDetail = string.Create(CultureInfo.InvariantCulture, $"{{\"lockoutSeconds\":{(int)lockout.TotalSeconds}}}");
+                await _auditWriter
+                    .AppendAsync(
+                        organizationId,
+                        AuditLogEntry.Create(organizationId, memberId, AuditAction.SignInLockedOut, now, targetMemberId: memberId, detailJson: lockedDetail),
+                        ct)
+                    .ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            s_signInAuditFailed(_logger, ex.GetType().Name, null);
+        }
+    }
+
+    private static readonly Action<ILogger, string, Exception?> s_signInAuditFailed = LoggerMessage.Define<string>(
+        LogLevel.Warning,
+        new EventId(2002, "SignInAuditFailed"),
+        "Could not append the failed sign-in audit row ({ExceptionType}).");
 
     /// <inheritdoc />
     public async Task<AuthenticateSessionOutcome> AuthenticateSessionAsync(

@@ -211,12 +211,12 @@ public sealed class SignInHardeningServiceTests
         string locked = ConnectionAuthThrottle.BuildAccountKey("org", "locked@a.vn");
         for (int i = 0; i < ConnectionAuthThrottle.MaxFailedAttemptsPerAccount; i++)
         {
-            throttle.RecordAccountFailure(locked, now);
+            _ = throttle.RecordAccountFailure(locked, now);
         }
 
         for (int i = 0; i < ConnectionAuthThrottle.MaxTrackedAccounts + 500; i++)
         {
-            throttle.RecordAccountFailure(ConnectionAuthThrottle.BuildAccountKey("org", $"u{i}@a.vn"), now);
+            _ = throttle.RecordAccountFailure(ConnectionAuthThrottle.BuildAccountKey("org", $"u{i}@a.vn"), now);
             Assert.True(throttle.TrackedAccountCount <= ConnectionAuthThrottle.MaxTrackedAccounts);
         }
 
@@ -227,7 +227,7 @@ public sealed class SignInHardeningServiceTests
         int newKeys = ConnectionAuthThrottle.MaxTrackedAccounts / 2;
         for (int i = 0; i < newKeys; i++)
         {
-            throttle.RecordAccountFailure(ConnectionAuthThrottle.BuildAccountKey("org", $"fresh{i}@a.vn"), now);
+            _ = throttle.RecordAccountFailure(ConnectionAuthThrottle.BuildAccountKey("org", $"fresh{i}@a.vn"), now);
         }
 
         Assert.False(throttle.IsAccountLocked(locked, now));

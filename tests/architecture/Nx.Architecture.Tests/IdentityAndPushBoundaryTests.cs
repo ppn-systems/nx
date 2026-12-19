@@ -46,12 +46,14 @@ public sealed class IdentityAndPushBoundaryTests
             [
                 "PostgresDeviceSessionStore",
                 "PostgresIdentityAuditReader",
+                "PostgresIdentityAuditWriter",
                 "PostgresMemberAdministrationStore",
                 "PostgresMemberCredentialStore",
                 "PostgresMemberDirectory",
                 "PostgresMemberRoleBatchStore",
                 "PostgresOrganizationRoleStore",
                 "PostgresOrganizationStore",
+                "PostgresPrivacyNoticeStore",
             ],
             singlePort);
 
@@ -79,11 +81,13 @@ public sealed class IdentityAndPushBoundaryTests
             [
                 "IDeviceSessionStore",
                 "IIdentityAuditReader",
+                "IIdentityAuditWriter",
                 "IMemberAdministrationStore",
                 "IMemberCredentialStore",
                 "IMemberRoleBatchStore",
                 "IOrganizationRoleStore",
                 "IOrganizationStore",
+                "IPrivacyNoticeStore",
             ],
             ports.Select(static t => t.Name));
 
