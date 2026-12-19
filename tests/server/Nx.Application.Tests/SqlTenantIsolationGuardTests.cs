@@ -134,6 +134,7 @@ public sealed class SqlTenantIsolationGuardTests
             nameof(RoutingSql.GetSettings),
             nameof(RoutingSql.UpsertSettings),
             nameof(RoutingSql.GetAgents),
+            nameof(RoutingSql.ListPoolMemberIds),
             nameof(RoutingSql.DeleteRemovedAgents),
             nameof(RoutingSql.UpsertAgent),
             nameof(RoutingSql.DeleteCycle),

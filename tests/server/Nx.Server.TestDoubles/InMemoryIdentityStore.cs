@@ -88,6 +88,27 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
+    public Task<IReadOnlyDictionary<MemberId, MemberStatus>> GetMemberStatusesAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<MemberId> memberIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(memberIds);
+        lock (_gate)
+        {
+            Dictionary<MemberId, MemberStatus> statuses = [];
+            for (int i = 0; i < memberIds.Count; i++)
+            {
+                if (_members.TryGetValue((organizationId, memberIds[i]), out MemberRecord? member))
+                {
+                    statuses[memberIds[i]] = member.Status;
+                }
+            }
+
+            return Task.FromResult<IReadOnlyDictionary<MemberId, MemberStatus>>(statuses);
+        }
+    }
+
     public Task<IReadOnlyList<MemberRecord>> ListActiveMembersAsync(
         OrganizationId organizationId,
         int limit = 200,

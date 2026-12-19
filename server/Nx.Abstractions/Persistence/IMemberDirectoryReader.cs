@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -25,6 +26,16 @@ public interface IMemberDirectoryReader
     Task<MemberRecord?> GetMemberAsync(
         OrganizationId organizationId,
         MemberId memberId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Reads the statuses of <paramref name="memberIds"/> strictly inside <paramref name="organizationId"/> in one round trip.
+    /// Ids that do not exist (or exist only in another organization) are absent from the result; an empty input returns
+    /// an empty dictionary without a round trip. The caller bounds the list.
+    /// </summary>
+    Task<IReadOnlyDictionary<MemberId, MemberStatus>> GetMemberStatusesAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<MemberId> memberIds,
         CancellationToken ct = default);
 
     /// <summary>
