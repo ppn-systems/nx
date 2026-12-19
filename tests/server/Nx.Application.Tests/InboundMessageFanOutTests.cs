@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -18,6 +17,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
+using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -27,6 +27,7 @@ public sealed class InboundMessageFanOutTests
 {
     private const string SecretText = "secret customer text";
     private const string ContactName = "Khách Hàng";
+    private const string ContactPhone = "+84 900 000 123";
 
     private readonly OrganizationId _org = OrganizationId.NewVersion7();
     private readonly Guid _conversationId = Guid.CreateVersion7();
@@ -151,7 +152,9 @@ public sealed class InboundMessageFanOutTests
         Assert.Contains("Stage=" + stage, entry.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(SecretText, entry.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(ContactName, entry.Message, StringComparison.Ordinal);
-        Assert.DoesNotMatch(new Regex(@"\d{9,}", RegexOptions.None, TimeSpan.FromSeconds(1)), entry.Message.Replace(this._org.Value.ToString(), string.Empty, StringComparison.OrdinalIgnoreCase).Replace(this._conversationId.ToString(), string.Empty, StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(ContactPhone, entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("900 000 123", entry.Message, StringComparison.Ordinal);
+        Assert.False(LogPrivacy.ContainsDigitRun(entry.Message, 9), "Log message holds a phone-like digit run: " + LogPrivacy.StripIdentifiers(entry.Message));
     }
 
     [Fact]
@@ -216,7 +219,7 @@ public sealed class InboundMessageFanOutTests
             ProviderThreadId = "thread-1",
             State = ConversationState.Open,
         };
-        this._contact = new ContactProfile { Id = contactId, DisplayName = ContactName, ConversationIds = [this._conversationId] };
+        this._contact = new ContactProfile { Id = contactId, DisplayName = ContactName, Phone = ContactPhone, ConversationIds = [this._conversationId] };
         _ = this._messages
             .GetMessageBySeqAsync(this._org, this._conversationId, 7, Arg.Any<CancellationToken>())
             .Returns(new ChannelMessageRecord
