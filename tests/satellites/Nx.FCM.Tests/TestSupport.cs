@@ -126,8 +126,38 @@ internal sealed class FakePushStore : IPushDeliveryStore
     public Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<OrganizationId>>([Samples.Org]);
 
+    public Dictionary<Guid, Queue<IReadOnlyList<PushJob>>> ClaimScript { get; } = [];
+
+    public List<Guid> ClaimedOrganizations { get; } = [];
+
+    public Func<OrganizationId, Exception?>? ClaimFault { get; set; }
+
+    public int ExpireResult { get; set; }
+
     public Task<IReadOnlyList<PushJob>> ClaimPushJobsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
-        => Task.FromResult<IReadOnlyList<PushJob>>([]);
+    {
+        lock (this.ClaimedOrganizations)
+        {
+            this.ClaimedOrganizations.Add(organizationId.Value);
+            this.Calls.Add("claim");
+        }
+
+        Exception? fault = this.ClaimFault?.Invoke(organizationId);
+        if (fault is not null)
+        {
+            return Task.FromException<IReadOnlyList<PushJob>>(fault);
+        }
+
+        lock (this.ClaimedOrganizations)
+        {
+            if (this.ClaimScript.TryGetValue(organizationId.Value, out Queue<IReadOnlyList<PushJob>>? queue) && queue.Count > 0)
+            {
+                return Task.FromResult(queue.Dequeue());
+            }
+        }
+
+        return Task.FromResult<IReadOnlyList<PushJob>>([]);
+    }
 
     public Task<IReadOnlyList<PushDeviceRecord>> ListActiveDevicesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<PushDeviceRecord>>([]);
@@ -172,7 +202,27 @@ internal sealed class FakePushStore : IPushDeliveryStore
         => Task.FromResult(device);
 
     public Task<int> ReleaseStaleClaimsAsync(OrganizationId organizationId, TimeSpan olderThan, CancellationToken ct = default)
-        => Task.FromResult(0);
+    {
+        lock (this.ClaimedOrganizations)
+        {
+            this.Calls.Add("release");
+        }
+
+        return Task.FromResult(0);
+    }
+
+    public Task<int> ExpireStalePushJobsAsync(OrganizationId organizationId, TimeSpan maxAge, CancellationToken ct = default)
+    {
+        lock (this.ClaimedOrganizations)
+        {
+            this.Calls.Add("expire");
+            this.Expired.Add(("expire", maxAge));
+        }
+
+        return Task.FromResult(this.ExpireResult);
+    }
+
+    public List<(string Op, TimeSpan MaxAge)> Expired { get; } = [];
 }
 
 /// <summary>Scripted <see cref="IPushSender"/>.</summary>

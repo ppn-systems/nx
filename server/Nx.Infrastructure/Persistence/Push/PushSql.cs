@@ -84,6 +84,14 @@ internal static class PushSql
         WHERE organization_id = $1 AND state = {PushDeliveryStateSending} AND claimed_at < $2;
         """;
 
+    // Pending rows that have been due for longer than the max age are failed instead of sent as a stale notification.
+    internal const string ExpireStalePushJobs = $"""
+        UPDATE notification_outbox
+        SET state = {PushDeliveryStateFailed}, last_error = 'expired'
+        WHERE organization_id = $1 AND state = {PushDeliveryStatePending}
+          AND due_at < now() - make_interval(secs => $2::double precision);
+        """;
+
     // ---- Devices ----
 
     internal const string MarkDeviceSuccess = """

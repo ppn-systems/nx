@@ -25,13 +25,22 @@ internal sealed class PushWorker
     internal const int ClaimBatchSize = 100;
 
     private static readonly TimeSpan s_sweepInterval = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan s_staleClaimAge = TimeSpan.FromMinutes(5);
+
+    /// <summary>A claim older than this is considered abandoned and returned to pending.</summary>
+    internal static readonly TimeSpan StaleClaimAge = TimeSpan.FromMinutes(5);
+
+    /// <summary>Hard deadline for dispatching one job; must stay at most half of <see cref="StaleClaimAge"/>.</summary>
+    internal static readonly TimeSpan JobDispatchTimeout = TimeSpan.FromMinutes(2);
+
+    /// <summary>Pending jobs due for longer than this are failed with code <c>expired</c> instead of being sent (owner-reviewable default).</summary>
+    internal static readonly TimeSpan MaxJobAge = TimeSpan.FromHours(1);
 
     private readonly IPushDeliveryStore _store;
     private readonly IPostgresNotificationListener _listener;
     private readonly PushDispatcher _dispatcher;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
+    private readonly TimeSpan _jobDispatchTimeout;
     private readonly Channel<OrganizationId> _queue = Channel.CreateUnbounded<OrganizationId>(new UnboundedChannelOptions { SingleReader = true });
     private readonly HashSet<Guid> _queued = [];
     private readonly Lock _queuedGate = new();
@@ -41,8 +50,10 @@ internal sealed class PushWorker
         IPostgresNotificationListener listener,
         PushDispatcher dispatcher,
         TimeProvider timeProvider,
-        ILogger logger)
+        ILogger logger,
+        TimeSpan? jobDispatchTimeout = null)
     {
+        _jobDispatchTimeout = jobDispatchTimeout ?? JobDispatchTimeout;
         _store = store;
         _listener = listener;
         _dispatcher = dispatcher;
@@ -52,8 +63,9 @@ internal sealed class PushWorker
 
     public async Task RunAsync(CancellationToken ct)
     {
-        Task consumer = this.ConsumeAsync(ct);
-        Task sweeper = this.SweepLoopAsync(ct);
+        using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        Task consumer = this.ConsumeAsync(stop.Token);
+        Task sweeper = this.SweepLoopAsync(stop.Token);
         Task listenTask = _listener.RunAsync(
             [ChannelName],
             (_, payload, _) =>
@@ -68,7 +80,7 @@ internal sealed class PushWorker
                 return Task.CompletedTask;
             },
             this.SweepAsync,
-            ct);
+            stop.Token);
 
         try
         {
@@ -76,10 +88,24 @@ internal sealed class PushWorker
         }
         finally
         {
+            await stop.CancelAsync().ConfigureAwait(false);
             _ = _queue.Writer.TryComplete();
         }
 
-        await Task.WhenAll(consumer, sweeper, listenTask).ConfigureAwait(false);
+        try
+        {
+            // A faulted component's own exception surfaces here first.
+            await Task.WhenAll(consumer, sweeper, listenTask).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            // Siblings cancelled by the stop token.
+        }
+
+        if (!ct.IsCancellationRequested)
+        {
+            throw new InvalidOperationException("A push worker component stopped unexpectedly.");
+        }
     }
 
     internal void Enqueue(OrganizationId org)
@@ -95,36 +121,44 @@ internal sealed class PushWorker
         _ = _queue.Writer.TryWrite(org);
     }
 
-    internal async Task ProcessOrganizationAsync(OrganizationId org, CancellationToken ct)
+    /// <summary>Processes one batch for the organization; returns <see langword="true"/> when the batch was full (more may be pending).</summary>
+    internal async Task<bool> ProcessOrganizationAsync(OrganizationId org, CancellationToken ct)
     {
-        _ = await _store.ReleaseStaleClaimsAsync(org, s_staleClaimAge, ct).ConfigureAwait(false);
-        while (!ct.IsCancellationRequested)
+        _ = await _store.ReleaseStaleClaimsAsync(org, StaleClaimAge, ct).ConfigureAwait(false);
+        int expired = await _store.ExpireStalePushJobsAsync(org, MaxJobAge, ct).ConfigureAwait(false);
+        if (expired > 0)
         {
-            IReadOnlyList<PushJob> jobs = await _store.ClaimPushJobsAsync(org, ClaimBatchSize, ct).ConfigureAwait(false);
-            if (jobs.Count == 0)
-            {
-                return;
-            }
-
-            Task[] tasks = new Task[jobs.Count];
-            for (int i = 0; i < jobs.Count; i++)
-            {
-                tasks[i] = this.DispatchSafeAsync(jobs[i], ct);
-            }
-
-            await Task.WhenAll(tasks).ConfigureAwait(false);
-            if (jobs.Count < ClaimBatchSize)
-            {
-                return;
-            }
+            _logger.PushJobsExpired(org.Value, expired);
         }
+
+        IReadOnlyList<PushJob> jobs = await _store.ClaimPushJobsAsync(org, ClaimBatchSize, ct).ConfigureAwait(false);
+        if (jobs.Count == 0)
+        {
+            return false;
+        }
+
+        Task[] tasks = new Task[jobs.Count];
+        for (int i = 0; i < jobs.Count; i++)
+        {
+            tasks[i] = this.DispatchSafeAsync(jobs[i], ct);
+        }
+
+        await Task.WhenAll(tasks).ConfigureAwait(false);
+        return jobs.Count == ClaimBatchSize;
     }
 
     private async Task DispatchSafeAsync(PushJob job, CancellationToken ct)
     {
+        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(_jobDispatchTimeout);
         try
         {
-            await _dispatcher.DispatchAsync(job, ct).ConfigureAwait(false);
+            await _dispatcher.DispatchAsync(job, deadline.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // Left 'sending'; the stale-claim sweep recovers it (at-least-once).
+            _logger.PushJobDispatchTimedOut(job.Entry.Id);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
@@ -146,9 +180,14 @@ internal sealed class PushWorker
 
                 try
                 {
-                    await this.ProcessOrganizationAsync(org, ct).ConfigureAwait(false);
+                    bool more = await this.ProcessOrganizationAsync(org, ct).ConfigureAwait(false);
+                    if (more)
+                    {
+                        // Tail of the queue: every organization queued meanwhile gets a turn first.
+                        this.Enqueue(org);
+                    }
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+                catch (Exception ex) when (ex is not OutOfMemoryException && !(ex is OperationCanceledException && ct.IsCancellationRequested))
                 {
                     _logger.PushOrganizationFailed(org.Value, ex.GetType().Name);
                 }
