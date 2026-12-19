@@ -8,7 +8,7 @@ using Xunit;
 namespace Nx.Application.Tests;
 
 /// <summary>Ties the wire-level cap on <c>SetOrgUnitMembers</c> to the domain cap (layering forbids sharing one constant).</summary>
-public sealed class OrgUnitLimitsTests
+public sealed class OrganizationUnitLimitsTests
 {
     [Fact]
     public void WireCap_EqualsDomainCap()

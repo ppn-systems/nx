@@ -36,7 +36,7 @@ public sealed class OrgUnitWebSocketIntegrationTests : IAsyncLifetime
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _store = new();
     private InMemoryChatStore _chat = null!;
-    private CountingOrgUnitStore _units = null!;
+    private CountingOrganizationUnitStore _units = null!;
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57370/ws/");
@@ -91,7 +91,7 @@ public sealed class OrgUnitWebSocketIntegrationTests : IAsyncLifetime
             },
             orgUnitFactory: realtime =>
             {
-                _units = new CountingOrgUnitStore(new InMemoryOrgUnitStore(_chat, _store));
+                _units = new CountingOrganizationUnitStore(new InMemoryOrgUnitStore(_chat, _store));
                 return new OrgUnitService(_units, realtime, realtime, _time, NullLogger.Instance);
             },
             chatFactory: realtime => ChatComposition.CreateChatRoomService(
@@ -195,7 +195,7 @@ public sealed class OrgUnitWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SetOrgUnitMembers_AboveWireCap_IsRejectedBeforeHandler_StoreNeverCalled()
+    public async Task SetOrganizationUnitMembers_AboveWireCap_IsRejectedBeforeHandler_StoreNeverCalled()
     {
         SocketSession owner = this.CreateClient();
         try
@@ -230,7 +230,7 @@ public sealed class OrgUnitWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SetOrgUnitMembers_ExactlyMax_PassesValidator()
+    public async Task SetOrganizationUnitMembers_ExactlyMax_PassesValidator()
     {
         SocketSession owner = this.CreateClient();
         try
@@ -307,7 +307,7 @@ public sealed class OrgUnitWebSocketIntegrationTests : IAsyncLifetime
 }
 
 /// <summary>Delegating org-unit store that counts <see cref="IOrgUnitStore.SetUnitMembersAsync"/> calls.</summary>
-internal sealed class CountingOrgUnitStore(IOrgUnitStore inner) : IOrgUnitStore
+internal sealed class CountingOrganizationUnitStore(IOrgUnitStore inner) : IOrgUnitStore
 {
     private int _setCalls;
 

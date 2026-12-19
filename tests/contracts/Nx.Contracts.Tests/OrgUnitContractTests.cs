@@ -134,7 +134,7 @@ public sealed class OrgUnitContractTests
     }
 
     [Fact]
-    public void SetOrgUnitMembers_Validate_AcceptsExactlyMaxAndEmpty_RejectsMaxPlusOne_AndNull()
+    public void SetOrganizationUnitMembers_Validate_AcceptsExactlyMaxAndEmpty_RejectsMaxPlusOne_AndNull()
     {
         using SetOrgUnitMembers empty = new() { UnitId = Guid.NewGuid(), MemberIds = [] };
         using SetOrgUnitMembers atMax = new() { UnitId = Guid.NewGuid(), MemberIds = new Guid[SetOrgUnitMembers.MaxMemberIds] };
@@ -152,7 +152,7 @@ public sealed class OrgUnitContractTests
     }
 
     [Fact]
-    public void SetOrgUnitMembers_Serialize_Deserialize_5001Ids_RoundTripsThenValidateFails()
+    public void SetOrganizationUnitMembers_Serialize_Deserialize_5001Ids_RoundTripsThenValidateFails()
     {
         Guid[] ids = [.. Enumerable.Range(0, SetOrgUnitMembers.MaxMemberIds + 1).Select(_ => Guid.NewGuid())];
         using SetOrgUnitMembers packet = new() { UnitId = Guid.NewGuid(), MemberIds = ids };
