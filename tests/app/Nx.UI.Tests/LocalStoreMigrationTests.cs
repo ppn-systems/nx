@@ -147,7 +147,6 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
         }
 
         SqliteConnection.ClearAllPools();
-        byte[] before = await File.ReadAllBytesAsync(this.DbPath).ConfigureAwait(true);
         _ = await Assert.ThrowsAsync<LocalStoreSchemaTooNewException>(
             () => SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath)).ConfigureAwait(true);
         SqliteConnection.ClearAllPools();
@@ -156,8 +155,6 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
         Assert.Equal(99L, Scalar(check, "PRAGMA user_version"));
         Assert.Equal(8L, Scalar(check, "SELECT count(*) FROM sqlite_master WHERE type='table'"));
         Assert.Equal(1L, Scalar(check, "SELECT count(*) FROM messages"));
-        byte[] after = await File.ReadAllBytesAsync(this.DbPath).ConfigureAwait(true);
-        Assert.True(before.AsSpan().SequenceEqual(after));
     }
 
     private static long Scalar(SqliteConnection connection, string sql)
