@@ -60,7 +60,7 @@ internal sealed class HostWorkers : IDisposable
     /// <param name="routing">The routing service captured while the host was built.</param>
     /// <param name="dataSubjectSettings">The data-subject settings.</param>
     /// <param name="ct">Cancellation token that stops the workers.</param>
-    /// <returns>The running workers.</returns>
+    /// <returns>The running workers; every validation that can throw runs before the inbound worker is constructed.</returns>
     internal static HostWorkers Start(
         HostOptions options,
         ILoggerFactory loggerFactory,
@@ -73,6 +73,7 @@ internal sealed class HostWorkers : IDisposable
         CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(options.PostgresConnectionString);
+        ArgumentNullException.ThrowIfNull(routing);
         OmnichannelStores omnichannelStores = stores.Omnichannel;
         Nx.Infrastructure.Persistence.Identity.PostgresIdentityStores identity = stores.Identity;
         IOmnichannelRealtimeNotifier omnichannelNotifier = runtime.RealtimePublisher as IOmnichannelRealtimeNotifier
@@ -94,7 +95,7 @@ internal sealed class HostWorkers : IDisposable
             stores.InboxQuery);
         OmnichannelRoutingWorker routingWorker = new(
             omnichannelStores.Registry,
-            routing ?? throw new InvalidOperationException("The omnichannel routing service must be composed."),
+            routing,
             TimeProvider.System,
             TimeSpan.FromSeconds(15),
             loggerFactory.CreateLogger<OmnichannelRoutingWorker>());
@@ -132,7 +133,6 @@ internal sealed class HostWorkers : IDisposable
                 options.Retention,
                 TimeProvider.System,
                 loggerFactory.CreateLogger<RetentionPurgeWorker>()).RunAsync(ct);
-
         Task dataSubjectTask = new DataSubjectWorker(
             stores.StorageObjects,
             new DataSubjectJobRunner(

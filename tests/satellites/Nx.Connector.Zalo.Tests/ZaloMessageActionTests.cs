@@ -99,7 +99,7 @@ public sealed class ZaloMessageActionTests : IDisposable
     {
         OutboundJobRecord job = this.Queue(OutboundJobKind.React, reaction);
         _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.Id, OutboundJobKind.React, job.MessageId, "thread-9", "msg-1", "cli-1", reaction));
+            .Returns(new ActionDispatch(job.Id, job.MessageId, "thread-9", "msg-1", "cli-1", reaction));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -112,7 +112,7 @@ public sealed class ZaloMessageActionTests : IDisposable
     {
         OutboundJobRecord job = this.Queue(OutboundJobKind.React, Reaction.None);
         _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.Id, OutboundJobKind.React, job.MessageId, "thread-9", "msg-1", "cli-1", Reaction.None));
+            .Returns(new ActionDispatch(job.Id, job.MessageId, "thread-9", "msg-1", "cli-1", Reaction.None));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 

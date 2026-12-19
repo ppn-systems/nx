@@ -6,8 +6,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Globalization;
 using System.Text;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using Nx.Client.Sessions;
 using Nx.Client.Sessions.Protection;
 using Nx.Shell.Platform;
@@ -269,16 +271,30 @@ public sealed class FileSessionTokenVaultTests : IDisposable
     public async Task CorruptPrimary_KeepsAtMostThreeQuarantinedFiles()
     {
         _ = Directory.CreateDirectory(_dir);
+        FakeTimeProvider time = new();
         for (int round = 0; round < 4; round++)
         {
             await File.WriteAllBytesAsync(this.FilePath, Encoding.UTF8.GetBytes("{ not json " + round)).ConfigureAwait(true);
-            Assert.Null(await new FileSessionTokenVault(this.FilePath).ReadMostRecentAsync().ConfigureAwait(true));
-            await Task.Delay(5).ConfigureAwait(true);
+            Assert.Null(await new FileSessionTokenVault(this.FilePath, timeProvider: time).ReadMostRecentAsync().ConfigureAwait(true));
+            time.Advance(TimeSpan.FromMilliseconds(5));
         }
 
         string[] kept = Directory.GetFiles(_dir, "sessions.bin.corrupt-*");
         Assert.Equal(3, kept.Length);
         Assert.DoesNotContain(kept, f => File.ReadAllText(f).EndsWith(" 0", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task CorruptPrimary_NamesQuarantineFileFromInjectedClock()
+    {
+        _ = Directory.CreateDirectory(_dir);
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 19, 0, 0, 0, TimeSpan.Zero));
+        await File.WriteAllBytesAsync(this.FilePath, Encoding.UTF8.GetBytes("{ not json")).ConfigureAwait(true);
+
+        Assert.Null(await new FileSessionTokenVault(this.FilePath, timeProvider: time).ReadMostRecentAsync().ConfigureAwait(true));
+
+        string quarantined = Assert.Single(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
+        Assert.Equal(this.FilePath + ".corrupt-" + time.GetUtcNow().ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture), quarantined);
     }
 
     [Fact]

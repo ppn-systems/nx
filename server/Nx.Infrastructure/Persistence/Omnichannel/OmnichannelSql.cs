@@ -656,7 +656,7 @@ internal static class OmnichannelSql
         """;
 
     internal const string GetActionDispatch = $"""
-        SELECT j.id, j.kind, j.message_id, c.provider_thread_id, m.provider_message_id, m.provider_cli_message_id, j.reaction
+        SELECT j.id, j.message_id, c.provider_thread_id, m.provider_message_id, m.provider_cli_message_id, j.reaction
         FROM omni_outbound_job AS j
         JOIN omni_message AS m
           ON m.organization_id = j.organization_id AND m.id = j.message_id
