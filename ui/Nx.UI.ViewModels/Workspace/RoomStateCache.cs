@@ -249,6 +249,10 @@ internal sealed class RoomStateCache
             m.MessageId == message.MessageId
             || (message.ClientMessageId != Guid.Empty && m.ClientMessageId == message.ClientMessageId));
 
+        // Edit/recall snapshots carry the message's ModSeq; an older snapshot (late push, old delta page) must never overwrite a newer one,
+        // so a recall can never be resurrected by a late "edited" snapshot.
+        bool isStale = existingIdx >= 0 && message.ModSeq > 0 && list[existingIdx].ModSeq > message.ModSeq;
+
         if (existingIdx < 0)
         {
             InsertBySeq(list, message);
@@ -259,7 +263,7 @@ internal sealed class RoomStateCache
             list.RemoveAt(existingIdx);
             InsertBySeq(list, message);
         }
-        else
+        else if (!isStale)
         {
             list[existingIdx] = message;
         }
@@ -284,13 +288,13 @@ internal sealed class RoomStateCache
                 LastReadSeq = activeRoomId == roomId && isAtBottom ? Math.Max(room.LastReadSeq, message.RoomSeq) : room.LastReadSeq,
                 UnreadCount = incrementUnread ? room.UnreadCount + 1 : room.UnreadCount,
             };
-            _rooms[roomIdx] = isLatest
+            _rooms[roomIdx] = isLatest && !isStale
                 ? updated with
                 {
                     LastMessageSenderPrefix = message.IsInternalNote
                         ? loc.Get("PreviewInternalNotePrefix")
                         : (message.IsMine ? loc.Get("PreviewSelfPrefix") : message.SenderName + ": "),
-                    LastMessagePreview = message.Body,
+                    LastMessagePreview = message.IsRecalled ? loc.Get("MessageRecalledShort") : message.Body,
                     LastActivityAtUtc = message.CreatedAtUtc,
                 }
                 : updated;

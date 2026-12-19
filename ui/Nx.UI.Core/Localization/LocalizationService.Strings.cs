@@ -1494,4 +1494,27 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized NotifyLevelOptionNone text.</summary>
     public string NotifyLevelOptionNone => this.Get(nameof(this.NotifyLevelOptionNone));
+    /// <summary>Localized string <c>MessageActionEdit</c>.</summary>
+    public string MessageActionEdit => this.Get(nameof(this.MessageActionEdit));
+
+    /// <summary>Localized string <c>MessageActionRecall</c>.</summary>
+    public string MessageActionRecall => this.Get(nameof(this.MessageActionRecall));
+
+    /// <summary>Localized string <c>MessageEditDialogTitle</c>.</summary>
+    public string MessageEditDialogTitle => this.Get(nameof(this.MessageEditDialogTitle));
+
+    /// <summary>Localized string <c>MessageEditSave</c>.</summary>
+    public string MessageEditSave => this.Get(nameof(this.MessageEditSave));
+
+    /// <summary>Localized string <c>MessageEditCancel</c>.</summary>
+    public string MessageEditCancel => this.Get(nameof(this.MessageEditCancel));
+
+    /// <summary>Localized string <c>MessageRecallConfirmTitle</c>.</summary>
+    public string MessageRecallConfirmTitle => this.Get(nameof(this.MessageRecallConfirmTitle));
+
+    /// <summary>Localized string <c>MessageRecallConfirmBody</c>.</summary>
+    public string MessageRecallConfirmBody => this.Get(nameof(this.MessageRecallConfirmBody));
+
+    /// <summary>Localized string <c>MessageActionFailed</c>.</summary>
+    public string MessageActionFailed => this.Get(nameof(this.MessageActionFailed));
 }

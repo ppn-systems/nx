@@ -33,6 +33,7 @@ internal static class SqlEnumValues
 
     public const string StorageObjectStatusPending = "1";
     public const string StorageObjectStatusCommitted = "2";
+    public const string StorageObjectStatusRecalled = "4";
     public const string StorageObjectStatusPendingDelete = "3";
 
     public const string StorageObjectPurposeChatAttachment = "4";

@@ -31,6 +31,7 @@ internal static class ChatRoomServiceComposer
         RoomInvitationService invitations = new(chatStore, chatStore, memberDirectory, realtime, realtime, time, chatStore);
         ContactRelationshipService contacts = new(chatStore, chatStore, chatStore, memberDirectory, realtime, invitations, time);
         RoomOverseeService oversee = new(chatStore, memberDirectory, time);
-        return new ChatRoomService(lifecycle, lifecycle, messaging, sync, labels, moderation, preferences, board, contacts, oversee);
+        RoomMessageActionService messageActions = new(chatStore, chatStore, memberDirectory, realtime, time, NullLogger<ChatRoomService>.Instance);
+        return new ChatRoomService(lifecycle, lifecycle, messaging, sync, labels, moderation, preferences, board, contacts, oversee, messageActions);
     }
 }

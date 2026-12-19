@@ -71,6 +71,9 @@ public sealed record ChatMessageItem
     /// <summary>UTC creation timestamp.</summary>
     public DateTimeOffset CreatedAtUtc { get; init; }
 
+    /// <summary>Per-room sequence of the latest change to this message; guards against stale edit/recall snapshots (<c>0</c> when unknown).</summary>
+    public long ModSeq { get; init; }
+
     /// <summary>Whether this message is pinned in the room.</summary>
     public bool IsPinned { get; init; }
 }

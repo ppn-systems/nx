@@ -66,6 +66,7 @@ internal static class WorkspaceModelMapper
             MentionsMe = mentionsMe,
             MentionsMeDirectly = mentionsMeDirectly,
             IsEdited = s.EditedAtUnixMs > 0,
+            ModSeq = s.ModSeq,
             IsRecalled = s.IsRecalled,
             IsPinned = s.IsPinned,
             Attachment = s.AttachmentObjectId == Guid.Empty || s.IsRecalled

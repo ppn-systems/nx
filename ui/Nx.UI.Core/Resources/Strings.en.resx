@@ -1874,5 +1874,28 @@
   </data>
   <data name="NotifyLevelOptionNone" xml:space="preserve">
     <value>Off (except direct @mentions)</value>
+  <data name="MessageActionEdit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="MessageActionRecall" xml:space="preserve">
+    <value>Recall</value>
+  </data>
+  <data name="MessageEditDialogTitle" xml:space="preserve">
+    <value>Edit message</value>
+  </data>
+  <data name="MessageEditSave" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="MessageEditCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="MessageRecallConfirmTitle" xml:space="preserve">
+    <value>Recall message?</value>
+  </data>
+  <data name="MessageRecallConfirmBody" xml:space="preserve">
+    <value>The message content will be removed for everyone in the conversation.</value>
+  </data>
+  <data name="MessageActionFailed" xml:space="preserve">
+    <value>This message action could not be completed</value>
   </data>
 </root>
