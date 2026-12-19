@@ -219,68 +219,6 @@ public sealed class RoleChangeRefreshRoundTripIntegrationTests : IAsyncLifetime
         _ = Assert.Single(result);
     }
 
-    [Fact]
-    public async Task TempDiagnostic110()
-    {
-        System.Text.StringBuilder report = new();
-        int turnsMismatch = 0, newFail = 0, oldFail = 0;
-        for (int iter = 0; iter < 50; iter++)
-        {
-            Scenario s = await this.SeedAsync("rt-d" + iter, 1).ConfigureAwait(true);
-            MemberRoleSummaryUpdate real = new(s.Holders[0], OrganizationRole.Member, OrganizationCapabilities.None);
-            List<MemberRoleSummaryUpdate> many = [real];
-            for (int i = 0; i < 500; i++)
-            {
-                many.Add(new MemberRoleSummaryUpdate(MemberId.NewVersion7(), OrganizationRole.Member, OrganizationCapabilities.None));
-            }
-
-            // OLD shape: single warm-up of [real] only.
-            _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, [real]).ConfigureAwait(true);
-            int c0 = _relay.ConnectionsAccepted;
-            _relay.Reset();
-            _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, [real]).ConfigureAwait(true);
-            int o1 = _relay.Turns, e1 = _relay.Exchanges; string t1 = _relay.Trace;
-            _relay.Reset();
-            _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, many).ConfigureAwait(true);
-            int o2 = _relay.Turns, e2 = _relay.Exchanges; string t2 = _relay.Trace;
-            int c1 = _relay.ConnectionsAccepted;
-            bool oldBad = o2 != o1 * 2;
-            bool exBad = e2 != e1 * 2;
-            if (oldBad) { oldFail++; }
-            if (o1 != e1 || o2 != e2) { turnsMismatch++; }
-            if (oldBad || exBad || o1 != e1 || o2 != e2 || c1 != c0)
-            {
-                _ = report.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"iter {iter} OLD turns {o1}/{o2} exchanges {e1}/{e2} conn {c0}->{c1}\n  one: {t1}\n  two: {t2}");
-            }
-
-            // NEW shape: warm both, then measure.
-            for (int i = 0; i < 6; i++)
-            {
-                _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, [real]).ConfigureAwait(true);
-                _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, many).ConfigureAwait(true);
-            }
-
-            int d0 = _relay.ConnectionsAccepted;
-            _relay.Reset();
-            _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, [real]).ConfigureAwait(true);
-            int n1 = _relay.Exchanges, nt1 = _relay.Turns; string u1 = _relay.Trace;
-            _relay.Reset();
-            _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, many).ConfigureAwait(true);
-            int n2 = _relay.Exchanges, nt2 = _relay.Turns; string u2 = _relay.Trace;
-            if (n2 != n1 * 2 || _relay.ConnectionsAccepted != d0)
-            {
-                newFail++;
-                _ = report.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"iter {iter} NEW FAIL exchanges {n1}/{n2} turns {nt1}/{nt2}\n  one: {u1}\n  two: {u2}");
-            }
-            else if (nt1 != n1 || nt2 != n2)
-            {
-                _ = report.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"iter {iter} NEW ok but turns differ exchanges {n1}/{n2} turns {nt1}/{nt2}");
-            }
-        }
-
-        Assert.Fail($"DIAG110 oldTurnsFail={oldFail} turnsVsExchangesMismatch={turnsMismatch} newFail={newFail}\n{report}");
-    }
-
     private async Task<Scenario> SeedAsync(string prefix, int holders)
     {
         (OrganizationId org, List<MemberId> members) = await _harness.SeedOrganizationAsync(prefix, holders).ConfigureAwait(false);
