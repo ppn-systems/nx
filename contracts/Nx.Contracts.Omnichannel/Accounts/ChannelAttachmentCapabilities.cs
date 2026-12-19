@@ -17,6 +17,9 @@ public static class ChannelAttachmentCapabilities
     /// <summary>Largest attachment sent to Messenger: 20 MiB, deliberately below Meta's documented 25 MB.</summary>
     public const long MessengerMaxBytes = 20L * 1024 * 1024;
 
+    /// <summary>Longest text the Messenger Send API accepts in one message; shared by the server gate, the client and the sender.</summary>
+    public const int MessengerMaxTextChars = 2000;
+
     private static readonly ChannelAttachmentRule[] s_zalo =
     [
         new("image/jpeg", ZaloMaxBytes, true),

@@ -31,7 +31,7 @@ namespace Nx.Connector.Messenger.Outbound;
 internal sealed class MessengerOutboundSender
 {
     internal const int ClaimLimit = 20;
-    internal const int MaxTextLength = 2000;
+    internal const int MaxTextLength = ChannelAttachmentCapabilities.MessengerMaxTextChars;
     private const int MaxAttempts = 4;
     private const int MaxRecipientLength = 64;
 
@@ -238,8 +238,9 @@ internal sealed class MessengerOutboundSender
         }
 
         // Everything that can fail on the attachment happens before the token is read and before the send fence.
+        OutboundDispatch verified = dispatch!;
         PreparedAttachment? file = null;
-        if (dispatch!.AttachmentObjectId is not null)
+        if (SendsAttachment(verified))
         {
             file = await this.PrepareAttachmentAsync(organizationId, job, ct).ConfigureAwait(false);
             if (file is null)
@@ -267,7 +268,7 @@ internal sealed class MessengerOutboundSender
         GraphSendResult result;
         try
         {
-            result = await this.CallGraphAsync(pageId, token, dispatch, file, job.Id, ct).ConfigureAwait(false);
+            result = await this.CallGraphAsync(pageId, token, verified, file, job.Id, ct).ConfigureAwait(false);
         }
         catch (GraphCallTimedOutException)
         {
@@ -298,6 +299,17 @@ internal sealed class MessengerOutboundSender
         }
     }
 
+    // The part decides what one job sends: the file of an attachment part, the text of a text part, and for a whole message
+    // whatever it carries. A text part never touches the blob store even though its message holds an attachment.
+    private static bool SendsAttachment(OutboundDispatch dispatch)
+        => dispatch.Part switch
+        {
+            OutboundPart.Attachment => true,
+            OutboundPart.Text => false,
+            OutboundPart.Whole => dispatch.AttachmentObjectId is not null,
+            _ => dispatch.AttachmentObjectId is not null,
+        };
+
     private static string? Validate(OutboundDispatch? dispatch)
     {
         if (dispatch is null)
@@ -305,18 +317,24 @@ internal sealed class MessengerOutboundSender
             return "dispatch_not_found";
         }
 
-        // One Send API call carries text or a file, never both: a retry after a partial failure would duplicate the text.
-        if (dispatch.AttachmentObjectId is not null && !string.IsNullOrWhiteSpace(dispatch.Body))
+        // One Send API call carries text or a file, never both: each split part is its own job and its own provider call.
+        // A whole message that still holds both is a defensive net; the server splits it before it reaches this sender.
+        if (dispatch.Part == OutboundPart.Whole && dispatch.AttachmentObjectId is not null && !string.IsNullOrWhiteSpace(dispatch.Body))
         {
             return "attachment_caption_not_supported";
         }
 
-        if (dispatch.AttachmentObjectId is null && string.IsNullOrWhiteSpace(dispatch.Body))
+        if (dispatch.Part == OutboundPart.Attachment && dispatch.AttachmentObjectId is null)
+        {
+            return "attachment_not_found";
+        }
+
+        if (!SendsAttachment(dispatch) && string.IsNullOrWhiteSpace(dispatch.Body))
         {
             return "empty_body";
         }
 
-        if (dispatch.AttachmentObjectId is null && dispatch.Body.Length > MaxTextLength)
+        if (!SendsAttachment(dispatch) && dispatch.Body.Length > MaxTextLength)
         {
             return "text_too_long";
         }
