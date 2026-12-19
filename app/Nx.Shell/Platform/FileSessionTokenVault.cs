@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Client.Sessions;
 using Nx.Client.Sessions.Abstractions;
+using Nx.Client.Sessions.Protection;
 using Nx.Shell.Serialization;
 using Nx.UI.Core.Storage;
 
@@ -18,7 +19,9 @@ namespace Nx.Shell.Platform;
 
 /// <summary>
 /// File-backed <see cref="ISessionTokenVault"/>: one file holds the installation's device id and every stored session.
-/// The whole file passes through the optional <c>protect</c> transform (DPAPI on Windows); elsewhere it is an owner-only file.
+/// The whole file passes through the optional <c>protect</c> transform (the platform secret protector); without one it is an owner-only file.
+/// A file in an older or weaker format (plaintext, raw DPAPI) is read as before and, when <c>isCurrentFormat</c> reports it outdated, rewritten
+/// once per process in the current format after the new bytes were verified; the previous generation is kept unless it is a plaintext/legacy copy.
 /// A missing file reads as an empty vault. A file that exists but cannot be read throws <see cref="SessionVaultUnavailableException"/>
 /// and is never overwritten; a corrupt file is restored from the previous-generation <c>.bak</c> or renamed to <c>.corrupt-&lt;ms&gt;</c>.
 /// A decrypt failure of the primary file is retried a bounded number of times before the file is treated as corrupt.
@@ -38,15 +41,19 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     private readonly Action<TimeSpan> _retryDelay;
     private readonly Func<byte[], byte[]>? _protect;
     private readonly Func<byte[], byte[]>? _unprotect;
+    private readonly Func<byte[], bool>? _isCurrentFormat;
     private readonly Lock _gate = new();
+    private bool _upgradeAttempted;
 
     /// <summary>Initializes a new <see cref="FileSessionTokenVault"/>.</summary>
     /// <param name="filePath">Vault file; defaults to <see cref="ClientStoragePaths.SessionVaultFilePath"/>.</param>
     /// <param name="protect">Transforms the plaintext before it is written.</param>
     /// <param name="unprotect">Reverses <paramref name="protect"/> after the file is read.</param>
     /// <param name="retryDelay">Waits between read attempts; defaults to <see cref="Thread.Sleep(TimeSpan)"/>.</param>
-    public FileSessionTokenVault(string? filePath = null, Func<byte[], byte[]>? protect = null, Func<byte[], byte[]>? unprotect = null, Action<TimeSpan>? retryDelay = null)
+    /// <param name="isCurrentFormat">Returns <see langword="false"/> for stored bytes that should be rewritten in the current format; <see langword="null"/> never upgrades.</param>
+    public FileSessionTokenVault(string? filePath = null, Func<byte[], byte[]>? protect = null, Func<byte[], byte[]>? unprotect = null, Action<TimeSpan>? retryDelay = null, Func<byte[], bool>? isCurrentFormat = null)
     {
+        _isCurrentFormat = isCurrentFormat;
         _retryDelay = retryDelay ?? Thread.Sleep;
         _path = filePath ?? ClientStoragePaths.SessionVaultFilePath;
         _protect = protect;
@@ -137,9 +144,20 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     /// </summary>
     private LoadedVault Load()
     {
-        ReadKind kind = this.TryLoadFile(_path, retryDecrypt: true, out SessionVaultFile? file);
+        ReadKind kind = this.TryLoadFile(_path, retryDecrypt: true, out SessionVaultFile? file, out bool needsUpgrade);
         if (kind == ReadKind.Loaded)
         {
+            if (needsUpgrade && !_upgradeAttempted)
+            {
+                this.TryUpgrade(file!);
+            }
+            else if (_isCurrentFormat is not null && !_upgradeAttempted)
+            {
+                // A crash between the upgrade swap and the cleanup can leave a plaintext previous generation: remove it once.
+                _upgradeAttempted = true;
+                this.DeleteLegacyBackup();
+            }
+
             return new LoadedVault(file!, PrimaryIsGood: true);
         }
 
@@ -149,7 +167,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
         }
 
         // Permanent corruption of the primary: the previous generation is the only recovery path.
-        if (this.TryLoadFile(this.BackupPath, retryDecrypt: false, out SessionVaultFile? backup) == ReadKind.Loaded)
+        if (this.TryLoadFile(this.BackupPath, retryDecrypt: false, out SessionVaultFile? backup, out _) == ReadKind.Loaded)
         {
             return new LoadedVault(backup!, PrimaryIsGood: false);
         }
@@ -158,9 +176,10 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
         return new LoadedVault(Empty(), PrimaryIsGood: true);
     }
 
-    private ReadKind TryLoadFile(string path, bool retryDecrypt, out SessionVaultFile? file)
+    private ReadKind TryLoadFile(string path, bool retryDecrypt, out SessionVaultFile? file, out bool needsUpgrade)
     {
         file = null;
+        needsUpgrade = false;
         byte[]? stored = null;
         byte[]? plain = null;
         try
@@ -221,6 +240,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
             }
 
             file = parsed with { Entries = parsed.Entries ?? [] };
+            needsUpgrade = _isCurrentFormat is not null && stored is not null && !_isCurrentFormat(stored);
             return ReadKind.Loaded;
         }
         finally
@@ -296,7 +316,51 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
         }
     }
 
-    private void Save(SessionVaultFile file, bool backupPrimary)
+    /// <summary>
+    /// Rewrites a vault read from a legacy or weaker format in the current format. The new bytes are verified before the swap, so a failure
+    /// leaves the existing file byte-identical; the content already read keeps being served and the upgrade is not retried until the next start.
+    /// Never runs for a vault that could not be read.
+    /// </summary>
+    private void TryUpgrade(SessionVaultFile file)
+    {
+        _upgradeAttempted = true;
+        try
+        {
+            this.Save(file, backupPrimary: true, verify: true);
+            this.DeleteLegacyBackup();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            // Keep serving the legacy content; the existing primary was not replaced.
+        }
+    }
+
+    /// <summary>Removes a previous-generation copy that is still in a pre-envelope form (it would keep the token in plaintext); an envelope copy is kept.</summary>
+    private void DeleteLegacyBackup()
+    {
+        byte[]? head = null;
+        try
+        {
+            head = File.ReadAllBytes(this.BackupPath);
+            if (!SecretEnvelope.TryParse(head, out _, out _))
+            {
+                File.Delete(this.BackupPath);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Best effort; the next upgrade attempt retries.
+        }
+        finally
+        {
+            if (head is not null)
+            {
+                CryptographicOperations.ZeroMemory(head);
+            }
+        }
+    }
+
+    private void Save(SessionVaultFile file, bool backupPrimary, bool verify = false)
     {
         byte[] plain = JsonSerializer.SerializeToUtf8Bytes(file, SessionVaultJsonContext.Default.SessionVaultFile);
         byte[]? toWrite = null;
@@ -316,6 +380,12 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
                 }
             }
 
+            WriteOwnerOnly(temp, toWrite);
+            if (verify)
+            {
+                this.VerifyWritten(temp, file);
+            }
+
             if (backupPrimary && File.Exists(_path))
             {
                 // Keep the previous generation (same protected form) so a corrupt primary can be recovered.
@@ -331,7 +401,6 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
                 }
             }
 
-            WriteOwnerOnly(temp, toWrite);
             File.Move(temp, _path, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -347,6 +416,46 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
             if (toWrite is not null && !ReferenceEquals(toWrite, plain))
             {
                 CryptographicOperations.ZeroMemory(toWrite);
+            }
+        }
+    }
+
+    /// <summary>Reads the freshly written temp file back through the unprotect hook and requires the same device id, entries and tokens.</summary>
+    private void VerifyWritten(string temp, SessionVaultFile expected)
+    {
+        byte[] stored = File.ReadAllBytes(temp);
+        byte[]? plain = null;
+        try
+        {
+            plain = _unprotect is null ? stored : _unprotect(stored);
+            SessionVaultFile? actual = JsonSerializer.Deserialize(plain, SessionVaultJsonContext.Default.SessionVaultFile);
+            List<SessionVaultEntry> want = expected.Entries ?? [];
+            List<SessionVaultEntry> got = actual?.Entries ?? [];
+            bool same = actual is not null && actual.DeviceId == expected.DeviceId && got.Count == want.Count;
+            for (int i = 0; same && i < want.Count; i++)
+            {
+                same = got[i] == want[i];
+            }
+
+            if (!same)
+            {
+                throw new IOException("The upgraded session vault did not read back identically; the existing file was left untouched.");
+            }
+        }
+        catch (JsonException ex)
+        {
+            throw new IOException("The upgraded session vault did not read back; the existing file was left untouched.", ex);
+        }
+        finally
+        {
+            if (plain is not null)
+            {
+                CryptographicOperations.ZeroMemory(plain);
+            }
+
+            if (!ReferenceEquals(stored, plain))
+            {
+                CryptographicOperations.ZeroMemory(stored);
             }
         }
     }
