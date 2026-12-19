@@ -289,6 +289,9 @@ public static class Program
                     realtime,
                     TimeProvider.System,
                     logger),
+                organizationSettingsFactory: () => IdentityComposition.CreateOrganizationSettingsService(
+                    identity.Organizations,
+                    TimeProvider.System),
                 omniInboxFactory: notifier => OmnichannelComposition.CreateInboxService(
                     omniInboxQueryStore,
                     store,

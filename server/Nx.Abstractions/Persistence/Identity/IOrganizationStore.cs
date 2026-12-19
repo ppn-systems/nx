@@ -1,8 +1,10 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -30,5 +32,17 @@ public interface IOrganizationStore
     Task<SessionResumeSnapshot?> LoadSessionResumeSnapshotAsync(
         OrganizationId organizationId,
         DeviceSessionId sessionId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Sets the organization's typing-indicator and read-receipt switch. Returns <see cref="OpStatus.Ok"/> when the stored value
+    /// now equals <paramref name="enabled"/> (changed or already equal) and <see cref="OpStatus.NotFound"/> when the organization
+    /// row does not exist. Writes one audit row (in the same transaction as the update) only when the value changed.
+    /// </summary>
+    Task<OpStatus> SetChatReceiptsEnabledAsync(
+        OrganizationId organizationId,
+        MemberId actorId,
+        bool enabled,
+        DateTimeOffset nowUtc,
         CancellationToken ct = default);
 }

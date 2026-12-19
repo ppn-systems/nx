@@ -118,4 +118,10 @@ public enum AuditAction : byte
 
     /// <summary>An administrator requested the erasure of a member's or customer contact's personal data.</summary>
     DataSubjectErasureRequested = 41,
+
+    /// <summary>An administrator turned typing indicators and read receipts on for the organization.</summary>
+    ChatReceiptsEnabled = 42,
+
+    /// <summary>An administrator turned typing indicators and read receipts off for the organization.</summary>
+    ChatReceiptsDisabled = 43,
 }

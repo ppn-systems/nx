@@ -49,6 +49,9 @@
 0x104D Nx.Contracts.Identity.S2C.ListDataSubjectRequestsReply | 0:Status:OpStatus | 1:Items:DataSubjectRequestWire[]
 0x104E Nx.Contracts.Identity.C2S.GetDataSubjectExportDownload | 0:RequestId:Guid
 0x104F Nx.Contracts.Identity.S2C.GetDataSubjectExportDownloadReply | 0:Status:OpStatus | 1:Url:String | 2:ExpiresAtUnixMs:Int64 | 3:FileName:String
+0x1050 Nx.Contracts.Identity.C2S.GetOrganizationChatSettings | 
+0x1051 Nx.Contracts.Identity.S2C.GetOrganizationChatSettingsReply | 0:Status:OpStatus | 1:ChatReceiptsEnabled:Boolean
+0x1052 Nx.Contracts.Identity.C2S.SetChatReceiptsEnabled | 0:Enabled:Boolean
 0x1200 Nx.Contracts.Identity.S2C.SessionRevokedEvent | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReason
 0x1202 Nx.Contracts.Identity.S2C.MemberPermissionsChangedEvent | 0:RoleSlugs:String[] | 1:EffectivePermissions:String[] | 2:PermissionEpoch:Int32
 0x2000 Nx.Contracts.Chat.C2S.OpenDirectRoom | 0:PeerMemberId:Guid

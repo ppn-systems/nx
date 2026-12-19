@@ -5,6 +5,7 @@ using System;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Identity;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.OrgUnits;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
@@ -28,4 +29,8 @@ internal static class IdentityComposition
         ArgumentNullException.ThrowIfNull(realtime);
         return new OrgUnitService(store, realtime, realtime, time, logger);
     }
+
+    /// <summary>Creates the organization chat privacy settings service.</summary>
+    internal static IOrganizationSettingsService CreateOrganizationSettingsService(IOrganizationStore store, TimeProvider time)
+        => new OrganizationSettingsService(store, time);
 }
