@@ -2,6 +2,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Contracts.Storage;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Storage;
 
 namespace Nx.Domain.Omnichannel.QuickReplies;
 
@@ -111,6 +114,29 @@ public static class QuickReplyRules
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Checks that a stored object may be attached to a quick reply: a committed image that is not omni-media; a new
+    /// attachment must be the caller's own roomless chat upload, while ids already on the stored reply are exempt.
+    /// </summary>
+    /// <param name="stored">The stored object.</param>
+    /// <param name="caller">The calling member.</param>
+    /// <param name="alreadyAttached">Whether the object is already attached to the stored reply.</param>
+    /// <returns><see langword="true"/> when attachable.</returns>
+    public static bool IsAttachableStoredObject(StorageObjectRecord stored, MemberId caller, bool alreadyAttached)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+
+        if (stored.Purpose == StorageObjectPurpose.OmniMedia
+            || stored.Status != StorageObjectStatus.Committed
+            || !stored.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return alreadyAttached
+            || (stored.Purpose == StorageObjectPurpose.ChatAttachment && stored.RoomId is null && stored.UploaderId == caller);
     }
 
     private static bool IsKnown(string token) =>
