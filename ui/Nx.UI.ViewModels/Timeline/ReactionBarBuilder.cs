@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
-using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 
 namespace Nx.UI.ViewModels.Timeline;
@@ -31,13 +30,34 @@ internal static class ReactionBarBuilder
             || (room.Section == WorkspaceSection.InternalChat && msg.RoomSeq > 0 && !msg.IsSystem);
     }
 
-    /// <summary>Builds one choice per catalog emoji; the one the viewer already picked is marked selected.</summary>
+    /// <summary>Resolves the localized name of every catalog choice through <paramref name="resolveName"/>, in <see cref="ZaloReactionCatalog.Choices"/> order.</summary>
+    internal static string[] ResolveChoiceNames(Func<string, string> resolveName)
+    {
+        string[] names = new string[ZaloReactionCatalog.Choices.Count];
+        for (int i = 0; i < names.Length; i++)
+        {
+            names[i] = resolveName(ZaloReactionCatalog.Choices[i].NameKey);
+        }
+
+        return names;
+    }
+
+    /// <summary>
+    /// Builds one choice per catalog emoji; the one the viewer already picked is marked selected.
+    /// <paramref name="choiceNames"/> is aligned with <see cref="ZaloReactionCatalog.Choices"/>.
+    /// </summary>
     internal static List<ReactionChoiceViewModel> BuildChoices(
         Guid roomId,
         ChatMessageItem msg,
-        LocalizationService loc,
+        IReadOnlyList<string> choiceNames,
         Func<Guid, Guid, string, Task> toggleReactionAsync)
     {
+        ArgumentNullException.ThrowIfNull(choiceNames);
+        if (choiceNames.Count != ZaloReactionCatalog.Choices.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(choiceNames), choiceNames.Count, "Expected one name per catalog choice.");
+        }
+
         string mine = string.Empty;
         for (int i = 0; i < msg.Reactions.Count; i++)
         {
@@ -49,12 +69,12 @@ internal static class ReactionBarBuilder
 
         Guid messageId = msg.MessageId;
         List<ReactionChoiceViewModel> choices = new(ZaloReactionCatalog.Choices.Count);
-        foreach (ZaloReactionChoice choice in ZaloReactionCatalog.Choices)
+        for (int c = 0; c < ZaloReactionCatalog.Choices.Count; c++)
         {
-            string emoji = choice.Emoji;
+            string emoji = ZaloReactionCatalog.Choices[c].Emoji;
             choices.Add(new ReactionChoiceViewModel(
                 emoji,
-                loc.Get(choice.NameKey),
+                choiceNames[c],
                 string.Equals(mine, emoji, StringComparison.Ordinal),
                 new AsyncRelayCommand(() => toggleReactionAsync(roomId, messageId, emoji))));
         }

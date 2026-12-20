@@ -49,12 +49,13 @@ internal static class MemberDirectoryPicker
         Func<Guid, Task>? onAcceptRequest = null,
         Func<Guid, Task>? onCancelRequest = null)
     {
+        FoldedQuery foldedQuery = FoldedQuery.Create(query);
         List<DirectoryMemberItemViewModel> filtered = [];
         for (int i = 0; i < all.Count; i++)
         {
             ConversationMemberItem member = all[i];
-            if (!VietnameseTextFolder.ContainsFolded(member.DisplayName, query)
-                && !VietnameseTextFolder.ContainsFolded(member.RoleLabel, query))
+            if (!foldedQuery.Matches(member.DisplayName)
+                && !foldedQuery.Matches(member.RoleLabel))
             {
                 continue;
             }
@@ -123,12 +124,13 @@ internal static class MemberDirectoryPicker
         IReadOnlyList<AddMemberCandidateViewModel> all,
         string query)
     {
+        FoldedQuery foldedQuery = FoldedQuery.Create(query);
         List<AddMemberCandidateViewModel> filtered = [];
         for (int i = 0; i < all.Count; i++)
         {
             AddMemberCandidateViewModel candidate = all[i];
-            if (!VietnameseTextFolder.ContainsFolded(candidate.DisplayName, query)
-                && !VietnameseTextFolder.ContainsFolded(candidate.RoleLabel, query))
+            if (!foldedQuery.Matches(candidate.DisplayName)
+                && !foldedQuery.Matches(candidate.RoleLabel))
             {
                 continue;
             }

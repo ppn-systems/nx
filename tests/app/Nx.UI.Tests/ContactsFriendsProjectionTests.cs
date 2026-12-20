@@ -168,6 +168,34 @@ public sealed class ContactsFriendsProjectionTests
     }
 
     [Fact]
+    public async Task Groups_SortByName_OrdersByFoldedTitle()
+    {
+        DateTimeOffset baseTime = new(2026, 12, 1, 8, 0, 0, TimeSpan.Zero);
+        string[] titles = ["Zeta", "Đội kế hoạch", "beta", "ánh sáng", "Alpha"];
+        int[] activityHours = [4, 0, 3, 1, 2];
+        List<ConversationRoomItem> rooms = [];
+        for (int i = 0; i < titles.Length; i++)
+        {
+            rooms.Add(new ConversationRoomItem
+            {
+                RoomId = Id(920 + i),
+                Section = WorkspaceSection.InternalChat,
+                Kind = ConversationKind.PublicChannel,
+                Title = titles[i],
+                LastActivityAtUtc = baseTime.AddHours(activityHours[i]),
+            });
+        }
+
+        ContactsViewModel vm = await this.CreateAsync(MixedFriends(), rooms: rooms).ConfigureAwait(true);
+
+        vm.Groups.ToggleGroupsSortCommand.Execute(null);
+        Assert.Equal(["Alpha", "ánh sáng", "beta", "Đội kế hoạch", "Zeta"], [.. vm.Groups.JoinedGroups.Select(g => g.Title)]);
+
+        vm.Groups.ToggleGroupsSortCommand.Execute(null);
+        Assert.Equal(["Zeta", "beta", "Alpha", "ánh sáng", "Đội kế hoạch"], [.. vm.Groups.JoinedGroups.Select(g => g.Title)]);
+    }
+
+    [Fact]
     public async Task Groups_SearchQuery_MatchesUnaccentedVietnameseTitle()
     {
         ConversationRoomItem match = new()

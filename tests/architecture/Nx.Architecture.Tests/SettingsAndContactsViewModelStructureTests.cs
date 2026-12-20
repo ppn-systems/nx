@@ -92,7 +92,8 @@ public sealed partial class SettingsAndContactsViewModelStructureTests
 
         Assert.Contains("VietnameseTextFolder.Fold(", friends, StringComparison.Ordinal);
         Assert.Contains("StringComparison.Ordinal", friends, StringComparison.Ordinal);
-        Assert.Contains("VietnameseTextFolder.ContainsFolded(", groups, StringComparison.Ordinal);
+        Assert.Contains("FoldedQuery.Create(", groups, StringComparison.Ordinal);
+        Assert.DoesNotContain("VietnameseTextFolder.ContainsFolded(", groups, StringComparison.Ordinal);
         Assert.DoesNotContain("VietnameseTextFolder.Fold(", facade, StringComparison.Ordinal);
         Assert.DoesNotContain("VietnameseTextFolder.ContainsFolded(", facade, StringComparison.Ordinal);
     }

@@ -58,10 +58,17 @@ internal static class TimelineEntryProjector
         Func<Guid, Guid, string, byte[]?, string?, Task<string?>>? openAttachmentAsync = null)
     {
         Dictionary<Guid, ChatMessageItem> byId = new(messages.Count);
+        DateTime[] localDates = new DateTime[messages.Count];
         for (int k = 0; k < messages.Count; k++)
         {
             byId[messages[k].MessageId] = messages[k];
+            localDates[k] = messages[k].CreatedAtUtc.ToLocalTime().Date;
         }
+
+        TimelineLabels labels = TimelineLabels.Create(loc);
+        List<string>? directoryNames = room.Section != WorkspaceSection.InternalChat && mentionDirectory is not null
+            ? [.. mentionDirectory.Values]
+            : null;
 
         bool isChannelOrOmni = room.Kind != ConversationKind.Direct;
         List<TimelineEntryViewModel> entries = [];
@@ -96,7 +103,7 @@ internal static class TimelineEntryProjector
         for (int i = 0; i < messages.Count; i++)
         {
             ChatMessageItem msg = messages[i];
-            DateTime msgLocalDate = msg.CreatedAtUtc.ToLocalTime().Date;
+            DateTime msgLocalDate = localDates[i];
 
             if (lastDate != msgLocalDate)
             {
@@ -109,7 +116,7 @@ internal static class TimelineEntryProjector
             {
                 unreadInserted = true;
                 entries.Add(new UnreadDividerEntryViewModel(
-                    loc.Get("UnreadMessagesDivider")));
+                    labels.UnreadDivider));
             }
 
             if (msg.IsSystem)
@@ -127,7 +134,7 @@ internal static class TimelineEntryProjector
                 isContinuation = !prev.IsSystem
                     && prev.SenderId == msg.SenderId
                     && prev.IsInternalNote == msg.IsInternalNote
-                    && prev.CreatedAtUtc.ToLocalTime().Date == msgLocalDate
+                    && localDates[i - 1] == msgLocalDate
                     && (msg.CreatedAtUtc - prev.CreatedAtUtc).TotalMinutes <= 5.0;
             }
 
@@ -138,7 +145,7 @@ internal static class TimelineEntryProjector
                 isLastInGroup = next.IsSystem
                     || next.SenderId != msg.SenderId
                     || next.IsInternalNote != msg.IsInternalNote
-                    || next.CreatedAtUtc.ToLocalTime().Date != msgLocalDate
+                    || localDates[i + 1] != msgLocalDate
                     || (next.CreatedAtUtc - msg.CreatedAtUtc).TotalMinutes > 5.0;
             }
 
@@ -166,7 +173,7 @@ internal static class TimelineEntryProjector
 
             bool hasReactionPicker = ReactionBarBuilder.OffersPicker(room, msg);
 
-            string recalledShort = loc.Get("MessageRecalledShort");
+            string recalledShort = labels.RecalledShort;
             string accessibleSummary = string.Create(
                 CultureInfo.InvariantCulture,
                 $"{msg.SenderName}, {clock}, {(msg.IsRecalled ? recalledShort : msg.Body)}");
@@ -188,10 +195,10 @@ internal static class TimelineEntryProjector
             bool showTimestamp = isLastInGroup || msg.IsEdited || msg.IsPinned || isStarred;
             IReadOnlyList<MessageTextSpan> bodySpans = msg.IsRecalled || string.IsNullOrEmpty(msg.Body)
                 ? []
-                : MentionSpanResolver.Tokenize(msg, room, mentionDirectory);
+                : MentionSpanResolver.Tokenize(msg, room, mentionDirectory, directoryNames);
             string? initialLocalPath = msg.Attachment is null ? null : resolveSavedAttachmentPath?.Invoke(msg.MessageId);
             bool hasBottomDeliveryPill = msg.MessageId == lastOutgoingMessageId;
-            string bottomDeliveryPillText = hasBottomDeliveryPill ? seenByLabelOf?.Invoke(msg.MessageId) ?? FormatBottomDeliveryLabel(msg, loc) : string.Empty;
+            string bottomDeliveryPillText = hasBottomDeliveryPill ? seenByLabelOf?.Invoke(msg.MessageId) ?? FormatBottomDeliveryLabel(msg, labels) : string.Empty;
             ChatMessageItem capturedMessage = msg;
             string capturedBody = msg.Body;
 
@@ -276,20 +283,20 @@ internal static class TimelineEntryProjector
                 msg.SenderColorIndex,
                 msg.Body,
                 msg.IsRecalled,
-                loc.Get("MessageRecalledTombstone"),
+                labels.RecalledTombstone,
                 hasQuote,
                 quoteAuthor,
                 quoteSnippet,
                 reactionVms,
                 clock,
                 msg.IsEdited,
-                string.Create(CultureInfo.InvariantCulture, $"({loc.Get("MessageEditedLabel")})"),
+                labels.EditedLabel,
                 deliveryGlyph,
                 msg.MentionsMe,
                 accessibleSummary,
-                loc.Get("QuoteReplyTooltip"),
-                loc.Get("QuickReactThumbAccessibleName"),
-                loc.Get("InternalNoteCardPrefix"),
+                labels.QuoteReplyTooltip,
+                labels.QuickReactAccessibleName,
+                labels.InternalNotePrefix,
                 new RelayCommand(() => startQuoteReply(msgIdForActions, capturedSenderId, senderForReply, bodyForReply)),
                 new RelayCommand(() => jumpToMessage(quoteTarget)),
                 new AsyncRelayCommand<string>(emoji => string.IsNullOrEmpty(emoji)
@@ -308,13 +315,13 @@ internal static class TimelineEntryProjector
                 bodySpans,
                 showTimestamp,
                 isStarred,
-                loc.Get("ShareMessageTooltip"),
-                loc.Get("MoreMessageActionsTooltip"),
-                loc.Get("MessageActionCopyText"),
-                msg.IsPinned ? loc.Get("MessageActionUnpin") : loc.Get("MessageActionPin"),
-                isStarred ? loc.Get("MessageActionUnstar") : loc.Get("MessageActionStar"),
-                loc.Get("MessageActionViewDetails"),
-                loc.Get("MessageActionDeleteForMe"),
+                labels.ShareTooltip,
+                labels.MoreActionsTooltip,
+                labels.CopyText,
+                msg.IsPinned ? labels.Unpin : labels.Pin,
+                isStarred ? labels.Unstar : labels.Star,
+                labels.ViewDetails,
+                labels.DeleteForMe,
                 openShareModal is null ? null : new RelayCommand(() => openShareModal(capturedMessage)),
                 copyMessageTextAsync is null || msg.IsRecalled || string.IsNullOrWhiteSpace(msg.Body)
                     ? null
@@ -325,19 +332,19 @@ internal static class TimelineEntryProjector
                 openPhotoViewer is null || msg.IsRecalled || msg.Attachment is not { IsImage: true }
                     ? null
                     : new RelayCommand(() => openPhotoViewer(msgIdForActions)),
-                loc.Get("PhotoViewerOpenTooltip"),
+                labels.PhotoViewerOpenTooltip,
                 openFolderCmd,
-                loc.Get("AttachmentOnCloudStatus"),
-                loc.Get("AttachmentOnDeviceStatus"),
-                loc.Get("AttachmentOpenFolderTooltip"),
-                loc.Get("AttachmentDownloadTooltip"),
+                labels.AttachmentOnCloud,
+                labels.AttachmentOnDevice,
+                labels.AttachmentOpenFolderTooltip,
+                labels.AttachmentDownloadTooltip,
                 initialLocalPath,
                 hasBottomDeliveryPill,
                 bottomDeliveryPillText,
                 downloadObjectBytes,
                 videoPlayback,
-                loc.Get("AttachmentVideoOpening"),
-                loc.Get("AttachmentVideoFailed"),
+                labels.VideoOpening,
+                labels.VideoFailed,
                 deliveryTick,
                 hasBottomDeliveryPill ? deliveryTick : DeliveryTickKind.None,
                 room is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true })
@@ -345,15 +352,15 @@ internal static class TimelineEntryProjector
                 IsAttachmentCachedOnDevice = msg.Attachment is { ObjectId: Guid cachedObjectId }
                     && cachedObjectId != Guid.Empty
                     && isObjectCachedLocally?.Invoke(cachedObjectId) == true,
-                DeliveryTickAccessibleName = msg.IsMine ? FormatBottomDeliveryLabel(msg, loc) : string.Empty,
+                DeliveryTickAccessibleName = msg.IsMine ? FormatBottomDeliveryLabel(msg, labels) : string.Empty,
                 HasReactionPicker = hasReactionPicker,
                 IsReactionPickerEnabled = !room.IsExternalSendUnavailable,
-                ReactionPickerAccessibleName = loc.Get("ReactionPickerAccessibleName"),
-                ReactionChoices = hasReactionPicker ? ReactionBarBuilder.BuildChoices(room.RoomId, msg, loc, toggleReactionAsync) : [],
+                ReactionPickerAccessibleName = labels.ReactionPickerAccessibleName,
+                ReactionChoices = hasReactionPicker ? ReactionBarBuilder.BuildChoices(room.RoomId, msg, labels.ReactionChoiceNames, toggleReactionAsync) : [],
                 CanEditMessage = canEdit,
                 CanRecallMessage = canRecall,
-                EditActionLabel = loc.Get("MessageActionEdit"),
-                RecallActionLabel = loc.Get("MessageActionRecall"),
+                EditActionLabel = labels.EditAction,
+                RecallActionLabel = labels.RecallAction,
                 OpenAttachmentCommand = openAttachmentCmd,
                 EditMessageCommand = canEdit ? new RelayCommand(() => beginEditMessage!(capturedMessage)) : null,
                 RecallMessageCommand = canRecall ? new RelayCommand(() => beginRecallMessage!(msgIdForActions)) : null,
@@ -389,13 +396,13 @@ internal static class TimelineEntryProjector
             }
             : DeliveryTickKind.None;
 
-    private static string FormatBottomDeliveryLabel(ChatMessageItem msg, LocalizationService loc)
+    private static string FormatBottomDeliveryLabel(ChatMessageItem msg, TimelineLabels labels)
         => msg.DeliveryState switch
         {
-            MessageDeliveryState.Seen => loc.DeliveryPillSeenLabel,
-            MessageDeliveryState.Sent => loc.DeliveryPillSentLabel,
-            MessageDeliveryState.Failed => loc.DeliveryPillSendingLabel,
-            MessageDeliveryState.PartiallySent => loc.DeliveryPillPartiallySentLabel,
-            _ => loc.DeliveryPillSentLabel,
+            MessageDeliveryState.Seen => labels.DeliverySeen,
+            MessageDeliveryState.Sent => labels.DeliverySent,
+            MessageDeliveryState.Failed => labels.DeliverySending,
+            MessageDeliveryState.PartiallySent => labels.DeliveryPartiallySent,
+            _ => labels.DeliverySent,
         };
 }

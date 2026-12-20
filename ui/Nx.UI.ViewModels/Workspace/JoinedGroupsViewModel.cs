@@ -121,7 +121,9 @@ public sealed partial class JoinedGroupsViewModel : ObservableObject
             }
         }
 
-        List<ConversationRoomItem> groups = [];
+        FoldedQuery groupsQuery = FoldedQuery.Create(this.GroupsSearchQuery);
+        bool sortByName = this.IsGroupsSortByName;
+        List<(ConversationRoomItem Room, string NameKey)> groups = [];
         int totalGroups = 0;
         for (int i = 0; i < rooms.Count; i++)
         {
@@ -138,27 +140,24 @@ public sealed partial class JoinedGroupsViewModel : ObservableObject
                 continue;
             }
 
-            if (!VietnameseTextFolder.ContainsFolded(r.Title, this.GroupsSearchQuery))
+            if (!groupsQuery.Matches(r.Title))
             {
                 continue;
             }
 
-            groups.Add(r);
+            groups.Add((r, sortByName ? VietnameseTextFolder.Fold(r.Title) : string.Empty));
         }
 
         this.TotalGroupsCount = totalGroups;
 
-        groups.Sort((a, b) => this.IsGroupsSortByName
-            ? string.Compare(
-                VietnameseTextFolder.Fold(a.Title),
-                VietnameseTextFolder.Fold(b.Title),
-                StringComparison.OrdinalIgnoreCase)
-            : b.LastActivityAtUtc.CompareTo(a.LastActivityAtUtc));
+        groups.Sort((a, b) => sortByName
+            ? string.Compare(a.NameKey, b.NameKey, StringComparison.OrdinalIgnoreCase)
+            : b.Room.LastActivityAtUtc.CompareTo(a.Room.LastActivityAtUtc));
 
         List<JoinedGroupContactItemViewModel> items = new(groups.Count);
         for (int i = 0; i < groups.Count; i++)
         {
-            ConversationRoomItem g = groups[i];
+            ConversationRoomItem g = groups[i].Room;
             bool hasLabel = ContactLabelLookup.TryFindPrimaryLabel(g.RoomId, labels, out int labelColor, out string labelName);
             JoinedGroupContactItemViewModel groupItem = new(
                 g.RoomId,

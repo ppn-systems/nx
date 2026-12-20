@@ -247,7 +247,10 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
     }
 
     private void ApplyFilter()
-        => this.MergeCandidates.ReplaceAll(_all.Where(c => string.IsNullOrWhiteSpace(this.MergeSearchText) || VietnameseTextFolder.ContainsFolded(c.DisplayName, this.MergeSearchText)));
+    {
+        FoldedQuery foldedQuery = FoldedQuery.Create(this.MergeSearchText);
+        this.MergeCandidates.ReplaceAll(_all.Where(c => string.IsNullOrWhiteSpace(this.MergeSearchText) || foldedQuery.Matches(c.DisplayName)));
+    }
 
     private void NotifySelectionChanged()
     {

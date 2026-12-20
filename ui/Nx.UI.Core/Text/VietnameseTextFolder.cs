@@ -58,24 +58,7 @@ public static class VietnameseTextFolder
     /// ignoring Vietnamese diacritics and case.
     /// </summary>
     public static bool ContainsFolded(string? haystack, string? needle)
-    {
-        if (string.IsNullOrWhiteSpace(needle))
-        {
-            return true;
-        }
-
-        if (string.IsNullOrWhiteSpace(haystack))
-        {
-            return false;
-        }
-
-        if (string.IsNullOrWhiteSpace(haystack))
-        {
-            return false;
-        }
-
-        return ContainsPrefolded(haystack, Fold(needle));
-    }
+        => FoldedQuery.Create(needle).Matches(haystack);
 
     /// <summary>
     /// Returns <see langword="true"/> when the folded <paramref name="haystack"/> contains an already folded needle.

@@ -23,6 +23,53 @@ public sealed class ClientPerformanceStructureTests
     }
 
     [Fact]
+    public void ViewModels_NeverFoldTheQueryPerCandidate()
+    {
+        string root = System.IO.Path.Combine(RepositoryLayout.Root, "ui", "Nx.UI.ViewModels");
+        foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        {
+            string relative = System.IO.Path.GetRelativePath(root, file);
+            if (relative.StartsWith("obj", System.StringComparison.Ordinal) || relative.StartsWith("bin", System.StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            Assert.DoesNotContain("ContainsFolded(", File.ReadAllText(file), System.StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void FoldedQuery_IsTheSingleDefinitionOfContainsFolded()
+    {
+        Assert.Contains("FoldedQuery.Create(", Read("ui/Nx.UI.Core/Text/VietnameseTextFolder.cs"), System.StringComparison.Ordinal);
+        Assert.Contains("public readonly struct FoldedQuery", Read("ui/Nx.UI.Core/Text/FoldedQuery.cs"), System.StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void JoinedGroups_SortsOnPrecomputedKeys()
+    {
+        string source = Read("ui/Nx.UI.ViewModels/Workspace/JoinedGroupsViewModel.cs");
+
+        Assert.Contains("FoldedQuery.Create(", source, System.StringComparison.Ordinal);
+        Assert.DoesNotContain("Fold(a.", source, System.StringComparison.Ordinal);
+        Assert.DoesNotContain("Fold(b.", source, System.StringComparison.Ordinal);
+        Assert.Equal(1, CountOccurrences(source, "VietnameseTextFolder.Fold("));
+    }
+
+    private static int CountOccurrences(string text, string needle)
+    {
+        int count = 0;
+        int index = 0;
+        while ((index = text.IndexOf(needle, index, System.StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += needle.Length;
+        }
+
+        return count;
+    }
+
+    [Fact]
     public void LocalStoreSchema_DeclaresExpiryIndexAsForwardStep()
     {
         string source = Read("ui/Nx.UI.Storage/LocalStore/LocalStoreSchema.cs");

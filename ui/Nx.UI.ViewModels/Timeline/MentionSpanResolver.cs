@@ -42,18 +42,13 @@ internal static class MentionSpanResolver
     public static IReadOnlyList<MessageTextSpan> Tokenize(
         ChatMessageItem msg,
         ConversationRoomItem room,
-        IReadOnlyDictionary<Guid, string>? directory)
+        IReadOnlyDictionary<Guid, string>? directory,
+        IReadOnlyList<string>? directoryNames)
     {
         string body = msg.Body;
         if (room.Section != WorkspaceSection.InternalChat)
         {
-            List<string>? names = null;
-            if (directory is not null)
-            {
-                names = [.. directory.Values];
-            }
-
-            return MessageRichTextTokenizer.Tokenize(body, names);
+            return MessageRichTextTokenizer.Tokenize(body, directoryNames);
         }
 
         List<string> structured = [];

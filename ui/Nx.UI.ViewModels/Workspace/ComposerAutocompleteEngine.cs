@@ -34,12 +34,13 @@ internal static class ComposerAutocompleteEngine
         if (enableQuickReplySuggestions && isOmnichannelRoom && text.StartsWith('/'))
         {
             string filter = text.Trim();
+            FoldedQuery foldedFilter = FoldedQuery.Create(filter);
             List<ComposerSuggestionItemViewModel> matches = [];
             for (int i = 0; i < quickReplies.Count; i++)
             {
                 QuickReplyTemplate t = quickReplies[i];
-                if (VietnameseTextFolder.ContainsFolded(t.Shortcut, filter)
-                    || VietnameseTextFolder.ContainsFolded(t.Title, filter))
+                if (foldedFilter.Matches(t.Shortcut)
+                    || foldedFilter.Matches(t.Title))
                 {
                     matches.Add(new ComposerSuggestionItemViewModel(
                         ComposerSuggestionKind.QuickReply,
