@@ -10,7 +10,10 @@
         </div>
         <h1>@L["Server_Choose_Title"]</h1>
         <p class="muted">@L["Server_Choose_Hint"]</p>
-        <p class="muted">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Server_Current_Format"].Value, Session.Selection.DisplayHost)</p>
+        @if (Session.Selection.HasServer)
+        {
+            <p class="muted">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Server_Current_Format"].Value, Session.Selection.DisplayHost)</p>
+        }
         <div class="field">
             <label class="field__label" for="server-input">@L["Server_Input_Label"]</label>
             <input id="server-input" name="server" type="text" maxlength="256" autocomplete="off" @bind="_input" @bind:event="oninput" />
@@ -20,8 +23,11 @@
             <p id="server-error" class="error" role="alert">@L[_error]</p>
         }
         <button id="server-submit" class="@("btn btn--primary btn--block" + (_busy ? " is-loading" : string.Empty))" type="submit" disabled="@_busy">@L["Server_Submit"]</button>
-        <button id="server-cancel" type="button" class="btn btn--secondary btn--block" disabled="@_busy" @onclick="Cancel">@L["Server_Cancel"]</button>
-        @if (!Session.Selection.IsConfiguredServer)
+        @if (Session.CanCancelChooseServer)
+        {
+            <button id="server-cancel" type="button" class="btn btn--secondary btn--block" disabled="@_busy" @onclick="Cancel">@L["Server_Cancel"]</button>
+        }
+        @if (Session.Selection.HasConfiguredServer && !Session.Selection.IsConfiguredServer)
         {
             <button id="server-reset" type="button" class="btn btn--link btn--block" disabled="@_busy" @onclick="UseConfiguredAsync">@L["Server_UseConfigured"]</button>
         }

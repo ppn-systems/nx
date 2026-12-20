@@ -260,5 +260,5 @@ public sealed class InboundEventProcessorChannelDispatchTests
     }
 
     private InboundEventProcessor Processor()
-        => new(this._events, this._inboundMessages, this._media, this._states, TimeProvider.System, this._logger, this._fanOut);
+        => new(this._events, InboundChannelHandlerRegistry.CreateDefault(this._inboundMessages, this._media, this._states, TimeProvider.System, this._logger), this._logger, this._fanOut);
 }

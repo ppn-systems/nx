@@ -70,7 +70,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         _time = time;
         _sweepInterval = sweepInterval;
         _logger = logger;
-        _processor = new InboundEventProcessor(inboundEvents, inboundMessages, media, messageStates, time, logger, new InboundMessageFanOut(conversations, messages, realtime, logger, routing, inbox));
+        _processor = new InboundEventProcessor(inboundEvents, InboundChannelHandlerRegistry.CreateDefault(inboundMessages, media, messageStates, time, logger), logger, new InboundMessageFanOut(conversations, messages, realtime, logger, routing, inbox));
     }
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled.</summary>

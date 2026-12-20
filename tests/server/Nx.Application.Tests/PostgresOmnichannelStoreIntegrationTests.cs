@@ -376,7 +376,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
             OrganizationId = organizationA,
             Id = Guid.CreateVersion7(),
             ChannelKind = ChannelKind.ZaloPersonal,
-            Kind = ConnectorCommandKind.StartQrLogin,
+            Kind = ConnectorCommandKind.BeginLogin,
             State = ConnectorCommandState.Pending,
             RequestedByMemberId = agent,
             ExpiresAt = now.AddMinutes(5),

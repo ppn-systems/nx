@@ -327,7 +327,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             OrganizationId = organization,
             Id = loginId,
             ChannelKind = ChannelKind.ZaloPersonal,
-            Kind = ConnectorCommandKind.StartQrLogin,
+            Kind = ConnectorCommandKind.BeginLogin,
             State = ConnectorCommandState.Pending,
             RequestedByMemberId = admin,
             ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(3),
@@ -337,7 +337,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             OrganizationId = organization,
             Id = Guid.CreateVersion7(),
             ChannelKind = ChannelKind.ZaloPersonal,
-            Kind = ConnectorCommandKind.CancelQrLogin,
+            Kind = ConnectorCommandKind.CancelLogin,
             State = ConnectorCommandState.Pending,
             RequestedByMemberId = admin,
             ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(3),
@@ -375,7 +375,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         Assert.All(_realtime.QrUpdates, update => Assert.Equal(admin, update.RequestedBy));
 
         // Cancel/disconnect/reconnect commands are never relayed as QR login updates.
-        Guid cancelId = _stores is null ? Guid.Empty : (await this.CommandIdAsync(organization, ConnectorCommandKind.CancelQrLogin).ConfigureAwait(true));
+        Guid cancelId = _stores is null ? Guid.Empty : (await this.CommandIdAsync(organization, ConnectorCommandKind.CancelLogin).ConfigureAwait(true));
         await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{organization.Value}:{cancelId}", CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(2, _realtime.QrUpdates.Count);
     }
@@ -392,7 +392,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             OrganizationId = organizationA,
             Id = loginId,
             ChannelKind = ChannelKind.ZaloPersonal,
-            Kind = ConnectorCommandKind.StartQrLogin,
+            Kind = ConnectorCommandKind.BeginLogin,
             State = ConnectorCommandState.Running,
             RequestedByMemberId = MemberId.NewVersion7(),
             ResultJson = Result(new ConnectorCommandResultPayload("pending", "QR", 1, null, null, null)),
@@ -417,7 +417,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             Id = loginId,
             ChannelKind = ChannelKind.ZaloPersonal,
             ChannelAccountId = account,
-            Kind = ConnectorCommandKind.StartQrLogin,
+            Kind = ConnectorCommandKind.BeginLogin,
             State = ConnectorCommandState.Pending,
             RequestedByMemberId = admin,
             ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(3),

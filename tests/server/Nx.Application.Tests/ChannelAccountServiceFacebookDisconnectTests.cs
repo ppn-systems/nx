@@ -131,7 +131,7 @@ public sealed class ChannelAccountServiceFacebookDisconnectTests
 
         Assert.Equal(OpStatus.Ok, result.Status);
         ConnectorCommandRecord command = Assert.Single(this._h.Store.Commands);
-        Assert.Equal(ConnectorCommandKind.StartQrLogin, command.Kind);
+        Assert.Equal(ConnectorCommandKind.BeginLogin, command.Kind);
         Assert.Equal(ChannelKind.ZaloPersonal, command.ChannelKind);
     }
 
