@@ -909,15 +909,6 @@
   <data name="DetailsGroupBoardHeaderTitle" xml:space="preserve">
     <value>Group board</value>
   </data>
-  <data name="DetailsMediaHeaderTitle" xml:space="preserve">
-    <value>Photos/Videos</value>
-  </data>
-  <data name="DetailsFilesHeaderTitle" xml:space="preserve">
-    <value>Files</value>
-  </data>
-  <data name="DetailsLinksHeaderTitle" xml:space="preserve">
-    <value>Links</value>
-  </data>
   <data name="DetailsMutualGroupsHeaderTitle" xml:space="preserve">
     <value>Mutual groups</value>
   </data>
@@ -2012,5 +2003,44 @@
   </data>
   <data name="SharingBlockedCoverText" xml:space="preserve">
     <value>Content is hidden while the screen is being recorded or mirrored.</value>
+  </data>
+  <data name="DetailsMediaStorageHeaderTitle" xml:space="preserve">
+    <value>Media storage</value>
+  </data>
+  <data name="MediaStorageSearchFilesPlaceholder" xml:space="preserve">
+    <value>Search files</value>
+  </data>
+  <data name="MediaStorageSearchLinksPlaceholder" xml:space="preserve">
+    <value>Search links</value>
+  </data>
+  <data name="MediaStorageSenderFilterLabel" xml:space="preserve">
+    <value>Sender</value>
+  </data>
+  <data name="MediaStorageSenderAllOption" xml:space="preserve">
+    <value>All senders</value>
+  </data>
+  <data name="MediaStorageSenderYouOption" xml:space="preserve">
+    <value>You</value>
+  </data>
+  <data name="MediaStorageTimeFilterLabel" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="MediaStorageTimeAllOption" xml:space="preserve">
+    <value>Any time</value>
+  </data>
+  <data name="MediaStorageTimeLast7DaysOption" xml:space="preserve">
+    <value>Last 7 days</value>
+  </data>
+  <data name="MediaStorageTimeLast30DaysOption" xml:space="preserve">
+    <value>Last 30 days</value>
+  </data>
+  <data name="MediaStorageTimeLast3MonthsOption" xml:space="preserve">
+    <value>Last 3 months</value>
+  </data>
+  <data name="MediaStorageNoMatchesText" xml:space="preserve">
+    <value>No matching items</value>
+  </data>
+  <data name="MediaStorageClearFiltersButton" xml:space="preserve">
+    <value>Clear filters</value>
   </data>
 </root>

@@ -1,0 +1,159 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
+using Nx.UI.Components.Views;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Text;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests;
+
+/// <summary>Headless checks of the media storage pane (tabs, filters, date-grouped rows) in the details drawer.</summary>
+[Collection("Headless")]
+public sealed class SharedMediaStorageHeadlessTests
+{
+    private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-000000001001");
+    private const string PdfName = "Ke_Hoach_Trien_Khai_Dot_2.pdf";
+
+    [Fact]
+    public async Task ViewAll_Files_ShowsThreeTabsSearchBoxFiltersAndDateGroupedRow()
+        => await RunAsync((vm, view, time) =>
+        {
+            vm.DetailsDrawer.OpenFilesCommand.Execute(null);
+            Pump();
+
+            Assert.True(Named<StackPanel>(view, "MediaStoragePane").IsEffectivelyVisible);
+            _ = Named<Button>(view, "MediaStorageTabPhotosVideos");
+            _ = Named<Button>(view, "MediaStorageTabFiles");
+            _ = Named<Button>(view, "MediaStorageTabLinks");
+            Assert.True(Named<TextBox>(view, "MediaStorageSearchBox", visibleOnly: true).IsEffectivelyVisible);
+            _ = Named<ComboBox>(view, "MediaStorageSenderFilter", visibleOnly: true);
+            _ = Named<ComboBox>(view, "MediaStorageTimeFilter", visibleOnly: true);
+
+            string header = RelativeTimeFormatter.FormatDateHeader(vm.SharedMedia.Files[0].CreatedAtUtc, time.GetUtcNow(), vm.L);
+            Assert.Contains(Texts(view), t => t == header);
+            Assert.Contains(Texts(view), t => t == PdfName);
+            Assert.Equal(vm.L.DetailsMediaStorageHeaderTitle, vm.DetailsDrawer.HeaderTitle);
+
+            vm.SharedMedia.FilesTab.Query = "khong-co-gi";
+            Pump();
+
+            Assert.Contains(Texts(view), t => t == vm.L.MediaStorageNoMatchesText);
+            Assert.DoesNotContain(Texts(view), t => t == PdfName);
+        });
+
+    [Fact]
+    public async Task PhotosTab_HasNoSearchBox_AndShowsTheSeededImageTile()
+        => await RunAsync((vm, view, time) =>
+        {
+            vm.DetailsDrawer.OpenPhotosVideosCommand.Execute(null);
+            Pump();
+
+            Assert.DoesNotContain(view.GetVisualDescendants().OfType<TextBox>(), t => t.Name == "MediaStorageSearchBox" && t.IsEffectivelyVisible);
+            List<Button> tiles = [.. view.GetVisualDescendants().OfType<Button>()
+                .Where(b => b.IsEffectivelyVisible && b.DataContext is SharedMediaEntryViewModel { IsImage: true })];
+            _ = Assert.Single(tiles);
+        });
+
+    [Fact]
+    public async Task LinksTab_ShowsUrlAndHost()
+        => await RunAsync((vm, view, time) =>
+        {
+            vm.DetailsDrawer.OpenLinksCommand.Execute(null);
+            Pump();
+
+            List<string?> texts = Texts(view);
+            Assert.Contains(texts, t => t == "https://tai-lieu.ppnsystems.vn/tien-do-thang");
+            Assert.Contains(texts, t => t == "tai-lieu.ppnsystems.vn");
+            Assert.True(Named<StackPanel>(view, "MediaStoragePane").IsEffectivelyVisible);
+        });
+
+    [Fact]
+    public async Task FilesTab_DownloadButtonDisabled_WhenRoomSharingIsBlocked()
+        => await RunAsync(async (vm, view, time) =>
+        {
+            vm.DetailsDrawer.OpenFilesCommand.Execute(null);
+            Pump();
+            Button FileRow() => view.GetVisualDescendants().OfType<Button>()
+                .Single(b => b.IsEffectivelyVisible && b.DataContext is SharedMediaEntryViewModel { FileName: PdfName });
+            Assert.True(FileRow().IsEnabled);
+
+            vm.CanManageActiveRoom = true;
+            await vm.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Pump();
+
+            Assert.True(vm.IsActiveRoomSharingBlocked);
+            Assert.False(FileRow().IsEnabled);
+        });
+
+    private static T Named<T>(Control root, string name, bool visibleOnly = false)
+        where T : Control
+        => root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name && (!visibleOnly || c.IsEffectivelyVisible));
+
+    private static List<string?> Texts(Control root)
+        => [.. root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text)];
+
+    private static void Pump()
+    {
+        for (int i = 0; i < 12; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+        }
+    }
+
+    private static Task RunAsync(Action<WorkspaceViewModel, ConversationDetailsView, FakeTimeProvider> body)
+        => RunAsync((vm, view, time) =>
+        {
+            body(vm, view, time);
+            return Task.CompletedTask;
+        });
+
+    private static async Task RunAsync(Func<WorkspaceViewModel, ConversationDetailsView, FakeTimeProvider, Task> body)
+    {
+        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
+        _ = await session.Dispatch(
+            async () =>
+            {
+                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
+                ShowcaseWorkspaceSession showcase = new(time);
+                await using (showcase.ConfigureAwait(true))
+                {
+                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+                    await using (vm.ConfigureAwait(true))
+                    {
+                        await vm.InitializeAsync().ConfigureAwait(true);
+                        await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
+                        ConversationDetailsView view = new() { DataContext = vm, Width = DetailsPaneWidths.MediaStorage };
+                        Window window = HeadlessWindows.Track(new Window { Width = DetailsPaneWidths.MediaStorage, Height = 1200, Content = view });
+                        window.Show();
+                        try
+                        {
+                            Pump();
+                            await body(vm, view, time).ConfigureAwait(true);
+                        }
+                        finally
+                        {
+                            window.Close();
+                        }
+                    }
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+}

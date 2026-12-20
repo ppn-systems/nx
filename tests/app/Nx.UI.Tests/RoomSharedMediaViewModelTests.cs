@@ -22,6 +22,8 @@ public sealed class RoomSharedMediaViewModelTests
     {
         public List<ChatMessageItem>? Messages { get; set; }
 
+        public bool Blocked { get; set; }
+
         public List<string> Opened { get; } = [];
 
         public List<Guid> Previews { get; } = [];
@@ -37,7 +39,8 @@ public sealed class RoomSharedMediaViewModelTests
                 NoOpJump,
                 NoOpDownload,
                 this.Previews.Add,
-                this.Opened.Add);
+                this.Opened.Add,
+                () => this.Blocked);
         }
     }
 
@@ -180,5 +183,52 @@ public sealed class RoomSharedMediaViewModelTests
         h.Vm.PhotosVideos[0].OpenItemCommand.Execute(null);
 
         Assert.Equal([m.MessageId], h.Previews);
+    }
+
+    [Fact]
+    public void Rebuild_FillsTheThreeTabsFromTheSameEntryInstances()
+    {
+        Harness h = new() { Messages = [Msg(1, att: Att("a.png", true)), Msg(2, att: Att("b.pdf", false)), Msg(3, "see https://example.com/x")] };
+
+        h.Vm.Rebuild(s_roomId);
+
+        Assert.Same(h.Vm.PhotosVideos[0], h.Vm.PhotosVideosTab.Groups[0].Items[0]);
+        Assert.Same(h.Vm.Files[0], h.Vm.FilesTab.Groups[0].Items[0]);
+        Assert.Same(h.Vm.Links[0], h.Vm.LinksTab.Groups[0].Items[0]);
+        Assert.False(h.Vm.PhotosVideosTab.SupportsSearch);
+        Assert.True(h.Vm.FilesTab.SupportsSearch);
+        Assert.True(h.Vm.LinksTab.SupportsSearch);
+    }
+
+    [Fact]
+    public void Rebuild_SameRoomKeepsFilters_OtherRoomResetsThem()
+    {
+        Guid otherRoom = Guid.NewGuid();
+        Harness h = new() { Messages = [Msg(1, att: Att("a.pdf", false))] };
+        h.Vm.Rebuild(s_roomId);
+        h.Vm.FilesTab.Query = "a";
+
+        h.Vm.Rebuild(s_roomId);
+        Assert.Equal("a", h.Vm.FilesTab.Query);
+
+        h.Vm.Rebuild(otherRoom);
+        Assert.Equal(string.Empty, h.Vm.FilesTab.Query);
+    }
+
+    [Fact]
+    public void NotifySharingBlockedChanged_ReachesEntriesInsideTheGroupedTabs()
+    {
+        Harness h = new() { Messages = [Msg(1, att: Att("a.pdf", false))] };
+        h.Vm.Rebuild(s_roomId);
+        SharedMediaEntryViewModel entry = h.Vm.FilesTab.Groups[0].Items[0];
+        List<string?> raised = [];
+        entry.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        Assert.True(entry.CanDownload);
+
+        h.Blocked = true;
+        h.Vm.NotifySharingBlockedChanged();
+
+        Assert.False(entry.CanDownload);
+        Assert.Contains(nameof(SharedMediaEntryViewModel.CanDownload), raised);
     }
 }

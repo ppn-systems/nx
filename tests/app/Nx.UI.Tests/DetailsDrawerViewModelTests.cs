@@ -106,7 +106,7 @@ public sealed class DetailsDrawerViewModelTests
     }
 
     [Fact]
-    public void SubPane_Change_RaisesTheElevenNotificationsInTheOldOrder()
+    public void SubPane_Change_RaisesNotificationsInOrder()
     {
         Harness h = new();
         List<string?> names = [];
@@ -116,10 +116,27 @@ public sealed class DetailsDrawerViewModelTests
 
         Assert.Equal(
             [
-                "SubPane", "IsOverview", "IsMembers", "IsManageGroup", "IsBoard", "IsPhotosVideos", "IsFiles", "IsLinks",
+                "SubPane", "IsOverview", "IsMembers", "IsManageGroup", "IsBoard", "IsPhotosVideos", "IsFiles", "IsLinks", "IsMediaStorage",
                 "IsMutualGroups", "IsSearchInChat", "HasBackButton", "HeaderTitle",
             ],
             names);
+    }
+
+    [Theory]
+    [InlineData(DetailsSubPane.Overview, false)]
+    [InlineData(DetailsSubPane.Members, false)]
+    [InlineData(DetailsSubPane.ManageGroup, false)]
+    [InlineData(DetailsSubPane.Board, false)]
+    [InlineData(DetailsSubPane.PhotosVideos, true)]
+    [InlineData(DetailsSubPane.Files, true)]
+    [InlineData(DetailsSubPane.Links, true)]
+    [InlineData(DetailsSubPane.MutualGroups, false)]
+    [InlineData(DetailsSubPane.SearchInChat, false)]
+    public void IsMediaStorage_IsTrueOnlyForTheThreeMediaSubPanes(DetailsSubPane pane, bool expected)
+    {
+        Harness h = new();
+        h.Vm.SubPane = pane;
+        Assert.Equal(expected, h.Vm.IsMediaStorage);
     }
 
     [Fact]
@@ -155,9 +172,7 @@ public sealed class DetailsDrawerViewModelTests
             DetailsSubPane.Members => h.Loc.DetailsMembersHeaderTitle,
             DetailsSubPane.ManageGroup => h.Loc.DetailsManageGroupHeaderTitle,
             DetailsSubPane.Board => h.Loc.DetailsGroupBoardHeaderTitle,
-            DetailsSubPane.PhotosVideos => h.Loc.DetailsMediaHeaderTitle,
-            DetailsSubPane.Files => h.Loc.DetailsFilesHeaderTitle,
-            DetailsSubPane.Links => h.Loc.DetailsLinksHeaderTitle,
+            DetailsSubPane.PhotosVideos or DetailsSubPane.Files or DetailsSubPane.Links => h.Loc.DetailsMediaStorageHeaderTitle,
             DetailsSubPane.MutualGroups => h.Loc.DetailsMutualGroupsHeaderTitle,
             DetailsSubPane.SearchInChat => h.Loc.DetailsSearchChatHeaderTitle,
             DetailsSubPane.Overview => h.Loc.GroupInfoHeaderTitle,

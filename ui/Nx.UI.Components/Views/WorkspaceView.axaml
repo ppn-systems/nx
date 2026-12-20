@@ -510,7 +510,6 @@
             <!-- 4. Contextual Details Drawer -->
             <Border x:Name="DetailsPaneHost"
                     Grid.Column="3"
-                    Width="292"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1,0,0,0"
                     IsVisible="{Binding ActiveWorkspace.IsDetailsPaneOpen, FallbackValue=False}">

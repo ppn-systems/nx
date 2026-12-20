@@ -574,14 +574,44 @@ public sealed partial class LocalizationService
     /// <summary>Localized group board sub-pane title.</summary>
     public string DetailsGroupBoardHeaderTitle => this.Get(nameof(this.DetailsGroupBoardHeaderTitle));
 
-    /// <summary>Localized media sub-pane title.</summary>
-    public string DetailsMediaHeaderTitle => this.Get(nameof(this.DetailsMediaHeaderTitle));
+    /// <summary>Localized media storage sub-pane title.</summary>
+    public string DetailsMediaStorageHeaderTitle => this.Get(nameof(this.DetailsMediaStorageHeaderTitle));
 
-    /// <summary>Localized files sub-pane title.</summary>
-    public string DetailsFilesHeaderTitle => this.Get(nameof(this.DetailsFilesHeaderTitle));
+    /// <summary>Placeholder of the media storage Files search box.</summary>
+    public string MediaStorageSearchFilesPlaceholder => this.Get(nameof(this.MediaStorageSearchFilesPlaceholder));
 
-    /// <summary>Localized links sub-pane title.</summary>
-    public string DetailsLinksHeaderTitle => this.Get(nameof(this.DetailsLinksHeaderTitle));
+    /// <summary>Placeholder of the media storage Links search box.</summary>
+    public string MediaStorageSearchLinksPlaceholder => this.Get(nameof(this.MediaStorageSearchLinksPlaceholder));
+
+    /// <summary>Accessible label of the media storage Sender filter.</summary>
+    public string MediaStorageSenderFilterLabel => this.Get(nameof(this.MediaStorageSenderFilterLabel));
+
+    /// <summary>Sender filter option that keeps every sender.</summary>
+    public string MediaStorageSenderAllOption => this.Get(nameof(this.MediaStorageSenderAllOption));
+
+    /// <summary>Sender filter option for the signed-in user.</summary>
+    public string MediaStorageSenderYouOption => this.Get(nameof(this.MediaStorageSenderYouOption));
+
+    /// <summary>Accessible label of the media storage Time filter.</summary>
+    public string MediaStorageTimeFilterLabel => this.Get(nameof(this.MediaStorageTimeFilterLabel));
+
+    /// <summary>Time filter option without a time restriction.</summary>
+    public string MediaStorageTimeAllOption => this.Get(nameof(this.MediaStorageTimeAllOption));
+
+    /// <summary>Time filter option for the last 7 days.</summary>
+    public string MediaStorageTimeLast7DaysOption => this.Get(nameof(this.MediaStorageTimeLast7DaysOption));
+
+    /// <summary>Time filter option for the last 30 days.</summary>
+    public string MediaStorageTimeLast30DaysOption => this.Get(nameof(this.MediaStorageTimeLast30DaysOption));
+
+    /// <summary>Time filter option for the last 3 months.</summary>
+    public string MediaStorageTimeLast3MonthsOption => this.Get(nameof(this.MediaStorageTimeLast3MonthsOption));
+
+    /// <summary>Empty state when filters match nothing.</summary>
+    public string MediaStorageNoMatchesText => this.Get(nameof(this.MediaStorageNoMatchesText));
+
+    /// <summary>Button that resets the media storage filters.</summary>
+    public string MediaStorageClearFiltersButton => this.Get(nameof(this.MediaStorageClearFiltersButton));
 
     /// <summary>Localized mutual groups sub-pane title.</summary>
     public string DetailsMutualGroupsHeaderTitle => this.Get(nameof(this.DetailsMutualGroupsHeaderTitle));

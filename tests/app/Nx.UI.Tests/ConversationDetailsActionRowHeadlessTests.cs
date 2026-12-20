@@ -25,7 +25,7 @@ namespace Nx.UI.Tests;
 [Collection("Headless")]
 public sealed class ConversationDetailsActionRowHeadlessTests
 {
-    private const double PaneWidth = 292;
+    private const double PaneWidth = DetailsPaneWidths.Overview;
 
     [Fact]
     public async Task GroupRoom_ActionRow_HasOneBell_OneLine_AndSeparateNotifyLevelRow()
