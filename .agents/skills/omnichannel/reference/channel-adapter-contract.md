@@ -1,5 +1,7 @@
 # Channel adapter contract
 
+> **Superseded:** the capability model below is superseded by `ChannelCapabilitiesTable` and the connector capability interfaces (prompts 301 and 302). The `[Flags] ChannelCapabilities` enum and `IChannelAdapter.Capabilities` shown here are illustrative only and must not be implemented.
+
 The seam between the omnichannel domain and each provider. One implementation per channel kind (`ZaloPersonal` in `satellites/Nx.Connector.Zalo`, `FacebookMessenger` in `satellites/Nx.Connector.Messenger`; later `ZaloOa`). Domain/application code in `server/Nx.{Domain,Application,Handlers,Host}` never references provider SDKs and communicates with the satellites via PostgreSQL inbox/outbox tables + `LISTEN/NOTIFY` (+ periodic sweep). Names below are the intended contract — shape is binding, exact member names may be refined in code review.
 
 ## Rules

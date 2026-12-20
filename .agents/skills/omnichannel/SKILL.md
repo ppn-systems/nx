@@ -3,7 +3,9 @@ name: omnichannel
 description: >-
   Use when designing, implementing, reviewing, or debugging Nx omnichannel: external
   customer conversations from Zalo personal accounts (via Zalo.Net) and Facebook Page
-  Messenger flowing into the agent inbox. Covers the channel adapter seam, channel account
+  Messenger, the first of several platforms, flowing into the agent inbox. Covers the
+  multi-platform channel standard, Zalo groups, friend requests and find-by-phone,
+  the channel adapter seam, channel account
   lifecycle (Zalo QR login/session expiry/re-login, Facebook Page tokens/webhooks/app
   review), inbound path (sidecar webhook staging, Zalo realtime listener), provider-id
   idempotency, contacts and Zalo+Facebook identity merge, conversation states,
@@ -19,7 +21,7 @@ Root namespace `Nx`. Actual layout: contracts in `contracts/Nx.Contracts.Omnicha
 ## Non-negotiables
 
 - **Organization isolation is absolute.** Every row (channel account, contact, conversation, message, tag, note, quick reply, staged event) carries `organization_id`; every query filters on it. A channel account belongs to exactly one organization; a provider identity (Zalo uid / Facebook PSID) is resolved only inside its channel account's organization. Never merge or look up contacts across organizations.
-- **One interface per channel kind, nothing provider-specific above it.** Domain code talks to `IChannelAdapter` + normalized records only. See `reference/channel-adapter-contract.md`.
+- **Nothing provider-specific above the connector seam.** Platform differences live in `ChannelCapabilitiesTable` (prompt 301) and the connector capability interfaces (prompt 302). `reference/channel-adapter-contract.md` is the older sketch; the table and ports win where they differ.
 - **Inbound is at-least-once; storage is exactly-once.** Dedupe on `(channel_account_id, provider_message_id)` with a unique index + `INSERT … ON CONFLICT DO NOTHING`. Every derived effect (contact upsert, conversation reopen, routing, push, unread counters) runs only when the insert actually created the row. Zalo.Net replays recent history on every reconnect and every `HistorySyncInterval` (30 s default); Facebook retries webhooks.
 - **Stage before acknowledge.** The sidecar verifies `X-Hub-Signature-256` over the raw body, durably writes the event to the organization's staging table, then returns 200. No business logic in the sidecar; no 200 before the commit.
 - **Internal notes never leave Nx.** Notes are a separate message kind that the outbound path cannot select. Enforce in the type system (outbound send accepts `OutboundMessage`, which has no note variant) and with a test.
@@ -31,6 +33,24 @@ Root namespace `Nx`. Actual layout: contracts in `contracts/Nx.Contracts.Omnicha
 - **No password login for Zalo.** Zalo.Net exposes `LoginByPasswordAsync`; Nx uses QR login only and never stores Zalo passwords.
 - **App commands go over Nalix packets.** Inbox, assign, reply, tag, note, quick-reply, account-connect commands are Nalix handlers in `server/Nx.Handlers` (`[PacketHandler]`, `[PacketOpcode]`, `[PacketPermission]`, `[PacketEncryption]`). Omnichannel opcodes use `OmnichannelOpCode` (`0x4000-0x4FFF`) in `contracts/Nx.Contracts.Omnichannel`; standard write acknowledgements return `MutationResult` (`SharedOpCode.MutationResult = 0x7F00`, `OpStatus : byte`). Server pushes to agents use unsolicited `SendAsync`/hub fan-out, never `ReplyAsync`.
 
+## Multi-platform standard
+
+Zalo personal and Facebook Page Messenger are the first channels, not the last. Every platform follows these rules:
+
+- **(a)** One compiled capability table in `contracts/Nx.Contracts.Omnichannel` (`ChannelCapabilitiesTable`, introduced by prompt 301) is the only place that names a platform; Domain, Application, Handlers, Host and every client must never branch on `ChannelKind` outside it.
+- **(b)** Each platform is its own isolated connector satellite built on the shared runtime `satellites/Nx.Satellites.Runtime` (`IChannelConnector` plus optional capability interfaces resolved by interface cast inside the connector process, introduced by prompt 302); the runtime names no provider and no connector references another connector or Host.
+- **(c)** A new platform changes only: one table row, one `satellites/Nx.Connector.<Platform>` project on the shared runtime, one subclass of the shared outbound delivery contract test, and zero changes to the `omni_inbound_event` / outbound tables.
+- **(d)** A new platform that needs an inbound webhook requires an explicit owner amendment of the `Nx.Sidecar` list in `AGENTS.md` (today Facebook only); nobody may add one by implication.
+
+### Adding a platform
+
+1. Owner confirms scope in `AGENTS.md` (an inbound webhook platform needs an explicit owner amendment of the `Nx.Sidecar` list in `AGENTS.md` first; do not pre-authorise).
+2. Add the `ChannelKind` value and one `ChannelCapabilitiesTable` row.
+3. Add `satellites/Nx.Connector.<Platform>` on `Nx.Satellites.Runtime`, implement `IChannelConnector` and only the capability interfaces the platform really has.
+4. Add a subclass of the shared outbound delivery contract test.
+5. No new inbound/outbound tables and no provider type outside the connector.
+6. Add the connector to `ci.yml` `aot-publish`, the Dockerfile and `deploy/` only in a prompt that declares those paths.
+
 ## Decisions (with rationale)
 
 | Decision | Rationale |
@@ -41,8 +61,45 @@ Root namespace `Nx`. Actual layout: contracts in `contracts/Nx.Contracts.Omnicha
 | States: `open`, `pending`, `resolved` (+ `snoozed`, TBD whether in v1) | `pending` = awaiting customer; agent load counts only conversations whose customer message is unanswered (`waiting_since` set), whatever the state; `snoozed` would add a wake-at timer. |
 | Contact is organization-scoped; channel identities hang off it; merge is explicit (agent/admin) or rule-based on verified phone | Auto-merging by display name is wrong too often; merges must be reversible-by-audit. |
 | Routing modes per inbox: `manual`, `round_robin`, `load_balanced` | Covers Rocket.Chat Load Rotation/Load Balancing and Chatwoot round-robin + capacity. |
-| Only human agents send on Zalo personal in v1 (no bots/auto-replies) | Minimises ban risk and ToS exposure. TBD: allow opt-in greeting auto-reply later. |
-| Zalo group threads (`ZaloThreadType.Group`) are ignored in v1 | Omnichannel is 1-1 customer support; groups add member/privacy complexity. TBD for v2. |
+| Only human agents send on Zalo personal; no bots/auto-replies, no bulk or marketing | Minimises ban risk and ToS exposure. TBD: allow opt-in greeting auto-reply later. |
+| Zalo group chat is in scope for receive/reply/members (owner decision 2026-12-20); group administration is not | Groups the account already belongs to are part of real customer threads; administering groups adds ban risk and no support value. |
+
+## Zalo feature scope (owner decision 2026-12-20)
+
+The owner was told these features carry Zalo account-ban and PDP risk and accepted it. Each ships as its own later prompt that adds its own packets, handlers and client use.
+
+**Allowed**
+
+| Feature | Rules |
+| :--- | :--- |
+| Group chat | Receive, reply and see participants in groups the connected account already belongs to |
+| Friend request and find-by-phone | Manual, one target per agent action; per-account daily cap and per-target cooldown enforced server-side and recorded in an audit row with ids only; no phone numbers in logs; no UI that accepts a list |
+| Conversation pin/mute/labels sync | Default off; a per-account switch; enabled only after verification on a real account, recorded in the prompt that ships it |
+
+**Still forbidden**
+
+| Item |
+| :--- |
+| Bulk or marketing messaging |
+| Bots and auto-replies |
+| Contact-list scraping or import from the phone book |
+| Bulk or iterating phone lookups, including by number ranges |
+| Group administration (create, rename, add or remove members, change roles) |
+| Zalo password login; `UpdateProfileAsync` |
+
+**Risk and PDP**
+
+| Topic | Rule |
+| :--- | :--- |
+| Ban risk | The ToS warning and organization-admin acknowledgement in the Non-negotiables apply to every one of these features |
+| Acknowledgement text | The prompt that ships the first such feature must bump the acknowledgement text version |
+| PDP | Erase/export must cover group member and phone data; no phone number, member name or message text in logs, push or audit payloads |
+
+`reference/zalo-personal.md` still contains the older v1 limits; this `SKILL.md` and `AGENTS.md` win until a later prompt updates that file. Superseded sentences:
+
+- `zalo-personal.md:34`: "Avoid | `LoginByPasswordAsync`, friend/group admin APIs, `UpdateProfileAsync`, labels/quick-message APIs ... mutating the customer-facing Zalo account from Nx is out of scope"
+- `zalo-personal.md:41`: "`ThreadType == Group` → drop in v1 (log counter only)"
+- `zalo-personal.md:107`: "Product limits: no broadcast, no auto-friend, no scraping contact lists, outbound only in reply to existing threads ... no bots in v1"
 
 ## Inbound path (summary)
 
@@ -91,4 +148,4 @@ Customer contacts are personal data processed by the organization (controller) w
 - TBD: SaaS sidecar topology — one global Facebook webhook receiver routing Page id → organization shard, vs. per-shard receivers (Meta allows one callback URL per app).
 - TBD: Self-host Facebook — customer brings its own Meta app (own App Review) vs. relaying via the SaaS app.
 - TBD: Zalo OA adapter (later); keep the seam generic enough.
-- TBD: CSAT, SLA timers, business hours, and bot/auto-reply — out of v1.
+- TBD: CSAT, SLA timers, and business hours — out of v1; bot/auto-reply — still forbidden unless an ADR approves it.
