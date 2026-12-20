@@ -43,27 +43,27 @@ public sealed class MessageMutationPolicyTests
                             {
                                 DateTimeOffset? expires = expiry switch { 1 => s_now.AddMinutes(1), 2 => s_now, _ => null };
                                 MessageMutationSubject subject = Subject(kind, recalled, attachment, expires);
-                                MessageMutationOutcome expected;
+                                MessageMutationStatus expected;
                                 if (!byAuthor)
                                 {
-                                    expected = MessageMutationOutcome.NotAuthor;
+                                    expected = MessageMutationStatus.NotAuthor;
                                 }
                                 else if (kind != MessageKind.User || recalled || attachment || expiry == 2)
                                 {
-                                    expected = MessageMutationOutcome.NotEditable;
+                                    expected = MessageMutationStatus.NotEditable;
                                 }
                                 else if (sameBody)
                                 {
-                                    expected = MessageMutationOutcome.NoOp;
+                                    expected = MessageMutationStatus.NoOp;
                                 }
                                 else
                                 {
-                                    expected = MessageMutationOutcome.Allowed;
+                                    expected = MessageMutationStatus.Updated;
                                 }
 
                                 MessageMutationDecision actual = MessageMutationPolicy.DecideEdit(
                                     subject, byAuthor ? s_author : s_other, sameBody ? "old" : "new", s_now);
-                                Assert.Equal(expected, actual.Outcome);
+                                Assert.Equal(expected, actual.Status);
                                 Assert.False(actual.ModeratorRemoval);
                             }
                         }
@@ -76,20 +76,20 @@ public sealed class MessageMutationPolicyTests
     [Fact]
     public void DecideEdit_NotAuthorBeatsNotEditable()
         => Assert.Equal(
-            MessageMutationOutcome.NotAuthor,
-            MessageMutationPolicy.DecideEdit(Subject(recalled: true), s_other, "new", s_now).Outcome);
+            MessageMutationStatus.NotAuthor,
+            MessageMutationPolicy.DecideEdit(Subject(recalled: true), s_other, "new", s_now).Status);
 
     [Fact]
     public void DecideEdit_ExpiresAtEqualToNow_IsNotEditable()
         => Assert.Equal(
-            MessageMutationOutcome.NotEditable,
-            MessageMutationPolicy.DecideEdit(Subject(expires: s_now), s_author, "new", s_now).Outcome);
+            MessageMutationStatus.NotEditable,
+            MessageMutationPolicy.DecideEdit(Subject(expires: s_now), s_author, "new", s_now).Status);
 
     [Fact]
     public void DecideEdit_SameBody_IsNoOp()
         => Assert.Equal(
-            MessageMutationOutcome.NoOp,
-            MessageMutationPolicy.DecideEdit(Subject(), s_author, "old", s_now).Outcome);
+            MessageMutationStatus.NoOp,
+            MessageMutationPolicy.DecideEdit(Subject(), s_author, "old", s_now).Status);
 
     [Fact]
     public void DecideEdit_NeverReturnsWindowExpiredOrModeratorRemoval()
@@ -97,7 +97,7 @@ public sealed class MessageMutationPolicyTests
         foreach (MemberId actor in new[] { s_author, s_other })
         {
             MessageMutationDecision d = MessageMutationPolicy.DecideEdit(Subject(), actor, "new", s_now);
-            Assert.NotEqual(MessageMutationOutcome.WindowExpired, d.Outcome);
+            Assert.NotEqual(MessageMutationStatus.WindowExpired, d.Status);
             Assert.False(d.ModeratorRemoval);
         }
     }
@@ -119,40 +119,40 @@ public sealed class MessageMutationPolicyTests
                             foreach (TimeSpan age in ages)
                             {
                                 bool within = age <= s_window;
-                                MessageMutationOutcome expectedOutcome;
+                                MessageMutationStatus expectedOutcome;
                                 bool expectedModerator = false;
                                 if (kind != MessageKind.User)
                                 {
-                                    expectedOutcome = MessageMutationOutcome.NotEditable;
+                                    expectedOutcome = MessageMutationStatus.NotEditable;
                                 }
                                 else if (recalled)
                                 {
-                                    expectedOutcome = MessageMutationOutcome.NoOp;
+                                    expectedOutcome = MessageMutationStatus.NoOp;
                                 }
                                 else if (isAuthor)
                                 {
                                     if ((own && within) || others)
                                     {
-                                        expectedOutcome = MessageMutationOutcome.Allowed;
+                                        expectedOutcome = MessageMutationStatus.Updated;
                                     }
                                     else
                                     {
-                                        expectedOutcome = own ? MessageMutationOutcome.WindowExpired : MessageMutationOutcome.NotAuthor;
+                                        expectedOutcome = own ? MessageMutationStatus.WindowExpired : MessageMutationStatus.NotAuthor;
                                     }
                                 }
                                 else if (others)
                                 {
-                                    expectedOutcome = MessageMutationOutcome.Allowed;
+                                    expectedOutcome = MessageMutationStatus.Updated;
                                     expectedModerator = true;
                                 }
                                 else
                                 {
-                                    expectedOutcome = MessageMutationOutcome.NotAuthor;
+                                    expectedOutcome = MessageMutationStatus.NotAuthor;
                                 }
 
                                 MessageMutationDecision actual = MessageMutationPolicy.DecideRecall(
                                     Subject(kind, recalled, age: age), isAuthor ? s_author : s_other, own, others, s_window, s_now);
-                                Assert.Equal(expectedOutcome, actual.Outcome);
+                                Assert.Equal(expectedOutcome, actual.Status);
                                 Assert.Equal(expectedModerator, actual.ModeratorRemoval);
                             }
                         }
@@ -165,56 +165,56 @@ public sealed class MessageMutationPolicyTests
     [Fact]
     public void DecideRecall_SystemMessage_IsNotEditableEvenForModerator()
         => Assert.Equal(
-            MessageMutationOutcome.NotEditable,
-            MessageMutationPolicy.DecideRecall(Subject(MessageKind.System), s_other, true, true, s_window, s_now).Outcome);
+            MessageMutationStatus.NotEditable,
+            MessageMutationPolicy.DecideRecall(Subject(MessageKind.System), s_other, true, true, s_window, s_now).Status);
 
     [Fact]
     public void DecideRecall_AlreadyRecalled_IsNoOpEvenWithoutPermission()
         => Assert.Equal(
-            MessageMutationOutcome.NoOp,
-            MessageMutationPolicy.DecideRecall(Subject(recalled: true), s_other, false, false, s_window, s_now).Outcome);
+            MessageMutationStatus.NoOp,
+            MessageMutationPolicy.DecideRecall(Subject(recalled: true), s_other, false, false, s_window, s_now).Status);
 
     [Fact]
     public void DecideRecall_AuthorAtExactWindow_IsAllowed()
     {
         MessageMutationDecision d = MessageMutationPolicy.DecideRecall(Subject(age: s_window), s_author, true, false, s_window, s_now);
-        Assert.Equal(MessageMutationOutcome.Allowed, d.Outcome);
+        Assert.Equal(MessageMutationStatus.Updated, d.Status);
         Assert.False(d.ModeratorRemoval);
     }
 
     [Fact]
     public void DecideRecall_AuthorPastWindowWithOnlyOwnRight_IsWindowExpired()
         => Assert.Equal(
-            MessageMutationOutcome.WindowExpired,
-            MessageMutationPolicy.DecideRecall(Subject(age: s_window + TimeSpan.FromTicks(1)), s_author, true, false, s_window, s_now).Outcome);
+            MessageMutationStatus.WindowExpired,
+            MessageMutationPolicy.DecideRecall(Subject(age: s_window + TimeSpan.FromTicks(1)), s_author, true, false, s_window, s_now).Status);
 
     [Fact]
     public void DecideRecall_AuthorPastWindowWithRemoveOthers_IsAllowedWithoutModeratorRemoval()
     {
         MessageMutationDecision d = MessageMutationPolicy.DecideRecall(Subject(age: s_window + TimeSpan.FromDays(1)), s_author, true, true, s_window, s_now);
-        Assert.Equal(MessageMutationOutcome.Allowed, d.Outcome);
+        Assert.Equal(MessageMutationStatus.Updated, d.Status);
         Assert.False(d.ModeratorRemoval);
     }
 
     [Fact]
     public void DecideRecall_AuthorWithoutAnyRight_IsNotAuthor()
         => Assert.Equal(
-            MessageMutationOutcome.NotAuthor,
-            MessageMutationPolicy.DecideRecall(Subject(), s_author, false, false, s_window, s_now).Outcome);
+            MessageMutationStatus.NotAuthor,
+            MessageMutationPolicy.DecideRecall(Subject(), s_author, false, false, s_window, s_now).Status);
 
     [Fact]
     public void DecideRecall_ModeratorOnOthersMessage_IsAllowedWithModeratorRemoval()
     {
         MessageMutationDecision d = MessageMutationPolicy.DecideRecall(Subject(), s_other, false, true, s_window, s_now);
-        Assert.Equal(MessageMutationOutcome.Allowed, d.Outcome);
+        Assert.Equal(MessageMutationStatus.Updated, d.Status);
         Assert.True(d.ModeratorRemoval);
     }
 
     [Fact]
     public void DecideRecall_OtherWithoutRemoveOthers_IsNotAuthor()
         => Assert.Equal(
-            MessageMutationOutcome.NotAuthor,
-            MessageMutationPolicy.DecideRecall(Subject(), s_other, true, false, s_window, s_now).Outcome);
+            MessageMutationStatus.NotAuthor,
+            MessageMutationPolicy.DecideRecall(Subject(), s_other, true, false, s_window, s_now).Status);
 
     [Theory]
     [InlineData(false, false, false)]

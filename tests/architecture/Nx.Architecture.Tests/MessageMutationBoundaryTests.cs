@@ -14,10 +14,22 @@ namespace Nx.Architecture.Tests;
 /// <summary>Keeps message edit and recall rules in the pure Domain <c>MessageMutationPolicy</c>.</summary>
 public sealed class MessageMutationBoundaryTests
 {
+    private const string PostgresStore = "server/Nx.Infrastructure/Persistence/Chat/PostgresMessageMutationStore.cs";
+    private const string Double = "tests/server/Nx.Server.TestDoubles/InMemoryChatStore.MessageActions.cs";
     private const string PolicyFile = "server/Nx.Domain/Chat/MessageMutationPolicy.cs";
 
     private static string Read(string relative)
         => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative.Replace('/', Path.DirectorySeparatorChar)));
+
+    private static void AssertDecidesThroughPolicy(string text, string[] forbidden)
+    {
+        Assert.Contains("MessageMutationPolicy.DecideEdit(", text, StringComparison.Ordinal);
+        Assert.Contains("MessageMutationPolicy.DecideRecall(", text, StringComparison.Ordinal);
+        foreach (string token in forbidden)
+        {
+            Assert.DoesNotContain(token, text, StringComparison.Ordinal);
+        }
+    }
 
     [Fact]
     public void MessageMutationPolicy_IsStaticPureDomainType()
@@ -51,5 +63,53 @@ public sealed class MessageMutationBoundaryTests
         Assert.DoesNotContain("!canRecallOwn && !canRemoveOthers", text, StringComparison.Ordinal);
         Assert.DoesNotContain("DecideEdit", text, StringComparison.Ordinal);
         Assert.DoesNotContain("DecideRecall", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PostgresMutationStore_DecidesThroughPolicy()
+        => AssertDecidesThroughPolicy(
+            Read(PostgresStore),
+            ["withinWindow", "locked.RecalledAt is not null", "MessageMutationStatus.WindowExpired", "MessageMutationStatus.NotAuthor", "MessageMutationStatus.NotEditable"]);
+
+    [Fact]
+    public void InMemoryChatStore_DecidesThroughPolicy()
+        => AssertDecidesThroughPolicy(
+            Read(Double),
+            ["withinWindow", "current.RecalledAt is not null", "MessageMutationStatus.WindowExpired", "MessageMutationStatus.NotAuthor", "MessageMutationStatus.NotEditable"]);
+
+    [Fact]
+    public void MutationRules_LiveOnlyInDomain()
+    {
+        string root = RepositoryLayout.Root;
+        foreach (string dir in new[] { "server/Nx.Application", "server/Nx.Infrastructure" })
+        {
+            foreach (string file in Directory.EnumerateFiles(Path.Combine(root, dir), "*.cs", SearchOption.AllDirectories))
+            {
+                string text = File.ReadAllText(file);
+                Assert.DoesNotContain(" DecideEdit(", text.Replace("MessageMutationPolicy.DecideEdit(", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+                Assert.DoesNotContain(" DecideRecall(", text.Replace("MessageMutationPolicy.DecideRecall(", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+            }
+        }
+
+        string policy = Path.GetFullPath(Path.Combine(root, PolicyFile.Replace('/', Path.DirectorySeparatorChar)));
+        foreach (string dir in new[] { "server", "tests/server/Nx.Server.TestDoubles" })
+        {
+            foreach (string file in Directory.EnumerateFiles(Path.Combine(root, dir), "*.cs", SearchOption.AllDirectories))
+            {
+                if (string.Equals(Path.GetFullPath(file), policy, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                Assert.DoesNotContain("<= authorWindow", File.ReadAllText(file), StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public void MessageMutationStatus_LivesInDomain()
+    {
+        Assembly domain = RepositoryLayout.Assemblies.Single(pair => pair.Project.AssemblyName == "Nx.Domain").Assembly;
+        Assert.NotNull(domain.GetType("Nx.Domain.Chat.MessageMutationStatus"));
     }
 }

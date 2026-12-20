@@ -60,22 +60,10 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 return new MessageMutationResult(MessageMutationStatus.NotFound, null);
             }
 
-            if (locked.SenderId != actorId.Value)
+            MessageMutationDecision decision = MessageMutationPolicy.DecideEdit(ToSubject(locked), actorId, newBody, nowUtc);
+            if (decision.Status != MessageMutationStatus.Updated)
             {
-                return new MessageMutationResult(MessageMutationStatus.NotAuthor, null);
-            }
-
-            if (locked.Kind != (short)MessageKind.User
-                || locked.RecalledAt is not null
-                || locked.AttachmentObjectId is not null
-                || (locked.ExpiresAt is { } expires && expires <= nowUtc))
-            {
-                return new MessageMutationResult(MessageMutationStatus.NotEditable, null);
-            }
-
-            if (string.Equals(locked.Body, newBody, StringComparison.Ordinal))
-            {
-                return new MessageMutationResult(MessageMutationStatus.NoOp, null);
+                return new MessageMutationResult(decision.Status, null);
             }
 
             MessageRecord? updated;
@@ -130,45 +118,13 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 return new MessageMutationResult(MessageMutationStatus.NotFound, null);
             }
 
-            if (locked.Kind != (short)MessageKind.User)
+            MessageMutationDecision decision = MessageMutationPolicy.DecideRecall(ToSubject(locked), actorId, canRecallOwn, canRemoveOthers, authorWindow, nowUtc);
+            if (decision.Status != MessageMutationStatus.Updated)
             {
-                return new MessageMutationResult(MessageMutationStatus.NotEditable, null);
+                return new MessageMutationResult(decision.Status, null);
             }
 
-            if (locked.RecalledAt is not null)
-            {
-                return new MessageMutationResult(MessageMutationStatus.NoOp, null);
-            }
-
-            bool isAuthor = locked.SenderId == actorId.Value;
-            bool moderatorRemoval;
-            if (isAuthor)
-            {
-                bool withinWindow = nowUtc - locked.CreatedAt <= authorWindow;
-                if (canRecallOwn && withinWindow)
-                {
-                    moderatorRemoval = false;
-                }
-                else if (canRemoveOthers)
-                {
-                    // A moderator or administrator may still recall their own old message; it is not an "others" removal, so no audit row.
-                    moderatorRemoval = false;
-                }
-                else
-                {
-                    return new MessageMutationResult(
-                        canRecallOwn ? MessageMutationStatus.WindowExpired : MessageMutationStatus.NotAuthor,
-                        null);
-                }
-            }
-            else if (canRemoveOthers)
-            {
-                moderatorRemoval = true;
-            }
-            else
-            {
-                return new MessageMutationResult(MessageMutationStatus.NotAuthor, null);
-            }
+            bool moderatorRemoval = decision.ModeratorRemoval;
 
             MessageRecord? updated;
             using (NpgsqlCommand cmd = new(ChatSql.ApplyMessageRecall, session.Connection, session.Transaction))
@@ -288,6 +244,16 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
             return new MessageMutationResult(MessageMutationStatus.Updated, updated);
         }
     }
+
+    private static MessageMutationSubject ToSubject(LockedMessage locked)
+        => new(
+            new MemberId(locked.SenderId),
+            (MessageKind)locked.Kind,
+            locked.CreatedAt,
+            locked.RecalledAt,
+            locked.ExpiresAt,
+            locked.AttachmentObjectId is not null,
+            locked.Body);
 
     private static async Task<long?> AllocateSeqAsync(
         OrganizationDbSession session,
