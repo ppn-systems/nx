@@ -216,6 +216,7 @@ public sealed partial class WorkspaceViewModel
     {
         this.PendingContactsBadgeCount = this.Contacts.PendingTotalCount;
         this.SyncRoomStrangerFlags();
+        _contactsInputSignature = ContactsInputSignature.Compute(_cache.Rooms, this.Labels.Items, _time.GetUtcNow());
         this.RefreshConversationList();
         this.RefreshActivePeerRelationship();
         this.NewDirectChatModal.Refresh();
@@ -281,7 +282,6 @@ public sealed partial class WorkspaceViewModel
         if (status == OpStatus.Ok)
         {
             _cache.RemoveRoom(roomId);
-            this.Contacts.RebuildViews();
             this.RefreshConversationList();
         }
     }

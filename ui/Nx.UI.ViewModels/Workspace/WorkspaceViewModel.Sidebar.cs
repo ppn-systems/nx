@@ -133,6 +133,20 @@ public sealed partial class WorkspaceViewModel
         this.RefreshConversationList();
     }
 
+    private int? _contactsInputSignature;
+
+    private void RefreshContactsIfInputsChanged(DateTimeOffset now)
+    {
+        int signature = ContactsInputSignature.Compute(_cache.Rooms, this.Labels.Items, now);
+        if (_contactsInputSignature == signature)
+        {
+            return;
+        }
+
+        _contactsInputSignature = signature;
+        this.Contacts.RebuildViews();
+    }
+
     private void RefreshConversationList()
     {
         DateTimeOffset now = _time.GetUtcNow();
@@ -166,7 +180,7 @@ public sealed partial class WorkspaceViewModel
             && string.IsNullOrWhiteSpace(this.SearchQuery)
             && !this.ActiveLabels.HasActiveFilter
             && unread.StrangerRoomCount > 0;
-        this.Contacts.RebuildViews();
+        this.RefreshContactsIfInputsChanged(now);
 
         Dictionary<Guid, ConversationListItemViewModel> existing = new(this.Conversations.Count);
         for (int i = 0; i < this.Conversations.Count; i++)
