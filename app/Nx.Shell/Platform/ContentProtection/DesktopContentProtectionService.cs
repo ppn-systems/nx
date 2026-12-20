@@ -66,6 +66,24 @@ internal sealed class DesktopContentProtectionService : IContentProtectionServic
     /// <summary>Re-applies the remembered state; call once the main window exists so a late window is protected on first use.</summary>
     public void Reapply() => _runOnUiThread(this.ApplyDesired);
 
+    /// <summary>Applies (or lifts) capture exclusion on another native window, such as the photo viewer window.</summary>
+    public void ApplyToWindow(Window window, bool isProtected)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        _runOnUiThread(() =>
+        {
+            (string Descriptor, nint Handle)? handle = DescribeHandle(() => window);
+            if (handle is { } value && value.Handle != 0 && IsSupportedDescriptor(value.Descriptor))
+            {
+                _ = _exclusion.TrySet(value.Handle, isProtected);
+            }
+        });
+    }
+
+    private static bool IsSupportedDescriptor(string descriptor)
+        => string.Equals(descriptor, WindowsDescriptor, StringComparison.Ordinal)
+           || string.Equals(descriptor, MacDescriptor, StringComparison.Ordinal);
+
     private void ApplyDesired()
     {
         bool desired;

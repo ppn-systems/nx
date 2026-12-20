@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -174,5 +175,14 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         this.Links.ReplaceAll(links);
         this.LinksPreview.ReplaceAll(links.Count > 3 ? links.GetRange(0, 3) : links);
         this.HasLinks = links.Count > 0;
+    }
+
+    /// <summary>Re-evaluates <see cref="SharedMediaEntryViewModel.CanDownload"/> on every row after the sharing flag flipped.</summary>
+    public void NotifySharingBlockedChanged()
+    {
+        foreach (SharedMediaEntryViewModel entry in this.PhotosVideos.Concat(this.Files).Concat(this.Links))
+        {
+            entry.NotifyCanDownloadChanged();
+        }
     }
 }

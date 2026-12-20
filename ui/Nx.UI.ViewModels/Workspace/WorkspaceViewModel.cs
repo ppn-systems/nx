@@ -443,11 +443,18 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private bool IsRoomSharingBlocked(Guid roomId)
         => _cache.FindRoom(roomId) is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true };
 
+    private void NotifySharingBlockedSurfaces()
+    {
+        this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
+        this.SharedMedia.NotifySharingBlockedChanged();
+        this.PhotoViewer.IsSharingBlocked = _cache.FindRoom(this.ActiveRoomId) is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true };
+    }
+
     private void OnRoomPreferencesApplied()
     {
         this.OnRoomMuteStateChanged();
         bool blocked = this.IsRoomSharingBlocked(this.ActiveRoomId);
-        this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
+        this.NotifySharingBlockedSurfaces();
         this.RoomActions.SharingBlocked.IsBlocked = _cache.FindRoom(this.ActiveRoomId)?.IsSharingBlocked ?? false;
         if (this.TimelineEntries.OfType<MessageEntryViewModel>().Any(e => e.IsSharingBlocked != blocked))
         {
@@ -462,7 +469,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         bool wasBlocked = this.IsRoomSharingBlocked(updated.RoomId);
         _cache.UpdateRoom(updated);
-        this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
+        this.NotifySharingBlockedSurfaces();
         if (updated.RoomId == this.ActiveRoomId && wasBlocked != this.IsRoomSharingBlocked(updated.RoomId))
         {
             this.RebuildTimeline(updated);

@@ -51,6 +51,8 @@ public sealed class HeadlessSharingBlockedViewTests
         View open = await RenderAsync(blockRoom: false).ConfigureAwait(true);
 
         Assert.True(open.VisibleShareButtons > 0);
+        Assert.True(open.VisibleCopyButtons > 0);
+        Assert.True(open.VisibleDownloadButtons > 0);
         Assert.False(open.BannerVisible);
         Assert.False(open.AllTextBlocksCopyBlocked);
     }
@@ -82,7 +84,21 @@ public sealed class HeadlessSharingBlockedViewTests
                         window.Show();
                         Dispatcher.UIThread.RunJobs();
 
-                        List<Button> buttons = [.. view.GetVisualDescendants().OfType<Button>()];
+                        // The Copy action sits in each message's "more" flyout: open every one so its buttons are really in the tree.
+                        List<Control> flyoutRoots = [];
+                        foreach (Button more in view.GetVisualDescendants().OfType<Button>().Where(static b => b.Flyout is Flyout { Content: Control }).ToList())
+                        {
+                            Flyout flyout = (Flyout)more.Flyout!;
+                            flyout.ShowAt(more);
+                            Dispatcher.UIThread.RunJobs();
+                            flyoutRoots.Add((Control)flyout.Content!);
+                        }
+
+                        List<Button> buttons =
+                        [
+                            .. view.GetVisualDescendants().OfType<Button>(),
+                            .. flyoutRoots.SelectMany(static r => r.GetVisualDescendants().OfType<Button>().Concat(r is Button rb ? [rb] : [])),
+                        ];
                         List<RichMessageTextControl> texts = [.. view.GetVisualDescendants().OfType<RichMessageTextControl>()];
                         Border? banner = view.GetVisualDescendants().OfType<Border>().FirstOrDefault(static b => b.Name == "SharingBlockedBanner");
                         return new View(

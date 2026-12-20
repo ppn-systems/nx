@@ -17,6 +17,7 @@ using Nx.Shell.Push;
 using Nx.Shell.Services;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
 using Nx.UI.Storage;
@@ -121,7 +122,12 @@ public sealed class ShellApplication : Application
             _mainWindow.Opened += (_, _) => ContentProtectionHost.Reapply();
             if (!ContentProtectionHost.IsInstalled)
             {
-                ContentProtectionHost.Service = DesktopContentProtectionService.CreateForCurrentOs(() => _mainWindow);
+                IContentProtectionService desktopService = DesktopContentProtectionService.CreateForCurrentOs(() => _mainWindow);
+                ContentProtectionHost.Service = desktopService;
+                if (desktopService is DesktopContentProtectionService concrete)
+                {
+                    Nx.UI.Components.Windows.PhotoViewerWindow.DefaultCaptureProtection = concrete.ApplyToWindow;
+                }
             }
         }
         else if (this.ApplicationLifetime is ISingleViewApplicationLifetime singleView)

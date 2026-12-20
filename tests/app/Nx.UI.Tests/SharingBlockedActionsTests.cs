@@ -227,6 +227,32 @@ public sealed class SharingBlockedActionsTests
     }
 
     [Fact]
+    public async Task SharedMediaCanDownload_FlagFlipsLive_RaisesChangeAndUpdatesValue()
+    {
+        Harness h = await Harness.CreateAsync(blocked: false).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            SharedMediaEntryViewModel file = h.Vm.SharedMedia.Files.First();
+            List<string> raised = [];
+            file.PropertyChanged += (_, e) => raised.Add(e.PropertyName ?? string.Empty);
+            Assert.True(file.CanDownload);
+
+            IReadOnlyList<ConversationRoomItem> block = [h.Rooms[0] with { IsSharingBlocked = true }];
+            h.Session.RoomPreferencesChanged += NSubstitute.Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(block);
+
+            Assert.False(file.CanDownload);
+            Assert.Contains(nameof(SharedMediaEntryViewModel.CanDownload), raised);
+
+            raised.Clear();
+            IReadOnlyList<ConversationRoomItem> unblock = [h.Rooms[0] with { IsSharingBlocked = false }];
+            h.Session.RoomPreferencesChanged += NSubstitute.Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(unblock);
+
+            Assert.True(file.CanDownload);
+            Assert.Contains(nameof(SharedMediaEntryViewModel.CanDownload), raised);
+        }
+    }
+
+    [Fact]
     public async Task IsActiveRoomSharingBlocked_InternalBlockedRoom_IsTrue()
     {
         Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);

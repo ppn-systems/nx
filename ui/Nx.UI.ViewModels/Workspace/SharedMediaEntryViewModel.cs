@@ -57,6 +57,9 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     /// <summary>False while the active room blocks sharing, hiding the download button (the download choke point refuses as well).</summary>
     public bool CanDownload => !(_isSharingBlocked?.Invoke() ?? false);
 
+    /// <summary>Raises change notification for <see cref="CanDownload"/> after the room's sharing flag flipped.</summary>
+    public void NotifyCanDownloadChanged() => this.OnPropertyChanged(nameof(this.CanDownload));
+
     /// <summary>Source message identifier.</summary>
     public Guid MessageId { get; }
 

@@ -39,6 +39,43 @@ public sealed partial class PhotoViewerAndScreenSnipTests
     private readonly LocalizationService _loc = new();
 
     [Fact]
+    public async Task PhotoViewerWindow_SharingBlockedRoom_ExcludesItsWindowFromCaptureAndLiftsItWhenUnblocked()
+    {
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
+        List<bool> calls = await headless.Dispatch(
+            async () =>
+            {
+                List<bool> recorded = [];
+                AppShellViewModel shell = ShowcaseShellFactory.Create(_dispatcher, _time, startInWorkspace: false);
+                await using (shell.ConfigureAwait(true))
+                {
+                    ShowcaseWorkspaceSession session = new(_time);
+                    await using (session.ConfigureAwait(true))
+                    {
+                        await shell.AttachSessionAsync(session).ConfigureAwait(true);
+                        PhotoViewerViewModel viewer = shell.ActiveWorkspace!.PhotoViewer;
+                        viewer.IsSharingBlocked = true;
+                        PhotoViewerWindow window = new(viewer, (_, isProtected) => recorded.Add(isProtected));
+                        window.Show();
+                        try
+                        {
+                            viewer.IsSharingBlocked = false;
+                        }
+                        finally
+                        {
+                            window.Close();
+                        }
+                    }
+                }
+
+                return recorded;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal([true, false], calls);
+    }
+
+    [Fact]
     public void AllAxamlDynamicResources_AreDefinedInThemeResourcesOrIcons()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);
