@@ -68,7 +68,9 @@ internal sealed class ChannelRecallSessionService
 
     private async Task<bool> WaitAsync(Guid messageId, TaskCompletionSource<bool> tcs)
     {
-        _ = await Task.WhenAny(tcs.Task, Task.Delay(ConfirmationWindow, _time)).ConfigureAwait(false);
+        using CancellationTokenSource timerCts = new();
+        _ = await Task.WhenAny(tcs.Task, Task.Delay(ConfirmationWindow, _time, timerCts.Token)).ConfigureAwait(false);
+        await timerCts.CancelAsync().ConfigureAwait(false);
         _ = _pending.TryRemove(messageId, out _);
         return tcs.Task.IsCompletedSuccessfully && await tcs.Task.ConfigureAwait(false);
     }
