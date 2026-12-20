@@ -23,6 +23,13 @@ public sealed partial class ZaloFriendRequestStructureTests
     private const string Handlers = "server/Nx.Handlers/Omnichannel/OmnichannelFriendRequestHandlers.cs";
     private const string Migration = "server/Nx.Infrastructure/Migrations/Scripts/0026_channel_friend_request.sql";
 
+    private const string Sql = "server/Nx.Infrastructure/Persistence/Omnichannel/ChannelFriendRequestSql.cs";
+    private const string Store = "server/Nx.Infrastructure/Persistence/Omnichannel/PostgresChannelFriendRequestStore.cs";
+    private const string UndoMigration = "server/Nx.Infrastructure/Migrations/Scripts/0028_channel_friend_request_undo.sql";
+    private const string UndoHandler = "satellites/Nx.Connector.Zalo/Commands/ZaloFriendCommandHandler.cs";
+    private const string UndoPort = "satellites/Nx.Connector.Zalo/Runtime/ZaloClientFactory.cs";
+    private const string UndoApi = "UndoFriendRequestAsync";
+
     private static readonly string[] s_logFiles =
     [
         "server/Nx.Application/Omnichannel/Friends/ChannelFriendRequestLogging.cs",
@@ -36,7 +43,7 @@ public sealed partial class ZaloFriendRequestStructureTests
     private static readonly string[] s_sweepApis =
     [
         "GetAllFriendsAsync", "GetSentFriendRequestsAsync", "GetFriendRecommendationsAsync", "GetFriendRequestStatusAsync",
-        "AcceptFriendRequestAsync", "RejectFriendRequestAsync", "UndoFriendRequestAsync",
+        "AcceptFriendRequestAsync", "RejectFriendRequestAsync",
     ];
 
     private static string Read(string relative) => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative));
@@ -70,7 +77,7 @@ public sealed partial class ZaloFriendRequestStructureTests
     }
 
     [Fact]
-    public void ConnectorSources_NeverCallSweepOrUndoApis()
+    public void ConnectorSources_NeverCallSweepOrInboxApis()
     {
         string dir = Path.Combine(RepositoryLayout.Root, "satellites/Nx.Connector.Zalo");
         foreach (string path in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
@@ -84,22 +91,76 @@ public sealed partial class ZaloFriendRequestStructureTests
     }
 
     [Fact]
+    public void ConnectorSources_CallUndoOnlyFromTheFriendCommandHandler()
+    {
+        string dir = Path.Combine(RepositoryLayout.Root, "satellites/Nx.Connector.Zalo");
+        foreach (string path in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+        {
+            string rel = Path.GetRelativePath(RepositoryLayout.Root, path).Replace('\\', '/');
+            if (rel.Contains("/obj/", StringComparison.Ordinal) || rel.Contains("/bin/", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            string text = File.ReadAllText(path);
+            if (rel == UndoHandler)
+            {
+                Assert.Equal(1, CountOccurrences(text, "_api.UndoFriendRequestAsync("));
+                Assert.Equal(1, CountOccurrences(text, UndoApi + "("));
+                continue;
+            }
+
+            if (rel == UndoPort)
+            {
+                continue;
+            }
+
+            Assert.False(NamesUndoApi(text), rel);
+        }
+    }
+
+    [Fact]
     public void ServiceAndPackets_AreOneAtATime()
     {
         MethodInfo[] methods = typeof(IChannelFriendRequestService).GetMethods();
-        Assert.Equal(3, methods.Length);
+        Assert.Equal(4, methods.Length);
         foreach (MethodInfo method in methods)
         {
             foreach (ParameterInfo p in method.GetParameters())
             {
                 Assert.False(IsCollection(p.ParameterType), method.Name + "." + p.Name);
+                Assert.False(p.ParameterType == typeof(string) && p.Name is not ("phone" or "greeting"), method.Name + "." + p.Name);
             }
         }
 
-        foreach (Type packet in new[] { typeof(FindChannelFriendByPhone), typeof(SendChannelFriendRequest), typeof(GetChannelFriendRequest) })
+        foreach (Type packet in new[] { typeof(FindChannelFriendByPhone), typeof(SendChannelFriendRequest), typeof(UndoChannelFriendRequest), typeof(GetChannelFriendRequest) })
         {
             Assert.DoesNotContain(packet.GetProperties(), p => IsCollection(p.PropertyType));
         }
+
+        Assert.DoesNotContain(typeof(UndoChannelFriendRequest).GetProperties(), p => p.PropertyType == typeof(string));
+    }
+
+    [Fact]
+    public void Undo_NeverRefundsTheCapOrTheCooldown()
+    {
+        string sql = Read(Sql);
+        Assert.False(CapOrCooldownFiltersStatus(sql));
+        Assert.DoesNotMatch(DestructiveSqlRegex(), sql);
+        Assert.DoesNotMatch(DestructiveSqlRegex(), Read(UndoMigration));
+        Assert.DoesNotContain("phone", Read(UndoMigration), StringComparison.OrdinalIgnoreCase);
+
+        string body = MethodBody(Read(Service), "StartUndoAsync");
+        Assert.DoesNotContain("TryReserveAsync(", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("DailyCap", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Undo_ExpiryCoversTheUndoCommandKind()
+    {
+        string store = MethodBody(Read(Store), "ExpireStaleAsync");
+        Assert.Contains("ConnectorCommandKind.UndoFriendRequest", store, StringComparison.Ordinal);
+        Assert.Contains("$14", Read(Sql), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -150,6 +211,8 @@ public sealed partial class ZaloFriendRequestStructureTests
         Assert.Equal(0x4070, OmnichannelOpCode.FindChannelFriendByPhone);
         Assert.Equal(0x4071, OmnichannelOpCode.ChannelFriendRequestStartedReply);
         Assert.Equal(0x4072, OmnichannelOpCode.SendChannelFriendRequest);
+        Assert.Equal(0x4073, OmnichannelOpCode.UndoChannelFriendRequest);
+        Assert.Equal(7, (int)ChannelFriendRequestStatus.Withdrawn);
         Assert.Equal(0x4074, OmnichannelOpCode.GetChannelFriendRequest);
         Assert.Equal(0x4075, OmnichannelOpCode.GetChannelFriendRequestReply);
     }
@@ -169,6 +232,70 @@ public sealed partial class ZaloFriendRequestStructureTests
         Assert.True(IsCollection(typeof(System.Collections.Generic.List<Guid>)));
         Assert.False(IsCollection(typeof(string)));
         Assert.Matches(StringLogParamRegex(), "Action<ILogger, Guid, string, Exception?> x");
+        Assert.True(NamesUndoApi("await client.UndoFriendRequestAsync(session, id, ct);"));
+        Assert.False(NamesUndoApi("await client.SendSeenV2Async(session, id, ct);"));
+        Assert.True(CapOrCooldownFiltersStatus("internal const string CountInWindow = \"\"\"\nSELECT count(*) FROM t WHERE kind = $3 AND status <> 7;\n\"\"\";"));
+        Assert.False(CapOrCooldownFiltersStatus("internal const string CountInWindow = \"\"\"\nSELECT count(*) FROM t WHERE kind = $3;\n\"\"\";\ninternal const string CooldownActive = \"\"\"\nSELECT 1 FROM t WHERE kind = $5;\n\"\"\";\ninternal const string BlockStreak = \"\"\"\nWHERE status = $4;\n\"\"\";"));
+        Assert.Equal(2, CountOccurrences("aXaXb", "aX"));
+        Assert.Contains("TryReserveAsync(", MethodBody("void StartUndoAsync() { this.TryReserveAsync(); } void Other() { }", "StartUndoAsync"), StringComparison.Ordinal);
+    }
+
+    private static int CountOccurrences(string text, string needle)
+    {
+        int count = 0;
+        int index = 0;
+        while ((index = text.IndexOf(needle, index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += needle.Length;
+        }
+
+        return count;
+    }
+
+    private static bool NamesUndoApi(string text) => text.Contains(UndoApi, StringComparison.Ordinal);
+
+    // The text of the two constants that count toward the daily cap and the cooldown must not name a status column.
+    private static bool CapOrCooldownFiltersStatus(string sql)
+    {
+        foreach (string constant in new[] { "CountInWindow", "CooldownActive" })
+        {
+            int start = sql.IndexOf("string " + constant + " =", StringComparison.Ordinal);
+            if (start < 0)
+            {
+                return true;
+            }
+
+            int end = sql.IndexOf("\"\"\";", sql.IndexOf("\"\"\"", start, StringComparison.Ordinal) + 3, StringComparison.Ordinal);
+            if (end < 0 || sql[start..end].Contains("status", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Extracts a method body by brace matching, from the first occurrence of the method name after "Task".
+    private static string MethodBody(string source, string name)
+    {
+        int at = source.IndexOf(name + "(", StringComparison.Ordinal);
+        Assert.True(at >= 0, name);
+        int open = source.IndexOf('{', at);
+        int depth = 0;
+        for (int i = open; i < source.Length; i++)
+        {
+            if (source[i] == '{')
+            {
+                depth++;
+            }
+            else if (source[i] == '}' && --depth == 0)
+            {
+                return source[open..(i + 1)];
+            }
+        }
+
+        return source[open..];
     }
 
     private static string StripComments(string text) => CommentRegex().Replace(text, string.Empty);

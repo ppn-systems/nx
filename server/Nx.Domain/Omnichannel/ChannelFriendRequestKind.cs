@@ -11,4 +11,7 @@ public enum ChannelFriendRequestKind : byte
 
     /// <summary>Send one friend request.</summary>
     Send = 2,
+
+    /// <summary>Withdraw one sent friend request.</summary>
+    Undo = 3,
 }

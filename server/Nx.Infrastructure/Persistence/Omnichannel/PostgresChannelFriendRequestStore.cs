@@ -31,6 +31,11 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
     public async Task<ChannelFriendReservation> TryReserveAsync(ChannelFriendRequestRecord row, int dailyCap, DateTimeOffset nowUtc, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(row);
+        if (row.Kind == ChannelFriendRequestKind.Undo)
+        {
+            throw new ArgumentException("An undo row is reserved with TryReserveUndoAsync.", nameof(row));
+        }
+
         OrganizationDbSession session = await OrganizationDbSession
             .OpenAsync(_dataSource, row.OrganizationId, ct)
             .ConfigureAwait(false);
@@ -108,6 +113,113 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
 
             await session.CommitAsync(ct).ConfigureAwait(false);
             return ChannelFriendReservation.Reserved;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<ChannelFriendReservation> TryReserveUndoAsync(ChannelFriendRequestRecord undoRow, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(undoRow);
+        if (undoRow.Kind != ChannelFriendRequestKind.Undo || undoRow.RelatedRequestId is not Guid targetId || undoRow.ProviderUserId is null)
+        {
+            return ChannelFriendReservation.TargetNotUndoable;
+        }
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, undoRow.OrganizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using (NpgsqlCommand lockCmd = new(ChannelFriendRequestSql.AccountLock, session.Connection, session.Transaction))
+            {
+                Add(lockCmd, undoRow.OrganizationId.Value);
+                Add(lockCmd, undoRow.ChannelAccountId);
+                _ = await lockCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            }
+
+            using (NpgsqlCommand exists = new(ChannelFriendRequestSql.AccountExists, session.Connection, session.Transaction))
+            {
+                Add(exists, undoRow.OrganizationId.Value);
+                Add(exists, undoRow.ChannelAccountId);
+                if (await exists.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
+                {
+                    return ChannelFriendReservation.AccountNotFound;
+                }
+            }
+
+            using (NpgsqlCommand target = new(ChannelFriendRequestSql.UndoTarget, session.Connection, session.Transaction))
+            {
+                Add(target, undoRow.OrganizationId.Value);
+                Add(target, targetId);
+                Add(target, undoRow.ChannelAccountId);
+                Add(target, (short)ChannelFriendRequestKind.Send);
+                Add(target, (short)ChannelFriendRequestStatus.Sent);
+                object? stored = await target.ExecuteScalarAsync(ct).ConfigureAwait(false);
+                if (stored is not string providerUserId || !string.Equals(providerUserId, undoRow.ProviderUserId, StringComparison.Ordinal))
+                {
+                    return ChannelFriendReservation.TargetNotUndoable;
+                }
+            }
+
+            using (NpgsqlCommand inFlight = new(ChannelFriendRequestSql.UndoInFlight, session.Connection, session.Transaction))
+            {
+                Add(inFlight, undoRow.OrganizationId.Value);
+                Add(inFlight, undoRow.ChannelAccountId);
+                Add(inFlight, (short)ChannelFriendRequestKind.Undo);
+                Add(inFlight, targetId);
+                Add(inFlight, (short)ChannelFriendRequestStatus.Pending);
+                if (await inFlight.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null)
+                {
+                    return ChannelFriendReservation.TargetNotUndoable;
+                }
+            }
+
+            try
+            {
+                using NpgsqlCommand insert = new(ChannelFriendRequestSql.Insert, session.Connection, session.Transaction);
+                Add(insert, undoRow.OrganizationId.Value);
+                Add(insert, undoRow.Id);
+                Add(insert, undoRow.ChannelAccountId);
+                Add(insert, (short)undoRow.Kind);
+                Add(insert, (short)undoRow.Status);
+                Add(insert, undoRow.ProviderUserId);
+                Add(insert, undoRow.RelatedRequestId);
+                Add(insert, undoRow.RequestedByMemberId.Value);
+                Add(insert, undoRow.ErrorCode);
+                Add(insert, undoRow.CreatedAt);
+                Add(insert, undoRow.UpdatedAt);
+                _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+            {
+                return ChannelFriendReservation.AccountNotFound;
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return ChannelFriendReservation.Reserved;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> CompleteUndoAsync(OrganizationId organizationId, Guid undoRequestId, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(ChannelFriendRequestSql.CompleteUndo, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, undoRequestId);
+            Add(cmd, (short)ChannelFriendRequestStatus.Withdrawn);
+            Add(cmd, nowUtc);
+            Add(cmd, (short)ChannelFriendRequestKind.Undo);
+            Add(cmd, (short)ChannelFriendRequestStatus.Pending);
+            Add(cmd, (short)ChannelFriendRequestKind.Send);
+            Add(cmd, (short)ChannelFriendRequestStatus.Sent);
+            int changed = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return changed > 0;
         }
     }
 
@@ -229,6 +341,7 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
             Add(cmd, ChannelFriendRequestPolicy.ExpiredErrorCode);
             Add(cmd, (short)ChannelFriendRequestStatus.Pending);
             Add(cmd, nowUtc - commandLifetime - grace);
+            Add(cmd, (short)ConnectorCommandKind.UndoFriendRequest);
             int changed = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return changed;

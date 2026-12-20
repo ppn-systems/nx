@@ -86,6 +86,31 @@ public sealed class OmnichannelFriendRequestHandlers
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 
+    /// <summary>Opcode <c>0x4073</c>. Queues one withdrawal of one friend request the channel account sent.</summary>
+    [PacketOpcode(OmnichannelOpCode.UndoChannelFriendRequest)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(5, 10)]
+    [PacketTimeout(5_000)]
+    public ValueTask HandleUndoChannelFriendRequestAsync(IPacketContext<UndoChannelFriendRequest> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Guid channelAccountId = context.Packet.ChannelAccountId;
+        Guid sendRequestId = context.Packet.SendRequestId;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            (_service, channelAccountId, sendRequestId),
+            static (rc, state, ct) => state._service.StartUndoAsync(rc, state.channelAccountId, state.sendRequestId, ct),
+            static (ChannelFriendRequestStartedReply reply, ChannelFriendRequestStarted state) =>
+            {
+                reply.Status = state.Status;
+                reply.Refusal = state.Refusal;
+                reply.RequestId = state.RequestId;
+            },
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
+    }
+
     /// <summary>Opcode <c>0x4074</c>. Reads the status of a request started by the caller.</summary>
     [PacketOpcode(OmnichannelOpCode.GetChannelFriendRequest)]
     [PacketPermission(PermissionLevel.GUEST)]

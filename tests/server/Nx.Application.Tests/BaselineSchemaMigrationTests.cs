@@ -79,7 +79,8 @@ public sealed class BaselineSchemaMigrationTests
             "Nx.Infrastructure.Migrations.Scripts.0024_conversation_kind_and_group_sender.sql",
             "Nx.Infrastructure.Migrations.Scripts.0025_group_sender_data_subject_requests.sql",
             "Nx.Infrastructure.Migrations.Scripts.0026_channel_friend_request.sql",
-            "Nx.Infrastructure.Migrations.Scripts.0027_conversation_markers.sql"], sqlResources);
+            "Nx.Infrastructure.Migrations.Scripts.0027_conversation_markers.sql",
+            "Nx.Infrastructure.Migrations.Scripts.0028_channel_friend_request_undo.sql"], sqlResources);
     }
 
     [Fact]

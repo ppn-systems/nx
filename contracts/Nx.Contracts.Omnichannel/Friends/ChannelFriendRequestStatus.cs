@@ -25,4 +25,7 @@ public enum ChannelFriendRequestStatus : byte
 
     /// <summary>The provider throttled or blocked the account; the account is paused for a while.</summary>
     Blocked = 6,
+
+    /// <summary>The friend request was withdrawn (on the original send row, and on the undo row that withdrew it).</summary>
+    Withdrawn = 7,
 }

@@ -156,6 +156,7 @@ internal sealed class ZaloCommandProcessor
             ConnectorCommandKind.Recall => this.RecallAsync(command, ct),
             ConnectorCommandKind.FindUserByPhone => _friend is null ? this.UnsupportedAsync(command) : _friend.FindAsync(command, ct),
             ConnectorCommandKind.SendFriendRequest => _friend is null ? this.UnsupportedAsync(command) : _friend.SendAsync(command, ct),
+            ConnectorCommandKind.UndoFriendRequest => _friend is null ? this.UnsupportedAsync(command) : _friend.UndoAsync(command, ct),
             _ => this.UnsupportedAsync(command),
         };
 

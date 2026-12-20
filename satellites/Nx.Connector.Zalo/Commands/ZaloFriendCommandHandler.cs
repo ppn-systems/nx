@@ -50,9 +50,18 @@ internal sealed class ZaloFriendCommandHandler
         _logger = logger;
     }
 
-    public Task FindAsync(ConnectorCommandRecord command, CancellationToken ct) => this.RunAsync(command, true, ct);
+    private enum FriendCommandMode
+    {
+        Find,
+        Send,
+        Undo,
+    }
 
-    public Task SendAsync(ConnectorCommandRecord command, CancellationToken ct) => this.RunAsync(command, false, ct);
+    public Task FindAsync(ConnectorCommandRecord command, CancellationToken ct) => this.RunAsync(command, FriendCommandMode.Find, ct);
+
+    public Task SendAsync(ConnectorCommandRecord command, CancellationToken ct) => this.RunAsync(command, FriendCommandMode.Send, ct);
+
+    public Task UndoAsync(ConnectorCommandRecord command, CancellationToken ct) => this.RunAsync(command, FriendCommandMode.Undo, ct);
 
     private static FriendCommandRequest? ParseRequest(string json)
     {
@@ -66,7 +75,7 @@ internal sealed class ZaloFriendCommandHandler
         }
     }
 
-    private async Task RunAsync(ConnectorCommandRecord command, bool isFind, CancellationToken ct)
+    private async Task RunAsync(ConnectorCommandRecord command, FriendCommandMode mode, CancellationToken ct)
     {
         DateTimeOffset now = _time.GetUtcNow();
         if (command.ExpiresAt <= now)
@@ -78,7 +87,7 @@ internal sealed class ZaloFriendCommandHandler
         FriendCommandRequest? request = ParseRequest(command.ResultJson);
         bool valid = request is not null
             && command.ChannelAccountId is not null
-            && (isFind ? !string.IsNullOrEmpty(request.Phone) : !string.IsNullOrEmpty(request.ProviderUserId));
+            && (mode == FriendCommandMode.Find ? !string.IsNullOrEmpty(request.Phone) : !string.IsNullOrEmpty(request.ProviderUserId));
         if (!valid || request is null || command.ChannelAccountId is not { } accountId)
         {
             await this.RefuseAsync(command, ConnectorCommandState.Failed, "failed", "invalid_request").ConfigureAwait(false);
@@ -89,7 +98,13 @@ internal sealed class ZaloFriendCommandHandler
         if (row is null
             || row.ChannelAccountId != accountId
             || row.Status != ChannelFriendRequestStatus.Pending
-            || row.Kind != (isFind ? ChannelFriendRequestKind.Lookup : ChannelFriendRequestKind.Send))
+            || row.Kind != ExpectedKind(mode))
+        {
+            await this.RefuseAsync(command, ConnectorCommandState.Failed, "failed", "invalid_request").ConfigureAwait(false);
+            return;
+        }
+
+        if (mode == FriendCommandMode.Undo && !await this.TargetStillSentAsync(command, row, accountId, request.ProviderUserId!, ct).ConfigureAwait(false))
         {
             await this.RefuseAsync(command, ConnectorCommandState.Failed, "failed", "invalid_request").ConfigureAwait(false);
             return;
@@ -115,13 +130,18 @@ internal sealed class ZaloFriendCommandHandler
         ZaloFriendOutcome failure = ZaloFriendOutcome.Ok;
         try
         {
-            if (isFind)
+            switch (mode)
             {
-                profile = await _api.FindUserByPhoneAsync(session, request.Phone!, ct).ConfigureAwait(false);
-            }
-            else
-            {
-                await _api.SendFriendRequestAsync(session, request.ProviderUserId!, request.Greeting, ct).ConfigureAwait(false);
+                case FriendCommandMode.Find:
+                    profile = await _api.FindUserByPhoneAsync(session, request.Phone!, ct).ConfigureAwait(false);
+                    break;
+                case FriendCommandMode.Send:
+                    await _api.SendFriendRequestAsync(session, request.ProviderUserId!, request.Greeting, ct).ConfigureAwait(false);
+                    break;
+                case FriendCommandMode.Undo:
+                default:
+                    await _api.UndoFriendRequestAsync(session, request.ProviderUserId!, ct).ConfigureAwait(false);
+                    break;
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -131,11 +151,17 @@ internal sealed class ZaloFriendCommandHandler
 
         if (failure != ZaloFriendOutcome.Ok)
         {
-            await this.FinishFailureAsync(command, isFind, failure).ConfigureAwait(false);
+            await this.FinishFailureAsync(command, mode == FriendCommandMode.Find, failure).ConfigureAwait(false);
             return;
         }
 
-        if (!isFind)
+        if (mode == FriendCommandMode.Undo)
+        {
+            await this.FinishUndoAsync(command).ConfigureAwait(false);
+            return;
+        }
+
+        if (mode == FriendCommandMode.Send)
         {
             await this.FinishAsync(command, ChannelFriendRequestStatus.Sent, null, null, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("sent")).ConfigureAwait(false);
             return;
@@ -149,6 +175,37 @@ internal sealed class ZaloFriendCommandHandler
 
         string? name = string.IsNullOrWhiteSpace(profile.DisplayName) ? null : profile.DisplayName;
         await this.FinishAsync(command, ChannelFriendRequestStatus.Found, profile.Uid, null, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("found", name)).ConfigureAwait(false);
+    }
+
+    private static ChannelFriendRequestKind ExpectedKind(FriendCommandMode mode) => mode switch
+    {
+        FriendCommandMode.Find => ChannelFriendRequestKind.Lookup,
+        FriendCommandMode.Send => ChannelFriendRequestKind.Send,
+        FriendCommandMode.Undo => ChannelFriendRequestKind.Undo,
+        _ => ChannelFriendRequestKind.Undo,
+    };
+
+    // The related send row must still be a Sent request of the same account and provider user, else nothing is withdrawn.
+    private async Task<bool> TargetStillSentAsync(ConnectorCommandRecord command, ChannelFriendRequestRecord undoRow, Guid accountId, string providerUserId, CancellationToken ct)
+    {
+        if (undoRow.RelatedRequestId is not Guid targetId)
+        {
+            return false;
+        }
+
+        ChannelFriendRequestRecord? target = await _friends.GetAsync(command.OrganizationId, targetId, ct).ConfigureAwait(false);
+        return target is not null
+            && target.Kind == ChannelFriendRequestKind.Send
+            && target.Status == ChannelFriendRequestStatus.Sent
+            && target.ChannelAccountId == accountId
+            && string.Equals(target.ProviderUserId, providerUserId, StringComparison.Ordinal);
+    }
+
+    private async Task FinishUndoAsync(ConnectorCommandRecord command)
+    {
+        _ = await _friends.CompleteUndoAsync(command.OrganizationId, command.Id, _time.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
+        await this.WriteAsync(command, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("withdrawn")).ConfigureAwait(false);
+        _logger.FriendCommandFinished(command.Id, command.Kind, ChannelFriendRequestStatus.Withdrawn);
     }
 
     private async Task FinishFailureAsync(ConnectorCommandRecord command, bool isFind, ZaloFriendOutcome failure)

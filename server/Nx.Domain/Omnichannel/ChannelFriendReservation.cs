@@ -17,4 +17,7 @@ public enum ChannelFriendReservation
 
     /// <summary>The channel account does not exist in the organization.</summary>
     AccountNotFound,
+
+    /// <summary>The request to withdraw is not a sent request of this channel account, or an undo for it is already in flight.</summary>
+    TargetNotUndoable,
 }

@@ -426,6 +426,375 @@ public sealed class ChannelFriendRequestServiceTests
         }
     }
 
+    [Fact]
+    public async Task Undo_WithoutPermission_ReturnsForbidden_AndWritesNothing()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent(s_organizationA, s_zalo, "uid-u1", _time.GetUtcNow());
+
+        ChannelFriendRequestStarted result = await service
+            .StartUndoAsync(Ctx(s_agent, "omnichannel.*", Permissions.OmnichannelChannelAccountManage), s_zalo, sent)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, result.Status);
+        _ = Assert.Single(_friends.Rows);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Undo_WithKillSwitchOff_ReturnsUnavailable_KillSwitchOff_AndWritesNothing()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(false).ConfigureAwait(true);
+        Guid sent = this.SeedSent(s_organizationA, s_zalo, "uid-u1", _time.GetUtcNow());
+
+        ChannelFriendRequestStarted result = await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Unavailable, result.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.KillSwitchOff, result.Refusal);
+        _ = Assert.Single(_friends.Rows);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Undo_OnFacebookAccount_ReturnsInvalid_CapabilityUnsupported()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent(s_organizationA, s_facebook, "uid-u1", _time.GetUtcNow());
+
+        ChannelFriendRequestStarted result = await service.StartUndoAsync(Agent(), s_facebook, sent).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, result.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.CapabilityUnsupported, result.Refusal);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Undo_OnInactiveAccount_ReturnsConflict()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent(s_organizationA, s_inactive, "uid-u1", _time.GetUtcNow());
+
+        ChannelFriendRequestStarted result = await service.StartUndoAsync(Agent(), s_inactive, sent).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Conflict, result.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.AccountNotActive, result.Refusal);
+    }
+
+    [Fact]
+    public async Task Undo_OnAccountOfAnotherOrganization_ReturnsNotFound()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent(s_organizationB, s_zaloOfB, "uid-b", _time.GetUtcNow());
+
+        ChannelFriendRequestStarted result = await service.StartUndoAsync(Agent(), s_zaloOfB, sent).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, result.Status);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Undo_OfARequestOfAnotherOrganization_ReturnsNotFound_UndoTargetMissing()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid foreign = this.SeedSent(s_organizationB, s_zaloOfB, "uid-b", _time.GetUtcNow());
+
+        ChannelFriendRequestStarted result = await service.StartUndoAsync(Agent(), s_zalo, foreign).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, result.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.UndoTargetMissing, result.Refusal);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Undo_OfARequestOfAnotherChannelAccount_ReturnsNotFound_UndoTargetMissing()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid other = this.SeedSent(s_organizationA, s_zaloTwo, "uid-u2", _time.GetUtcNow());
+
+        ChannelFriendRequestStarted result = await service.StartUndoAsync(Agent(), s_zalo, other).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, result.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.UndoTargetMissing, result.Refusal);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Theory]
+    [InlineData("pending")]
+    [InlineData("failed")]
+    [InlineData("blocked")]
+    [InlineData("withdrawn")]
+    [InlineData("lookup")]
+    [InlineData("undo")]
+    [InlineData("unknown")]
+    [InlineData("empty")]
+    public async Task Undo_OfARowThatIsNotSent_ReturnsNotFound_UndoTargetMissing(string shape)
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        DateTimeOffset now = _time.GetUtcNow();
+        Guid target = shape switch
+        {
+            "pending" => this.SeedRow(ChannelFriendRequestKind.Send, ChannelFriendRequestStatus.Pending, "uid-x", now),
+            "failed" => this.SeedRow(ChannelFriendRequestKind.Send, ChannelFriendRequestStatus.Failed, "uid-x", now),
+            "blocked" => this.SeedRow(ChannelFriendRequestKind.Send, ChannelFriendRequestStatus.Blocked, "uid-x", now - TimeSpan.FromDays(2)),
+            "withdrawn" => this.SeedRow(ChannelFriendRequestKind.Send, ChannelFriendRequestStatus.Withdrawn, "uid-x", now),
+            "lookup" => this.SeedRow(ChannelFriendRequestKind.Lookup, ChannelFriendRequestStatus.Found, "uid-x", now),
+            "undo" => this.SeedRow(ChannelFriendRequestKind.Undo, ChannelFriendRequestStatus.Pending, "uid-x", now),
+            "empty" => Guid.Empty,
+            _ => Guid.NewGuid(),
+        };
+
+        ChannelFriendRequestStarted result = await service.StartUndoAsync(Agent(), s_zalo, target).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, result.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.UndoTargetMissing, result.Refusal);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Undo_ByAnotherMemberWithThePermission_Succeeds_AndQueuesOneUndoCommand()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent(s_organizationA, s_zalo, "uid-u1", _time.GetUtcNow());
+
+        ChannelFriendRequestStarted result = await service.StartUndoAsync(Ctx(s_otherAgent, Permissions.OmnichannelFriendRequestSend), s_zalo, sent).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        ConnectorCommandRecord command = Assert.Single(_store.Commands);
+        Assert.Equal(ConnectorCommandKind.UndoFriendRequest, command.Kind);
+    }
+
+    [Fact]
+    public async Task Undo_Valid_QueuesOneUndoCommandWithProviderUserIdOnly_AndOneUndoRow()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent(s_organizationA, s_zalo, "uid-u1", _time.GetUtcNow());
+
+        ChannelFriendRequestStarted result = await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        ConnectorCommandRecord command = Assert.Single(_store.Commands);
+        Assert.Equal(result.RequestId, command.Id);
+        Assert.Equal((short)23, (short)command.Kind);
+        Assert.Equal(_time.GetUtcNow() + TimeSpan.FromSeconds(60), command.ExpiresAt);
+        using (JsonDocument json = JsonDocument.Parse(command.ResultJson))
+        {
+            Assert.Equal("uid-u1", json.RootElement.GetProperty("providerUserId").GetString());
+            Assert.False(json.RootElement.TryGetProperty("phone", out _));
+            Assert.False(json.RootElement.TryGetProperty("greeting", out _));
+        }
+
+        ChannelFriendRequestRecord row = Assert.IsType<ChannelFriendRequestRecord>(await _friends.GetAsync(s_organizationA, result.RequestId).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendRequestKind.Undo, row.Kind);
+        Assert.Equal(ChannelFriendRequestStatus.Pending, row.Status);
+        Assert.Equal(sent, row.RelatedRequestId);
+        Assert.Equal(s_agent, row.RequestedByMemberId);
+    }
+
+    [Fact]
+    public async Task Undo_WhileAnotherUndoIsPending_ReturnsNotFound_UndoTargetMissing_AndQueuesNothing()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent(s_organizationA, s_zalo, "uid-u1", _time.GetUtcNow());
+        Assert.Equal(OpStatus.Ok, (await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true)).Status);
+
+        ChannelFriendRequestStarted second = await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, second.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.UndoTargetMissing, second.Refusal);
+        _ = Assert.Single(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Undo_AfterAFailedUndo_MayBeRetried()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent(s_organizationA, s_zalo, "uid-u1", _time.GetUtcNow());
+        ChannelFriendRequestStarted first = await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true);
+        Assert.True(await _friends.SetOutcomeAsync(s_organizationA, first.RequestId, ChannelFriendRequestStatus.Failed, null, "rejected", _time.GetUtcNow()).ConfigureAwait(true));
+
+        ChannelFriendRequestStarted retry = await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, retry.Status);
+        Assert.Equal(2, _store.Commands.Count);
+    }
+
+    [Fact]
+    public async Task Undo_DoesNotRefundTheDailyCap()
+    {
+        await this.SeedAsync().ConfigureAwait(true);
+        ChannelFriendRequestService service = this.Build(_friends, true, 2);
+        DateTimeOffset now = _time.GetUtcNow();
+        Guid first = this.SeedSent(s_organizationA, s_zalo, "uid-c1", now - TimeSpan.FromMinutes(5));
+        _ = this.SeedSent(s_organizationA, s_zalo, "uid-c2", now - TimeSpan.FromMinutes(4));
+
+        ChannelFriendRequestStarted undo = await service.StartUndoAsync(Agent(), s_zalo, first).ConfigureAwait(true);
+        Assert.True(await _friends.CompleteUndoAsync(s_organizationA, undo.RequestId, now).ConfigureAwait(true));
+        Guid lookup = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-c3", now);
+        ChannelFriendRequestStarted third = await service.StartSendAsync(Agent(), s_zalo, lookup, null).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.RateLimited, third.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.DailyCapReached, third.Refusal);
+    }
+
+    [Fact]
+    public async Task Undo_DoesNotConsumeTheLookupOrSendCap()
+    {
+        await this.SeedAsync().ConfigureAwait(true);
+        ChannelFriendRequestService service = this.Build(_friends, true, 1);
+        DateTimeOffset now = _time.GetUtcNow();
+        Guid sent = this.SeedSent(s_organizationA, s_zalo, "uid-c1", now);
+        _ = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-c1", now);
+
+        ChannelFriendRequestStarted undo = await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, undo.Status);
+    }
+
+    [Fact]
+    public async Task Undo_DoesNotClearTheCooldown()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        DateTimeOffset now = _time.GetUtcNow();
+        Guid sent = this.SeedSent(s_organizationA, s_zalo, "uid-c1", now - TimeSpan.FromHours(1));
+        ChannelFriendRequestStarted undo = await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true);
+        Assert.True(await _friends.CompleteUndoAsync(s_organizationA, undo.RequestId, now).ConfigureAwait(true));
+        Guid lookup = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-c1", now);
+
+        ChannelFriendRequestStarted again = await service.StartSendAsync(Agent(), s_zalo, lookup, null).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.RateLimited, again.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.CooldownActive, again.Refusal);
+    }
+
+    [Fact]
+    public async Task Undo_WhenAccountIsPaused_ReturnsRateLimited_AccountPaused()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        DateTimeOffset now = _time.GetUtcNow();
+        Guid sent = this.SeedSent(s_organizationA, s_zalo, "uid-u1", now);
+        _ = this.SeedRow(ChannelFriendRequestKind.Send, ChannelFriendRequestStatus.Blocked, "uid-b", now);
+
+        ChannelFriendRequestStarted result = await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.RateLimited, result.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.AccountPaused, result.Refusal);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Undo_StoreFailure_PropagatesAndQueuesNoCommand()
+    {
+        await this.SeedAsync().ConfigureAwait(true);
+        ChannelFriendRequestService service = this.Build(new ThrowingStore(true), true);
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => service.StartUndoAsync(Agent(), s_zalo, Guid.NewGuid())).ConfigureAwait(true);
+
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Undo_ExpiresAnUnansweredUndoCommand_ViaTheLazyPath()
+    {
+        await this.SeedAsync().ConfigureAwait(true);
+        InMemoryChannelFriendRequestStore friends = new(_store);
+        ChannelFriendRequestService service = this.Build(friends, true);
+        Guid sent = Guid.CreateVersion7();
+        friends.Seed(new ChannelFriendRequestRecord
+        {
+            OrganizationId = s_organizationA,
+            Id = sent,
+            ChannelAccountId = s_zalo,
+            Kind = ChannelFriendRequestKind.Send,
+            Status = ChannelFriendRequestStatus.Sent,
+            ProviderUserId = "uid-u1",
+            RequestedByMemberId = s_agent,
+            CreatedAt = _time.GetUtcNow() - TimeSpan.FromDays(1),
+            UpdatedAt = _time.GetUtcNow() - TimeSpan.FromDays(1),
+        });
+        ChannelFriendRequestStarted first = await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true);
+
+        _time.Advance(ChannelFriendRequestPolicy.CommandLifetime + ChannelFriendRequestPolicy.ExpiryGrace + TimeSpan.FromSeconds(1));
+        ChannelFriendRequestStarted second = await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, second.Status);
+        ChannelFriendRequestRecord expired = Assert.IsType<ChannelFriendRequestRecord>(await friends.GetAsync(s_organizationA, first.RequestId).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendRequestStatus.Failed, expired.Status);
+        Assert.Equal("expired", expired.ErrorCode);
+        ChannelFriendRequestRecord send = Assert.IsType<ChannelFriendRequestRecord>(await friends.GetAsync(s_organizationA, sent).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendRequestStatus.Sent, send.Status);
+        ConnectorCommandRecord expiredCommand = Assert.Single(_store.Commands, c => c.Id == first.RequestId);
+        Assert.Equal(ConnectorCommandState.Expired, expiredCommand.State);
+        Assert.Contains("expired", expiredCommand.ResultJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetOutcome_OfAnUndo_IsReadableOnlyByTheMemberWhoStartedIt()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent(s_organizationA, s_zalo, "uid-u1", _time.GetUtcNow());
+        ChannelFriendRequestStarted undo = await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true);
+
+        ChannelFriendRequestOutcome own = await service.GetOutcomeAsync(Agent(), undo.RequestId).ConfigureAwait(true);
+        ChannelFriendRequestOutcome other = await service.GetOutcomeAsync(Ctx(s_otherAgent, Permissions.OmnichannelFriendRequestSend), undo.RequestId).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, own.Status);
+        Assert.Equal(ChannelFriendRequestStatus.Pending, own.RequestStatus);
+        Assert.Equal(OpStatus.NotFound, other.Status);
+    }
+
+    [Fact]
+    public async Task Logs_ContainNoProviderIdForUndo()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent(s_organizationA, s_zalo, "uid-secret-88", _time.GetUtcNow());
+
+        _ = await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true);
+        _ = await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true);
+
+        Assert.NotEmpty(_logger.Messages);
+        foreach (string message in _logger.Messages)
+        {
+            Assert.DoesNotContain("uid-secret-88", message, StringComparison.Ordinal);
+            Assert.False(LogPrivacy.ContainsDigitRun(message, 7), message);
+        }
+    }
+
+    private Guid SeedSent(OrganizationId organization, Guid account, string providerUserId, DateTimeOffset at)
+    {
+        Guid id = Guid.CreateVersion7();
+        _friends.Seed(new ChannelFriendRequestRecord
+        {
+            OrganizationId = organization,
+            Id = id,
+            ChannelAccountId = account,
+            Kind = ChannelFriendRequestKind.Send,
+            Status = ChannelFriendRequestStatus.Sent,
+            ProviderUserId = providerUserId,
+            RequestedByMemberId = s_agent,
+            CreatedAt = at,
+            UpdatedAt = at,
+        });
+        return id;
+    }
+
+    private Guid SeedRow(ChannelFriendRequestKind kind, ChannelFriendRequestStatus status, string providerUserId, DateTimeOffset at)
+    {
+        Guid id = Guid.CreateVersion7();
+        _friends.Seed(new ChannelFriendRequestRecord
+        {
+            OrganizationId = s_organizationA,
+            Id = id,
+            ChannelAccountId = s_zalo,
+            Kind = kind,
+            Status = status,
+            ProviderUserId = providerUserId,
+            RequestedByMemberId = s_agent,
+            CreatedAt = at,
+            UpdatedAt = at,
+        });
+        return id;
+    }
+
     private static RequestContext Agent() => Ctx(s_agent, Permissions.OmnichannelFriendRequestSend);
 
     private static RequestContext Ctx(MemberId member, params string[] permissions) => Ctx(member, s_organizationA, permissions);
@@ -520,7 +889,7 @@ public sealed class ChannelFriendRequestServiceTests
         return this.Build(_friends, enabled);
     }
 
-    private ChannelFriendRequestService Build(IChannelFriendRequestStore friends, bool enabled)
+    private ChannelFriendRequestService Build(IChannelFriendRequestStore friends, bool enabled, int dailyCap = 30)
     {
         CallerAccessGuard guard = new(_identity, _store, new InMemoryRoutingStore(_store, _time));
         return new ChannelFriendRequestService(
@@ -528,7 +897,7 @@ public sealed class ChannelFriendRequestServiceTests
             friends,
             _store,
             guard,
-            new ChannelFriendRequestSettings(enabled, 30),
+            new ChannelFriendRequestSettings(enabled, dailyCap),
             _time,
             _logger);
     }
@@ -586,11 +955,36 @@ public sealed class ChannelFriendRequestServiceTests
 
     private sealed class ThrowingStore : IChannelFriendRequestStore
     {
+        public ThrowingStore()
+        {
+        }
+
+        public ThrowingStore(bool undoOnly) => _undoOnly = undoOnly;
+
+        private readonly bool _undoOnly;
+
         public Task<ChannelFriendReservation> TryReserveAsync(ChannelFriendRequestRecord row, int dailyCap, DateTimeOffset nowUtc, System.Threading.CancellationToken ct = default)
             => throw new InvalidOperationException("store down");
 
+        public Task<ChannelFriendReservation> TryReserveUndoAsync(ChannelFriendRequestRecord undoRow, DateTimeOffset nowUtc, System.Threading.CancellationToken ct = default)
+            => throw new InvalidOperationException("store down");
+
+        public Task<bool> CompleteUndoAsync(OrganizationId organizationId, Guid undoRequestId, DateTimeOffset nowUtc, System.Threading.CancellationToken ct = default)
+            => Task.FromResult(false);
+
         public Task<ChannelFriendRequestRecord?> GetAsync(OrganizationId organizationId, Guid id, System.Threading.CancellationToken ct = default)
-            => Task.FromResult<ChannelFriendRequestRecord?>(null);
+            => Task.FromResult<ChannelFriendRequestRecord?>(_undoOnly ? new ChannelFriendRequestRecord
+            {
+                OrganizationId = organizationId,
+                Id = id,
+                ChannelAccountId = s_zalo,
+                Kind = ChannelFriendRequestKind.Send,
+                Status = ChannelFriendRequestStatus.Sent,
+                ProviderUserId = "uid-x",
+                RequestedByMemberId = s_agent,
+                CreatedAt = DateTimeOffset.UnixEpoch,
+                UpdatedAt = DateTimeOffset.UnixEpoch,
+            } : null);
 
         public Task<ChannelFriendBlockStreak> GetBlockStreakAsync(OrganizationId organizationId, Guid channelAccountId, DateTimeOffset sinceUtc, System.Threading.CancellationToken ct = default)
             => Task.FromResult(new ChannelFriendBlockStreak(0, null));

@@ -202,6 +202,212 @@ public sealed class ChannelFriendRequestStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(ChannelFriendReservation.DailyCapReached, await _store.TryReserveAsync(Row(alpha, memberAlpha, accountAlpha, ChannelFriendRequestKind.Lookup), 3, later).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task TryReserveUndo_OnASentRow_InsertsAPendingUndoRow_AndLeavesCapCountsUnchanged()
+    {
+        (OrganizationId organization, MemberId member, Guid account) = await this.SeedAsync("undo1").ConfigureAwait(true);
+        Guid sent = await this.SeedSentAsync(organization, member, account, "uid-1", s_now).ConfigureAwait(true);
+        ChannelFriendRequestRecord undo = UndoRow(organization, member, account, sent, "uid-1");
+
+        Assert.Equal(ChannelFriendReservation.Reserved, await _store!.TryReserveUndoAsync(undo, s_now).ConfigureAwait(true));
+
+        ChannelFriendRequestRecord stored = (await _store.GetAsync(organization, undo.Id).ConfigureAwait(true))!;
+        Assert.Equal(ChannelFriendRequestKind.Undo, stored.Kind);
+        Assert.Equal(ChannelFriendRequestStatus.Pending, stored.Status);
+        Assert.Equal(sent, stored.RelatedRequestId);
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_channel_friend_request WHERE organization_id = '{organization.Value}' AND kind = 2;").ConfigureAwait(true));
+
+        // The undo row neither consumes the send cap (cap 1 is already used by the send row) nor the lookup cap.
+        Assert.Equal(ChannelFriendReservation.DailyCapReached, await _store.TryReserveAsync(Row(organization, member, account, ChannelFriendRequestKind.Send, "uid-2"), 1, s_now).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendReservation.Reserved, await _store.TryReserveAsync(Row(organization, member, account, ChannelFriendRequestKind.Lookup), 1, s_now).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task TryReserveUndo_ConcurrentRequests_ExactlyOneIsReserved()
+    {
+        (OrganizationId organization, MemberId member, Guid account) = await this.SeedAsync("undo2").ConfigureAwait(true);
+        Guid sent = await this.SeedSentAsync(organization, member, account, "uid-1", s_now).ConfigureAwait(true);
+
+        ChannelFriendReservation[] results = await Task
+            .WhenAll(Enumerable.Range(0, 16).Select(_ => _store!.TryReserveUndoAsync(UndoRow(organization, member, account, sent, "uid-1"), s_now)))
+            .ConfigureAwait(true);
+
+        Assert.Equal(1, results.Count(static r => r == ChannelFriendReservation.Reserved));
+        Assert.Equal(15, results.Count(static r => r == ChannelFriendReservation.TargetNotUndoable));
+    }
+
+    [Fact]
+    public async Task TryReserveUndo_OnNonSentOrForeignRow_IsTargetNotUndoable()
+    {
+        (OrganizationId alpha, MemberId memberAlpha, Guid accountAlpha) = await this.SeedAsync("undo3a").ConfigureAwait(true);
+        (OrganizationId beta, MemberId memberBeta, Guid accountBeta) = await this.SeedAsync("undo3b").ConfigureAwait(true);
+        Guid sent = await this.SeedSentAsync(alpha, memberAlpha, accountAlpha, "uid-1", s_now).ConfigureAwait(true);
+        Guid pending = await this.SeedPendingAsync(alpha, memberAlpha, accountAlpha, s_now).ConfigureAwait(true);
+        Guid secondAccount = Guid.CreateVersion7();
+        await this.ExecAsync($"INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id) VALUES ('{alpha.Value}', '{secondAccount}', 1, 'Zalo two', 2, '{memberAlpha.Value}');").ConfigureAwait(true);
+
+        // Other channel account of the same organization.
+        Assert.Equal(ChannelFriendReservation.TargetNotUndoable, await _store!.TryReserveUndoAsync(UndoRow(alpha, memberAlpha, secondAccount, sent, "uid-1"), s_now).ConfigureAwait(true));
+
+        // Wrong provider id.
+        Assert.Equal(ChannelFriendReservation.TargetNotUndoable, await _store.TryReserveUndoAsync(UndoRow(alpha, memberAlpha, accountAlpha, sent, "uid-other"), s_now).ConfigureAwait(true));
+
+        // A lookup row (kind 1, status pending) is not a sent request.
+        Assert.Equal(ChannelFriendReservation.TargetNotUndoable, await _store.TryReserveUndoAsync(UndoRow(alpha, memberAlpha, accountAlpha, pending, "uid-1"), s_now).ConfigureAwait(true));
+
+        // Unknown id.
+        Assert.Equal(ChannelFriendReservation.TargetNotUndoable, await _store.TryReserveUndoAsync(UndoRow(alpha, memberAlpha, accountAlpha, Guid.NewGuid(), "uid-1"), s_now).ConfigureAwait(true));
+
+        // Organization isolation: the send row of alpha is invisible to beta.
+        Assert.Equal(ChannelFriendReservation.TargetNotUndoable, await _store.TryReserveUndoAsync(UndoRow(beta, memberBeta, accountBeta, sent, "uid-1"), s_now).ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_channel_friend_request WHERE kind = 3;").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task TryReserve_WithKindUndo_Throws()
+    {
+        (OrganizationId organization, MemberId member, Guid account) = await this.SeedAsync("undo4").ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAsync<ArgumentException>(() => _store!.TryReserveAsync(Row(organization, member, account, ChannelFriendRequestKind.Undo), 30, s_now)).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task CompleteUndo_MovesBothRowsToWithdrawn_InOneStatement()
+    {
+        (OrganizationId organization, MemberId member, Guid account) = await this.SeedAsync("undo5").ConfigureAwait(true);
+        Guid sent = await this.SeedSentAsync(organization, member, account, "uid-1", s_now).ConfigureAwait(true);
+        ChannelFriendRequestRecord undo = UndoRow(organization, member, account, sent, "uid-1");
+        _ = await _store!.TryReserveUndoAsync(undo, s_now).ConfigureAwait(true);
+
+        Assert.True(await _store.CompleteUndoAsync(organization, undo.Id, s_now.AddSeconds(5)).ConfigureAwait(true));
+
+        Assert.Equal(ChannelFriendRequestStatus.Withdrawn, (await _store.GetAsync(organization, undo.Id).ConfigureAwait(true))!.Status);
+        Assert.Equal(ChannelFriendRequestStatus.Withdrawn, (await _store.GetAsync(organization, sent).ConfigureAwait(true))!.Status);
+        Assert.False(await _store.CompleteUndoAsync(organization, undo.Id, s_now.AddSeconds(6)).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task CompleteUndo_OtherOrganization_ChangesNothing()
+    {
+        (OrganizationId alpha, MemberId memberAlpha, Guid accountAlpha) = await this.SeedAsync("undo6a").ConfigureAwait(true);
+        (OrganizationId beta, _, _) = await this.SeedAsync("undo6b").ConfigureAwait(true);
+        Guid sent = await this.SeedSentAsync(alpha, memberAlpha, accountAlpha, "uid-1", s_now).ConfigureAwait(true);
+        ChannelFriendRequestRecord undo = UndoRow(alpha, memberAlpha, accountAlpha, sent, "uid-1");
+        _ = await _store!.TryReserveUndoAsync(undo, s_now).ConfigureAwait(true);
+
+        Assert.False(await _store.CompleteUndoAsync(beta, undo.Id, s_now).ConfigureAwait(true));
+
+        Assert.Equal(ChannelFriendRequestStatus.Pending, await this.ReadAsAdminAsync(alpha, undo.Id).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendRequestStatus.Sent, await this.ReadAsAdminAsync(alpha, sent).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task CompleteUndo_AfterTheUndoRowFailed_ReturnsFalse()
+    {
+        (OrganizationId organization, MemberId member, Guid account) = await this.SeedAsync("undo7").ConfigureAwait(true);
+        Guid sent = await this.SeedSentAsync(organization, member, account, "uid-1", s_now).ConfigureAwait(true);
+        ChannelFriendRequestRecord undo = UndoRow(organization, member, account, sent, "uid-1");
+        _ = await _store!.TryReserveUndoAsync(undo, s_now).ConfigureAwait(true);
+        Assert.True(await _store.SetOutcomeAsync(organization, undo.Id, ChannelFriendRequestStatus.Failed, null, "rejected", s_now).ConfigureAwait(true));
+
+        Assert.False(await _store.CompleteUndoAsync(organization, undo.Id, s_now).ConfigureAwait(true));
+
+        Assert.Equal(ChannelFriendRequestStatus.Sent, await this.ReadAsAdminAsync(organization, sent).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendReservation.Reserved, await _store.TryReserveUndoAsync(UndoRow(organization, member, account, sent, "uid-1"), s_now).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task CountInWindow_AfterWithdrawal_StillCountsTheSendRow()
+    {
+        (OrganizationId organization, MemberId member, Guid account) = await this.SeedAsync("undo8").ConfigureAwait(true);
+        ChannelFriendRequestRecord first = Row(organization, member, account, ChannelFriendRequestKind.Send, "uid-1");
+        Assert.Equal(ChannelFriendReservation.Reserved, await _store!.TryReserveAsync(first, 3, s_now).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendReservation.Reserved, await _store.TryReserveAsync(Row(organization, member, account, ChannelFriendRequestKind.Send, "uid-2"), 3, s_now).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendReservation.Reserved, await _store.TryReserveAsync(Row(organization, member, account, ChannelFriendRequestKind.Send, "uid-3"), 3, s_now).ConfigureAwait(true));
+        Assert.True(await _store.SetOutcomeAsync(organization, first.Id, ChannelFriendRequestStatus.Sent, null, null, s_now).ConfigureAwait(true));
+        ChannelFriendRequestRecord undo = UndoRow(organization, member, account, first.Id, "uid-1");
+        Assert.Equal(ChannelFriendReservation.Reserved, await _store.TryReserveUndoAsync(undo, s_now).ConfigureAwait(true));
+        Assert.True(await _store.CompleteUndoAsync(organization, undo.Id, s_now).ConfigureAwait(true));
+
+        Assert.Equal(ChannelFriendReservation.DailyCapReached, await _store.TryReserveAsync(Row(organization, member, account, ChannelFriendRequestKind.Send, "uid-4"), 3, s_now).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendReservation.CooldownActive, await _store.TryReserveAsync(Row(organization, member, account, ChannelFriendRequestKind.Send, "uid-1"), 30, s_now.AddHours(1)).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ExpireStale_ExpiresUndoCommands_AndFailsTheUndoRow_ForEveryAccountWhenNoAccountFilterIsGiven()
+    {
+        (OrganizationId alpha, MemberId memberAlpha, Guid accountAlpha) = await this.SeedAsync("undo9a").ConfigureAwait(true);
+        (OrganizationId beta, MemberId memberBeta, Guid accountBeta) = await this.SeedAsync("undo9b").ConfigureAwait(true);
+        Guid sentAlpha = await this.SeedSentAsync(alpha, memberAlpha, accountAlpha, "uid-1", s_now.AddHours(-1)).ConfigureAwait(true);
+        Guid sentBeta = await this.SeedSentAsync(beta, memberBeta, accountBeta, "uid-1", s_now.AddHours(-1)).ConfigureAwait(true);
+        Guid undoAlpha = await this.SeedUndoWithCommandAsync(alpha, memberAlpha, accountAlpha, sentAlpha, "uid-1", s_now).ConfigureAwait(true);
+        Guid undoBeta = await this.SeedUndoWithCommandAsync(beta, memberBeta, accountBeta, sentBeta, "uid-1", s_now).ConfigureAwait(true);
+
+        int expired = await _store!
+            .ExpireStaleAsync(alpha, null, s_now.AddSeconds(120), ChannelFriendRequestPolicy.CommandLifetime, ChannelFriendRequestPolicy.ExpiryGrace)
+            .ConfigureAwait(true);
+
+        Assert.Equal(1, expired);
+        ChannelFriendRequestRecord row = (await _store.GetAsync(alpha, undoAlpha).ConfigureAwait(true))!;
+        Assert.Equal(ChannelFriendRequestStatus.Failed, row.Status);
+        Assert.Equal("expired", row.ErrorCode);
+        Assert.Equal(ChannelFriendRequestStatus.Sent, await this.ReadAsAdminAsync(alpha, sentAlpha).ConfigureAwait(true));
+        Assert.Equal((short)5, await this.ScalarAsync<short>($"SELECT state FROM omni_connector_command WHERE organization_id = '{alpha.Value}' AND id = '{undoAlpha}';").ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_connector_command WHERE organization_id = '{alpha.Value}' AND id = '{undoAlpha}' AND result::text LIKE '%uid-1%';").ConfigureAwait(true));
+
+        // The other organization is untouched.
+        Assert.Equal(ChannelFriendRequestStatus.Pending, await this.ReadAsAdminAsync(beta, undoBeta).ConfigureAwait(true));
+        Assert.Equal((short)1, await this.ScalarAsync<short>($"SELECT state FROM omni_connector_command WHERE organization_id = '{beta.Value}' AND id = '{undoBeta}';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task CheckConstraints_AcceptKind3AndStatus7_AndRejectKind4AndStatus8()
+    {
+        (OrganizationId organization, MemberId member, Guid account) = await this.SeedAsync("undo10").ConfigureAwait(true);
+        string insert = $"INSERT INTO omni_channel_friend_request (organization_id, id, channel_account_id, kind, status, requested_by_member_id, created_at, updated_at) VALUES ('{organization.Value}', '{{0}}', '{account}', {{1}}, {{2}}, '{member.Value}', '{s_now:O}', '{s_now:O}');";
+
+        await this.ExecAsync(string.Format(System.Globalization.CultureInfo.InvariantCulture, insert, Guid.NewGuid(), 3, 7)).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<PostgresException>(() => this.ExecAsync(string.Format(System.Globalization.CultureInfo.InvariantCulture, insert, Guid.NewGuid(), 4, 1))).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<PostgresException>(() => this.ExecAsync(string.Format(System.Globalization.CultureInfo.InvariantCulture, insert, Guid.NewGuid(), 2, 8))).ConfigureAwait(true);
+    }
+
+    private async Task<Guid> SeedSentAsync(OrganizationId organization, MemberId member, Guid account, string providerUserId, DateTimeOffset createdAt)
+    {
+        Guid id = Guid.CreateVersion7();
+        await this.ExecAsync(
+            $"INSERT INTO omni_channel_friend_request (organization_id, id, channel_account_id, kind, status, provider_user_id, requested_by_member_id, created_at, updated_at) VALUES ('{organization.Value}', '{id}', '{account}', 2, 4, '{providerUserId}', '{member.Value}', '{createdAt:O}', '{createdAt:O}');").ConfigureAwait(false);
+        return id;
+    }
+
+    private async Task<Guid> SeedUndoWithCommandAsync(OrganizationId organization, MemberId member, Guid account, Guid sendId, string providerUserId, DateTimeOffset createdAt)
+    {
+        Guid id = Guid.CreateVersion7();
+        string payload = "{\"providerUserId\":\"" + providerUserId + "\"}";
+        await this.ExecAsync(
+            $"""
+            INSERT INTO omni_channel_friend_request (organization_id, id, channel_account_id, kind, status, provider_user_id, related_request_id, requested_by_member_id, created_at, updated_at)
+            VALUES ('{organization.Value}', '{id}', '{account}', 3, 1, '{providerUserId}', '{sendId}', '{member.Value}', '{createdAt:O}', '{createdAt:O}');
+            INSERT INTO omni_connector_command (organization_id, id, channel_kind, channel_account_id, kind, state, requested_by_member_id, result, created_at, updated_at, expires_at)
+            VALUES ('{organization.Value}', '{id}', 1, '{account}', 23, 1, '{member.Value}', '{payload}'::jsonb, '{createdAt:O}', '{createdAt:O}', '{createdAt.AddSeconds(60):O}');
+            """).ConfigureAwait(false);
+        return id;
+    }
+
+    private static ChannelFriendRequestRecord UndoRow(OrganizationId organization, MemberId member, Guid account, Guid sendId, string providerUserId)
+        => new()
+        {
+            OrganizationId = organization,
+            Id = Guid.CreateVersion7(),
+            ChannelAccountId = account,
+            Kind = ChannelFriendRequestKind.Undo,
+            Status = ChannelFriendRequestStatus.Pending,
+            ProviderUserId = providerUserId,
+            RelatedRequestId = sendId,
+            RequestedByMemberId = member,
+            CreatedAt = s_now,
+            UpdatedAt = s_now,
+        };
+
     private async Task<Guid> SeedPendingAsync(OrganizationId organization, MemberId member, Guid account, DateTimeOffset createdAt)
     {
         Guid id = Guid.CreateVersion7();
