@@ -70,8 +70,15 @@ internal static class InboxQuerySql
         ORDER BY c.id;
         """;
 
+    // Must equal Nx.Domain.Omnichannel.Inbox.ContactMergeChainPolicy.MaxHops; pinned by ContactMergeChainStructureTests.
+    // Nested type, not a field here: SqlTenantIsolationGuardTests treats every string const on a *Sql type as a full statement.
+    private static class MergeChainCap
+    {
+        internal const string MaxChainHops = "8";
+    }
+
     // Recursive merge-chain walk shared by ResolveContact and GetContactProfile; ends at the closing parenthesis of the chain CTE.
-    private const string ResolveChain = """
+    private const string ResolveChain = $"""
         WITH RECURSIVE chain AS (
             SELECT c.id, c.merged_into_id, 0 AS depth
             FROM omni_contact AS c
@@ -80,7 +87,7 @@ internal static class InboxQuerySql
             SELECT n.id, n.merged_into_id, chain.depth + 1
             FROM omni_contact AS n
             JOIN chain ON n.organization_id = $1 AND n.id = chain.merged_into_id
-            WHERE chain.depth < 8)
+            WHERE chain.depth < {MergeChainCap.MaxChainHops})
         """;
 
     internal const string ResolveContact = $"""

@@ -146,13 +146,25 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
         ContactProfile? profile;
         lock (_gate)
         {
-            Guid id = contactId;
-            while (_merged.TryGetValue((organizationId, id), out Guid next))
+            Guid? root = ContactMergeChainPolicy.ResolveRoot(
+                contactId,
+                (id, out next) =>
+                {
+                    if (_merged.TryGetValue((organizationId, id), out Guid target))
+                    {
+                        next = target;
+                        return true;
+                    }
+
+                    next = null;
+                    return true;
+                });
+            if (root is not { } resolved)
             {
-                id = next;
+                return null;
             }
 
-            profile = _contacts.TryGetValue((organizationId, id), out ContactProfile? found) ? found : null;
+            profile = _contacts.TryGetValue((organizationId, resolved), out ContactProfile? found) ? found : null;
         }
 
         IReadOnlyList<ConversationRecord> all = await _conversations.ListConversationsAsync(organizationId, int.MaxValue, ct).ConfigureAwait(false);
