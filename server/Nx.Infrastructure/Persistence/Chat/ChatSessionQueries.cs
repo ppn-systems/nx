@@ -173,7 +173,7 @@ internal static class ChatSessionQueries
             seqs[i] = messages[i].RoomSeq;
         }
 
-        Dictionary<long, List<MemberId>> mentionsBySeq = [];
+        Dictionary<long, List<MemberId>> mentionsBySeq;
         using (NpgsqlCommand cmd = new(ChatSql.ListMessageMentionsForSeqs, session.Connection, session.Transaction))
         {
             _ = cmd.Parameters.AddWithValue(organizationId.Value);
@@ -188,21 +188,36 @@ internal static class ChatSessionQueries
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    long seq = reader.GetInt64(0);
-                    MemberId memberId = new(reader.GetGuid(1));
-                    if (!mentionsBySeq.TryGetValue(seq, out List<MemberId>? list))
-                    {
-                        list = [];
-                        mentionsBySeq[seq] = list;
-                    }
-
-                    list.Add(memberId);
-                }
+                mentionsBySeq = await ReadMentionsBySeqAsync(reader, ct).ConfigureAwait(false);
             }
         }
 
+        return ApplyMentions(messages, mentionsBySeq);
+    }
+
+    /// <summary>Reads a <c>seq, member_id</c> result into mention lists keyed by room sequence.</summary>
+    internal static async Task<Dictionary<long, List<MemberId>>> ReadMentionsBySeqAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        Dictionary<long, List<MemberId>> mentionsBySeq = [];
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            long seq = reader.GetInt64(0);
+            MemberId memberId = new(reader.GetGuid(1));
+            if (!mentionsBySeq.TryGetValue(seq, out List<MemberId>? list))
+            {
+                list = [];
+                mentionsBySeq[seq] = list;
+            }
+
+            list.Add(memberId);
+        }
+
+        return mentionsBySeq;
+    }
+
+    /// <summary>Sets <see cref="MessageRecord.MentionIds"/> on non-recalled rows; recalled rows keep none.</summary>
+    internal static IReadOnlyList<MessageRecord> ApplyMentions(List<MessageRecord> messages, Dictionary<long, List<MemberId>> mentionsBySeq)
+    {
         if (mentionsBySeq.Count == 0)
         {
             return messages;

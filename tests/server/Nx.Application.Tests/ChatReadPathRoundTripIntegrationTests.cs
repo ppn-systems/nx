@@ -2,9 +2,12 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat;
+using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
@@ -108,6 +111,93 @@ public sealed class ChatReadPathRoundTripIntegrationTests : IAsyncLifetime
         Assert.True(roomTurns > 0);
         Assert.True(syncTurns <= roomTurns, $"empty sync took {syncTurns} turns, GetRoom took {roomTurns}");
     }
+
+    [Fact]
+    public async Task HistoryPage_MentionsAndReactions_CostSameTurnsAsMentionsOnly()
+    {
+        (OrganizationId organization, RoomId mentionsOnly, List<MemberId> members) = await this.SeedAsync("rp-hb").ConfigureAwait(true);
+        RoomId both = await _harness.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
+
+        // Every message of the baseline room is recalled, so no reaction statement is sent for it (mentions-only page).
+        MessageRecord recalled = await this.AppendAsync(organization, mentionsOnly, members[0], [members[1]]).ConfigureAwait(true);
+        await _harness.ExecAdminAsync($"UPDATE message SET recalled_at = now() WHERE id = '{recalled.Id.Value}'").ConfigureAwait(true);
+        MessageRecord b = await this.AppendAsync(organization, both, members[0], [members[1]]).ConfigureAwait(true);
+        await this.ReactAsync(organization, both, b.Id, members[2]).ConfigureAwait(true);
+
+        int mentionsTurns = await this.MeasureAsync(() => _timeline.GetRoomHistoryBeforeAsync(organization, mentionsOnly, members[1], long.MaxValue, 50)).ConfigureAwait(true);
+        int bothTurns = await this.MeasureAsync(() => _timeline.GetRoomHistoryBeforeAsync(organization, both, members[1], long.MaxValue, 50)).ConfigureAwait(true);
+        _output.WriteLine($"turns: history mentions-only = {mentionsTurns}, history mentions+reactions = {bothTurns}");
+
+        Assert.True(mentionsTurns > 0);
+        Assert.Equal(mentionsTurns, bothTurns);
+    }
+
+    [Fact]
+    public async Task SyncRoomDelta_NonEmptyPage_TurnsAtMostEmptyPlusOne()
+    {
+        (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("rp-sn").ConfigureAwait(true);
+        RoomId empty = await _harness.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
+
+        MessageRecord m = await this.AppendAsync(organization, room, members[0], [members[1]]).ConfigureAwait(true);
+        await this.ReactAsync(organization, room, m.Id, members[2]).ConfigureAwait(true);
+
+        int emptyTurns = await this.MeasureAsync(() => _timeline.SyncRoomDeltaAsync(organization, empty, members[1], 0L, 50)).ConfigureAwait(true);
+        int fullTurns = await this.MeasureAsync(() => _timeline.SyncRoomDeltaAsync(organization, room, members[1], 0L, 50)).ConfigureAwait(true);
+        _output.WriteLine($"turns: empty sync = {emptyTurns}, non-empty sync = {fullTurns}");
+
+        Assert.True(emptyTurns > 0);
+        Assert.True(fullTurns <= emptyTurns + 1, $"non-empty sync took {fullTurns} turns, empty took {emptyTurns}");
+    }
+
+    [Fact]
+    public async Task HistoryPage_HydratesMentionsAndReactions_Identically()
+    {
+        (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("rp-id").ConfigureAwait(true);
+        MemberId viewer = members[1];
+        MemberId other = members[2];
+
+        MessageRecord recalled = await this.AppendAsync(organization, room, members[0], [members[2]]).ConfigureAwait(true);
+        MessageRecord live = await this.AppendAsync(organization, room, members[0], [members[3], members[2]]).ConfigureAwait(true);
+        MessageRecord plain = await this.AppendAsync(organization, room, members[0], []).ConfigureAwait(true);
+        await this.ReactAsync(organization, room, recalled.Id, viewer).ConfigureAwait(true);
+        await this.ReactAsync(organization, room, live.Id, viewer).ConfigureAwait(true);
+        await this.ReactAsync(organization, room, live.Id, members[3]).ConfigureAwait(true);
+        await _harness.ExecAdminAsync($"UPDATE message SET recalled_at = now() WHERE id = '{recalled.Id.Value}'").ConfigureAwait(true);
+
+        List<MemberId> expectedMentions = [.. new[] { members[3], members[2] }.OrderBy(x => x.Value)];
+
+        foreach (MemberId who in new[] { viewer, other })
+        {
+            (bool _, IReadOnlyList<MessageRecord> history) = await _timeline.GetRoomHistoryBeforeAsync(organization, room, who, long.MaxValue, 50).ConfigureAwait(true);
+            (bool _, IReadOnlyList<MessageRecord> sync) = await _timeline.SyncRoomDeltaAsync(organization, room, who, 0L, 50).ConfigureAwait(true);
+
+            foreach (IReadOnlyList<MessageRecord> page in new[] { history, sync })
+            {
+                MessageRecord gotRecalled = page.Single(x => x.Id == recalled.Id);
+                MessageRecord gotLive = page.Single(x => x.Id == live.Id);
+                MessageRecord gotPlain = page.Single(x => x.Id == plain.Id);
+
+                Assert.Empty(gotRecalled.MentionIds);
+                Assert.Empty(gotRecalled.Reactions);
+                Assert.Equal(expectedMentions, [.. gotLive.MentionIds.OrderBy(x => x.Value)]);
+                MessageReactionSummary chip = Assert.Single(gotLive.Reactions);
+                Assert.Equal(2, chip.Count);
+                Assert.Equal(who == viewer, chip.ReactedByMe);
+                Assert.Empty(gotPlain.MentionIds);
+                Assert.Empty(gotPlain.Reactions);
+            }
+        }
+    }
+
+    private async Task<MessageRecord> AppendAsync(OrganizationId organization, RoomId room, MemberId sender, IReadOnlyList<MemberId> mentions)
+    {
+        ChatStoreAppendResult result = await _timeline.AppendMessageAsync(organization, _harness.Request(room, sender, "hello", mentions: mentions)).ConfigureAwait(false);
+        return result.Message!;
+    }
+
+    private Task ReactAsync(OrganizationId organization, RoomId room, MessageId message, MemberId member)
+        => _harness.ExecAdminAsync(
+            $"INSERT INTO message_reaction (organization_id, room_id, message_id, member_id, emoji, created_at) VALUES ('{organization.Value}', '{room.Value}', '{message.Value}', '{member.Value}', '\U0001F44D', now())");
 
     private async Task<(OrganizationId Organization, RoomId Room, List<MemberId> Members)> SeedAsync(string slug)
     {
