@@ -27,7 +27,8 @@ public sealed class DockerBuildContextStructureTests
         IReadOnlyList<ContextCopy> Copies,
         int RestoreOrder,
         string? RestoreTarget,
-        string? PublishTarget);
+        string? PublishTarget,
+        int PublishOrder);
 
     [Fact]
     public void EveryDotnetDockerfile_CopiesTheFullProjectReferenceClosureBeforeRestore()
@@ -212,6 +213,89 @@ public sealed class DockerBuildContextStructureTests
         }
     }
 
+    [Fact]
+    public void EveryDotnetDockerfile_CopiesAllAnalyzerConfigBeforePublish()
+    {
+        List<string> checkedNames = [];
+        List<string> failures = [];
+
+        foreach (string file in DockerfilePaths())
+        {
+            ParsedDockerfile parsed = ParseDockerfile(File.ReadAllText(file));
+            if (parsed.PublishTarget is null)
+            {
+                continue;
+            }
+
+            string name = Path.GetFileName(file);
+            checkedNames.Add(name);
+
+            Assert.Contains(".editorconfig", AnalyzerConfigFiles(RepositoryLayout.Root, parsed));
+
+            foreach (string missing in MissingBeforePublish(RepositoryLayout.Root, parsed))
+            {
+                failures.Add($"{name}: analyzer config '{missing}' is not COPYed before 'dotnet publish'.");
+            }
+        }
+
+        Assert.True(checkedNames.Count >= 5, "Expected at least five .NET Dockerfiles to be checked.");
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
+    public void AnalyzerConfigFiles_AreNotExcludedByDockerIgnore()
+    {
+        DockerIgnore ignore = DockerIgnore.Parse(File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".dockerignore")));
+        List<string> failures = [];
+        int checkedCount = 0;
+
+        foreach (string file in DockerfilePaths())
+        {
+            ParsedDockerfile parsed = ParseDockerfile(File.ReadAllText(file));
+            if (parsed.PublishTarget is null)
+            {
+                continue;
+            }
+
+            checkedCount++;
+            foreach (string config in AnalyzerConfigFiles(RepositoryLayout.Root, parsed))
+            {
+                if (ignore.IsExcluded(config))
+                {
+                    failures.Add($".dockerignore excludes analyzer config '{config}'.");
+                }
+            }
+        }
+
+        Assert.True(checkedCount >= 5, "Expected at least five .NET Dockerfiles to be checked.");
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
+    public void AnalyzerConfigCheck_FlagsAMissingEditorConfig()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "nx-docker-ctx-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            _ = Directory.CreateDirectory(Path.Combine(root, "A"));
+            File.WriteAllText(Path.Combine(root, "A", "A.csproj"), "<Project />");
+            File.WriteAllText(Path.Combine(root, ".editorconfig"), "root = true");
+            File.WriteAllText(Path.Combine(root, "A", ".globalconfig"), "is_global = true");
+
+            ParsedDockerfile missing = ParseDockerfile(
+                "COPY A/A.csproj A/\nRUN dotnet restore A/A.csproj\nRUN dotnet publish A/A.csproj\n");
+            Assert.Equal([".editorconfig", "A/.globalconfig"], [.. MissingBeforePublish(root, missing).OrderBy(static p => p, StringComparer.Ordinal)]);
+
+            ParsedDockerfile covered = ParseDockerfile(
+                "COPY A/A.csproj A/\nRUN dotnet restore A/A.csproj\nCOPY .editorconfig ./\nCOPY A/ A/\nRUN dotnet publish A/A.csproj\n");
+            Assert.Empty(MissingBeforePublish(root, covered));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static string[] DockerfilePaths()
         => [.. Directory.GetFiles(Path.Combine(RepositoryLayout.Root, "deploy", "docker"), "*.Dockerfile")
             .OrderBy(static p => p, StringComparer.Ordinal)];
@@ -252,6 +336,7 @@ public sealed class DockerBuildContextStructureTests
         int restoreOrder = -1;
         string? restoreTarget = null;
         string? publishTarget = null;
+        int publishOrder = -1;
         for (int i = 0; i < instructions.Count; i++)
         {
             string[] tokens = instructions[i].Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -285,12 +370,13 @@ public sealed class DockerBuildContextStructureTests
                 }
                 else if (string.Equals(tokens[2], "publish", StringComparison.Ordinal) && publishTarget is null)
                 {
+                    publishOrder = i;
                     publishTarget = target;
                 }
             }
         }
 
-        return new ParsedDockerfile(copies, restoreOrder, restoreTarget, publishTarget);
+        return new ParsedDockerfile(copies, restoreOrder, restoreTarget, publishTarget, publishOrder);
     }
 
     private static IReadOnlyList<string> ProjectClosure(string repoRoot, string csprojRelativePath)
@@ -362,6 +448,57 @@ public sealed class DockerBuildContextStructureTests
         }
 
         return [.. required.Where(r => !IsCovered(r, before))];
+    }
+
+    private static IReadOnlyList<string> AnalyzerConfigFiles(string repoRoot, ParsedDockerfile parsed)
+    {
+        HashSet<string> governed = new(StringComparer.Ordinal) { string.Empty };
+        List<string> projectDirs = [];
+        foreach (string project in ProjectClosure(repoRoot, parsed.PublishTarget!))
+        {
+            string dir = Path.GetDirectoryName(project)?.Replace('\\', '/') ?? string.Empty;
+            projectDirs.Add(dir);
+            while (dir.Length > 0)
+            {
+                _ = governed.Add(dir);
+                dir = Path.GetDirectoryName(dir)?.Replace('\\', '/') ?? string.Empty;
+            }
+        }
+
+        string[] skipped = ["bin", "obj", ".git", "node_modules"];
+        List<string> result = [];
+        foreach (string full in Directory.EnumerateFiles(repoRoot, "*", SearchOption.AllDirectories))
+        {
+            string rel = Path.GetRelativePath(repoRoot, full).Replace('\\', '/');
+            string[] segments = rel.Split('/');
+            if (segments.Take(segments.Length - 1).Any(s => skipped.Contains(s, StringComparer.Ordinal)))
+            {
+                continue;
+            }
+
+            string fileName = segments[^1];
+            bool isConfig = string.Equals(fileName, ".editorconfig", StringComparison.Ordinal)
+                || fileName.EndsWith(".globalconfig", StringComparison.Ordinal)
+                || fileName.EndsWith(".ruleset", StringComparison.Ordinal);
+            if (!isConfig)
+            {
+                continue;
+            }
+
+            string dir = segments.Length == 1 ? string.Empty : string.Join('/', segments.Take(segments.Length - 1));
+            if (governed.Contains(dir) || projectDirs.Any(p => dir.StartsWith(p + "/", StringComparison.Ordinal)))
+            {
+                result.Add(rel);
+            }
+        }
+
+        return [.. result.OrderBy(static p => p, StringComparer.Ordinal)];
+    }
+
+    private static IReadOnlyList<string> MissingBeforePublish(string repoRoot, ParsedDockerfile parsed)
+    {
+        List<string> before = [.. parsed.Copies.Where(c => c.Order < parsed.PublishOrder).Select(static c => c.Source)];
+        return [.. AnalyzerConfigFiles(repoRoot, parsed).Where(f => !IsCovered(f, before))];
     }
 
     private sealed class DockerIgnore
