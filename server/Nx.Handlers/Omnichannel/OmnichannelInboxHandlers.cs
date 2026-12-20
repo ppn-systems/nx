@@ -2,11 +2,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
@@ -45,27 +43,16 @@ public sealed class OmnichannelInboxHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(60, 10)]
     [PacketTimeout(5_000)]
-    public async ValueTask HandleGetContactAsync(IPacketContext<GetContact> context)
+    public ValueTask HandleGetContactAsync(IPacketContext<GetContact> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.ReplyAsync<GetContactReply, OpStatus>(
-                sender,
-                OpStatus.Unauthorized,
-                static (reply, status) => reply.Status = status,
-                ct).ConfigureAwait(false);
-            return;
-        }
-
-        ContactResult result = await _service.GetContactAsync(rc, context.Packet.ContactId, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<GetContactReply, ContactResult>(
-            sender,
-            result,
-            static (reply, state) =>
+        Guid contactId = context.Packet.ContactId;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            (_service, contactId),
+            static (rc, state, ct) => state._service.GetContactAsync(rc, state.contactId, ct),
+            static (GetContactReply reply, ContactResult state) =>
             {
                 reply.Status = state.Status;
                 if (state.Contact is not null)
@@ -73,7 +60,7 @@ public sealed class OmnichannelInboxHandlers
                     reply.Contact = OmnichannelWireMapper.ToWire(state.Contact);
                 }
             },
-            ct).ConfigureAwait(false);
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 
     /// <summary>Opcode <c>0x4054</c>. Sets the agent-edited name and phone of a contact.</summary>

@@ -2,11 +2,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
@@ -44,27 +42,16 @@ public sealed class OmnichannelRoutingHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelChannelAccountManage)]
-    public async ValueTask HandleGetRoutingSettingsAsync(IPacketContext<GetRoutingSettings> context)
+    public ValueTask HandleGetRoutingSettingsAsync(IPacketContext<GetRoutingSettings> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.ReplyAsync<GetRoutingSettingsReply, OpStatus>(
-                sender,
-                OpStatus.Unauthorized,
-                static (reply, status) => reply.Status = status,
-                ct).ConfigureAwait(false);
-            return;
-        }
-
-        RoutingSettingsResult result = await _service.GetSettingsAsync(rc, context.Packet.ChannelAccountId, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<GetRoutingSettingsReply, RoutingSettingsResult>(
-            sender,
-            result,
-            static (reply, state) =>
+        Guid channelAccountId = context.Packet.ChannelAccountId;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            (_service, channelAccountId),
+            static (rc, state, ct) => state._service.GetSettingsAsync(rc, state.channelAccountId, ct),
+            static (GetRoutingSettingsReply reply, RoutingSettingsResult state) =>
             {
                 reply.Status = state.Status;
                 if (state.Status == OpStatus.Ok)
@@ -72,7 +59,7 @@ public sealed class OmnichannelRoutingHandlers
                     reply.Settings = OmnichannelWireMapper.ToWire(state.Settings, state.Agents);
                 }
             },
-            ct).ConfigureAwait(false);
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 
     /// <summary>Opcode <c>0x4022</c>. Replaces the routing settings and pool of a channel account.</summary>
@@ -100,32 +87,20 @@ public sealed class OmnichannelRoutingHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleListAgentAvailabilityAsync(IPacketContext<ListAgentAvailability> context)
+    public ValueTask HandleListAgentAvailabilityAsync(IPacketContext<ListAgentAvailability> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.ReplyAsync<ListAgentAvailabilityReply, OpStatus>(
-                sender,
-                OpStatus.Unauthorized,
-                static (reply, status) => reply.Status = status,
-                ct).ConfigureAwait(false);
-            return;
-        }
-
-        AgentAvailabilityResult result = await _service.ListAvailabilityAsync(rc, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<ListAgentAvailabilityReply, AgentAvailabilityResult>(
-            sender,
-            result,
-            static (reply, state) =>
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            _service,
+            static (rc, state, ct) => state.ListAvailabilityAsync(rc, ct),
+            static (ListAgentAvailabilityReply reply, AgentAvailabilityResult state) =>
             {
                 reply.Status = state.Status;
                 reply.Agents = state.Status == OpStatus.Ok ? OmnichannelWireMapper.ToWire(state.Agents) : [];
             },
-            ct).ConfigureAwait(false);
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 
     /// <summary>Opcode <c>0x4026</c>. Sets an agent's receive status.</summary>

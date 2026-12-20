@@ -46,6 +46,29 @@ public sealed class ClientPerformanceStructureTests
         Assert.DoesNotContain("INSERT OR REPLACE INTO rooms", source, System.StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ConversationList_ReconcilesInPlace_NeverResets()
+    {
+        string sidebar = Read("ui/Nx.UI.ViewModels/Workspace/WorkspaceViewModel.Sidebar.cs");
+        string list = Read("ui/Nx.UI.ViewModels/Collections/ObservableRangeList.cs");
+
+        Assert.Contains("Conversations.SynchronizeTo(", sidebar, System.StringComparison.Ordinal);
+        Assert.Contains("HasSameImmutableShape(", sidebar, System.StringComparison.Ordinal);
+        Assert.DoesNotContain("Conversations.ReplaceAll(", sidebar, System.StringComparison.Ordinal);
+        Assert.DoesNotContain("sameSequence", sidebar, System.StringComparison.Ordinal);
+        Assert.Contains("public void SynchronizeTo(", list, System.StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ConversationListItemViewModel_ChannelBadgeMappingIsSingleSource()
+    {
+        string source = Read("ui/Nx.UI.ViewModels/Workspace/ConversationListItemViewModel.cs");
+
+        int first = source.IndexOf("ExternalChannelKind.ZaloPersonal =>", System.StringComparison.Ordinal);
+        Assert.True(first >= 0);
+        Assert.Equal(-1, source.IndexOf("ExternalChannelKind.ZaloPersonal =>", first + 1, System.StringComparison.Ordinal));
+    }
+
     private static string Read(string relativePath) =>
         File.ReadAllText(Path.Combine(RepositoryLayout.Root, relativePath));
 }
