@@ -35,6 +35,7 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
     private PostgresRoomStore _rooms = null!;
     private PostgresMessageReactionStore _reactions = null!;
     private PostgresMessageMutationStore _mutations = null!;
+    private PostgresMessagePinStore _pins = null!;
 
     public ChatMutationRoundTripIntegrationTests(ITestOutputHelper output) => _output = output;
 
@@ -58,6 +59,7 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
         _rooms = new PostgresRoomStore(_relayed);
         _reactions = new PostgresMessageReactionStore(_relayed);
         _mutations = new PostgresMessageMutationStore(_relayed);
+        _pins = new PostgresMessagePinStore(_relayed);
     }
 
     public async Task DisposeAsync()
@@ -204,6 +206,87 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
         Assert.Equal(await _harness.AdminScalarAsync<string>("SELECT body FROM message WHERE id = $1", message.Id.Value).ConfigureAwait(true), afterEdit.Body);
         Assert.Equal("edited body", afterEdit.Body);
         _ = Assert.Single(afterEdit.Reactions);
+    }
+
+    [Fact]
+    public async Task PinMessage_Updated_TakesAtMostGetRoomTurnsPlusOne()
+    {
+        (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("mr-pin").ConfigureAwait(true);
+        MessageRecord message = await this.AppendAsync(organization, room, members[0]).ConfigureAwait(true);
+        int baseline = await this.BaselineAsync(organization, room).ConfigureAwait(true);
+
+        int turns = await this.MeasureSecondAsync(async i =>
+        {
+            MessageRecord? result = await _pins.SetMessagePinnedAsync(organization, room, message.Id, members[0], isPinned: true, _harness.Now).ConfigureAwait(false);
+            Assert.NotNull(result);
+            _ = Assert.NotNull(result.PinnedAt);
+        }).ConfigureAwait(true);
+        _output.WriteLine($"turns: GetRoom = {baseline}, Pin = {turns}");
+
+        Assert.True(turns <= baseline + 1, $"Pin took {turns} turns, GetRoom took {baseline}");
+    }
+
+    [Fact]
+    public async Task UnpinMessage_Updated_TakesAtMostGetRoomTurnsPlusOne()
+    {
+        (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("mr-unpin").ConfigureAwait(true);
+        MessageRecord message = await this.AppendAsync(organization, room, members[0]).ConfigureAwait(true);
+        int baseline = await this.BaselineAsync(organization, room).ConfigureAwait(true);
+
+        int turns = await this.MeasureSecondAsync(async i =>
+        {
+            MessageRecord? result = await _pins.SetMessagePinnedAsync(organization, room, message.Id, members[0], isPinned: i == 0, _harness.Now).ConfigureAwait(false);
+            Assert.NotNull(result);
+            Assert.Equal(i == 0, result.PinnedAt is not null);
+        }).ConfigureAwait(true);
+        _output.WriteLine($"turns: GetRoom = {baseline}, Unpin = {turns}");
+
+        Assert.True(turns <= baseline + 1, $"Unpin took {turns} turns, GetRoom took {baseline}");
+    }
+
+    [Fact]
+    public async Task PinMessage_UnknownMessage_TakesAtMostGetRoomTurnsPlusOneAndConsumesNoSeq()
+    {
+        (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("mr-pin-miss").ConfigureAwait(true);
+        _ = await this.AppendAsync(organization, room, members[0]).ConfigureAwait(true);
+        MessageId unknown = new(Guid.CreateVersion7());
+        int baseline = await this.BaselineAsync(organization, room).ConfigureAwait(true);
+        long before = 0;
+        long after = 0;
+
+        int turns = await this.MeasureSecondAsync(async i =>
+        {
+            if (i == 1)
+            {
+                before = await _harness.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", room.Value).ConfigureAwait(false);
+            }
+
+            MessageRecord? result = await _pins.SetMessagePinnedAsync(organization, room, unknown, members[0], isPinned: true, _harness.Now).ConfigureAwait(false);
+            Assert.Null(result);
+        }).ConfigureAwait(true);
+        after = await _harness.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", room.Value).ConfigureAwait(true);
+        _output.WriteLine($"turns: GetRoom = {baseline}, PinMiss = {turns}");
+
+        Assert.True(turns <= baseline + 1, $"Pin miss took {turns} turns, GetRoom took {baseline}");
+        Assert.Equal(before, after);
+    }
+
+    [Fact]
+    public async Task PinMessage_ResultMatchesTheStoredState()
+    {
+        (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("mr-pin-state").ConfigureAwait(true);
+        MessageRecord message = await this.AppendAsync(organization, room, members[0]).ConfigureAwait(true);
+        MessageReactionResult reacted = await _reactions.SetReactionAsync(organization, room, message.Id, members[1], ThumbsUp, _harness.Now).ConfigureAwait(true);
+        Assert.Equal(MessageReactionStatus.Updated, reacted.Status);
+
+        MessageRecord? pinned = await _pins.SetMessagePinnedAsync(organization, room, message.Id, members[0], isPinned: true, _harness.Now).ConfigureAwait(true);
+
+        MessageRecord result = Assert.IsType<MessageRecord>(pinned);
+        Assert.Equal(await _harness.AdminScalarAsync<long>("SELECT mod_seq FROM message WHERE id = $1", message.Id.Value).ConfigureAwait(true), result.ModSeq);
+        _ = Assert.NotNull(result.PinnedAt);
+        MessageReactionSummary chip = Assert.Single(result.Reactions);
+        Assert.Equal(1, chip.Count);
+        Assert.False(chip.ReactedByMe);
     }
 
     private async Task<(OrganizationId Organization, RoomId Room, List<MemberId> Members)> SeedAsync(string slug)
