@@ -107,7 +107,7 @@ public sealed class PostgresConversationMarkerPushStore : IConversationMarkerPus
     {
         // The row is deleted, so the closed-set code is not stored; the caller logs it.
         ArgumentException.ThrowIfNullOrWhiteSpace(errorCode);
-        return this.ExecuteGuardedAsync(ConversationMarkerSql.Revert, organizationId, conversationId, kind, intentVersion, [], ct);
+        return this.ExecuteGuardedAsync(ConversationMarkerSql.Revert, organizationId, conversationId, kind, intentVersion, [(short)ConversationMarkerKind.Pin, (short)ConversationMarkerKind.Mute, (short)ConversationMarkerKind.ManualUnread], ct);
     }
 
     private static void Add(NpgsqlCommand cmd, object? value)

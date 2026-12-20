@@ -104,6 +104,9 @@ public sealed class PostgresConversationMarkerStore : IConversationMarkerStore
                 Add(apply, (short)change.Kind);
                 Add(apply, change.Kind != ConversationMarkerKind.Mute && change.Enabled);
                 Add(apply, desiredUntil);
+                Add(apply, (short)ConversationMarkerKind.Pin);
+                Add(apply, (short)ConversationMarkerKind.Mute);
+                Add(apply, (short)ConversationMarkerKind.ManualUnread);
                 _ = await apply.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 

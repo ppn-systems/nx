@@ -6,11 +6,6 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// <summary>Hand-written SQL of the conversation marker stores; every statement filters or inserts <c>organization_id</c> as <c>$1</c>.</summary>
 internal static class ConversationMarkerSql
 {
-    // The ConversationMarkerKind values (Pin, Mute, ManualUnread); SQL text names them through constants, never as bare integers.
-    private const string PinKind = "1";
-    private const string MuteKind = "2";
-    private const string UnreadKind = "3";
-
     internal const string LoadConversation = """
         SELECT c.channel_account_id, a.external_account_uid
         FROM omni_conversation c
@@ -32,13 +27,13 @@ internal static class ConversationMarkerSql
         FOR UPDATE;
         """;
 
+    // $6..$8 are the Pin, Mute and ManualUnread kind values, bound from the enum so no bare integer names a kind here.
     // Only the column of the changed kind is written, so intents of different kinds never overwrite each other.
-    internal const string ApplyMarker =
-        $"""
+    internal const string ApplyMarker = """
         UPDATE omni_conversation_marker
-        SET pinned = CASE WHEN $3::smallint = {PinKind} THEN $4::boolean ELSE pinned END,
-            muted_until = CASE WHEN $3::smallint = {MuteKind} THEN $5::timestamptz ELSE muted_until END,
-            manual_unread = CASE WHEN $3::smallint = {UnreadKind} THEN $4::boolean ELSE manual_unread END,
+        SET pinned = CASE WHEN $3::smallint = $6::smallint THEN $4::boolean ELSE pinned END,
+            muted_until = CASE WHEN $3::smallint = $7::smallint THEN $5::timestamptz ELSE muted_until END,
+            manual_unread = CASE WHEN $3::smallint = $8::smallint THEN $4::boolean ELSE manual_unread END,
             updated_at = now()
         WHERE organization_id = $1 AND conversation_id = $2;
         """;
@@ -110,16 +105,15 @@ internal static class ConversationMarkerSql
         WHERE organization_id = $1 AND conversation_id = $2 AND kind = $3::smallint AND intent_version = $4;
         """;
 
-    internal const string Revert =
-        $"""
+    internal const string Revert = """
         WITH reverted AS (
             DELETE FROM omni_conversation_marker_push
             WHERE organization_id = $1 AND conversation_id = $2 AND kind = $3::smallint AND intent_version = $4
             RETURNING conversation_id, kind, previous_enabled, previous_until)
         UPDATE omni_conversation_marker AS m
-        SET pinned = CASE WHEN r.kind = {PinKind} THEN r.previous_enabled ELSE m.pinned END,
-            muted_until = CASE WHEN r.kind = {MuteKind} THEN r.previous_until ELSE m.muted_until END,
-            manual_unread = CASE WHEN r.kind = {UnreadKind} THEN r.previous_enabled ELSE m.manual_unread END,
+        SET pinned = CASE WHEN r.kind = $5::smallint THEN r.previous_enabled ELSE m.pinned END,
+            muted_until = CASE WHEN r.kind = $6::smallint THEN r.previous_until ELSE m.muted_until END,
+            manual_unread = CASE WHEN r.kind = $7::smallint THEN r.previous_enabled ELSE m.manual_unread END,
             updated_at = now()
         FROM reverted AS r
         WHERE m.organization_id = $1 AND m.conversation_id = r.conversation_id;
