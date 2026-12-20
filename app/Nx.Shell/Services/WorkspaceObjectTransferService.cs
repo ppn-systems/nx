@@ -141,18 +141,20 @@ internal sealed class WorkspaceObjectTransferService : IDisposable
         }
     }
 
+    /// <summary>Downloads the avatar and the cover concurrently; an empty id yields <see langword="null"/> without a socket call.</summary>
     public async Task<(byte[]? AvatarBytes, byte[]? CoverBytes)> DownloadProfileMediaAsync(
         Guid avatarObjectId,
         Guid coverObjectId,
         CancellationToken ct = default)
     {
-        byte[]? avatarBytes = avatarObjectId != Guid.Empty
-            ? await this.DownloadBytesAsync(avatarObjectId, ct).ConfigureAwait(false)
-            : null;
-        byte[]? coverBytes = coverObjectId != Guid.Empty
-            ? await this.DownloadBytesAsync(coverObjectId, ct).ConfigureAwait(false)
-            : null;
-        return (avatarBytes, coverBytes);
+        Task<byte[]?> avatarTask = avatarObjectId != Guid.Empty
+            ? this.DownloadBytesAsync(avatarObjectId, ct)
+            : Task.FromResult<byte[]?>(null);
+        Task<byte[]?> coverTask = coverObjectId != Guid.Empty
+            ? this.DownloadBytesAsync(coverObjectId, ct)
+            : Task.FromResult<byte[]?>(null);
+        _ = await Task.WhenAll(avatarTask, coverTask).ConfigureAwait(false);
+        return (await avatarTask.ConfigureAwait(false), await coverTask.ConfigureAwait(false));
     }
 
     public void Dispose() => _storageClient.Dispose();

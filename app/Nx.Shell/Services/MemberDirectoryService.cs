@@ -19,6 +19,8 @@ internal sealed class MemberDirectoryService
     private readonly ISocketSession _socket;
     private readonly IWorkspaceSessionState _state;
     private readonly Lock _lock = new();
+    private static readonly IReadOnlyDictionary<Guid, string> s_noNames = System.Collections.Frozen.FrozenDictionary<Guid, string>.Empty;
+
     private IReadOnlyDictionary<Guid, string>? _names;
 
     public MemberDirectoryService(ISocketSession socket, IWorkspaceSessionState state)
@@ -34,7 +36,7 @@ internal sealed class MemberDirectoryService
     {
         lock (_lock)
         {
-            return _names ?? new Dictionary<Guid, string>();
+            return _names ?? s_noNames;
         }
     }
 
