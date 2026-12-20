@@ -65,4 +65,7 @@ public sealed record RoomRecord
 
     /// <summary>Disappearing message lifetime in seconds (<c>0</c> = disabled).</summary>
     public int DisappearingSeconds { get; init; }
+
+    /// <summary>Whether the room's "block sharing" deterrence flag is on.</summary>
+    public bool IsSharingBlocked { get; init; }
 }

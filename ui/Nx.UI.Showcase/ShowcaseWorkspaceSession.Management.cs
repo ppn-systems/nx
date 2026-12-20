@@ -295,6 +295,19 @@ public sealed partial class ShowcaseWorkspaceSession
         => Task.FromResult(OpStatus.Ok);
 
     /// <inheritdoc />
+    public Task<OpStatus> SetRoomSharingBlockedAsync(Guid roomId, bool isBlocked, CancellationToken ct = default)
+    {
+        _ = ct;
+        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+        {
+            return Task.FromResult(OpStatus.NotFound);
+        }
+
+        _rooms[roomId] = room with { IsSharingBlocked = isBlocked };
+        return Task.FromResult(OpStatus.Ok);
+    }
+
+    /// <inheritdoc />
     public Task<OpStatus> SetRoomPreferenceAsync(
         Guid roomId,
         bool isPinned,

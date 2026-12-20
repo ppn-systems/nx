@@ -158,6 +158,7 @@ internal static class WorkspaceModelMapper
             IsMuted = MuteTimestampCodec.FromWireUnixMs(s.MutedUntilUnixMs) is { } mutedUntil && mutedUntil > nowUtc,
             MutedUntilUtc = MuteTimestampCodec.FromWireUnixMs(s.MutedUntilUnixMs),
             NotifyLevel = s.NotifyLevel,
+            IsSharingBlocked = s.IsSharingBlocked,
             IsHidden = s.IsHidden,
             MyRole = s.MyRole,
             MemberPermissions = s.MemberPermissions,

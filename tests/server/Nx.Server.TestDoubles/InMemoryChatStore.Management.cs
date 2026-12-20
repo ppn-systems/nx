@@ -97,6 +97,26 @@ public sealed partial class InMemoryChatStore
         }
     }
 
+    public Task<RoomRecord?> SetRoomSharingBlockedAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        bool isBlocked,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ArchivedAt is not null)
+            {
+                return Task.FromResult<RoomRecord?>(null);
+            }
+
+            RoomRecord updated = room with { IsSharingBlocked = isBlocked, MetadataVersion = room.MetadataVersion + 1 };
+            _rooms[(organizationId, roomId)] = updated;
+            return Task.FromResult<RoomRecord?>(updated);
+        }
+    }
+
     public Task<RoomRecord?> UpdateRoomManagementAsync(
         OrganizationId organizationId,
         RoomId roomId,

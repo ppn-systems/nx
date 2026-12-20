@@ -74,7 +74,8 @@ public sealed class BaselineSchemaMigrationTests
 
         Assert.Equal([BaselineResourceName, "Nx.Infrastructure.Migrations.Scripts.0002_registry_external_account_uid.sql", "Nx.Infrastructure.Migrations.Scripts.0003_inbound_event_payload_redaction_index.sql", "Nx.Infrastructure.Migrations.Scripts.0004_member_privacy_ack.sql", "Nx.Infrastructure.Migrations.Scripts.0005_retention_purge.sql", "Nx.Infrastructure.Migrations.Scripts.0006_omni_contact_merge_log.sql", "Nx.Infrastructure.Migrations.Scripts.0007_org_unit_auto_groups.sql", "Nx.Infrastructure.Migrations.Scripts.0008_data_subject_requests.sql", "Nx.Infrastructure.Migrations.Scripts.0009_message_reaction.sql", "Nx.Infrastructure.Migrations.Scripts.0011_organization_chat_receipts.sql", "Nx.Infrastructure.Migrations.Scripts.0012_storage_object_recalled_index.sql", "Nx.Infrastructure.Migrations.Scripts.0016_rename_org_to_organization.sql", "Nx.Infrastructure.Migrations.Scripts.0017_outbound_job_part.sql", "Nx.Infrastructure.Migrations.Scripts.0018_drop_quick_reply_topic.sql",
             "Nx.Infrastructure.Migrations.Scripts.0019_retire_outbound_recall_job_kind.sql",
-            "Nx.Infrastructure.Migrations.Scripts.0020_drop_push_device_last_success_at.sql"], sqlResources);
+            "Nx.Infrastructure.Migrations.Scripts.0020_drop_push_device_last_success_at.sql",
+            "Nx.Infrastructure.Migrations.Scripts.0021_room_sharing_blocked.sql"], sqlResources);
     }
 
     [Fact]

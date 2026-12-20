@@ -483,5 +483,6 @@ public sealed partial class SocketSession
             w.PinnedMessageId,
             w.PinnedMessagePreview ?? string.Empty,
             w.ManagedUnitKind,
-            w.NotifyLevel);
+            w.NotifyLevel,
+            w.IsSharingBlocked);
 }

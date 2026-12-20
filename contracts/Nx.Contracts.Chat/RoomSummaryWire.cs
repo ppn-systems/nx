@@ -112,4 +112,8 @@ public sealed partial class RoomSummaryWire
     /// <summary>The caller's stored notification level for the room.</summary>
     [SerializeOrder(23)]
     public NotifyLevel NotifyLevel { get; set; } = NotifyLevel.Default;
+
+    /// <summary>Whether the room's "block sharing" deterrence flag is on (honest-client enforcement only).</summary>
+    [SerializeOrder(24)]
+    public bool IsSharingBlocked { get; set; }
 }

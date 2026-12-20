@@ -56,6 +56,13 @@ public interface IRoomModerationStore
         int disappearingSeconds,
         CancellationToken ct = default);
 
+    /// <summary>Sets the room's "block sharing" flag; <see langword="null"/> when the room is absent or archived.</summary>
+    Task<RoomRecord?> SetRoomSharingBlockedAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        bool isBlocked,
+        CancellationToken ct = default);
+
     /// <summary>Archives/deletes a room and returns the former member IDs for fan-out notification.</summary>
     Task<IReadOnlyList<MemberId>> DeleteRoomAsync(
         OrganizationId organizationId,
