@@ -8,6 +8,12 @@ namespace Nx.Web.Tests;
 
 public sealed class VietnameseTextTests
 {
+    private static bool Reference(string? haystack, string? query)
+    {
+        string foldedQuery = VietnameseText.Fold(query).Trim();
+        return foldedQuery.Length == 0 || VietnameseText.Fold(haystack).Contains(foldedQuery, System.StringComparison.Ordinal);
+    }
+
     [Fact]
     public void FoldQuery_FoldsAndTrims()
     {
@@ -27,9 +33,9 @@ public sealed class VietnameseTextTests
     [InlineData(null, "a")]
     [InlineData(null, null)]
     [InlineData("an@acme.vn", "AN@ACME")]
-    public void ContainsPrefolded_MatchesContainsFolded(string? haystack, string? query)
+    public void ContainsPrefolded_MatchesReferenceImplementation(string? haystack, string? query)
     {
-        bool expected = VietnameseText.ContainsFolded(haystack, query);
+        bool expected = Reference(haystack, query);
 
         Assert.Equal(expected, VietnameseText.ContainsPrefolded(VietnameseText.Fold(haystack), VietnameseText.FoldQuery(query)));
     }

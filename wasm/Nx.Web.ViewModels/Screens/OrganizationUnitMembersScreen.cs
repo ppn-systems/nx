@@ -27,6 +27,12 @@ public sealed class OrganizationUnitMembersScreen
     private readonly HashSet<Guid> _original = [];
     private readonly HashSet<Guid> _selected = [];
     private List<AdminMemberSnapshot> _directory = [];
+    private string[] _foldedNames = [];
+    private string[] _foldedEmails = [];
+    private string _query = string.Empty;
+    private string _foldedQuery = string.Empty;
+    private List<MemberRow> _assigned = [];
+    private List<MemberRow> _candidates = [];
 
     /// <summary>Service limit of a unit name (wire bound minus <see cref="WireBounds.TextSlack"/>); used as the <c>maxlength</c> of the unit name input.</summary>
     public const int UnitNameMaxLength = UpsertOrganizationUnit.MaxName - WireBounds.TextSlack;
@@ -48,7 +54,16 @@ public sealed class OrganizationUnitMembersScreen
     }
 
     /// <summary>Gets or sets the search text applied to both lists.</summary>
-    public string Query { get; set; } = string.Empty;
+    public string Query
+    {
+        get => _query;
+        set
+        {
+            _query = value ?? string.Empty;
+            _foldedQuery = VietnameseText.FoldQuery(_query);
+            this.Rebuild();
+        }
+    }
 
     /// <summary>Gets a value indicating whether the page is loading.</summary>
     public bool IsLoading { get; private set; }
@@ -84,10 +99,10 @@ public sealed class OrganizationUnitMembersScreen
     public bool HasOpenDialog => this.IsDirty;
 
     /// <summary>Gets the selected members matching <see cref="Query"/>, by name.</summary>
-    public IReadOnlyList<MemberRow> Assigned => this.Rows(_directory.Where(m => _selected.Contains(m.MemberId)));
+    public IReadOnlyList<MemberRow> Assigned => _assigned;
 
     /// <summary>Gets the not-yet-selected active members matching <see cref="Query"/>, by name.</summary>
-    public IReadOnlyList<MemberRow> Candidates => this.Rows(_directory.Where(m => !_selected.Contains(m.MemberId)));
+    public IReadOnlyList<MemberRow> Candidates => _candidates;
 
     /// <summary>Loads the current assignment and the member directory.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
@@ -121,7 +136,19 @@ public sealed class OrganizationUnitMembersScreen
                 }
                 else
                 {
-                    _directory = [.. dir.Where(static m => m.Status != MemberStatus.Disabled)];
+                    _directory = [.. dir
+                        .Where(static m => m.Status != MemberStatus.Disabled)
+                        .Select(static m => (Member: m, Key: VietnameseText.Fold(m.DisplayName)))
+                        .OrderBy(static t => t.Key, StringComparer.Ordinal)
+                        .Select(static t => t.Member)];
+                    _foldedNames = new string[_directory.Count];
+                    _foldedEmails = new string[_directory.Count];
+                    for (int i = 0; i < _directory.Count; i++)
+                    {
+                        _foldedNames[i] = VietnameseText.Fold(_directory[i].DisplayName);
+                        _foldedEmails[i] = VietnameseText.Fold(_directory[i].Email);
+                    }
+
                     _original.Clear();
                     _selected.Clear();
                     foreach (Guid id in ids)
@@ -129,6 +156,8 @@ public sealed class OrganizationUnitMembersScreen
                         _ = _original.Add(id);
                         _ = _selected.Add(id);
                     }
+
+                    this.Rebuild();
                 }
             }).ConfigureAwait(false);
     }
@@ -143,14 +172,20 @@ public sealed class OrganizationUnitMembersScreen
             return;
         }
 
-        _ = _selected.Add(memberId);
+        if (_selected.Add(memberId))
+        {
+            this.Rebuild();
+        }
     }
 
     /// <summary>Removes a member from the pending selection.</summary>
     public void Remove(Guid memberId)
     {
         this.LastResult = null;
-        _ = _selected.Remove(memberId);
+        if (_selected.Remove(memberId))
+        {
+            this.Rebuild();
+        }
     }
 
     /// <summary>Sends the complete selection in one <c>SetOrganizationUnitMembers</c>.</summary>
@@ -194,18 +229,30 @@ public sealed class OrganizationUnitMembersScreen
         }
     }
 
-    private List<MemberRow> Rows(IEnumerable<AdminMemberSnapshot> source)
+    private void Rebuild()
     {
-        List<MemberRow> rows = [];
-        foreach (AdminMemberSnapshot m in source)
+        List<MemberRow> assigned = [];
+        List<MemberRow> candidates = [];
+        for (int i = 0; i < _directory.Count; i++)
         {
-            if (VietnameseText.ContainsFolded(m.DisplayName, this.Query) || VietnameseText.ContainsFolded(m.Email, this.Query))
+            if (!VietnameseText.ContainsPrefolded(_foldedNames[i], _foldedQuery) && !VietnameseText.ContainsPrefolded(_foldedEmails[i], _foldedQuery))
             {
-                rows.Add(new MemberRow(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount));
+                continue;
+            }
+
+            AdminMemberSnapshot m = _directory[i];
+            MemberRow row = new(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount);
+            if (_selected.Contains(m.MemberId))
+            {
+                assigned.Add(row);
+            }
+            else
+            {
+                candidates.Add(row);
             }
         }
 
-        rows.Sort(static (a, b) => string.Compare(VietnameseText.Fold(a.DisplayName), VietnameseText.Fold(b.DisplayName), StringComparison.Ordinal));
-        return rows;
+        _assigned = assigned;
+        _candidates = candidates;
     }
 }

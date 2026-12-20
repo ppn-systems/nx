@@ -40,9 +40,6 @@ public sealed class PermissionSet
         }
     }
 
-    /// <summary>Gets a value indicating whether the set grants nothing at all.</summary>
-    public bool IsEmpty => !_all && _exact.Count == 0 && _prefixes.Count == 0;
-
     /// <summary>Returns whether <paramref name="node"/> is granted.</summary>
     public bool Has(string node)
     {
