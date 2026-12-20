@@ -51,6 +51,46 @@ public sealed class SharedMediaStorageStructureTests
     }
 
     [Fact]
+    public void DetailsPaneWidth_IsIndependentOfTheSubPane()
+    {
+        string widths = Read("ui", "Nx.UI.ViewModels", "Workspace", "DetailsPaneWidths.cs");
+        Assert.Contains("const double Panel", widths, StringComparison.Ordinal);
+        Assert.Contains("Resolve(double hostWidth)", widths, StringComparison.Ordinal);
+        foreach (string banned in new[] { "DetailsSubPane", "Overview", "MediaStorage" })
+        {
+            Assert.DoesNotContain(banned, widths, StringComparison.Ordinal);
+        }
+
+        string code = Read("ui", "Nx.UI.Components", "Views", "WorkspaceView.axaml.cs");
+        Assert.DoesNotContain("SubPane", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("OnDetailsDrawerPropertyChanged", code, StringComparison.Ordinal);
+        Assert.Contains("DetailsPaneWidths.Resolve(this.Bounds.Width)", code, StringComparison.Ordinal);
+
+        string details = Read("ui", "Nx.UI.Components", "Views", "ConversationDetailsView.axaml");
+        string root = details[details.IndexOf("<UserControl", StringComparison.Ordinal)..];
+        root = root[..root.IndexOf('>', StringComparison.Ordinal)];
+        int pane = details.IndexOf("x:Name=\"MediaStoragePane\"", StringComparison.Ordinal);
+        Assert.True(pane >= 0);
+        string paneTag = details[pane..details.IndexOf('>', pane)];
+        foreach (string tag in new[] { root, paneTag })
+        {
+            foreach (string attr in new[] { " Width=", "MinWidth=", "MaxWidth=" })
+            {
+                Assert.DoesNotContain(attr, tag, StringComparison.Ordinal);
+            }
+        }
+
+        string workspaceAxaml = Read("ui", "Nx.UI.Components", "Views", "WorkspaceView.axaml");
+        foreach (string text in new[] { details, workspaceAxaml })
+        {
+            Assert.DoesNotContain(" Width=\"340\"", text, StringComparison.Ordinal);
+            Assert.DoesNotContain(" Width=\"400\"", text, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("DetailsPaneHost", details, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void MediaStorageViewModels_AreClientOnly()
     {
         string[] names = ["SharedMediaTabViewModel.cs", "SharedMediaDateGroupViewModel.cs", "SharedMediaSenderOption.cs", "SharedMediaTimeOption.cs", "SharedMediaTimeRange.cs", "SharedMediaTypeOption.cs"];
