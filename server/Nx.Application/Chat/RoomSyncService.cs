@@ -53,12 +53,12 @@ public sealed class RoomSyncService : IRoomSyncService
     /// <inheritdoc />
     public async Task<SyncRoomsResult> SyncRoomsAsync(RequestContext context, CancellationToken ct = default)
     {
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
+        (OpStatus callerStatus, MemberRecord? _) = await CallerRoomAccessGuard
+            .RequireActiveCallerAsync(_memberDirectory, context, ct)
             .ConfigureAwait(false);
-        if (caller is null)
+        if (callerStatus != OpStatus.Ok)
         {
-            return new SyncRoomsResult { Status = OpStatus.Forbidden };
+            return new SyncRoomsResult { Status = callerStatus };
         }
 
         IReadOnlyList<RoomSummaryRecord> rooms = await _timelineStore
@@ -93,32 +93,15 @@ public sealed class RoomSyncService : IRoomSyncService
         int limit,
         CancellationToken ct = default)
     {
-        if (roomId.IsEmpty)
-        {
-            return new SyncRoomResult { Status = OpStatus.Invalid };
-        }
-
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
+        RoomAccessCheck access = await CallerRoomAccessGuard
+            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
-        if (caller is null)
+        if (!access.IsOk)
         {
-            return new SyncRoomResult { Status = OpStatus.Forbidden };
+            return new SyncRoomResult { Status = access.Status };
         }
 
-        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-        if (room is null)
-        {
-            return new SyncRoomResult { Status = OpStatus.NotFound };
-        }
-
-        RoomMemberRecord? membership = await _roomStore
-            .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
-            .ConfigureAwait(false);
-        if (membership is null)
-        {
-            return new SyncRoomResult { Status = ChatDomainPolicy.ResolveNonMemberStatus(room.Kind) };
-        }
+        RoomMemberRecord membership = access.Membership!;
 
         long normalizedSince = Math.Max(0L, sinceModSeq);
         int normalizedLimit = ChatDomainPolicy.ClampPageLimit(
@@ -150,32 +133,15 @@ public sealed class RoomSyncService : IRoomSyncService
         int limit,
         CancellationToken ct = default)
     {
-        if (roomId.IsEmpty)
-        {
-            return new GetRoomHistoryResult { Status = OpStatus.Invalid };
-        }
-
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
+        RoomAccessCheck access = await CallerRoomAccessGuard
+            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
-        if (caller is null)
+        if (!access.IsOk)
         {
-            return new GetRoomHistoryResult { Status = OpStatus.Forbidden };
+            return new GetRoomHistoryResult { Status = access.Status };
         }
 
-        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-        if (room is null)
-        {
-            return new GetRoomHistoryResult { Status = OpStatus.NotFound };
-        }
-
-        RoomMemberRecord? membership = await _roomStore
-            .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
-            .ConfigureAwait(false);
-        if (membership is null)
-        {
-            return new GetRoomHistoryResult { Status = ChatDomainPolicy.ResolveNonMemberStatus(room.Kind) };
-        }
+        RoomMemberRecord membership = access.Membership!;
 
         long normalizedBefore = beforeRoomSeq <= 0 ? long.MaxValue : beforeRoomSeq;
         int normalizedLimit = ChatDomainPolicy.ClampPageLimit(

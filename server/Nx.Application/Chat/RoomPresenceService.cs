@@ -53,11 +53,15 @@ public sealed class RoomPresenceService : IRoomPresenceService
         ulong? sourceConnectionKey,
         CancellationToken ct = default)
     {
-        (OpStatus status, RoomRecord? room) = await this.AuthorizeAsync(context, roomId, ct).ConfigureAwait(false);
-        if (status != OpStatus.Ok || room is null)
+        RoomAccessCheck access = await CallerRoomAccessGuard
+            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
+            .ConfigureAwait(false);
+        if (!access.IsOk || access.Room is null)
         {
-            return status;
+            return access.Status;
         }
+
+        RoomRecord room = access.Room;
 
         if (room.ArchivedAt is not null || !ChatReceiptPolicy.CanFanOutTyping(room.MemberCount))
         {
@@ -81,11 +85,15 @@ public sealed class RoomPresenceService : IRoomPresenceService
         RoomId roomId,
         CancellationToken ct = default)
     {
-        (OpStatus status, RoomRecord? room) = await this.AuthorizeAsync(context, roomId, ct).ConfigureAwait(false);
-        if (status != OpStatus.Ok || room is null)
+        RoomAccessCheck access = await CallerRoomAccessGuard
+            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
+            .ConfigureAwait(false);
+        if (!access.IsOk || access.Room is null)
         {
-            return (status, default);
+            return (access.Status, default);
         }
+
+        RoomRecord room = access.Room;
 
         if (!await this.ReceiptsEnabledAsync(context.OrganizationId, ct).ConfigureAwait(false))
         {
@@ -115,38 +123,6 @@ public sealed class RoomPresenceService : IRoomPresenceService
         }
 
         return (OpStatus.Ok, new RoomReadStates(true, aggregate, ids, seqs));
-    }
-
-    private async Task<(OpStatus Status, RoomRecord? Room)> AuthorizeAsync(
-        RequestContext context,
-        RoomId roomId,
-        CancellationToken ct)
-    {
-        if (roomId.IsEmpty)
-        {
-            return (OpStatus.Invalid, null);
-        }
-
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
-        {
-            return (OpStatus.Forbidden, null);
-        }
-
-        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-        if (room is null)
-        {
-            return (OpStatus.NotFound, null);
-        }
-
-        RoomMemberRecord? membership = await _roomStore
-            .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
-            .ConfigureAwait(false);
-        return membership is null
-            ? (ChatDomainPolicy.ResolveNonMemberStatus(room.Kind), null)
-            : (OpStatus.Ok, room);
     }
 
     private async Task<bool> ReceiptsEnabledAsync(OrganizationId organizationId, CancellationToken ct)
