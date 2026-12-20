@@ -137,33 +137,46 @@ internal sealed class PushWorker
             return false;
         }
 
-        Task[] tasks = new Task[jobs.Count];
+        Task<PushJobOutcome?>[] tasks = new Task<PushJobOutcome?>[jobs.Count];
         for (int i = 0; i < jobs.Count; i++)
         {
             tasks[i] = this.DispatchSafeAsync(jobs[i], ct);
         }
 
-        await Task.WhenAll(tasks).ConfigureAwait(false);
+        PushJobOutcome?[] results = await Task.WhenAll(tasks).ConfigureAwait(false);
+        List<PushJobOutcome> outcomes = new(results.Length);
+        foreach (PushJobOutcome? result in results)
+        {
+            if (result is not null)
+            {
+                outcomes.Add(result);
+            }
+        }
+
+        // A throw here propagates: rows stay 'sending' and the stale-claim sweep recovers them (at-least-once).
+        await _store.RecordPushOutcomesAsync(organization, outcomes, ct).ConfigureAwait(false);
         return jobs.Count == ClaimBatchSize;
     }
 
-    private async Task DispatchSafeAsync(PushJob job, CancellationToken ct)
+    private async Task<PushJobOutcome?> DispatchSafeAsync(PushJob job, CancellationToken ct)
     {
         using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(_jobDispatchTimeout);
         try
         {
-            await _dispatcher.DispatchAsync(job, deadline.Token).ConfigureAwait(false);
+            return await _dispatcher.DispatchAsync(job, deadline.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             // Left 'sending'; the stale-claim sweep recovers it (at-least-once).
             _logger.PushJobDispatchTimedOut(job.Entry.Id);
+            return null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
             // The claim stays 'sending' and is recovered by the stale-claim sweep.
             _logger.PushJobDispatchFailed(job.Entry.Id, ex.GetType().Name);
+            return null;
         }
     }
 

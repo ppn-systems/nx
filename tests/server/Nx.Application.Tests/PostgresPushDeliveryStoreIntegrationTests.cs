@@ -131,8 +131,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         Assert.Empty(await this.ActiveDevicesAsync(organizationB, memberA).ConfigureAwait(true));
         Assert.Empty(await _store.ClaimPushJobsAsync(organizationB, 100).ConfigureAwait(true));
 
-        await _store.InvalidateDeviceAsync(organizationB, device.Id).ConfigureAwait(true);
-        await _store.MarkPushJobSentAsync(organizationB, jobId).ConfigureAwait(true);
+        await _store.RecordPushOutcomesAsync(organizationB, [new PushJobOutcome { OutboxId = jobId, State = PushDeliveryState.Sent, FailureCode = string.Empty, InvalidatedDeviceIds = [device.Id] }]).ConfigureAwait(true);
 
         _ = Assert.Single(await this.ActiveDevicesAsync(organizationA, memberA).ConfigureAwait(true));
         Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organizationA.Value}' AND id = '{jobId}' AND state = 1;").ConfigureAwait(true));
@@ -143,12 +142,64 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RecordPushOutcomes_MixedBatch_UpdatesOnlySendingRowsOfThatOrganization()
+    {
+        (OrganizationId organization, MemberId member, RoomId room) = await this.SeedOrganizationAsync("mixa").ConfigureAwait(true);
+        (OrganizationId other, MemberId otherMember, RoomId otherRoom) = await this.SeedOrganizationAsync("mixb").ConfigureAwait(true);
+        PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, "mix-tok")).ConfigureAwait(true);
+        Guid retry = await this.InsertOutboxAsync(organization, member, room, seq: 1).ConfigureAwait(true);
+        Guid sentId = await this.InsertOutboxAsync(organization, member, room, seq: 2).ConfigureAwait(true);
+        Guid failed = await this.InsertOutboxAsync(organization, member, room, seq: 3).ConfigureAwait(true);
+        Guid noDevice = await this.InsertOutboxAsync(organization, member, room, seq: 4).ConfigureAwait(true);
+        _ = await _store.ClaimPushJobsAsync(organization, 100).ConfigureAwait(true);
+        Guid notSending = await this.InsertOutboxAsync(organization, member, room, seq: 5).ConfigureAwait(true);
+        Guid otherRow = await this.InsertOutboxAsync(other, otherMember, otherRoom, seq: 1).ConfigureAwait(true);
+        _ = await _store.ClaimPushJobsAsync(other, 100).ConfigureAwait(true);
+
+        DateTimeOffset later = DateTimeOffset.UtcNow.AddHours(1);
+        PushJobOutcome[] outcomes =
+        [
+            new PushJobOutcome { OutboxId = retry, State = PushDeliveryState.Pending, FailureCode = "retry", DueAt = later, InvalidatedDeviceIds = [device.Id] },
+            new PushJobOutcome { OutboxId = sentId, State = PushDeliveryState.Sent, FailureCode = string.Empty },
+            new PushJobOutcome { OutboxId = failed, State = PushDeliveryState.Failed, FailureCode = "rejected" },
+            new PushJobOutcome { OutboxId = noDevice, State = PushDeliveryState.NoDevice, FailureCode = "no_device" },
+            new PushJobOutcome { OutboxId = notSending, State = PushDeliveryState.Sent, FailureCode = string.Empty },
+        ];
+
+        // The same ids under another organization change nothing.
+        await _store.RecordPushOutcomesAsync(other, outcomes).ConfigureAwait(true);
+        Assert.Equal(2, await this.StateAsync(organization, retry).ConfigureAwait(true));
+        Assert.Equal(2, await this.StateAsync(organization, sentId).ConfigureAwait(true));
+        Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{device.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
+
+        await _store.RecordPushOutcomesAsync(organization, outcomes).ConfigureAwait(true);
+
+        Assert.Equal(1, await this.StateAsync(organization, retry).ConfigureAwait(true));
+        Assert.Equal(3, await this.StateAsync(organization, sentId).ConfigureAwait(true));
+        Assert.Equal(4, await this.StateAsync(organization, failed).ConfigureAwait(true));
+        Assert.Equal(5, await this.StateAsync(organization, noDevice).ConfigureAwait(true));
+        Assert.Equal(1, await this.StateAsync(organization, notSending).ConfigureAwait(true));
+        Assert.Equal(2, await this.StateAsync(other, otherRow).ConfigureAwait(true));
+        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{device.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task RecordPushOutcomes_EmptyList_IsNoOp_AndPendingWithoutDueAt_Throws()
+    {
+        (OrganizationId organization, _, _) = await this.SeedOrganizationAsync("emp").ConfigureAwait(true);
+
+        await _store!.RecordPushOutcomesAsync(organization, []).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<ArgumentException>(
+            () => _store.RecordPushOutcomesAsync(organization, [new PushJobOutcome { OutboxId = Guid.NewGuid(), State = PushDeliveryState.Pending, FailureCode = "retry" }])).ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task UpsertDevice_DuplicateProviderToken_KeepsOneRow()
     {
         (OrganizationId organization, MemberId member, _) = await this.SeedOrganizationAsync("dup").ConfigureAwait(true);
 
         PushDeviceRecord first = await _store!.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, "same-token")).ConfigureAwait(true);
-        await _store.InvalidateDeviceAsync(organization, first.Id).ConfigureAwait(true);
+        await _store.RecordPushOutcomesAsync(organization, [InvalidateOnly(first.Id)]).ConfigureAwait(true);
         PushDeviceRecord second = await _store.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, "same-token") with { Locale = "en-US" }).ConfigureAwait(true);
 
         Assert.Equal(first.Id, second.Id);
@@ -190,9 +241,13 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         Assert.All(claimed, static j => Assert.Empty(j.Devices));
 
         DateTimeOffset later = DateTimeOffset.UtcNow.AddHours(1);
-        await _store.RetryPushJobAsync(organization, a, "retry", later).ConfigureAwait(true);
-        await _store.MarkPushJobSentAsync(organization, b).ConfigureAwait(true);
-        await _store.MarkPushJobNoDeviceAsync(organization, c, "provider_disabled").ConfigureAwait(true);
+        await _store.RecordPushOutcomesAsync(
+            organization,
+            [
+                new PushJobOutcome { OutboxId = a, State = PushDeliveryState.Pending, FailureCode = "retry", DueAt = later },
+                new PushJobOutcome { OutboxId = b, State = PushDeliveryState.Sent, FailureCode = string.Empty },
+                new PushJobOutcome { OutboxId = c, State = PushDeliveryState.NoDevice, FailureCode = "provider_disabled" },
+            ]).ConfigureAwait(true);
 
         Assert.Equal(1, await this.StateAsync(organization, a).ConfigureAwait(true));
         Assert.Equal(3, await this.StateAsync(organization, b).ConfigureAwait(true));
@@ -203,7 +258,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         PushJob again = Assert.Single(await _store.ClaimPushJobsAsync(organization, 100).ConfigureAwait(true));
         Assert.Equal(2, again.Entry.Attempts);
 
-        await _store.FailPushJobAsync(organization, a, "retries_exhausted").ConfigureAwait(true);
+        await _store.RecordPushOutcomesAsync(organization, [new PushJobOutcome { OutboxId = a, State = PushDeliveryState.Failed, FailureCode = "retries_exhausted" }]).ConfigureAwait(true);
         Assert.Equal(4, await this.StateAsync(organization, a).ConfigureAwait(true));
 
         Guid d = await this.InsertOutboxAsync(organization, member, room, seq: 4).ConfigureAwait(true);
@@ -344,4 +399,8 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
             return (T)value!;
         }
     }
+
+    /// <summary>An outcome for no real outbox row that only invalidates <paramref name="deviceId"/> (the batch port has no device-only call).</summary>
+    private static PushJobOutcome InvalidateOnly(Guid deviceId)
+        => new() { OutboxId = Guid.NewGuid(), State = PushDeliveryState.Failed, FailureCode = "test", InvalidatedDeviceIds = [deviceId] };
 }

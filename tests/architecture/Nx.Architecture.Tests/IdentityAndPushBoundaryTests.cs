@@ -110,7 +110,7 @@ public sealed class IdentityAndPushBoundaryTests
             "server/Nx.Infrastructure/Persistence/Push",
             "server/Nx.Handlers/Push");
 
-        Assert.Equal(13, files.Count);
+        Assert.Equal(14, files.Count);
 
         string[] forbidden =
         [

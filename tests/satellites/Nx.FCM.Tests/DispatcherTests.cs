@@ -20,6 +20,7 @@ internal sealed class PushDispatcherHarness
     private static readonly SemaphoreSlim s_gate = new(8, 8);
 
     private readonly PushDispatcher _dispatcher;
+    private readonly FakePushStore _store;
 
     public PushDispatcherHarness(FakePushStore store, params IPushSender[] senders)
         : this(store, new FakeTimeProvider(DateTimeOffset.UnixEpoch), senders)
@@ -34,11 +35,15 @@ internal sealed class PushDispatcherHarness
             map[sender.Provider] = sender;
         }
 
-        _dispatcher = new PushDispatcher(store, map, s_gate, time, NullLogger.Instance);
+        _store = store;
+        _dispatcher = new PushDispatcher(map, s_gate, time, NullLogger.Instance);
     }
 
-    public Task DispatchAsync(NotificationOutboxEntry entry, params PushDeviceRecord[] devices)
-        => _dispatcher.DispatchAsync(new PushJob { Entry = entry, Devices = devices }, CancellationToken.None);
+    public async Task DispatchAsync(NotificationOutboxEntry entry, params PushDeviceRecord[] devices)
+    {
+        PushJobOutcome outcome = await _dispatcher.DispatchAsync(new PushJob { Entry = entry, Devices = devices }, CancellationToken.None).ConfigureAwait(false);
+        await _store.RecordPushOutcomesAsync(entry.OrganizationId, [outcome], CancellationToken.None).ConfigureAwait(false);
+    }
 }
 
 public sealed class DispatcherTests

@@ -50,7 +50,7 @@ public sealed class PushWorkerResilienceTests
             return PushSendResult.Accepted(200);
         });
         FakePushStore store = new();
-        PushDispatcher dispatcher = NewDispatcher(store, sender);
+        PushDispatcher dispatcher = NewDispatcher(sender);
         PushJob job = new() { Entry = Samples.Entry(), Devices = [Samples.Device(PushProvider.Fcm, PushPlatform.Android, "token")] };
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => dispatcher.DispatchAsync(job, cts.Token));
@@ -131,7 +131,7 @@ public sealed class PushWorkerResilienceTests
         bool full = await worker.ProcessOrganizationAsync(s_organizationA, CancellationToken.None);
 
         Assert.True(full);
-        Assert.Equal(["release", "expire", "claim"], store.Calls);
+        Assert.Equal(["release", "expire", "claim", "record"], store.Calls);
         (_, TimeSpan maxAge) = Assert.Single(store.Expired);
         Assert.Equal(TimeSpan.FromHours(1), maxAge);
         Assert.Equal(PushWorker.MaxJobAge, maxAge);
@@ -154,7 +154,7 @@ public sealed class PushWorkerResilienceTests
         PushWorker worker = new(
             store,
             new BlockingListener(),
-            NewDispatcher(store, sender),
+            NewDispatcher(sender),
             new FakeTimeProvider(DateTimeOffset.UnixEpoch),
             NullLogger.Instance,
             TimeSpan.FromMilliseconds(100));
@@ -195,9 +195,8 @@ public sealed class PushWorkerResilienceTests
         return jobs;
     }
 
-    private static PushDispatcher NewDispatcher(FakePushStore store, IPushSender sender)
+    private static PushDispatcher NewDispatcher(IPushSender sender)
         => new(
-            store,
             new Dictionary<PushProvider, IPushSender> { [sender.Provider] = sender },
             new SemaphoreSlim(8, 8),
             new FakeTimeProvider(DateTimeOffset.UnixEpoch),
@@ -207,7 +206,7 @@ public sealed class PushWorkerResilienceTests
         => new(
             store,
             listener,
-            NewDispatcher(store, new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))),
+            NewDispatcher(new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))),
             new FakeTimeProvider(DateTimeOffset.UnixEpoch),
             NullLogger.Instance);
 

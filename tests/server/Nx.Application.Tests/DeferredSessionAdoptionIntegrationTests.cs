@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Application.Identity;
@@ -221,17 +222,36 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
         void Bind(NpgsqlParameterCollection p)
         {
             _ = p.AddWithValue(_organizationA.Value);
-            _ = p.AddWithValue(_deviceA.Id);
+            _ = p.AddWithValue(new[] { _deviceA.Id });
             _ = p.AddWithValue(now);
         }
 
-        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, PushSql.InvalidateDevice, Bind, commit: true)).ConfigureAwait(true);
-        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, PushSql.InvalidateDevice, Bind, commit: true)).ConfigureAwait(true);
-        int storeTurns = await this.MeasureTurnsAsync(() => _push.InvalidateDeviceAsync(_organizationA, _deviceA.Id)).ConfigureAwait(true);
+        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, PushSql.InvalidateDevices, Bind, commit: true)).ConfigureAwait(true);
+        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, PushSql.InvalidateDevices, Bind, commit: true)).ConfigureAwait(true);
+        int storeTurns = await this.MeasureTurnsAsync(() => _push.RecordPushOutcomesAsync(_organizationA, [InvalidateOnly(_deviceA.Id)])).ConfigureAwait(true);
 
         Assert.Equal(openTurns - 1, deferredTurns);
-        Assert.Equal(deferredTurns, storeTurns);
+        // The batch port always writes an outbox statement before the device statement: one extra turn, constant per batch.
+        Assert.Equal(deferredTurns + 1, storeTurns);
     }
+
+    [Fact]
+    public async Task RecordPushOutcomes_TurnCount_IsIndependentOfBatchSize()
+    {
+        IReadOnlyList<PushJobOutcome> one = this.SentOutcomes(1);
+        IReadOnlyList<PushJobOutcome> many = this.SentOutcomes(25);
+
+        int oneTurns = await this.MeasureTurnsAsync(() => _push.RecordPushOutcomesAsync(_organizationA, one)).ConfigureAwait(true);
+        int manyTurns = await this.MeasureTurnsAsync(() => _push.RecordPushOutcomesAsync(_organizationA, many)).ConfigureAwait(true);
+
+        Assert.Equal(oneTurns, manyTurns);
+    }
+
+    private IReadOnlyList<PushJobOutcome> SentOutcomes(int count)
+        => [.. Enumerable.Range(0, count).Select(static _ => new PushJobOutcome { OutboxId = Guid.NewGuid(), State = PushDeliveryState.Sent, FailureCode = string.Empty })];
+
+    private static PushJobOutcome InvalidateOnly(Guid deviceId)
+        => new() { OutboxId = Guid.NewGuid(), State = PushDeliveryState.Failed, FailureCode = "test", InvalidatedDeviceIds = [deviceId] };
 
     [Fact]
     public async Task GetRoom_OtherOrganization_ReturnsNull()
@@ -283,7 +303,7 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
     {
         long before = await _harness.AdminScalarAsync<long>("SELECT count(*) FROM push_device WHERE id = $1 AND invalidated_at IS NOT NULL;", _deviceA.Id).ConfigureAwait(true);
 
-        await _push.InvalidateDeviceAsync(_organizationB, _deviceA.Id).ConfigureAwait(true);
+        await _push.RecordPushOutcomesAsync(_organizationB, [InvalidateOnly(_deviceA.Id)]).ConfigureAwait(true);
 
         long after = await _harness.AdminScalarAsync<long>("SELECT count(*) FROM push_device WHERE id = $1 AND invalidated_at IS NOT NULL;", _deviceA.Id).ConfigureAwait(true);
         Assert.Equal(before, after);

@@ -6,9 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Nx.Abstractions.Persistence.Push;
 using Nx.Domain.Chat;
-using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
 using Nx.FCM.Internal;
 using Nx.FCM.Payload;
@@ -16,38 +14,33 @@ using Nx.FCM.Providers;
 
 namespace Nx.FCM.Delivery;
 
-/// <summary>Delivers one claimed <see cref="PushJob"/> to its devices and records the outcome.</summary>
+/// <summary>Delivers one claimed <see cref="PushJob"/> to its devices and returns the outcome; persistence is the caller's job.</summary>
 internal sealed class PushDispatcher
 {
-    private readonly IPushDeliveryStore _store;
     private readonly IReadOnlyDictionary<PushProvider, IPushSender> _senders;
     private readonly SemaphoreSlim _sendGate;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
 
     public PushDispatcher(
-        IPushDeliveryStore store,
         IReadOnlyDictionary<PushProvider, IPushSender> senders,
         SemaphoreSlim sendGate,
         TimeProvider timeProvider,
         ILogger logger)
     {
-        _store = store;
         _senders = senders;
         _sendGate = sendGate;
         _timeProvider = timeProvider;
         _logger = logger;
     }
 
-    public async Task DispatchAsync(PushJob job, CancellationToken ct)
+    public async Task<PushJobOutcome> DispatchAsync(PushJob job, CancellationToken ct)
     {
         NotificationOutboxEntry entry = job.Entry;
-        OrganizationId organization = entry.OrganizationId;
 
         if (job.Devices.Count == 0)
         {
-            await _store.MarkPushJobNoDeviceAsync(organization, entry.Id, "no_device", ct).ConfigureAwait(false);
-            return;
+            return NoDevice(entry.Id, "no_device", []);
         }
 
         List<PushDeviceRecord> targets = [];
@@ -61,8 +54,7 @@ internal sealed class PushDispatcher
 
         if (targets.Count == 0)
         {
-            await _store.MarkPushJobNoDeviceAsync(organization, entry.Id, "provider_disabled", ct).ConfigureAwait(false);
-            return;
+            return NoDevice(entry.Id, "provider_disabled", []);
         }
 
         Task<PushSendResult>[] sends = new Task<PushSendResult>[targets.Count];
@@ -77,6 +69,7 @@ internal sealed class PushDispatcher
         bool retry = false;
         bool rejected = false;
         TimeSpan? retryAfter = null;
+        List<Guid> invalidated = [];
         for (int i = 0; i < results.Length; i++)
         {
             PushSendResult result = results[i];
@@ -86,7 +79,7 @@ internal sealed class PushDispatcher
                     accepted = true;
                     break;
                 case PushOutcome.InvalidToken:
-                    await _store.InvalidateDeviceAsync(organization, targets[i].Id, ct).ConfigureAwait(false);
+                    invalidated.Add(targets[i].Id);
                     break;
                 case PushOutcome.Rejected:
                     rejected = true;
@@ -106,28 +99,33 @@ internal sealed class PushDispatcher
 
         if (accepted)
         {
-            await _store.MarkPushJobSentAsync(organization, entry.Id, ct).ConfigureAwait(false);
+            return new PushJobOutcome { OutboxId = entry.Id, State = PushDeliveryState.Sent, FailureCode = string.Empty, InvalidatedDeviceIds = invalidated };
         }
-        else if (retry)
+
+        if (retry)
         {
-            if (PushRetryPolicy.NextDelay(entry.Attempts, retryAfter) is { } delay)
-            {
-                await _store.RetryPushJobAsync(organization, entry.Id, "retry", _timeProvider.GetUtcNow() + delay, ct).ConfigureAwait(false);
-            }
-            else
-            {
-                await _store.FailPushJobAsync(organization, entry.Id, "retries_exhausted", ct).ConfigureAwait(false);
-            }
+            return PushRetryPolicy.NextDelay(entry.Attempts, retryAfter) is { } delay
+                ? new PushJobOutcome
+                {
+                    OutboxId = entry.Id,
+                    State = PushDeliveryState.Pending,
+                    FailureCode = "retry",
+                    DueAt = _timeProvider.GetUtcNow() + delay,
+                    InvalidatedDeviceIds = invalidated,
+                }
+                : Failed(entry.Id, "retries_exhausted", invalidated);
         }
-        else if (rejected)
-        {
-            await _store.FailPushJobAsync(organization, entry.Id, "rejected", ct).ConfigureAwait(false);
-        }
-        else
-        {
-            await _store.MarkPushJobNoDeviceAsync(organization, entry.Id, "all_tokens_invalid", ct).ConfigureAwait(false);
-        }
+
+        return rejected
+            ? Failed(entry.Id, "rejected", invalidated)
+            : NoDevice(entry.Id, "all_tokens_invalid", invalidated);
     }
+
+    private static PushJobOutcome NoDevice(Guid outboxId, string code, IReadOnlyList<Guid> invalidated)
+        => new() { OutboxId = outboxId, State = PushDeliveryState.NoDevice, FailureCode = code, InvalidatedDeviceIds = invalidated };
+
+    private static PushJobOutcome Failed(Guid outboxId, string code, IReadOnlyList<Guid> invalidated)
+        => new() { OutboxId = outboxId, State = PushDeliveryState.Failed, FailureCode = code, InvalidatedDeviceIds = invalidated };
 
     private static string Fingerprint(PushDeviceRecord device) => ProviderHttp.Fingerprint(device.Token);
 

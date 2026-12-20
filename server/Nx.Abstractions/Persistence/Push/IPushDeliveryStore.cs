@@ -26,20 +26,11 @@ public interface IPushDeliveryStore
     /// </summary>
     Task<IReadOnlyList<PushJob>> ClaimPushJobsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default);
 
-    /// <summary>Marks a claimed job as sent.</summary>
-    Task MarkPushJobSentAsync(OrganizationId organizationId, Guid outboxId, CancellationToken ct = default);
-
-    /// <summary>Marks a claimed job as having no deliverable device.</summary>
-    Task MarkPushJobNoDeviceAsync(OrganizationId organizationId, Guid outboxId, string failureCode, CancellationToken ct = default);
-
-    /// <summary>Returns a claimed job to pending with a later due time.</summary>
-    Task RetryPushJobAsync(OrganizationId organizationId, Guid outboxId, string failureCode, DateTimeOffset dueAt, CancellationToken ct = default);
-
-    /// <summary>Marks a claimed job as permanently failed.</summary>
-    Task FailPushJobAsync(OrganizationId organizationId, Guid outboxId, string failureCode, CancellationToken ct = default);
-
-    /// <summary>Invalidates a device whose token the provider reported as dead.</summary>
-    Task InvalidateDeviceAsync(OrganizationId organizationId, Guid deviceId, CancellationToken ct = default);
+    /// <summary>
+    /// Records all outcomes of one claimed batch in one tenant transaction; only rows still in
+    /// <see cref="PushDeliveryState.Sending"/> change; an empty list is a no-op that opens no connection.
+    /// </summary>
+    Task RecordPushOutcomesAsync(OrganizationId organizationId, IReadOnlyList<PushJobOutcome> outcomes, CancellationToken ct = default);
 
     /// <summary>
     /// Inserts a device, or refreshes the existing row for the same <c>(provider, token)</c>. WNS channel URIs must
