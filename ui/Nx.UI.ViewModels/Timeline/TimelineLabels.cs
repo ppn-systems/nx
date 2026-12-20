@@ -1,7 +1,9 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System.Collections.Generic;
 using System.Globalization;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 
 namespace Nx.UI.ViewModels.Timeline;
@@ -41,7 +43,7 @@ internal sealed record TimelineLabels(
     string DeliverySent,
     string DeliverySending,
     string DeliveryPartiallySent,
-    string[] ReactionChoiceNames)
+    IReadOnlyDictionary<ReactionPalette, string[]> ReactionChoiceNames)
 {
     /// <summary>Resolves every label exactly once from <paramref name="loc"/>.</summary>
     public static TimelineLabels Create(LocalizationService loc)
@@ -76,5 +78,21 @@ internal sealed record TimelineLabels(
             loc.DeliveryPillSentLabel,
             loc.DeliveryPillSendingLabel,
             loc.DeliveryPillPartiallySentLabel,
-            ReactionBarBuilder.ResolveChoiceNames(loc.Get));
+            ResolveReactionNames(loc));
+
+    private static Dictionary<ReactionPalette, string[]> ResolveReactionNames(LocalizationService loc)
+    {
+        Dictionary<ReactionPalette, string[]> names = new(ChannelPresentationTable.All.Count + 1);
+        names[ChannelPresentationTable.InternalReactions] = ReactionBarBuilder.ResolveChoiceNames(ChannelPresentationTable.InternalReactions, loc.Get);
+        for (int i = 0; i < ChannelPresentationTable.All.Count; i++)
+        {
+            ReactionPalette? palette = ChannelPresentationTable.All[i].Reactions;
+            if (palette is not null && !names.ContainsKey(palette))
+            {
+                names[palette] = ReactionBarBuilder.ResolveChoiceNames(palette, loc.Get);
+            }
+        }
+
+        return names;
+    }
 }

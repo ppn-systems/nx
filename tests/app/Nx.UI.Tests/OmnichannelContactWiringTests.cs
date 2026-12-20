@@ -10,6 +10,7 @@ using System.Threading;
 using System.Linq;
 using System.Threading.Tasks;
 using NSubstitute;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
@@ -413,7 +414,7 @@ public sealed class OmnichannelContactWiringTests
                 RoomId = room,
                 Section = WorkspaceSection.Omnichannel,
                 Kind = ConversationKind.ExternalCustomer,
-                ExternalChannel = ExternalChannelKind.ZaloPersonal,
+                ExternalChannel = ChannelKind.ZaloPersonal,
                 Title = title,
                 ChannelContactId = contact,
                 ChannelAccountId = Account,

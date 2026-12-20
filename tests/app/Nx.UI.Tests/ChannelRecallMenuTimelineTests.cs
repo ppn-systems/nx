@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Chat;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -33,16 +34,16 @@ public sealed class ChannelRecallMenuTimelineTests
     private static readonly Guid s_message = Guid.Parse("01930000-0000-7000-8000-00000000f5a1");
     private static readonly DateTimeOffset s_now = new(2026, 12, 19, 13, 30, 0, TimeSpan.Zero);
 
-    public static TheoryData<string, ExternalChannelKind, bool, bool> Cases => new()
+    public static TheoryData<string, ChannelKind?, bool, bool> Cases => new()
     {
-        { "own sent zalo within window", ExternalChannelKind.ZaloPersonal, true, true },
-        { "facebook messenger", ExternalChannelKind.FacebookMessenger, true, false },
-        { "no handle permission", ExternalChannelKind.ZaloPersonal, false, false },
+        { "own sent zalo within window", ChannelKind.ZaloPersonal, true, true },
+        { "facebook messenger", ChannelKind.FacebookPage, true, false },
+        { "no handle permission", ChannelKind.ZaloPersonal, false, false },
     };
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task Offered_OnlyForZaloWithHandle(string name, ExternalChannelKind kind, bool handle, bool expected)
+    public async Task Offered_OnlyForZaloWithHandle(string name, ChannelKind? kind, bool handle, bool expected)
     {
         Harness h = await Harness.CreateAsync(Own(), kind, handle: handle).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
@@ -155,7 +156,7 @@ public sealed class ChannelRecallMenuTimelineTests
     public async Task InternalChat_KeepsTodaysRules(bool mine, bool moderator, bool expected)
     {
         ChatMessageItem msg = Own() with { IsMine = mine, SenderId = mine ? s_me : s_peer };
-        Harness h = await Harness.CreateAsync(msg, ExternalChannelKind.None, role: moderator ? RoomMemberRole.Moderator : RoomMemberRole.Member).ConfigureAwait(true);
+        Harness h = await Harness.CreateAsync(msg, null, role: moderator ? RoomMemberRole.Moderator : RoomMemberRole.Member).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             Assert.Equal(expected, h.Entry().CanRecallMessage);
@@ -165,14 +166,14 @@ public sealed class ChannelRecallMenuTimelineTests
     [Fact]
     public async Task InternalChat_ModeratorMayRecallOthers()
     {
-        Harness h = await Harness.CreateAsync(Own() with { IsMine = false, SenderId = s_peer }, ExternalChannelKind.None, role: RoomMemberRole.Moderator).ConfigureAwait(true);
+        Harness h = await Harness.CreateAsync(Own() with { IsMine = false, SenderId = s_peer }, null, role: RoomMemberRole.Moderator).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             Assert.True(h.Entry().CanRecallMessage);
         }
     }
 
-    private static ChatMessageItem Own()
+    internal static ChatMessageItem Own()
         => new()
         {
             MessageId = s_message,
@@ -186,7 +187,7 @@ public sealed class ChannelRecallMenuTimelineTests
             CreatedAtUtc = s_now.AddMinutes(-5),
         };
 
-    private sealed class Harness
+    internal sealed class Harness
     {
         private readonly Action<ChatMessageItem> _raise;
         private readonly Action<OmnichannelPermissionSet> _raisePermissions;
@@ -212,9 +213,10 @@ public sealed class ChannelRecallMenuTimelineTests
 
         public static async Task<Harness> CreateAsync(
             ChatMessageItem message,
-            ExternalChannelKind kind = ExternalChannelKind.ZaloPersonal,
+            ChannelKind? kind = ChannelKind.ZaloPersonal,
             bool handle = true,
             bool oversee = false,
+            bool assign = false,
             RoomMemberRole role = RoomMemberRole.Member)
         {
             IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
@@ -233,9 +235,19 @@ public sealed class ChannelRecallMenuTimelineTests
                 MemberId = s_me,
                 DisplayName = "Tôi",
             });
-            string[] perms = handle ? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle] : [OmnichannelPermissions.Read];
+            List<string> perms = [OmnichannelPermissions.Read];
+            if (handle)
+            {
+                perms.Add(OmnichannelPermissions.Handle);
+            }
+
+            if (assign)
+            {
+                perms.Add(OmnichannelPermissions.Assign);
+            }
+
             _ = session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Create(perms));
-            bool external = kind != ExternalChannelKind.None;
+            bool external = kind != null;
             ConversationRoomItem room = new()
             {
                 RoomId = s_room,

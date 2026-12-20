@@ -59,7 +59,7 @@ public sealed class AttachmentSessionServiceTests
         Guid objectId = Guid.CreateVersion7();
         Guid clientId = Guid.CreateVersion7();
         using Fixture f = new();
-        f.Channel(ExternalChannelKind.ZaloPersonal);
+        f.Channel(ChannelKind.ZaloPersonal);
         f.ArrangeUpload(objectId);
         f.ArrangeChannelSend(clientId, OpStatus.Ok);
         PickedMediaFile file = Png(1024);
@@ -79,7 +79,7 @@ public sealed class AttachmentSessionServiceTests
     public async Task ChannelRoom_WithQuote_FailsWithoutNetworkCall()
     {
         using Fixture f = new();
-        f.Channel(ExternalChannelKind.ZaloPersonal);
+        f.Channel(ChannelKind.ZaloPersonal);
         QuoteReplyPreview quote = new(Guid.CreateVersion7(), "A", "x");
 
         ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), string.Empty, quote, default).ConfigureAwait(true);
@@ -91,7 +91,7 @@ public sealed class AttachmentSessionServiceTests
     public async Task ChannelRoom_UnsupportedKind_FailsWithoutNetworkCall()
     {
         using Fixture f = new();
-        f.Channel(ExternalChannelKind.FacebookMessenger);
+        f.Channel(ChannelKind.FacebookPage);
 
         ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), ContactAndManagementBehaviourTests.File("a.webp", "image/webp"), string.Empty, null, default).ConfigureAwait(true);
 
@@ -102,7 +102,7 @@ public sealed class AttachmentSessionServiceTests
     public async Task ChannelRoom_OverCap_FailsWithoutNetworkCall()
     {
         using Fixture f = new();
-        f.Channel(ExternalChannelKind.FacebookMessenger);
+        f.Channel(ChannelKind.FacebookPage);
 
         ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png((20 * 1024 * 1024) + 1), string.Empty, null, default).ConfigureAwait(true);
 
@@ -115,7 +115,7 @@ public sealed class AttachmentSessionServiceTests
         Guid objectId = Guid.CreateVersion7();
         Guid clientId = Guid.CreateVersion7();
         using Fixture f = new();
-        f.Channel(ExternalChannelKind.FacebookMessenger);
+        f.Channel(ChannelKind.FacebookPage);
         f.ArrangeUpload(objectId);
         f.ArrangeChannelSend(clientId, OpStatus.Ok);
 
@@ -131,7 +131,7 @@ public sealed class AttachmentSessionServiceTests
     public async Task ChannelRoom_MessengerCaptionOver2000_FailsWithoutNetworkCall()
     {
         using Fixture f = new();
-        f.Channel(ExternalChannelKind.FacebookMessenger);
+        f.Channel(ChannelKind.FacebookPage);
 
         ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), new string('a', ChannelAttachmentCapabilities.MessengerMaxTextChars + 1), null, default).ConfigureAwait(true);
 
@@ -142,7 +142,7 @@ public sealed class AttachmentSessionServiceTests
     public async Task ChannelRoom_AlreadyUnavailable_FailsWithoutNetworkCall()
     {
         using Fixture f = new();
-        f.Channel(ExternalChannelKind.ZaloPersonal);
+        f.Channel(ChannelKind.ZaloPersonal);
         f.Rooms[s_conversation] = f.Rooms[s_conversation] with { IsExternalSendUnavailable = true };
 
         ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), string.Empty, null, default).ConfigureAwait(true);
@@ -156,7 +156,7 @@ public sealed class AttachmentSessionServiceTests
         Guid objectId = Guid.CreateVersion7();
         Guid clientId = Guid.CreateVersion7();
         using Fixture f = new();
-        f.Channel(ExternalChannelKind.ZaloPersonal);
+        f.Channel(ChannelKind.ZaloPersonal);
         f.ArrangeUpload(objectId);
         f.ArrangeChannelSend(clientId, OpStatus.Unavailable);
         ConversationRoomItem? raised = null;
@@ -174,7 +174,7 @@ public sealed class AttachmentSessionServiceTests
     public async Task ChannelRoom_UploadFailure_Throws()
     {
         using Fixture f = new();
-        f.Channel(ExternalChannelKind.ZaloPersonal);
+        f.Channel(ChannelKind.ZaloPersonal);
         _ = f.Socket.RequestObjectUploadAsync(
                 Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                 Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
@@ -191,7 +191,7 @@ public sealed class AttachmentSessionServiceTests
         Guid objectId = Guid.CreateVersion7();
         Guid clientId = Guid.CreateVersion7();
         using Fixture f = new();
-        f.Channel(ExternalChannelKind.ZaloPersonal);
+        f.Channel(ChannelKind.ZaloPersonal);
         f.ArrangeUpload(objectId);
         f.ArrangeChannelSend(clientId, OpStatus.Ok);
 
@@ -227,7 +227,7 @@ public sealed class AttachmentSessionServiceTests
 
         public AttachmentSessionService Service { get; }
 
-        public void Channel(ExternalChannelKind kind)
+        public void Channel(ChannelKind? kind)
             => this.Rooms[s_conversation] = new ConversationRoomItem
             {
                 RoomId = s_conversation,

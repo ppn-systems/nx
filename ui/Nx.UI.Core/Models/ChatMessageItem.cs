@@ -38,6 +38,9 @@ public sealed record ChatMessageItem
     /// <summary>Whether this is a server-generated system timeline event.</summary>
     public bool IsSystem { get; init; }
 
+    /// <summary>Whether this is an outbound message an agent sent through Nx; false for customer messages, internal notes and messages typed in the provider app.</summary>
+    public bool IsAgentSent { get; init; }
+
     /// <summary>Whether this is an omnichannel internal note visible only to teammates.</summary>
     public bool IsInternalNote { get; init; }
 

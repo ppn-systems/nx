@@ -9,11 +9,12 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Socket.Abstractions;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
 
 namespace Nx.Shell.Services;
 
-/// <summary>Sends an agent's Zalo reaction and keeps the agents' and the customer's chips of the cached message in step.</summary>
+/// <summary>Sends an agent's channel reaction and keeps the agents' and the customer's chips of the cached message in step.</summary>
 internal sealed class ChannelReactionSessionService
 {
     private readonly IOmnichannelSocketClient _socket;
@@ -57,9 +58,10 @@ internal sealed class ChannelReactionSessionService
         }
 
         IReadOnlyList<ReactionSummaryItem> current = message.Reactions;
-        if (room.ExternalChannel != ExternalChannelKind.ZaloPersonal
+        ReactionPalette? palette = ChannelPresentationTable.For(room.ExternalChannel).Reactions;
+        if (palette is null
             || room.IsExternalSendUnavailable
-            || !ZaloReactionCatalog.TryFromEmoji(emoji, out Reaction reaction)
+            || !palette.TryFromEmoji(emoji, out Reaction reaction)
             || message.IsRecalled
             || message.IsInternalNote
             || message.DeliveryState != MessageDeliveryState.Sent)

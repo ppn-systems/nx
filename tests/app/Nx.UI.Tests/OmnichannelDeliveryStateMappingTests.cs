@@ -42,7 +42,7 @@ public sealed class OmnichannelDeliveryStateMappingTests
                 RoomId = snapshot.ConversationId,
                 Section = WorkspaceSection.Omnichannel,
                 Kind = ConversationKind.ExternalCustomer,
-                ExternalChannel = ExternalChannelKind.ZaloPersonal,
+                ExternalChannel = ChannelKind.ZaloPersonal,
                 Title = "Khách",
             },
             Guid.NewGuid(),

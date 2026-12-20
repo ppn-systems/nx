@@ -9,8 +9,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
@@ -1084,15 +1086,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ActiveRoomColorIndex = room.AvatarColorIndex;
         this.ActiveRoomIsOnline = room.IsOnline;
         this.IsOmnichannelRoom = room.Section == WorkspaceSection.Omnichannel;
-        this.ActiveRoomChannelBadge = room.ExternalChannel switch
-        {
-            ExternalChannelKind.ZaloPersonal => "Z",
-            ExternalChannelKind.FacebookMessenger => "M",
-            ExternalChannelKind.None or _ => string.Empty,
-        };
-        this.ActiveRoomHasZaloIdentity = room.ExternalChannel == ExternalChannelKind.ZaloPersonal
+        this.ActiveRoomChannelBadge = ChannelPresentationTable.For(room.ExternalChannel).BadgeText;
+        this.ActiveRoomHasZaloIdentity = room.ExternalChannel == ChannelKind.ZaloPersonal
             || room.LinkedChannelsSummary.Contains("Zalo", StringComparison.OrdinalIgnoreCase);
-        this.ActiveRoomHasFacebookIdentity = room.ExternalChannel == ExternalChannelKind.FacebookMessenger
+        this.ActiveRoomHasFacebookIdentity = room.ExternalChannel == ChannelKind.FacebookPage
             || room.LinkedChannelsSummary.Contains("Facebook", StringComparison.OrdinalIgnoreCase)
             || room.LinkedChannelsSummary.Contains("Messenger", StringComparison.OrdinalIgnoreCase);
         this.IsOverseeReadOnly = room.IsOverseeReadOnly;

@@ -6,12 +6,13 @@ using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.Socket.Abstractions;
 using Nx.UI.Core.Models;
 
 namespace Nx.Shell.Services;
 
-/// <summary>Recalls an agent-sent Zalo message and reports whether the recalled push confirmed it; the push, not this class, changes the row.</summary>
+/// <summary>Recalls an agent-sent channel message and reports whether the recalled push confirmed it; the push, not this class, changes the row.</summary>
 internal sealed class ChannelRecallSessionService
 {
     /// <summary>How long the recalled push is awaited after the server accepted the request.</summary>
@@ -32,13 +33,14 @@ internal sealed class ChannelRecallSessionService
         _time = time;
     }
 
-    /// <summary>Sends the recall of <paramref name="messageId"/>; non-Zalo, oversee and unknown rooms are refused without sending.</summary>
+    /// <summary>Sends the recall of <paramref name="messageId"/>; rooms of a platform without recall, oversee rooms and unknown rooms are refused without sending.</summary>
     public async Task<ChannelRecallResult> RecallAsync(Guid roomId, Guid messageId, CancellationToken ct)
     {
         if (roomId == Guid.Empty
             || messageId == Guid.Empty
             || !_rooms.TryGet(roomId, out ConversationRoomItem? room)
-            || room.ExternalChannel != ExternalChannelKind.ZaloPersonal
+            || room.ExternalChannel is not ChannelKind kind
+            || ChannelCapabilitiesTable.For(kind).Recall is null
             || room.IsOverseeReadOnly)
         {
             return new ChannelRecallResult(OpStatus.Invalid, Task.FromResult(false));
@@ -46,7 +48,11 @@ internal sealed class ChannelRecallSessionService
 
         // Registered before sending: the recalled push can overtake the reply.
         TaskCompletionSource<bool> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _pending[messageId] = tcs;
+        if (!_pending.TryAdd(messageId, tcs))
+        {
+            return new ChannelRecallResult(OpStatus.Conflict, Task.FromResult(false));
+        }
+
         OpStatus status = await SocketCallGuard.StatusAsync(() => _socket.RecallChannelMessageAsync(roomId, messageId, ct)).ConfigureAwait(false);
         if (status != OpStatus.Ok)
         {

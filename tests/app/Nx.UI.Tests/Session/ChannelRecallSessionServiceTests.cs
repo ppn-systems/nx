@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Shell.Services;
 using Nx.Socket.Abstractions;
@@ -42,6 +43,26 @@ public sealed class ChannelRecallSessionServiceTests
     }
 
     [Fact]
+    public async Task SecondRecall_WhilePending_SendsNothing_ReturnsConflict()
+    {
+        Fixture f = Fixture.Create();
+        _ = f.Socket.RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+
+        ChannelRecallResult first = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        ChannelRecallResult second = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, first.Status);
+        Assert.Equal(OpStatus.Conflict, second.Status);
+        _ = await f.Socket.Received(1).RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+        f.Service.OnChannelMessage(s_message, true);
+        Assert.True(await first.Confirmed.ConfigureAwait(true));
+        ChannelRecallResult third = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, third.Status);
+        _ = await f.Socket.Received(2).RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task Recall_WithoutPush_ConfirmsFalseAfterWindow()
     {
         Fixture f = Fixture.Create();
@@ -70,9 +91,9 @@ public sealed class ChannelRecallSessionServiceTests
     }
 
     [Fact]
-    public async Task Recall_OnFacebookRoom_IsInvalid_AndSendsNothing()
+    public async Task Recall_FacebookRoom_Refused_NoPacket()
     {
-        Fixture f = Fixture.Create(ExternalChannelKind.FacebookMessenger);
+        Fixture f = Fixture.Create(ChannelKind.FacebookPage);
 
         ChannelRecallResult result = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
 
@@ -156,7 +177,7 @@ public sealed class ChannelRecallSessionServiceTests
 
         public ChannelRecallSessionService Service { get; }
 
-        public static Fixture Create(ExternalChannelKind kind = ExternalChannelKind.ZaloPersonal, bool register = true, bool oversee = false)
+        public static Fixture Create(ChannelKind? kind = ChannelKind.ZaloPersonal, bool register = true, bool oversee = false)
         {
             InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
             ChannelRoomStore rooms = new(store);

@@ -17,6 +17,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NSubstitute;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
@@ -41,7 +42,7 @@ public sealed class ZaloReactionPickerTests
     [Fact]
     public async Task ZaloRoom_SentMessage_OffersExactlySixChoicesInContractOrder()
     {
-        await WithEntryAsync(ExternalChannelKind.ZaloPersonal, false, Message(), entry =>
+        await WithEntryAsync(ChannelKind.ZaloPersonal, false, Message(), entry =>
         {
             Assert.True(entry.HasReactionPicker);
             Assert.False(entry.ShowQuickReact);
@@ -54,7 +55,7 @@ public sealed class ZaloReactionPickerTests
     [Fact]
     public async Task ZaloRoom_PickingEachChoice_InvokesToggleWithThatEmoji()
     {
-        IWorkspaceSession session = Session(ExternalChannelKind.ZaloPersonal, false, Message());
+        IWorkspaceSession session = Session(ChannelKind.ZaloPersonal, false, Message());
         List<string> toggled = [];
         _ = session.ToggleReactionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call =>
@@ -80,7 +81,7 @@ public sealed class ZaloReactionPickerTests
     public async Task ZaloRoom_AgentReactionEmoji_MarksOnlyThatChoiceSelected()
     {
         ChatMessageItem message = Message() with { Reactions = [new ReactionSummaryItem("\U0001F62E", 1, false), new ReactionSummaryItem("\U0001F62D", 1, true)] };
-        await WithEntryAsync(ExternalChannelKind.ZaloPersonal, false, message, entry =>
+        await WithEntryAsync(ChannelKind.ZaloPersonal, false, message, entry =>
         {
             Assert.Equal(["\U0001F62D"], entry.ReactionChoices.Where(c => c.IsSelected).Select(c => c.Emoji));
             return Task.CompletedTask;
@@ -90,13 +91,13 @@ public sealed class ZaloReactionPickerTests
     [Fact]
     public async Task ZaloRoom_AccountUnavailable_PickerIsDisabled()
     {
-        await WithEntryAsync(ExternalChannelKind.ZaloPersonal, true, Message(), entry =>
+        await WithEntryAsync(ChannelKind.ZaloPersonal, true, Message(), entry =>
         {
             Assert.True(entry.HasReactionPicker);
             Assert.False(entry.IsReactionPickerEnabled);
             return Task.CompletedTask;
         }).ConfigureAwait(true);
-        await WithEntryAsync(ExternalChannelKind.ZaloPersonal, false, Message(), entry =>
+        await WithEntryAsync(ChannelKind.ZaloPersonal, false, Message(), entry =>
         {
             Assert.True(entry.IsReactionPickerEnabled);
             return Task.CompletedTask;
@@ -114,7 +115,7 @@ public sealed class ZaloReactionPickerTests
         ];
         foreach (ChatMessageItem message in messages)
         {
-            await WithEntryAsync(ExternalChannelKind.ZaloPersonal, false, message, entry =>
+            await WithEntryAsync(ChannelKind.ZaloPersonal, false, message, entry =>
             {
                 Assert.False(entry.HasReactionPicker);
                 Assert.Empty(entry.ReactionChoices);
@@ -126,7 +127,7 @@ public sealed class ZaloReactionPickerTests
     [Fact]
     public async Task MessengerRoom_KeepsSingleQuickLikeAndNoPicker()
     {
-        await WithEntryAsync(ExternalChannelKind.FacebookMessenger, false, Message(), entry =>
+        await WithEntryAsync(ChannelKind.FacebookPage, false, Message(), entry =>
         {
             Assert.False(entry.HasReactionPicker);
             Assert.Empty(entry.ReactionChoices);
@@ -144,7 +145,7 @@ public sealed class ZaloReactionPickerTests
             async () =>
             {
                 WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(
-                    Session(ExternalChannelKind.ZaloPersonal, false, Message()),
+                    Session(ChannelKind.ZaloPersonal, false, Message()),
                     new LocalizationService()).ConfigureAwait(true);
                 await using (vm.ConfigureAwait(true))
                 {
@@ -174,7 +175,7 @@ public sealed class ZaloReactionPickerTests
             async () =>
             {
                 WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(
-                    Session(ExternalChannelKind.ZaloPersonal, false, Message()),
+                    Session(ChannelKind.ZaloPersonal, false, Message()),
                     new LocalizationService()).ConfigureAwait(true);
                 await using (vm.ConfigureAwait(true))
                 {
@@ -213,7 +214,7 @@ public sealed class ZaloReactionPickerTests
     [Fact]
     public async Task PickerControl_ClickingChoice_ClosesFlyoutAndTogglesOnce()
     {
-        IWorkspaceSession session = Session(ExternalChannelKind.ZaloPersonal, false, Message());
+        IWorkspaceSession session = Session(ChannelKind.ZaloPersonal, false, Message());
         List<string> toggled = [];
         _ = session.ToggleReactionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call =>
@@ -303,7 +304,7 @@ public sealed class ZaloReactionPickerTests
             CreatedAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero),
         };
 
-    private static IWorkspaceSession Session(ExternalChannelKind channel, bool unavailable, ChatMessageItem message)
+    private static IWorkspaceSession Session(ChannelKind? channel, bool unavailable, ChatMessageItem message)
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(OmnichannelPermissions.Handle));
         ConversationRoomItem room = session.LoadRoomsAsync(CancellationToken.None).GetAwaiter().GetResult()[0] with
@@ -318,7 +319,7 @@ public sealed class ZaloReactionPickerTests
         return session;
     }
 
-    private static Task WithEntryAsync(ExternalChannelKind channel, bool unavailable, ChatMessageItem message, Func<MessageEntryViewModel, Task> assert)
+    private static Task WithEntryAsync(ChannelKind? channel, bool unavailable, ChatMessageItem message, Func<MessageEntryViewModel, Task> assert)
         => WithEntryAsync(Session(channel, unavailable, message), assert);
 
     private static async Task WithEntryAsync(IWorkspaceSession session, Func<MessageEntryViewModel, Task> assert)

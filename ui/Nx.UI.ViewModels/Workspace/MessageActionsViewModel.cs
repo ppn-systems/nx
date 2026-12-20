@@ -26,6 +26,7 @@ public sealed partial class MessageActionsViewModel : ObservableObject
     private readonly Func<Guid, bool> _isChannelRoom;
     private Guid _roomId;
     private Guid _targetId;
+    private int _noticeEpoch;
 
     /// <summary>Initializes the dialogs against <paramref name="session"/>.</summary>
     public MessageActionsViewModel(
@@ -118,20 +119,46 @@ public sealed partial class MessageActionsViewModel : ObservableObject
             return;
         }
 
-        ChannelRecallResult result = await _channelSession.RecallChannelMessageAsync(_roomId, _targetId).ConfigureAwait(true);
+        // Captured before the await: the dialog may be replaced or the room switched while the request is pending.
+        Guid roomId = _roomId;
+        Guid targetId = _targetId;
+        int epoch = _noticeEpoch;
+        ChannelRecallResult result = await _channelSession.RecallChannelMessageAsync(roomId, targetId).ConfigureAwait(true);
         this.Complete(result.Status);
-        if (result.Status == OpStatus.Ok && !await result.Confirmed.ConfigureAwait(true))
+        if (result.Status == OpStatus.Ok)
         {
-            this.Notice = _loc.Get("ChannelRecallNotConfirmed");
+            // The command ends once the server replied; the confirmation is observed on its own so another recall can start at once.
+            _ = this.ObserveConfirmationAsync(roomId, epoch, result.Confirmed);
+        }
+    }
+
+    /// <summary>Shows the not-confirmed notice only while it is still about the latest recall dialog and the same room.</summary>
+    private async Task ObserveConfirmationAsync(Guid roomId, int epoch, Task<bool> confirmed)
+    {
+        try
+        {
+            if (!await confirmed.ConfigureAwait(true) && epoch == _noticeEpoch && _activeRoomId() == roomId)
+            {
+                this.Notice = _loc.Get("ChannelRecallNotConfirmed");
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A faulted confirmation wait shows no notice; the pushed recalled message is the source of truth.
         }
     }
 
     /// <summary>Dismisses the recall notice.</summary>
     [RelayCommand]
-    private void DismissNotice() => this.Notice = string.Empty;
+    private void DismissNotice()
+    {
+        _noticeEpoch++;
+        this.Notice = string.Empty;
+    }
 
     private void Begin(Guid messageId)
     {
+        _noticeEpoch++;
         this.Notice = string.Empty;
         this.Error = string.Empty;
         _roomId = _activeRoomId();

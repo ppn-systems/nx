@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
@@ -44,7 +45,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
             RoomId = ChannelVmFixture.Room,
             Section = WorkspaceSection.Omnichannel,
             Kind = ConversationKind.ExternalCustomer,
-            ExternalChannel = ExternalChannelKind.ZaloPersonal,
+            ExternalChannel = ChannelKind.ZaloPersonal,
             Title = "Lan",
             ChannelContactId = ChannelVmFixture.Contact,
             ChannelAccountId = Guid.Parse("01930000-0000-7000-8000-00000000e601"),
