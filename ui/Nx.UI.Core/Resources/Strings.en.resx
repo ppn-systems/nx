@@ -2109,4 +2109,13 @@
   <data name="ChannelNameFacebookPage" xml:space="preserve">
     <value>Messenger</value>
   </data>
+  <data name="ChannelBodyCallMissed" xml:space="preserve">
+    <value>Missed call</value>
+  </data>
+  <data name="ChannelBodyCallAnswered" xml:space="preserve">
+    <value>Call</value>
+  </data>
+  <data name="ChannelBodyUnsupported" xml:space="preserve">
+    <value>Unsupported message — view it on your phone</value>
+  </data>
 </root>

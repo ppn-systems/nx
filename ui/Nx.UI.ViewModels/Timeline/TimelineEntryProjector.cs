@@ -130,6 +130,9 @@ internal static class TimelineEntryProjector
                 continue;
             }
 
+            bool isPlaceholder = MessageBodyDisplay.IsPlaceholder(msg.Body, room.ExternalChannel);
+            string shownBody = MessageBodyDisplay.Resolve(msg.Body, room.ExternalChannel, loc);
+
             bool isContinuation = false;
             if (i > 0)
             {
@@ -179,11 +182,11 @@ internal static class TimelineEntryProjector
             string recalledShort = labels.RecalledShort;
             string accessibleSummary = string.Create(
                 CultureInfo.InvariantCulture,
-                $"{msg.SenderName}, {clock}, {(msg.IsRecalled ? recalledShort : msg.Body)}");
+                $"{msg.SenderName}, {clock}, {(msg.IsRecalled ? recalledShort : shownBody)}");
 
             Guid msgIdForActions = msg.MessageId;
             string senderForReply = msg.SenderName;
-            string bodyForReply = msg.IsRecalled ? recalledShort : msg.Body;
+            string bodyForReply = msg.IsRecalled ? recalledShort : shownBody;
             Guid quoteTarget = msg.QuoteReply?.TargetMessageId ?? Guid.Empty;
             bool isPreviewLoaded = msg.Attachment is not null
                 && (autoPreloadMediaOnSync || manuallyLoadedAttachments.Contains(msg.MessageId));
@@ -196,7 +199,7 @@ internal static class TimelineEntryProjector
             bool capturedNextPinnedState = !msg.IsPinned;
             bool isStarred = starredMessageIds is not null && starredMessageIds.Contains(msg.MessageId);
             bool showTimestamp = isLastInGroup || msg.IsEdited || msg.IsPinned || isStarred;
-            IReadOnlyList<MessageTextSpan> bodySpans = msg.IsRecalled || string.IsNullOrEmpty(msg.Body)
+            IReadOnlyList<MessageTextSpan> bodySpans = msg.IsRecalled || isPlaceholder || string.IsNullOrEmpty(msg.Body)
                 ? []
                 : MentionSpanResolver.Tokenize(msg, room, mentionDirectory, directoryNames);
             string? initialLocalPath = msg.Attachment is null ? null : resolveSavedAttachmentPath?.Invoke(msg.MessageId);
@@ -211,11 +214,12 @@ internal static class TimelineEntryProjector
             if (msg.QuoteReply is { } quote && byId.TryGetValue(quote.TargetMessageId, out ChatMessageItem? quoteTargetMessage))
             {
                 quoteAuthor = quoteTargetMessage.SenderName;
+                string quoteTargetBody = MessageBodyDisplay.Resolve(quoteTargetMessage.Body, room.ExternalChannel, loc);
                 quoteSnippet = quoteTargetMessage.IsRecalled
                     ? recalledShort
-                    : (quoteTargetMessage.Body.Length > QuoteSnippetMaxLength
-                        ? string.Concat(quoteTargetMessage.Body.AsSpan(0, QuoteSnippetMaxLength), "…")
-                        : quoteTargetMessage.Body);
+                    : (quoteTargetBody.Length > QuoteSnippetMaxLength
+                        ? string.Concat(quoteTargetBody.AsSpan(0, QuoteSnippetMaxLength), "…")
+                        : quoteTargetBody);
             }
 
             bool canEdit = beginEditMessage is not null && MessageActionPolicy.CanEdit(room, msg);
@@ -284,7 +288,7 @@ internal static class TimelineEntryProjector
                 msg.SenderName,
                 VietnameseTextFolder.ExtractInitials(msg.SenderName),
                 msg.SenderColorIndex,
-                msg.Body,
+                shownBody,
                 msg.IsRecalled,
                 labels.RecalledTombstone,
                 hasQuote,
@@ -326,7 +330,7 @@ internal static class TimelineEntryProjector
                 labels.ViewDetails,
                 labels.DeleteForMe,
                 openShareModal is null ? null : new RelayCommand(() => openShareModal(capturedMessage)),
-                copyMessageTextAsync is null || msg.IsRecalled || string.IsNullOrWhiteSpace(msg.Body)
+                copyMessageTextAsync is null || msg.IsRecalled || isPlaceholder || string.IsNullOrWhiteSpace(msg.Body)
                     ? null
                     : new AsyncRelayCommand(() => copyMessageTextAsync(capturedBody)),
                 toggleStarMessage is null ? null : new RelayCommand(() => toggleStarMessage(msgIdForActions)),
@@ -350,7 +354,8 @@ internal static class TimelineEntryProjector
                 labels.VideoFailed,
                 deliveryTick,
                 hasBottomDeliveryPill ? deliveryTick : DeliveryTickKind.None,
-                room is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true })
+                room is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true },
+                isPlaceholder)
             {
                 IsAttachmentCachedOnDevice = msg.Attachment is { ObjectId: Guid cachedObjectId }
                     && cachedObjectId != Guid.Empty

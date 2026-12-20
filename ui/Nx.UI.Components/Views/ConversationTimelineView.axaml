@@ -604,6 +604,12 @@
                                                                        FontSize="13.5"
                                                                        Foreground="{DynamicResource Nx.TextMuted}" />
 
+                                                            <TextBlock Text="{Binding PlaceholderText}"
+                                                                       IsVisible="{Binding IsPlaceholderBody}"
+                                                                       FontStyle="Italic"
+                                                                       FontSize="13.5"
+                                                                       Foreground="{DynamicResource Nx.TextMuted}" />
+
                                                             <!-- Metadata Row -->
                                                             <StackPanel Classes="msg-meta"
                                                                         Classes.att-only="{Binding IsAttachmentOnlyBubble}"
@@ -990,6 +996,12 @@
                                                                    FontStyle="Italic"
                                                                    FontSize="13.5"
                                                                    Foreground="{DynamicResource Nx.BubbleMineMuted}" />
+
+                                                        <TextBlock Text="{Binding PlaceholderText}"
+                                                                   IsVisible="{Binding IsPlaceholderBody}"
+                                                                   FontStyle="Italic"
+                                                                   FontSize="13.5"
+                                                                   Foreground="{DynamicResource Nx.TextMuted}" />
 
                                                         <StackPanel Classes="msg-meta"
                                                                     Classes.att-only="{Binding IsAttachmentOnlyBubble}"
