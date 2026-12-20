@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -12,13 +11,15 @@ using Nx.Web.ViewModels.Configuration;
 namespace Nx.Web.ViewModels.Session;
 
 /// <summary>
-/// Decides which server X25519 key the portal connects with. A configured key always wins (no probe, no store read).
+/// Decides which server X25519 key the portal connects with. A configured key wins for the configured server only
+/// (no probe, no store read); every other server takes the stored-key / confirmation path.
 /// Otherwise a key the user confirmed earlier is reused; a changed server key is a hard mismatch that never prompts,
 /// and only an explicit <see cref="ForgetAsync"/> leads to a fresh confirmation. The real connection is always pinned.
 /// </summary>
 public sealed class ServerTrust
 {
     private readonly ServerOptions _options;
+    private readonly ServerSelection _selection;
     private readonly IServerKeyStore _store;
     private readonly IServerKeyProbe _probe;
 
@@ -26,17 +27,20 @@ public sealed class ServerTrust
 
     /// <summary>Initializes a new <see cref="ServerTrust"/>.</summary>
     /// <param name="options">Server configuration.</param>
+    /// <param name="selection">The server the portal currently talks to.</param>
     /// <param name="store">Browser store of confirmed keys.</param>
     /// <param name="probe">Observation-only key probe.</param>
     /// <param name="time">Time source (reserved for future expiry rules).</param>
-    public ServerTrust(ServerOptions options, IServerKeyStore store, IServerKeyProbe probe, TimeProvider time)
+    public ServerTrust(ServerOptions options, ServerSelection selection, IServerKeyStore store, IServerKeyProbe probe, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(probe);
         ArgumentNullException.ThrowIfNull(time);
 
         _options = options;
+        _selection = selection;
         _store = store;
         _probe = probe;
     }
@@ -53,12 +57,15 @@ public sealed class ServerTrust
     /// <summary>Gets the grouped fingerprint of <see cref="PendingKeyHex"/>, identical to the app's verification code.</summary>
     public string Fingerprint => ServerKeyFingerprint.Format(this.PendingKeyHex);
 
+    /// <summary>Gets the server selection this trust decision follows.</summary>
+    public ServerSelection Selection => _selection;
+
     /// <summary>Gets the clean host name for display (default ports stripped).</summary>
     public string DisplayHost
     {
         get
         {
-            string key = this.ServerKey();
+            string key = _selection.DisplayHost;
             if (key.EndsWith(":443", StringComparison.Ordinal))
             {
                 return key[..^4];
@@ -80,12 +87,13 @@ public sealed class ServerTrust
     /// <summary>Resolves the effective key, probing the server when no configured key exists.</summary>
     public async Task ResolveAsync(CancellationToken ct = default)
     {
+        await _selection.InitializeAsync(ct).ConfigureAwait(false);
         this.EffectiveKeyHex = string.Empty;
         this.PendingKeyHex = string.Empty;
         this.NotRemembered = false;
         _hasStoredKey = false;
 
-        if (_options.HasConfiguredKey)
+        if (_options.HasConfiguredKey && _selection.IsConfiguredServer)
         {
             this.UsesConfiguredKey = true;
             this.WarnsAboutMissingKey = false;
@@ -97,8 +105,8 @@ public sealed class ServerTrust
         this.UsesConfiguredKey = false;
         this.WarnsAboutMissingKey = true;
 
-        Uri uri = _options.GetWebSocketUri();
-        string serverKey = this.ServerKey();
+        Uri uri = _selection.WebSocketUri;
+        string serverKey = _selection.HostKey;
         string? stored = await _store.GetAsync(serverKey).ConfigureAwait(false);
         if (SocketKey.IsValid(stored))
         {
@@ -139,7 +147,7 @@ public sealed class ServerTrust
         }
 
         string key = this.PendingKeyHex;
-        bool saved = await _store.SaveAsync(this.ServerKey(), key).ConfigureAwait(false);
+        bool saved = await _store.SaveAsync(_selection.HostKey, key).ConfigureAwait(false);
         _hasStoredKey = saved;
         this.NotRemembered = !saved;
         this.EffectiveKeyHex = key;
@@ -165,7 +173,7 @@ public sealed class ServerTrust
     /// </summary>
     public async Task ForgetAsync(CancellationToken ct = default)
     {
-        if (this.UsesConfiguredKey || _options.HasConfiguredKey)
+        if (this.UsesConfiguredKey)
         {
             return;
         }
@@ -177,18 +185,21 @@ public sealed class ServerTrust
             return;
         }
 
-        await _store.ForgetAsync(this.ServerKey()).ConfigureAwait(false);
+        await _store.ForgetAsync(_selection.HostKey).ConfigureAwait(false);
         await this.ResolveAsync(ct).ConfigureAwait(false);
     }
 
-    private string ServerKey()
+    /// <summary>Returns to the unresolved state (used when the selected server changes).</summary>
+    public Task ResetAsync()
     {
-        if (!Uri.TryCreate(_options.WebSocketUrl, UriKind.Absolute, out Uri? uri))
-        {
-            return string.Empty;
-        }
-
-        return string.Create(CultureInfo.InvariantCulture, $"{uri.Host}:{uri.Port}").ToLowerInvariant();
+        this.EffectiveKeyHex = string.Empty;
+        this.PendingKeyHex = string.Empty;
+        this.NotRemembered = false;
+        this.UsesConfiguredKey = false;
+        this.WarnsAboutMissingKey = false;
+        _hasStoredKey = false;
+        this.State = ServerTrustState.Unreachable;
+        return Task.CompletedTask;
     }
 
     private static class SocketKey

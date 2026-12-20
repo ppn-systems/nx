@@ -46,6 +46,7 @@ public sealed class AdminSession : IAsyncDisposable
     private IDisposable? _vaultSubscription;
     private Guid _deviceSessionId;
     private bool _disposed;
+    private AdminState _stateBeforeChoosing = AdminState.SignedOut;
 
     /// <summary>Initializes a new <see cref="AdminSession"/>.</summary>
     /// <param name="options">Server configuration.</param>
@@ -124,8 +125,11 @@ public sealed class AdminSession : IAsyncDisposable
     /// <summary>Gets the privacy-notice version the member is asked to acknowledge (valid in <see cref="AdminState.PrivacyNoticeRequired"/>).</summary>
     public int PrivacyNoticeVersion { get; private set; }
 
-    /// <summary>Gets the configured organization slug (empty when the form asks for it).</summary>
-    public string ConfiguredOrganizationSlug => _options.OrganizationSlug;
+    /// <summary>Gets the server selection (the configured default or the address the user typed).</summary>
+    public ServerSelection Selection => _trust.Selection;
+
+    /// <summary>Gets the configured organization slug; empty (the form asks) for any server other than the configured one.</summary>
+    public string ConfiguredOrganizationSlug => this.Selection.IsConfiguredServer ? _options.OrganizationSlug : string.Empty;
 
     /// <summary>Gets the signed-in organization slug.</summary>
     public string OrganizationSlug { get; private set; } = string.Empty;
@@ -168,6 +172,74 @@ public sealed class AdminSession : IAsyncDisposable
             return;
         }
 
+        await this.StartForSelectedServerAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Opens the choose-server screen; only possible while signed out or at the server trust screen.</summary>
+    public void BeginChooseServer()
+    {
+        if (this.State is not (AdminState.SignedOut or AdminState.ServerTrustRequired))
+        {
+            throw new InvalidOperationException("The server can only be changed while signed out.");
+        }
+
+        _stateBeforeChoosing = this.State;
+        this.State = AdminState.ChoosingServer;
+        this.RaiseChanged();
+    }
+
+    /// <summary>Leaves the choose-server screen without changing the server.</summary>
+    public void CancelChooseServer()
+    {
+        if (this.State != AdminState.ChoosingServer)
+        {
+            return;
+        }
+
+        this.State = _stateBeforeChoosing;
+        this.RaiseChanged();
+    }
+
+    /// <summary>Selects the typed server; on success trust is resolved again for the new server.</summary>
+    public async Task<ServerChoiceResult> ChooseServerAsync(string? input, CancellationToken ct = default)
+    {
+        if (this.State != AdminState.ChoosingServer)
+        {
+            throw new InvalidOperationException("Not choosing a server.");
+        }
+
+        ServerChoiceResult result = await this.Selection.TryChooseAsync(input, ct).ConfigureAwait(false);
+        if (result == ServerChoiceResult.Accepted)
+        {
+            await this.RestartForNewServerAsync(ct).ConfigureAwait(false);
+        }
+
+        return result;
+    }
+
+    /// <summary>Returns to the configured server.</summary>
+    public async Task UseConfiguredServerAsync(CancellationToken ct = default)
+    {
+        if (this.State != AdminState.ChoosingServer)
+        {
+            throw new InvalidOperationException("Not choosing a server.");
+        }
+
+        await this.Selection.ResetToConfiguredAsync(ct).ConfigureAwait(false);
+        await this.RestartForNewServerAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task RestartForNewServerAsync(CancellationToken ct)
+    {
+        _vaultSubscription?.Dispose();
+        _vaultSubscription = null;
+        _pending.Reset();
+        await _trust.ResetAsync().ConfigureAwait(false);
+        await this.StartForSelectedServerAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task StartForSelectedServerAsync(CancellationToken ct)
+    {
         await _trust.ResolveAsync(ct).ConfigureAwait(false);
         if (_trust.State != ServerTrustState.Pinned)
         {
@@ -595,7 +667,7 @@ public sealed class AdminSession : IAsyncDisposable
 
     private void OnVaultChanged(bool entryRemoved)
     {
-        if (!entryRemoved || this.State == AdminState.SignedOut)
+        if (!entryRemoved || this.State is AdminState.SignedOut or AdminState.ChoosingServer)
         {
             // A changed entry is read under the lock on the next reconnect; nothing is remembered here.
             return;

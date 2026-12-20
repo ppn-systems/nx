@@ -70,7 +70,7 @@ public sealed partial class CspGuardTests
     }
 
     [Fact]
-    public void Headers_ConnectSrc_AllowsOnlySelfAndLoopbackWebSocket()
+    public void Headers_ConnectSrc_AllowsSelfAnyWssAndLoopbackWebSocket()
     {
         string headers = PortalAssets.ReadWwwroot("_headers");
         Match directive = ConnectSrcDirective().Match(headers);
@@ -78,6 +78,31 @@ public sealed partial class CspGuardTests
         Assert.True(directive.Success, "connect-src directive missing");
         string[] tokens = directive.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(s_allowedConnectSources, tokens.OrderBy(t => t, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Headers_ConnectSrc_IsExactlyTheDecidedString()
+    {
+        string headers = PortalAssets.ReadWwwroot("_headers");
+        Match directive = ConnectSrcDirective().Match(headers);
+
+        Assert.True(directive.Success, "connect-src directive missing");
+        Assert.Equal("connect-src 'self' wss: ws://localhost:*", directive.Value.TrimEnd());
+        Assert.DoesNotContain("http:", directive.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("https:", directive.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain(" * ", directive.Value + " ", StringComparison.Ordinal);
+        Assert.DoesNotContain(" ws: ", directive.Value + " ", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Headers_OtherDirectivesUnchanged()
+    {
+        string headers = PortalAssets.ReadWwwroot("_headers");
+
+        Assert.Contains(
+            "Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://localhost:*; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+            headers,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -123,7 +148,7 @@ public sealed partial class CspGuardTests
         }
     }
 
-    private static readonly string[] s_allowedConnectSources = ["'self'", "ws://localhost:*"];
+    private static readonly string[] s_allowedConnectSources = ["'self'", "ws://localhost:*", "wss:"];
 
     [GeneratedRegex(@"connect-src ([^;\r\n]*)")]
     private static partial Regex ConnectSrcDirective();

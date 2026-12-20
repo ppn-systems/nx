@@ -1,14 +1,19 @@
 // Browser storage and cross-tab helpers for the Nx admin portal (called from C# through JS interop).
-// The session token lives only in the vault entry "nx.admin.session"; nothing else sensitive is stored here.
+// The session token lives only in the per-server vault entry "nx.admin.session:<host:port>"; nothing else sensitive is stored here.
 (function () {
     'use strict';
 
-    var ENTRY_KEY = 'nx.admin.session';
+    var ENTRY_PREFIX = 'nx.admin.session:';
+    var LEGACY_ENTRY_KEY = 'nx.admin.session';
+    var SERVER_CHOICE_KEY = 'nx.admin.server';
+    var SCOPE_PATTERN = /^[a-z0-9.\-\[\]:]+$/;
+    var SERVER_URL_PATTERN = /^wss?:\/\/[^\s]{1,512}$/;
     var DEVICE_KEY = 'nx.admin.device';
     var LANG_KEY = 'nx.admin.lang';
     var SERVER_KEY_PREFIX = 'nx.admin.server-key:';
     var PUBLIC_KEY_HEX = /^[0-9a-fA-F]{64}$/;
     var listener = null;
+    var listenerKey = null;
 
     function local() {
         try { return window.localStorage; } catch (e) { return null; }
@@ -35,25 +40,43 @@
         try { if (store) { store.removeItem(key); } } catch (e) { /* storage blocked */ }
     }
 
+    function entryKey(scope) {
+        return typeof scope === 'string' && SCOPE_PATTERN.test(scope) ? ENTRY_PREFIX + scope : null;
+    }
+
+    // A pre-per-server token must never linger or be reused for another server.
+    function purgeLegacy() {
+        remove(local(), LEGACY_ENTRY_KEY);
+        remove(session(), LEGACY_ENTRY_KEY);
+    }
+
     window.nxSession = {
         // "L" + json when remembered (localStorage), "S" + json for the tab only (sessionStorage), null when absent.
-        read: function () {
-            var value = get(local(), ENTRY_KEY);
+        read: function (scope) {
+            purgeLegacy();
+            var key = entryKey(scope);
+            if (!key) { return null; }
+            var value = get(local(), key);
             if (value) { return 'L' + value; }
-            value = get(session(), ENTRY_KEY);
+            value = get(session(), key);
             return value ? 'S' + value : null;
         },
 
-        write: function (json, persistent) {
-            var stored = persistent ? set(local(), ENTRY_KEY, json) : set(session(), ENTRY_KEY, json);
+        write: function (json, persistent, scope) {
+            var key = entryKey(scope);
+            if (!key) { return false; }
+            var stored = persistent ? set(local(), key, json) : set(session(), key, json);
             if (!stored) { return false; }
-            remove(persistent ? session() : local(), ENTRY_KEY);
+            remove(persistent ? session() : local(), key);
             return true;
         },
 
-        clear: function () {
-            remove(local(), ENTRY_KEY);
-            remove(session(), ENTRY_KEY);
+        clear: function (scope) {
+            purgeLegacy();
+            var key = entryKey(scope);
+            if (!key) { return; }
+            remove(local(), key);
+            remove(session(), key);
         },
 
         getDevice: function () {
@@ -84,6 +107,21 @@
             remove(local(), SERVER_KEY_PREFIX + String(serverKey).toLowerCase());
         },
 
+        // The server address the user typed (normalised URL, not a secret). localStorage only; clear() never touches it.
+        getServer: function () {
+            var value = get(local(), SERVER_CHOICE_KEY);
+            return value && SERVER_URL_PATTERN.test(value) ? value : null;
+        },
+
+        setServer: function (url) {
+            if (typeof url !== 'string' || !SERVER_URL_PATTERN.test(url)) { return false; }
+            return set(local(), SERVER_CHOICE_KEY, url);
+        },
+
+        removeServer: function () {
+            remove(local(), SERVER_CHOICE_KEY);
+        },
+
         getLanguage: function () {
             var stored = get(local(), LANG_KEY);
             if (stored === 'vi' || stored === 'en') { return stored; }
@@ -95,10 +133,13 @@
         },
 
         // Tells C# when another tab removes or changes the vault entry.
-        subscribe: function (ref) {
+        subscribe: function (ref, scope) {
             this.unsubscribe();
+            var key = entryKey(scope);
+            if (!key) { return; }
+            listenerKey = key;
             listener = function (event) {
-                if (event.key !== null && event.key !== ENTRY_KEY) { return; }
+                if (event.key !== null && event.key !== listenerKey) { return; }
                 if (event.key === null || event.newValue === null) {
                     ref.invokeMethodAsync('OnEntryRemoved');
                 } else {
@@ -112,6 +153,7 @@
             if (listener) {
                 window.removeEventListener('storage', listener);
                 listener = null;
+                listenerKey = null;
             }
         },
 

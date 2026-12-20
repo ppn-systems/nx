@@ -288,6 +288,78 @@ public sealed class ServerTrustTests : IAsyncLifetime
         Assert.Equal(ServerTrustState.ConfirmationRequired, admin.Trust.State);
     }
 
+    [Fact]
+    public async Task ConfiguredKey_AppliesOnlyToConfiguredServer()
+    {
+        this.ProbeReturns(ServerProbeStatus.TofuConfirmationRequired, s_observed);
+        ServerOptions options = this.Options(s_configured);
+        ServerSelection selection = ServerSelectionFixture.Create(options);
+        ServerTrust trust = new(options, selection, this._store, this._probe, this._time);
+        _ = await selection.TryChooseAsync("chat.example.com");
+
+        await trust.ResolveAsync();
+
+        Assert.Equal(ServerTrustState.ConfirmationRequired, trust.State);
+        Assert.False(trust.UsesConfiguredKey);
+        Assert.Equal(string.Empty, trust.EffectiveKeyHex);
+        Assert.Equal(s_observed, trust.PendingKeyHex);
+        _ = this._probe.Received(1).ProbeAsync(new Uri("wss://chat.example.com/ws/"), null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ConfiguredKey_StillWins_AfterReturningToConfiguredServer()
+    {
+        this.ProbeReturns(ServerProbeStatus.TofuConfirmationRequired, s_observed);
+        ServerOptions options = this.Options(s_configured);
+        ServerSelection selection = ServerSelectionFixture.Create(options);
+        ServerTrust trust = new(options, selection, this._store, this._probe, this._time);
+        _ = await selection.TryChooseAsync("chat.example.com");
+        await trust.ResolveAsync();
+
+        await selection.ResetToConfiguredAsync();
+        await trust.ResetAsync();
+        await trust.ResolveAsync();
+
+        Assert.Equal(ServerTrustState.Pinned, trust.State);
+        Assert.True(trust.UsesConfiguredKey);
+        Assert.Equal(s_configured, trust.EffectiveKeyHex);
+    }
+
+    [Fact]
+    public async Task StoredKeys_AreKeyedPerHostKey()
+    {
+        this.ProbeReturns(ServerProbeStatus.TofuConfirmationRequired, s_observed);
+        ServerOptions options = this.Options(string.Empty);
+        ServerSelection selection = ServerSelectionFixture.Create(options);
+        ServerTrust trust = new(options, selection, this._store, this._probe, this._time);
+        await trust.ResolveAsync();
+        await trust.ConfirmAsync();
+
+        _ = await selection.TryChooseAsync("chat.example.com");
+        await trust.ResetAsync();
+        await trust.ResolveAsync();
+
+        Assert.Equal(ServerTrustState.ConfirmationRequired, trust.State);
+        Assert.Equal(s_observed, this._store.Keys[ServerKey]);
+        Assert.DoesNotContain("chat.example.com:443", this._store.Keys.Keys);
+    }
+
+    [Fact]
+    public async Task Reset_ClearsPendingAndEffectiveKey()
+    {
+        this.ProbeReturns(ServerProbeStatus.TofuConfirmationRequired, s_observed);
+        ServerTrust trust = this.Trust(string.Empty);
+        await trust.ResolveAsync();
+        Assert.Equal(s_observed, trust.PendingKeyHex);
+
+        await trust.ResetAsync();
+
+        Assert.Equal(string.Empty, trust.PendingKeyHex);
+        Assert.Equal(string.Empty, trust.EffectiveKeyHex);
+        Assert.False(trust.NotRemembered);
+        Assert.NotEqual(ServerTrustState.Pinned, trust.State);
+    }
+
     private void ProbeReturns(ServerProbeStatus status, string key)
         => this._probe.ProbeAsync(Arg.Any<Uri>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new ServerKeyProbeResult(status, key, ServerKey)));
@@ -295,12 +367,16 @@ public sealed class ServerTrustTests : IAsyncLifetime
     private ServerOptions Options(string key)
         => new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = key, OrganizationSlug = "acme" };
 
-    private ServerTrust Trust(string key) => new(this.Options(key), this._store, this._probe, this._time);
+    private ServerTrust Trust(string key)
+    {
+        ServerOptions options = this.Options(key);
+        return new(options, ServerSelectionFixture.Create(options), this._store, this._probe, this._time);
+    }
 
     private AdminSession Session(string key, Action<ServerTrust>? onCreate = null)
     {
         ServerOptions options = this.Options(key);
-        ServerTrust trust = new(options, this._store, this._probe, this._time);
+        ServerTrust trust = new(options, ServerSelectionFixture.Create(options), this._store, this._probe, this._time);
         ISocketSessionFactory factory = onCreate is null ? this._factory : new RecordingFactory(this._factory, () => onCreate(trust));
         AdminSession admin = new(options, "admin.example.com", factory, this._vault, this._lock, this._time, trust);
         this._created.Add(admin);

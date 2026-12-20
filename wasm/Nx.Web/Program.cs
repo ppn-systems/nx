@@ -40,16 +40,22 @@ internal static class Program
         _ = builder.Services.AddSingleton(build);
         _ = builder.Services.AddSingleton(TimeProvider.System);
         _ = builder.Services.AddLocalization(static options => options.ResourcesPath = "Resources");
-        _ = builder.Services.AddSingleton<ISessionVault, BrowserSessionVault>();
+        _ = builder.Services.AddSingleton<IServerChoiceStore>(static sp => new BrowserServerChoiceStore(sp.GetRequiredService<IJSRuntime>()));
+        _ = builder.Services.AddSingleton(static sp => new ServerSelection(
+            sp.GetRequiredService<ServerOptions>(),
+            sp.GetRequiredService<IServerChoiceStore>(),
+            new Uri(sp.GetRequiredService<NavigationManager>().BaseUri).Host));
+        _ = builder.Services.AddSingleton<ISessionVault>(static sp => new BrowserSessionVault(sp.GetRequiredService<IJSRuntime>(), sp.GetRequiredService<ServerSelection>()));
         _ = builder.Services.AddSingleton<ICrossTabLock>(static sp => new BrowserCrossTabLock(sp.GetRequiredService<IJSRuntime>()));
         _ = builder.Services.AddSingleton<IServerKeyStore>(static sp => new BrowserServerKeyStore(sp.GetRequiredService<IJSRuntime>()));
         _ = builder.Services.AddSingleton<IServerKeyProbe>(static sp => new BrowserServerKeyProbe(sp.GetRequiredService<BuildInfo>()));
         _ = builder.Services.AddSingleton(static sp => new ServerTrust(
             sp.GetRequiredService<ServerOptions>(),
+            sp.GetRequiredService<ServerSelection>(),
             sp.GetRequiredService<IServerKeyStore>(),
             sp.GetRequiredService<IServerKeyProbe>(),
             sp.GetRequiredService<TimeProvider>()));
-        _ = builder.Services.AddSingleton<ISocketSessionFactory>(static sp => new SocketSessionFactory(sp.GetRequiredService<ServerOptions>(), sp.GetRequiredService<ServerTrust>(), sp.GetRequiredService<BuildInfo>()));
+        _ = builder.Services.AddSingleton<ISocketSessionFactory>(static sp => new SocketSessionFactory(sp.GetRequiredService<ServerSelection>(), sp.GetRequiredService<ServerTrust>(), sp.GetRequiredService<BuildInfo>()));
         _ = builder.Services.AddSingleton(static sp => new AdminSession(
             sp.GetRequiredService<ServerOptions>(),
             new Uri(sp.GetRequiredService<NavigationManager>().BaseUri).Host,
