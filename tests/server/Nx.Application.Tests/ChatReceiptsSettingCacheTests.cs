@@ -161,6 +161,41 @@ public sealed class ChatReceiptsSettingCacheTests
     }
 
     [Fact]
+    public async Task IsEnabled_SettingChangedWhileReadIsPending_NextReadSeesNewValue()
+    {
+        this.SeedOrganization(_organization, true);
+        TaskCompletionSource<OrganizationRecord?> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        OrganizationRecord? stale = await _identity.GetOrganizationAsync(_organization).ConfigureAwait(true);
+        _ = _organizations.GetOrganizationAsync(Arg.Any<OrganizationId>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => gate.Task,
+                call => _identity.GetOrganizationAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<CancellationToken>(1)));
+
+        Task<bool> pending = _cache.IsEnabledAsync(_organization).AsTask();
+        _ = await _identity.SetChatReceiptsEnabledAsync(_organization, MemberId.NewVersion7(), false, _time.GetUtcNow()).ConfigureAwait(true);
+        _cache.Invalidate(_organization);
+        gate.SetResult(stale);
+
+        Assert.True(await pending.ConfigureAwait(true));
+        Assert.False(await _cache.IsEnabledAsync(_organization).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task IsEnabled_ConcurrentInvalidations_NeverLeaveAStaleEntry()
+    {
+        this.SeedOrganization(_organization, true);
+        for (int i = 0; i < 200; i++)
+        {
+            bool expected = i % 2 == 0;
+            _ = await _identity.SetChatReceiptsEnabledAsync(_organization, MemberId.NewVersion7(), expected, _time.GetUtcNow()).ConfigureAwait(true);
+            Task<bool> read = Task.Run(() => _cache.IsEnabledAsync(_organization).AsTask());
+            _cache.Invalidate(_organization);
+            _ = await read.ConfigureAwait(true);
+            Assert.Equal(expected, await _cache.IsEnabledAsync(_organization).ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
     public async Task IsEnabled_UnknownOrganization_ReturnsFalseAndIsNotCached()
     {
         OrganizationId unknown = OrganizationId.NewVersion7();

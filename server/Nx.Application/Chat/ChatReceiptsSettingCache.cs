@@ -25,6 +25,7 @@ public sealed class ChatReceiptsSettingCache
     private readonly TimeProvider _time;
     private readonly TimeSpan _timeToLive;
     private readonly ConcurrentDictionary<OrganizationId, Entry> _entries = new();
+    private readonly Lock _gate = new();
     private long _generation;
 
     /// <summary>Initializes a new <see cref="ChatReceiptsSettingCache"/>.</summary>
@@ -47,7 +48,12 @@ public sealed class ChatReceiptsSettingCache
             return cached.Enabled;
         }
 
-        long generation = Interlocked.Read(ref this._generation);
+        long generation;
+        lock (this._gate)
+        {
+            generation = this._generation;
+        }
+
         OrganizationRecord? organization = await this._store.GetOrganizationAsync(organizationId, ct).ConfigureAwait(false);
         if (organization is null)
         {
@@ -55,9 +61,13 @@ public sealed class ChatReceiptsSettingCache
         }
 
         bool enabled = organization.ChatReceiptsEnabled;
-        if (Interlocked.Read(ref this._generation) == generation)
+        lock (this._gate)
         {
-            this._entries[organizationId] = new Entry(enabled, this._time.GetUtcNow() + this._timeToLive);
+            // Check and insert are atomic with respect to Invalidate, so a stale read can never be cached after an invalidation.
+            if (this._generation == generation)
+            {
+                this._entries[organizationId] = new Entry(enabled, this._time.GetUtcNow() + this._timeToLive);
+            }
         }
 
         return enabled;
@@ -66,8 +76,11 @@ public sealed class ChatReceiptsSettingCache
     /// <summary>Drops the cached entry of <paramref name="organizationId"/> and prevents in-flight reads from repopulating it.</summary>
     public void Invalidate(OrganizationId organizationId)
     {
-        _ = Interlocked.Increment(ref this._generation);
-        _ = this._entries.TryRemove(organizationId, out _);
+        lock (this._gate)
+        {
+            this._generation++;
+            _ = this._entries.TryRemove(organizationId, out _);
+        }
     }
 
     private readonly record struct Entry(bool Enabled, DateTimeOffset ExpiresAt);
