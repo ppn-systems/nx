@@ -199,7 +199,8 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task DownloadAsync() => _onDownload(this.ObjectId, this.FileName);
+    private Task DownloadAsync() // Guarded in the body, not via CanExecute, so the row button stays enabled for its context menu.
+        => this.CanDownload ? _onDownload(this.ObjectId, this.FileName) : Task.CompletedTask;
 
     [RelayCommand]
     private Task CopyAsync()

@@ -248,7 +248,9 @@ public sealed class SharedMediaItemMenuTests
         await link.CopyCommand.ExecuteAsync(null);
         image.ForwardCommand.Execute(null);
         await image.SaveToDeviceCommand.ExecuteAsync(null);
+        await image.DownloadCommand.ExecuteAsync(null);
 
+        Assert.Empty(r.Downloads);
         Assert.Empty(r.Texts);
         Assert.Empty(r.Images);
         Assert.Empty(r.Forwards);

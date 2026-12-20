@@ -13,6 +13,7 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
@@ -27,6 +28,7 @@ public sealed class SharedMediaStorageHeadlessTests
 {
     private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-000000001001");
     private const string PdfName = "Ke_Hoach_Trien_Khai_Dot_2.pdf";
+    private const string SentName = "kiem-tra-tai-xuong.pdf";
 
     [Fact]
     public async Task ViewAll_Files_ShowsThreeTabsSearchBoxFiltersAndDateGroupedRow()
@@ -85,14 +87,25 @@ public sealed class SharedMediaStorageHeadlessTests
     [Fact]
     public async Task FilesTab_DownloadButtonDisabled_WhenRoomSharingIsBlocked()
     {
+        // The seeded PDF has no stored object, so send a real file: its row downloads for real while the room is open.
         InMemoryFilePickerService picker = new();
+        picker.NextFiles.Add(new PickedMediaFile { FileName = SentName, ContentType = "application/pdf", Data = new byte[256], ImageWidth = 10, ImageHeight = 10 });
         await RunAsync(async (vm, view, time) =>
         {
+            await vm.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.SharedMedia.Rebuild(s_room);
             vm.DetailsDrawer.OpenFilesCommand.Execute(null);
             Pump();
             Button FileRow() => view.GetVisualDescendants().OfType<Button>()
-                .Single(b => b.IsEffectivelyVisible && b.DataContext is SharedMediaEntryViewModel { FileName: PdfName });
+                .Single(b => b.IsEffectivelyVisible && b.DataContext is SharedMediaEntryViewModel { FileName: SentName });
             Assert.True(FileRow().IsEnabled);
+
+            // Positive control: the same click saves the file while the room is not blocked.
+            await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)FileRow().Command!).ExecuteAsync(null).ConfigureAwait(true);
+            Pump();
+            Assert.Contains(SentName, picker.SavedFiles);
+            int saved = picker.SavedFiles.Count;
 
             vm.CanManageActiveRoom = true;
             await vm.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -101,9 +114,9 @@ public sealed class SharedMediaStorageHeadlessTests
             Assert.True(vm.IsActiveRoomSharingBlocked);
             Assert.False(((SharedMediaEntryViewModel)FileRow().DataContext!).CanDownload);
             Assert.True(FileRow().Opacity < 1);
-            FileRow().Command!.Execute(null);
+            await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)FileRow().Command!).ExecuteAsync(null).ConfigureAwait(true);
             Pump();
-            Assert.Empty(picker.SavedFiles);
+            Assert.Equal(saved, picker.SavedFiles.Count);
             Assert.Empty(picker.RevealedFiles);
             Assert.Empty(picker.SavedToDownloads);
         }, picker).ConfigureAwait(true);
