@@ -2004,4 +2004,13 @@
   <data name="SidebarSearchSearching" xml:space="preserve">
     <value>Đang tìm tin nhắn…</value>
   </data>
+  <data name="SharingBlockedBanner" xml:space="preserve">
+    <value>Cuộc trò chuyện này đã bật Chặn chia sẻ: không thể chuyển tiếp, sao chép hay lưu nội dung.</value>
+  </data>
+  <data name="SharingBlockedBannerPartial" xml:space="preserve">
+    <value>Thiết bị này không chặn hoàn toàn được chụp và quay màn hình.</value>
+  </data>
+  <data name="SharingBlockedCoverText" xml:space="preserve">
+    <value>Nội dung bị ẩn khi đang quay hoặc chiếu màn hình.</value>
+  </data>
 </root>

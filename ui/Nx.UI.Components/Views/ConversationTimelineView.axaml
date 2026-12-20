@@ -285,6 +285,17 @@
 
         <!-- Audited Read-Only Oversee Banner + Stranger Relationship Banner -->
         <StackPanel Grid.Row="2">
+            <Border x:Name="SharingBlockedBanner"
+                    IsVisible="{Binding IsActiveRoomSharingBlocked}"
+                    Background="{DynamicResource Nx.PinnedBannerBg}"
+                    BorderBrush="{DynamicResource Nx.Border}"
+                    BorderThickness="0,0,0,1"
+                    Padding="16,8">
+                <TextBlock Text="{Binding SharingBlockedBannerText}"
+                           FontSize="12.5"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextSecondary}" />
+            </Border>
             <Border IsVisible="{Binding IsOverseeReadOnly}"
                     Background="{DynamicResource Nx.OverseeBannerBg}"
                     BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
@@ -580,6 +591,7 @@
                                                             <controls:QuoteReplyCardControl IsVisible="{Binding HasQuoteReply}" />
 
                                                             <controls:RichMessageTextControl Spans="{Binding BodySpans}"
+                                                                                             IsCopyBlocked="{Binding IsSharingBlocked}"
                                                                                              IsOutgoing="False"
                                                                                              IsVisible="{Binding HasVisibleBodyText}" />
 
@@ -666,7 +678,9 @@
                                                             Foreground="{DynamicResource Nx.TextSecondary}">
                                                         <PathIcon Data="{DynamicResource Nx.Icon.Quote}" Width="13" Height="13" />
                                                     </Button>
-                                                    <Button Command="{Binding ShareCommand}"
+                                                    <Button x:Name="ShareMessageButton"
+                                                            Command="{Binding ShareCommand}"
+                                                            IsVisible="{Binding CanShare}"
                                                             AutomationProperties.Name="{Binding ShareTooltip}"
                                                             ToolTip.Tip="{Binding ShareTooltip}"
                                                             Width="28"
@@ -698,7 +712,8 @@
                                                                         Padding="6"
                                                                         BoxShadow="0 12 32 0 #66000000">
                                                                     <StackPanel Spacing="2">
-                                                                        <Button Command="{Binding CopyTextCommand}"
+                                                                        <Button x:Name="CopyMessageTextButton"
+                                                                                Command="{Binding CopyTextCommand}"
                                                                                 IsVisible="{Binding HasCopyableText}"
                                                                                 HorizontalAlignment="Stretch"
                                                                                 HorizontalContentAlignment="Left"
@@ -829,7 +844,9 @@
                                                         Foreground="{DynamicResource Nx.TextSecondary}">
                                                     <PathIcon Data="{DynamicResource Nx.Icon.Quote}" Width="13" Height="13" />
                                                 </Button>
-                                                <Button Command="{Binding ShareCommand}"
+                                                <Button x:Name="ShareMessageButton"
+                                                        Command="{Binding ShareCommand}"
+                                                        IsVisible="{Binding CanShare}"
                                                         AutomationProperties.Name="{Binding ShareTooltip}"
                                                         ToolTip.Tip="{Binding ShareTooltip}"
                                                         Width="28"
@@ -861,7 +878,8 @@
                                                                     Padding="6"
                                                                     BoxShadow="0 12 32 0 #66000000">
                                                                 <StackPanel Spacing="2">
-                                                                    <Button Command="{Binding CopyTextCommand}"
+                                                                    <Button x:Name="CopyMessageTextButton"
+                                                                            Command="{Binding CopyTextCommand}"
                                                                             IsVisible="{Binding HasCopyableText}"
                                                                             HorizontalAlignment="Stretch"
                                                                             HorizontalContentAlignment="Left"
@@ -960,6 +978,7 @@
                                                         <controls:QuoteReplyCardControl IsVisible="{Binding HasQuoteReply}" />
 
                                                         <controls:RichMessageTextControl Spans="{Binding BodySpans}"
+                                                                                         IsCopyBlocked="{Binding IsSharingBlocked}"
                                                                                          IsOutgoing="True"
                                                                                          IsVisible="{Binding HasVisibleBodyText}" />
 
@@ -1093,6 +1112,7 @@
                                         </Grid>
 
                                         <controls:RichMessageTextControl Spans="{Binding BodySpans}"
+                                                                         IsCopyBlocked="{Binding IsSharingBlocked}"
                                                                          IsInternalNote="True"
                                                                          IsVisible="{Binding !IsRecalled}" />
                                     </StackPanel>

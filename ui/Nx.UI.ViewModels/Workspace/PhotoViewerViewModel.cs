@@ -64,6 +64,10 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsEmbeddedOverlayVisible))]
     public partial bool IsOpen { get; set; }
 
+    /// <summary>True when the viewed room blocks sharing: Share, Copy and Save are hidden.</summary>
+    [ObservableProperty]
+    public partial bool IsSharingBlocked { get; set; }
+
     /// <summary>True on Desktop when hosted inside a dedicated <c>PhotoViewerWindow</c> instead of an embedded overlay.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmbeddedOverlayVisible))]

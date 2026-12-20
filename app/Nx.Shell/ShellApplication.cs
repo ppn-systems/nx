@@ -12,10 +12,12 @@ using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Nx.Client.Sessions.Abstractions;
 using Nx.Shell.Platform;
+using Nx.Shell.Platform.ContentProtection;
 using Nx.Shell.Push;
 using Nx.Shell.Services;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
 using Nx.UI.Storage;
@@ -117,6 +119,16 @@ public sealed class ShellApplication : Application
                 Content = _rootView,
             };
             desktop.MainWindow = _mainWindow;
+            _mainWindow.Opened += (_, _) => ContentProtectionHost.Reapply();
+            if (!ContentProtectionHost.IsInstalled)
+            {
+                IContentProtectionService desktopService = DesktopContentProtectionService.CreateForCurrentOs(() => _mainWindow);
+                ContentProtectionHost.Service = desktopService;
+                if (desktopService is DesktopContentProtectionService concrete)
+                {
+                    Nx.UI.Components.Windows.PhotoViewerWindow.DefaultCaptureProtection = concrete.ApplyToWindow;
+                }
+            }
         }
         else if (this.ApplicationLifetime is ISingleViewApplicationLifetime singleView)
         {
@@ -126,7 +138,18 @@ public sealed class ShellApplication : Application
             singleView.MainView = _rootView;
         }
 
+        // Lives for the whole process lifetime: the shell view model holds its subscription.
+        _ = new ContentProtectionBinder(_shellViewModel, ContentProtectionHost.Apply);
+        this.ApplyContentProtectionLevel();
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private void ApplyContentProtectionLevel()
+    {
+        if (_shellViewModel?.ActiveWorkspace is { } workspace)
+        {
+            workspace.ContentProtection = ContentProtectionHost.Service.Level;
+        }
     }
 
     private async System.Threading.Tasks.Task LoadPreferencesAsync(AppShellViewModel shell)
@@ -150,6 +173,12 @@ public sealed class ShellApplication : Application
             && string.Equals(e.PropertyName, nameof(AppShellViewModel.ThemePreference), StringComparison.Ordinal))
         {
             this.ApplyThemePreference(_shellViewModel.ThemePreference);
+        }
+
+        if (_shellViewModel is not null
+            && string.Equals(e.PropertyName, nameof(AppShellViewModel.ActiveWorkspace), StringComparison.Ordinal))
+        {
+            this.ApplyContentProtectionLevel();
         }
     }
 

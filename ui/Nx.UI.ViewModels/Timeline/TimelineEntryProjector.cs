@@ -322,7 +322,8 @@ internal static class TimelineEntryProjector
                 loc.Get("AttachmentVideoOpening"),
                 loc.Get("AttachmentVideoFailed"),
                 deliveryTick,
-                hasBottomDeliveryPill ? deliveryTick : DeliveryTickKind.None)
+                hasBottomDeliveryPill ? deliveryTick : DeliveryTickKind.None,
+                room is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true })
             {
                 IsAttachmentCachedOnDevice = msg.Attachment is { ObjectId: Guid cachedObjectId }
                     && cachedObjectId != Guid.Empty

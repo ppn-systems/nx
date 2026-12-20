@@ -76,6 +76,7 @@ public sealed class RoomPhotoViewerAdapter
             return;
         }
 
+        this.Viewer.IsSharingBlocked = IsBlocked(room);
         DateTimeOffset nowUtc = _time.GetUtcNow();
         DateTime localToday = nowUtc.ToLocalTime().Date;
         List<PhotoFilmstripItemViewModel> photos = [];
@@ -194,9 +195,12 @@ public sealed class RoomPhotoViewerAdapter
         return (0, false);
     }
 
+    private static bool IsBlocked(ConversationRoomItem? room)
+        => room is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true };
+
     private void SharePhoto(Guid messageId)
     {
-        if (_messagesOf(_room.ActiveRoomId) is not { } messages)
+        if (IsBlocked(_room.ActiveRoom) || _messagesOf(_room.ActiveRoomId) is not { } messages)
         {
             return;
         }
@@ -212,12 +216,17 @@ public sealed class RoomPhotoViewerAdapter
     }
 
     private Task CopyToClipboardAsync(byte[] bytes)
-        => _clipboardImageWriter is null || bytes.Length == 0
+        => _clipboardImageWriter is null || bytes.Length == 0 || IsBlocked(_room.ActiveRoom)
             ? Task.CompletedTask
             : _clipboardImageWriter(bytes);
 
     private async Task SaveAsync(Guid objectId, string fileName, byte[]? cachedBytes)
     {
+        if (IsBlocked(_room.ActiveRoom))
+        {
+            return;
+        }
+
         byte[]? data = cachedBytes;
         if ((data is null || data.Length == 0) && objectId != Guid.Empty)
         {

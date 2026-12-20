@@ -17,13 +17,21 @@ public sealed class PhotoViewerWindow : Window
 {
     private readonly PhotoViewerViewModel _viewModel;
     private readonly PhotoViewerView _viewerView;
+    private readonly Action<Window, bool>? _captureProtection;
     private bool _isClosingFromViewModel;
 
+    /// <summary>
+    /// Process-wide hook that excludes a native window from screenshots and recordings; installed by the desktop shell
+    /// (the viewer is a separate OS window, so the main-window protection does not cover it).
+    /// </summary>
+    public static Action<Window, bool>? DefaultCaptureProtection { get; set; }
+
     /// <summary>Initializes a new <see cref="PhotoViewerWindow"/>.</summary>
-    public PhotoViewerWindow(PhotoViewerViewModel viewModel)
+    public PhotoViewerWindow(PhotoViewerViewModel viewModel, Action<Window, bool>? captureProtection = null)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         _viewModel = viewModel;
+        _captureProtection = captureProtection ?? DefaultCaptureProtection;
 
         this.Width = 1160;
         this.Height = 760;
@@ -46,6 +54,7 @@ public sealed class PhotoViewerWindow : Window
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        this.ApplyCaptureProtection();
         _ = _viewerView.Focus();
     }
 
@@ -61,8 +70,16 @@ public sealed class PhotoViewerWindow : Window
         base.OnClosed(e);
     }
 
+    private void ApplyCaptureProtection() => _captureProtection?.Invoke(this, _viewModel.IsSharingBlocked);
+
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (string.Equals(e.PropertyName, nameof(PhotoViewerViewModel.IsSharingBlocked), StringComparison.Ordinal))
+        {
+            this.ApplyCaptureProtection();
+            return;
+        }
+
         if (string.Equals(e.PropertyName, nameof(PhotoViewerViewModel.WindowTitle), StringComparison.Ordinal))
         {
             this.Title = _viewModel.WindowTitle;

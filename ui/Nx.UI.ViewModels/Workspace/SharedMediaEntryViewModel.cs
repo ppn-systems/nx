@@ -18,6 +18,7 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     private readonly Action<Guid>? _onOpenImagePreview;
     private readonly Action<string>? _onOpenExternalLink;
     private readonly Func<Guid, string, Task> _onDownload;
+    private readonly Func<bool>? _isSharingBlocked;
 
     /// <summary>Initializes a new <see cref="SharedMediaEntryViewModel"/>.</summary>
     public SharedMediaEntryViewModel(
@@ -32,7 +33,8 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
         Action<Guid> onJumpToMessage,
         Func<Guid, string, Task> onDownload,
         Action<Guid>? onOpenImagePreview = null,
-        Action<string>? onOpenExternalLink = null)
+        Action<string>? onOpenExternalLink = null,
+        Func<bool>? isSharingBlocked = null)
     {
         this.MessageId = messageId;
         this.ObjectId = objectId;
@@ -49,7 +51,14 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
         _onDownload = onDownload;
         _onOpenImagePreview = onOpenImagePreview;
         _onOpenExternalLink = onOpenExternalLink;
+        _isSharingBlocked = isSharingBlocked;
     }
+
+    /// <summary>False while the active room blocks sharing, hiding the download button (the download choke point refuses as well).</summary>
+    public bool CanDownload => !(_isSharingBlocked?.Invoke() ?? false);
+
+    /// <summary>Raises change notification for <see cref="CanDownload"/> after the room's sharing flag flipped.</summary>
+    public void NotifyCanDownloadChanged() => this.OnPropertyChanged(nameof(this.CanDownload));
 
     /// <summary>Source message identifier.</summary>
     public Guid MessageId { get; }

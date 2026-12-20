@@ -123,9 +123,9 @@ internal sealed class RoomStateCache : IRoomMuteStore
 
             ConversationRoomItem current = _rooms[idx];
             if (current.IsPinned != next.IsPinned || current.IsMuted != next.IsMuted || current.MutedUntilUtc != next.MutedUntilUtc
-                || current.NotifyLevel != next.NotifyLevel || current.IsHidden != next.IsHidden)
+                || current.NotifyLevel != next.NotifyLevel || current.IsHidden != next.IsHidden || current.IsSharingBlocked != next.IsSharingBlocked)
             {
-                _rooms[idx] = current with { IsPinned = next.IsPinned, IsMuted = next.IsMuted, MutedUntilUtc = next.MutedUntilUtc, NotifyLevel = next.NotifyLevel, IsHidden = next.IsHidden };
+                _rooms[idx] = current with { IsPinned = next.IsPinned, IsMuted = next.IsMuted, MutedUntilUtc = next.MutedUntilUtc, NotifyLevel = next.NotifyLevel, IsHidden = next.IsHidden, IsSharingBlocked = next.IsSharingBlocked };
                 changed = true;
             }
         }

@@ -2004,4 +2004,13 @@
   <data name="SidebarSearchSearching" xml:space="preserve">
     <value>Searching messages…</value>
   </data>
+  <data name="SharingBlockedBanner" xml:space="preserve">
+    <value>Block sharing is on for this conversation: content cannot be forwarded, copied or saved.</value>
+  </data>
+  <data name="SharingBlockedBannerPartial" xml:space="preserve">
+    <value>This device cannot fully block screenshots or screen recording.</value>
+  </data>
+  <data name="SharingBlockedCoverText" xml:space="preserve">
+    <value>Content is hidden while the screen is being recorded or mirrored.</value>
+  </data>
 </root>

@@ -6,7 +6,9 @@ using Avalonia;
 using Avalonia.iOS;
 using Foundation;
 using Nx.iOS.Push;
+using Nx.iOS.Security;
 using Nx.Shell;
+using Nx.Shell.Platform.ContentProtection;
 using Nx.Shell.Push;
 using UIKit;
 using UserNotifications;
@@ -39,6 +41,7 @@ public sealed class AppDelegate : AvaloniaAppDelegate<ShellApplication>
         // the server still happens only after sign-in) and ask the system for notification authorization.
         PushRegistrationHost.AppId = NSBundle.MainBundle.BundleIdentifier ?? string.Empty;
         PushRegistrationHost.TokenSource = IosApnsTokenSource.Instance;
+        ContentProtectionHost.Service = IosContentProtectionService.Instance;
         RequestNotificationAuthorization(UIApplication.SharedApplication);
 
         return base.CustomizeAppBuilder(builder)

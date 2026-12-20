@@ -55,10 +55,15 @@ public sealed partial class RichMessageTextControl : UserControl
     public static readonly StyledProperty<bool> IsInternalNoteProperty =
         AvaloniaProperty.Register<RichMessageTextControl, bool>(nameof(IsInternalNote));
 
+    /// <summary>Identifies the <see cref="IsCopyBlocked"/> styled property.</summary>
+    public static readonly StyledProperty<bool> IsCopyBlockedProperty =
+        AvaloniaProperty.Register<RichMessageTextControl, bool>(nameof(IsCopyBlocked));
+
     /// <summary>Initializes a new <see cref="RichMessageTextControl"/>.</summary>
     public RichMessageTextControl()
     {
         this.InitializeComponent();
+        this.TextHost.CopyingToClipboard += this.OnTextHostCopyingToClipboard;
         this.ActualThemeVariantChanged += this.OnActualThemeVariantChanged;
         this.TextHost.AddHandler(InputElement.PointerMovedEvent, this.OnTextHostPointerMoved, RoutingStrategies.Tunnel);
         this.TextHost.AddHandler(InputElement.PointerPressedEvent, this.OnTextHostPointerPressed, RoutingStrategies.Tunnel);
@@ -85,6 +90,13 @@ public sealed partial class RichMessageTextControl : UserControl
     {
         get => this.GetValue(IsInternalNoteProperty);
         set => this.SetValue(IsInternalNoteProperty, value);
+    }
+
+    /// <summary>True when the room blocks sharing: selection copy (Ctrl+C, context menu) is cancelled and the selection cleared.</summary>
+    public bool IsCopyBlocked
+    {
+        get => this.GetValue(IsCopyBlockedProperty);
+        set => this.SetValue(IsCopyBlockedProperty, value);
     }
 
     /// <summary>Returns the target <see cref="Uri"/> at <paramref name="pointInTextHost"/>, or <see langword="null"/> if none.</summary>
@@ -144,6 +156,21 @@ public sealed partial class RichMessageTextControl : UserControl
             || change.Property == IsInternalNoteProperty)
         {
             this.RebuildInlinesIfNeeded();
+        }
+        else if (change.Property == IsCopyBlockedProperty)
+        {
+            if (this.IsCopyBlocked)
+            {
+                this.TextHost.ClearSelection();
+            }
+        }
+    }
+
+    private void OnTextHostCopyingToClipboard(object? sender, RoutedEventArgs e)
+    {
+        if (this.IsCopyBlocked)
+        {
+            e.Handled = true;
         }
     }
 
