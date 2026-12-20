@@ -264,7 +264,8 @@ public sealed partial class SocketSession : ISocketSession, IRateLimitSignal
 
     private async Task<OpStatus> SendMutationAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TRequest>(
         Action<TRequest> populate,
-        CancellationToken ct)
+        CancellationToken ct,
+        int timeoutMs = DefaultRequestTimeoutMs)
         where TRequest : PacketBase<TRequest>, IPacketStaticOpcode, new()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -273,7 +274,7 @@ public sealed partial class SocketSession : ISocketSession, IRateLimitSignal
         populate(lease.Value);
 
         using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultRequestTimeoutMs, ct)
+            .RequestAsync<MutationResult>(lease.Value, timeoutMs, ct)
             .ConfigureAwait(false);
 
         return reply.Status;
