@@ -13,7 +13,7 @@ public sealed class ZaloConnectorOptionsTests
 {
     private const string Variable = "NX_ZALO_CALL_TIMEOUT_SECONDS";
 
-    internal static Func<string, string?> Env(string? callTimeout = null)
+    internal static Func<string, string?> Env(string? callTimeout = null, string? logContentShapes = null)
     {
         Dictionary<string, string> values = new()
         {
@@ -25,8 +25,27 @@ public sealed class ZaloConnectorOptionsTests
             values[Variable] = callTimeout;
         }
 
+        if (logContentShapes is not null)
+        {
+            values[ZaloConnectorOptions.LogContentShapesVariable] = logContentShapes;
+        }
+
         return name => values.GetValueOrDefault(name);
     }
+
+    [Fact]
+    public void LogContentShapes_DefaultsOff()
+        => Assert.False(ZaloConnectorOptions.Load(Env()).LogContentShapes);
+
+    [Theory]
+    [InlineData("1", true)]
+    [InlineData("true", true)]
+    [InlineData("TRUE", true)]
+    [InlineData("0", false)]
+    [InlineData("yes", false)]
+    [InlineData("", false)]
+    public void LogContentShapes_ParsesTheFlag(string value, bool expected)
+        => Assert.Equal(expected, ZaloConnectorOptions.Load(Env(logContentShapes: value)).LogContentShapes);
 
     [Fact]
     public void CallTimeout_DefaultsTo30Seconds()
