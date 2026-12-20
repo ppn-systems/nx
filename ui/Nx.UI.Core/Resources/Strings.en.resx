@@ -1983,4 +1983,16 @@
   <data name="AgentAvailabilityUnknownMember" xml:space="preserve">
     <value>Unnamed member</value>
   </data>
+  <data name="SidebarSearchRoomsHeader" xml:space="preserve">
+    <value>Conversations</value>
+  </data>
+  <data name="SidebarSearchMessagesHeader" xml:space="preserve">
+    <value>Messages</value>
+  </data>
+  <data name="SidebarSearchNoMessages" xml:space="preserve">
+    <value>No messages found</value>
+  </data>
+  <data name="SidebarSearchSearching" xml:space="preserve">
+    <value>Searching messages…</value>
+  </data>
 </root>

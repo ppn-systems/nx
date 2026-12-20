@@ -600,6 +600,118 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
+
+            <!-- Global search results: room-title matches + message hits (covers the list while the query has 2+ chars) -->
+            <ScrollViewer x:Name="SidebarSearchResults"
+                          Grid.Row="0"
+                          Grid.RowSpan="4"
+                          Background="{DynamicResource Nx.SidebarBg}"
+                          HorizontalScrollBarVisibility="Disabled"
+                          IsVisible="{Binding MessageSearch.IsActive}">
+                <StackPanel Margin="6,4,6,10" Spacing="2">
+                    <TextBlock Text="{Binding L.SidebarSearchRoomsHeader}"
+                               Margin="10,6,10,2"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <ListBox x:Name="SidebarRoomResults"
+                             ItemsSource="{Binding Conversations}"
+                             SelectedItem="{Binding SelectedConversation, Mode=TwoWay}"
+                             SelectionMode="Single"
+                             MaxHeight="260"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ConversationListItemViewModel">
+                                <TextBlock Text="{Binding Title}"
+                                           Margin="6,6"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel x:Name="SidebarMessageResults" Spacing="2">
+                        <TextBlock Text="{Binding L.SidebarSearchMessagesHeader}"
+                                   Margin="10,10,10,2"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                        <TextBlock Text="{Binding L.SidebarSearchSearching}"
+                                   IsVisible="{Binding MessageSearch.IsSearching}"
+                                   Margin="10,2"
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                        <TextBlock Text="{Binding L.SidebarSearchNoMessages}"
+                                   IsVisible="{Binding MessageSearch.HasNoResults}"
+                                   Margin="10,2"
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                        <TextBlock Text="{Binding MessageSearch.Notice}"
+                                   IsVisible="{Binding MessageSearch.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   Margin="10,2"
+                                   FontSize="12.5"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                        <ItemsControl ItemsSource="{Binding MessageSearch.Results}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SidebarMessageHitViewModel">
+                                    <Button x:Name="SidebarMessageHitButton"
+                                            Command="{Binding JumpCommand}"
+                                            AutomationProperties.Name="{Binding RoomTitle}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            Padding="10,8"
+                                            CornerRadius="7"
+                                            Background="Transparent">
+                                        <Grid RowDefinitions="Auto,2,Auto">
+                                            <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                                                <TextBlock Grid.Column="0"
+                                                           Text="{Binding RoomTitle}"
+                                                           FontSize="14"
+                                                           FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding TimestampText}"
+                                                           Margin="8,0,0,0"
+                                                           FontSize="11"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                                            </Grid>
+                                            <StackPanel Grid.Row="2" Orientation="Horizontal">
+                                                <TextBlock Text="{Binding SenderName, StringFormat='{}{0}: '}"
+                                                           FontSize="12.5"
+                                                           MaxLines="1"
+                                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                                                <TextBlock Text="{Binding SnippetBefore}"
+                                                           FontSize="12.5"
+                                                           MaxLines="1"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                                                <TextBlock Text="{Binding SnippetMatch}"
+                                                           FontSize="12.5"
+                                                           FontWeight="Bold"
+                                                           MaxLines="1"
+                                                           Foreground="{DynamicResource Nx.Accent}" />
+                                                <TextBlock Text="{Binding SnippetAfter}"
+                                                           FontSize="12.5"
+                                                           MaxLines="1"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
         </Grid>
     </Grid>
 </UserControl>

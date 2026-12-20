@@ -210,6 +210,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Presence = new RoomPresenceViewModel(_session.Presence, this, () => _cache.ActiveMembers, _session.Account.MemberId, () => _prefs.SendTypingIndicator, _dispatcher, _time, _loc, this.RebuildTimeline);
         this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? this.ActiveRoomTitle, this.Presence.SeenByDetailText);
         this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, this, new MessageJumpCoordinator(this, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync));
+        this.MessageSearch = new SidebarMessageSearchViewModel(_session, _loc, _time, new MessageJumpCoordinator(this, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync), _cache.FindRoom, () => this.ActiveSection, () => { if (this.IsCompactLayout) { this.IsMobileConversationOpen = true; } });
         this.Management = new RoomManagementViewModel(
             _session,
             this,
@@ -327,6 +328,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>In-chat search of the details drawer.</summary>
     public RoomInChatSearchViewModel InChatSearch { get; }
+
+    /// <summary>Message hits of the main sidebar search box.</summary>
+    public SidebarMessageSearchViewModel MessageSearch { get; }
 
     /// <summary>Group-management switches of the details drawer.</summary>
     public RoomManagementViewModel Management { get; }
