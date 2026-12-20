@@ -61,7 +61,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
             _time,
             NullLogger.Instance);
         _registry = new ZaloRuntimeRegistry(services, _leases, 10);
-        ZaloCommandProcessor commands = new(_accounts, _commands, factory, _api, _protector, _registry, _time, NullLogger.Instance);
+        ZaloCommandProcessor commands = new(_accounts, _commands, _states, factory, _api, _protector, _registry, _time, NullLogger.Instance);
         ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
         _supervisor = new ZaloConnectorSupervisor(
             _accounts,

@@ -274,13 +274,13 @@ public sealed class ZaloMessageActionTests : IDisposable
         return new ZaloCommandProcessor(
             _accounts,
             _commands,
+            _states,
             Substitute.For<IZaloClientFactory>(),
             _api,
             _protector,
             Substitute.For<IZaloRuntimeController>(),
             _time,
             NullLogger.Instance,
-            _sessions,
-            states: _states);
+            _sessions);
     }
 }

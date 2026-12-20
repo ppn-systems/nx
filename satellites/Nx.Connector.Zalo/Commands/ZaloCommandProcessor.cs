@@ -36,7 +36,7 @@ internal sealed class ZaloCommandProcessor
 
     private readonly IChannelAccountStore _accounts;
     private readonly IConnectorCommandStore _commands;
-    private readonly IMessageStateStore? _states;
+    private readonly IMessageStateStore _states;
     private readonly IZaloClientFactory _clients;
     private readonly IZaloSessionApi _api;
     private readonly SessionMaterialProtector _protector;
@@ -51,6 +51,7 @@ internal sealed class ZaloCommandProcessor
     public ZaloCommandProcessor(
         IChannelAccountStore accounts,
         IConnectorCommandStore commands,
+        IMessageStateStore states,
         IZaloClientFactory clients,
         IZaloSessionApi api,
         SessionMaterialProtector protector,
@@ -58,11 +59,11 @@ internal sealed class ZaloCommandProcessor
         TimeProvider time,
         ILogger logger,
         IZaloSessionProvider? sessions = null,
-        IChannelAccountAuditStore? audit = null,
-        IMessageStateStore? states = null)
+        IChannelAccountAuditStore? audit = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
+        ArgumentNullException.ThrowIfNull(states);
         ArgumentNullException.ThrowIfNull(clients);
         ArgumentNullException.ThrowIfNull(api);
         ArgumentNullException.ThrowIfNull(protector);
@@ -204,12 +205,6 @@ internal sealed class ZaloCommandProcessor
         }
 
         ZaloSession? session = command.ChannelAccountId is { } accountId ? _sessions?.GetSession(accountId) : null;
-        if (_states is null)
-        {
-            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "recall_unavailable")).ConfigureAwait(false);
-            return;
-        }
-
         if (session is null || command.ChannelAccountId is not { } account)
         {
             await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_not_active")).ConfigureAwait(false);
