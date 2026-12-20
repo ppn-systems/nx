@@ -173,7 +173,7 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(b, (await restarted.TryAutoAssignAsync(organization, await this.NewConversationAsync(organization, account, "p3").ConfigureAwait(true), request).ConfigureAwait(true)).AssignedMemberId);
 
         await restartedSettings.ResetCycleAsync(organization, account).ConfigureAwait(true);
-        Assert.Empty(await restartedSettings.GetCycleAsync(organization, account).ConfigureAwait(true));
+        Assert.Empty(await TenantScopedReader.QueryAsync(_runtimeDataSource!, organization, "SELECT member_id FROM omni_routing_cycle WHERE channel_account_id = $1;", static r => r.GetGuid(0), account).ConfigureAwait(true));
     }
 
     [Fact]

@@ -214,23 +214,6 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ListActiveDevices_DeferredStore_SavesOneRoundTripVersusOpenAsync()
-    {
-        void Bind(NpgsqlParameterCollection p)
-        {
-            _ = p.AddWithValue(_organizationA.Value);
-            _ = p.AddWithValue(_memberA.Value);
-        }
-
-        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, PushSql.ListActiveDevices, Bind, commit: false)).ConfigureAwait(true);
-        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, PushSql.ListActiveDevices, Bind, commit: false)).ConfigureAwait(true);
-        int storeTurns = await this.MeasureTurnsAsync(async () => _ = await _push.ListActiveDevicesAsync(_organizationA, _memberA).ConfigureAwait(false)).ConfigureAwait(true);
-
-        Assert.Equal(openTurns - 1, deferredTurns);
-        Assert.Equal(deferredTurns, storeTurns);
-    }
-
-    [Fact]
     public async Task InvalidateDevice_DeferredStore_SavesOneRoundTripVersusOpenAsync()
     {
         DateTimeOffset now = _harness.Now;
@@ -289,8 +272,11 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ListActiveDevices_OtherOrganization_ReturnsEmpty()
-        => Assert.Empty(await _push.ListActiveDevicesAsync(_organizationB, _memberA).ConfigureAwait(true));
+    public async Task PushDevice_RuntimeRoleUnderOtherOrganization_SeesNoRows()
+    {
+        Assert.Empty(await TenantScopedReader.QueryAsync(_harness.Runtime, _organizationB, "SELECT id FROM push_device WHERE member_id = $1;", static r => r.GetGuid(0), _memberA.Value).ConfigureAwait(true));
+        Assert.Equal(1, await _harness.AdminScalarAsync<long>("SELECT count(*) FROM push_device WHERE member_id = $1 AND invalidated_at IS NULL;", _memberA.Value).ConfigureAwait(true));
+    }
 
     [Fact]
     public async Task InvalidateDevice_OtherOrganization_ChangesNothing()
