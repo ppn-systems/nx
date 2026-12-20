@@ -2,8 +2,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Net;
 using System.Threading;
 using System.Threading.Channels;
@@ -62,6 +62,8 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     private Task? _runTask;
     private volatile ZaloSession? _session;
     private volatile bool _terminal;
+    private ZaloBackfillCoordinator? _coordinator;
+    private bool _wasDown;
 
     public ZaloAccountRuntime(ZaloRuntimeServices services, OrganizationId organizationId, Guid channelAccountId, bool backfill)
     {
@@ -105,6 +107,11 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await this.StopAsync().ConfigureAwait(false);
+        if (_coordinator is not null)
+        {
+            await _coordinator.DisposeAsync().ConfigureAwait(false);
+        }
+
         _cts.Dispose();
     }
 
@@ -113,6 +120,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         IZaloClient? client = null;
         Task? statusTask = null;
         Task? messageTask = null;
+        ZaloBackfillCoordinator? coordinator = null;
         EventHandler<ZaloMessageEvent>? onMessage = null;
         EventHandler<ZaloSessionStatusChanged>? onStatus = null;
         try
@@ -139,6 +147,17 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             client.MessageReceived += onMessage;
             client.StatusChanged += onStatus;
 
+            IZaloClient listener = client;
+            ZaloSession loggedIn = session;
+            coordinator = new ZaloBackfillCoordinator(
+                _channelAccountId,
+                t => listener.GetLastMessagesAsync(loggedIn, null, t),
+                (e, t) => _services.Inbound.HandleAsync(_organizationId, _channelAccountId, e, t, _session),
+                () => _messages.Reader.Count,
+                _services.Time,
+                _services.Logger);
+            _coordinator = coordinator;
+
             messageTask = Task.Run(() => this.ReadMessagesAsync(ct), CancellationToken.None);
             statusTask = Task.Run(() => this.ReadStatusesAsync(ct), CancellationToken.None);
 
@@ -148,7 +167,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
             if (_backfill)
             {
-                await this.BackfillAsync(client, session, ct).ConfigureAwait(false);
+                _ = coordinator.Request(ZaloBackfillTrigger.Login);
             }
 
             await client.RunWithReconnectAsync(session.Material, proxy, ct).ConfigureAwait(false);
@@ -178,6 +197,11 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             {
                 client.MessageReceived -= onMessage;
                 client.StatusChanged -= onStatus;
+            }
+
+            if (coordinator is not null)
+            {
+                await coordinator.DisposeAsync().ConfigureAwait(false);
             }
 
             _ = _messages.Writer.TryComplete();
@@ -267,24 +291,6 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             .ConfigureAwait(false);
     }
 
-    private async Task BackfillAsync(IZaloClient client, ZaloSession session, CancellationToken ct)
-    {
-        try
-        {
-            IReadOnlyList<ZaloHistoryMessage> history = await client.GetLastMessagesAsync(session, null, ct).ConfigureAwait(false);
-            foreach (ZaloHistoryMessage entry in history)
-            {
-                _ = await _services.Inbound
-                    .HandleAsync(_organizationId, _channelAccountId, ZaloInboundMapper.FromHistory(entry), ct)
-                    .ConfigureAwait(false);
-            }
-        }
-        catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException)
-        {
-            _services.Logger.InboundFailed(ex, _channelAccountId);
-        }
-    }
-
     // Runs on the Zalo.Net listener thread: no I/O here, only the in-memory queue (blocks when full = back-pressure).
     private void OnMessage(object? sender, ZaloMessageEvent message)
     {
@@ -311,7 +317,12 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         {
             try
             {
-                _ = await _services.Inbound.HandleAsync(_organizationId, _channelAccountId, message, ct, _session).ConfigureAwait(false);
+                InboundOutcome outcome = await _services.Inbound.HandleAsync(_organizationId, _channelAccountId, message, ct, _session).ConfigureAwait(false);
+                if (outcome is InboundOutcome.Enqueued or InboundOutcome.Duplicate or InboundOutcome.SkippedHistory
+                    && long.TryParse(message.TimestampMs, NumberStyles.None, CultureInfo.InvariantCulture, out long ts))
+                {
+                    _coordinator?.NoteStored(message.ThreadId ?? string.Empty, ts);
+                }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -340,9 +351,16 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 {
                     case ZaloConnectionStatus.Connected:
                         await this.SetStateAsync(ChannelAccountState.Active, string.Empty, ct).ConfigureAwait(false);
+                        if (_wasDown)
+                        {
+                            _wasDown = false;
+                            _ = _coordinator?.Request(ZaloBackfillTrigger.Reconnect);
+                        }
+
                         break;
                     case ZaloConnectionStatus.Reconnecting:
                     case ZaloConnectionStatus.Disconnected:
+                        _wasDown = true;
                         await this.SetStateAsync(ChannelAccountState.Degraded, "reconnecting", ct).ConfigureAwait(false);
                         break;
                     case ZaloConnectionStatus.SessionExpired:
