@@ -312,7 +312,8 @@ public sealed class SessionLifecycle : IAsyncDisposable
             reply.DeviceSessionId,
             reply.DisplayName ?? string.Empty,
             reply.RoleSlugs ?? [],
-            reply.EffectivePermissions ?? []);
+            reply.EffectivePermissions ?? [],
+            reply.IsOrganizationAdmin);
 
     private async Task SendSignOutAsync(CancellationToken ct)
     {

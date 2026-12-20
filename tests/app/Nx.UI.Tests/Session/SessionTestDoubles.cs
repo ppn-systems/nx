@@ -101,6 +101,7 @@ internal sealed class SessionHarness : IAsyncDisposable
         "SubscribeQuickRepliesChanged",
         "SubscribeChannelContactChanged",
         "SubscribeMemberPermissionsChanged",
+        "SubscribeOrganizationAdminChanged",
     ];
 
     private readonly Lock _logLock = new();
@@ -113,6 +114,7 @@ internal sealed class SessionHarness : IAsyncDisposable
     private Action<IReadOnlyList<TagSnapshot>>? _tags;
     private Action<ChannelContactSnapshot>? _channelContact;
     private Action<string[]>? _memberPermissions;
+    private Action<bool>? _organizationAdmin;
     private Action<ChatTimelinePush>? _timeline;
 
     public SessionHarness(string[] permissions, HttpClient? http = null, ILocalWorkspaceStore? store = null)
@@ -175,6 +177,12 @@ internal sealed class SessionHarness : IAsyncDisposable
             {
                 _memberPermissions = ci.Arg<Action<string[]>>();
                 return this.Subscribed("SubscribeMemberPermissionsChanged");
+            });
+        _ = this.Socket.SubscribeOrganizationAdminChanged(Arg.Any<Action<bool>>())
+            .Returns(ci =>
+            {
+                _organizationAdmin = ci.Arg<Action<bool>>();
+                return this.Subscribed("SubscribeOrganizationAdminChanged");
             });
 #pragma warning disable CA2012 // NSubstitute configuration call, the ValueTask is never consumed.
         _ = this.Socket.DisposeAsync().Returns(_ =>
@@ -250,6 +258,8 @@ internal sealed class SessionHarness : IAsyncDisposable
     public void PushChannelContact(ChannelContactSnapshot push) => _channelContact!(push);
 
     public void PushMemberPermissions(params string[] nodes) => _memberPermissions!(nodes);
+
+    public void PushOrganizationAdmin(bool isOrganizationAdmin) => _organizationAdmin!(isOrganizationAdmin);
 
     public void PushTimeline(ChatTimelinePush push) => _timeline!(push);
 

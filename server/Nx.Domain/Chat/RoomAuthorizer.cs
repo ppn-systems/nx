@@ -187,13 +187,10 @@ public static class RoomAuthorizer
         RoomMemberRecord? membership)
     {
         ArgumentNullException.ThrowIfNull(room);
-        if (room.Kind == RoomKind.Direct)
-        {
-            return membership is not null;
-        }
-
-        return (membership is not null && membership.Role is RoomMemberRole.Moderator or RoomMemberRole.Owner)
-            || callerRole is OrganizationRole.Admin or OrganizationRole.Owner;
+        bool isRoomMember = membership is not null;
+        bool isModeratorOrOwner = membership?.Role is RoomMemberRole.Moderator or RoomMemberRole.Owner;
+        bool isOrganizationAdminOrOwner = callerRole is OrganizationRole.Admin or OrganizationRole.Owner;
+        return RoomSettingsAccess.CanManage(room.Kind == RoomKind.Direct, isRoomMember, isModeratorOrOwner, isOrganizationAdminOrOwner);
     }
 
     /// <summary>Returns true if the caller can pin or unpin messages in <paramref name="room"/>.</summary>

@@ -40,7 +40,7 @@ public sealed partial class SocketSession
             _isAuthenticated = true;
         }
 
-        (Guid organizationId, Guid memberId, Guid deviceSessionId, string displayName, string[] roleSlugs, string[] effectivePermissions) = ReadPrincipal(reply.Principal);
+        (Guid organizationId, Guid memberId, Guid deviceSessionId, string displayName, string[] roleSlugs, string[] effectivePermissions, bool isOrganizationAdmin) = ReadPrincipal(reply.Principal);
         return new SignInWithPasswordOutcome(
             reply.Status,
             reply.Failure,
@@ -52,7 +52,8 @@ public sealed partial class SocketSession
             roleSlugs,
             effectivePermissions,
             reply.MustChangePassword,
-            reply.HomeNodeWebSocketUrl);
+            reply.HomeNodeWebSocketUrl,
+            isOrganizationAdmin);
     }
 
     /// <summary>
@@ -101,7 +102,7 @@ public sealed partial class SocketSession
             _isAuthenticated = true;
         }
 
-        (Guid organizationId, Guid memberId, Guid deviceSessionId, string displayName, string[] roleSlugs, string[] effectivePermissions) = ReadPrincipal(reply.Principal);
+        (Guid organizationId, Guid memberId, Guid deviceSessionId, string displayName, string[] roleSlugs, string[] effectivePermissions, bool isOrganizationAdmin) = ReadPrincipal(reply.Principal);
         return new SessionAuthOutcome(
             reply.Status,
             reply.Failure,
@@ -111,20 +112,22 @@ public sealed partial class SocketSession
             deviceSessionId,
             displayName,
             roleSlugs,
-            effectivePermissions);
+            effectivePermissions,
+            isOrganizationAdmin);
     }
 
     /// <summary>Copies a <see cref="SessionPrincipalWire"/> into plain values; a null wire yields empty values.</summary>
-    internal static (Guid OrganizationId, Guid MemberId, Guid DeviceSessionId, string DisplayName, string[] RoleSlugs, string[] EffectivePermissions) ReadPrincipal(SessionPrincipalWire? wire)
+    internal static (Guid OrganizationId, Guid MemberId, Guid DeviceSessionId, string DisplayName, string[] RoleSlugs, string[] EffectivePermissions, bool IsOrganizationAdmin) ReadPrincipal(SessionPrincipalWire? wire)
         => wire is null
-            ? (Guid.Empty, Guid.Empty, Guid.Empty, string.Empty, [], [])
+            ? (Guid.Empty, Guid.Empty, Guid.Empty, string.Empty, [], [], false)
             : (
                 wire.OrganizationId,
                 wire.MemberId,
                 wire.DeviceSessionId,
                 wire.DisplayName ?? string.Empty,
                 wire.RoleSlugs is null ? [] : [.. wire.RoleSlugs],
-                wire.EffectivePermissions is null ? [] : [.. wire.EffectivePermissions]);
+                wire.EffectivePermissions is null ? [] : [.. wire.EffectivePermissions],
+                wire.IsOrganizationAdmin);
 
     /// <inheritdoc />
     public Task<OpStatus> SignOutSessionAsync(bool allDevices = false, CancellationToken ct = default)
@@ -295,6 +298,13 @@ public sealed partial class SocketSession
         ArgumentNullException.ThrowIfNull(callback);
         return this.Subscribe<MemberPermissionsChangedEvent>(
             pkt => callback(pkt.EffectivePermissions is null ? [] : [.. pkt.EffectivePermissions]));
+    }
+
+    /// <summary>Subscribes to the server-computed organization Admin/Owner flag carried by permission pushes.</summary>
+    public IDisposable SubscribeOrganizationAdminChanged(Action<bool> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return this.Subscribe<MemberPermissionsChangedEvent>(pkt => callback(pkt.IsOrganizationAdmin));
     }
 
     /// <summary>Replaces the RBAC roles assigned to a member in the caller's organization.</summary>

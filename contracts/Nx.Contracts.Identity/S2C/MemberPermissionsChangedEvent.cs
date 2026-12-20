@@ -29,4 +29,8 @@ public sealed partial class MemberPermissionsChangedEvent : PacketBase<MemberPer
     /// <summary>New monotonic permission epoch.</summary>
     [SerializeOrder(2)]
     public int PermissionEpoch { get; set; }
+
+    /// <summary>Server-computed organization Admin/Owner flag for the updated permissions.</summary>
+    [SerializeOrder(3)]
+    public bool IsOrganizationAdmin { get; set; }
 }

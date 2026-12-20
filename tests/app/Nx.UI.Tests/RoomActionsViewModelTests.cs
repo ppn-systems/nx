@@ -62,6 +62,7 @@ public sealed class RoomActionsViewModelTests
                 this.Time,
                 this.Context,
                 () => this.CanManage,
+                () => false,
                 room =>
                 {
                     this.Applied.Add(room);

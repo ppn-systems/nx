@@ -35,6 +35,8 @@ public sealed class RoomSharingBlockedViewModelTests
 
         public bool CanManage { get; set; } = true;
 
+        public bool IsOrganizationAdmin { get; set; }
+
         public List<ConversationRoomItem> Applied { get; } = [];
 
         public RoomSharingBlockedViewModel Vm { get; }
@@ -51,7 +53,7 @@ public sealed class RoomSharingBlockedViewModelTests
                 Title = "Team",
             };
             _ = this.Session.SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(status);
-            this.Vm = new RoomSharingBlockedViewModel(this.Session, new LocalizationService(), this.Context, () => this.CanManage, this.Applied.Add);
+            this.Vm = new RoomSharingBlockedViewModel(this.Session, new LocalizationService(), this.Context, () => this.CanManage, () => this.IsOrganizationAdmin, this.Applied.Add);
         }
     }
 
@@ -116,6 +118,42 @@ public sealed class RoomSharingBlockedViewModelTests
 
         Assert.True(h.Vm.CanToggle);
     }
+
+    [Fact]
+    public async Task CanToggle_OrganizationAdminNotModerator_IsTrue_AndToggleCallsSession()
+    {
+        Harness h = new() { CanManage = false, IsOrganizationAdmin = true };
+
+        Assert.True(h.Vm.CanToggle);
+        await h.Vm.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = h.Session.Received(1).SetRoomSharingBlockedAsync(s_roomId, true, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void CanToggle_PlainMember_IsFalse()
+        => Assert.False(new Harness { CanManage = false, IsOrganizationAdmin = false }.Vm.CanToggle);
+
+    [Fact]
+    public void CanToggle_OrganizationAdminInOmnichannelRoom_IsFalse()
+        => Assert.False(new Harness(omnichannel: true) { CanManage = false, IsOrganizationAdmin = true }.Vm.CanToggle);
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void CanToggle_DirectRoomMember_IsTrueRegardlessOfRoles(bool canManage, bool isOrganizationAdmin)
+    {
+        Harness h = new() { CanManage = canManage, IsOrganizationAdmin = isOrganizationAdmin };
+        h.Context.ActiveRoom = h.Context.ActiveRoom! with { Kind = ConversationKind.Direct };
+
+        Assert.True(h.Vm.CanToggle);
+    }
+
+    [Fact]
+    public void CanToggle_ModeratorNotOrganizationAdmin_IsTrue()
+        => Assert.True(new Harness { CanManage = true, IsOrganizationAdmin = false }.Vm.CanToggle);
 
     [Fact]
     public async Task Toggle_DirectRoomWithoutManageRights_CallsSession()

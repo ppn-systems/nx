@@ -1221,6 +1221,7 @@
                                                 <TextBlock Text="{Binding L.SharingBlockedSubtitle}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
                                             </StackPanel>
                                             <ToggleSwitch Grid.Column="2"
+                                                          x:Name="SharingBlockedToggle"
                                                           OnContent="" OffContent=""
                                                           VerticalAlignment="Center"
                                                           IsChecked="{Binding RoomActions.SharingBlocked.IsBlocked, Mode=OneWay}"

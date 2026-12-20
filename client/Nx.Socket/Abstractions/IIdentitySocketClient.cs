@@ -164,4 +164,7 @@ public interface IIdentitySocketClient
 
     /// <summary>Subscribes to server pushes that replace the caller's effective permission nodes.</summary>
     IDisposable SubscribeMemberPermissionsChanged(Action<string[]> callback);
+
+    /// <summary>Subscribes to the server-computed organization Admin/Owner flag carried by permission pushes.</summary>
+    IDisposable SubscribeOrganizationAdminChanged(Action<bool> callback);
 }
