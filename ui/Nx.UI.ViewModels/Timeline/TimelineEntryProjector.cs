@@ -327,6 +327,7 @@ internal static class TimelineEntryProjector
                 IsAttachmentCachedOnDevice = msg.Attachment is { ObjectId: Guid cachedObjectId }
                     && cachedObjectId != Guid.Empty
                     && isObjectCachedLocally?.Invoke(cachedObjectId) == true,
+                DeliveryTickAccessibleName = msg.IsMine ? FormatBottomDeliveryLabel(msg, loc) : string.Empty,
                 HasReactionPicker = hasReactionPicker,
                 IsReactionPickerEnabled = !room.IsExternalSendUnavailable,
                 ReactionPickerAccessibleName = loc.Get("ReactionPickerAccessibleName"),

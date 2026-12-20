@@ -9,11 +9,13 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.UI.Components.Controls;
@@ -138,6 +140,79 @@ public sealed class DeliveryTickIconTests
 
         Assert.True(Ticks >= 2, "Both the footer and the delivery pill render the shared tick control.");
         Assert.Equal(0, GlyphBlocks);
+    }
+
+    [Theory]
+    [InlineData(DeliveryTickKind.None, false, false, false)]
+    [InlineData(DeliveryTickKind.Sent, true, false, false)]
+    [InlineData(DeliveryTickKind.Delivered, false, true, false)]
+    [InlineData(DeliveryTickKind.Alert, false, false, true)]
+    public async Task TickControl_ShowsOnlyTheIconOfItsKind(DeliveryTickKind kind, bool sent, bool delivered, bool alert)
+    {
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
+        bool[] visible = await headless.Dispatch(
+            () =>
+            {
+                DeliveryTickIconControl control = new() { Kind = kind };
+                Window window = HeadlessWindows.Track(new Window { Width = 100, Height = 100, Content = control });
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                return Task.FromResult(new[]
+                {
+                    control.IsVisible,
+                    control.GetLogicalDescendants().OfType<PathIcon>().First(i => i.Name == "SentIcon").IsVisible,
+                    control.GetLogicalDescendants().OfType<PathIcon>().First(i => i.Name == "DeliveredIcon").IsVisible,
+                    control.GetLogicalDescendants().OfType<PathIcon>().First(i => i.Name == "AlertIcon").IsVisible,
+                });
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(kind != DeliveryTickKind.None, visible[0]);
+        Assert.Equal(sent, visible[1]);
+        Assert.Equal(delivered, visible[2]);
+        Assert.Equal(alert, visible[3]);
+    }
+
+    [Fact]
+    public async Task TickControl_ExposesLocalizedAccessibleNamePerState()
+    {
+        LocalizationService loc = new();
+        (MessageDeliveryState State, bool Mine, string Expected)[] cases =
+        [
+            (MessageDeliveryState.Sent, true, loc.DeliveryPillSentLabel),
+            (MessageDeliveryState.Seen, true, loc.DeliveryPillSeenLabel),
+            (MessageDeliveryState.Failed, true, loc.DeliveryPillSendingLabel),
+            (MessageDeliveryState.PartiallySent, true, loc.DeliveryPillPartiallySentLabel),
+            (MessageDeliveryState.Sent, false, string.Empty),
+        ];
+        foreach ((MessageDeliveryState state, bool mine, string expected) in cases)
+        {
+            await WithEntriesAsync(
+                [Message(1, mine, state)],
+                entries => Assert.Equal(expected, Assert.Single(entries).DeliveryTickAccessibleName)).ConfigureAwait(true);
+        }
+
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
+        string[] names = await headless.Dispatch(
+            async () =>
+            {
+                WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(Session([Message(1, true, MessageDeliveryState.Seen)]), loc).ConfigureAwait(true);
+                await using (vm.ConfigureAwait(true))
+                {
+                    ConversationTimelineView view = new() { DataContext = vm };
+                    Window window = HeadlessWindows.Track(new Window { Width = 900, Height = 700, Content = view, RequestedThemeVariant = ThemeVariant.Light });
+                    window.Show();
+                    Dispatcher.UIThread.RunJobs();
+                    string[] found = [.. view.GetVisualDescendants().OfType<DeliveryTickIconControl>()
+                        .Where(c => c.Kind == DeliveryTickKind.Delivered)
+                        .Select(c => AutomationProperties.GetName(c) ?? string.Empty)];
+                    return found;
+                }
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.NotEmpty(names);
+        Assert.All(names, n => Assert.Equal(loc.DeliveryPillSeenLabel, n));
     }
 
     private static string IconData(string icons, string key)

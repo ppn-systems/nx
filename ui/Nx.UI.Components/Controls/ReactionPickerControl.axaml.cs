@@ -3,6 +3,8 @@
 
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 
 namespace Nx.UI.Components.Controls;
 
@@ -18,6 +20,11 @@ public sealed partial class ReactionPickerControl : UserControl
         if (this.TriggerButton.Flyout is Flyout flyout)
         {
             flyout.PlacementConstraintAdjustment = PopupPositionerConstraintAdjustment.SlideX | PopupPositionerConstraintAdjustment.FlipY;
+            if (flyout.Content is Border { Child: ItemsControl list })
+            {
+                // A plain Flyout stays open when a child button runs its command; close it once the pick is made.
+                list.AddHandler(Button.ClickEvent, (_, _) => Dispatcher.UIThread.Post(flyout.Hide), RoutingStrategies.Bubble, handledEventsToo: true);
+            }
         }
     }
 }

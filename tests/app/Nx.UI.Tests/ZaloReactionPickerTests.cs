@@ -11,6 +11,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -207,6 +208,69 @@ public sealed class ZaloReactionPickerTests
 
         Assert.Equal(Orientation.Horizontal, Orientation);
         Assert.Equal(s_emojis, Emojis);
+    }
+
+    [Fact]
+    public async Task PickerControl_ClickingChoice_ClosesFlyoutAndTogglesOnce()
+    {
+        IWorkspaceSession session = Session(ExternalChannelKind.ZaloPersonal, false, Message());
+        List<string> toggled = [];
+        _ = session.ToggleReactionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                toggled.Add(call.ArgAt<string>(2));
+                return Task.FromResult<IReadOnlyList<ReactionSummaryItem>>([]);
+            });
+
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
+        bool[] openAfterClick = await headless.Dispatch(
+            async () =>
+            {
+                WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+                await using (vm.ConfigureAwait(true))
+                {
+                    MessageEntryViewModel entry = Assert.Single(vm.TimelineEntries.OfType<MessageEntryViewModel>());
+                    ReactionPickerControl picker = new() { DataContext = entry };
+                    Window window = HeadlessWindows.Track(new Window
+                    {
+                        Width = 600,
+                        Height = 400,
+                        Content = new Border { Padding = new Thickness(200), Child = picker },
+                        RequestedThemeVariant = ThemeVariant.Light,
+                    });
+                    window.Show();
+                    Dispatcher.UIThread.RunJobs();
+                    Button trigger = Assert.IsType<Button>(picker.Content);
+                    Flyout flyout = Assert.IsType<Flyout>(trigger.Flyout);
+
+                    bool[] states = new bool[s_emojis.Length];
+                    for (int i = 0; i < s_emojis.Length; i++)
+                    {
+                        flyout.ShowAt(trigger);
+                        Dispatcher.UIThread.RunJobs();
+                        Assert.True(flyout.IsOpen);
+                        Border content = Assert.IsType<Border>(flyout.Content);
+                        ItemsControl list = Assert.IsType<ItemsControl>(content.Child);
+                        Button choice = list.GetVisualDescendants().OfType<Button>().ElementAt(i);
+                        TopLevel popupRoot = Assert.IsType<TopLevel>(TopLevel.GetTopLevel(choice), exactMatch: false);
+                        Point center = choice.TranslatePoint(new Point(choice.Bounds.Width / 2, choice.Bounds.Height / 2), popupRoot)!.Value;
+                        popupRoot.MouseDown(center, MouseButton.Left);
+                        popupRoot.MouseUp(center, MouseButton.Left);
+                        for (int pump = 0; pump < 12; pump++)
+                        {
+                            Dispatcher.UIThread.RunJobs();
+                        }
+
+                        states[i] = flyout.IsOpen;
+                    }
+
+                    return states;
+                }
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.DoesNotContain(true, openAfterClick);
+        Assert.Equal(s_emojis, toggled);
     }
 
     [Fact]

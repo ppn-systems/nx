@@ -352,6 +352,9 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>Delivery status indicator glyph (<c>✓</c>, <c>✓✓</c>, <c>…</c>, <c>!</c>).</summary>
     public string DeliveryGlyph { get; }
 
+    /// <summary>Localized accessible name of the footer delivery tick; empty for incoming messages.</summary>
+    public string DeliveryTickAccessibleName { get; init; } = string.Empty;
+
     /// <summary>Vector tick kind rendered in the bubble footer for outgoing messages.</summary>
     public DeliveryTickKind DeliveryTick { get; }
 

@@ -995,6 +995,7 @@
                                                                        FontSize="10.5"
                                                                        Foreground="{DynamicResource Nx.BubbleMineMuted}" />
                                                             <controls:DeliveryTickIconControl Kind="{Binding DeliveryTick}"
+                                                                                              AutomationProperties.Name="{Binding DeliveryTickAccessibleName}"
                                                                                                 TickSize="12"
                                                                                                 Foreground="{DynamicResource Nx.BubbleMineMuted}" />
                                                         </StackPanel>
@@ -1041,6 +1042,7 @@
                                                 Background="{DynamicResource Nx.SurfacePill}">
                                             <StackPanel Orientation="Horizontal" Spacing="4">
                                                 <controls:DeliveryTickIconControl Kind="{Binding BottomDeliveryTick}"
+                                                                                    AutomationProperties.Name="{Binding DeliveryTickAccessibleName}"
                                                                                     TickSize="14"
                                                                                     Foreground="{DynamicResource Nx.TextSecondary}" />
                                                 <TextBlock Text="{Binding BottomDeliveryPillText}"
