@@ -20,6 +20,9 @@ public interface IMessageActionService
         Nx.Contracts.Omnichannel.Reaction reaction,
         CancellationToken ct = default);
 
+    /// <summary>Recalls an agent-sent message on the provider for both sides.</summary>
+    Task<OpStatus> RecallMessageAsync(RequestContext context, Guid conversationId, Guid messageId, CancellationToken ct = default);
+
     /// <summary>Advances the caller's read position.</summary>
     Task<OpStatus> MarkReadAsync(RequestContext context, Guid conversationId, long upToSeq, CancellationToken ct = default);
 }

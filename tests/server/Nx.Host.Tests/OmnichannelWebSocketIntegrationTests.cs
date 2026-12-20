@@ -905,6 +905,14 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Invalid, badReact.Status);
 
+            using MutationResult unknownRecall = await CallAsync<RecallChannelMessage, MutationResult>(agent, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.MessageId = Guid.CreateVersion7();
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.NotFound, unknownRecall.Status);
+            Assert.Equal(OmnichannelOpCode.RecallChannelMessage, unknownRecall.RequestOpCode);
+
             // Quoted replies: a valid quote is accepted; notes, other conversations and recalled messages are refused.
             using SendChannelMessageReply quoted = await CallAsync<SendChannelMessage, SendChannelMessageReply>(agent, p =>
             {
@@ -970,6 +978,11 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 p.ConversationId = id;
                 p.MessageId = id;
                 p.Reaction = Reaction.Heart;
+            }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<RecallChannelMessage>(plain, OmnichannelOpCode.RecallChannelMessage, p =>
+            {
+                p.ConversationId = id;
+                p.MessageId = id;
             }).ConfigureAwait(true);
         }
         finally

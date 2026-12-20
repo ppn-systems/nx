@@ -8,5 +8,6 @@ namespace Nx.Infrastructure.Omnichannel;
 /// never message text.
 /// </summary>
 /// <param name="ThreadId">Provider thread (the customer uid of a direct thread).</param>
-/// <param name="MsgId">For seen: provider id of the latest inbound message; empty for typing.</param>
-public sealed record ThreadActionRequest(string ThreadId, string? MsgId = null);
+/// <param name="MsgId">For seen: provider id of the latest inbound message; empty for typing. For recall: provider id of the target message.</param>
+/// <param name="CliMsgId">For recall: provider client id of the target message.</param>
+public sealed record ThreadActionRequest(string ThreadId, string? MsgId = null, string? CliMsgId = null);

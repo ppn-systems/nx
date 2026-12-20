@@ -37,6 +37,9 @@ internal interface IZaloSessionApi
 
     /// <summary>Marks the customer's thread seen up to a message.</summary>
     Task SendSeenAsync(ZaloSession session, string threadId, string lastMsgId, CancellationToken ct);
+
+    /// <summary>Recalls (undoes) a message sent by the account, for both sides.</summary>
+    Task UndoMessageAsync(ZaloSession session, string threadId, string msgId, string cliMsgId, CancellationToken ct);
 }
 
 internal sealed class ZaloClientFactory : IZaloClientFactory
@@ -78,6 +81,9 @@ internal sealed class ZaloSessionApi : IZaloSessionApi
 
     public Task AddReactionAsync(ZaloSession session, string threadId, string msgId, string cliMsgId, ZaloReactionType reaction, CancellationToken ct)
         => ZaloWebClient.AddReactionAsync(session, threadId, msgId, cliMsgId, ZaloThreadType.User, reaction, ct);
+
+    public Task UndoMessageAsync(ZaloSession session, string threadId, string msgId, string cliMsgId, CancellationToken ct)
+        => ZaloWebClient.UndoMessageAsync(session, threadId, msgId, cliMsgId, ZaloThreadType.User, ct);
 
     // Seen is an instance call; the session carries the cookies, so a short-lived direct client suffices.
     public async Task SendSeenAsync(ZaloSession session, string threadId, string lastMsgId, CancellationToken ct)

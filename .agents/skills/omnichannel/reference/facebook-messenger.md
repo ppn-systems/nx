@@ -57,7 +57,7 @@ Outbound Meta Graph API calls run in the isolated `satellites/Nx.Connector.Messe
 - `CONFIRMED_EVENT_UPDATE`, `POST_PURCHASE_UPDATE`, `ACCOUNT_UPDATE` were retired by Meta in 2026 (requests rejected) — do not implement; out-of-window business notifications require Meta's utility message templates (out of scope v1, TBD).
 - > 7 days: composer disabled with explanation; server rejects with `WindowClosed` before calling Meta.
 - Typing/seen: `sender_action` = `typing_on` / `mark_seen`; best-effort, inside window only.
-- Recall: Messenger Send API has no unsend for Page messages; agent recall is retired for every channel (202).
+- Recall: Messenger cannot recall: no Graph API unsend; the server refuses recall on a `FacebookPage` account with `Invalid`.
 - Error handling: code 190 → `AuthExpired`/`needs_relogin`; codes indicating outside window / user unavailable (e.g., 10, 551, 2018xxx sub-codes — verify against docs) → non-retryable; throttling codes (4, 17, 32, 613) → retry with backoff. Keep a code→`ChannelError` table in one place.
 
 **Implementation status:** the outbound send is implemented in `satellites/Nx.Connector.Messenger` (text only, `messaging_type = RESPONSE`, Page token read from the encrypted database store only). Deploy wiring of `NX_PAGE_TOKEN_KEY` is done (required by the deploy workflow when `messenger` is enabled). `MESSAGE_TAG`/`HUMAN_AGENT`, the proactive `WindowClosed` check, attachments, the inbound webhook, the Facebook Login/OAuth connect flow, Graph-side token verification and automatic `subscribed_apps` and ignoring `Disabled` Pages on inbound are not implemented yet (the paste-token connect and the encrypted Page-token store are).

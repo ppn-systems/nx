@@ -66,6 +66,9 @@ public interface IOmnichannelService
         IReadOnlyList<Guid> assigneeMemberIds,
         CancellationToken ct = default);
 
+    /// <summary>Recalls an agent-sent message on the provider for both sides.</summary>
+    Task<OpStatus> RecallMessageAsync(RequestContext context, Guid conversationId, Guid messageId, CancellationToken ct = default);
+
     /// <summary>Applies the caller's reaction to a message through the provider.</summary>
     Task<OpStatus> ReactMessageAsync(
         RequestContext context,

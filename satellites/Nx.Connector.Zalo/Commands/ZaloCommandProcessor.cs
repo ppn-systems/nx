@@ -25,7 +25,7 @@ namespace Nx.Connector.Zalo.Commands;
 
 /// <summary>
 /// Processes <c>omni_connector_command</c> rows for Zalo: QR login (poll every 2 s, result JSON written on every
-/// change), cancel, disconnect, and reconnect. QR images live only in non-terminal results.
+/// change), cancel, disconnect, reconnect, plus ephemeral seen and recall. QR images live only in non-terminal results.
 /// </summary>
 internal sealed class ZaloCommandProcessor
 {
@@ -36,6 +36,7 @@ internal sealed class ZaloCommandProcessor
 
     private readonly IChannelAccountStore _accounts;
     private readonly IConnectorCommandStore _commands;
+    private readonly IMessageStateStore? _states;
     private readonly IZaloClientFactory _clients;
     private readonly IZaloSessionApi _api;
     private readonly SessionMaterialProtector _protector;
@@ -57,7 +58,8 @@ internal sealed class ZaloCommandProcessor
         TimeProvider time,
         ILogger logger,
         IZaloSessionProvider? sessions = null,
-        IChannelAccountAuditStore? audit = null)
+        IChannelAccountAuditStore? audit = null,
+        IMessageStateStore? states = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
@@ -69,6 +71,7 @@ internal sealed class ZaloCommandProcessor
         ArgumentNullException.ThrowIfNull(logger);
         _accounts = accounts;
         _commands = commands;
+        _states = states;
         _clients = clients;
         _api = api;
         _protector = protector;
@@ -146,6 +149,7 @@ internal sealed class ZaloCommandProcessor
             ConnectorCommandKind.DisconnectAccount => this.DisconnectAsync(command, ct),
             ConnectorCommandKind.ReconnectAccount => this.ReconnectAsync(command, ct),
             ConnectorCommandKind.Seen => this.SeenAsync(command, ct),
+            ConnectorCommandKind.Recall => this.RecallAsync(command, ct),
             _ => this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "unsupported_command")),
         };
 
@@ -181,6 +185,49 @@ internal sealed class ZaloCommandProcessor
         {
             await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "provider_error")).ConfigureAwait(false);
         }
+    }
+
+    // Recall is at-most-once: a timeout may have reached Zalo; the message then stays un-recalled in Nx.
+    private async Task RecallAsync(ConnectorCommandRecord command, CancellationToken ct)
+    {
+        if (command.ExpiresAt <= _time.GetUtcNow())
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Expired, new ConnectorCommandResultPayload("expired", null, 0, null, null, null)).ConfigureAwait(false);
+            return;
+        }
+
+        ThreadActionRequest? request = ParseRequest(command.ResultJson);
+        if (request is null || string.IsNullOrEmpty(request.ThreadId) || string.IsNullOrEmpty(request.MsgId) || string.IsNullOrEmpty(request.CliMsgId))
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "invalid_request")).ConfigureAwait(false);
+            return;
+        }
+
+        ZaloSession? session = command.ChannelAccountId is { } accountId ? _sessions?.GetSession(accountId) : null;
+        if (_states is null)
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "recall_unavailable")).ConfigureAwait(false);
+            return;
+        }
+
+        if (session is null || command.ChannelAccountId is not { } account)
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_not_active")).ConfigureAwait(false);
+            return;
+        }
+
+        try
+        {
+            await _api.UndoMessageAsync(session, request.ThreadId, request.MsgId, request.CliMsgId, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException)
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "provider_error")).ConfigureAwait(false);
+            return;
+        }
+
+        _ = await _states.MarkRecalledByProviderIdAsync(command.OrganizationId, account, request.ThreadId, request.MsgId, _time.GetUtcNow(), ct).ConfigureAwait(false);
+        await this.FinishAsync(command, ConnectorCommandState.Succeeded, new ConnectorCommandResultPayload("recalled", null, 0, null, null, null)).ConfigureAwait(false);
     }
 
     private static ThreadActionRequest? ParseRequest(string json)

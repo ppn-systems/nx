@@ -43,7 +43,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         IZaloClientFactory factory = Substitute.For<IZaloClientFactory>();
         _ = factory.Create(Arg.Any<IWebProxy?>()).Returns(_client);
         _ = _runtimes.StartAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(true);
-        _processor = new ZaloCommandProcessor(db.Accounts, db.Commands, factory, _api, _protector, _runtimes, new FakeTimeProvider(), NullLogger.Instance, audit: _audit);
+        _processor = new ZaloCommandProcessor(db.Accounts, db.Commands, factory, _api, _protector, _runtimes, new FakeTimeProvider(), NullLogger.Instance, audit: _audit, states: Substitute.For<IMessageStateStore>());
     }
 
     public void Dispose()
