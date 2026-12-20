@@ -113,6 +113,16 @@ public sealed class InMemoryStorageObjectStore : IStorageObjectStore
     /// <summary>Test hook answering <see cref="IsObjectReferencedByMessageAsync"/> (the store holds no messages); unset means never referenced.</summary>
     public Func<OrganizationId, StorageObjectId, bool>? ReferenceProbe { get; set; }
 
+    /// <summary>Test hook answering <see cref="IsClientMessageAlreadySentAsync"/>; unset means never sent.</summary>
+    public Func<OrganizationId, MemberId, Guid, bool>? ClientMessageProbe { get; set; }
+
+    /// <inheritdoc />
+    public Task<bool> IsClientMessageAlreadySentAsync(OrganizationId organizationId, MemberId senderId, Guid clientMessageId, CancellationToken ct = default)
+    {
+        _ = ct;
+        return Task.FromResult(this.ClientMessageProbe?.Invoke(organizationId, senderId, clientMessageId) ?? false);
+    }
+
     /// <inheritdoc />
     public Task<bool> IsObjectReferencedByMessageAsync(OrganizationId organizationId, StorageObjectId objectId, CancellationToken ct = default)
     {

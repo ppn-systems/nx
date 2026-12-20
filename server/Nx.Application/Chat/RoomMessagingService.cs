@@ -199,10 +199,16 @@ public sealed class RoomMessagingService : IRoomMessagingService
                 .GetObjectAsync(context.OrganizationId, attachmentId, ct)
                 .ConfigureAwait(false);
 
-            bool referencedByMessage = referenced is { RoomId: { } ownRoomId }
+            // A retry of a send that already committed is resolved by the append dedupe; it must never clone or authorize anything again.
+            bool alreadySent = referenced is not null
+                && await _storageStore
+                    .IsClientMessageAlreadySentAsync(context.OrganizationId, context.MemberId, command.ClientMessageId, ct)
+                    .ConfigureAwait(false);
+            bool referencedByMessage = !alreadySent
+                && referenced is { RoomId: { } ownRoomId }
                 && ownRoomId == command.RoomId
                 && await _storageStore.IsObjectReferencedByMessageAsync(context.OrganizationId, referenced.Id, ct).ConfigureAwait(false);
-            if (referenced is { RoomId: { } sourceRoomId } && (sourceRoomId != command.RoomId || referencedByMessage))
+            if (!alreadySent && referenced is { RoomId: { } sourceRoomId } && (sourceRoomId != command.RoomId || referencedByMessage))
             {
                 // A different room's object is a forward candidate: authorize against the source room before anything is written.
                 RoomRecord? sourceRoom = await _roomStore
@@ -263,6 +269,10 @@ public sealed class RoomMessagingService : IRoomMessagingService
                 }
 
                 attachmentObj = clone;
+            }
+            else if (alreadySent)
+            {
+                attachmentObj = referenced;
             }
             else if (referenced is null)
             {

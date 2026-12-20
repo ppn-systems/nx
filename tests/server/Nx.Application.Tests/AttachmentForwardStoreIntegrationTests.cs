@@ -60,6 +60,18 @@ public sealed class AttachmentForwardStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task IsClientMessageAlreadySent_ReflectsMessageClientId()
+    {
+        (OrganizationId organization, RoomId source, _, MemberId member, _) = await this.ArrangeAsync("dedupe", 2).ConfigureAwait(true);
+        Nx.Abstractions.Persistence.Chat.ChatStoreAppendRequest request = _db.Request(source, member, "hello");
+        Assert.False(await _store.IsClientMessageAlreadySentAsync(organization, member, request.ClientMessageId!.Value).ConfigureAwait(true));
+
+        _ = await _db.Timeline.AppendMessageAsync(organization, request).ConfigureAwait(true);
+
+        Assert.True(await _store.IsClientMessageAlreadySentAsync(organization, member, request.ClientMessageId!.Value).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task Clone_RecalledSource_ReturnsFalse()
     {
         (OrganizationId organization, _, RoomId destination, MemberId member, Guid sourceId) = await this.ArrangeAsync("recalled", 2).ConfigureAwait(true);

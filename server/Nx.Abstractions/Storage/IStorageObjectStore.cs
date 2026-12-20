@@ -64,6 +64,16 @@ public interface IStorageObjectStore
         StorageObjectId objectId,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Whether <paramref name="senderId"/> already has a message with <paramref name="clientMessageId"/> in <paramref name="organizationId"/>
+    /// (the append dedupe key). A retry of such a send must not clone or otherwise write anything.
+    /// </summary>
+    Task<bool> IsClientMessageAlreadySentAsync(
+        OrganizationId organizationId,
+        MemberId senderId,
+        System.Guid clientMessageId,
+        CancellationToken ct = default);
+
     /// <summary>Lists every organization identifier (global registry read; used only by the pending-object sweep).</summary>
     Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default);
 

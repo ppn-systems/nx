@@ -13,9 +13,10 @@ using Nx.Abstractions.Storage;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Application.Retention;
 using Nx.Application.Storage;
-using Nx.Contracts.Storage;
 using Nx.Infrastructure.Storage;
+using Nx.Contracts.Storage;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -39,6 +40,7 @@ public sealed class AttachmentForwardServiceTests
     private readonly InMemoryStorageObjectStore _objects = new();
     private readonly ChatTestServices _chat;
     private readonly HashSet<StorageObjectId> _referenced = [];
+    private readonly HashSet<(MemberId Sender, Guid ClientId)> _sent = [];
     private long _destinationSeqBefore;
 
     public AttachmentForwardServiceTests()
@@ -47,6 +49,7 @@ public sealed class AttachmentForwardServiceTests
         this.Seed(_alice, "Alice", OrganizationRole.Owner);
         this.Seed(_bob, "Bob", OrganizationRole.Member);
         _objects.ReferenceProbe = (_, id) => _referenced.Contains(id);
+        _objects.ClientMessageProbe = (_, sender, clientId) => _sent.Contains((sender, clientId));
         _chat = ChatRoomServiceComposer.Create(_store, _identity, new MemberTargetValidationCharacterizationTests.RecordingRealtimePublisher(), _time, _objects);
     }
 
@@ -223,11 +226,60 @@ public sealed class AttachmentForwardServiceTests
         Assert.Equal(sourceObject.Id, _store.GetStoredMessage(_organization, source, result.MessageId)!.AttachmentObjectId);
     }
 
+    [Fact]
+    public async Task Retry_OfFreshSameRoomSend_AfterMessageExists_CreatesNoStorageRowAndReturnsSameMessage()
+    {
+        (RoomId source, _, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+        Guid clientId = Guid.CreateVersion7();
+        SendMessageResult first = await this.ForwardAsync(_alice, source, sourceObject.Id, clientId).ConfigureAwait(true);
+        _ = _referenced.Add(sourceObject.Id);
+
+        SendMessageResult retry = await this.ForwardAsync(_alice, source, sourceObject.Id, clientId).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, retry.Status);
+        Assert.Equal(first.MessageId, retry.MessageId);
+        Assert.Equal(1, _objects.CountObjects(_organization));
+    }
+
+    [Fact]
+    public async Task Retry_OfForward_ReusesCloneAndCreatesNoExtraRow()
+    {
+        (_, RoomId destination, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+        Guid clientId = Guid.CreateVersion7();
+        _ = await this.ForwardAsync(_alice, destination, sourceObject.Id, clientId).ConfigureAwait(true);
+
+        _ = await this.ForwardAsync(_alice, destination, sourceObject.Id, clientId).ConfigureAwait(true);
+
+        Assert.Equal(2, _objects.CountObjects(_organization));
+    }
+
+    [Fact]
+    public async Task RecalledOnlyReferencingMessage_AfterRetry_PurgeDeletesTheBlob()
+    {
+        (RoomId source, _, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+        Guid clientId = Guid.CreateVersion7();
+        _ = await this.ForwardAsync(_alice, source, sourceObject.Id, clientId).ConfigureAwait(true);
+        _ = _referenced.Add(sourceObject.Id);
+        _ = await this.ForwardAsync(_alice, source, sourceObject.Id, clientId).ConfigureAwait(true);
+        _objects.QueueForDeletion(_organization, sourceObject.Id, _time.GetUtcNow());
+        FakeStoredObjectInspector inspector = new();
+        RetentionPurgeService purge = new(
+            NSubstitute.Substitute.For<Nx.Abstractions.Persistence.Retention.IRetentionStore>(),
+            _objects,
+            inspector,
+            new GlobalRetentionPolicyProvider(Nx.Domain.Retention.RetentionPolicy.Defaults),
+            _time,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+
+        _ = await purge.PurgeOrganizationAsync(_organization, default).ConfigureAwait(true);
+
+        Assert.Equal([Key], inspector.DeletedKeys);
+        Assert.Equal(0, _objects.CountObjects(_organization));
+    }
+
     private async Task<SendMessageResult> SendOriginalAsync(RoomId room, StorageObjectRecord obj)
     {
-        SendMessageResult sent = await _chat.SendMessageAsync(
-            this.Ctx(_alice),
-            new SendMessageCommand { RoomId = room, ClientMessageId = Guid.CreateVersion7(), Body = "orig", AttachmentObjectId = obj.Id }).ConfigureAwait(true);
+        SendMessageResult sent = await this.ForwardAsync(_alice, room, obj.Id, Guid.CreateVersion7()).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, sent.Status);
         _ = _referenced.Add(obj.Id);
         return sent;
@@ -243,10 +295,18 @@ public sealed class AttachmentForwardServiceTests
         Assert.Equal(_destinationSeqBefore, _store.GetRoomLastSeq(_organization, destination));
     }
 
-    private Task<SendMessageResult> ForwardAsync(MemberId sender, RoomId destination, StorageObjectId objectId, Guid clientId)
-        => _chat.SendMessageAsync(
+    private async Task<SendMessageResult> ForwardAsync(MemberId sender, RoomId destination, StorageObjectId objectId, Guid clientId)
+    {
+        SendMessageResult result = await _chat.SendMessageAsync(
             this.Ctx(sender),
-            new SendMessageCommand { RoomId = destination, ClientMessageId = clientId, Body = "fwd", AttachmentObjectId = objectId });
+            new SendMessageCommand { RoomId = destination, ClientMessageId = clientId, Body = "fwd", AttachmentObjectId = objectId }).ConfigureAwait(false);
+        if (result.Status == OpStatus.Ok)
+        {
+            _ = _sent.Add((sender, clientId));
+        }
+
+        return result;
+    }
 
     private async Task<(RoomId Source, RoomId Destination, StorageObjectRecord SourceObject)> ArrangeAsync()
     {
