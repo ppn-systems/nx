@@ -37,12 +37,7 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
         this.AvatarInitials = avatarInitials;
         this.AvatarColorIndex = avatarColorIndex;
         this.IsPrivateChannel = kind == ConversationKind.PrivateChannel;
-        this.ChannelBadgeText = externalChannel switch
-        {
-            ExternalChannelKind.ZaloPersonal => "Z",
-            ExternalChannelKind.FacebookMessenger => "M",
-            ExternalChannelKind.None or _ => string.Empty,
-        };
+        this.ChannelBadgeText = ChannelBadge(externalChannel);
         this.IsOnline = isOnline;
         this.IsPinned = isPinned;
         this.IsOverseeReadOnly = isOverseeReadOnly;
@@ -148,6 +143,29 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     /// <summary>Color index (<c>0..7</c>) of the primary personal label.</summary>
     [ObservableProperty]
     public partial int PrimaryLabelColorIndex { get; set; }
+
+    internal bool HasSameImmutableShape(ConversationRoomItem room, string unitBadgeText)
+    {
+        return this.Kind == room.Kind
+            && string.Equals(this.Title, room.Title, StringComparison.Ordinal)
+            && this.AvatarColorIndex == room.AvatarColorIndex
+            && this.IsOnline == room.IsOnline
+            && this.IsPinned == room.IsPinned
+            && this.IsOverseeReadOnly == room.IsOverseeReadOnly
+            && this.AvatarObjectId == room.AvatarObjectId
+            && string.Equals(this.UnitBadgeText, unitBadgeText, StringComparison.Ordinal)
+            && string.Equals(this.ChannelBadgeText, ChannelBadge(room.ExternalChannel), StringComparison.Ordinal);
+    }
+
+    private static string ChannelBadge(ExternalChannelKind externalChannel)
+    {
+        return externalChannel switch
+        {
+            ExternalChannelKind.ZaloPersonal => "Z",
+            ExternalChannelKind.FacebookMessenger => "M",
+            ExternalChannelKind.None or _ => string.Empty,
+        };
+    }
 
     internal void UpdateInPlace(
         string timestampText,
