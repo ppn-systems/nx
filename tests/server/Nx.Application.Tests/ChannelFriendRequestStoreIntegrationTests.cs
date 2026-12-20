@@ -108,8 +108,8 @@ public sealed class ChannelFriendRequestStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task TryReserve_OtherOrganization_CannotSeeOrCountRows()
     {
-        (OrganizationId a, MemberId memberA, Guid accountA) = await this.SeedAsync("orga").ConfigureAwait(true);
-        (OrganizationId b, MemberId memberB, Guid accountB) = await this.SeedAsync("orgb").ConfigureAwait(true);
+        (OrganizationId a, MemberId memberA, Guid accountA) = await this.SeedAsync("alpha").ConfigureAwait(true);
+        (OrganizationId b, MemberId memberB, Guid accountB) = await this.SeedAsync("beta").ConfigureAwait(true);
         ChannelFriendRequestRecord rowA = Row(a, memberA, accountA, ChannelFriendRequestKind.Lookup);
         Assert.Equal(ChannelFriendReservation.Reserved, await _store!.TryReserveAsync(rowA, 1, s_now).ConfigureAwait(true));
 
