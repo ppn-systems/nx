@@ -57,7 +57,7 @@ public sealed class MentionSendPathTests
 
         Assert.Equal(OpStatus.Ok, result.Status);
         Assert.Equal([_bob], await this.PersistedMentionsAsync(room).ConfigureAwait(true));
-        IReadOnlyList<NotificationOutboxEntry> outbox = await _chatStore.ListNotificationOutboxAsync(_organization, 100).ConfigureAwait(true);
+        IReadOnlyList<NotificationOutboxEntry> outbox = _chatStore.OutboxOf(_organization);
         Assert.DoesNotContain(outbox, e => e.MemberId == _dave);
         Assert.Contains(outbox, e => e.MemberId == _bob && e.Reason == NotificationReason.DirectMention);
     }
@@ -113,7 +113,7 @@ public sealed class MentionSendPathTests
         SendMessageResult result = await this.SendAsync(_alice, room, mentionAll: true, mentions: [_bob]).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
-        IReadOnlyList<NotificationOutboxEntry> outbox = await _chatStore.ListNotificationOutboxAsync(_organization, 100).ConfigureAwait(true);
+        IReadOnlyList<NotificationOutboxEntry> outbox = _chatStore.OutboxOf(_organization);
         NotificationOutboxEntry bobRow = Assert.Single(outbox, e => e.MemberId == _bob);
         Assert.Equal(NotificationReason.DirectMention, bobRow.Reason);
         NotificationOutboxEntry carolRow = Assert.Single(outbox, e => e.MemberId == _carol);
@@ -133,7 +133,7 @@ public sealed class MentionSendPathTests
         Assert.Equal(OpStatus.Ok, result.Status);
         Assert.Equal([_bob], await this.PersistedMentionsAsync(room).ConfigureAwait(true));
         Assert.Equal(1, await this.MentionCountAsync(_bob, room).ConfigureAwait(true));
-        IReadOnlyList<NotificationOutboxEntry> outbox = await _chatStore.ListNotificationOutboxAsync(_organization, 100).ConfigureAwait(true);
+        IReadOnlyList<NotificationOutboxEntry> outbox = _chatStore.OutboxOf(_organization);
         Assert.DoesNotContain(outbox, e => e.MemberId == _bob);
     }
 
@@ -160,7 +160,7 @@ public sealed class MentionSendPathTests
         Assert.Equal(OpStatus.Ok, result.Status);
         Assert.Equal([_bob], await this.PersistedMentionsAsync(room).ConfigureAwait(true));
         Assert.Equal(0, await this.MentionCountAsync(_alice, room).ConfigureAwait(true));
-        IReadOnlyList<NotificationOutboxEntry> outbox = await _chatStore.ListNotificationOutboxAsync(_organization, 100).ConfigureAwait(true);
+        IReadOnlyList<NotificationOutboxEntry> outbox = _chatStore.OutboxOf(_organization);
         Assert.DoesNotContain(outbox, e => e.MemberId == _alice);
     }
 
