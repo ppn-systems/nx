@@ -24,7 +24,6 @@ namespace Nx.Application.Chat;
 /// </summary>
 public sealed class RoomPreferenceService : IRoomPreferenceService
 {
-    private readonly IRoomStore _roomStore;
     private readonly IRoomAccessStore _roomAccessStore;
     private readonly IRoomPreferenceStore _preferenceStore;
     private readonly IMessagePinStore _pinStore;
@@ -35,7 +34,6 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
 
     /// <summary>Initializes a new <see cref="RoomPreferenceService"/>.</summary>
     public RoomPreferenceService(
-        IRoomStore roomStore,
         IRoomAccessStore roomAccessStore,
         IRoomPreferenceStore preferenceStore,
         IMessagePinStore pinStore,
@@ -44,7 +42,7 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time)
     {
-        ArgumentNullException.ThrowIfNull(roomStore);
+        ArgumentNullException.ThrowIfNull(roomAccessStore);
         ArgumentNullException.ThrowIfNull(preferenceStore);
         ArgumentNullException.ThrowIfNull(pinStore);
         ArgumentNullException.ThrowIfNull(searchStore);
@@ -52,7 +50,6 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
         ArgumentNullException.ThrowIfNull(chatNotifier);
         ArgumentNullException.ThrowIfNull(time);
 
-        _roomStore = roomStore;
         _roomAccessStore = roomAccessStore;
         _preferenceStore = preferenceStore;
         _pinStore = pinStore;
@@ -192,22 +189,20 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
             return OpStatus.Invalid;
         }
 
-        (OpStatus callerStatus, _) = await CallerRoomAccessGuard
-            .RequireActiveCallerAsync(_memberDirectory, context, ct)
+        RoomAccessCheck actor = await CallerRoomAccessGuard
+            .RequireRoomActorAsync(_memberDirectory, _roomAccessStore, context, roomId, ct)
             .ConfigureAwait(false);
-        if (callerStatus != OpStatus.Ok)
+        if (!actor.IsOk)
         {
-            return callerStatus;
+            return actor.Status;
         }
 
-        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-        if (room is null)
+        if (actor.Membership is null)
         {
-            return OpStatus.NotFound;
+            return ChatDomainPolicy.ResolveNonMemberStatus(actor.Room!.Kind);
         }
 
-        RoomMemberRecord? membership = await _roomStore.GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct).ConfigureAwait(false);
-        if (!RoomAuthorizer.CanPinMessages(context.Permissions, context.Role, room, membership))
+        if (!RoomAuthorizer.CanPinMessages(context.Permissions, context.Role, actor.Room!, actor.Membership))
         {
             return OpStatus.Forbidden;
         }
