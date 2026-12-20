@@ -197,6 +197,36 @@ public sealed class SharingBlockedActionsTests
     }
 
     [Fact]
+    public async Task PreferencesPush_FlagToggledForActiveRoom_FlipsProtectionAndActionsBothWays()
+    {
+        Harness h = await Harness.CreateAsync(blocked: false).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            List<string> changed = [];
+            h.Vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName ?? string.Empty);
+            Assert.False(h.Vm.IsActiveRoomSharingBlocked);
+            Assert.True(h.Entry(1).CanShare);
+
+            IReadOnlyList<ConversationRoomItem> pushTrue = [h.Rooms[0] with { IsSharingBlocked = true }];
+            h.Session.RoomPreferencesChanged += NSubstitute.Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(pushTrue);
+
+            Assert.True(h.Vm.IsActiveRoomSharingBlocked);
+            Assert.Contains(nameof(WorkspaceViewModel.IsActiveRoomSharingBlocked), changed);
+            Assert.False(h.Entry(1).CanShare);
+            Assert.False(h.Entry(1).HasCopyableText);
+            Assert.False(h.Entry(2).HasDownloadAttachmentAction);
+
+            IReadOnlyList<ConversationRoomItem> pushFalse = [h.Rooms[0] with { IsSharingBlocked = false }];
+            h.Session.RoomPreferencesChanged += NSubstitute.Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(pushFalse);
+
+            Assert.False(h.Vm.IsActiveRoomSharingBlocked);
+            Assert.True(h.Entry(1).CanShare);
+            Assert.True(h.Entry(1).HasCopyableText);
+            Assert.True(h.Entry(2).HasDownloadAttachmentAction);
+        }
+    }
+
+    [Fact]
     public async Task IsActiveRoomSharingBlocked_InternalBlockedRoom_IsTrue()
     {
         Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);

@@ -87,7 +87,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _clipboardTextWriter = clipboardTextWriter;
         _clipboardMediaProvider = clipboardMediaProvider;
         _captureScreenRequested = captureScreenRequested;
-        _muteCoordinator = new RoomMuteCoordinator(_session, _cache, _time, _dispatcher.Post, this.OnRoomMuteStateChanged);
+        _muteCoordinator = new RoomMuteCoordinator(_session, _cache, _time, _dispatcher.Post, this.OnRoomPreferencesApplied);
 
         _session.MessageReceived += this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated += this.OnSessionRoomReadStateUpdated;
@@ -442,6 +442,21 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>True when <paramref name="roomId"/> is an internal room with "block sharing" on.</summary>
     private bool IsRoomSharingBlocked(Guid roomId)
         => _cache.FindRoom(roomId) is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true };
+
+    private void OnRoomPreferencesApplied()
+    {
+        this.OnRoomMuteStateChanged();
+        bool blocked = this.IsRoomSharingBlocked(this.ActiveRoomId);
+        this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
+        this.RoomActions.SharingBlocked.IsBlocked = _cache.FindRoom(this.ActiveRoomId)?.IsSharingBlocked ?? false;
+        if (this.TimelineEntries.OfType<MessageEntryViewModel>().Any(e => e.IsSharingBlocked != blocked))
+        {
+            if (_cache.FindRoom(this.ActiveRoomId) is { } room)
+            {
+                this.RebuildTimeline(room);
+            }
+        }
+    }
 
     private void UpdateCachedRoom(ConversationRoomItem updated)
     {
