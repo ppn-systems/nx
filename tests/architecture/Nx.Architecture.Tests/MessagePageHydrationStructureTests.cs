@@ -68,6 +68,62 @@ public sealed class MessagePageHydrationStructureTests
         }
     }
 
+    [Fact]
+    public void SearchStore_BothScopes_HydrateThroughTheBatchedHydrator()
+    {
+        string source = File.ReadAllText(Path.Combine(ChatPersistence, "PostgresMessageSearchStore.cs"));
+
+        int count = 0;
+        int index = 0;
+        while ((index = source.IndexOf("MessagePageHydrator.AttachCrossRoomPageAsync", index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index++;
+        }
+
+        Assert.True(count >= 2, "Both search scopes must hydrate through MessagePageHydrator.AttachCrossRoomPageAsync.");
+        Assert.DoesNotContain("AttachMentionsAsync(", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("AttachMentionsPerRoomAsync", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("ReactionAggregateReader.Attach", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("ListMessageMentionsForRoomSeqs", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OverseeHistory_HydratesThroughTheBatchedHydrator()
+    {
+        string source = File.ReadAllText(Path.Combine(ChatPersistence, "PostgresRoomOverseeStore.cs"));
+
+        Assert.Contains("MessagePageHydrator.AttachCrossRoomPageAsync", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("AttachMentionsAsync(", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("ReactionAggregateReader.Attach", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReactionAggregateReader_HasNoPerKindCrossRoomLoaders()
+    {
+        Type reader = Infrastructure.GetType("Nx.Infrastructure.Persistence.Chat.ReactionAggregateReader", throwOnError: true)!;
+        const BindingFlags All = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+        Assert.Null(reader.GetMethod("AttachPageAsync", All));
+        Assert.Null(reader.GetMethod("LoadForMessagesAsync", All));
+    }
+
+    [Fact]
+    public void CrossRoomHydration_UsesOneBatchOfOrganizationScopedStatements()
+    {
+        string source = File.ReadAllText(Path.Combine(ChatPersistence, "MessagePageHydrator.cs"));
+        Assert.Contains("ChatSql.ListMessageMentionsForRoomSeqs", source, StringComparison.Ordinal);
+        Assert.Contains("ChatSql.ListReactionAggregatesForMessages", source, StringComparison.Ordinal);
+
+        Type sql = Infrastructure.GetType("Nx.Infrastructure.Persistence.Chat.ChatSql", throwOnError: true)!;
+        foreach (string name in new[] { "ListMessageMentionsForRoomSeqs", "ListReactionAggregatesForMessages" })
+        {
+            FieldInfo field = sql.GetField(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!;
+            string text = (string)field.GetRawConstantValue()!;
+            Assert.Contains("organization_id = $1", text, StringComparison.Ordinal);
+        }
+    }
+
     private static string Body(string source, string method)
     {
         int start = source.IndexOf("public async Task", StringComparison.Ordinal);
