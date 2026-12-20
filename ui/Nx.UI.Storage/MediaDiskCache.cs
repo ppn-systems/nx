@@ -45,6 +45,7 @@ public sealed class MediaDiskCache
     private readonly SemaphoreSlim _sweepLock = new(1, 1);
     private long _approxBytes;
     private int _startupSweepStarted;
+    private volatile Task _startupSweep = Task.CompletedTask;
 
     /// <summary>Initializes a cache for <paramref name="scopeKey"/> (16 lowercase hex chars) under <paramref name="rootDirectory"/>.</summary>
     public MediaDiskCache(
@@ -446,9 +447,12 @@ public sealed class MediaDiskCache
     {
         if (Interlocked.CompareExchange(ref _startupSweepStarted, 1, 0) == 0)
         {
-            _ = Task.Run(this.StartupSweepAsync);
+            _startupSweep = Task.Run(this.StartupSweepAsync);
         }
     }
+
+    /// <summary>Test seam: completes when the one-time startup sweep started by the first <c>Contains</c>/<c>WriteAsync</c> has finished; <see cref="Task.CompletedTask"/> if none started.</summary>
+    internal Task WhenStartupSweepCompletedAsync() => _startupSweep;
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fire-and-forget best-effort sweep must never leak unobserved exceptions.")]
     private async Task StartupSweepAsync()
