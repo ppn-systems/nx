@@ -32,9 +32,6 @@ public sealed class ContractUsageStructureTests
     {
         ["MemberPermissionsChangedEvent.PermissionEpoch"] = "server epoch fencing value; client applies EffectivePermissions only; asserted by StandaloneAuthWebSocketIntegrationTests",
         ["MutationResult.RequestOpCode"] = "echoes the request opcode for correlation; asserted by Host integration tests; not consumed by the client yet",
-        ["ChannelMessageWire.SenderProviderUserId"] = "group sender id; filled by the Host in prompt 313, read by the client-display prompt",
-        ["ChannelMessageWire.SenderDisplayName"] = "group sender name; filled by the Host in prompt 313, read by the client-display prompt",
-        ["ConversationWire.GroupMemberCount"] = "group member count; filled by the Host in prompt 313, read by the client-display prompt",
     };
 
     private static readonly Dictionary<string, string> s_unreadByServer = new(StringComparer.Ordinal);
