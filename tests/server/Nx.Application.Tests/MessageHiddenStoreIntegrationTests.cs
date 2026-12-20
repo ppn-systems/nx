@@ -35,15 +35,16 @@ public sealed class MessageHiddenStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("hide", 2).ConfigureAwait(true);
         RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
-        ChatStoreAppendResult target = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], "needle alpha")).ConfigureAwait(true);
         ChatStoreAppendResult other = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], "needle beta")).ConfigureAwait(true);
+        _ = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], "needle gamma")).ConfigureAwait(true);
+        ChatStoreAppendResult target = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], "needle alpha")).ConfigureAwait(true);
         MessageId hidden = target.Message!.Id;
 
         Assert.True(await _preferences.HideMessageForMemberAsync(organization, room, members[1], hidden, _db.Now).ConfigureAwait(true));
 
         foreach ((MemberId member, bool sees) in new[] { (members[1], false), (members[0], true) })
         {
-            // A delta limit smaller than the backlog makes the store fall back to the newest-messages statement.
+            // A delta limit smaller than the visible backlog makes the store fall back to the newest-messages statement.
             (bool limited, IReadOnlyList<MessageRecord> newest) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, member, 0, 1).ConfigureAwait(true);
             Assert.True(limited);
             Assert.Equal(sees, newest.Any(m => m.Id == hidden));
