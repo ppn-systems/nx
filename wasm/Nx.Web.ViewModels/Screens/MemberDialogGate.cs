@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -25,6 +27,9 @@ public sealed class MemberDialogGate
     /// <summary>Gets a value indicating whether a dialog request is in flight.</summary>
     public bool IsBusy { get; private set; }
 
+    /// <summary>Gets a value indicating whether a client exists and no dialog request is in flight.</summary>
+    public bool IsAvailable => _client() is not null && !this.IsBusy;
+
     /// <summary>Returns the client and marks the gate busy; <see langword="null"/> (nothing changed) when there is no client or a request is in flight.</summary>
     public IIdentitySocketClient? TryBegin()
     {
@@ -40,4 +45,37 @@ public sealed class MemberDialogGate
 
     /// <summary>Marks the request finished.</summary>
     public void End() => this.IsBusy = false;
+
+    /// <summary>Sends one request under the gate: begins, awaits <paramref name="call"/>, maps the status and always releases the gate (cancellation propagates).</summary>
+    /// <param name="call">The client call returning its status.</param>
+    /// <param name="conflictKey">Localization key used instead of the generic one when the status is <see cref="OpStatus.Conflict"/>.</param>
+    /// <returns>The outcome; <c>Sent == false</c> when there was no client or a request was in flight.</returns>
+    public async Task<MemberDialogOutcome> SendAsync(Func<IIdentitySocketClient, Task<OpStatus>> call, string? conflictKey = null)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        IIdentitySocketClient? client = this.TryBegin();
+        if (client is null)
+        {
+            return new MemberDialogOutcome(false, null);
+        }
+
+        try
+        {
+            OpStatus status = await call(client).ConfigureAwait(false);
+            if (status == OpStatus.Ok)
+            {
+                return new MemberDialogOutcome(true, null);
+            }
+
+            return new MemberDialogOutcome(true, status == OpStatus.Conflict && conflictKey is not null ? conflictKey : ScreenErrors.ForStatus(status));
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        {
+            return new MemberDialogOutcome(true, ScreenErrors.Network);
+        }
+        finally
+        {
+            this.End();
+        }
+    }
 }

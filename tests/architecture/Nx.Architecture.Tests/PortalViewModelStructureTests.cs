@@ -28,6 +28,7 @@ public sealed partial class PortalViewModelStructureTests
         "Session/PendingSignIn.cs",
         "Screens/MembersScreen.cs",
         "Screens/MemberDialogGate.cs",
+        "Screens/MemberDialogOutcome.cs",
         "Screens/MemberProvisionDialog.cs",
         "Screens/MemberRoleAssignmentDialog.cs",
         "Screens/MemberLockDialog.cs",
@@ -147,6 +148,27 @@ public sealed partial class PortalViewModelStructureTests
                 Assert.False(name.StartsWith("Nx", StringComparison.Ordinal) || name.StartsWith("Core", StringComparison.Ordinal), $"{name} must not start with Nx or Core.");
             }
         }
+    }
+
+    [Fact]
+    public void MemberDialogs_ShareTheGatePipeline()
+    {
+        string screens = Path.Combine(ViewModels, "Screens");
+        string[] dialogs = [.. Directory.EnumerateFiles(screens, "Member*Dialog.cs")];
+        Assert.NotEmpty(dialogs);
+        foreach (string path in dialogs)
+        {
+            string source = File.ReadAllText(path);
+            Assert.Contains("SendAsync(", source, StringComparison.Ordinal);
+            foreach (string forbidden in new[] { "TryBegin(", "IsTransport(", ".End()" })
+            {
+                Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
+            }
+        }
+
+        string gate = File.ReadAllText(Path.Combine(screens, "MemberDialogGate.cs"));
+        Assert.Equal(1, Regex.Count(gate, Regex.Escape("IsTransport("), RegexOptions.CultureInvariant));
+        Assert.Equal(1, Regex.Count(gate, Regex.Escape("ScreenErrors.Network"), RegexOptions.CultureInvariant));
     }
 
     [GeneratedRegex(@"AllowTofuProbe\s*=\s*true", RegexOptions.CultureInvariant)]

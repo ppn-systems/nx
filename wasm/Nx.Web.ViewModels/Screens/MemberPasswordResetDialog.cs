@@ -4,8 +4,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -57,8 +55,7 @@ public sealed class MemberPasswordResetDialog(MemberDialogGate gate, Action<Memb
             return false;
         }
 
-        IIdentitySocketClient? client = gate.TryBegin();
-        if (client is null)
+        if (!gate.IsAvailable)
         {
             return false;
         }
@@ -67,34 +64,23 @@ public sealed class MemberPasswordResetDialog(MemberDialogGate gate, Action<Memb
         if (this.Password.Length == 0 || !string.Equals(this.Password, this.PasswordRepeat, StringComparison.Ordinal))
         {
             this.ErrorKey = "MemberAdmin_Error_Mismatch";
-            gate.End();
             return false;
         }
 
         string password = this.Password;
         this.Password = string.Empty;
         this.PasswordRepeat = string.Empty;
-        try
+        MemberDialogOutcome outcome = await gate
+            .SendAsync(c => c.ResetMemberPasswordAsync(target.MemberId, password, ct))
+            .ConfigureAwait(false);
+        this.ErrorKey = outcome.ErrorKey;
+        if (!outcome.Succeeded)
         {
-            OpStatus status = await client.ResetMemberPasswordAsync(target.MemberId, password, ct).ConfigureAwait(false);
-            if (status != OpStatus.Ok)
-            {
-                this.ErrorKey = ScreenErrors.ForStatus(status);
-                return false;
-            }
-
-            this.Target = null;
-            replaceRow(target, target with { ActiveSessionCount = 0 });
-            return true;
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            this.ErrorKey = ScreenErrors.Network;
             return false;
         }
-        finally
-        {
-            gate.End();
-        }
+
+        this.Target = null;
+        replaceRow(target, target with { ActiveSessionCount = 0 });
+        return true;
     }
 }
