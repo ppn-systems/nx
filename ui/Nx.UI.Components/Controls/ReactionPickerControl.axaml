@@ -1,0 +1,63 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tl="clr-namespace:Nx.UI.ViewModels.Timeline;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Controls.ReactionPickerControl"
+             x:DataType="tl:MessageEntryViewModel">
+    <Button x:Name="TriggerButton"
+            Classes="hover-actions"
+            IsVisible="{Binding HasReactionPicker}"
+            IsEnabled="{Binding IsReactionPickerEnabled}"
+            AutomationProperties.Name="{Binding ReactionPickerAccessibleName}"
+            Width="24"
+            Height="24"
+            Padding="0"
+            CornerRadius="999"
+            Background="{DynamicResource Nx.SurfaceRaised}"
+            BorderBrush="{DynamicResource Nx.BorderStrong}"
+            BorderThickness="1">
+        <Button.Flyout>
+            <Flyout Placement="TopEdgeAlignedRight"
+                    FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                        BorderThickness="1"
+                        CornerRadius="20"
+                        Padding="4">
+                    <ItemsControl x:Name="ReactionChoicesList"
+                                  ItemsSource="{Binding ReactionChoices}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="tl:ReactionChoiceViewModel">
+                                <Button Content="{Binding Emoji}"
+                                        Command="{Binding Command}"
+                                        AutomationProperties.Name="{Binding AccessibleName}"
+                                        Width="32"
+                                        Height="32"
+                                        Padding="0"
+                                        FontSize="20"
+                                        CornerRadius="16"
+                                        HorizontalContentAlignment="Center"
+                                        VerticalContentAlignment="Center"
+                                        Background="Transparent">
+                                    <Button.Styles>
+                                        <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                            <Setter Property="Background" Value="{DynamicResource Nx.SurfaceHover}" />
+                                        </Style>
+                                    </Button.Styles>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </Flyout>
+        </Button.Flyout>
+        <PathIcon Data="{DynamicResource Nx.Icon.ThumbUp}"
+                  Width="11"
+                  Height="11"
+                  Foreground="{DynamicResource Nx.TextSecondary}" />
+    </Button>
+</UserControl>
