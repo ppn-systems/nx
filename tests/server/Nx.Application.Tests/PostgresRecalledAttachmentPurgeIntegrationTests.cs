@@ -104,7 +104,7 @@ public sealed class PostgresRecalledAttachmentPurgeIntegrationTests : IAsyncLife
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(1, result.ObjectsDeferred);
-        Assert.Equal(1L, await _db.AdminScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{obj}' AND status = 3 AND purge_attempts = 1 AND purge_next_attempt_at = '{Iso(now + RetentionPurgeService.Backoff(1))}';").ConfigureAwait(true));
+        Assert.Equal(1L, await _db.AdminScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{obj}' AND status = 3 AND purge_attempts = 1 AND purge_next_attempt_at = '{Iso(now + ObjectDeletionBackoff.Delay(1))}';").ConfigureAwait(true));
     }
 
     [Fact]
