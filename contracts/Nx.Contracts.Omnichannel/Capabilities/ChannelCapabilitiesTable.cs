@@ -23,7 +23,8 @@ public static class ChannelCapabilitiesTable
             new ChannelAttachmentRule("image/webp", ChannelAttachmentCapabilities.ZaloMaxBytes, true),
             new ChannelAttachmentRule("application/pdf", ChannelAttachmentCapabilities.ZaloMaxBytes, false),
         ],
-        AccountLinking.QrLogin);
+        AccountLinking.QrLogin,
+        groups: true);
 
     private static readonly ChannelCapabilities s_facebook = new(
         ChannelKind.FacebookPage,

@@ -231,7 +231,9 @@ column | omni_conversation.channel_account_id uuid notnull=true gen= ident= defa
 column | omni_conversation.contact_id uuid notnull=true gen= ident= default= collation=-
 column | omni_conversation.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | omni_conversation.escalation_count smallint notnull=true gen= ident= default=0 collation=-
+column | omni_conversation.group_member_count integer notnull=true gen= ident= default=0 collation=-
 column | omni_conversation.id uuid notnull=true gen= ident= default= collation=-
+column | omni_conversation.kind smallint notnull=true gen= ident= default=0 collation=-
 column | omni_conversation.last_escalated_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | omni_conversation.last_inbound_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | omni_conversation.last_message_at timestamp with time zone notnull=false gen= ident= default= collation=-
@@ -284,7 +286,9 @@ column | omni_message.provider_cli_message_id text notnull=false gen= ident= def
 column | omni_message.provider_message_id text notnull=false gen= ident= default= collation="default"
 column | omni_message.quoted_message_id uuid notnull=false gen= ident= default= collation=-
 column | omni_message.recalled_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | omni_message.sender_display_name text notnull=false gen= ident= default= collation="default"
 column | omni_message.sender_member_id uuid notnull=false gen= ident= default= collation=-
+column | omni_message.sender_provider_user_id text notnull=false gen= ident= default= collation="default"
 column | omni_message.seq bigint notnull=true gen= ident= default= collation=-
 column | omni_outbound_job.attempts smallint notnull=true gen= ident= default=0 collation=-
 column | omni_outbound_job.channel_account_id uuid notnull=true gen= ident= default= collation=-
@@ -552,6 +556,7 @@ constraint | omni_contact_merge_log omni_contact_merge_log_organization_id_fkey 
 constraint | omni_contact_merge_log omni_contact_merge_log_organization_id_merged_id_fkey FOREIGN KEY (organization_id, merged_id) REFERENCES omni_contact(organization_id, id) deferrable=false validated=true
 constraint | omni_contact_merge_log omni_contact_merge_log_organization_id_survivor_id_fkey FOREIGN KEY (organization_id, survivor_id) REFERENCES omni_contact(organization_id, id) deferrable=false validated=true
 constraint | omni_contact_merge_log omni_contact_merge_log_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | omni_conversation ck_omni_conversation_kind CHECK ((kind = ANY (ARRAY[0, 1]))) deferrable=false validated=true
 constraint | omni_conversation omni_conversation_organization_id_channel_account_id_fkey FOREIGN KEY (organization_id, channel_account_id) REFERENCES omni_channel_account(organization_id, id) deferrable=false validated=true
 constraint | omni_conversation omni_conversation_organization_id_contact_id_fkey FOREIGN KEY (organization_id, contact_id) REFERENCES omni_contact(organization_id, id) deferrable=false validated=true
 constraint | omni_conversation omni_conversation_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true

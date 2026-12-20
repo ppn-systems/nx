@@ -75,6 +75,8 @@ internal static class OmnichannelWireMapper
             IsRecalled = message.RecalledAt is not null,
             CustomerReaction = message.CustomerReaction,
             AgentReaction = message.AgentReaction,
+            SenderProviderUserId = message.SenderProviderUserId,
+            SenderDisplayName = message.SenderDisplayName,
         };
     }
 
@@ -123,6 +125,8 @@ internal static class OmnichannelWireMapper
             LastMessagePreview = summary.LastMessagePreview,
             AssigneeMemberIds = assignees,
             TagIds = tagIds,
+            Kind = c.Kind,
+            GroupMemberCount = c.GroupMemberCount,
         };
     }
 

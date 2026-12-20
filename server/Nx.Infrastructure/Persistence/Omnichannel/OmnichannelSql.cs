@@ -19,14 +19,14 @@ internal static class OmnichannelSql
     private const string ConversationColumns = """
         organization_id, id, channel_account_id, contact_id, provider_thread_id, state, last_seq, last_message_at,
                last_inbound_at, assignee_member_ids, created_at, updated_at,
-               waiting_since, previous_assignee_member_ids, escalation_count::int
+               waiting_since, previous_assignee_member_ids, escalation_count::int, kind, group_member_count
         """;
 
     private const string MessageColumns = """
         organization_id, conversation_id, seq, id, direction, provider_message_id, client_message_id, sender_member_id,
                body, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes,
                delivery_state, created_at, provider_cli_message_id, quoted_message_id, recalled_at, customer_reaction,
-               agent_reaction
+               agent_reaction, sender_provider_user_id, sender_display_name
         """;
 
     private const string CommandColumns = """
@@ -294,27 +294,36 @@ internal static class OmnichannelSql
 
     internal const string InsertConversation = $"""
         INSERT INTO omni_conversation (
-            organization_id, id, channel_account_id, contact_id, provider_thread_id, state, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, {ConversationStateOpen}, $6, $6)
+            organization_id, id, channel_account_id, contact_id, provider_thread_id, state, created_at, updated_at, kind)
+        VALUES ($1, $2, $3, $4, $5, {ConversationStateOpen}, $6, $6, $7)
         ON CONFLICT (organization_id, channel_account_id, provider_thread_id) DO NOTHING;
         """;
 
     internal const string LockConversationByThread = """
-        SELECT id, last_seq
+        SELECT id, last_seq, kind
         FROM omni_conversation
         WHERE organization_id = $1 AND channel_account_id = $2 AND provider_thread_id = $3
         FOR UPDATE;
+        """;
+
+    // A group's member count follows the connector's cached group list; only a group row is ever touched.
+    internal const string UpdateGroupMemberCount = $"""
+        UPDATE omni_conversation
+        SET group_member_count = $3
+        WHERE organization_id = $1 AND id = $2 AND kind = {ChannelConversationKindGroup} AND group_member_count <> $3;
         """;
 
     internal const string InsertProviderMessage = $"""
         INSERT INTO omni_message (
             organization_id, conversation_id, seq, id, direction, provider_message_id, body,
             attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes,
-            delivery_state, created_at, provider_cli_message_id, quoted_message_id)
+            delivery_state, created_at, provider_cli_message_id, quoted_message_id,
+            sender_provider_user_id, sender_display_name)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
                 (SELECT q.id
                  FROM omni_message AS q
-                 WHERE q.organization_id = $1 AND q.conversation_id = $2 AND q.provider_message_id = $15::text AND q.direction <> {MessageDirectionInternalNote}))
+                 WHERE q.organization_id = $1 AND q.conversation_id = $2 AND q.provider_message_id = $15::text AND q.direction <> {MessageDirectionInternalNote}),
+                $16, $17)
         ON CONFLICT (organization_id, conversation_id, provider_message_id) WHERE provider_message_id IS NOT NULL DO NOTHING
         RETURNING seq;
         """;
@@ -434,7 +443,7 @@ internal static class OmnichannelSql
 
     internal const string GetOutboundDispatch = """
         SELECT j.id, j.channel_account_id, j.conversation_id, j.message_id, c.provider_thread_id, m.body, m.attachment_object_id,
-               m.quoted_message_id, j.part
+               m.quoted_message_id, j.part, c.kind
         FROM omni_outbound_job AS j
         JOIN omni_conversation AS c
           ON c.organization_id = j.organization_id AND c.id = j.conversation_id
@@ -677,7 +686,7 @@ internal static class OmnichannelSql
         """;
 
     internal const string GetActionDispatch = $"""
-        SELECT j.id, j.message_id, c.provider_thread_id, m.provider_message_id, m.provider_cli_message_id, j.reaction
+        SELECT j.id, j.message_id, c.provider_thread_id, m.provider_message_id, m.provider_cli_message_id, j.reaction, c.kind
         FROM omni_outbound_job AS j
         JOIN omni_message AS m
           ON m.organization_id = j.organization_id AND m.id = j.message_id
@@ -777,7 +786,7 @@ internal static class OmnichannelSql
                          ORDER BY pm.seq DESC
                          LIMIT 1), ''),
                c.waiting_since, c.previous_assignee_member_ids, c.escalation_count::int,
-               tg.tag_ids, ct.phone_digits <> '', c.last_outbound_at
+               tg.tag_ids, ct.phone_digits <> '', c.last_outbound_at, c.kind, c.group_member_count
         FROM omni_conversation AS c
         CROSS JOIN LATERAL (
             SELECT COALESCE(array_agg(t.tag_id ORDER BY t.tag_id), ARRAY[]::uuid[]) AS tag_ids

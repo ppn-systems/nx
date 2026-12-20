@@ -10,9 +10,11 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -127,6 +129,67 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         ApplyInboundResult next = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "thread-1", "user-1", "msg-2", "Tiếp")).ConfigureAwait(true);
         Assert.True(next.Created);
         Assert.Equal(2, next.Seq);
+    }
+
+    [Fact]
+    public async Task GroupInbound_StoresKindSenderAndMemberCount_AndNeverTouchesTheGroupContactNameOrPhone()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("group-a").ConfigureAwait(true);
+        InboundMessageInput first = NewGroupInbound(account, "g-1", "msg-1", "u-7", "Lan", "gọi em 0912345678 nhé", 42);
+        InboundMessageInput second = NewGroupInbound(account, "g-1", "msg-2", "u-8", "Mai", "ok", 43);
+
+        ApplyInboundResult one = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, first).ConfigureAwait(true);
+        ApplyInboundResult two = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, second).ConfigureAwait(true);
+
+        Assert.Equal(ChannelConversationKind.Group, one.Kind);
+        Assert.False(one.ContactChanged);
+        Assert.Equal(one.ConversationId, two.ConversationId);
+        ConversationRecord conversation = (await _stores.Conversations.GetConversationAsync(organization, one.ConversationId).ConfigureAwait(true))!;
+        Assert.Equal(ChannelConversationKind.Group, conversation.Kind);
+        Assert.Equal(43, conversation.GroupMemberCount);
+        Assert.Equal(2, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{organization.Value}' AND sender_provider_user_id IN ('u-7', 'u-8');").ConfigureAwait(true));
+        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_contact WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal("Nhóm bán hàng", await this.ScalarAsync<string>($"SELECT display_name FROM omni_contact WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(string.Empty, await this.ScalarAsync<string>($"SELECT phone_digits FROM omni_contact WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task GroupInboundOnADirectThread_ThrowsConversationKindMismatch()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("group-mismatch-a").ConfigureAwait(true);
+        _ = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "same-id", "same-id", "msg-1", "xin chào")).ConfigureAwait(true);
+
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewGroupInbound(account, "same-id", "msg-2", "u-7", "Lan", "nhóm", 5))).ConfigureAwait(true);
+
+        Assert.Equal("conversation_kind_mismatch", error.Message);
+        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task GroupConversation_IsNotListedByTheRoutingQueue()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("group-queue-a").ConfigureAwait(true);
+        ApplyInboundResult group = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewGroupInbound(account, "g-1", "msg-1", "u-7", "Lan", "nhóm", 5)).ConfigureAwait(true);
+        ApplyInboundResult direct = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "thread-1", "user-1", "msg-2", "xin chào")).ConfigureAwait(true);
+        PostgresRoutingQueueStore queue = new(_runtimeDataSource!);
+
+        IReadOnlyList<QueuedConversation> queued = await queue.ListQueuedConversationsAsync(organization, account, 10).ConfigureAwait(true);
+
+        QueuedConversation only = Assert.Single(queued);
+        Assert.Equal(direct.ConversationId, only.ConversationId);
+        Assert.NotEqual(group.ConversationId, only.ConversationId);
+    }
+
+    [Fact]
+    public async Task DirectConversationRow_IsKindZero_AfterMigration()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("direct-kind-a").ConfigureAwait(true);
+        ApplyInboundResult direct = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "thread-1", "user-1", "msg-1", "xin chào")).ConfigureAwait(true);
+
+        Assert.Equal(ChannelConversationKind.Direct, direct.Kind);
+        Assert.Equal(0, await this.ScalarAsync<short>($"SELECT kind FROM omni_conversation WHERE organization_id = '{organization.Value}' AND id = '{direct.ConversationId}';").ConfigureAwait(true));
+        Assert.Equal(0, await this.ScalarAsync<int>($"SELECT group_member_count FROM omni_conversation WHERE organization_id = '{organization.Value}' AND id = '{direct.ConversationId}';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -758,6 +821,22 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
             ProviderMessageId = providerMessageId,
             Body = body,
             SentAt = new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero),
+        };
+
+    private static InboundMessageInput NewGroupInbound(Guid account, string groupId, string providerMessageId, string uidFrom, string senderName, string body, int members)
+        => new()
+        {
+            ChannelAccountId = account,
+            ProviderThreadId = groupId,
+            ProviderUserId = "group:" + groupId,
+            DisplayName = "Nhóm bán hàng",
+            ProviderMessageId = providerMessageId,
+            Body = body,
+            SentAt = new DateTimeOffset(2026, 12, 20, 8, 0, 0, TimeSpan.Zero),
+            Kind = ChannelConversationKind.Group,
+            GroupMemberCount = members,
+            SenderProviderUserId = uidFrom,
+            SenderDisplayName = senderName,
         };
 
     private async Task<(OrganizationId Organization, Guid AccountId)> SeedAccountAsync(string slug)

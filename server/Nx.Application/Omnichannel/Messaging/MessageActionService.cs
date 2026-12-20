@@ -91,6 +91,11 @@ public sealed class MessageActionService : IMessageActionService
             return OpStatus.NotFound;
         }
 
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(conversation.Kind))
+        {
+            return OpStatus.Invalid;
+        }
+
         if (!CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context))
         {
             return OpStatus.Forbidden;
@@ -137,6 +142,11 @@ public sealed class MessageActionService : IMessageActionService
         if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
         {
             return OpStatus.NotFound;
+        }
+
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(conversation.Kind))
+        {
+            return OpStatus.Invalid;
         }
 
         ChannelMessageRecord? message = await _messages.GetMessageAsync(context.OrganizationId, messageId, ct).ConfigureAwait(false);
@@ -254,6 +264,12 @@ public sealed class MessageActionService : IMessageActionService
         long newReadSeq,
         CancellationToken ct)
     {
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(conversation.Kind))
+        {
+            // Opening a group never sends a seen receipt: the command would address the group id as a user thread.
+            return;
+        }
+
         if (newReadSeq <= previousReadSeq || (!CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context)))
         {
             return;

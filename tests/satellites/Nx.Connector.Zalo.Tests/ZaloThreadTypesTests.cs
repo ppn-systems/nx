@@ -18,6 +18,13 @@ public sealed class ZaloThreadTypesTests
         => Assert.Equal(ZaloThreadType.Group, ZaloThreadTypes.ForConversation(true));
 
     [Fact]
+    public void IsGroup_True_ForGroup_False_ForUser()
+    {
+        Assert.True(ZaloThreadTypes.IsGroup(ZaloThreadType.Group));
+        Assert.False(ZaloThreadTypes.IsGroup(ZaloThreadType.User));
+    }
+
+    [Fact]
     public void Direct_IsUser()
         => Assert.Equal(ZaloThreadType.User, ZaloThreadTypes.Direct);
 }

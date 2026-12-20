@@ -56,6 +56,12 @@ internal static class SqlEnumValues
     public const string ConversationStateOpen = "1";
     public const string ConversationStateResolved = "3";
 
+    /// <summary>Pinned to <see cref="Nx.Contracts.Omnichannel.ChannelConversationKind.Direct"/>.</summary>
+    public const string ChannelConversationKindDirect = "0";
+
+    /// <summary>Pinned to <see cref="Nx.Contracts.Omnichannel.ChannelConversationKind.Group"/>.</summary>
+    public const string ChannelConversationKindGroup = "1";
+
     public const string RoutingModeRoundRobin = "3";
     public const string RoutingModeLoadBalanced = "4";
 

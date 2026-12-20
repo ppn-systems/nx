@@ -63,6 +63,11 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                     _ = await lockReader.ReadAsync(ct).ConfigureAwait(false);
                     conversationId = lockReader.GetGuid(0);
                     lastSeq = lockReader.GetInt64(1);
+                    if ((ChannelConversationKind)(byte)lockReader.GetInt16(2) != input.Kind)
+                    {
+                        // A group id and a user id share the thread key space; never mix kinds in one conversation.
+                        throw new InvalidOperationException("conversation_kind_mismatch");
+                    }
                 }
             }
 
@@ -89,6 +94,8 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 Add(insert, sentAt);
                 Add(insert, string.IsNullOrEmpty(input.ProviderCliMessageId) ? null : input.ProviderCliMessageId);
                 Add(insert, string.IsNullOrEmpty(input.QuotedProviderMessageId) ? null : input.QuotedProviderMessageId);
+                Add(insert, string.IsNullOrEmpty(input.SenderProviderUserId) ? null : input.SenderProviderUserId);
+                Add(insert, string.IsNullOrEmpty(input.SenderDisplayName) ? null : input.SenderDisplayName);
 
                 object? inserted = await insert.ExecuteScalarAsync(ct).ConfigureAwait(false);
                 created = inserted is not null;
@@ -123,7 +130,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 }
 
                 await session.CommitAsync(ct).ConfigureAwait(false);
-                return new ApplyInboundResult(false, conversationId, replaySeq, replayId);
+                return new ApplyInboundResult(false, conversationId, replaySeq, replayId, false, input.Kind);
             }
 
             using (NpgsqlCommand update = new(OmnichannelSql.UpdateConversationAfterMessage, session.Connection, session.Transaction))
@@ -139,7 +146,29 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             }
 
             bool contactChanged = false;
-            if (!input.IsSelf)
+            if (input.Kind == ChannelConversationKind.Group)
+            {
+                // The group contact carries the group title only: never a sender's name, avatar or phone.
+                if (!string.IsNullOrWhiteSpace(input.DisplayName))
+                {
+                    using NpgsqlCommand title = new(OmnichannelSql.UpdateContactProviderName, session.Connection, session.Transaction);
+                    Add(title, organizationId.Value);
+                    Add(title, contactId);
+                    Add(title, input.DisplayName);
+                    Add(title, now);
+                    _ = await title.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+
+                if (input.GroupMemberCount > 0)
+                {
+                    using NpgsqlCommand members = new(OmnichannelSql.UpdateGroupMemberCount, session.Connection, session.Transaction);
+                    Add(members, organizationId.Value);
+                    Add(members, conversationId);
+                    Add(members, input.GroupMemberCount);
+                    _ = await members.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+            }
+            else if (!input.IsSelf)
             {
                 using (NpgsqlCommand profile = new(OmnichannelSql.UpdateIdentityProfile, session.Connection, session.Transaction))
                 {
@@ -174,7 +203,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new ApplyInboundResult(true, conversationId, seq, messageId, contactChanged);
+            return new ApplyInboundResult(true, conversationId, seq, messageId, contactChanged, input.Kind);
         }
     }
 
@@ -262,8 +291,10 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         Add(cmd, contactId);
         Add(cmd, input.ProviderThreadId);
         Add(cmd, now);
+        Add(cmd, (short)input.Kind);
         _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
+
     private static void Add(NpgsqlCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

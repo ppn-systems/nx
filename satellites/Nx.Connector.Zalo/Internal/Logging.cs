@@ -26,9 +26,6 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5204, Level = LogLevel.Warning, Message = "Account {ChannelAccountId} moved to state {State} (reason {Reason}).")]
     public static partial void AccountStateChanged(this ILogger logger, Guid channelAccountId, ChannelAccountState state, string reason);
 
-    [LoggerMessage(EventId = 5205, Level = LogLevel.Debug, Message = "Dropped group-thread message for account {ChannelAccountId} (total dropped {Dropped}).")]
-    public static partial void GroupDropped(this ILogger logger, Guid channelAccountId, long dropped);
-
     [LoggerMessage(EventId = 5206, Level = LogLevel.Warning, Message = "Failed to process inbound message for account {ChannelAccountId}.")]
     public static partial void InboundFailed(this ILogger logger, Exception exception, Guid channelAccountId);
 
@@ -109,4 +106,10 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5244, Level = LogLevel.Warning, Message = "History backfill for account {ChannelAccountId} failed; it is retried on the next reconnect.")]
     public static partial void BackfillFailed(this ILogger logger, Exception exception, Guid channelAccountId);
+
+    [LoggerMessage(EventId = 5245, Level = LogLevel.Debug, Message = "Group directory refreshed for account {ChannelAccountId}: {Groups} groups.")]
+    public static partial void GroupDirectoryRefreshed(this ILogger logger, Guid channelAccountId, int groups);
+
+    [LoggerMessage(EventId = 5246, Level = LogLevel.Warning, Message = "Group directory refresh failed for account {ChannelAccountId} ({Failure}); the stale list is kept.")]
+    public static partial void GroupDirectoryRefreshFailed(this ILogger logger, Guid channelAccountId, string failure);
 }

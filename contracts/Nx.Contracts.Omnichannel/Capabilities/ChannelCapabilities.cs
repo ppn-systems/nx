@@ -15,6 +15,7 @@ public sealed record ChannelCapabilities
     /// <param name="maxTextChars">Longest caption sent as its own text part, or <see langword="null"/> for no cap.</param>
     /// <param name="attachments">Outbound attachment rules; content types must be unique (case-insensitive).</param>
     /// <param name="linking">How an account is linked to the provider.</param>
+    /// <param name="groups">Whether the platform has multi-party conversations the account belongs to.</param>
     /// <exception cref="ArgumentNullException"><paramref name="attachments"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">An attachment content type repeats.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTextChars"/> is not positive.</exception>
@@ -23,7 +24,8 @@ public sealed record ChannelCapabilities
         RecallCapability? recall,
         int? maxTextChars,
         IReadOnlyList<ChannelAttachmentRule> attachments,
-        AccountLinking linking)
+        AccountLinking linking,
+        bool groups = false)
     {
         ArgumentNullException.ThrowIfNull(attachments);
         if (maxTextChars is int cap && cap <= 0)
@@ -51,6 +53,7 @@ public sealed record ChannelCapabilities
         this.MaxTextChars = maxTextChars;
         this.Attachments = copy;
         this.Linking = linking;
+        this.Groups = groups;
     }
 
     /// <summary>Gets the platform.</summary>
@@ -67,6 +70,9 @@ public sealed record ChannelCapabilities
 
     /// <summary>Gets how an account is linked to the provider.</summary>
     public AccountLinking Linking { get; }
+
+    /// <summary>Gets a value indicating whether the platform has multi-party conversations the account belongs to.</summary>
+    public bool Groups { get; }
 
     /// <summary>Capabilities of a kind with no table row: no recall, no cap, no attachments and no linking flow.</summary>
     /// <param name="kind">The kind with no row.</param>

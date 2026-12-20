@@ -46,7 +46,8 @@ public sealed class SatelliteHotPathStructureTests
             Assert.DoesNotContain(forbidden, text, StringComparison.Ordinal);
         }
 
-        Assert.Contains("DroppedGroups", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("DroppedGroup", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("GroupDropped", Read("satellites/Nx.Connector.Zalo/Internal/Logging.cs"), StringComparison.Ordinal);
     }
 
     [Fact]
