@@ -4,6 +4,7 @@
 using System;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Omnichannel;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
 
 namespace Nx.UI.ViewModels.Timeline;
@@ -39,6 +40,7 @@ internal static class MessageActionPolicy
             return recall is not null
                 && authority.CanHandle
                 && !room.IsOverseeReadOnly
+                && GroupConversationPolicy.AllowsOutbound(room)
                 && !msg.IsRecalled
                 && !msg.IsInternalNote
                 && !msg.IsSystem

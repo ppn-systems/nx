@@ -9,6 +9,25 @@ namespace Nx.Socket.Omnichannel;
 /// <summary>
 /// Immutable client-side snapshot of an omnichannel message or internal note.
 /// </summary>
+/// <param name="MessageId">Wire field of the same name.</param>
+/// <param name="ConversationId">Wire field of the same name.</param>
+/// <param name="Seq">Wire field of the same name.</param>
+/// <param name="Direction">Wire field of the same name.</param>
+/// <param name="SenderMemberId">Wire field of the same name.</param>
+/// <param name="ClientMessageId">Wire field of the same name.</param>
+/// <param name="Body">Wire field of the same name.</param>
+/// <param name="AttachmentObjectId">Wire field of the same name.</param>
+/// <param name="AttachmentFileName">Wire field of the same name.</param>
+/// <param name="AttachmentContentType">Wire field of the same name.</param>
+/// <param name="AttachmentSizeBytes">Wire field of the same name.</param>
+/// <param name="DeliveryState">Wire field of the same name.</param>
+/// <param name="CreatedAtUnixMs">Wire field of the same name.</param>
+/// <param name="QuotedMessageId">Wire field of the same name.</param>
+/// <param name="IsRecalled">Wire field of the same name.</param>
+/// <param name="CustomerReaction">Wire field of the same name.</param>
+/// <param name="AgentReaction">Wire field of the same name.</param>
+/// <param name="SenderProviderUserId">Provider-side sender id for an inbound group message; empty otherwise.</param>
+/// <param name="SenderDisplayName">Provider-side sender display name for an inbound group message; empty when unknown.</param>
 public sealed record ChannelMessageSnapshot(
     Guid MessageId,
     Guid ConversationId,
@@ -26,4 +45,6 @@ public sealed record ChannelMessageSnapshot(
     Guid QuotedMessageId,
     bool IsRecalled,
     Reaction CustomerReaction,
-    Reaction AgentReaction);
+    Reaction AgentReaction,
+    string SenderProviderUserId = "",
+    string SenderDisplayName = "");

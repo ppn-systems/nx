@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Omnichannel;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
@@ -126,7 +127,7 @@ public sealed partial class ShareMessageModalViewModel : ObservableObject
         for (int i = 0; i < rooms.Count; i++)
         {
             ConversationRoomItem r = rooms[i];
-            if (r.IsOverseeReadOnly)
+            if (r.IsOverseeReadOnly || !GroupConversationPolicy.AllowsOutbound(r))
             {
                 continue;
             }

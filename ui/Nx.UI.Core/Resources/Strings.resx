@@ -2118,4 +2118,13 @@
   <data name="ChannelBodyUnsupported" xml:space="preserve">
     <value>Tin nhắn chưa hỗ trợ — xem trên điện thoại</value>
   </data>
+  <data name="GroupConversationFallbackTitle" xml:space="preserve">
+    <value>Nhóm</value>
+  </data>
+  <data name="GroupSenderFallbackName" xml:space="preserve">
+    <value>Thành viên</value>
+  </data>
+  <data name="GroupReplyUnavailableText" xml:space="preserve">
+    <value>Hội thoại nhóm hiện chỉ có thể xem, chưa thể trả lời.</value>
+  </data>
 </root>

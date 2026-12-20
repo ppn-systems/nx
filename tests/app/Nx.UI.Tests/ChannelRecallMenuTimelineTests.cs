@@ -192,13 +192,16 @@ public sealed class ChannelRecallMenuTimelineTests
         private readonly Action<ChatMessageItem> _raise;
         private readonly Action<OmnichannelPermissionSet> _raisePermissions;
 
-        private Harness(WorkspaceViewModel vm, LocalizationService loc, Action<ChatMessageItem> raise, Action<OmnichannelPermissionSet> raisePermissions)
+        private Harness(IWorkspaceSession session, WorkspaceViewModel vm, LocalizationService loc, Action<ChatMessageItem> raise, Action<OmnichannelPermissionSet> raisePermissions)
         {
+            this.Session = session;
             this.Vm = vm;
             this.Loc = loc;
             _raise = raise;
             _raisePermissions = raisePermissions;
         }
+
+        public IWorkspaceSession Session { get; }
 
         public WorkspaceViewModel Vm { get; }
 
@@ -217,7 +220,9 @@ public sealed class ChannelRecallMenuTimelineTests
             bool handle = true,
             bool oversee = false,
             bool assign = false,
-            RoomMemberRole role = RoomMemberRole.Member)
+            RoomMemberRole role = RoomMemberRole.Member,
+            bool group = false,
+            int groupMemberCount = 5)
         {
             IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
             _ = session.Account.Returns(new ServerAccountDescriptor
@@ -252,9 +257,11 @@ public sealed class ChannelRecallMenuTimelineTests
             {
                 RoomId = s_room,
                 Section = external ? WorkspaceSection.Omnichannel : WorkspaceSection.InternalChat,
-                Kind = external ? ConversationKind.Direct : ConversationKind.PublicChannel,
+                Kind = group ? ConversationKind.ExternalCustomer : external ? ConversationKind.Direct : ConversationKind.PublicChannel,
                 ExternalChannel = kind,
                 IsOverseeReadOnly = oversee,
+                IsGroup = group,
+                GroupMemberCount = group ? groupMemberCount : 0,
                 Title = "Khách",
                 MyRole = role,
                 LastSeq = 1,
@@ -277,6 +284,7 @@ public sealed class ChannelRecallMenuTimelineTests
             await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
 
             return new Harness(
+                session,
                 vm,
                 loc,
                 m => session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(m),
