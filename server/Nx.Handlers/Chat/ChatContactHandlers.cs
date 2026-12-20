@@ -2,13 +2,10 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Chat;
-using Nx.Abstractions.Context;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.C2S;
 using Nx.Contracts.Chat.S2C;
@@ -43,24 +40,15 @@ public sealed class ChatContactHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(10_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleSyncContactsAsync(IPacketContext<SyncContacts> context)
+    public ValueTask HandleSyncContactsAsync(IPacketContext<SyncContacts> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await SendSyncContactsErrorAsync(sender, OpStatus.Unauthorized, ct).ConfigureAwait(false);
-            return;
-        }
-
-        SyncContactsResult result = await _contacts.SyncContactsAsync(rc, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<SyncContactsReply, SyncContactsResult>(
-            sender,
-            result,
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<SyncContacts, SyncContactsReply, IContactRelationshipService, SyncContactsResult>(
+            context,
+            _registry,
+            _contacts,
+            static (rc, contacts, ct) => contacts.SyncContactsAsync(rc, ct),
             static (reply, res) =>
             {
                 reply.Status = res.Status;
@@ -70,7 +58,15 @@ public sealed class ChatContactHandlers
                 reply.OutgoingRequests = res.Status == OpStatus.Ok ? ChatWireMapper.ToWireFriendRequests(res.OutgoingRequests) : [];
                 reply.RoomInvitations = res.Status == OpStatus.Ok ? ChatWireMapper.ToWireRoomInvitations(res.RoomInvitations) : [];
             },
-            ct).ConfigureAwait(false);
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.AllowStrangerMessages = true;
+                reply.Friends = [];
+                reply.IncomingRequests = [];
+                reply.OutgoingRequests = [];
+                reply.RoomInvitations = [];
+            });
     }
 
     /// <summary>Opcode <c>0x2062</c>. Sends an intra-organization friend request or auto-accepts a reciprocal pending request.</summary>
@@ -80,37 +76,30 @@ public sealed class ChatContactHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleSendFriendRequestAsync(IPacketContext<SendFriendRequest> context)
+    public ValueTask HandleSendFriendRequestAsync(IPacketContext<SendFriendRequest> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         MemberId targetMemberId = new(context.Packet.TargetMemberId);
         string greeting = context.Packet.Greeting;
         string source = FriendRequestSourceNames.ToName(context.Packet.Source);
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await SendFriendRequestErrorAsync(sender, OpStatus.Unauthorized, ct).ConfigureAwait(false);
-            return;
-        }
-
-        SendFriendRequestResult result = await _contacts
-            .SendFriendRequestAsync(rc, targetMemberId, greeting, source, ct)
-            .ConfigureAwait(false);
-
-        await PacketReplies.ReplyAsync<SendFriendRequestReply, SendFriendRequestResult>(
-            sender,
-            result,
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<SendFriendRequest, SendFriendRequestReply, (IContactRelationshipService Contacts, MemberId TargetMemberId, string Greeting, string Source), SendFriendRequestResult>(
+            context,
+            _registry,
+            (_contacts, targetMemberId, greeting, source),
+            static (rc, state, ct) => state.Contacts.SendFriendRequestAsync(rc, state.TargetMemberId, state.Greeting, state.Source, ct),
             static (reply, res) =>
             {
                 reply.Status = res.Status;
                 reply.RequestId = res.RequestId.Value;
                 reply.AutoAccepted = res.AutoAccepted;
             },
-            ct).ConfigureAwait(false);
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.RequestId = Guid.Empty;
+                reply.AutoAccepted = false;
+            });
     }
 
     /// <summary>Opcode <c>0x2064</c>. Accepts or rejects an incoming friend request.</summary>
@@ -229,31 +218,4 @@ public sealed class ChatContactHandlers
             (_contacts, allowStrangerMessages),
             static (rc, state, ct) => state._contacts.SetStrangerMessagingPrivacyAsync(rc, state.allowStrangerMessages, ct));
     }
-
-    private static ValueTask SendSyncContactsErrorAsync(IPacketSender sender, OpStatus status, CancellationToken ct)
-        => PacketReplies.ReplyAsync<SyncContactsReply, OpStatus>(
-            sender,
-            status,
-            static (reply, s) =>
-            {
-                reply.Status = s;
-                reply.AllowStrangerMessages = true;
-                reply.Friends = [];
-                reply.IncomingRequests = [];
-                reply.OutgoingRequests = [];
-                reply.RoomInvitations = [];
-            },
-            ct);
-
-    private static ValueTask SendFriendRequestErrorAsync(IPacketSender sender, OpStatus status, CancellationToken ct)
-        => PacketReplies.ReplyAsync<SendFriendRequestReply, OpStatus>(
-            sender,
-            status,
-            static (reply, s) =>
-            {
-                reply.Status = s;
-                reply.RequestId = Guid.Empty;
-                reply.AutoAccepted = false;
-            },
-            ct);
 }

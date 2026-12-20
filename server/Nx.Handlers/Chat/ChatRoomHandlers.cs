@@ -3,13 +3,10 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Chat;
-using Nx.Abstractions.Context;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.C2S;
 using Nx.Contracts.Chat.S2C;
@@ -47,23 +44,18 @@ public sealed class ChatRoomHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleOpenDirectRoomAsync(IPacketContext<OpenDirectRoom> context)
+    public ValueTask HandleOpenDirectRoomAsync(IPacketContext<OpenDirectRoom> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         MemberId peerMemberId = new(context.Packet.PeerMemberId);
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await SendOpenRoomErrorAsync(sender, OpStatus.Unauthorized, ct).ConfigureAwait(false);
-            return;
-        }
-
-        OpenRoomResult result = await _creation.OpenDirectRoomAsync(rc, peerMemberId, ct).ConfigureAwait(false);
-        await SendOpenRoomResultAsync(sender, result, ct).ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<OpenDirectRoom, OpenRoomReply, (IRoomCreationService Creation, MemberId PeerMemberId), OpenRoomResult>(
+            context,
+            _registry,
+            (_creation, peerMemberId),
+            static (rc, state, ct) => state.Creation.OpenDirectRoomAsync(rc, state.PeerMemberId, ct),
+            FillOpenRoomReply,
+            static (reply, _) => FillOpenRoomUnauthorized(reply));
     }
 
     /// <summary>Opcode <c>0x2002</c>. Creates a public or private channel.</summary>
@@ -73,23 +65,18 @@ public sealed class ChatRoomHandlers
     [PacketRateLimit(10, 5)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleCreateChannelAsync(IPacketContext<CreateChannel> context)
+    public ValueTask HandleCreateChannelAsync(IPacketContext<CreateChannel> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         CreateChannelCommand command = ChatWireMapper.ToCreateChannelCommand(context.Packet);
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await SendOpenRoomErrorAsync(sender, OpStatus.Unauthorized, ct).ConfigureAwait(false);
-            return;
-        }
-
-        OpenRoomResult result = await _creation.CreateChannelAsync(rc, command, ct).ConfigureAwait(false);
-        await SendOpenRoomResultAsync(sender, result, ct).ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<CreateChannel, OpenRoomReply, (IRoomCreationService Creation, CreateChannelCommand Command), OpenRoomResult>(
+            context,
+            _registry,
+            (_creation, command),
+            static (rc, state, ct) => state.Creation.CreateChannelAsync(rc, state.Command, ct),
+            FillOpenRoomReply,
+            static (reply, _) => FillOpenRoomUnauthorized(reply));
     }
 
     /// <summary>Opcode <c>0x2004</c>. Joins a public channel in the caller's organization.</summary>
@@ -150,31 +137,19 @@ public sealed class ChatRoomHandlers
             static (rc, state, ct) => state._membership.LeaveRoomAsync(rc, state.roomId, ct));
     }
 
-    private static ValueTask SendOpenRoomErrorAsync(IPacketSender sender, OpStatus status, CancellationToken ct)
+    private static void FillOpenRoomReply(OpenRoomReply reply, OpenRoomResult result)
     {
-        return PacketReplies.ReplyAsync<OpenRoomReply, OpStatus>(
-            sender,
-            status,
-            static (reply, s) =>
-            {
-                reply.Status = s;
-                reply.RoomId = Guid.Empty;
-                reply.Kind = RoomKind.Direct;
-                reply.LastSeq = 0;
-            },
-            ct);
+        reply.Status = result.Status;
+        reply.RoomId = result.RoomId.Value;
+        reply.Kind = result.Kind;
+        reply.LastSeq = result.LastSeq;
     }
 
-    private static ValueTask SendOpenRoomResultAsync(IPacketSender sender, OpenRoomResult result, CancellationToken ct)
-        => PacketReplies.ReplyAsync<OpenRoomReply, OpenRoomResult>(
-            sender,
-            result,
-            static (reply, res) =>
-            {
-                reply.Status = res.Status;
-                reply.RoomId = res.RoomId.Value;
-                reply.Kind = res.Kind;
-                reply.LastSeq = res.LastSeq;
-            },
-            ct);
+    private static void FillOpenRoomUnauthorized(OpenRoomReply reply)
+    {
+        reply.Status = OpStatus.Unauthorized;
+        reply.RoomId = Guid.Empty;
+        reply.Kind = RoomKind.Direct;
+        reply.LastSeq = 0;
+    }
 }

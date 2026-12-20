@@ -3,12 +3,10 @@
 
 using System;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Chat;
-using Nx.Abstractions.Context;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.C2S;
 using Nx.Contracts.Chat.S2C;
@@ -68,43 +66,33 @@ public sealed class ChatPresenceHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleGetRoomReadStatesAsync(IPacketContext<GetRoomReadStates> context)
+    public ValueTask HandleGetRoomReadStatesAsync(IPacketContext<GetRoomReadStates> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         Guid roomGuid = context.Packet.RoomId;
-
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await SendGetRoomReadStatesReplyAsync(sender, OpStatus.Unauthorized, roomGuid, default, ct).ConfigureAwait(false);
-            return;
-        }
-
-        (OpStatus status, RoomReadStates states) = await _presence
-            .GetRoomReadStatesAsync(rc, new RoomId(roomGuid), ct)
-            .ConfigureAwait(false);
-        await SendGetRoomReadStatesReplyAsync(sender, status, roomGuid, states, ct).ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetRoomReadStates, GetRoomReadStatesReply, (IRoomPresenceService Presence, Guid RoomGuid), (OpStatus Status, RoomReadStates States, Guid RoomGuid)>(
+            context,
+            _registry,
+            (_presence, roomGuid),
+            static async (rc, state, ct) =>
+            {
+                (OpStatus status, RoomReadStates states) = await state.Presence
+                    .GetRoomReadStatesAsync(rc, new RoomId(state.RoomGuid), ct)
+                    .ConfigureAwait(false);
+                return (status, states, state.RoomGuid);
+            },
+            static (reply, res) => FillReadStatesReply(reply, res.Status, res.RoomGuid, res.States),
+            static (reply, state) => FillReadStatesReply(reply, OpStatus.Unauthorized, state.RoomGuid, default));
     }
 
-    private static ValueTask SendGetRoomReadStatesReplyAsync(
-        IPacketSender sender,
-        OpStatus status,
-        Guid roomId,
-        RoomReadStates states,
-        CancellationToken ct)
-        => PacketReplies.ReplyAsync<GetRoomReadStatesReply, (OpStatus Status, Guid RoomId, RoomReadStates States)>(
-            sender,
-            (status, roomId, states),
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.RoomId = state.RoomId;
-                reply.ReceiptsEnabled = state.States.ReceiptsEnabled;
-                reply.IsAggregate = state.States.IsAggregate;
-                reply.MemberIds = state.States.MemberIds is null ? [] : [.. state.States.MemberIds.Select(static m => m.Value)];
-                reply.ReadSeqs = state.States.ReadSeqs is null ? [] : [.. state.States.ReadSeqs];
-            },
-            ct);
+    private static void FillReadStatesReply(GetRoomReadStatesReply reply, OpStatus status, Guid roomId, RoomReadStates states)
+    {
+        reply.Status = status;
+        reply.RoomId = roomId;
+        reply.ReceiptsEnabled = states.ReceiptsEnabled;
+        reply.IsAggregate = states.IsAggregate;
+        reply.MemberIds = states.MemberIds is null ? [] : [.. states.MemberIds.Select(static m => m.Value)];
+        reply.ReadSeqs = states.ReadSeqs is null ? [] : [.. states.ReadSeqs];
+    }
 }
