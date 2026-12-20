@@ -19,6 +19,7 @@ namespace Nx.Client.Sessions;
 /// <param name="RoleSlugs">Role slugs.</param>
 /// <param name="EffectivePermissions">Effective permission nodes.</param>
 /// <param name="MustChangePassword">Whether the member must change the password.</param>
+/// <param name="IsOrganizationAdmin">Server-computed organization Admin/Owner flag.</param>
 public readonly record struct SessionAuthReply(
     OpStatus Status,
     IdentityAuthFailure Failure,
@@ -29,7 +30,8 @@ public readonly record struct SessionAuthReply(
     string DisplayName,
     string[] RoleSlugs,
     string[] EffectivePermissions,
-    bool MustChangePassword)
+    bool MustChangePassword,
+    bool IsOrganizationAdmin = false)
 {
     /// <summary>Never contains the token.</summary>
     public override string ToString()

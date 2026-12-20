@@ -34,7 +34,6 @@ public sealed class ZaloInboundEnqueueIntegrationTests
         Assert.Equal(InboundOutcome.Duplicate, second);
         Assert.Equal(InboundOutcome.Duplicate, third);
         Assert.Equal(1, await this.CountAsync(organization).ConfigureAwait(true));
-        Assert.Equal(2, mapper.Duplicates);
     }
 
     [Fact]

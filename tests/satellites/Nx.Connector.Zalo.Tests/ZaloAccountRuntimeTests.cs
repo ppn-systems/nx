@@ -72,7 +72,7 @@ public sealed class ZaloAccountRuntimeTests : IDisposable
 
         _ = _accounts.Received(1).SetChannelAccountStateAsync(_organization, _account, ChannelAccountState.NeedsRelogin, "session_expired", Arg.Any<CancellationToken>());
         _ = _api.Received(1).LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>());
-        Assert.True(runtime.IsStopped);
+        Assert.True(runtime.Completion.IsCompleted);
         Assert.Null(runtime.Session);
     }
 

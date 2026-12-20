@@ -177,12 +177,14 @@ public sealed class ProtocolContractGuardTests
                 DisplayName = "Nguyen Van Dat",
                 RoleSlugs = ["owner"],
                 EffectivePermissions = ["a.b", "c.d"],
+                IsOrganizationAdmin = true,
             },
             MustChangePassword = true,
             HomeNodeWebSocketUrl = "wss://h/ws/",
         };
         using SignInWithPasswordReply copy = SignInWithPasswordReply.Deserialize(reply.Serialize());
         Assert.Equal(OpStatus.Ok, copy.Status);
+        Assert.True(copy.Principal.IsOrganizationAdmin);
         Assert.Equal(IdentityAuthFailure.None, copy.Failure);
         Assert.Equal("nxs_x", copy.SessionToken);
         Assert.Equal(organizationId, copy.Principal.OrganizationId);
@@ -251,6 +253,7 @@ public sealed class ProtocolContractGuardTests
                 DisplayName = "Nguyen Van Dat",
                 RoleSlugs = ["owner"],
                 EffectivePermissions = ["a.b", "c.d"],
+                IsOrganizationAdmin = true,
             },
         };
         using AuthenticateSessionReply authReplyCopy = AuthenticateSessionReply.Deserialize(authReply.Serialize());
@@ -261,6 +264,7 @@ public sealed class ProtocolContractGuardTests
         Assert.Equal("Nguyen Van Dat", authReplyCopy.Principal.DisplayName);
         Assert.Equal(["owner"], authReplyCopy.Principal.RoleSlugs);
         Assert.Equal(["a.b", "c.d"], authReplyCopy.Principal.EffectivePermissions);
+        Assert.True(authReplyCopy.Principal.IsOrganizationAdmin);
 
         using SignOutSession signOut = new() { AllDevices = true };
         using SignOutSession signOutCopy = SignOutSession.Deserialize(signOut.Serialize());
@@ -280,11 +284,13 @@ public sealed class ProtocolContractGuardTests
             RoleSlugs = ["admin", "auditor"],
             EffectivePermissions = ["chat.*", "compliance.oversee.read"],
             PermissionEpoch = 3,
+            IsOrganizationAdmin = true,
         };
         using MemberPermissionsChangedEvent permCopy = MemberPermissionsChangedEvent.Deserialize(permChanged.Serialize());
         Assert.Equal(["admin", "auditor"], permCopy.RoleSlugs);
         Assert.Equal(["chat.*", "compliance.oversee.read"], permCopy.EffectivePermissions);
         Assert.Equal(3, permCopy.PermissionEpoch);
+        Assert.True(permCopy.IsOrganizationAdmin);
 
         using SignInWithPassword pwdSignIn = new()
         {

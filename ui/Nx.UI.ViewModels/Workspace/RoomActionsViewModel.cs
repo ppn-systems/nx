@@ -34,6 +34,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         TimeProvider time,
         IActiveRoomContext room,
         Func<bool> canManage,
+        Func<bool> callerIsOrganizationAdmin,
         Action<ConversationRoomItem> applyRoom,
         Action refreshConversationList,
         Action<ConversationRoomItem> historyCleared,
@@ -44,6 +45,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(canManage);
+        ArgumentNullException.ThrowIfNull(callerIsOrganizationAdmin);
         ArgumentNullException.ThrowIfNull(applyRoom);
         ArgumentNullException.ThrowIfNull(refreshConversationList);
         ArgumentNullException.ThrowIfNull(historyCleared);
@@ -59,7 +61,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         _removeFromList = removeFromList;
         this.NotifyLevel = new RoomNotifyLevelViewModel(session, localization, room, applyRoom, refreshConversationList);
         this.Disappearing = new RoomDisappearingViewModel(localization, room, this.CommitDisappearingAsync);
-        this.SharingBlocked = new RoomSharingBlockedViewModel(session, localization, room, canManage, applyRoom);
+        this.SharingBlocked = new RoomSharingBlockedViewModel(session, localization, room, canManage, callerIsOrganizationAdmin, applyRoom);
     }
 
     /// <summary>Per-room notification level modal.</summary>

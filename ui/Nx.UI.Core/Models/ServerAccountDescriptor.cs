@@ -39,4 +39,10 @@ public sealed record ServerAccountDescriptor
     /// Flattened permission nodes granted at sign-in. Empty means nothing is granted (fail closed).
     /// </summary>
     public IReadOnlySet<string> EffectivePermissions { get; init; } = new HashSet<string>();
+
+    /// <summary>
+    /// Server-computed organization Admin/Owner flag. False means not an organization administrator (fail closed);
+    /// the client never derives it from role slugs.
+    /// </summary>
+    public bool IsOrganizationAdmin { get; init; }
 }

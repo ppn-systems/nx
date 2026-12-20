@@ -19,7 +19,8 @@ public readonly record struct SessionAuthOutcome(
     Guid DeviceSessionId,
     string DisplayName,
     string[]? RoleSlugs = null,
-    string[]? EffectivePermissions = null)
+    string[]? EffectivePermissions = null,
+    bool IsOrganizationAdmin = false)
 {
     /// <summary>Gets a value indicating whether session authentication succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;

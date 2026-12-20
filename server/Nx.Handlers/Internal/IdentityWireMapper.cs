@@ -53,6 +53,7 @@ internal static class IdentityWireMapper
             DisplayName = displayName,
             RoleSlugs = [.. permissions.RoleSlugs],
             EffectivePermissions = [.. permissions.FlattenedPermissions],
+            IsOrganizationAdmin = permissions.IsOrganizationAdminOrOwner,
         };
 
     public static OrganizationRoleDefinitionWire[] ToWireRoles(IReadOnlyList<OrganizationRoleDefinition> roles)

@@ -228,6 +228,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _loc, _time,
             this,
             () => this.CanManageActiveRoom,
+            () => this.Account.IsOrganizationAdmin,
             this.UpdateCachedRoom,
             this.RefreshConversationList,
             this.ApplyRoomHistoryCleared,

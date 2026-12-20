@@ -19,30 +19,35 @@ public sealed partial class RoomSharingBlockedViewModel : ObservableObject
     private readonly IRoomManagementWorkspaceSession _session;
     private readonly IActiveRoomContext _room;
     private readonly Func<bool> _canManage;
+    private readonly Func<bool> _callerIsOrganizationAdmin;
     private readonly Action<ConversationRoomItem> _applyRoom;
 
     /// <summary>Initializes a new <see cref="RoomSharingBlockedViewModel"/>.</summary>
     /// <param name="session">Narrow session port used to store the flag.</param>
     /// <param name="localization">Localized resource accessor.</param>
     /// <param name="room">Read-only view of the active room.</param>
-    /// <param name="canManage">Whether the caller may change room settings.</param>
+    /// <param name="canManage">Whether the caller is a room Owner/Moderator of the active room.</param>
+    /// <param name="callerIsOrganizationAdmin">Server-computed organization Admin/Owner flag of the caller.</param>
     /// <param name="applyRoom">Invoked with the updated room after the server accepted the change.</param>
     public RoomSharingBlockedViewModel(
         IRoomManagementWorkspaceSession session,
         LocalizationService localization,
         IActiveRoomContext room,
         Func<bool> canManage,
+        Func<bool> callerIsOrganizationAdmin,
         Action<ConversationRoomItem> applyRoom)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(canManage);
+        ArgumentNullException.ThrowIfNull(callerIsOrganizationAdmin);
         ArgumentNullException.ThrowIfNull(applyRoom);
         _session = session;
         this.L = localization;
         _room = room;
         _canManage = canManage;
+        _callerIsOrganizationAdmin = callerIsOrganizationAdmin;
         _applyRoom = applyRoom;
     }
 
@@ -57,8 +62,8 @@ public sealed partial class RoomSharingBlockedViewModel : ObservableObject
     public bool IsApplicable => !_room.IsOmnichannelRoom;
 
     /// <summary>
-    /// True when the caller may flip the flag. Mirrors the server's <c>RoomAuthorizer.CanManageRoomSettings</c>:
-    /// any member of a direct room, otherwise the caller must manage the room.
+    /// True when the caller may flip the flag. Evaluates <see cref="RoomSettingsAccess"/>, the same rule as the
+    /// server's <c>RoomAuthorizer.CanManageRoomSettings</c>.
     /// </summary>
     public bool CanToggle => this.IsApplicable && this.MayManageActiveRoom();
 
@@ -70,7 +75,16 @@ public sealed partial class RoomSharingBlockedViewModel : ObservableObject
     }
 
     private bool MayManageActiveRoom()
-        => _room.ActiveRoom is { } room && (room.Kind == ConversationKind.Direct || _canManage());
+    {
+        if (_room.ActiveRoom is not { } room)
+        {
+            return false;
+        }
+
+        // The active room is one the caller lists, so they are a member; canManage is the room Owner/Moderator flag.
+        bool isDirectRoom = room.Kind == ConversationKind.Direct;
+        return RoomSettingsAccess.CanManage(isDirectRoom, true, _canManage(), _callerIsOrganizationAdmin());
+    }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ToggleAsync()

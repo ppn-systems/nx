@@ -236,6 +236,12 @@ public sealed class EffectivePermissionSet
         return EvaluateCore(permissionNode, this.HasWildcardAll, this.ExactPermissions, this.WildcardPrefixes);
     }
 
+    /// <summary>
+    /// True when <see cref="ToSummaryRole"/> is Admin or Owner (the value <c>RequestContext.Role</c> is built from;
+    /// includes custom roles at priority 200 or above).
+    /// </summary>
+    public bool IsOrganizationAdminOrOwner => this.ToSummaryRole() is OrganizationRole.Admin or OrganizationRole.Owner;
+
     /// <summary>Projects a coarse legacy <see cref="OrganizationRole"/> for summary wire compatibility.</summary>
     public OrganizationRole ToSummaryRole()
         => this.AuthorityTier switch

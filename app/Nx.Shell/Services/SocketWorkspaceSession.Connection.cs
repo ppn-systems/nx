@@ -61,9 +61,13 @@ public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspace
         {
             DisplayName = principal.DisplayName,
             EffectivePermissions = new HashSet<string>(principal.EffectivePermissions, StringComparer.OrdinalIgnoreCase),
+            IsOrganizationAdmin = principal.IsOrganizationAdmin,
         };
         this.OnMemberPermissionsPush([.. principal.EffectivePermissions]);
     }
+
+    private void OnOrganizationAdminPush(bool isOrganizationAdmin)
+        => this.Account = this.Account with { IsOrganizationAdmin = isOrganizationAdmin };
 
     private async ValueTask DetachLifecycleAsync()
     {

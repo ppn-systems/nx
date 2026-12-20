@@ -46,6 +46,7 @@ public sealed class RoomDisappearingViewModelTests
                 new FakeTimeProvider(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero)),
                 this.Context,
                 () => true,
+                () => false,
                 this.Applied.Add,
                 () => { },
                 _ => { },
