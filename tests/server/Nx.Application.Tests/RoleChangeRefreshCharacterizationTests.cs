@@ -53,6 +53,18 @@ public sealed class RoleChangeRefreshCharacterizationTests
     }
 
     [Fact]
+    public async Task Upsert_ExistingRole_ReadsTheCatalogTwice_NotThrice()
+    {
+        RoleChangeHarness h = await RoleChangeHarness.CreateAsync(liveHolders: 5, withInheritor: true).ConfigureAwait(true);
+        h.Counting.Reset();
+
+        await h.EditSupportRoleAsync().ConfigureAwait(true);
+
+        // One read by the service before validation plus one by the member refresh; the post-save re-read is gone.
+        Assert.Equal(2, h.Counting.ListOrganizationRolesCalls);
+    }
+
+    [Fact]
     public async Task Upsert_ExistingRole_RefreshesInheritorsAndSkipsExpiredHolderEmptyMemberAndOtherOrganization()
     {
         RoleChangeHarness h = await RoleChangeHarness.CreateAsync(liveHolders: 5, withInheritor: true).ConfigureAwait(true);
