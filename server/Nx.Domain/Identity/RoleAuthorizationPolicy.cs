@@ -46,6 +46,18 @@ public static class RoleAuthorizationPolicy
     }
 
     /// <summary>
+    /// Returns <see langword="true"/> when <paramref name="caller"/> strictly outranks the target member and holds every
+    /// effective permission the target holds.
+    /// </summary>
+    public static bool CanActOnMemberPermissions(EffectivePermissionSet caller, EffectivePermissionSet target)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        ArgumentNullException.ThrowIfNull(target);
+        return HasStrictPriorityAuthority(caller, target.MaxPriority)
+            && CallerHoldsAllEffectivePermissions(caller, target);
+    }
+
+    /// <summary>
     /// Returns <see langword="true"/> when <paramref name="caller"/> holds every permission granted by <paramref name="targetRole"/>.
     /// </summary>
     public static bool CallerHoldsAllRolePermissions(EffectivePermissionSet caller, CompiledRole targetRole)
