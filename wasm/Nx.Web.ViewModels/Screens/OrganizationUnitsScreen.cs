@@ -86,46 +86,32 @@ public sealed class OrganizationUnitsScreen
             return;
         }
 
-        long ticket = _loads.Begin();
-        this.IsLoading = true;
-        this.ListErrorKey = null;
-        try
-        {
-            (OpStatus status, OrganizationUnitWire[] units) = await client.ListOrganizationUnitsAsync(ct).ConfigureAwait(false);
-            if (!_loads.IsCurrent(ticket))
+        await _loads.RunAsync(
+            v => this.IsLoading = v,
+            k => this.ListErrorKey = k,
+            async ticket =>
             {
-                return;
-            }
-
-            if (status == OpStatus.Ok)
-            {
-                List<OrganizationUnitRow> rows = new(units.Length);
-                foreach (OrganizationUnitWire u in units)
+                (OpStatus status, OrganizationUnitWire[] units) = await client.ListOrganizationUnitsAsync(ct).ConfigureAwait(false);
+                if (!_loads.IsCurrent(ticket))
                 {
-                    rows.Add(new OrganizationUnitRow(u.UnitId, u.Kind, u.Name, u.RoomId, u.MemberCount));
+                    return;
                 }
 
-                _all = rows;
-            }
-            else
-            {
-                this.ListErrorKey = ScreenErrors.ForStatus(status);
-            }
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            if (_loads.IsCurrent(ticket))
-            {
-                this.ListErrorKey = ScreenErrors.Network;
-            }
-        }
-        finally
-        {
-            if (_loads.IsCurrent(ticket))
-            {
-                this.IsLoading = false;
-            }
-        }
+                if (status == OpStatus.Ok)
+                {
+                    List<OrganizationUnitRow> rows = new(units.Length);
+                    foreach (OrganizationUnitWire u in units)
+                    {
+                        rows.Add(new OrganizationUnitRow(u.UnitId, u.Kind, u.Name, u.RoomId, u.MemberCount));
+                    }
+
+                    _all = rows;
+                }
+                else
+                {
+                    this.ListErrorKey = ScreenErrors.ForStatus(status);
+                }
+            }).ConfigureAwait(false);
     }
 
     /// <summary>Opens the editor for a new unit.</summary>

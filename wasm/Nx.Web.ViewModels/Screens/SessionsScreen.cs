@@ -19,6 +19,7 @@ public sealed class SessionsScreen
     private readonly Func<IIdentitySocketClient?> _client;
     private readonly Guid _memberId;
     private readonly Func<Task> _signOut;
+    private readonly LoadSequence _loads = new();
 
     /// <summary>Initializes the screen.</summary>
     /// <param name="client">Accessor of the live identity client.</param>
@@ -54,29 +55,27 @@ public sealed class SessionsScreen
             return;
         }
 
-        this.IsLoading = true;
-        this.ErrorKey = null;
-        try
-        {
-            (OpStatus status, IReadOnlyList<DeviceSessionSnapshot> sessions) = await client
-                .ListMemberDeviceSessionsAsync(_memberId, ct).ConfigureAwait(false);
-            if (status == OpStatus.Ok)
+        await _loads.RunAsync(
+            v => this.IsLoading = v,
+            k => this.ErrorKey = k,
+            async ticket =>
             {
-                this.Rows = sessions;
-            }
-            else
-            {
-                this.ErrorKey = ScreenErrors.ForStatus(status);
-            }
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            this.ErrorKey = ScreenErrors.Network;
-        }
-        finally
-        {
-            this.IsLoading = false;
-        }
+                (OpStatus status, IReadOnlyList<DeviceSessionSnapshot> sessions) = await client
+                    .ListMemberDeviceSessionsAsync(_memberId, ct).ConfigureAwait(false);
+                if (!_loads.IsCurrent(ticket))
+                {
+                    return;
+                }
+
+                if (status == OpStatus.Ok)
+                {
+                    this.Rows = sessions;
+                }
+                else
+                {
+                    this.ErrorKey = ScreenErrors.ForStatus(status);
+                }
+            }).ConfigureAwait(false);
     }
 
     /// <summary>Revokes <paramref name="row"/>. Revoking the current device session signs the portal out.</summary>

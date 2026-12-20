@@ -83,45 +83,31 @@ public sealed class DataRequestsScreen
             return;
         }
 
-        long ticket = _loads.Begin();
-        this.IsLoading = true;
-        this.ErrorKey = null;
-        try
-        {
-            (OpStatus status, IReadOnlyList<DataSubjectRequestSnapshot> page) = await client
-                .ListDataSubjectRequestsAsync(PageSize, Guid.Empty, ct).ConfigureAwait(false);
-            if (!_loads.IsCurrent(ticket))
+        await _loads.RunAsync(
+            v => this.IsLoading = v,
+            k => this.ErrorKey = k,
+            async ticket =>
             {
-                return;
-            }
+                (OpStatus status, IReadOnlyList<DataSubjectRequestSnapshot> page) = await client
+                    .ListDataSubjectRequestsAsync(PageSize, Guid.Empty, ct).ConfigureAwait(false);
+                if (!_loads.IsCurrent(ticket))
+                {
+                    return;
+                }
 
-            if (status != OpStatus.Ok)
-            {
-                this.ErrorKey = ScreenErrors.ForStatus(status);
-                return;
-            }
+                if (status != OpStatus.Ok)
+                {
+                    this.ErrorKey = ScreenErrors.ForStatus(status);
+                    return;
+                }
 
-            // Keep older pages already loaded; the newest page replaces rows with the same id.
-            HashSet<Guid> fresh = [.. page.Select(static i => i.RequestId)];
-            List<DataSubjectRequestSnapshot> older = [.. _items.Where(i => !fresh.Contains(i.RequestId) && (page.Count == 0 || i.RequestedAtUnixMs < page[^1].RequestedAtUnixMs))];
-            _items = [.. page, .. older];
-            this.HasMore = page.Count >= PageSize || (older.Count > 0 && this.HasMore);
-            await this.LoadNamesAsync(client, ticket, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            if (_loads.IsCurrent(ticket))
-            {
-                this.ErrorKey = ScreenErrors.Network;
-            }
-        }
-        finally
-        {
-            if (_loads.IsCurrent(ticket))
-            {
-                this.IsLoading = false;
-            }
-        }
+                // Keep older pages already loaded; the newest page replaces rows with the same id.
+                HashSet<Guid> fresh = [.. page.Select(static i => i.RequestId)];
+                List<DataSubjectRequestSnapshot> older = [.. _items.Where(i => !fresh.Contains(i.RequestId) && (page.Count == 0 || i.RequestedAtUnixMs < page[^1].RequestedAtUnixMs))];
+                _items = [.. page, .. older];
+                this.HasMore = page.Count >= PageSize || (older.Count > 0 && this.HasMore);
+                await this.LoadNamesAsync(client, ticket, ct).ConfigureAwait(false);
+            }).ConfigureAwait(false);
     }
 
     /// <summary>Appends the next older page.</summary>
@@ -133,42 +119,28 @@ public sealed class DataRequestsScreen
             return;
         }
 
-        long ticket = _loads.Begin();
-        this.IsLoading = true;
-        this.ErrorKey = null;
-        try
-        {
-            (OpStatus status, IReadOnlyList<DataSubjectRequestSnapshot> page) = await client
-                .ListDataSubjectRequestsAsync(PageSize, _items[^1].RequestId, ct).ConfigureAwait(false);
-            if (!_loads.IsCurrent(ticket))
+        await _loads.RunAsync(
+            v => this.IsLoading = v,
+            k => this.ErrorKey = k,
+            async ticket =>
             {
-                return;
-            }
+                (OpStatus status, IReadOnlyList<DataSubjectRequestSnapshot> page) = await client
+                    .ListDataSubjectRequestsAsync(PageSize, _items[^1].RequestId, ct).ConfigureAwait(false);
+                if (!_loads.IsCurrent(ticket))
+                {
+                    return;
+                }
 
-            if (status != OpStatus.Ok)
-            {
-                this.ErrorKey = ScreenErrors.ForStatus(status);
-                return;
-            }
+                if (status != OpStatus.Ok)
+                {
+                    this.ErrorKey = ScreenErrors.ForStatus(status);
+                    return;
+                }
 
-            HashSet<Guid> known = [.. _items.Select(static i => i.RequestId)];
-            _items = [.. _items, .. page.Where(i => !known.Contains(i.RequestId))];
-            this.HasMore = page.Count >= PageSize;
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            if (_loads.IsCurrent(ticket))
-            {
-                this.ErrorKey = ScreenErrors.Network;
-            }
-        }
-        finally
-        {
-            if (_loads.IsCurrent(ticket))
-            {
-                this.IsLoading = false;
-            }
-        }
+                HashSet<Guid> known = [.. _items.Select(static i => i.RequestId)];
+                _items = [.. _items, .. page.Where(i => !known.Contains(i.RequestId))];
+                this.HasMore = page.Count >= PageSize;
+            }).ConfigureAwait(false);
     }
 
     /// <summary>

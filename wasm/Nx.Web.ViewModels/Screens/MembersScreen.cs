@@ -135,83 +135,68 @@ public sealed class MembersScreen
             return;
         }
 
-        long ticket = _loads.Begin();
-        this.IsLoading = true;
-        this.ListErrorKey = null;
-        try
-        {
-            bool loaded = false;
-            if (_can(AdminPermissions.MemberRead))
+        await _loads.RunAsync(
+            v => this.IsLoading = v,
+            k => this.ListErrorKey = k,
+            async ticket =>
             {
-                // The administrative list also needs member.update or member.disable on the server;
-                // any refusal falls back to the basic directory below.
-                (OpStatus adminStatus, IReadOnlyList<AdminMemberSnapshot> admins) = await client
-                    .ListMembersForAdminAsync(ct).ConfigureAwait(false);
-                if (!_loads.IsCurrent(ticket))
+                bool loaded = false;
+                if (_can(AdminPermissions.MemberRead))
                 {
-                    return;
+                    // The administrative list also needs member.update or member.disable on the server;
+                    // any refusal falls back to the basic directory below.
+                    (OpStatus adminStatus, IReadOnlyList<AdminMemberSnapshot> admins) = await client
+                        .ListMembersForAdminAsync(ct).ConfigureAwait(false);
+                    if (!_loads.IsCurrent(ticket))
+                    {
+                        return;
+                    }
+
+                    if (adminStatus == OpStatus.Ok)
+                    {
+                        this.IsAdminList = true;
+                        _members = [.. admins.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount))];
+                        this.ApplyFilter();
+                        loaded = true;
+                    }
                 }
 
-                if (adminStatus == OpStatus.Ok)
+                if (!loaded)
                 {
-                    this.IsAdminList = true;
-                    _members = [.. admins.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount))];
-                    this.ApplyFilter();
-                    loaded = true;
-                }
-            }
+                    (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await client
+                        .ListOrganizationMembersAsync(ct).ConfigureAwait(false);
+                    if (!_loads.IsCurrent(ticket))
+                    {
+                        return;
+                    }
 
-            if (!loaded)
-            {
-                (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await client
-                    .ListOrganizationMembersAsync(ct).ConfigureAwait(false);
-                if (!_loads.IsCurrent(ticket))
-                {
-                    return;
-                }
-
-                if (status == OpStatus.Ok)
-                {
-                    this.IsAdminList = false;
-                    _members = [.. members.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, null, [], 0, 0))];
-                    this.ApplyFilter();
-                }
-                else
-                {
-                    this.ListErrorKey = ScreenErrors.ForStatus(status);
-                }
-            }
-
-            if (_can(AdminPermissions.RoleRead))
-            {
-                (OpStatus roleStatus, OrganizationRoleDefinitionWire[] roles) = await client
-                    .ListOrganizationRolesAsync(ct).ConfigureAwait(false);
-                if (!_loads.IsCurrent(ticket))
-                {
-                    return;
+                    if (status == OpStatus.Ok)
+                    {
+                        this.IsAdminList = false;
+                        _members = [.. members.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, null, [], 0, 0))];
+                        this.ApplyFilter();
+                    }
+                    else
+                    {
+                        this.ListErrorKey = ScreenErrors.ForStatus(status);
+                    }
                 }
 
-                if (roleStatus == OpStatus.Ok)
+                if (_can(AdminPermissions.RoleRead))
                 {
-                    this.Roles = roles;
+                    (OpStatus roleStatus, OrganizationRoleDefinitionWire[] roles) = await client
+                        .ListOrganizationRolesAsync(ct).ConfigureAwait(false);
+                    if (!_loads.IsCurrent(ticket))
+                    {
+                        return;
+                    }
+
+                    if (roleStatus == OpStatus.Ok)
+                    {
+                        this.Roles = roles;
+                    }
                 }
-            }
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            if (_loads.IsCurrent(ticket))
-            {
-                this.ListErrorKey = ScreenErrors.Network;
-            }
-        }
-        finally
-        {
-            // The newest load owns the flag; a superseded one is dropped silently.
-            if (_loads.IsCurrent(ticket))
-            {
-                this.IsLoading = false;
-            }
-        }
+            }).ConfigureAwait(false);
     }
 
     /// <summary>Returns whether <paramref name="member"/> is the signed-in member.</summary>
