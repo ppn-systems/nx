@@ -48,4 +48,31 @@ public sealed class SessionScriptTests
         Assert.True(failure >= 0, "session.js write must return early when set fails.");
         Assert.True(firstRemove > failure, "session.js write must not remove the other store before the failure return.");
     }
+
+    [Fact]
+    public void ServerKey_UsesLocalStorageOnlyAndValidatesHex()
+    {
+        string get = Body(Script, "getServerKey: function");
+        string set = Body(Script, "setServerKey: function");
+        string remove = Body(Script, "removeServerKey: function");
+
+        Assert.Contains("nx.admin.server-key:", Script, StringComparison.Ordinal);
+        Assert.Contains("[0-9a-fA-F]{64}", Script, StringComparison.Ordinal);
+        Assert.Contains("local()", get, StringComparison.Ordinal);
+        Assert.Contains("local()", set, StringComparison.Ordinal);
+        Assert.Contains("local()", remove, StringComparison.Ordinal);
+        Assert.DoesNotContain("session()", get + set + remove, StringComparison.Ordinal);
+        Assert.Contains("PUBLIC_KEY_HEX.test", set, StringComparison.Ordinal);
+        Assert.Contains("return false", set, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Clear_DoesNotRemoveServerKey()
+    {
+        string clear = Body(Script, "clear: function");
+
+        Assert.DoesNotContain("SERVER_KEY", clear, StringComparison.Ordinal);
+        Assert.DoesNotContain("server-key", clear, StringComparison.Ordinal);
+        Assert.Contains("ENTRY_KEY", clear, StringComparison.Ordinal);
+    }
 }

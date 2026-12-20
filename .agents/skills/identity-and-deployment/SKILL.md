@@ -22,6 +22,7 @@ Client connects directly to WebSocket (`wss://host/ws/` or loopback `ws://`)
        └→ SSH-style confirmation modal (`SHA256:<base64>` fingerprint) → user clicks Trust & Pin → `IKnownHostStore`
   └→ Known host: `AllowTofu = false`, `ServerPublicKey = pinnedKeyHex` (hard-fail on `HostKeyMismatch`)
        └→ Nalix handshake (X25519 EE+SE) → C2S/WireHello → S2C/WireHelloReply
+            (the browser admin portal follows the same chain; an optional configured `Server:PublicKeyHex` takes precedence over the probe)
             └→ Pre-provisioned Email+Password (PBKDF2-HMAC-SHA512)
                  └→ Nx issues opaque per-device session token + compiles 2-tier RBAC `EffectivePermissionSet`
 ```

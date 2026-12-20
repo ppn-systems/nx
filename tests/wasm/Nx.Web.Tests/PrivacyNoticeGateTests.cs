@@ -205,13 +205,15 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
 
     private AdminSession Create()
     {
+        ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
         AdminSession admin = new(
-            new ServerOptions { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" },
+            options,
             "admin.example.com",
             this._factory,
             this._vault,
             this._lock,
-            this._time);
+            this._time,
+            InMemoryServerKeyStore.ConfiguredTrust(options));
         this._created.Add(admin);
         return admin;
     }
