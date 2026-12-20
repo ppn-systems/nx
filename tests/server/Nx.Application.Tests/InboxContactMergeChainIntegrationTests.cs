@@ -4,6 +4,8 @@
 using System;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Infrastructure.Migrations;
@@ -181,6 +183,62 @@ public sealed class InboxContactMergeChainIntegrationTests : IAsyncLifetime
         ContactProfile? viaB = await _query.GetContactAsync(organizationB, shared).ConfigureAwait(true);
         Assert.NotNull(viaB);
         Assert.Equal("B-root", viaB.DisplayName);
+    }
+
+    [Fact]
+    public async Task MergeContacts_TargetAndSourcesAtMixedChainDepths_MovesEverythingToTheTargetRoot()
+    {
+        OrganizationId organization = await this.SeedOrganizationAsync("merge-mixed").ConfigureAwait(true);
+        Guid[] target = await this.ChainAsync(organization, 3).ConfigureAwait(true);
+        Guid[] flat = await this.ChainAsync(organization, 0).ConfigureAwait(true);
+        Guid[] two = await this.ChainAsync(organization, 2).ConfigureAwait(true);
+        Guid[] eight = await this.ChainAsync(organization, 8).ConfigureAwait(true);
+
+        MergeContactsOutcome outcome = await _query!
+            .MergeContactsAsync(organization, MemberId.NewVersion7(), target[0], [flat[0], two[0], eight[0]], s_now)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, outcome.Status);
+        Assert.NotNull(outcome.Survivor);
+        Assert.Equal(target[3], outcome.Survivor.Id);
+        Assert.Equal(3, outcome.MergedContactIds.Count);
+        Assert.Equal(target[3], await this.MergedIntoAsync(organization, flat[0]).ConfigureAwait(true));
+        Assert.Equal(target[3], await this.MergedIntoAsync(organization, two[2]).ConfigureAwait(true));
+        Assert.Equal(target[3], await this.MergedIntoAsync(organization, eight[8]).ConfigureAwait(true));
+        Assert.Null(await this.MergedIntoAsync(organization, target[3]).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task MergeContacts_SourceWithChainBeyondTheCap_ReturnsNotFound_AndChangesNothing()
+    {
+        OrganizationId organization = await this.SeedOrganizationAsync("merge-cap").ConfigureAwait(true);
+        Guid[] target = await this.ChainAsync(organization, 0).ConfigureAwait(true);
+        Guid[] nine = await this.ChainAsync(organization, 9).ConfigureAwait(true);
+
+        MergeContactsOutcome outcome = await _query!
+            .MergeContactsAsync(organization, MemberId.NewVersion7(), target[0], [nine[0]], s_now)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, outcome.Status);
+        Assert.Null(await this.MergedIntoAsync(organization, target[0]).ConfigureAwait(true));
+        Assert.Null(await this.MergedIntoAsync(organization, nine[9]).ConfigureAwait(true));
+        for (int i = 0; i < 9; i++)
+        {
+            Assert.Equal(nine[i + 1], await this.MergedIntoAsync(organization, nine[i]).ConfigureAwait(true));
+        }
+    }
+
+    private async Task<Guid?> MergedIntoAsync(OrganizationId organization, Guid id)
+    {
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (conn.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new("SELECT merged_into_id FROM omni_contact WHERE organization_id = @o AND id = @id", conn);
+            _ = cmd.Parameters.AddWithValue("o", organization.Value);
+            _ = cmd.Parameters.AddWithValue("id", id);
+            object? value = await cmd.ExecuteScalarAsync().ConfigureAwait(false);
+            return value is Guid guid ? guid : null;
+        }
     }
 
     private async Task<OrganizationId> SeedOrganizationAsync(string slug)

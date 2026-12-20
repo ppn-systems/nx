@@ -90,6 +90,25 @@ internal static class InboxQuerySql
             WHERE chain.depth < {MergeChainCap.MaxChainHops})
         """;
 
+    // Set-based variant of ResolveChain: seeded from an id array and carrying the starting id through the walk.
+    private const string ResolveChains = $"""
+        WITH RECURSIVE chain AS (
+            SELECT c.id AS start_id, c.id, c.merged_into_id, 0 AS depth
+            FROM omni_contact AS c
+            WHERE c.organization_id = $1 AND c.id = ANY($2::uuid[])
+            UNION ALL
+            SELECT chain.start_id, n.id, n.merged_into_id, chain.depth + 1
+            FROM omni_contact AS n
+            JOIN chain ON n.organization_id = $1 AND n.id = chain.merged_into_id
+            WHERE chain.depth < {MergeChainCap.MaxChainHops})
+        """;
+
+    // $1 organization, $2 contact ids; one row per id that reaches a root within the cap.
+    internal const string ResolveContacts = $"""
+        {ResolveChains}
+        SELECT start_id, id FROM chain WHERE merged_into_id IS NULL;
+        """;
+
     internal const string ResolveContact = $"""
         {ResolveChain}
         SELECT id FROM chain WHERE merged_into_id IS NULL ORDER BY depth DESC LIMIT 1;

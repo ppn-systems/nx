@@ -132,14 +132,6 @@ public sealed class RoutingEngine : IRoutingEngine
         {
             ct.ThrowIfCancellationRequested();
             EscalationCandidate candidate = candidates[i];
-            ConversationRecord? conversation = await _conversations
-                .GetConversationAsync(organizationId, candidate.ConversationId, ct)
-                .ConfigureAwait(false);
-            if (conversation is null || conversation.State != ConversationState.Open || conversation.AssigneeMemberIds.Count == 0)
-            {
-                continue;
-            }
-
             AccountRouting account = pass.Account(candidate.ChannelAccountId);
             RoutingSettings settings = await this.GetSettingsAsync(pass, account, ct).ConfigureAwait(false);
             if ((await this.GetPoolAsync(pass, account, ct).ConfigureAwait(false)).Count == 0)
@@ -148,7 +140,7 @@ public sealed class RoutingEngine : IRoutingEngine
             }
 
             await this.EnsureEligibleAsync(pass, account, settings, ct).ConfigureAwait(false);
-            HashSet<Guid> current = [.. conversation.AssigneeMemberIds];
+            HashSet<Guid> current = [.. candidate.AssigneeMemberIds];
             List<Guid> eligible = await this
                 .ApplyLoadAndPresenceAsync(organizationId, account.Available.FindAll(id => !current.Contains(id)), settings, settings.OnlinePolicy == OnlinePolicy.OnlineOnly, ct)
                 .ConfigureAwait(false);

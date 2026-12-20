@@ -49,6 +49,7 @@ public sealed class RoutingSweepSnapshotTests
         Assert.Equal(1, env.Members.StatusBatchCalls);
         Assert.Equal(0, env.Members.GetMemberCalls);
         Assert.Equal(0, env.Availability.GetLoadsCalls);
+        Assert.Equal(100, env.Conversations.GetConversationCalls);
     }
 
     [Fact]
@@ -155,6 +156,37 @@ public sealed class RoutingSweepSnapshotTests
     }
 
     [Fact]
+    public async Task Escalate_TenCandidatesOnOneAccount_ReadsNoConversationPerCandidate()
+    {
+        Env env = await Env.CreateAsync(
+            10,
+            settings => settings with { EscalateUnreadAfterMinutes = 10, EscalationMaxExtraAgents = 1 }).ConfigureAwait(true);
+        for (int i = 0; i < 10; i++)
+        {
+            _ = env.SeedConversation([], assignee: env.Agents[0], waitingSince: env.Time.GetUtcNow().AddMinutes(-30 - i));
+        }
+
+        Assert.Equal(10, await env.Engine.EscalateAsync(s_organization).ConfigureAwait(true));
+
+        Assert.Equal(0, env.Conversations.GetConversationCalls);
+    }
+
+    [Fact]
+    public async Task Escalate_AssigneeAlreadyOnCandidate_IsNeverChosenAgain()
+    {
+        Env env = await Env.CreateAsync(
+            2,
+            settings => settings with { EscalateUnreadAfterMinutes = 10, EscalationMaxExtraAgents = 1 }).ConfigureAwait(true);
+        Guid conversation = env.SeedConversation([], assignee: env.Agents[0], waitingSince: env.Time.GetUtcNow().AddMinutes(-30));
+
+        Assert.Equal(1, await env.Engine.EscalateAsync(s_organization).ConfigureAwait(true));
+
+        ConversationRecord? updated = await env.Store.GetConversationAsync(s_organization, conversation).ConfigureAwait(true);
+        Assert.NotNull(updated);
+        Assert.Equal([env.Agents[0].Value, env.Agents[1].Value], updated.AssigneeMemberIds);
+    }
+
+    [Fact]
     public async Task RouteConversation_One_ReadsAccountDataOnceWithoutPerAgentMemberReads()
     {
         Env env = await Env.CreateAsync(5).ConfigureAwait(true);
@@ -220,7 +252,8 @@ public sealed class RoutingSweepSnapshotTests
             ILogger<RoutingService> logger = NullLogger<RoutingService>.Instance;
             RecordingOmnichannelRealtimeNotifier realtime = new();
             RoutingEventPublisher events = new(this.Store, realtime, logger);
-            this.Engine = new RoutingEngine(this.Store, this.Settings, this.Availability, this.Routing, this.Routing, this.Members, this.Presence, events, this.Time, logger);
+            this.Conversations = new CountingConversations(this.Store);
+            this.Engine = new RoutingEngine(this.Conversations, this.Settings, this.Availability, this.Routing, this.Routing, this.Members, this.Presence, events, this.Time, logger);
             this.Service = new AgentAvailabilityService(this.Store, this.Settings, this.Availability, this.Members, this.Presence, this.Engine, new RoutingAccessGuard(this.Members), events);
         }
 
@@ -253,6 +286,8 @@ public sealed class RoutingSweepSnapshotTests
         public InMemoryOmnichannelStore Store { get; }
 
         public InMemoryRoutingStore Routing { get; }
+
+        public CountingConversations Conversations { get; }
 
         public CountingRoutingSettings Settings { get; }
 
@@ -372,6 +407,33 @@ public sealed class RoutingSweepSnapshotTests
                     Action = AuditAction.MemberProvisioned,
                     CreatedAt = this.Time.GetUtcNow(),
                 });
+    }
+
+    private sealed class CountingConversations : IConversationStore
+    {
+        private readonly InMemoryOmnichannelStore _inner;
+
+        public CountingConversations(InMemoryOmnichannelStore inner) => _inner = inner;
+
+        public int GetConversationCalls { get; private set; }
+
+        public Task<ConversationRecord?> GetConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default)
+        {
+            this.GetConversationCalls++;
+            return _inner.GetConversationAsync(organizationId, conversationId, ct);
+        }
+
+        public Task<IReadOnlyList<ConversationSummary>> ListConversationsForMemberAsync(OrganizationId organizationId, MemberId memberId, int limit, bool applyVisibility = false, CancellationToken ct = default)
+            => _inner.ListConversationsForMemberAsync(organizationId, memberId, limit, applyVisibility, ct);
+
+        public Task<ConversationSummary?> GetConversationSummaryAsync(OrganizationId organizationId, MemberId memberId, Guid conversationId, CancellationToken ct = default)
+            => _inner.GetConversationSummaryAsync(organizationId, memberId, conversationId, ct);
+
+        public Task<long?> MarkConversationReadAsync(OrganizationId organizationId, Guid conversationId, MemberId memberId, long upToSeq, CancellationToken ct = default)
+            => _inner.MarkConversationReadAsync(organizationId, conversationId, memberId, upToSeq, ct);
+
+        public Task<bool> SetConversationAssigneesAsync(OrganizationId organizationId, Guid conversationId, IReadOnlyList<Guid> assigneeMemberIds, CancellationToken ct = default)
+            => _inner.SetConversationAssigneesAsync(organizationId, conversationId, assigneeMemberIds, ct);
     }
 
     private sealed class CountingRoutingSettings : IRoutingSettingsStore

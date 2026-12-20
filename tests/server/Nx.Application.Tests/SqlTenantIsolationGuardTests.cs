@@ -111,15 +111,17 @@ public sealed class SqlTenantIsolationGuardTests
     {
         const string RecursiveJoin = "JOIN chain ON n.organization_id = $1 AND n.id = chain.merged_into_id";
         const string RecursiveSeed = "WHERE c.organization_id = $1 AND c.id = $2";
+        const string SetSeed = "WHERE c.organization_id = $1 AND c.id = ANY($2::uuid[])";
 
-        foreach ((string name, string sql) in new[]
+        foreach ((string name, string sql, string seed) in new[]
         {
-            (nameof(InboxQuerySql.ResolveContact), InboxQuerySql.ResolveContact),
-            (nameof(InboxQuerySql.GetContactProfile), InboxQuerySql.GetContactProfile),
+            (nameof(InboxQuerySql.ResolveContact), InboxQuerySql.ResolveContact, RecursiveSeed),
+            (nameof(InboxQuerySql.GetContactProfile), InboxQuerySql.GetContactProfile, RecursiveSeed),
+            (nameof(InboxQuerySql.ResolveContacts), InboxQuerySql.ResolveContacts, SetSeed),
         })
         {
             Assert.True(sql.Contains(RecursiveJoin, StringComparison.Ordinal), $"{name} recursive step must join on n.organization_id = $1.");
-            Assert.True(sql.Contains(RecursiveSeed, StringComparison.Ordinal), $"{name} chain seed must be scoped by organization_id = $1.");
+            Assert.True(sql.Contains(seed, StringComparison.Ordinal), $"{name} chain seed must be scoped by organization_id = $1.");
         }
     }
 
@@ -130,6 +132,7 @@ public sealed class SqlTenantIsolationGuardTests
         [
             (typeof(InboxQuerySql), nameof(InboxQuerySql.GetRows)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.ResolveContact)),
+            (typeof(InboxQuerySql), nameof(InboxQuerySql.ResolveContacts)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.GetContact)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.ListContactConversationIds)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.GetContactProfile)),
@@ -162,7 +165,7 @@ public sealed class SqlTenantIsolationGuardTests
             nameof(RoutingSql.UpsertAgent),
             nameof(RoutingSql.DeleteCycle),
             nameof(RoutingSql.GetCycle),
-            nameof(RoutingSql.InsertCycleSlot),
+            nameof(RoutingSql.InsertCycleSlots),
             nameof(RoutingSql.ConsumeCycleSlot),
             nameof(RoutingSql.GetAvailability),
             nameof(RoutingSql.UpsertAvailability),

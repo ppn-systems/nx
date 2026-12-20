@@ -206,12 +206,10 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
             // Plan: the requested ids plus their current roots, locked together in one statement ordered by id, so every
             // concurrent merge takes its locks in the same order and none can deadlock.
             HashSet<Guid> plan = [.. requested];
-            foreach (Guid id in requested)
+            Dictionary<Guid, Guid> planned = await ResolveManyAsync(session, organizationId, requested, ct).ConfigureAwait(false);
+            foreach (KeyValuePair<Guid, Guid> plannedRoot in planned)
             {
-                if (await ResolveAsync(session, organizationId, id, ct).ConfigureAwait(false) is { } planned)
-                {
-                    _ = plan.Add(planned);
-                }
+                _ = plan.Add(plannedRoot.Value);
             }
 
             int locked = await LockAsync(session, organizationId, [.. plan], ct).ConfigureAwait(false);
@@ -222,8 +220,16 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
             }
 
             // Re-resolve under the lock: a root that changed in between means the plan is stale, so retry.
-            Guid? targetRoot = await ResolveAsync(session, organizationId, targetContactId, ct).ConfigureAwait(false);
-            if (targetRoot is not { } survivorId)
+            HashSet<Guid> distinctIds = [targetContactId];
+            foreach (Guid source in sourceContactIds)
+            {
+                _ = distinctIds.Add(source);
+            }
+
+            Guid[] distinctArray = new Guid[distinctIds.Count];
+            distinctIds.CopyTo(distinctArray);
+            Dictionary<Guid, Guid> resolvedRoots = await ResolveManyAsync(session, organizationId, distinctArray, ct).ConfigureAwait(false);
+            if (!resolvedRoots.TryGetValue(targetContactId, out Guid survivorId))
             {
                 return Rejected(OpStatus.NotFound);
             }
@@ -231,8 +237,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
             HashSet<Guid> roots = [];
             foreach (Guid source in sourceContactIds)
             {
-                Guid? root = await ResolveAsync(session, organizationId, source, ct).ConfigureAwait(false);
-                if (root is not { } resolved)
+                if (!resolvedRoots.TryGetValue(source, out Guid resolved))
                 {
                     return Rejected(OpStatus.NotFound);
                 }
@@ -384,6 +389,28 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         Add(cmd, contactId);
         object? id = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
         return id is Guid found ? found : null;
+    }
+
+    private static async Task<Dictionary<Guid, Guid>> ResolveManyAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        Guid[] contactIds,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(InboxQuerySql.ResolveContacts, session.Connection, session.Transaction);
+        Add(cmd, organizationId.Value);
+        Add(cmd, contactIds);
+        Dictionary<Guid, Guid> roots = [];
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                roots[reader.GetGuid(0)] = reader.GetGuid(1);
+            }
+        }
+
+        return roots;
     }
 
     private static async Task<ContactProfile?> ReadProfileAsync(
