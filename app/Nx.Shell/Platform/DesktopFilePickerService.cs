@@ -373,9 +373,9 @@ public sealed class DesktopFilePickerService : IFilePickerService
         ".pif", ".apk",
     };
 
-    /// <summary>True when <paramref name="path"/> has an executable or scriptable extension that must never be launched directly (case-insensitive).</summary>
+    /// <summary>True when <paramref name="path"/> has an executable or scriptable extension that must never be launched directly (case-insensitive); trailing dots and spaces, which Windows strips, are ignored.</summary>
     internal static bool IsExecutableExtension(string path)
-        => s_executableExtensions.Contains(Path.GetExtension(path.AsSpan()).ToString());
+        => s_executableExtensions.Contains(Path.GetExtension(path.AsSpan().TrimEnd(". ")).ToString());
 
     private static string BuildUniqueFilePath(string directory, string fileName)
     {
