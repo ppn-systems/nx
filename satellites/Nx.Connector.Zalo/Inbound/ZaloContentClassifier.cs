@@ -181,25 +181,29 @@ internal static class ZaloContentClassifier
     }
 
     private static string? ReadHref(string? value)
-    {
-        if (string.IsNullOrEmpty(value) || value.Length > MaxHrefLength)
-        {
-            return null;
-        }
-
-        return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
-            ? value
-            : null;
-    }
+        => ReadUri(value, allowHttp: true);
 
     private static string? ReadHttpsUrl(string? value)
+        => ReadUri(value, allowHttp: false);
+
+    private static string? ReadUri(string? value, bool allowHttp)
     {
         if (string.IsNullOrEmpty(value) || value.Length > MaxHrefLength)
         {
             return null;
         }
 
-        return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps ? value : null;
+        foreach (char c in value)
+        {
+            if (char.IsControl(c) || char.IsWhiteSpace(c))
+            {
+                return null;
+            }
+        }
+
+        return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) && (uri.Scheme == Uri.UriSchemeHttps || (allowHttp && uri.Scheme == Uri.UriSchemeHttp))
+            ? uri.AbsoluteUri
+            : null;
     }
 
     private static bool TryReadString(object? content, out string? value)
