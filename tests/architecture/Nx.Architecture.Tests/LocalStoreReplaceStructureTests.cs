@@ -57,6 +57,19 @@ public sealed class LocalStoreReplaceStructureTests
         Assert.Contains("CurrentVersion = 2", source, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ReplaceMembersAndLabels_CollapseDuplicateIds_InBothStores()
+    {
+        foreach (string path in new[] { StorePath, "ui/Nx.UI.Storage/LocalStore/InMemoryLocalWorkspaceStore.cs" })
+        {
+            string source = Read(path);
+            Assert.Contains("LastOccurrenceWins.Collapse(", Body(source, "public Task ReplaceMembersAsync("), StringComparison.Ordinal);
+            Assert.Contains("LastOccurrenceWins.Collapse(", Body(source, "public Task ReplaceLabelsAsync("), StringComparison.Ordinal);
+        }
+
+        Assert.Contains("internal static class LastOccurrenceWins", Read("ui/Nx.UI.Storage/LocalStore/LastOccurrenceWins.cs"), StringComparison.Ordinal);
+    }
+
     private static string Body(string source, string startMarker)
     {
         int start = source.IndexOf(startMarker, StringComparison.Ordinal);

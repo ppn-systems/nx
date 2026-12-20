@@ -159,6 +159,36 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
+    public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        lock (_lock)
+        {
+            if (replaceRoomMessages)
+            {
+                _ = _messages.Remove(roomId);
+            }
+
+            this.UpsertCore(roomId, messages);
+            if (messages.Count > 0)
+            {
+                long maxModSeq = messages[0].ModSeq;
+                for (int i = 1; i < messages.Count; i++)
+                {
+                    if (messages[i].ModSeq > maxModSeq)
+                    {
+                        maxModSeq = messages[i].ModSeq;
+                    }
+                }
+
+                _modSeq[roomId] = _modSeq.TryGetValue(roomId, out long existing) ? Math.Max(existing, maxModSeq) : maxModSeq;
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
     public Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default)
     {
         lock (_lock)
@@ -194,7 +224,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
         ArgumentNullException.ThrowIfNull(members);
         lock (_lock)
         {
-            _members[roomId] = [.. members.Select(static m => m with { AvatarBytes = null })];
+            _members[roomId] = [.. LastOccurrenceWins.Collapse(members, static m => m.MemberId).Select(static m => m with { AvatarBytes = null })];
         }
 
         return Task.CompletedTask;
@@ -215,7 +245,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
         ArgumentNullException.ThrowIfNull(labels);
         lock (_lock)
         {
-            _labels = [.. labels];
+            _labels = LastOccurrenceWins.Collapse(labels, static l => l.LabelId);
         }
 
         return Task.CompletedTask;
