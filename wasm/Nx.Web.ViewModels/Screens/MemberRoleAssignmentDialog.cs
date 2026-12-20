@@ -6,9 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
-using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -58,35 +56,22 @@ public sealed class MemberRoleAssignmentDialog
             return false;
         }
 
-        IIdentitySocketClient? client = _gate.TryBegin();
-        if (client is null)
+        if (!_gate.IsAvailable)
         {
             return false;
         }
 
         this.ErrorKey = null;
-        try
+        MemberDialogOutcome outcome = await _gate
+            .SendAsync(c => c.SetMemberRolesAsync(target.MemberId, [.. this.Selected.Select(RoleGrantWire.Permanent)], ct))
+            .ConfigureAwait(false);
+        this.ErrorKey = outcome.ErrorKey;
+        if (!outcome.Succeeded)
         {
-            OpStatus status = await client
-                .SetMemberRolesAsync(target.MemberId, [.. this.Selected.Select(RoleGrantWire.Permanent)], ct)
-                .ConfigureAwait(false);
-            if (status != OpStatus.Ok)
-            {
-                this.ErrorKey = ScreenErrors.ForStatus(status);
-                return false;
-            }
-
-            this.Close();
-            return true;
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            this.ErrorKey = ScreenErrors.Network;
             return false;
         }
-        finally
-        {
-            _gate.End();
-        }
+
+        this.Close();
+        return true;
     }
 }

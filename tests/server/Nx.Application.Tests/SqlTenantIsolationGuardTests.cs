@@ -98,6 +98,15 @@ public sealed class SqlTenantIsolationGuardTests
     }
 
     [Fact]
+    public void GetContactProfile_EveryTableReadIsOrganizationScoped()
+    {
+        string sql = InboxQuerySql.GetContactProfile;
+
+        Assert.Contains("omni_conversation AS v WHERE v.organization_id = $1", sql, StringComparison.Ordinal);
+        Assert.Contains("ON ct.organization_id = $1", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void OmniInboxQueryStatements_AreScopedByOrganization_AndNotAllowlisted()
     {
         (Type Owner, string Name)[] inboxStatements =
@@ -106,6 +115,7 @@ public sealed class SqlTenantIsolationGuardTests
             (typeof(InboxQuerySql), nameof(InboxQuerySql.ResolveContact)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.GetContact)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.ListContactConversationIds)),
+            (typeof(InboxQuerySql), nameof(InboxQuerySql.GetContactProfile)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.UpdateContact)),
             (typeof(OmnichannelSql), nameof(OmnichannelSql.UpdateContactProviderName)),
             (typeof(OmnichannelSql), nameof(OmnichannelSql.SetDetectedPhone)),

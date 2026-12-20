@@ -66,6 +66,11 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         _ = _channelRegistry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<OrganizationId>());
         _ = _accounts.GetChannelAccountAsync(_organization, _accountA, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _accountA, ChannelAccountState.Active, "uid-1"));
         _ = _accounts.GetChannelAccountAsync(_organization, _accountB, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _accountB, ChannelAccountState.Active, "uid-2"));
+        _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>()).Returns(
+        [
+            TestData.Account(_organization, _accountA, ChannelAccountState.Active, "uid-1"),
+            TestData.Account(_organization, _accountB, ChannelAccountState.Active, "uid-2"),
+        ]);
         _ = _accounts.GetSessionMaterialAsync(_organization, _accountA, Arg.Any<CancellationToken>()).Returns(_protector.Protect(_organization, _accountA, TestData.Material("uid-1")));
         _ = _accounts.GetSessionMaterialAsync(_organization, _accountB, Arg.Any<CancellationToken>()).Returns(_protector.Protect(_organization, _accountB, TestData.Material("uid-2")));
         _ = _leases.TryAcquireAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
@@ -308,6 +313,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
             .Returns(new List<(OrganizationId, Guid)> { (_organization, loggedOut) });
         _ = _accounts.GetChannelAccountAsync(_organization, loggedOut, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, loggedOut, ChannelAccountState.NeedsRelogin));
+        _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>()).Returns([TestData.Account(_organization, loggedOut, ChannelAccountState.NeedsRelogin)]);
         _ = _commandStore.ExpireStaleConnectorCommandsAsync(organizationA, ChannelKind.ZaloPersonal, Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("boom"));
         _ = _commandStore.ClaimConnectorCommandsAsync(organizationB, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<ConnectorCommandRecord>());
         _ = _jobs.ClaimOutboundJobsAsync(_organization, loggedOut, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());

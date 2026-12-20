@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
@@ -96,8 +97,8 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
     [InlineData(ChannelAccountState.Disabled)]
     public async Task Sweep_UnmanagedAccountLoggedOut_FailsItsPendingJobs_AndStartsNothing(ChannelAccountState state)
     {
-        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
-            .Returns(TestData.Account(_organization, _account, state));
+        _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>())
+            .Returns([TestData.Account(_organization, _account, state)]);
         OutboundJobRecord job = NewJob(_organization, _account);
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
 
@@ -111,6 +112,8 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
     [Fact]
     public async Task Sweep_UnmanagedActiveAccount_IsStarted_AndItsJobsAreNotFailedByTheDrain()
     {
+        _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>())
+            .Returns([TestData.Account(_organization, _account)]);
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
             .Returns(TestData.Account(_organization, _account));
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
@@ -121,6 +124,46 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
         _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
 
         await _registry.StopAllAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Sweep_ManagedAccounts_ReadNoAccountsAtAll()
+    {
+        _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>())
+            .Returns([TestData.Account(_organization, _account)]);
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_organization, _account));
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        Assert.True(_registry.IsManaged(_account));
+        _accounts.ClearReceivedCalls();
+
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+
+        _ = _accounts.DidNotReceiveWithAnyArgs().ListChannelAccountsAsync(default, default);
+        _ = _accounts.DidNotReceiveWithAnyArgs().GetChannelAccountAsync(default, default, default);
+
+        await _registry.StopAllAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Sweep_ManyUnmanagedAccountsOfOneOrganization_ListsOrganizationOnce()
+    {
+        Guid[] ids = [Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7()];
+        _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
+            .Returns(ids.Select(id => (_organization, id)).ToList());
+        _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>())
+            .Returns([.. ids.Select(id => TestData.Account(_organization, id, ChannelAccountState.NeedsRelogin))]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+
+        _ = _accounts.Received(1).ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>());
+        _ = _accounts.DidNotReceiveWithAnyArgs().GetChannelAccountAsync(default, default, default);
+        foreach (Guid id in ids)
+        {
+            _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, id, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        }
     }
 
     private static OutboundJobRecord NewJob(OrganizationId organization, Guid account)

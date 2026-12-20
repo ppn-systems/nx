@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
-using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -57,37 +56,32 @@ public sealed class MemberEraseDialog
             return false;
         }
 
-        IIdentitySocketClient? client = _gate.TryBegin();
-        if (client is null)
+        string confirmation = this.Draft.Confirmation.Trim();
+        if (!_gate.IsAvailable)
         {
             return false;
         }
 
         this.ErrorKey = null;
-        string confirmation = this.Draft.Confirmation.Trim();
-        try
+        MemberDialogOutcome outcome = await _gate
+            .SendAsync(
+                async c =>
+                {
+                    this.Draft.Clear();
+                    (OpStatus status, _) = await c
+                        .CreateDataSubjectRequestAsync(DataSubjectRequestKind.MemberErasure, target.MemberId, Guid.Empty, confirmation, ct)
+                        .ConfigureAwait(false);
+                    return status;
+                },
+                "Dsr_Erase_Blocked_LegalHold")
+            .ConfigureAwait(false);
+        this.ErrorKey = outcome.ErrorKey;
+        if (!outcome.Succeeded)
         {
-            (OpStatus status, _) = await client
-                .CreateDataSubjectRequestAsync(DataSubjectRequestKind.MemberErasure, target.MemberId, Guid.Empty, confirmation, ct)
-                .ConfigureAwait(false);
-            if (status != OpStatus.Ok)
-            {
-                this.ErrorKey = status == OpStatus.Conflict ? "Dsr_Erase_Blocked_LegalHold" : ScreenErrors.ForStatus(status);
-                return false;
-            }
-
-            this.Close();
-            return true;
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            this.ErrorKey = ScreenErrors.Network;
             return false;
         }
-        finally
-        {
-            this.Draft.Clear();
-            _gate.End();
-        }
+
+        this.Close();
+        return true;
     }
 }

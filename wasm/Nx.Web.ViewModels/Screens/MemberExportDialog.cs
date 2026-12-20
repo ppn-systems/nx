@@ -4,9 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
-using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -44,35 +42,25 @@ public sealed class MemberExportDialog(MemberDialogGate gate)
             return false;
         }
 
-        IIdentitySocketClient? client = gate.TryBegin();
-        if (client is null)
+        if (!gate.IsAvailable)
         {
             return false;
         }
 
         this.ErrorKey = null;
-        try
+        MemberDialogOutcome outcome = await gate
+            .SendAsync(
+                async c => (await c
+                    .CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, target.MemberId, Guid.Empty, string.Empty, ct)
+                    .ConfigureAwait(false)).Status)
+            .ConfigureAwait(false);
+        this.ErrorKey = outcome.ErrorKey;
+        if (!outcome.Succeeded)
         {
-            (OpStatus status, _) = await client
-                .CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, target.MemberId, Guid.Empty, string.Empty, ct)
-                .ConfigureAwait(false);
-            if (status != OpStatus.Ok)
-            {
-                this.ErrorKey = ScreenErrors.ForStatus(status);
-                return false;
-            }
-
-            this.Target = null;
-            return true;
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            this.ErrorKey = ScreenErrors.Network;
             return false;
         }
-        finally
-        {
-            gate.End();
-        }
+
+        this.Target = null;
+        return true;
     }
 }

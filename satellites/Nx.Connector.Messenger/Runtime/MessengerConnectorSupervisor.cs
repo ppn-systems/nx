@@ -119,11 +119,24 @@ internal sealed class MessengerConnectorSupervisor
         IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> registered = await _registry
             .ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, ct)
             .ConfigureAwait(false);
-        foreach ((OrganizationId organizationId, Guid accountId) in registered)
+        IReadOnlyList<AccountReadOutcome<OrganizationId, ChannelAccountRecord>> outcomes = await AccountSnapshotReader.ReadAsync(
+                registered,
+                _accounts.ListChannelAccountsAsync,
+                static a => a.Id,
+                ct)
+            .ConfigureAwait(false);
+        foreach (AccountReadOutcome<OrganizationId, ChannelAccountRecord> outcome in outcomes)
         {
+            OrganizationId organizationId = outcome.OrganizationId;
+            Guid accountId = outcome.AccountId;
             try
             {
-                ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+                if (outcome.Failure is not null)
+                {
+                    throw outcome.Failure;
+                }
+
+                ChannelAccountRecord? account = outcome.Record;
                 if (account is not null and not { State: ChannelAccountState.Disabled })
                 {
                     // Meta does not redeliver, so every non-Disabled account still gets its attachments re-hosted.
