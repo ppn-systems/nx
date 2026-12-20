@@ -1,5 +1,5 @@
-// Copyright (c) 2026 PPN Systems. All rights reserved.
-// Licensed under the Apache License, Version 2.0.
+-- Copyright (c) 2026 PPN Systems. All rights reserved.
+-- Licensed under the Apache License, Version 2.0.
 -- Manual friend lookups and friend requests of a channel account: ids, statuses and counts only.
 -- No contact number, no name and no greeting is stored. The pseudonymous provider user id is kept for the per-contact cooldown.
 -- kind: 1 lookup, 2 send. status: 1 pending, 2 found, 3 not_found, 4 sent, 5 failed, 6 blocked.
