@@ -11,7 +11,7 @@ using Nx.Domain.Identity;
 
 namespace Nx.Application.Omnichannel.Tags;
 
-/// <summary>Permission gate shared by the inbox, tag and quick-reply services.</summary>
+/// <summary>The one caller gate shared by the routing and caller access guards and the inbox, tag and quick-reply services.</summary>
 internal static class ConversationAccess
 {
     /// <summary>Requires an active caller holding <paramref name="permission"/>.</summary>

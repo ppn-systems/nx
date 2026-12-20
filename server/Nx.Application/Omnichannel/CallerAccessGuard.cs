@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Application.Chat;
+using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identity;
@@ -67,18 +67,8 @@ public sealed class CallerAccessGuard
     }
 
     /// <summary>Checks that the caller is an active member holding <paramref name="permission"/>.</summary>
-    public async Task<OpStatus> GateAsync(RequestContext context, string permission, CancellationToken ct)
-    {
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
-        {
-            return OpStatus.Unauthorized;
-        }
-
-        return context.Permissions.HasPermission(permission) ? OpStatus.Ok : OpStatus.Forbidden;
-    }
+    public Task<OpStatus> GateAsync(RequestContext context, string permission, CancellationToken ct)
+        => ConversationAccess.GateAsync(_memberDirectory, context, permission, ct);
 
     /// <summary>Whether the caller may see the conversation under the routing visibility policy.</summary>
     public async Task<bool> CanSeeAsync(RequestContext context, ConversationRecord conversation, CancellationToken ct)
