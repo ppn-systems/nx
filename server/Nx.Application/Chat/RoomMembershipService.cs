@@ -67,12 +67,12 @@ public sealed class RoomMembershipService : IRoomMembershipService
             return OpStatus.Forbidden;
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
+        (OpStatus callerStatus, _) = await CallerRoomAccessGuard
+            .RequireActiveCallerAsync(_memberDirectory, context, ct)
             .ConfigureAwait(false);
-        if (caller is null)
+        if (callerStatus != OpStatus.Ok)
         {
-            return OpStatus.Forbidden;
+            return callerStatus;
         }
 
         RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
@@ -126,25 +126,17 @@ public sealed class RoomMembershipService : IRoomMembershipService
             return OpStatus.Invalid;
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
+        RoomAccessCheck actor = await CallerRoomAccessGuard
+            .RequireRoomActorAsync(_memberDirectory, _roomStore, context, roomId, ct)
             .ConfigureAwait(false);
-        if (caller is null)
+        if (!actor.IsOk)
         {
-            return OpStatus.Forbidden;
+            return actor.Status;
         }
 
-        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-        if (room is null)
-        {
-            return OpStatus.NotFound;
-        }
+        RoomRecord room = actor.Room!;
 
-        RoomMemberRecord? callerMembership = await _roomStore
-            .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
-            .ConfigureAwait(false);
-
-        OpStatus access = RoomAuthorizer.ResolveAddMembersAccess(context.Permissions, context.Role, room, callerMembership);
+        OpStatus access = RoomAuthorizer.ResolveAddMembersAccess(context.Permissions, context.Role, room, actor.Membership);
         if (access != OpStatus.Ok)
         {
             return access;
@@ -202,28 +194,15 @@ public sealed class RoomMembershipService : IRoomMembershipService
             return OpStatus.Invalid;
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
+        RoomAccessCheck access = await CallerRoomAccessGuard
+            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
-        if (caller is null)
+        if (!access.IsOk)
         {
-            return OpStatus.Forbidden;
+            return access.Status;
         }
 
-        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-        if (room is null)
-        {
-            return OpStatus.NotFound;
-        }
-
-        RoomMemberRecord? membership = await _roomStore
-            .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
-            .ConfigureAwait(false);
-
-        if (membership is null)
-        {
-            return ChatDomainPolicy.ResolveNonMemberStatus(room.Kind);
-        }
+        RoomRecord room = access.Room!;
 
         if (room.Kind == RoomKind.Direct)
         {
