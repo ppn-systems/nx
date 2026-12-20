@@ -14,4 +14,9 @@ internal static class ZaloThreadTypes
     /// <summary>Thread type for a conversation that is, or is not, a group.</summary>
     public static ZaloThreadType ForConversation(bool isGroup)
         => isGroup ? ZaloThreadType.Group : ZaloThreadType.User;
+
+    /// <summary>Returns whether a delivered message belongs to a group thread.</summary>
+    /// <param name="type">The provider thread type.</param>
+    /// <returns><see langword="true"/> for a group thread.</returns>
+    public static bool IsGroup(ZaloThreadType type) => type == ZaloThreadType.Group;
 }

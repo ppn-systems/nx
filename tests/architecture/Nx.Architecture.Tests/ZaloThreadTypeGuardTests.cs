@@ -9,13 +9,13 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Keeps the Zalo direct-thread type behind one mapper so later group support has one place to change.</summary>
+/// <summary>Keeps the Zalo thread-type members behind one mapper so group support has one place to change.</summary>
 public sealed partial class ZaloThreadTypeGuardTests
 {
     private const string Mapper = "satellites/Nx.Connector.Zalo/Internal/ZaloThreadTypes.cs";
 
     [Fact]
-    public void ZaloThreadTypeUser_IsNamedOnlyInTheMapper()
+    public void ZaloThreadTypeMembers_AreNamedOnlyInTheMapper()
     {
         string[] files = ChannelKindUsageScanner.EnumerateSourceFiles("satellites/Nx.Connector.Zalo");
         Assert.NotEmpty(files);
@@ -25,8 +25,11 @@ public sealed partial class ZaloThreadTypeGuardTests
             .Where(static r => !string.Equals(r, Mapper, StringComparison.Ordinal))
             .Where(static r => Names(File.ReadAllText(Path.Combine(RepositoryLayout.Root, r))))];
 
-        Assert.True(offenders.Length == 0, "Files naming ZaloThreadType.User outside the mapper: " + string.Join(", ", offenders));
-        Assert.True(Names(File.ReadAllText(Path.Combine(RepositoryLayout.Root, Mapper))), Mapper + " no longer names ZaloThreadType.User; the guard is vacuous.");
+        Assert.True(offenders.Length == 0, "Files naming ZaloThreadType.User or .Group outside the mapper: " + string.Join(", ", offenders));
+        Assert.True(Names(File.ReadAllText(Path.Combine(RepositoryLayout.Root, Mapper))), Mapper + " no longer names ZaloThreadType members; the guard is vacuous.");
+        string mapperText = File.ReadAllText(Path.Combine(RepositoryLayout.Root, Mapper));
+        Assert.Contains("ZaloThreadType.User", mapperText, StringComparison.Ordinal);
+        Assert.Contains("ZaloThreadType.Group", mapperText, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -35,7 +38,9 @@ public sealed partial class ZaloThreadTypeGuardTests
         Assert.True(Names("Foo(session, id, ZaloThreadType.User, text)"));
         Assert.True(Names("x ? ZaloThreadType.Group : ZaloThreadType.User"));
         Assert.False(Names("ZaloThreadTypes.Direct"));
-        Assert.False(Names("ZaloThreadType.Group"));
+        Assert.True(Names("ZaloThreadType.Group"));
+        Assert.False(Names("ZaloThreadTypes.Direct"));
+        Assert.False(Names("ZaloThreadTypes.IsGroup(x)"));
     }
 
     [Fact]
@@ -48,8 +53,8 @@ public sealed partial class ZaloThreadTypeGuardTests
         Assert.Contains("ZaloThreadTypes.ForConversation(", mapper, StringComparison.Ordinal);
     }
 
-    private static bool Names(string text) => ThreadTypeUser().IsMatch(text);
+    private static bool Names(string text) => ThreadTypeMember().IsMatch(text);
 
-    [GeneratedRegex(@"\bZaloThreadType\.User\b")]
-    private static partial Regex ThreadTypeUser();
+    [GeneratedRegex(@"\bZaloThreadType\.(User|Group)\b")]
+    private static partial Regex ThreadTypeMember();
 }

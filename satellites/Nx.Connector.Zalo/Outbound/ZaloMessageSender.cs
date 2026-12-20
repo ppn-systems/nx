@@ -128,6 +128,13 @@ internal sealed class ZaloMessageSender : IMessageSender
             return;
         }
 
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(dispatch.Kind))
+        {
+            // Never addressed as a user thread: group reply is a later prompt. No Zalo call, no slot wait, not retryable.
+            await _ledger.FailAsync(organizationId, job, "group_not_supported", false, ct).ConfigureAwait(false);
+            return;
+        }
+
         // The part decides what this job sends: a text part never touches the attachment its message holds, and an attachment
         // part sends the file alone (its text is a separate job). Only a whole message carries a caption in the same call.
         bool sendsAttachment = OutboundDeliveryPolicy.SendsAttachment(dispatch.Part, dispatch.AttachmentObjectId);
@@ -272,6 +279,12 @@ internal sealed class ZaloMessageSender : IMessageSender
         if (action is null)
         {
             await _ledger.FailAsync(organizationId, job, "dispatch_not_found", false, ct).ConfigureAwait(false);
+            return;
+        }
+
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(action.Kind))
+        {
+            await _ledger.FailAsync(organizationId, job, "group_not_supported", false, ct).ConfigureAwait(false);
             return;
         }
 

@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
@@ -41,6 +42,9 @@ internal interface IZaloSessionApi
 
     /// <summary>Recalls (undoes) a message sent by the account, for both sides.</summary>
     Task UndoMessageAsync(ZaloSession session, string threadId, string msgId, string cliMsgId, CancellationToken ct);
+
+    /// <summary>Lists the groups the account already belongs to (read-only).</summary>
+    Task<IReadOnlyList<ZaloGroupInfo>> GetAllGroupsAsync(ZaloSession session, CancellationToken ct);
 }
 
 internal sealed class ZaloClientFactory : IZaloClientFactory
@@ -85,6 +89,9 @@ internal sealed class ZaloSessionApi : IZaloSessionApi
 
     public Task UndoMessageAsync(ZaloSession session, string threadId, string msgId, string cliMsgId, CancellationToken ct)
         => ZaloWebClient.UndoMessageAsync(session, threadId, msgId, cliMsgId, ZaloThreadTypes.Direct, ct);
+
+    public Task<IReadOnlyList<ZaloGroupInfo>> GetAllGroupsAsync(ZaloSession session, CancellationToken ct)
+        => ZaloWebClient.GetAllGroupsAsync(session, ct);
 
     // Seen is an instance call; the session carries the cookies, so a short-lived direct client suffices.
     public async Task SendSeenAsync(ZaloSession session, string threadId, string lastMsgId, CancellationToken ct)

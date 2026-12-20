@@ -197,7 +197,6 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
                             skipped++;
                             this.NoteStored(entry.ThreadId, entry.Timestamp);
                             break;
-                        case InboundOutcome.DroppedGroup:
                         default:
                             break;
                     }

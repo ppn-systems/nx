@@ -79,7 +79,7 @@ public sealed class ZaloGroupInboundTranslatorTests
         Assert.NotNull(payload);
         Assert.Equal(string.Empty, error);
         Assert.False(payload.IsGroup);
-        Assert.Equal(string.Empty, payload.GroupName);
+        Assert.True(string.IsNullOrEmpty(payload.GroupName));
         Assert.Equal(0, payload.GroupMemberCount);
     }
 

@@ -37,17 +37,19 @@ public sealed class ZaloInboundEnqueueIntegrationTests
     }
 
     [Fact]
-    public async Task GroupEvent_YieldsNoRow()
+    public async Task GroupEvent_YieldsOneRow_KeyedByMessageId()
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync().ConfigureAwait(true);
         ZaloInboundMapper mapper = new(_db.InboundEvents, NullLogger.Instance);
 
-        InboundOutcome outcome = await mapper
-            .HandleAsync(organization, account, TestData.Message("group-1", ZaloThreadType.Group), default)
-            .ConfigureAwait(true);
+        ZaloMessageEvent message = TestData.Message("group-1", ZaloThreadType.Group);
 
-        Assert.Equal(InboundOutcome.DroppedGroup, outcome);
-        Assert.Equal(0, await this.CountAsync(organization).ConfigureAwait(true));
+        InboundOutcome first = await mapper.HandleAsync(organization, account, message, default).ConfigureAwait(true);
+        InboundOutcome replay = await mapper.HandleAsync(organization, account, message, default).ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.Enqueued, first);
+        Assert.Equal(InboundOutcome.Duplicate, replay);
+        Assert.Equal(1, await this.CountAsync(organization).ConfigureAwait(true));
     }
 
     private async Task<(OrganizationId Organization, Guid Account)> SeedAccountAsync()

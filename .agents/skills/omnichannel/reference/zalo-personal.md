@@ -38,7 +38,7 @@ Depend on `IZaloClient` in the adapter so it can be faked in tests.
 Fields: `MsgId, CliMsgId, MsgType, UidFrom, IdTo, DisplayName, ThreadId, ThreadType, TimestampMs, object? Content, IReadOnlyList<ZaloAttachment>? Attachments, bool IsSelf, string? RawJson, MentionedUids, IsMentionAll`.
 
 - Dedupe key: `MsgId` scoped to channel account. Keep `CliMsgId` too (needed for quote/recall).
-- `ThreadType == Group` → currently dropped by `ZaloInboundMapper` (log counter only), although policy now allows group chat; see [Scope policy](#scope-policy-owner-decision-2026-12-20).
+- `ThreadType == Group` → kept end to end (prompt 313): the mapper enqueues the frame with `IsGroup`, the group id in `ThreadId` and the sender in `UidFrom`/`DisplayName`; the Host stores it as a group conversation. See [Scope policy](#scope-policy-owner-decision-2026-12-20).
 - `IsSelf == true` → `OutboundEcho` (sent by a human on the phone or by Nx). Match `CliMsgId` against our pending outbound first.
 - Attachments: `ZaloAttachment(Url, FileName, Type)` where `Type` is the msgType (`chat.photo`, `chat.gif`, `chat.video.msg`, `share.file`, `chat.voice`). Re-hosted by the connector (see **Media re-hosting** below); the provider URL never leaves the connector.
 - `Content` is `object?` (CLR string, `JsonElement`, or `JsonNode` live; a plain string in history). One classifier (`Inbound/ZaloContentClassifier.cs`) decides the body; the mapper only asks it:
@@ -118,7 +118,7 @@ relogin: same QR flow; on success compare uid == stored uid (refuse silent accou
 
 **Risk:** each allowed capability raises the chance that Zalo restricts or locks the personal account (unofficial client, see the ToS section below) and handles personal data of third parties (Vietnam PDP Law 91/2025 + Decree 356/2025). The caps, cooldowns and default-OFF sync flags are therefore mandatory, not tuning. Phone numbers, member names and message text never appear in logs, push payloads or audit payloads; list views mask them by default; PDP export/erase must cover them.
 
-**Implementation status: allowed by policy, not yet implemented.** Groups are blocked today by `ZaloInboundMapper.cs:77-80` (`ToPayload` returns `null` for `ZaloThreadType.Group`) and `:147-152` (live path counts and drops groups), and no outbound call can address a group because `ZaloClientFactory.cs:56-92` hard-codes `ZaloThreadType.User`.
+**Implementation status: group receive is implemented (prompt 313).** A group frame becomes a group conversation (`omni_conversation.kind = 1`) whose contact is the group itself (identity key `group:<thread id>`); each message carries the provider sender id and display name, and a sender is never turned into a contact (no phone detection, no rename, no merge). The group title and member count come from the connector's `GetAllGroupsAsync` list, cached per account with a 30-minute refresh and a 5-minute failure backoff (never per message). Groups are never auto-distributed or escalated, backfill stays 1-1 only, and no group push is written. Outbound send, quote, reaction, recall and seen on a group conversation are refused with `OpStatus.Invalid` on the Host and the connector failure `group_not_supported`. **Not implemented yet:** group reply, participants list, group avatar, group history backfill, and PDP erase/export of group-sender data (required before sender names are shown to agents).
 
 ## ToS risk — mandatory UI and policy
 
