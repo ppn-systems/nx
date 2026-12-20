@@ -11,6 +11,9 @@
     case AdminState.ConfigurationError:
         <ConfigError />
         break;
+    case AdminState.ServerTrustRequired:
+        <ServerTrustForm />
+        break;
     case AdminState.Starting:
         <Splash Offline="Session.IsOffline" />
         break;
@@ -28,6 +31,10 @@
             @if (Session.IsOffline)
             {
                 <div id="offline-banner" class="banner" role="status">@L["Layout_Offline"]</div>
+            }
+            @if (Session.Trust.NotRemembered)
+            {
+                <div id="server-key-not-saved-banner" class="banner" role="status">@L["Layout_ServerKeyNotSaved"]</div>
             }
             @if (Session.SessionNotSaved)
             {

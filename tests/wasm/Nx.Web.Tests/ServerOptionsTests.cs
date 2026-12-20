@@ -11,12 +11,37 @@ public sealed class ServerOptionsTests
     private static readonly string s_key = new('a', 64);
 
     [Fact]
-    public void Validate_EmptyPublicKey_IsInvalid()
+    public void Validate_EmptyPublicKey_IsValid()
     {
         ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = string.Empty };
 
+        Assert.Equal(ServerConfigStatus.Valid, options.Validate("admin.example.com"));
+        Assert.Equal(ServerConfigStatus.Valid, new ServerOptions { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = "   " }.Validate("admin.example.com"));
+    }
+
+    [Theory]
+    [InlineData("zzzz")]
+    [InlineData("abc")]
+    public void Validate_MalformedKey_StillInvalid(string key)
+    {
+        ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = key };
+
         Assert.Equal(ServerConfigStatus.InvalidPublicKey, options.Validate("admin.example.com"));
     }
+
+    [Fact]
+    public void HasConfiguredKey_TrueOnlyForWellFormedKey()
+    {
+        Assert.True(new ServerOptions { PublicKeyHex = s_key }.HasConfiguredKey);
+        Assert.True(new ServerOptions { PublicKeyHex = " " + s_key + " " }.HasConfiguredKey);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData("zz")]
+    public void HasConfiguredKey_FalseForEmptyOrMalformed(string key)
+        => Assert.False(new ServerOptions { PublicKeyHex = key }.HasConfiguredKey);
 
     [Fact]
     public void Validate_MalformedPublicKey_IsInvalid()
