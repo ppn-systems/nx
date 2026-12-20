@@ -61,7 +61,7 @@ internal sealed class ChannelReactionSessionService
         ReactionPalette? palette = ChannelPresentationTable.For(room.ExternalChannel).Reactions;
         if (palette is null
             || room.IsExternalSendUnavailable
-            || !GroupConversationPolicy.AllowsOutbound(room)
+            || !GroupConversationPolicy.AllowsReaction(room)
             || !palette.TryFromEmoji(emoji, out Reaction reaction)
             || message.IsRecalled
             || message.IsInternalNote

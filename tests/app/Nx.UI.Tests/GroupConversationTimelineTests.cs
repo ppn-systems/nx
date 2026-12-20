@@ -16,7 +16,7 @@ using Xunit;
 
 namespace Nx.UI.Tests;
 
-/// <summary>Group conversation bubbles are labelled per sender and carry no outbound per-message actions.</summary>
+/// <summary>Group conversation bubbles are labelled per sender and offer per-message actions by channel capability.</summary>
 public sealed class GroupConversationTimelineTests
 {
     private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-00000000f501");
@@ -71,7 +71,7 @@ public sealed class GroupConversationTimelineTests
     }
 
     [Fact]
-    public async Task GroupRoom_OffersNoReactionOrRecall_ButDirectRoomDoes()
+    public async Task ZaloGroupRoom_OffersReactionAndRecallForOwnMessage_LikeDirect()
     {
         ChatMessageItem own = ChannelRecallMenuTimelineTests.Own();
         ChannelRecallMenuTimelineTests.Harness direct = await ChannelRecallMenuTimelineTests.Harness
@@ -86,6 +86,20 @@ public sealed class GroupConversationTimelineTests
 
         ChannelRecallMenuTimelineTests.Harness group = await ChannelRecallMenuTimelineTests.Harness
             .CreateAsync(own, ChannelKind.ZaloPersonal, group: true).ConfigureAwait(true);
+        await using (group.Vm.ConfigureAwait(true))
+        {
+            MessageEntryViewModel entry = group.Entry();
+            Assert.True(entry.CanRecallMessage);
+            Assert.True(entry.HasReactionPicker);
+            Assert.True(entry.IsReactionPickerEnabled);
+        }
+    }
+
+    [Fact]
+    public async Task FacebookGroupRoom_OffersNeitherReactionNorRecall()
+    {
+        ChannelRecallMenuTimelineTests.Harness group = await ChannelRecallMenuTimelineTests.Harness
+            .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.FacebookPage, group: true).ConfigureAwait(true);
         await using (group.Vm.ConfigureAwait(true))
         {
             MessageEntryViewModel entry = group.Entry();

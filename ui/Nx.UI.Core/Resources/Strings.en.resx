@@ -2124,7 +2124,4 @@
   <data name="GroupSenderFallbackName" xml:space="preserve">
     <value>Member</value>
   </data>
-  <data name="GroupReplyUnavailableText" xml:space="preserve">
-    <value>This group conversation is view-only for now; replying is not available yet.</value>
-  </data>
 </root>

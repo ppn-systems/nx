@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Omnichannel;
@@ -13,16 +15,39 @@ using Xunit;
 
 namespace Nx.UI.Tests;
 
-/// <summary>The composer and forward targets are switched off for group conversations by data.</summary>
+/// <summary>The composer and forward targets follow the channel groups capability, by data.</summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2012:Use ValueTasks correctly", Justification = "NSubstitute arranges Task-returning calls.")]
 public sealed class GroupConversationComposerTests
 {
-    [Theory]
-    [InlineData(AppLocale.Vietnamese, "Hội thoại nhóm hiện chỉ có thể xem, chưa thể trả lời.")]
-    [InlineData(AppLocale.English, "This group conversation is view-only for now; replying is not available yet.")]
-    public async Task GroupRoom_BlocksComposer_AndSendsNothing(AppLocale locale, string expectedText)
+    [Fact]
+    public async Task ZaloGroupRoom_ComposerIsLive_AndSendsText()
     {
         ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness
             .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            ArrangeSend(h);
+            h.Vm.ComposerText = "hi";
+
+            Assert.False(h.Vm.IsSendBlocked);
+            Assert.True(h.Vm.IsComposerInputEnabled);
+            Assert.True(h.Vm.CanSendMessage);
+
+            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = await h.Session.Received(1).SendMessageAsync(
+                Arg.Any<Guid>(), Arg.Any<Guid>(), "hi", Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(),
+                Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Theory]
+    [InlineData(AppLocale.Vietnamese)]
+    [InlineData(AppLocale.English)]
+    public async Task FacebookGroupRoom_ComposerStaysBlocked(AppLocale locale)
+    {
+        ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness
+            .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.FacebookPage, group: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Loc.Locale = locale;
@@ -31,7 +56,7 @@ public sealed class GroupConversationComposerTests
             Assert.True(h.Vm.IsSendBlocked);
             Assert.False(h.Vm.IsComposerInputEnabled);
             Assert.False(h.Vm.CanSendMessage);
-            Assert.Equal(expectedText, h.Vm.SendUnavailableText);
+            Assert.Equal(h.Loc.Get("OmnichannelSendUnavailableText"), h.Vm.SendUnavailableText);
 
             await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -40,6 +65,19 @@ public sealed class GroupConversationComposerTests
                 c => c.GetMethodInfo().Name.StartsWith("Send", StringComparison.Ordinal) && c.GetMethodInfo().Name != "SendTypingAsync");
         }
     }
+
+    internal static void ArrangeSend(ChannelRecallMenuTimelineTests.Harness h)
+        => _ = h.Session.SendMessageAsync(
+                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(),
+                Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(ci => Task.FromResult(ChannelRecallMenuTimelineTests.Own() with
+            {
+                MessageId = Guid.NewGuid(),
+                RoomSeq = 2,
+                IsMine = true,
+                ClientMessageId = ci.ArgAt<Guid>(1),
+                Body = ci.ArgAt<string>(2),
+            }));
 
     [Fact]
     public async Task DirectRoom_KeepsComposerLive()
@@ -75,18 +113,20 @@ public sealed class GroupConversationComposerTests
     }
 
     [Fact]
-    public void ShareModal_OffersDirectRoom_NotGroupRoom()
+    public void ShareModal_OffersZaloGroupRoom_ButNotAFacebookGroupRoom()
     {
         LocalizationService loc = new();
         ShareMessageModalViewModel modal = new(loc, static (_, _, _) => Task.CompletedTask);
         ConversationRoomItem direct = Room("Khách", isGroup: false);
-        ConversationRoomItem group = Room("Nhóm lớp", isGroup: true);
+        ConversationRoomItem zaloGroup = Room("Nhóm lớp", isGroup: true);
+        ConversationRoomItem facebookGroup = Room("Nhóm FB", isGroup: true, ChannelKind.FacebookPage);
         ChatMessageItem source = ChannelRecallMenuTimelineTests.Own();
 
-        modal.Open(source, [direct, group], []);
+        modal.Open(source, [direct, zaloGroup, facebookGroup], []);
 
         Assert.Contains(modal.FilteredTargets, t => t.RoomId == direct.RoomId);
-        Assert.DoesNotContain(modal.FilteredTargets, t => t.RoomId == group.RoomId);
+        Assert.Contains(modal.FilteredTargets, t => t.RoomId == zaloGroup.RoomId);
+        Assert.DoesNotContain(modal.FilteredTargets, t => t.RoomId == facebookGroup.RoomId);
     }
 
     [Fact]
@@ -102,13 +142,13 @@ public sealed class GroupConversationComposerTests
         Assert.True(row.IsGroup);
     }
 
-    private static ConversationRoomItem Room(string title, bool isGroup)
+    private static ConversationRoomItem Room(string title, bool isGroup, ChannelKind channel = ChannelKind.ZaloPersonal)
         => new()
         {
             RoomId = Guid.NewGuid(),
             Section = WorkspaceSection.Omnichannel,
             Kind = ConversationKind.ExternalCustomer,
-            ExternalChannel = ChannelKind.ZaloPersonal,
+            ExternalChannel = channel,
             Title = title,
             IsGroup = isGroup,
         };
