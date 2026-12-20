@@ -43,6 +43,13 @@ public sealed class ServerOptions
             return ServerConfigStatus.Unavailable;
         }
 
+        if (string.IsNullOrWhiteSpace(this.WebSocketUrl))
+        {
+            return !string.IsNullOrWhiteSpace(this.PublicKeyHex) && !this.HasConfiguredKey
+                ? ServerConfigStatus.InvalidPublicKey
+                : ServerConfigStatus.NoDefaultServer;
+        }
+
         if (!ServerEndpointNormalizer.TryNormalize(this.WebSocketUrl, out NormalizedServerEndpoint endpoint))
         {
             return ServerConfigStatus.InvalidUrl;

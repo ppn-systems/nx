@@ -57,8 +57,14 @@ public sealed class ServerSelection
     public bool IsConfiguredServer
         => _hasConfigured && string.Equals(_hostKey, _configured.HostKey, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Gets the text the choose-server form is prefilled with.</summary>
-    public string InputText => _current.ToString();
+    /// <summary>Gets a value indicating whether a default server is configured.</summary>
+    public bool HasConfiguredServer => _hasConfigured;
+
+    /// <summary>Gets a value indicating whether any server is selected (configured or chosen).</summary>
+    public bool HasServer => _hostKey.Length > 0;
+
+    /// <summary>Gets the text the choose-server form is prefilled with (empty when no server is selected).</summary>
+    public string InputText => this.HasServer ? _current.ToString() : string.Empty;
 
     /// <summary>Applies the stored server (if it is still acceptable); safe to call repeatedly.</summary>
     public async Task InitializeAsync(CancellationToken ct = default)

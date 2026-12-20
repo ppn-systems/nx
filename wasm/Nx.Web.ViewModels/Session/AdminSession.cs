@@ -165,6 +165,21 @@ public sealed class AdminSession : IAsyncDisposable
             return;
         }
 
+        if (this.ConfigStatus == ServerConfigStatus.NoDefaultServer)
+        {
+            await this.Selection.InitializeAsync(ct).ConfigureAwait(false);
+            if (this.Selection.HasServer)
+            {
+                await this.StartForSelectedServerAsync(ct).ConfigureAwait(false);
+                return;
+            }
+
+            _stateBeforeChoosing = AdminState.SignedOut;
+            this.State = AdminState.ChoosingServer;
+            this.RaiseChanged();
+            return;
+        }
+
         if (this.ConfigStatus != ServerConfigStatus.Valid)
         {
             this.State = AdminState.ConfigurationError;
@@ -188,10 +203,13 @@ public sealed class AdminSession : IAsyncDisposable
         this.RaiseChanged();
     }
 
+    /// <summary>Gets a value indicating whether the choose-server screen can be left (a server is selected).</summary>
+    public bool CanCancelChooseServer => this.Selection.HasServer;
+
     /// <summary>Leaves the choose-server screen without changing the server.</summary>
     public void CancelChooseServer()
     {
-        if (this.State != AdminState.ChoosingServer)
+        if (this.State != AdminState.ChoosingServer || !this.CanCancelChooseServer)
         {
             return;
         }
@@ -223,6 +241,11 @@ public sealed class AdminSession : IAsyncDisposable
         if (this.State != AdminState.ChoosingServer)
         {
             throw new InvalidOperationException("Not choosing a server.");
+        }
+
+        if (!this.Selection.HasConfiguredServer)
+        {
+            throw new InvalidOperationException("No default server is configured.");
         }
 
         await this.Selection.ResetToConfiguredAsync(ct).ConfigureAwait(false);
