@@ -42,6 +42,7 @@ public sealed partial class WorkspaceViewModel
         this.IsStrangersFilterActive = false;
         this.RebuildFilterTabs();
         this.RefreshConversationList();
+        this.MessageSearch.SetQuery(this.SearchQuery);
 
         if (section == WorkspaceSection.Contacts)
         {
@@ -102,6 +103,7 @@ public sealed partial class WorkspaceViewModel
     {
         _ = value;
         this.RefreshConversationList();
+        this.MessageSearch.SetQuery(value);
     }
 
     private async Task SelectRoomFromUIAsync(Guid roomId)
