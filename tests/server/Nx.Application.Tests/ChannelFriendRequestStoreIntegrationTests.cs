@@ -160,6 +160,54 @@ public sealed class ChannelFriendRequestStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(s_now - TimeSpan.FromMinutes(5), streak.LastBlockedAt);
     }
 
+    [Fact]
+    public async Task ExpireStale_FailsOldPendingRows_AndClearsThePhoneInTheCommand_OnlyForThatOrganization()
+    {
+        (OrganizationId alpha, MemberId memberAlpha, Guid accountAlpha) = await this.SeedAsync("expa").ConfigureAwait(true);
+        (OrganizationId beta, MemberId memberBeta, Guid accountBeta) = await this.SeedAsync("expb").ConfigureAwait(true);
+        Guid staleAlpha = await this.SeedPendingAsync(alpha, memberAlpha, accountAlpha, s_now).ConfigureAwait(true);
+        Guid freshAlpha = await this.SeedPendingAsync(alpha, memberAlpha, accountAlpha, s_now.AddSeconds(100)).ConfigureAwait(true);
+        Guid staleBeta = await this.SeedPendingAsync(beta, memberBeta, accountBeta, s_now).ConfigureAwait(true);
+        DateTimeOffset later = s_now.AddSeconds(120);
+
+        int expired = await _store!
+            .ExpireStaleAsync(alpha, accountAlpha, later, ChannelFriendRequestPolicy.CommandLifetime, ChannelFriendRequestPolicy.ExpiryGrace)
+            .ConfigureAwait(true);
+
+        Assert.Equal(1, expired);
+        ChannelFriendRequestRecord stale = (await _store.GetAsync(alpha, staleAlpha).ConfigureAwait(true))!;
+        Assert.Equal(ChannelFriendRequestStatus.Failed, stale.Status);
+        Assert.Equal("expired", stale.ErrorCode);
+        Assert.Equal(ChannelFriendRequestStatus.Pending, (await _store.GetAsync(alpha, freshAlpha).ConfigureAwait(true))!.Status);
+        Assert.Equal(ChannelFriendRequestStatus.Pending, await this.ReadAsAdminAsync(beta, staleBeta).ConfigureAwait(true));
+
+        Assert.Equal((short)5, await this.ScalarAsync<short>($"SELECT state FROM omni_connector_command WHERE organization_id = '{alpha.Value}' AND id = '{staleAlpha}';").ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_connector_command WHERE organization_id = '{alpha.Value}' AND id = '{staleAlpha}' AND result::text LIKE '%84912345678%';").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_connector_command WHERE organization_id = '{alpha.Value}' AND id = '{freshAlpha}' AND state = 1 AND result::text LIKE '%84912345678%';").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_connector_command WHERE organization_id = '{beta.Value}' AND id = '{staleBeta}' AND state = 1 AND result::text LIKE '%84912345678%';").ConfigureAwait(true));
+
+        // The expired row still counts against the daily cap (fail-closed).
+        Assert.Equal(ChannelFriendReservation.Reserved, await _store.TryReserveAsync(Row(alpha, memberAlpha, accountAlpha, ChannelFriendRequestKind.Lookup), 3, later).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendReservation.DailyCapReached, await _store.TryReserveAsync(Row(alpha, memberAlpha, accountAlpha, ChannelFriendRequestKind.Lookup), 3, later).ConfigureAwait(true));
+    }
+
+    private async Task<Guid> SeedPendingAsync(OrganizationId organization, MemberId member, Guid account, DateTimeOffset createdAt)
+    {
+        Guid id = Guid.CreateVersion7();
+        const string payload = "{\"phone\":\"84912345678\"}";
+        await this.ExecAsync(
+            $"""
+            INSERT INTO omni_channel_friend_request (organization_id, id, channel_account_id, kind, status, requested_by_member_id, created_at, updated_at)
+            VALUES ('{organization.Value}', '{id}', '{account}', 1, 1, '{member.Value}', '{createdAt:O}', '{createdAt:O}');
+            INSERT INTO omni_connector_command (organization_id, id, channel_kind, channel_account_id, kind, state, requested_by_member_id, result, created_at, updated_at, expires_at)
+            VALUES ('{organization.Value}', '{id}', 1, '{account}', 21, 1, '{member.Value}', '{payload}'::jsonb, '{createdAt:O}', '{createdAt:O}', '{createdAt.AddSeconds(60):O}');
+            """).ConfigureAwait(false);
+        return id;
+    }
+
+    private async Task<ChannelFriendRequestStatus> ReadAsAdminAsync(OrganizationId organization, Guid id)
+        => (ChannelFriendRequestStatus)await this.ScalarAsync<short>($"SELECT status FROM omni_channel_friend_request WHERE organization_id = '{organization.Value}' AND id = '{id}';").ConfigureAwait(false);
+
     private static ChannelFriendRequestRecord Row(OrganizationId organization, MemberId member, Guid account, ChannelFriendRequestKind kind, string? providerUserId = null)
         => new()
         {

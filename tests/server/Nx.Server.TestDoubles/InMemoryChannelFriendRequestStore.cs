@@ -22,10 +22,19 @@ public sealed class InMemoryChannelFriendRequestStore : IChannelFriendRequestSto
     private readonly Lock _gate = new();
     private readonly List<ChannelFriendRequestRecord> _rows = [];
     private readonly HashSet<(OrganizationId OrganizationId, Guid ChannelAccountId)>? _knownAccounts;
+    private readonly IConnectorCommandStore? _commands;
 
     /// <summary>Initializes a store that accepts every channel account.</summary>
     public InMemoryChannelFriendRequestStore()
     {
+    }
+
+    /// <summary>Initializes a store that accepts every channel account and clears expired commands in <paramref name="commands"/>.</summary>
+    /// <param name="commands">The connector command store whose expired commands are overwritten, as the SQL store does in one transaction.</param>
+    public InMemoryChannelFriendRequestStore(IConnectorCommandStore commands)
+    {
+        ArgumentNullException.ThrowIfNull(commands);
+        _commands = commands;
     }
 
     /// <summary>Initializes a store that knows only <paramref name="knownAccounts"/>; any other account reserves as not found.</summary>
@@ -119,6 +128,37 @@ public sealed class InMemoryChannelFriendRequestStore : IChannelFriendRequestSto
                 blocked.Length,
                 blocked.Length == 0 ? null : blocked.Max(static r => r.UpdatedAt)));
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<int> ExpireStaleAsync(OrganizationId organizationId, Guid channelAccountId, DateTimeOffset nowUtc, TimeSpan commandLifetime, TimeSpan grace, CancellationToken ct = default)
+    {
+        List<Guid> expired = [];
+        lock (_gate)
+        {
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                ChannelFriendRequestRecord r = _rows[i];
+                if (r.OrganizationId == organizationId
+                    && r.ChannelAccountId == channelAccountId
+                    && r.Status == ChannelFriendRequestStatus.Pending
+                    && r.CreatedAt <= nowUtc - commandLifetime - grace)
+                {
+                    _rows[i] = r with { Status = ChannelFriendRequestStatus.Failed, ErrorCode = ChannelFriendRequestPolicy.ExpiredErrorCode, UpdatedAt = nowUtc };
+                    expired.Add(r.Id);
+                }
+            }
+        }
+
+        if (_commands is not null)
+        {
+            foreach (Guid id in expired)
+            {
+                await _commands.UpdateConnectorCommandAsync(organizationId, id, ConnectorCommandState.Expired, "{\"status\":\"expired\"}", ct).ConfigureAwait(false);
+            }
+        }
+
+        return expired.Count;
     }
 
     /// <inheritdoc />

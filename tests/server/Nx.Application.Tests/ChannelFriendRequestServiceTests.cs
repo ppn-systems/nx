@@ -472,6 +472,48 @@ public sealed class ChannelFriendRequestServiceTests
         return id;
     }
 
+    [Fact]
+    public async Task Get_WhenTheConnectorNeverAnswers_ReturnsFailedExpired_AndClearsThePhone()
+    {
+        await this.SeedAsync().ConfigureAwait(true);
+        InMemoryChannelFriendRequestStore friends = new(_store);
+        ChannelFriendRequestService service = this.Build(friends, true);
+        ChannelFriendRequestStarted started = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, started.Status);
+        Assert.Contains(PhoneDigits, Assert.Single(_store.Commands).ResultJson, StringComparison.Ordinal);
+
+        ChannelFriendRequestOutcome early = await service.GetOutcomeAsync(Agent(), started.RequestId).ConfigureAwait(true);
+        Assert.Equal(ChannelFriendRequestStatus.Pending, early.RequestStatus);
+
+        _time.Advance(ChannelFriendRequestPolicy.CommandLifetime + ChannelFriendRequestPolicy.ExpiryGrace + TimeSpan.FromSeconds(1));
+        ChannelFriendRequestOutcome late = await service.GetOutcomeAsync(Agent(), started.RequestId).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, late.Status);
+        Assert.Equal(ChannelFriendRequestStatus.Failed, late.RequestStatus);
+        Assert.Equal("expired", late.ErrorCode);
+        ConnectorCommandRecord command = Assert.Single(_store.Commands);
+        Assert.Equal(ConnectorCommandState.Expired, command.State);
+        Assert.DoesNotContain(PhoneDigits, command.ResultJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Find_ExpiresAnEarlierUnansweredCommandOfTheSameAccount_AndItStillCountsAgainstTheCap()
+    {
+        await this.SeedAsync().ConfigureAwait(true);
+        InMemoryChannelFriendRequestStore friends = new(_store);
+        ChannelFriendRequestService service = this.Build(friends, true);
+        ChannelFriendRequestStarted first = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
+
+        _time.Advance(TimeSpan.FromMinutes(5));
+        ChannelFriendRequestStarted second = await service.StartFindByPhoneAsync(Agent(), s_zalo, "+84 912 345 679").ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, second.Status);
+        ChannelFriendRequestRecord expired = Assert.IsType<ChannelFriendRequestRecord>(await friends.GetAsync(s_organizationA, first.RequestId).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendRequestStatus.Failed, expired.Status);
+        Assert.Equal(2, friends.Rows.Count);
+        Assert.DoesNotContain(_store.Commands, c => c.ResultJson.Contains(PhoneDigits, StringComparison.Ordinal));
+    }
+
     private async Task<ChannelFriendRequestService> CreateAsync(bool enabled)
     {
         await this.SeedAsync().ConfigureAwait(false);
@@ -552,6 +594,9 @@ public sealed class ChannelFriendRequestServiceTests
 
         public Task<ChannelFriendBlockStreak> GetBlockStreakAsync(OrganizationId organizationId, Guid channelAccountId, DateTimeOffset sinceUtc, System.Threading.CancellationToken ct = default)
             => Task.FromResult(new ChannelFriendBlockStreak(0, null));
+
+        public Task<int> ExpireStaleAsync(OrganizationId organizationId, Guid channelAccountId, DateTimeOffset nowUtc, TimeSpan commandLifetime, TimeSpan grace, System.Threading.CancellationToken ct = default)
+            => Task.FromResult(0);
 
         public Task<bool> SetOutcomeAsync(OrganizationId organizationId, Guid id, ChannelFriendRequestStatus status, string? providerUserId, string? errorCode, DateTimeOffset nowUtc, System.Threading.CancellationToken ct = default)
             => Task.FromResult(false);

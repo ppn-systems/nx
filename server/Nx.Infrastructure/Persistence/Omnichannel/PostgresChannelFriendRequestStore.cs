@@ -207,6 +207,34 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
         }
     }
 
+    /// <inheritdoc />
+    public async Task<int> ExpireStaleAsync(OrganizationId organizationId, Guid channelAccountId, DateTimeOffset nowUtc, TimeSpan commandLifetime, TimeSpan grace, CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(ChannelFriendRequestSql.ExpireStale, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, channelAccountId);
+            Add(cmd, (short)ConnectorCommandKind.FindUserByPhone);
+            Add(cmd, (short)ConnectorCommandKind.SendFriendRequest);
+            Add(cmd, (short)ConnectorCommandState.Expired);
+            Add(cmd, (short)ConnectorCommandState.Pending);
+            Add(cmd, (short)ConnectorCommandState.Running);
+            Add(cmd, nowUtc);
+            Add(cmd, nowUtc - grace);
+            Add(cmd, (short)ChannelFriendRequestStatus.Failed);
+            Add(cmd, ChannelFriendRequestPolicy.ExpiredErrorCode);
+            Add(cmd, (short)ChannelFriendRequestStatus.Pending);
+            Add(cmd, nowUtc - commandLifetime - grace);
+            int changed = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return changed;
+        }
+    }
+
     private static void Add(NpgsqlCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

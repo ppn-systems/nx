@@ -14,6 +14,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identity;
+using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
 namespace Nx.Application.Omnichannel.Friends;
@@ -85,6 +86,12 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
             return new ChannelFriendRequestOutcome(OpStatus.NotFound, ChannelFriendRequestStatus.Pending, string.Empty, string.Empty);
         }
 
+        if (row.Status == ChannelFriendRequestStatus.Pending
+            && await this.ExpireStaleAsync(context.OrganizationId, row.ChannelAccountId, ct).ConfigureAwait(false) > 0)
+        {
+            row = await _friends.GetAsync(context.OrganizationId, requestId, ct).ConfigureAwait(false) ?? row;
+        }
+
         string displayName = string.Empty;
         if (row.Status == ChannelFriendRequestStatus.Found)
         {
@@ -96,6 +103,16 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
 
         return new ChannelFriendRequestOutcome(OpStatus.Ok, row.Status, displayName, row.ErrorCode ?? string.Empty);
     }
+
+    // Lazy Host-side expiry: an unanswered command (connector offline) is expired and its phone payload overwritten without the connector.
+    private Task<int> ExpireStaleAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
+        => _friends.ExpireStaleAsync(
+            organizationId,
+            channelAccountId,
+            _time.GetUtcNow(),
+            ChannelFriendRequestPolicy.CommandLifetime,
+            ChannelFriendRequestPolicy.ExpiryGrace,
+            ct);
 
     private static string ReadDisplayName(string? resultJson)
     {
@@ -192,6 +209,8 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
         {
             return this.Refuse(context, OpStatus.Conflict, ChannelFriendRequestRefusal.AccountNotActive);
         }
+
+        _ = await this.ExpireStaleAsync(context.OrganizationId, account.Id, ct).ConfigureAwait(false);
 
         DateTimeOffset now = _time.GetUtcNow();
         ChannelFriendBlockStreak streak = await _friends

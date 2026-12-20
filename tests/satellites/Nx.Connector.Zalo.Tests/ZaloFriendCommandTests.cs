@@ -356,6 +356,9 @@ public sealed class ZaloFriendCommandTests : IDisposable
         public Task<ChannelFriendReservation> TryReserveAsync(ChannelFriendRequestRecord row, int dailyCap, DateTimeOffset nowUtc, CancellationToken ct = default)
             => throw new NotSupportedException();
 
+        public Task<int> ExpireStaleAsync(OrganizationId organizationId, Guid channelAccountId, DateTimeOffset nowUtc, TimeSpan commandLifetime, TimeSpan grace, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
         public Task<ChannelFriendRequestRecord?> GetAsync(OrganizationId organizationId, Guid id, CancellationToken ct = default)
             => Task.FromResult(_rows.FirstOrDefault(r => r.OrganizationId == organizationId && r.Id == id));
 

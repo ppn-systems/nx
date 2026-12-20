@@ -20,6 +20,12 @@ public static class ChannelFriendRequestPolicy
     /// <summary>How long a queued command stays valid.</summary>
     public static readonly TimeSpan CommandLifetime = TimeSpan.FromSeconds(60);
 
+    /// <summary>Extra time after <see cref="CommandLifetime"/> before an unanswered command and its pending row are expired by the Host.</summary>
+    public static readonly TimeSpan ExpiryGrace = TimeSpan.FromSeconds(15);
+
+    /// <summary>Error code of a row the Host expired because the connector never answered.</summary>
+    public const string ExpiredErrorCode = "expired";
+
     /// <summary>Longest greeting in characters.</summary>
     public const int MaxGreetingChars = 120;
 

@@ -50,6 +50,24 @@ internal static class ChannelFriendRequestSql
         WHERE organization_id = $1 AND channel_account_id = $2 AND status = $4 AND created_at > $3;
         """;
 
+    // Same expiry pattern as OmnichannelSql.ExpireStaleConnectorCommands (state Expired, result overwritten), run by the Host without a connector.
+    // The command result column holds the request payload including the phone digits, so it is overwritten in the same statement.
+    internal const string ExpireStale = """
+        WITH expired_command AS (
+            UPDATE omni_connector_command
+            SET state = $5::smallint, result = '{"status":"expired"}'::jsonb, updated_at = $8::timestamptz
+            WHERE organization_id = $1::uuid AND channel_account_id = $2::uuid
+              AND kind IN ($3::smallint, $4::smallint)
+              AND state IN ($6::smallint, $7::smallint)
+              AND expires_at <= $9::timestamptz
+            RETURNING id)
+        UPDATE omni_channel_friend_request
+        SET status = $10::smallint, error_code = $11::text, updated_at = $8::timestamptz
+        WHERE organization_id = $1::uuid AND channel_account_id = $2::uuid
+          AND status = $12::smallint
+          AND created_at <= $13::timestamptz;
+        """;
+
     internal const string SetOutcome = """
         UPDATE omni_channel_friend_request
         SET status = $3,
