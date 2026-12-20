@@ -90,18 +90,114 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
         await using (f.Session.ConfigureAwait(true))
         {
             Assert.False(f.Session.OmnichannelPermissions.CanRead);
-            TaskCompletionSource<OmnichannelPermissionSet> changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            f.Session.OmnichannelPermissionsChanged += set => changed.TrySetResult(set);
+            TaskCompletionSource authenticated = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            f.Lifecycle.Authenticated += _ => authenticated.TrySetResult();
+            List<OmnichannelPermissionSet> raised = [];
+            f.Session.OmnichannelPermissionsChanged += raised.Add;
 
             f.Lifecycle.Resume(f.Entry("stored-token"));
-            OmnichannelPermissionSet permissions = await changed.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            await authenticated.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
+            OmnichannelPermissionSet permissions = Assert.Single(raised);
             Assert.True(permissions.CanRead);
+            Assert.True(permissions.CanAssign);
             Assert.True(f.Session.OmnichannelPermissions.CanAssign);
             Assert.Equal("Tên mới", f.Session.Account.DisplayName);
             Assert.Contains(OmnichannelPermissions.Read, f.Session.Account.EffectivePermissions);
             Assert.Equal(WorkspaceConnectionState.Connected, f.Session.ConnectionState);
             Assert.Equal("rotated-token", (await f.Vault.ReadAsync(f.Key).ConfigureAwait(true))!.Token);
+        }
+    }
+
+    private static SessionAuthOutcome Reply(string token, string displayName, params string[] grants)
+        => new(
+            OpStatus.Ok,
+            IdentityAuthFailure.None,
+            token,
+            s_organization,
+            s_member,
+            Guid.CreateVersion7(),
+            displayName,
+            ["member"],
+            grants);
+
+    [Fact]
+    public async Task Reauthenticated_SameGrants_DoesNotRaiseOmnichannelPermissionsChanged()
+    {
+        Fixture f = new();
+        await f.Vault.WriteAsync(f.Entry("stored-token")).ConfigureAwait(true);
+        _ = f.Socket.AuthenticateSessionAsync("stored-token", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Reply("rotated-1", "Tên một", OmnichannelPermissions.Read, OmnichannelPermissions.Assign));
+        _ = f.Socket.AuthenticateSessionAsync("rotated-1", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Reply("rotated-2", "Tên hai", OmnichannelPermissions.Assign, OmnichannelPermissions.Read));
+        await using (f.Session.ConfigureAwait(true))
+        {
+            TaskCompletionSource first = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            f.Lifecycle.Authenticated += _ => first.TrySetResult();
+            f.Lifecycle.Resume(f.Entry("stored-token"));
+            await first.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            Assert.True(f.Session.OmnichannelPermissions.CanRead);
+
+            List<OmnichannelPermissionSet> raised = [];
+            f.Session.OmnichannelPermissionsChanged += raised.Add;
+            TaskCompletionSource second = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            f.Lifecycle.Authenticated += principal =>
+            {
+                if (f.Session.Account.DisplayName == "Tên hai")
+                {
+                    _ = second.TrySetResult();
+                }
+            };
+
+            f.Lifecycle.Resume(f.Entry("rotated-1"));
+            await second.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+            Assert.Empty(raised);
+            Assert.True(f.Session.OmnichannelPermissions.CanRead);
+            Assert.True(f.Session.OmnichannelPermissions.CanAssign);
+            Assert.Equal("Tên hai", f.Session.Account.DisplayName);
+        }
+    }
+
+    [Fact]
+    public async Task Reauthenticated_ChangedGrants_RaiseExactlyOnce()
+    {
+        Fixture f = new();
+        await f.Vault.WriteAsync(f.Entry("stored-token")).ConfigureAwait(true);
+        _ = f.Socket.AuthenticateSessionAsync("stored-token", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Reply("rotated-1", "Tên một", OmnichannelPermissions.Read));
+        _ = f.Socket.AuthenticateSessionAsync("rotated-1", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Reply("rotated-2", "Tên hai", OmnichannelPermissions.Read, OmnichannelPermissions.Assign));
+        await using (f.Session.ConfigureAwait(true))
+        {
+            List<OmnichannelPermissionSet> raised = [];
+            f.Session.OmnichannelPermissionsChanged += raised.Add;
+            TaskCompletionSource first = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource second = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            f.Lifecycle.Authenticated += principal =>
+            {
+                if (f.Session.Account.DisplayName == "Tên hai")
+                {
+                    _ = second.TrySetResult();
+                }
+                else
+                {
+                    _ = first.TrySetResult();
+                }
+            };
+
+            f.Lifecycle.Resume(f.Entry("stored-token"));
+            await first.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            _ = Assert.Single(raised);
+            Assert.True(raised[0].CanRead);
+            Assert.False(raised[0].CanAssign);
+
+            f.Lifecycle.Resume(f.Entry("rotated-1"));
+            await second.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+            Assert.Equal(2, raised.Count);
+            Assert.True(raised[1].CanRead);
+            Assert.True(raised[1].CanAssign);
         }
     }
 

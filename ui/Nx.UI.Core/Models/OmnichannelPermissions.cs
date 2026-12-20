@@ -75,4 +75,15 @@ public sealed record OmnichannelPermissionSet(IReadOnlySet<string> Nodes)
 
     /// <summary>Returns whether <paramref name="node"/> is granted (exact, ordinal-ignore-case).</summary>
     public bool Has(string node) => !string.IsNullOrEmpty(node) && this.Nodes.Contains(node);
+
+    /// <summary>Returns whether both sets grant exactly the same nodes (order and case ignored).</summary>
+    public bool HasSameGrantsAs(OmnichannelPermissionSet? other)
+    {
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        return other is not null && this.Nodes.Count == other.Nodes.Count && this.Nodes.SetEquals(other.Nodes);
+    }
 }

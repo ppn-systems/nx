@@ -111,6 +111,9 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
         Assert.NotNull(restored);
         await using (restored.ConfigureAwait(true))
         {
+            // A restored session starts fail closed (empty grants), so the first authenticated reply must carry a
+            // real grant change for the permissions event to be a legitimate completion signal. ConnectionStateChanged
+            // is not usable here: SessionLifecycle publishes Connected before Authenticated, i.e. before Account is replaced.
             TaskCompletionSource authenticated = new(TaskCreationOptions.RunContinuationsAsynchronously);
             restored.OmnichannelPermissionsChanged += _ => authenticated.TrySetResult();
 
@@ -123,11 +126,12 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
                 Guid.CreateVersion7(),
                 "Tôi",
                 ["member"],
-                [],
+                [OmnichannelPermissions.Read],
                 IsOrganizationAdmin: flag));
             await authenticated.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
             Assert.Equal(flag, restored.Account.IsOrganizationAdmin);
+            Assert.True(restored.OmnichannelPermissions.CanRead);
         }
     }
 
