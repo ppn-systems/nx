@@ -3,8 +3,8 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
-using Nalix.Abstractions.Networking;
 using Microsoft.Extensions.Logging;
+using Nalix.Abstractions.Networking;
 using Nx.Abstractions.Omnichannel;
 using Nx.Handlers.Session;
 

@@ -83,12 +83,12 @@ public sealed partial class FileTypeBadgeControl : UserControl
             ? themedBrush
             : s_fallbackBrushes[normalized];
 
-        this.BadgeBorder.Background = brush;
+        BadgeBorder.Background = brush;
         bool isVideo = normalized == 4;
         bool isImage = normalized == 7;
-        this.ImageIcon.IsVisible = isImage;
-        this.PlayIcon.IsVisible = isVideo;
-        this.BadgeLabel.IsVisible = !isVideo && !isImage;
-        this.BadgeLabel.Text = string.IsNullOrWhiteSpace(this.BadgeText) ? "FILE" : this.BadgeText;
+        ImageIcon.IsVisible = isImage;
+        PlayIcon.IsVisible = isVideo;
+        BadgeLabel.IsVisible = !isVideo && !isImage;
+        BadgeLabel.Text = string.IsNullOrWhiteSpace(this.BadgeText) ? "FILE" : this.BadgeText;
     }
 }

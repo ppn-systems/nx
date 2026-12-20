@@ -50,14 +50,14 @@ public sealed class RoomInvitationService : IRoomInvitationService
         ArgumentNullException.ThrowIfNull(chatNotifier);
         ArgumentNullException.ThrowIfNull(time);
 
-        this._invitationStore = invitationStore;
-        this._roomStore = roomStore;
-        this._roomAccessStore = roomAccessStore;
-        this._roomPreferenceStore = roomPreferenceStore;
-        this._memberDirectory = memberDirectory;
-        this._realtimeGroups = realtimeGroups;
-        this._chatNotifier = chatNotifier;
-        this._time = time;
+        _invitationStore = invitationStore;
+        _roomStore = roomStore;
+        _roomAccessStore = roomAccessStore;
+        _roomPreferenceStore = roomPreferenceStore;
+        _memberDirectory = memberDirectory;
+        _realtimeGroups = realtimeGroups;
+        _chatNotifier = chatNotifier;
+        _time = time;
     }
 
     /// <inheritdoc />
@@ -73,7 +73,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
         }
 
         RoomAccessCheck actor = await CallerRoomAccessGuard
-            .RequireRoomActorAsync(this._memberDirectory, this._roomAccessStore, context, roomId, ct)
+            .RequireRoomActorAsync(_memberDirectory, _roomAccessStore, context, roomId, ct)
             .ConfigureAwait(false);
         if (!actor.IsOk)
         {
@@ -86,7 +86,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
             return access;
         }
 
-        MemberRecord? invitee = await this._memberDirectory
+        MemberRecord? invitee = await _memberDirectory
             .GetMemberAsync(context.OrganizationId, inviteeMemberId, ct)
             .ConfigureAwait(false);
         if (invitee is null)
@@ -99,7 +99,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
             return OpStatus.Forbidden;
         }
 
-        RoomMemberRecord? existingMember = await this._roomStore
+        RoomMemberRecord? existingMember = await _roomStore
             .GetRoomMemberAsync(context.OrganizationId, roomId, inviteeMemberId, ct)
             .ConfigureAwait(false);
         if (existingMember is not null)
@@ -107,8 +107,8 @@ public sealed class RoomInvitationService : IRoomInvitationService
             return OpStatus.Conflict;
         }
 
-        DateTimeOffset nowUtc = this._time.GetUtcNow();
-        (bool created, RoomInvitationId invitationId) = await this._invitationStore
+        DateTimeOffset nowUtc = _time.GetUtcNow();
+        (bool created, RoomInvitationId invitationId) = await _invitationStore
             .CreateRoomInvitationAsync(
                 context.OrganizationId,
                 RoomInvitationId.NewVersion7(),
@@ -124,7 +124,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
             return OpStatus.Conflict;
         }
 
-        await this._chatNotifier.PublishContactsChangedAsync(
+        await _chatNotifier.PublishContactsChangedAsync(
             context.OrganizationId,
             inviteeMemberId,
             ContactsChangeKind.RoomInvitationReceived,
@@ -147,19 +147,19 @@ public sealed class RoomInvitationService : IRoomInvitationService
         }
 
         (OpStatus callerStatus, _) = await CallerRoomAccessGuard
-            .RequireActiveCallerAsync(this._memberDirectory, context, ct)
+            .RequireActiveCallerAsync(_memberDirectory, context, ct)
             .ConfigureAwait(false);
         if (callerStatus != OpStatus.Ok)
         {
             return callerStatus;
         }
 
-        DateTimeOffset nowUtc = this._time.GetUtcNow();
+        DateTimeOffset nowUtc = _time.GetUtcNow();
         MemberId inviterId;
         RoomInvitationAction action = RoomInvitationTransitions.ActionFor(accept);
         if (action == RoomInvitationAction.Accept)
         {
-            RoomInvitationAcceptResult result = await this._invitationStore
+            RoomInvitationAcceptResult result = await _invitationStore
                 .AcceptRoomInvitationAsync(context.OrganizationId, invitationId, context.MemberId, nowUtc, ct)
                 .ConfigureAwait(false);
             if (result.Status != RoomInvitationAcceptStatus.Accepted)
@@ -170,17 +170,17 @@ public sealed class RoomInvitationService : IRoomInvitationService
             inviterId = result.InviterId;
             RoomId roomId = result.RoomId;
 
-            if (result.MemberAdded && !result.AllowNewMemberHistory && this._roomPreferenceStore is not null && result.RoomLastSeq > 0)
+            if (result.MemberAdded && !result.AllowNewMemberHistory && _roomPreferenceStore is not null && result.RoomLastSeq > 0)
             {
-                _ = await this._roomPreferenceStore
+                _ = await _roomPreferenceStore
                     .ClearRoomHistoryAsync(context.OrganizationId, roomId, context.MemberId, result.RoomLastSeq, ct)
                     .ConfigureAwait(false);
             }
 
-            await this._realtimeGroups
+            await _realtimeGroups
                 .AddMemberToRoomGroupAsync(context.OrganizationId, context.MemberId, roomId, ct)
                 .ConfigureAwait(false);
-            await this._chatNotifier.PublishRoomListChangedAsync(
+            await _chatNotifier.PublishRoomListChangedAsync(
                 context.OrganizationId,
                 context.MemberId,
                 roomId,
@@ -190,7 +190,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
         }
         else
         {
-            (bool updated, RoomId _, MemberId declinedInviterId) = await this._invitationStore
+            (bool updated, RoomId _, MemberId declinedInviterId) = await _invitationStore
                 .RespondRoomInvitationAsync(context.OrganizationId, invitationId, context.MemberId, accept: false, nowUtc, ct)
                 .ConfigureAwait(false);
             if (!updated)
@@ -201,7 +201,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
             inviterId = declinedInviterId;
         }
 
-        await this._chatNotifier.PublishContactsChangedAsync(
+        await _chatNotifier.PublishContactsChangedAsync(
             context.OrganizationId,
             context.MemberId,
             ContactsChangeKind.RoomInvitationUpdated,
@@ -209,7 +209,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
             ct).ConfigureAwait(false);
         if (!inviterId.IsEmpty)
         {
-            await this._chatNotifier.PublishContactsChangedAsync(
+            await _chatNotifier.PublishContactsChangedAsync(
                 context.OrganizationId,
                 inviterId,
                 ContactsChangeKind.RoomInvitationUpdated,

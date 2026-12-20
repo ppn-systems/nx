@@ -47,33 +47,33 @@ internal sealed class ResumeAdmissionGate
         ArgumentOutOfRangeException.ThrowIfLessThan(queueWait, TimeSpan.Zero);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
-        this._slots = new SemaphoreSlim(maxConcurrent, maxConcurrent);
-        this._queueWait = queueWait;
-        this._timeProvider = timeProvider;
-        this._logger = logger;
-        this._maxConcurrent = maxConcurrent;
+        _slots = new SemaphoreSlim(maxConcurrent, maxConcurrent);
+        _queueWait = queueWait;
+        _timeProvider = timeProvider;
+        _logger = logger;
+        _maxConcurrent = maxConcurrent;
     }
 
     /// <summary>Minimum interval between two denial log lines.</summary>
     internal static readonly TimeSpan DenialLogWindow = TimeSpan.FromSeconds(10);
 
     /// <summary>Total slots of this gate.</summary>
-    public int Capacity => this._maxConcurrent;
+    public int Capacity => _maxConcurrent;
 
     /// <summary>Queue wait of this gate.</summary>
-    public TimeSpan QueueWait => this._queueWait;
+    public TimeSpan QueueWait => _queueWait;
 
     /// <summary>Total resumes admitted since process start.</summary>
-    public long Admitted => Interlocked.Read(ref this._admitted);
+    public long Admitted => Interlocked.Read(ref _admitted);
 
     /// <summary>Total resumes denied since process start.</summary>
-    public long Denied => Interlocked.Read(ref this._denied);
+    public long Denied => Interlocked.Read(ref _denied);
 
     /// <summary>Highest number of concurrently held slots since process start.</summary>
-    public int PeakInFlight => Volatile.Read(ref this._peakInFlight);
+    public int PeakInFlight => Volatile.Read(ref _peakInFlight);
 
     /// <summary>Number of currently free slots.</summary>
-    public int Available => this._slots.CurrentCount;
+    public int Available => _slots.CurrentCount;
 
     /// <summary>
     /// Tries to take a slot. Returns <see langword="false"/> when none frees within the queue wait;
@@ -81,23 +81,23 @@ internal sealed class ResumeAdmissionGate
     /// </summary>
     public async ValueTask<bool> TryEnterAsync(CancellationToken ct)
     {
-        if (this._slots.Wait(0, CancellationToken.None))
+        if (_slots.Wait(0, CancellationToken.None))
         {
             this.OnEntered();
             return true;
         }
 
-        if (this._queueWait == TimeSpan.Zero)
+        if (_queueWait == TimeSpan.Zero)
         {
             this.OnDenied();
             return false;
         }
 
-        using CancellationTokenSource timeout = new(this._queueWait, this._timeProvider);
+        using CancellationTokenSource timeout = new(_queueWait, _timeProvider);
         using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
         try
         {
-            await this._slots.WaitAsync(linked.Token).ConfigureAwait(false);
+            await _slots.WaitAsync(linked.Token).ConfigureAwait(false);
             this.OnEntered();
             return true;
         }
@@ -111,48 +111,48 @@ internal sealed class ResumeAdmissionGate
     /// <summary>Releases a slot taken by a successful <see cref="TryEnterAsync"/>.</summary>
     public void Release()
     {
-        _ = Interlocked.Decrement(ref this._inFlight);
-        _ = this._slots.Release();
+        _ = Interlocked.Decrement(ref _inFlight);
+        _ = _slots.Release();
     }
 
     private void OnEntered()
     {
-        _ = Interlocked.Increment(ref this._admitted);
-        int now = Interlocked.Increment(ref this._inFlight);
+        _ = Interlocked.Increment(ref _admitted);
+        int now = Interlocked.Increment(ref _inFlight);
         int seen;
         do
         {
-            seen = Volatile.Read(ref this._peakInFlight);
+            seen = Volatile.Read(ref _peakInFlight);
         }
-        while (now > seen && Interlocked.CompareExchange(ref this._peakInFlight, now, seen) != seen);
+        while (now > seen && Interlocked.CompareExchange(ref _peakInFlight, now, seen) != seen);
     }
 
     // Denials are logged at most once per DenialLogWindow with the number suppressed since the last line.
     // Only counts are logged: never a connection id, token, device id, member/organization id or address.
     private void OnDenied()
     {
-        long total = Interlocked.Increment(ref this._denied);
-        if (this._logger is null)
+        long total = Interlocked.Increment(ref _denied);
+        if (_logger is null)
         {
             return;
         }
 
-        long now = this._timeProvider.GetTimestamp();
+        long now = _timeProvider.GetTimestamp();
         int suppressed;
-        lock (this._logGate)
+        lock (_logGate)
         {
-            if (this._everLogged && this._timeProvider.GetElapsedTime(this._lastLoggedTimestamp, now) < DenialLogWindow)
+            if (_everLogged && _timeProvider.GetElapsedTime(_lastLoggedTimestamp, now) < DenialLogWindow)
             {
-                this._suppressed++;
+                _suppressed++;
                 return;
             }
 
-            suppressed = this._suppressed;
-            this._suppressed = 0;
-            this._everLogged = true;
-            this._lastLoggedTimestamp = now;
+            suppressed = _suppressed;
+            _suppressed = 0;
+            _everLogged = true;
+            _lastLoggedTimestamp = now;
         }
 
-        this._logger.ResumeGateDenied(this._maxConcurrent, this._slots.CurrentCount, total, suppressed);
+        _logger.ResumeGateDenied(_maxConcurrent, _slots.CurrentCount, total, suppressed);
     }
 }

@@ -72,7 +72,7 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
         RoomId roomId,
         MemberId targetMemberId,
         CancellationToken ct = default)
-        => ChatSessionQueries.RemoveRoomMemberAsync(this._dataSource, organizationId, roomId, targetMemberId, ct);
+        => ChatSessionQueries.RemoveRoomMemberAsync(_dataSource, organizationId, roomId, targetMemberId, ct);
 
     /// <inheritdoc />
     public async Task<bool> SetRoomMemberRoleAsync(

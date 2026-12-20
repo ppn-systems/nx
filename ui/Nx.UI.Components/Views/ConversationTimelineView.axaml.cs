@@ -31,21 +31,21 @@ public sealed partial class ConversationTimelineView : UserControl
     public ConversationTimelineView()
     {
         this.InitializeComponent();
-        this.ComposerInput.AddHandler(KeyDownEvent, this.OnComposerKeyDown, RoutingStrategies.Tunnel);
-        this.ComposerInput.AddHandler(TextBox.PastingFromClipboardEvent, this.OnComposerPastingFromClipboard, RoutingStrategies.Tunnel);
-        this.ComposerInput.GotFocus += this.OnComposerGotFocus;
-        this.TimelineListBox.TemplateApplied += this.OnTimelineTemplateApplied;
-        _smoothScroll = new SmoothWheelScrollBehavior(this.TimelineListBox);
+        ComposerInput.AddHandler(KeyDownEvent, this.OnComposerKeyDown, RoutingStrategies.Tunnel);
+        ComposerInput.AddHandler(TextBox.PastingFromClipboardEvent, this.OnComposerPastingFromClipboard, RoutingStrategies.Tunnel);
+        ComposerInput.GotFocus += this.OnComposerGotFocus;
+        TimelineListBox.TemplateApplied += this.OnTimelineTemplateApplied;
+        _smoothScroll = new SmoothWheelScrollBehavior(TimelineListBox);
         this.DetachedFromVisualTree += this.OnDetachedFromVisualTree;
         this.AttachedToVisualTree += this.OnAttachedToVisualTree;
         this.DataContextChanged += this.OnDataContextChanged;
     }
 
     /// <summary>Shows or hides the narrow-viewport back button.</summary>
-    public void SetCompactMode(bool isCompact) => this.MobileBackButton.IsVisible = isCompact;
+    public void SetCompactMode(bool isCompact) => MobileBackButton.IsVisible = isCompact;
 
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
-        => _smoothScroll ??= new SmoothWheelScrollBehavior(this.TimelineListBox);
+        => _smoothScroll ??= new SmoothWheelScrollBehavior(TimelineListBox);
 
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
@@ -58,7 +58,7 @@ public sealed partial class ConversationTimelineView : UserControl
         _scrollViewer?.ScrollChanged -= this.OnTimelineScrollChanged;
 
         _scrollViewer = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer")
-            ?? this.TimelineListBox.FindDescendantOfType<ScrollViewer>();
+            ?? TimelineListBox.FindDescendantOfType<ScrollViewer>();
 
         _scrollViewer?.ScrollChanged += this.OnTimelineScrollChanged;
         _smoothScroll?.SetScrollViewer(_scrollViewer);
@@ -113,10 +113,10 @@ public sealed partial class ConversationTimelineView : UserControl
         => Dispatcher.UIThread.Post(() =>
         {
             _smoothScroll?.Cancel();
-            int count = this.TimelineListBox.ItemCount;
+            int count = TimelineListBox.ItemCount;
             if (count > 0)
             {
-                this.TimelineListBox.ScrollIntoView(count - 1);
+                TimelineListBox.ScrollIntoView(count - 1);
             }
         }, DispatcherPriority.Background);
 
@@ -124,14 +124,14 @@ public sealed partial class ConversationTimelineView : UserControl
         => Dispatcher.UIThread.Post(() =>
         {
             _smoothScroll?.Cancel();
-            this.TimelineListBox.ScrollIntoView(entry);
+            TimelineListBox.ScrollIntoView(entry);
         }, DispatcherPriority.Background);
 
     private void OnFocusComposerRequested()
         => Dispatcher.UIThread.Post(() =>
         {
-            _ = this.ComposerInput.Focus();
-            this.ComposerInput.CaretIndex = this.ComposerInput.Text?.Length ?? 0;
+            _ = ComposerInput.Focus();
+            ComposerInput.CaretIndex = ComposerInput.Text?.Length ?? 0;
         }, DispatcherPriority.Input);
 
     private void OnComposerGotFocus(object? sender, FocusChangedEventArgs e)
@@ -152,7 +152,7 @@ public sealed partial class ConversationTimelineView : UserControl
         if (e.Key == Key.X
             && (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta))
             && e.KeyModifiers.HasFlag(KeyModifiers.Shift)
-            && !ComposerKeyboardBehavior.IsComposing(this.ComposerInput))
+            && !ComposerKeyboardBehavior.IsComposing(ComposerInput))
         {
             _attachedVm.ToggleFormattingToolbarCommand.Execute(null);
             e.Handled = true;
@@ -160,7 +160,7 @@ public sealed partial class ConversationTimelineView : UserControl
         }
 
         ComposerKeyboardBehavior.HandleComposerKeyDown(
-            this.ComposerInput,
+            ComposerInput,
             e,
             _attachedVm.SendMessageCommand,
             _attachedVm.CancelQuoteReplyCommand,
@@ -203,16 +203,16 @@ public sealed partial class ConversationTimelineView : UserControl
             return;
         }
 
-        string current = this.ComposerInput.Text ?? string.Empty;
-        int selStart = Math.Clamp(Math.Min(this.ComposerInput.SelectionStart, this.ComposerInput.SelectionEnd), 0, current.Length);
-        int selEnd = Math.Clamp(Math.Max(this.ComposerInput.SelectionStart, this.ComposerInput.SelectionEnd), 0, current.Length);
+        string current = ComposerInput.Text ?? string.Empty;
+        int selStart = Math.Clamp(Math.Min(ComposerInput.SelectionStart, ComposerInput.SelectionEnd), 0, current.Length);
+        int selEnd = Math.Clamp(Math.Max(ComposerInput.SelectionStart, ComposerInput.SelectionEnd), 0, current.Length);
 
         string updated = string.Concat(current.AsSpan(0, selStart), text, current.AsSpan(selEnd));
         _attachedVm.ComposerText = updated;
         int nextCaret = selStart + text.Length;
-        this.ComposerInput.CaretIndex = nextCaret;
-        this.ComposerInput.SelectionStart = nextCaret;
-        this.ComposerInput.SelectionEnd = nextCaret;
+        ComposerInput.CaretIndex = nextCaret;
+        ComposerInput.SelectionStart = nextCaret;
+        ComposerInput.SelectionEnd = nextCaret;
     }
 
     private void OnApplyTextFormatRequested(string prefix, string suffix, bool isLinePrefix)
@@ -222,9 +222,9 @@ public sealed partial class ConversationTimelineView : UserControl
             return;
         }
 
-        string current = this.ComposerInput.Text ?? string.Empty;
-        int selStart = Math.Clamp(Math.Min(this.ComposerInput.SelectionStart, this.ComposerInput.SelectionEnd), 0, current.Length);
-        int selEnd = Math.Clamp(Math.Max(this.ComposerInput.SelectionStart, this.ComposerInput.SelectionEnd), 0, current.Length);
+        string current = ComposerInput.Text ?? string.Empty;
+        int selStart = Math.Clamp(Math.Min(ComposerInput.SelectionStart, ComposerInput.SelectionEnd), 0, current.Length);
+        int selEnd = Math.Clamp(Math.Max(ComposerInput.SelectionStart, ComposerInput.SelectionEnd), 0, current.Length);
 
         string updated;
         int nextCaret;
@@ -252,9 +252,9 @@ public sealed partial class ConversationTimelineView : UserControl
         }
 
         _attachedVm.ComposerText = updated;
-        _ = this.ComposerInput.Focus();
-        this.ComposerInput.CaretIndex = nextCaret;
-        this.ComposerInput.SelectionStart = nextCaret;
-        this.ComposerInput.SelectionEnd = nextCaret;
+        _ = ComposerInput.Focus();
+        ComposerInput.CaretIndex = nextCaret;
+        ComposerInput.SelectionStart = nextCaret;
+        ComposerInput.SelectionEnd = nextCaret;
     }
 }

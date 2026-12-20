@@ -36,9 +36,9 @@ public sealed class RoomOverseeService : IRoomOverseeService
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(memberDirectory);
 
-        this._store = store;
-        this._memberDirectory = memberDirectory;
-        this._time = time ?? TimeProvider.System;
+        _store = store;
+        _memberDirectory = memberDirectory;
+        _time = time ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
@@ -55,8 +55,8 @@ public sealed class RoomOverseeService : IRoomOverseeService
         }
 
         int normalizedLimit = ChatDomainPolicy.ClampPageLimit(limit, DefaultRoomsLimit, MaxRoomsLimit);
-        (bool hasMore, IReadOnlyList<OverseeRoomRecord> rooms) = await this._store
-            .ListOverseeRoomsAsync(context.OrganizationId, context.MemberId, afterRoomId, normalizedLimit, this._time.GetUtcNow(), ct)
+        (bool hasMore, IReadOnlyList<OverseeRoomRecord> rooms) = await _store
+            .ListOverseeRoomsAsync(context.OrganizationId, context.MemberId, afterRoomId, normalizedLimit, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
 
         return new OverseeRoomsResult { Status = OpStatus.Ok, HasMore = hasMore, Rooms = rooms };
@@ -87,8 +87,8 @@ public sealed class RoomOverseeService : IRoomOverseeService
             ChatDomainPolicy.MaxHistoryLimit);
         long normalizedBefore = beforeRoomSeq <= 0 ? long.MaxValue : beforeRoomSeq;
 
-        OverseeReadOutcome outcome = await this._store
-            .ReadOverseeHistoryAsync(context.OrganizationId, context.MemberId, roomId, normalizedBefore, normalizedLimit, this._time.GetUtcNow(), ct)
+        OverseeReadOutcome outcome = await _store
+            .ReadOverseeHistoryAsync(context.OrganizationId, context.MemberId, roomId, normalizedBefore, normalizedLimit, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
 
         if (outcome.Status != OpStatus.Ok)
@@ -118,7 +118,7 @@ public sealed class RoomOverseeService : IRoomOverseeService
         }
 
         MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(this._memberDirectory, context, ct)
+            .GetActiveCallerAsync(_memberDirectory, context, ct)
             .ConfigureAwait(false);
         return caller is null ? OpStatus.Forbidden : OpStatus.Ok;
     }

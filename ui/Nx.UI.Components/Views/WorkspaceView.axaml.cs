@@ -108,8 +108,8 @@ public sealed partial class WorkspaceView : UserControl
             _settings.QuickSearchKey))
         {
             TextBox? searchInput = _workspace?.IsContactsSection == true
-                ? this.ContactsPaneHost.FindControl<TextBox>("ContactsSidebarSearchInput")
-                : this.ListPaneHost.FindControl<ConversationListView>("ConversationListControl")?
+                ? ContactsPaneHost.FindControl<TextBox>("ContactsSidebarSearchInput")
+                : ListPaneHost.FindControl<ConversationListView>("ConversationListControl")?
                     .FindControl<TextBox>("SearchInput");
             _ = searchInput?.Focus();
             e.Handled = true;
@@ -170,8 +170,8 @@ public sealed partial class WorkspaceView : UserControl
 
     private void HideRailFlyouts()
     {
-        this.AvatarMenuButton.Flyout?.Hide();
-        this.SettingsGearButton.Flyout?.Hide();
+        AvatarMenuButton.Flyout?.Hide();
+        SettingsGearButton.Flyout?.Hide();
     }
 
     private void OnDetailsDrawerPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -252,72 +252,72 @@ public sealed partial class WorkspaceView : UserControl
     {
         bool isCompact = _shell?.IsCompactLayout
             ?? (this.Bounds.Width > 0 && this.Bounds.Width < CompactBreakpointWidth);
-        this.TimelineView.SetCompactMode(isCompact);
+        TimelineView.SetCompactMode(isCompact);
 
         if (_workspace?.IsPersonalMeSection == true)
         {
-            this.MobileMePaneHost.IsVisible = true;
-            this.ContactsPaneHost.IsVisible = false;
-            this.ListPaneHost.IsVisible = false;
-            this.TimelinePaneHost.IsVisible = false;
-            this.DetailsPaneHost.IsVisible = false;
+            MobileMePaneHost.IsVisible = true;
+            ContactsPaneHost.IsVisible = false;
+            ListPaneHost.IsVisible = false;
+            TimelinePaneHost.IsVisible = false;
+            DetailsPaneHost.IsVisible = false;
             return;
         }
 
-        this.MobileMePaneHost.IsVisible = false;
+        MobileMePaneHost.IsVisible = false;
 
         if (_workspace?.IsContactsSection == true)
         {
-            this.ContactsPaneHost.IsVisible = true;
-            this.ListPaneHost.IsVisible = false;
-            this.TimelinePaneHost.IsVisible = false;
-            this.DetailsPaneHost.IsVisible = false;
+            ContactsPaneHost.IsVisible = true;
+            ListPaneHost.IsVisible = false;
+            TimelinePaneHost.IsVisible = false;
+            DetailsPaneHost.IsVisible = false;
             return;
         }
 
-        this.ContactsPaneHost.IsVisible = false;
+        ContactsPaneHost.IsVisible = false;
 
         if (!isCompact)
         {
-            this.ListPaneHost.IsVisible = true;
-            this.ListPaneHost.Width = 316;
-            Grid.SetColumn(this.ListPaneHost, 1);
-            Grid.SetColumnSpan(this.ListPaneHost, 1);
+            ListPaneHost.IsVisible = true;
+            ListPaneHost.Width = 316;
+            Grid.SetColumn(ListPaneHost, 1);
+            Grid.SetColumnSpan(ListPaneHost, 1);
 
-            this.TimelinePaneHost.IsVisible = true;
-            Grid.SetColumn(this.TimelinePaneHost, 2);
-            Grid.SetColumnSpan(this.TimelinePaneHost, 1);
+            TimelinePaneHost.IsVisible = true;
+            Grid.SetColumn(TimelinePaneHost, 2);
+            Grid.SetColumnSpan(TimelinePaneHost, 1);
 
-            this.DetailsPaneHost.Width = DetailsPaneWidths.Resolve(_workspace?.DetailsDrawer.SubPane ?? DetailsSubPane.Overview, this.Bounds.Width);
-            Grid.SetColumn(this.DetailsPaneHost, 3);
-            Grid.SetColumnSpan(this.DetailsPaneHost, 1);
-            this.DetailsPaneHost.IsVisible = _workspace?.IsDetailsPaneOpen ?? false;
+            DetailsPaneHost.Width = DetailsPaneWidths.Resolve(_workspace?.DetailsDrawer.SubPane ?? DetailsSubPane.Overview, this.Bounds.Width);
+            Grid.SetColumn(DetailsPaneHost, 3);
+            Grid.SetColumnSpan(DetailsPaneHost, 1);
+            DetailsPaneHost.IsVisible = _workspace?.IsDetailsPaneOpen ?? false;
             return;
         }
 
         bool showConversation = _workspace?.IsMobileConversationOpen ?? false;
         bool showDetails = showConversation && (_workspace?.IsMobileDetailsOpen ?? false);
 
-        this.ListPaneHost.IsVisible = !showConversation;
-        this.TimelinePaneHost.IsVisible = showConversation && !showDetails;
-        this.DetailsPaneHost.IsVisible = showDetails;
+        ListPaneHost.IsVisible = !showConversation;
+        TimelinePaneHost.IsVisible = showConversation && !showDetails;
+        DetailsPaneHost.IsVisible = showDetails;
 
         if (showDetails)
         {
-            this.DetailsPaneHost.Width = double.NaN;
-            Grid.SetColumn(this.DetailsPaneHost, 1);
-            Grid.SetColumnSpan(this.DetailsPaneHost, 3);
+            DetailsPaneHost.Width = double.NaN;
+            Grid.SetColumn(DetailsPaneHost, 1);
+            Grid.SetColumnSpan(DetailsPaneHost, 3);
         }
         else if (!showConversation)
         {
-            this.ListPaneHost.Width = double.NaN;
-            Grid.SetColumn(this.ListPaneHost, 1);
-            Grid.SetColumnSpan(this.ListPaneHost, 3);
+            ListPaneHost.Width = double.NaN;
+            Grid.SetColumn(ListPaneHost, 1);
+            Grid.SetColumnSpan(ListPaneHost, 3);
         }
         else
         {
-            Grid.SetColumn(this.TimelinePaneHost, 1);
-            Grid.SetColumnSpan(this.TimelinePaneHost, 3);
+            Grid.SetColumn(TimelinePaneHost, 1);
+            Grid.SetColumnSpan(TimelinePaneHost, 3);
         }
     }
 }

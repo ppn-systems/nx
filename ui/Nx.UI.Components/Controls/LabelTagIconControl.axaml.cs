@@ -79,7 +79,7 @@ public sealed partial class LabelTagIconControl : UserControl
     {
         int index = AvatarPalette.NormalizeIndex(this.ColorIndex, 8);
         string key = string.Create(CultureInfo.InvariantCulture, $"Nx.LabelColor{index}");
-        this.TagIcon.Foreground = this.TryFindResource(key, this.ActualThemeVariant, out object? resource) && resource is IBrush brush
+        TagIcon.Foreground = this.TryFindResource(key, this.ActualThemeVariant, out object? resource) && resource is IBrush brush
             ? brush
             : s_fallbackBrushes[index];
     }

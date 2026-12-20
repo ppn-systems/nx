@@ -13,8 +13,8 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Omnichannel;
+using Nx.Infrastructure.Persistence;
 using Nx.Sidecar.Internal;
 using Nx.Sidecar.Serialization;
 

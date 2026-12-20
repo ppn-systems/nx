@@ -8,9 +8,9 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Omnichannel;
 using Nx.Application.Identity;
-using Nx.Domain.Identity;
 using Nx.Application.Retention;
 using Nx.Application.Storage;
+using Nx.Domain.Identity;
 using Nx.Domain.Storage;
 using Nx.Host.Configuration;
 using Nx.Host.DataSubjects;
@@ -41,13 +41,13 @@ internal sealed class HostWorkers : IDisposable
         Task retentionTask,
         Task dataSubjectTask)
     {
-        this._inboundWorker = inboundWorker;
-        this._inboundTask = inboundTask;
-        this._relayTask = relayTask;
-        this._routingTask = routingTask;
-        this._storageSweepTask = storageSweepTask;
-        this._retentionTask = retentionTask;
-        this._dataSubjectTask = dataSubjectTask;
+        _inboundWorker = inboundWorker;
+        _inboundTask = inboundTask;
+        _relayTask = relayTask;
+        _routingTask = routingTask;
+        _storageSweepTask = storageSweepTask;
+        _retentionTask = retentionTask;
+        _dataSubjectTask = dataSubjectTask;
     }
 
     /// <summary>Creates and starts the workers in the order inbound, relay, routing, storage sweep, retention, data subject.</summary>
@@ -158,8 +158,8 @@ internal sealed class HostWorkers : IDisposable
 
     /// <summary>Awaits every worker task in the order inbound, relay, routing, storage sweep, retention, data subject.</summary>
     internal Task WhenAllAsync()
-        => Task.WhenAll(this._inboundTask, this._relayTask, this._routingTask, this._storageSweepTask, this._retentionTask, this._dataSubjectTask);
+        => Task.WhenAll(_inboundTask, _relayTask, _routingTask, _storageSweepTask, _retentionTask, _dataSubjectTask);
 
     /// <inheritdoc />
-    public void Dispose() => this._inboundWorker.Dispose();
+    public void Dispose() => _inboundWorker.Dispose();
 }

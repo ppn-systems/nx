@@ -29,7 +29,7 @@ public sealed class ThumbnailCache
 
     /// <summary>Initializes a cache with the given decoded-byte budget.</summary>
     /// <param name="maxBytes">Budget in decoded bytes (width * height * 4).</param>
-    public ThumbnailCache(long maxBytes = DefaultMaxBytes) => this._maxBytes = maxBytes;
+    public ThumbnailCache(long maxBytes = DefaultMaxBytes) => _maxBytes = maxBytes;
 
     /// <summary>Process-wide instance used by <see cref="Controls.ThumbnailImage"/>.</summary>
     public static ThumbnailCache Shared { get; } = new();
@@ -39,9 +39,9 @@ public sealed class ThumbnailCache
     {
         get
         {
-            lock (this._gate)
+            lock (_gate)
             {
-                return this._map.Count;
+                return _map.Count;
             }
         }
     }
@@ -52,12 +52,12 @@ public sealed class ThumbnailCache
     /// <returns><see langword="true"/> on a hit.</returns>
     public bool TryGet(ThumbnailKey key, out Bitmap? bitmap)
     {
-        lock (this._gate)
+        lock (_gate)
         {
-            if (this._map.TryGetValue(key, out LinkedListNode<Entry>? node))
+            if (_map.TryGetValue(key, out LinkedListNode<Entry>? node))
             {
-                this._lru.Remove(node);
-                this._lru.AddFirst(node);
+                _lru.Remove(node);
+                _lru.AddFirst(node);
                 bitmap = node.Value.Bitmap;
                 return true;
             }
@@ -74,26 +74,26 @@ public sealed class ThumbnailCache
     {
         ArgumentNullException.ThrowIfNull(bitmap);
         long size = (long)bitmap.PixelSize.Width * bitmap.PixelSize.Height * 4;
-        if (size > this._maxBytes)
+        if (size > _maxBytes)
         {
             return;
         }
 
-        lock (this._gate)
+        lock (_gate)
         {
-            if (this._map.Remove(key, out LinkedListNode<Entry>? existing))
+            if (_map.Remove(key, out LinkedListNode<Entry>? existing))
             {
-                this._lru.Remove(existing);
-                this._bytes -= existing.Value.Size;
+                _lru.Remove(existing);
+                _bytes -= existing.Value.Size;
             }
 
-            this._map[key] = this._lru.AddFirst(new Entry(key, bitmap, size));
-            this._bytes += size;
-            while (this._bytes > this._maxBytes && this._lru.Last is { } last)
+            _map[key] = _lru.AddFirst(new Entry(key, bitmap, size));
+            _bytes += size;
+            while (_bytes > _maxBytes && _lru.Last is { } last)
             {
-                this._lru.RemoveLast();
-                _ = this._map.Remove(last.Value.Key);
-                this._bytes -= last.Value.Size;
+                _lru.RemoveLast();
+                _ = _map.Remove(last.Value.Key);
+                _bytes -= last.Value.Size;
             }
         }
     }
@@ -101,11 +101,11 @@ public sealed class ThumbnailCache
     /// <summary>Drops every entry.</summary>
     public void Clear()
     {
-        lock (this._gate)
+        lock (_gate)
         {
-            this._map.Clear();
-            this._lru.Clear();
-            this._bytes = 0;
+            _map.Clear();
+            _lru.Clear();
+            _bytes = 0;
         }
     }
 

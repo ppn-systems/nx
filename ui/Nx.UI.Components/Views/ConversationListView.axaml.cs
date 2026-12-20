@@ -25,15 +25,15 @@ public sealed partial class ConversationListView : UserControl
     public ConversationListView()
     {
         this.InitializeComponent();
-        this.ConversationsListBox.TemplateApplied += this.OnListTemplateApplied;
-        _smoothScroll = new SmoothWheelScrollBehavior(this.ConversationsListBox);
+        ConversationsListBox.TemplateApplied += this.OnListTemplateApplied;
+        _smoothScroll = new SmoothWheelScrollBehavior(ConversationsListBox);
         this.AttachedToVisualTree += this.OnAttachedToVisualTree;
         this.DetachedFromVisualTree += this.OnDetachedFromVisualTree;
         this.DataContextChanged += this.OnDataContextChanged;
     }
 
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
-        => _smoothScroll ??= new SmoothWheelScrollBehavior(this.ConversationsListBox);
+        => _smoothScroll ??= new SmoothWheelScrollBehavior(ConversationsListBox);
 
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
@@ -44,7 +44,7 @@ public sealed partial class ConversationListView : UserControl
     private void OnListTemplateApplied(object? sender, TemplateAppliedEventArgs e)
     {
         ScrollViewer? scrollViewer = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer")
-            ?? this.ConversationsListBox.FindDescendantOfType<ScrollViewer>();
+            ?? ConversationsListBox.FindDescendantOfType<ScrollViewer>();
         _smoothScroll?.SetScrollViewer(scrollViewer);
     }
 
@@ -62,8 +62,8 @@ public sealed partial class ConversationListView : UserControl
         if (string.Equals(e.PropertyName, nameof(ConversationLabelManagerViewModel.IsModalOpen), StringComparison.Ordinal)
             && _labels?.IsModalOpen == true)
         {
-            this.LabelsFilterButton.Flyout?.Hide();
-            this.ConversationMoreButton.Flyout?.Hide();
+            LabelsFilterButton.Flyout?.Hide();
+            ConversationMoreButton.Flyout?.Hide();
         }
     }
 }

@@ -8,10 +8,10 @@ using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence;
-using Nx.Infrastructure.Persistence.Chat;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Infrastructure.Persistence.Chat;
 
 namespace Nx.Infrastructure.Persistence.Identity;
 

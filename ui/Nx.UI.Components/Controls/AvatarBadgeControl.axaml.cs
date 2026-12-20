@@ -235,26 +235,26 @@ public sealed partial class AvatarBadgeControl : UserControl
 
         if (change.Property == InitialsProperty)
         {
-            this.InitialsText.Text = this.Initials;
+            InitialsText.Text = this.Initials;
         }
         else if (change.Property == InitialsFontSizeProperty)
         {
-            this.InitialsText.FontSize = this.InitialsFontSize;
+            InitialsText.FontSize = this.InitialsFontSize;
         }
         else if (change.Property == AvatarSizeProperty)
         {
             double size = this.AvatarSize;
-            this.RootGrid.Width = size;
-            this.RootGrid.Height = size;
+            RootGrid.Width = size;
+            RootGrid.Height = size;
             this.UpdateChannelBadge();
         }
         else if (change.Property == IsOnlineProperty)
         {
-            this.OnlineDot.IsVisible = this.IsOnline;
+            OnlineDot.IsVisible = this.IsOnline;
         }
         else if (change.Property == ShowAdminKeyProperty)
         {
-            this.AdminKeyBadge.IsVisible = this.ShowAdminKey;
+            AdminKeyBadge.IsVisible = this.ShowAdminKey;
         }
         else if (change.Property == ColorIndexProperty)
         {
@@ -272,7 +272,7 @@ public sealed partial class AvatarBadgeControl : UserControl
 
     private void UpdateAvatarBitmap()
     {
-        CancellationTokenSource? previous = Interlocked.Exchange(ref this._avatarDecodeCts, null);
+        CancellationTokenSource? previous = Interlocked.Exchange(ref _avatarDecodeCts, null);
         if (previous is not null)
         {
             previous.Cancel();
@@ -290,7 +290,7 @@ public sealed partial class AvatarBadgeControl : UserControl
         // Initials stay visible until the decoded bitmap arrives.
         int pixelWidth = (int)Math.Ceiling(this.AvatarSize * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0));
         CancellationTokenSource cts = new();
-        this._avatarDecodeCts = cts;
+        _avatarDecodeCts = cts;
         _ = this.DecodeAvatarAsync(bytes, pixelWidth, cts.Token);
     }
 
@@ -324,16 +324,16 @@ public sealed partial class AvatarBadgeControl : UserControl
         bool hasImage = decoded is not null;
         this.AvatarBitmap = decoded;
         this.HasAvatarImage = hasImage;
-        this.AvatarImage.Source = decoded;
-        this.AvatarImage.IsVisible = hasImage;
-        this.InitialsText.IsVisible = !hasImage;
+        AvatarImage.Source = decoded;
+        AvatarImage.IsVisible = hasImage;
+        InitialsText.IsVisible = !hasImage;
     }
 
     private void UpdateAvatarBrush()
     {
         int index = AvatarPalette.NormalizeIndex(this.ColorIndex);
         string key = string.Create(CultureInfo.InvariantCulture, $"Nx.Avatar{index}");
-        this.CircleBorder.Background = this.TryFindResource(key, this.ActualThemeVariant, out object? resource) && resource is IBrush brush
+        CircleBorder.Background = this.TryFindResource(key, this.ActualThemeVariant, out object? resource) && resource is IBrush brush
             ? brush
             : s_fallbackAvatars[index];
     }
@@ -357,10 +357,10 @@ public sealed partial class AvatarBadgeControl : UserControl
         double outerSize = this.AvatarSize >= 56.0 ? 24.0 : 19.0;
         this.HasChannelBadge = hasBadge;
         this.ChannelBadgeOuterSize = outerSize;
-        this.ChannelBadgeHost.IsVisible = hasBadge;
-        this.ChannelBadgeHost.Width = outerSize;
-        this.ChannelBadgeHost.Height = outerSize;
-        this.ChannelBadgeLabel.Text = text;
+        ChannelBadgeHost.IsVisible = hasBadge;
+        ChannelBadgeHost.Width = outerSize;
+        ChannelBadgeHost.Height = outerSize;
+        ChannelBadgeLabel.Text = text;
 
         bool isZalo = string.Equals(text, "Z", StringComparison.Ordinal);
         bool isMessenger = string.Equals(text, "M", StringComparison.Ordinal)
@@ -378,17 +378,17 @@ public sealed partial class AvatarBadgeControl : UserControl
         this.ChannelBadgeBitmap = logo;
         this.HasChannelBadgeImage = hasLogo;
         this.ChannelBadgeCornerRadius = cornerRadius;
-        this.ChannelBadgeHost.CornerRadius = cornerRadius;
-        this.ChannelImageBorder.CornerRadius = cornerRadius;
-        this.ChannelLogoImage.Source = logo;
-        this.ChannelImageBorder.IsVisible = hasLogo;
-        this.ChannelTextBorder.IsVisible = !hasLogo;
+        ChannelBadgeHost.CornerRadius = cornerRadius;
+        ChannelImageBorder.CornerRadius = cornerRadius;
+        ChannelLogoImage.Source = logo;
+        ChannelImageBorder.IsVisible = hasLogo;
+        ChannelTextBorder.IsVisible = !hasLogo;
 
         string key = isMessenger ? "Nx.MessengerBadge" : "Nx.ZaloBadge";
         if (this.TryFindResource(key, this.ActualThemeVariant, out object? resource) && resource is IBrush brush)
         {
             this.ChannelBadgeBrush = brush;
-            this.ChannelTextBorder.Background = brush;
+            ChannelTextBorder.Background = brush;
         }
     }
 }
