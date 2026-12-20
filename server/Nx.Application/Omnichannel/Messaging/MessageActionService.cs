@@ -101,7 +101,7 @@ public sealed class MessageActionService : IMessageActionService
             return OpStatus.NotFound;
         }
 
-        if (message.Direction == MessageDirection.InternalNote || message.RecalledAt is not null || !HasProviderIds(message))
+        if (message.Direction == MessageDirection.InternalNote || message.RecalledAt is not null || !OutboundMessageRules.HasProviderIds(message))
         {
             return OpStatus.Invalid;
         }
@@ -216,15 +216,6 @@ public sealed class MessageActionService : IMessageActionService
 
         return account.State == ChannelAccountState.Active ? OpStatus.Ok : OpStatus.Unavailable;
     }
-
-    internal static bool IsQuotable(ChannelMessageRecord message, Guid conversationId)
-        => message.ConversationId == conversationId
-           && message.Direction != MessageDirection.InternalNote
-           && message.RecalledAt is null
-           && HasProviderIds(message);
-
-    internal static bool HasProviderIds(ChannelMessageRecord message)
-        => !string.IsNullOrEmpty(message.ProviderMessageId) && !string.IsNullOrEmpty(message.ProviderCliMessageId);
 
     // Provider ids only (thread and message identifiers); never message text. AOT-safe: no reflection serializer.
     private static string BuildThreadPayload(string threadId, string? lastMessageId)
