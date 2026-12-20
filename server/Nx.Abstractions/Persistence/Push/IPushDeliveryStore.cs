@@ -41,9 +41,6 @@ public interface IPushDeliveryStore
     /// <summary>Marks a claimed job as permanently failed.</summary>
     Task FailPushJobAsync(OrganizationId organizationId, Guid outboxId, string failureCode, CancellationToken ct = default);
 
-    /// <summary>Records a successful delivery to a device.</summary>
-    Task MarkDeviceSuccessAsync(OrganizationId organizationId, Guid deviceId, CancellationToken ct = default);
-
     /// <summary>Invalidates a device whose token the provider reported as dead.</summary>
     Task InvalidateDeviceAsync(OrganizationId organizationId, Guid deviceId, CancellationToken ct = default);
 

@@ -42,9 +42,6 @@ public sealed record PushDeviceRecord
     /// <summary>Last update timestamp.</summary>
     public DateTimeOffset UpdatedAt { get; init; }
 
-    /// <summary>Last accepted delivery timestamp.</summary>
-    public DateTimeOffset? LastSuccessAt { get; init; }
-
     /// <summary>Timestamp the provider declared the token dead.</summary>
     public DateTimeOffset? InvalidatedAt { get; init; }
 }

@@ -19,7 +19,7 @@ namespace Nx.Server.TestDoubles;
 public sealed class InMemorySendPrecheckStore : IRoomSendPrecheckStore
 {
     private readonly IRoomStore _rooms;
-    private readonly IDirectMessagePolicyStore _directMessagePolicy;
+    private readonly InMemoryChatStore _directMessagePolicy;
     private readonly IMemberDirectoryReader _members;
 
     /// <summary>Initializes a new <see cref="InMemorySendPrecheckStore"/>.</summary>
@@ -29,7 +29,8 @@ public sealed class InMemorySendPrecheckStore : IRoomSendPrecheckStore
         ArgumentNullException.ThrowIfNull(directMessagePolicy);
         ArgumentNullException.ThrowIfNull(members);
         _rooms = rooms;
-        _directMessagePolicy = directMessagePolicy;
+        _directMessagePolicy = directMessagePolicy as InMemoryChatStore
+            ?? throw new InvalidOperationException("InMemorySendPrecheckStore requires an InMemoryChatStore policy store.");
         _members = members;
     }
 
@@ -74,9 +75,7 @@ public sealed class InMemorySendPrecheckStore : IRoomSendPrecheckStore
                 ?? throw new InvalidOperationException("InMemorySendPrecheckStore requires an InMemoryChatStore room store to resolve direct peers.");
             if (chat.TryGetDirectPeer(organizationId, room.Id, callerId, out MemberId recipientId) && !recipientId.IsEmpty)
             {
-                directAllowed = await _directMessagePolicy
-                    .CanSendDirectMessageAsync(organizationId, callerId, recipientId, ct)
-                    .ConfigureAwait(false);
+                directAllowed = _directMessagePolicy.CanSendDirectMessage(organizationId, callerId, recipientId);
             }
         }
 

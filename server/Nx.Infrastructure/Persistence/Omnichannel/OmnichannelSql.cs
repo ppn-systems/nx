@@ -724,14 +724,6 @@ internal static class OmnichannelSql
 
     // ---- Reads ----
 
-    internal const string ListConversations = $"""
-        SELECT {ConversationColumns}
-        FROM omni_conversation
-        WHERE organization_id = $1
-        ORDER BY last_message_at DESC NULLS LAST, id
-        LIMIT $2;
-        """;
-
     internal const string GetConversation = $"""
         SELECT {ConversationColumns}
         FROM omni_conversation

@@ -90,7 +90,7 @@ public sealed class DispatcherTests
         await new PushDispatcherHarness(store, sender).DispatchAsync(Samples.Entry(), good, bad);
 
         Assert.Equal([Samples.Entry().Id], store.Sent);
-        Assert.Equal([good.Id], store.Succeeded);
+        Assert.Empty(store.Invalidated);
     }
 
     [Fact]
@@ -129,7 +129,6 @@ public sealed class DispatcherTests
         await new PushDispatcherHarness(store, sender).DispatchAsync(Samples.Entry(), good, dead);
 
         Assert.Equal([Samples.Entry().Id], store.Sent);
-        Assert.Equal([good.Id], store.Succeeded);
         Assert.Equal([dead.Id], store.Invalidated);
     }
 }

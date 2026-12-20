@@ -16,9 +16,6 @@ namespace Nx.Abstractions.Persistence.Omnichannel;
 /// </summary>
 public interface IConversationStore
 {
-    /// <summary>Lists the most recent conversations.</summary>
-    Task<IReadOnlyList<ConversationRecord>> ListConversationsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default);
-
     /// <summary>Gets one conversation, or <see langword="null"/>.</summary>
     Task<ConversationRecord?> GetConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default);
 

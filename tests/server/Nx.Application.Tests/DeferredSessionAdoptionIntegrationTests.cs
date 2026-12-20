@@ -231,7 +231,7 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task MarkDeviceSuccess_DeferredStore_SavesOneRoundTripVersusOpenAsync()
+    public async Task InvalidateDevice_DeferredStore_SavesOneRoundTripVersusOpenAsync()
     {
         DateTimeOffset now = _harness.Now;
 
@@ -242,9 +242,9 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
             _ = p.AddWithValue(now);
         }
 
-        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, PushSql.MarkDeviceSuccess, Bind, commit: true)).ConfigureAwait(true);
-        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, PushSql.MarkDeviceSuccess, Bind, commit: true)).ConfigureAwait(true);
-        int storeTurns = await this.MeasureTurnsAsync(() => _push.MarkDeviceSuccessAsync(_organizationA, _deviceA.Id)).ConfigureAwait(true);
+        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, PushSql.InvalidateDevice, Bind, commit: true)).ConfigureAwait(true);
+        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, PushSql.InvalidateDevice, Bind, commit: true)).ConfigureAwait(true);
+        int storeTurns = await this.MeasureTurnsAsync(() => _push.InvalidateDeviceAsync(_organizationA, _deviceA.Id)).ConfigureAwait(true);
 
         Assert.Equal(openTurns - 1, deferredTurns);
         Assert.Equal(deferredTurns, storeTurns);
@@ -293,13 +293,13 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
         => Assert.Empty(await _push.ListActiveDevicesAsync(_organizationB, _memberA).ConfigureAwait(true));
 
     [Fact]
-    public async Task MarkDeviceSuccess_OtherOrganization_ChangesNothing()
+    public async Task InvalidateDevice_OtherOrganization_ChangesNothing()
     {
-        long before = await _harness.AdminScalarAsync<long>("SELECT count(*) FROM push_device WHERE id = $1 AND last_success_at IS NOT NULL;", _deviceA.Id).ConfigureAwait(true);
+        long before = await _harness.AdminScalarAsync<long>("SELECT count(*) FROM push_device WHERE id = $1 AND invalidated_at IS NOT NULL;", _deviceA.Id).ConfigureAwait(true);
 
-        await _push.MarkDeviceSuccessAsync(_organizationB, _deviceA.Id).ConfigureAwait(true);
+        await _push.InvalidateDeviceAsync(_organizationB, _deviceA.Id).ConfigureAwait(true);
 
-        long after = await _harness.AdminScalarAsync<long>("SELECT count(*) FROM push_device WHERE id = $1 AND last_success_at IS NOT NULL;", _deviceA.Id).ConfigureAwait(true);
+        long after = await _harness.AdminScalarAsync<long>("SELECT count(*) FROM push_device WHERE id = $1 AND invalidated_at IS NOT NULL;", _deviceA.Id).ConfigureAwait(true);
         Assert.Equal(before, after);
     }
 
