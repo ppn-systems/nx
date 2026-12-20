@@ -25,6 +25,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
 {
     private readonly IRoomInvitationStore _invitationStore;
     private readonly IRoomStore _roomStore;
+    private readonly IRoomAccessStore _roomAccessStore;
     private readonly IRoomPreferenceStore? _roomPreferenceStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
@@ -35,6 +36,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
     public RoomInvitationService(
         IRoomInvitationStore invitationStore,
         IRoomStore roomStore,
+        IRoomAccessStore roomAccessStore,
         IMemberDirectoryReader memberDirectory,
         IRealtimeGroupManager realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
@@ -50,6 +52,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
 
         this._invitationStore = invitationStore;
         this._roomStore = roomStore;
+        this._roomAccessStore = roomAccessStore;
         this._roomPreferenceStore = roomPreferenceStore;
         this._memberDirectory = memberDirectory;
         this._realtimeGroups = realtimeGroups;
@@ -70,7 +73,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
         }
 
         RoomAccessCheck actor = await CallerRoomAccessGuard
-            .RequireRoomActorAsync(this._memberDirectory, this._roomStore, context, roomId, ct)
+            .RequireRoomActorAsync(this._memberDirectory, this._roomAccessStore, context, roomId, ct)
             .ConfigureAwait(false);
         if (!actor.IsOk)
         {

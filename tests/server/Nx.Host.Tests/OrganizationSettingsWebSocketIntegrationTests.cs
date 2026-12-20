@@ -168,6 +168,7 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
             storageService: new Nx.Application.Storage.StorageService(
                 _storageStore,
                 _chatStore,
+                _chatStore,
                 _identityStore,
                 new Nx.Infrastructure.Storage.HmacKeccakStorageTicketSigner("ws-test-storage-secret-2026"),
                 _time,

@@ -22,6 +22,7 @@ internal static class ChatComposition
         return new ChatStores
         {
             Rooms = new PostgresRoomStore(dataSource),
+            RoomAccess = new PostgresRoomAccessStore(dataSource),
             Timeline = new PostgresRoomTimelineStore(dataSource),
             Labels = new PostgresConversationLabelStore(dataSource),
             Moderation = new PostgresRoomModerationStore(dataSource),
@@ -54,22 +55,22 @@ internal static class ChatComposition
         ArgumentNullException.ThrowIfNull(stores);
 
         RoomCreationService creation = new(stores.Rooms, memberDirectory, realtime, realtime, time, logger);
-        RoomMembershipService membership = new(stores.Rooms, memberDirectory, realtime, realtime, time, stores.Preferences);
+        RoomMembershipService membership = new(stores.Rooms, stores.RoomAccess, memberDirectory, realtime, realtime, time, stores.Preferences);
         ConnectionRoomBinder binder = new(stores.Rooms, memberDirectory, realtime);
         IOrganizationStore? organizationStore = organizations ?? memberDirectory as IOrganizationStore;
         IRoomPresenceNotifier? presenceNotifier = presence ?? realtime as IRoomPresenceNotifier;
         RoomMessagingService messaging = new(stores.Rooms, stores.Timeline, memberDirectory, realtime, time, logger, storageStore, stores.SendPrecheck, organizationStore, presenceNotifier, receiptsCache);
-        RoomSyncService sync = new(stores.Rooms, stores.Timeline, memberDirectory, realtime, time);
+        RoomSyncService sync = new(stores.RoomAccess, stores.Timeline, memberDirectory, realtime, time);
         ConversationLabelService labels = new(stores.Labels, memberDirectory, realtime, time);
-        RoomModerationService moderation = new(stores.Rooms, stores.Moderation, memberDirectory, realtime, realtime, time, storageStore);
-        RoomPreferenceService preferences = new(stores.Rooms, stores.Preferences, stores.Pins, stores.Search, memberDirectory, realtime, time);
-        RoomBoardService board = new(stores.Rooms, stores.Board, memberDirectory, time);
-        RoomInvitationService invitations = new(stores.Invitations, stores.Rooms, memberDirectory, realtime, realtime, time, stores.Preferences);
+        RoomModerationService moderation = new(stores.Rooms, stores.RoomAccess, stores.Moderation, memberDirectory, realtime, realtime, time, storageStore);
+        RoomPreferenceService preferences = new(stores.Rooms, stores.RoomAccess, stores.Preferences, stores.Pins, stores.Search, memberDirectory, realtime, time);
+        RoomBoardService board = new(stores.RoomAccess, stores.Board, memberDirectory, time);
+        RoomInvitationService invitations = new(stores.Invitations, stores.Rooms, stores.RoomAccess, memberDirectory, realtime, realtime, time, stores.Preferences);
         ContactRelationshipService contacts = new(stores.Friendships, stores.DirectMessagePolicy, stores.Invitations, memberDirectory, realtime, invitations, time);
         RoomOverseeService oversee = new(stores.Oversee, memberDirectory, time);
-        RoomPresenceService roomPresence = new(stores.Rooms, memberDirectory, organizationStore, presenceNotifier, receiptsCache);
-        RoomMessageActionService messageActions = new(stores.Rooms, stores.Mutations, memberDirectory, realtime, time, logger);
-        RoomReactionService reactions = new(stores.Rooms, stores.Reactions, memberDirectory, realtime, time, logger);
+        RoomPresenceService roomPresence = new(stores.Rooms, stores.RoomAccess, memberDirectory, organizationStore, presenceNotifier, receiptsCache);
+        RoomMessageActionService messageActions = new(stores.RoomAccess, stores.Mutations, memberDirectory, realtime, time, logger);
+        RoomReactionService reactions = new(stores.RoomAccess, stores.Reactions, memberDirectory, realtime, time, logger);
         return new ChatServices
         {
             RoomBinder = binder,

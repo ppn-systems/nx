@@ -28,6 +28,26 @@ public static class RoleAuthorizationPolicy
     /// <summary>Maximum number of inherited parent roles in one custom role.</summary>
     public const int MaxCustomRoleInherits = 16;
 
+    /// <summary>
+    /// Returns <see langword="true"/> when the member still holds a live owner role at <paramref name="nowUtc"/>;
+    /// this is the rule behind the last-owner guard.
+    /// </summary>
+    public static bool KeepsLiveOwnerRole(IReadOnlyList<MemberAssignedRole> assignedRoles, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(assignedRoles);
+        for (int i = 0; i < assignedRoles.Count; i++)
+        {
+            MemberAssignedRole assigned = assignedRoles[i];
+            if (string.Equals(assigned.Role.Slug, SystemRoleCatalog.OwnerSlug, StringComparison.Ordinal)
+                && assigned.IsLiveAt(nowUtc))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Returns <see langword="true"/> when <paramref name="permissions"/> represents a standing organization owner.</summary>
     public static bool IsStandingOwner(EffectivePermissionSet permissions)
     {

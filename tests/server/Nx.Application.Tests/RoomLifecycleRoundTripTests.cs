@@ -114,7 +114,7 @@ public sealed class RoomLifecycleRoundTripTests
             await f.SeedMemberAsync(s_creator).ConfigureAwait(false);
             f.Preferences = new CountingPreferenceStore(f._store);
             MemberTargetValidationCharacterizationTests.RecordingRealtimePublisher realtime = new();
-            f.Service = new RoomMembershipService(f._store, f._identity, realtime, realtime, f._time, f.Preferences);
+            f.Service = new RoomMembershipService(f._store, f._store, f._identity, realtime, realtime, f._time, f.Preferences);
             return f;
         }
 

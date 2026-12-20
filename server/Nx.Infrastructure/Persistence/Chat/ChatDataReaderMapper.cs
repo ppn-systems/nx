@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -50,30 +51,42 @@ internal static class ChatDataReaderMapper
         };
     }
 
-    public static async Task<RoomMemberRecord> ReadRoomMemberAsync(NpgsqlDataReader reader, CancellationToken ct)
+    public static async Task<RoomMemberRecord> ReadRoomMemberAsync(NpgsqlDataReader reader, CancellationToken ct, int ordinalOffset = 0)
     {
-        DateTimeOffset joinedAt = await reader.GetFieldValueAsync<DateTimeOffset>(4, ct).ConfigureAwait(false);
-        DateTimeOffset? mutedUntil = await reader.ReadNullableDateTimeOffsetAsync(9, ct).ConfigureAwait(false);
-        DateTimeOffset? pinnedAt = await reader.ReadNullableDateTimeOffsetAsync(11, ct).ConfigureAwait(false);
+        DateTimeOffset joinedAt = await reader.GetFieldValueAsync<DateTimeOffset>(ordinalOffset + 4, ct).ConfigureAwait(false);
+        DateTimeOffset? mutedUntil = await reader.ReadNullableDateTimeOffsetAsync(ordinalOffset + 9, ct).ConfigureAwait(false);
+        DateTimeOffset? pinnedAt = await reader.ReadNullableDateTimeOffsetAsync(ordinalOffset + 11, ct).ConfigureAwait(false);
 
         return new RoomMemberRecord
         {
-            OrganizationId = new OrganizationId(reader.GetGuid(0)),
-            RoomId = new RoomId(reader.GetGuid(1)),
-            MemberId = new MemberId(reader.GetGuid(2)),
-            Role = (RoomMemberRole)reader.GetInt16(3),
+            OrganizationId = new OrganizationId(reader.GetGuid(ordinalOffset + 0)),
+            RoomId = new RoomId(reader.GetGuid(ordinalOffset + 1)),
+            MemberId = new MemberId(reader.GetGuid(ordinalOffset + 2)),
+            Role = (RoomMemberRole)reader.GetInt16(ordinalOffset + 3),
             JoinedAt = joinedAt,
-            JoinedSeq = reader.GetInt64(5),
-            LastReadSeq = reader.GetInt64(6),
-            MentionCount = reader.GetInt32(7),
-            NotifyLevel = (NotifyLevel)reader.GetInt16(8),
+            JoinedSeq = reader.GetInt64(ordinalOffset + 5),
+            LastReadSeq = reader.GetInt64(ordinalOffset + 6),
+            MentionCount = reader.GetInt32(ordinalOffset + 7),
+            NotifyLevel = (NotifyLevel)reader.GetInt16(ordinalOffset + 8),
             MutedUntil = mutedUntil,
-            IsPinned = reader.GetBoolean(10),
+            IsPinned = reader.GetBoolean(ordinalOffset + 10),
             PinnedAt = pinnedAt,
-            IsHidden = reader.GetBoolean(12),
-            ClearedBeforeSeq = reader.GetInt64(13),
+            IsHidden = reader.GetBoolean(ordinalOffset + 12),
+            ClearedBeforeSeq = reader.GetInt64(ordinalOffset + 13),
         };
     }
+
+    public static async Task<RoomWithMembership> ReadRoomWithMembershipAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        RoomRecord room = await ReadRoomAsync(reader, ct).ConfigureAwait(false);
+        bool hasMembership = !await reader.IsDBNullAsync(RoomColumnCount + 2, ct).ConfigureAwait(false);
+        RoomMemberRecord? membership = hasMembership
+            ? await ReadRoomMemberAsync(reader, ct, RoomColumnCount).ConfigureAwait(false)
+            : null;
+        return new RoomWithMembership(room, membership);
+    }
+
+    private const int RoomColumnCount = 21;
 
     public static async Task<MessageRecord> ReadMessageRowAsync(NpgsqlDataReader reader, CancellationToken ct)
     {

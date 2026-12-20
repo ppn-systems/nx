@@ -184,7 +184,7 @@ public sealed class WireInputValidationTests
     [InlineData(99)]
     public async Task RequestUploadAsync_WithPurposeZeroOrUndefined_ReturnsInvalid(int purpose)
     {
-        StorageService storage = new(_storage, _chat, _identity, new HmacKeccakStorageTicketSigner("unit-test-storage-secret-key-2026"), _time, "http://127.0.0.1:8080");
+        StorageService storage = new(_storage, _chat, _chat, _identity, new HmacKeccakStorageTicketSigner("unit-test-storage-secret-key-2026"), _time, "http://127.0.0.1:8080");
 
         RequestObjectUploadOutcome outcome = await storage
             .RequestUploadAsync(

@@ -37,12 +37,13 @@ public sealed class RoomModerationGuardStructureTests
     }
 
     [Fact]
-    public void CallerRoomAccessGuard_LoadsRoomAndMembershipInExactlyOnePlace()
+    public void CallerRoomAccessGuard_LoadsRoomAndMembershipInOneStatementInOnePlace()
     {
         string source = ChatSource("CallerRoomAccessGuard.cs");
 
-        Assert.Equal(1, Count(source, "GetRoomAsync("));
-        Assert.Equal(1, Count(source, "GetRoomMemberAsync("));
+        Assert.Equal(1, Count(source, "GetRoomWithMembershipAsync("));
+        Assert.Equal(0, Count(source, "GetRoomAsync("));
+        Assert.Equal(0, Count(source, "GetRoomMemberAsync("));
     }
 
     private static int Count(string source, string needle)

@@ -44,6 +44,7 @@ internal static class StorageComposition
             : new StorageService(
                 stores.StorageObjects,
                 stores.Chat.Rooms,
+                stores.Chat.RoomAccess,
                 stores.Members,
                 storageSigner,
                 TimeProvider.System,

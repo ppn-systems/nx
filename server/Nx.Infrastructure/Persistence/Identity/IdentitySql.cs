@@ -275,6 +275,12 @@ internal static class IdentitySql
         WHERE organization_id = $1 AND session_id = $2;
         """;
 
+    public const string DeleteTokenLookupBySessions =
+        """
+        DELETE FROM device_session_token_lookup
+        WHERE organization_id = $1 AND session_id = ANY($2::uuid[]);
+        """;
+
     public const string InsertDeviceSession =
         """
         INSERT INTO device_session (

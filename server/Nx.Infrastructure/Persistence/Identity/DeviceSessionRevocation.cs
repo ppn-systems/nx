@@ -40,14 +40,43 @@ internal static class DeviceSessionRevocation
             }
         }
 
-        for (int i = 0; i < revokedIds.Count; i++)
-        {
-            using NpgsqlCommand delLookup = new(IdentitySql.DeleteTokenLookupBySession, db.Connection, db.Transaction);
-            _ = delLookup.Parameters.AddWithValue(organizationId.Value);
-            _ = delLookup.Parameters.AddWithValue(revokedIds[i].Value);
-            _ = await delLookup.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-        }
+        await DeleteTokenLookupsAsync(db, organizationId, ToGuids(revokedIds), ct).ConfigureAwait(false);
 
         return revokedIds;
+    }
+
+    /// <summary>Deletes the token-lookup rows of every session in <paramref name="sessionIds"/> in one statement.</summary>
+    internal static async Task DeleteTokenLookupsAsync(
+        OrganizationDbSession db,
+        OrganizationId organizationId,
+        IReadOnlyList<Guid> sessionIds,
+        CancellationToken ct)
+    {
+        if (sessionIds.Count == 0)
+        {
+            return;
+        }
+
+        Guid[] ids = new Guid[sessionIds.Count];
+        for (int i = 0; i < ids.Length; i++)
+        {
+            ids[i] = sessionIds[i];
+        }
+
+        using NpgsqlCommand delLookups = new(IdentitySql.DeleteTokenLookupBySessions, db.Connection, db.Transaction);
+        _ = delLookups.Parameters.AddWithValue(organizationId.Value);
+        _ = delLookups.Parameters.AddWithValue(ids);
+        _ = await delLookups.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    internal static List<Guid> ToGuids(IReadOnlyList<DeviceSessionId> sessionIds)
+    {
+        List<Guid> ids = new(sessionIds.Count);
+        for (int i = 0; i < sessionIds.Count; i++)
+        {
+            ids.Add(sessionIds[i].Value);
+        }
+
+        return ids;
     }
 }

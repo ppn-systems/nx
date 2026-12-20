@@ -244,6 +244,7 @@ public sealed class PostgresRecalledAttachmentPurgeIntegrationTests : IAsyncLife
         StorageService storage = new(
             new PostgresStorageObjectStore(_db.Runtime),
             _db.Rooms,
+            _db.RoomAccess,
             _db.Identity.Members,
             new HmacKeccakStorageTicketSigner("recalled-purge-download-secret-2026"),
             _db.Time,

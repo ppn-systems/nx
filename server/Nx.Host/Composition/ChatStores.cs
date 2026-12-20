@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using Nx.Abstractions.Persistence.Chat;
 
 namespace Nx.Host.Composition;
@@ -10,6 +11,15 @@ internal sealed record ChatStores
 {
     /// <summary>Gets the room and membership store.</summary>
     public required IRoomStore Rooms { get; init; }
+
+    /// <summary>Gets the narrow room-access port used by the shared room access guard; defaults to <see cref="Rooms"/> when it also implements the port.</summary>
+    public IRoomAccessStore RoomAccess
+    {
+        get => _roomAccess ?? this.Rooms as IRoomAccessStore ?? throw new InvalidOperationException("The room store does not implement IRoomAccessStore.");
+        init => _roomAccess = value;
+    }
+
+    private readonly IRoomAccessStore? _roomAccess;
 
     /// <summary>Gets the message timeline store.</summary>
     public required IRoomTimelineStore Timeline { get; init; }

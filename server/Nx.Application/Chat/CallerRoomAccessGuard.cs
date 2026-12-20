@@ -52,7 +52,7 @@ internal static class CallerRoomAccessGuard
     /// </summary>
     public static async Task<RoomAccessCheck> RequireRoomActorAsync(
         IMemberDirectoryReader memberDirectory,
-        IRoomStore roomStore,
+        IRoomAccessStore roomAccessStore,
         RequestContext context,
         RoomId roomId,
         CancellationToken ct = default)
@@ -75,29 +75,23 @@ internal static class CallerRoomAccessGuard
             return new RoomAccessCheck(OpStatus.Forbidden, null, null, null);
         }
 
-        RoomRecord? room = await roomStore
-            .GetRoomAsync(context.OrganizationId, roomId, ct)
+        RoomWithMembership? result = await roomAccessStore
+            .GetRoomWithMembershipAsync(context.OrganizationId, roomId, context.MemberId, ct)
             .ConfigureAwait(false);
-        if (room is null)
-        {
-            return new RoomAccessCheck(OpStatus.NotFound, caller, null, null);
-        }
-
-        RoomMemberRecord? membership = await roomStore
-            .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
-            .ConfigureAwait(false);
-        return new RoomAccessCheck(OpStatus.Ok, caller, room, membership);
+        return result is null
+            ? new RoomAccessCheck(OpStatus.NotFound, caller, null, null)
+            : new RoomAccessCheck(OpStatus.Ok, caller, result.Room, result.Membership);
     }
 
     public static async Task<RoomAccessCheck> RequireRoomMemberAsync(
         IMemberDirectoryReader memberDirectory,
-        IRoomStore roomStore,
+        IRoomAccessStore roomAccessStore,
         RequestContext context,
         RoomId roomId,
         bool requireActiveRoom = false,
         CancellationToken ct = default)
     {
-        RoomAccessCheck actor = await RequireRoomActorAsync(memberDirectory, roomStore, context, roomId, ct)
+        RoomAccessCheck actor = await RequireRoomActorAsync(memberDirectory, roomAccessStore, context, roomId, ct)
             .ConfigureAwait(false);
         if (!actor.IsOk)
         {

@@ -345,16 +345,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             targetMemberId: targetMemberId,
             detailJson: AuditDetail.MemberRoles(roleSlugs));
 
-        bool keepsOwnerRole = false;
-        for (int i = 0; i < assignedRoles.Count; i++)
-        {
-            if (string.Equals(assignedRoles[i].Role.Slug, SystemRoleCatalog.OwnerSlug, StringComparison.Ordinal)
-                && assignedRoles[i].IsLiveAt(now))
-            {
-                keepsOwnerRole = true;
-                break;
-            }
-        }
+        bool keepsOwnerRole = RoleAuthorizationPolicy.KeepsLiveOwnerRole(assignedRoles, now);
 
         SetMemberRolesOutcome outcome = await _roleStore
             .SetMemberRolesAsync(

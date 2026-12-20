@@ -55,6 +55,8 @@ internal sealed class SendPathHarness : IAsyncDisposable
 
     internal PostgresRoomStore Rooms { get; private set; } = null!;
 
+    internal PostgresRoomAccessStore RoomAccess { get; private set; } = null!;
+
     internal PostgresRoomTimelineStore Timeline { get; private set; } = null!;
 
     internal PostgresRoomSendPrecheckStore Precheck { get; private set; } = null!;
@@ -113,6 +115,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
         harness.Runtime = PostgresDataSourceFactory.Create(harness.RuntimeConnectionString);
         harness.Identity = new PostgresIdentityStores(harness.Runtime);
         harness.Rooms = new PostgresRoomStore(harness.Runtime);
+        harness.RoomAccess = new PostgresRoomAccessStore(harness.Runtime);
         harness.Timeline = new PostgresRoomTimelineStore(harness.Runtime);
         harness.Precheck = new PostgresRoomSendPrecheckStore(harness.Runtime);
         harness.Moderation = new PostgresRoomModerationStore(harness.Runtime);

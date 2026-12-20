@@ -135,6 +135,7 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
         StorageService storage = new(
             new PostgresStorageObjectStore(_db.Runtime),
             _db.Rooms,
+            _db.RoomAccess,
             _db.Identity.Members,
             new HmacKeccakStorageTicketSigner("recall-download-secret-2026"),
             _db.Time,

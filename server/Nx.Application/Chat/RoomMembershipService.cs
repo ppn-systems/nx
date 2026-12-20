@@ -22,6 +22,7 @@ namespace Nx.Application.Chat;
 public sealed class RoomMembershipService : IRoomMembershipService
 {
     private readonly IRoomStore _roomStore;
+    private readonly IRoomAccessStore _roomAccessStore;
     private readonly IRoomPreferenceStore? _roomPreferenceStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
@@ -31,6 +32,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
     /// <summary>Initializes a new <see cref="RoomMembershipService"/>.</summary>
     public RoomMembershipService(
         IRoomStore roomStore,
+        IRoomAccessStore roomAccessStore,
         IMemberDirectoryReader memberDirectory,
         IRealtimeGroupManager realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
@@ -44,6 +46,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
         ArgumentNullException.ThrowIfNull(time);
 
         _roomStore = roomStore;
+        _roomAccessStore = roomAccessStore;
         _roomPreferenceStore = roomPreferenceStore;
         _memberDirectory = memberDirectory;
         _realtimeGroups = realtimeGroups;
@@ -127,7 +130,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
         }
 
         RoomAccessCheck actor = await CallerRoomAccessGuard
-            .RequireRoomActorAsync(_memberDirectory, _roomStore, context, roomId, ct)
+            .RequireRoomActorAsync(_memberDirectory, _roomAccessStore, context, roomId, ct)
             .ConfigureAwait(false);
         if (!actor.IsOk)
         {
@@ -195,7 +198,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
         }
 
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
+            .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
         if (!access.IsOk)
         {
