@@ -142,7 +142,7 @@
             {
                 await InvokeAsync(async () =>
                 {
-                    await _screen!.LoadAsync(cts.Token);
+                    await _screen!.RefreshAsync(cts.Token);
                     StateHasChanged();
                 });
                 if (!_screen!.ShouldPoll)

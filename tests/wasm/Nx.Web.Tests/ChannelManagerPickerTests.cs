@@ -60,6 +60,37 @@ public sealed class ChannelManagerPickerTests
     }
 
     [Fact]
+    public async Task SetQuery_ThenClear_RestoresAllMembersInNameOrder()
+    {
+        Counter counter = new();
+        using ChannelManagerPicker picker = new(() => Omni(), () => Identity(), counter.Reload);
+        await picker.OpenAsync(Account());
+
+        picker.SetQuery("binh");
+        Assert.Equal([s_binh], [.. picker.Filtered.Select(m => m.MemberId)]);
+        picker.SetQuery(string.Empty);
+
+        Assert.Equal(
+            [.. picker.Filtered.OrderBy(static m => m.DisplayName, StringComparer.CurrentCultureIgnoreCase).Select(static m => m.MemberId)],
+            [.. picker.Filtered.Select(static m => m.MemberId)]);
+        Assert.Equal([s_an, s_binh], [.. picker.Filtered.Select(static m => m.MemberId)]);
+        Assert.Equal(2, picker.Filtered.Count);
+    }
+
+    [Fact]
+    public async Task OpenAsync_BeforeMembersLoad_FiltersWithoutThrowing()
+    {
+        Counter counter = new();
+        using ChannelManagerPicker picker = new(() => Omni(), () => Identity(OpStatus.Fault), counter.Reload);
+
+        await picker.OpenAsync(Account());
+        picker.SetQuery("an");
+
+        Assert.Empty(picker.Filtered);
+        Assert.True(picker.MembersUnavailable);
+    }
+
+    [Fact]
     public async Task OpenAsync_LoadsActiveMembersAndPreselectsCurrentManager()
     {
         Counter counter = new();

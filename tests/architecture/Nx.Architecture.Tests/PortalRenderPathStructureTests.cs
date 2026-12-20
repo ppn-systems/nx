@@ -55,4 +55,55 @@ public sealed partial class PortalRenderPathStructureTests
         Assert.Contains("public static string FoldQuery", text, StringComparison.Ordinal);
         Assert.Contains("public static bool ContainsPrefolded", text, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void UnitMembersScreen_DoesNotFoldOrSortPerAccess()
+    {
+        string text = Read("wasm/Nx.Web.ViewModels/Screens/OrganizationUnitMembersScreen.cs");
+        Assert.Contains("FoldQuery(", text, StringComparison.Ordinal);
+        Assert.Contains("ContainsPrefolded(", text, StringComparison.Ordinal);
+
+        int getters = text.IndexOf("IReadOnlyList<MemberRow> Assigned", StringComparison.Ordinal);
+        int getterEnd = text.IndexOf("/// <summary>Loads", getters, StringComparison.Ordinal);
+        int rebuild = text.IndexOf("private void Rebuild()", StringComparison.Ordinal);
+        Assert.True(getters >= 0 && getterEnd > getters && rebuild >= 0);
+
+        foreach (string body in new[] { text[getters..getterEnd], text[rebuild..] })
+        {
+            foreach (string forbidden in new[] { "Fold(", "Sort(", "OrderBy(", "ContainsFolded(", "Where(" })
+            {
+                Assert.DoesNotContain(forbidden, body, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public void ChannelManagerPicker_RefilterUsesPrefoldedHelpers()
+    {
+        string text = Read("wasm/Nx.Web.ViewModels/Screens/ChannelManagerPicker.cs");
+
+        Assert.Contains("FoldQuery(", text, StringComparison.Ordinal);
+        Assert.Contains("ContainsPrefolded(", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("ContainsFolded(", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void VietnameseText_HasNoUnusedContainsFolded()
+        => Assert.DoesNotContain("ContainsFolded(", Read("wasm/Nx.Web.ViewModels/Text/VietnameseText.cs"), StringComparison.Ordinal);
+
+    [Fact]
+    public void DataRequestsPage_PollRefreshesWithoutReloadingNames()
+    {
+        string text = Read("wasm/Nx.Web/Pages/DataRequests.razor");
+        int poll = text.IndexOf("private async Task PollAsync", StringComparison.Ordinal);
+        Assert.True(poll >= 0);
+        string body = text[poll..];
+
+        Assert.Contains("RefreshAsync(", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("LoadAsync(", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PermissionSet_HasNoUnreferencedIsEmpty()
+        => Assert.DoesNotContain("IsEmpty", Read("wasm/Nx.Web.ViewModels/Session/PermissionSet.cs"), StringComparison.Ordinal);
 }

@@ -28,6 +28,7 @@ public sealed class DataRequestsScreen
     private readonly TimeProvider _time;
     private List<DataSubjectRequestSnapshot> _items = [];
     private Dictionary<Guid, string> _names = [];
+    private bool _namesLoaded;
 
     /// <summary>Initializes the screen.</summary>
     public DataRequestsScreen(Func<IIdentitySocketClient?> client, Func<string, bool> can, TimeProvider? time = null)
@@ -74,8 +75,16 @@ public sealed class DataRequestsScreen
             && item.ExpiresAtUnixMs > _time.GetUtcNow().ToUnixTimeMilliseconds();
     }
 
-    /// <summary>Loads the newest page and the member names used to label subjects.</summary>
-    public async Task LoadAsync(CancellationToken ct = default)
+    /// <summary>Loads the newest page and always reloads the member names used to label subjects.</summary>
+    public Task LoadAsync(CancellationToken ct = default) => this.LoadCoreAsync(alwaysRefreshNames: true, ct);
+
+    /// <summary>
+    /// Poll refresh: loads the newest page and refetches the member names only when they were never loaded or a request
+    /// appeared or changed status (an erasure that completes turns the subject into the deleted-user label).
+    /// </summary>
+    public Task RefreshAsync(CancellationToken ct = default) => this.LoadCoreAsync(alwaysRefreshNames: false, ct);
+
+    private async Task LoadCoreAsync(bool alwaysRefreshNames, CancellationToken ct)
     {
         IIdentitySocketClient? client = _client();
         if (client is null)
@@ -104,9 +113,18 @@ public sealed class DataRequestsScreen
                 // Keep older pages already loaded; the newest page replaces rows with the same id.
                 HashSet<Guid> fresh = [.. page.Select(static i => i.RequestId)];
                 List<DataSubjectRequestSnapshot> older = [.. _items.Where(i => !fresh.Contains(i.RequestId) && (page.Count == 0 || i.RequestedAtUnixMs < page[^1].RequestedAtUnixMs))];
+                Dictionary<Guid, DataSubjectRequestStatus> previous = [];
+                foreach (DataSubjectRequestSnapshot old in _items)
+                {
+                    previous[old.RequestId] = old.Status;
+                }
+
                 _items = [.. page, .. older];
                 this.HasMore = page.Count >= PageSize || (older.Count > 0 && this.HasMore);
-                await this.LoadNamesAsync(client, ticket, ct).ConfigureAwait(false);
+                if (alwaysRefreshNames || !_namesLoaded || HasChanged(previous, _items))
+                {
+                    await this.LoadNamesAsync(client, ticket, ct).ConfigureAwait(false);
+                }
             }).ConfigureAwait(false);
     }
 
@@ -176,6 +194,24 @@ public sealed class DataRequestsScreen
         }
     }
 
+    private static bool HasChanged(Dictionary<Guid, DataSubjectRequestStatus> previous, List<DataSubjectRequestSnapshot> current)
+    {
+        if (previous.Count != current.Count)
+        {
+            return true;
+        }
+
+        foreach (DataSubjectRequestSnapshot item in current)
+        {
+            if (!previous.TryGetValue(item.RequestId, out DataSubjectRequestStatus status) || status != item.Status)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private async Task LoadNamesAsync(IIdentitySocketClient client, long ticket, CancellationToken ct)
     {
         if (!_can(AdminPermissions.MemberRead))
@@ -187,6 +223,7 @@ public sealed class DataRequestsScreen
         if (_loads.IsCurrent(ticket) && status == OpStatus.Ok)
         {
             _names = members.ToDictionary(static m => m.MemberId, static m => m.DisplayName);
+            _namesLoaded = true;
         }
     }
 }

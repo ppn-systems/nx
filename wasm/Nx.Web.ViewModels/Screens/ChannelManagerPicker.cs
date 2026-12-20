@@ -25,6 +25,8 @@ public sealed class ChannelManagerPicker : IDisposable
     private readonly Func<Task> _reload;
     private readonly Dictionary<Guid, OrganizationMemberSnapshot> _memberById = [];
     private IReadOnlyList<OrganizationMemberSnapshot> _members = [];
+    private string[] _foldedNames = [];
+    private string[] _foldedEmails = [];
     private bool _loaded;
 
     /// <summary>Initializes the picker; <paramref name="reload"/> refreshes the account list after a successful change.</summary>
@@ -116,7 +118,7 @@ public sealed class ChannelManagerPicker : IDisposable
         {
             (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await identity.ListOrganizationMembersAsync(ct).ConfigureAwait(false);
             this.MembersUnavailable = status != OpStatus.Ok;
-            _members = status == OpStatus.Ok ? members : [];
+            this.SetMembers(status == OpStatus.Ok ? members : []);
             _loaded = status == OpStatus.Ok;
             _memberById.Clear();
             foreach (OrganizationMemberSnapshot member in _members)
@@ -239,11 +241,31 @@ public sealed class ChannelManagerPicker : IDisposable
         return true;
     }
 
+    private void SetMembers(IReadOnlyList<OrganizationMemberSnapshot> members)
+    {
+        _members = members;
+        _foldedNames = new string[members.Count];
+        _foldedEmails = new string[members.Count];
+        for (int i = 0; i < members.Count; i++)
+        {
+            _foldedNames[i] = VietnameseText.Fold(members[i].DisplayName);
+            _foldedEmails[i] = VietnameseText.Fold(members[i].Email);
+        }
+    }
+
     private void Refilter()
     {
-        this.Filtered = [.. _members
-            .Where(m => VietnameseText.ContainsFolded(m.DisplayName, this.Query) || VietnameseText.ContainsFolded(m.Email, this.Query))
-            .OrderBy(static m => m.DisplayName, StringComparer.CurrentCultureIgnoreCase)];
+        string q = VietnameseText.FoldQuery(this.Query);
+        List<OrganizationMemberSnapshot> matches = [];
+        for (int i = 0; i < _members.Count; i++)
+        {
+            if (VietnameseText.ContainsPrefolded(_foldedNames[i], q) || VietnameseText.ContainsPrefolded(_foldedEmails[i], q))
+            {
+                matches.Add(_members[i]);
+            }
+        }
+
+        this.Filtered = [.. matches.OrderBy(static m => m.DisplayName, StringComparer.CurrentCultureIgnoreCase)];
     }
 
     private void RaiseChanged() => this.Changed?.Invoke();
