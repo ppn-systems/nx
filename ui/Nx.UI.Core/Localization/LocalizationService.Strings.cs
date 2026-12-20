@@ -1372,6 +1372,15 @@ public sealed partial class LocalizationService
     /// <summary>Localized shared-media item context menu label for downloading the item.</summary>
     public string MediaItemMenuDownload => this.Get(nameof(this.MediaItemMenuDownload));
 
+    /// <summary>Localized shared-media panel button that enters multi-select mode.</summary>
+    public string MediaSelectButton => this.Get(nameof(this.MediaSelectButton));
+
+    /// <summary>Localized shared-media panel button that leaves multi-select mode.</summary>
+    public string MediaSelectDoneButton => this.Get(nameof(this.MediaSelectDoneButton));
+
+    /// <summary>Localized shared-media selection count format ({0} = number selected).</summary>
+    public string MediaSelectionCountFormat => this.Get(nameof(this.MediaSelectionCountFormat));
+
     /// <summary>Localized delivery status pill text when a message is sent.</summary>
     public string DeliveryPillSentLabel => this.Get(nameof(this.DeliveryPillSentLabel));
 

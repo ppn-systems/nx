@@ -1692,6 +1692,15 @@
   <data name="MediaItemMenuDownload" xml:space="preserve">
     <value>Tải xuống</value>
   </data>
+  <data name="MediaSelectButton" xml:space="preserve">
+    <value>Chọn</value>
+  </data>
+  <data name="MediaSelectDoneButton" xml:space="preserve">
+    <value>Xong</value>
+  </data>
+  <data name="MediaSelectionCountFormat" xml:space="preserve">
+    <value>Đã chọn {0}</value>
+  </data>
   <data name="DeliveryPillSentLabel" xml:space="preserve">
     <value>Đã gửi</value>
   </data>

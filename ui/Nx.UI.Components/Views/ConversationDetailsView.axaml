@@ -1394,6 +1394,27 @@
                         <Button x:Name="MediaStorageTabFiles" Grid.Column="1" Command="{Binding DetailsDrawer.OpenFilesCommand}" Classes.selected="{Binding DetailsDrawer.IsFiles}" Content="{Binding L.SectionFilesTitle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="Transparent" BorderThickness="0,0,0,2" BorderBrush="Transparent" CornerRadius="0" Padding="4,8" FontSize="12.5" />
                         <Button x:Name="MediaStorageTabLinks" Grid.Column="2" Command="{Binding DetailsDrawer.OpenLinksCommand}" Classes.selected="{Binding DetailsDrawer.IsLinks}" Content="{Binding L.SectionLinksTitle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="Transparent" BorderThickness="0,0,0,2" BorderBrush="Transparent" CornerRadius="0" Padding="4,8" FontSize="12.5" />
                     </Grid>
+                    <Grid x:Name="MediaSelectionBar" ColumnDefinitions="*,Auto,Auto,Auto">
+                        <Button x:Name="MediaSelectEnter" Grid.Column="3" Command="{Binding SharedMedia.EnterSelectionCommand}" Content="{Binding L.MediaSelectButton}" IsVisible="{Binding !SharedMedia.IsSelecting}" HorizontalAlignment="Right" Padding="10,4" FontSize="12" />
+                        <TextBlock x:Name="MediaSelectionCount" Grid.Column="0" Text="{Binding SharedMedia.SelectedCountText}" IsVisible="{Binding SharedMedia.IsSelecting}" VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold" />
+                        <Button x:Name="MediaSelectionDownload" Grid.Column="1" Command="{Binding SharedMedia.BulkDownloadCommand}" Content="{Binding L.MediaItemMenuDownload}" Margin="6,0,0,0" Padding="10,4" FontSize="12">
+                            <Button.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="SharedMedia.IsSelecting" />
+                                    <Binding Path="SharedMedia.CanBulkDownload" />
+                                </MultiBinding>
+                            </Button.IsVisible>
+                        </Button>
+                        <Button x:Name="MediaSelectionDeleteForMe" Grid.Column="2" Command="{Binding SharedMedia.BulkDeleteForMeCommand}" Content="{Binding L.MessageActionDeleteForMe}" Foreground="{DynamicResource Nx.Danger}" Margin="6,0,0,0" Padding="10,4" FontSize="12">
+                            <Button.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="SharedMedia.IsSelecting" />
+                                    <Binding Path="SharedMedia.CanBulkDeleteForMe" />
+                                </MultiBinding>
+                            </Button.IsVisible>
+                        </Button>
+                        <Button x:Name="MediaSelectionDone" Grid.Column="3" Command="{Binding SharedMedia.ExitSelectionCommand}" Content="{Binding L.MediaSelectDoneButton}" IsVisible="{Binding SharedMedia.IsSelecting}" Margin="6,0,0,0" Padding="10,4" FontSize="12" />
+                    </Grid>
                     <StackPanel IsVisible="{Binding DetailsDrawer.IsPhotosVideos}" Spacing="10">
                         <controls:SharedMediaFilterBar DataContext="{Binding SharedMedia.PhotosVideosTab}"
                                                        SenderLabel="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageSenderFilterLabel}"
@@ -1426,15 +1447,20 @@
                                                                 <MenuItem x:Name="MediaItemDeleteForMe" Header="{Binding L.MessageActionDeleteForMe}" Command="{Binding DeleteForMeCommand}" IsVisible="{Binding CanDeleteForMe}" Foreground="{DynamicResource Nx.Danger}" />
                                                             </ContextMenu>
                                                         </Border.ContextMenu>
-                                                        <Button Command="{Binding OpenItemCommand}" AutomationProperties.Name="{Binding FileName}" Padding="0" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
-                                                            <Border Width="84" Height="84" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
-                                                                <Grid>
-                                                                    <Image IsVisible="{Binding HasThumbnail}" Source="{Binding ThumbnailBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}" Stretch="UniformToFill" />
-                                                                    <PathIcon IsVisible="{Binding ShowImagePlaceholder}" Data="{DynamicResource Nx.Icon.Image}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
-                                                                    <PathIcon IsVisible="{Binding IsVideo}" Data="{DynamicResource Nx.Icon.Play}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
-                                                                </Grid>
-                                                            </Border>
-                                                        </Button>
+                                                        <Grid>
+                                                            <Button Command="{Binding OpenItemCommand}" AutomationProperties.Name="{Binding FileName}" Padding="0" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                                                                <Border Width="84" Height="84" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
+                                                                    <Grid>
+                                                                        <Image IsVisible="{Binding HasThumbnail}" Source="{Binding ThumbnailBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}" Stretch="UniformToFill" />
+                                                                        <PathIcon IsVisible="{Binding ShowImagePlaceholder}" Data="{DynamicResource Nx.Icon.Image}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                        <PathIcon IsVisible="{Binding IsVideo}" Data="{DynamicResource Nx.Icon.Play}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                    </Grid>
+                                                                </Border>
+                                                            </Button>
+                                                            <Button x:Name="MediaItemSelectToggle" Command="{Binding ToggleSelectionCommand}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0" Background="Transparent" BorderThickness="0" IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).SharedMedia.IsSelecting}">
+                                                                <CheckBox x:Name="MediaItemSelectCheck" IsChecked="{Binding IsSelected, Mode=OneWay}" IsHitTestVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4" />
+                                                            </Button>
+                                                        </Grid>
                                                     </Border>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -1472,21 +1498,26 @@
                                                                 <MenuItem x:Name="MediaItemDeleteForMe" Header="{Binding L.MessageActionDeleteForMe}" Command="{Binding DeleteForMeCommand}" IsVisible="{Binding CanDeleteForMe}" Foreground="{DynamicResource Nx.Danger}" />
                                                             </ContextMenu>
                                                         </Border.ContextMenu>
-                                                        <Button Command="{Binding DownloadCommand}" Opacity="{Binding FileRowOpacity}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
-                                                            <Grid ColumnDefinitions="Auto,10,*">
-                                                                <controls:FileTypeBadgeControl Grid.Column="0"
-                                                                                               BadgeKind="{Binding FileBadgeKind}"
-                                                                                               BadgeText="{Binding FileBadgeText}" />
-                                                                <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
-                                                                    <TextBlock Text="{Binding FileName}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                                                    <TextBlock FontSize="11" Foreground="{DynamicResource Nx.TextMuted}">
-                                                                        <Run Text="{Binding SizeLabel}" />
-                                                                        <Run Text=" · " />
-                                                                        <Run Text="{Binding TimestampText}" />
-                                                                    </TextBlock>
-                                                                </StackPanel>
-                                                            </Grid>
-                                                        </Button>
+                                                        <Grid>
+                                                            <Button Command="{Binding DownloadCommand}" Opacity="{Binding FileRowOpacity}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                                                                <Grid ColumnDefinitions="Auto,10,*">
+                                                                    <controls:FileTypeBadgeControl Grid.Column="0"
+                                                                                                   BadgeKind="{Binding FileBadgeKind}"
+                                                                                                   BadgeText="{Binding FileBadgeText}" />
+                                                                    <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding FileName}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                                        <TextBlock FontSize="11" Foreground="{DynamicResource Nx.TextMuted}">
+                                                                            <Run Text="{Binding SizeLabel}" />
+                                                                            <Run Text=" · " />
+                                                                            <Run Text="{Binding TimestampText}" />
+                                                                        </TextBlock>
+                                                                    </StackPanel>
+                                                                </Grid>
+                                                            </Button>
+                                                            <Button x:Name="MediaItemSelectToggle" Command="{Binding ToggleSelectionCommand}" AutomationProperties.Name="{Binding FileName}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0" Background="Transparent" BorderThickness="0" IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).SharedMedia.IsSelecting}">
+                                                                <CheckBox x:Name="MediaItemSelectCheck" IsChecked="{Binding IsSelected, Mode=OneWay}" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0" />
+                                                            </Button>
+                                                        </Grid>
                                                     </Border>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -1524,32 +1555,37 @@
                                                                 <MenuItem x:Name="MediaItemDeleteForMe" Header="{Binding L.MessageActionDeleteForMe}" Command="{Binding DeleteForMeCommand}" IsVisible="{Binding CanDeleteForMe}" Foreground="{DynamicResource Nx.Danger}" />
                                                             </ContextMenu>
                                                         </Border.ContextMenu>
-                                                        <Grid ColumnDefinitions="*,Auto">
-                                                            <Button Grid.Column="0"
-                                                                    Command="{Binding OpenExternalLinkCommand}"
-                                                                    Cursor="Hand"
-                                                                    HorizontalAlignment="Stretch"
-                                                                    HorizontalContentAlignment="Left"
-                                                                    Padding="6,5"
-                                                                    CornerRadius="6"
-                                                                    Background="Transparent">
-                                                                <StackPanel Spacing="2">
-                                                                    <TextBlock Text="{Binding FileName}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.Accent}" />
-                                                                    <TextBlock Text="{Binding SizeLabel}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
-                                                                </StackPanel>
-                                                            </Button>
-                                                            <Button Grid.Column="1"
-                                                                    Command="{Binding JumpToMessageCommand}"
-                                                                    ToolTip.Tip="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.JumpToSourceMessageTooltip}"
-                                                                    AutomationProperties.Name="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.JumpToSourceMessageTooltip}"
-                                                                    Width="28"
-                                                                    Height="28"
-                                                                    Padding="0"
-                                                                    CornerRadius="6"
-                                                                    VerticalAlignment="Center"
-                                                                    Background="Transparent"
-                                                                    Foreground="{DynamicResource Nx.TextMuted}">
-                                                                <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="13" Height="13" />
+                                                        <Grid>
+                                                            <Grid ColumnDefinitions="*,Auto">
+                                                                <Button Grid.Column="0"
+                                                                        Command="{Binding OpenExternalLinkCommand}"
+                                                                        Cursor="Hand"
+                                                                        HorizontalAlignment="Stretch"
+                                                                        HorizontalContentAlignment="Left"
+                                                                        Padding="6,5"
+                                                                        CornerRadius="6"
+                                                                        Background="Transparent">
+                                                                    <StackPanel Spacing="2">
+                                                                        <TextBlock Text="{Binding FileName}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.Accent}" />
+                                                                        <TextBlock Text="{Binding SizeLabel}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                    </StackPanel>
+                                                                </Button>
+                                                                <Button Grid.Column="1"
+                                                                        Command="{Binding JumpToMessageCommand}"
+                                                                        ToolTip.Tip="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.JumpToSourceMessageTooltip}"
+                                                                        AutomationProperties.Name="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.JumpToSourceMessageTooltip}"
+                                                                        Width="28"
+                                                                        Height="28"
+                                                                        Padding="0"
+                                                                        CornerRadius="6"
+                                                                        VerticalAlignment="Center"
+                                                                        Background="Transparent"
+                                                                        Foreground="{DynamicResource Nx.TextMuted}">
+                                                                    <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="13" Height="13" />
+                                                                </Button>
+                                                            </Grid>
+                                                            <Button x:Name="MediaItemSelectToggle" Command="{Binding ToggleSelectionCommand}" AutomationProperties.Name="{Binding FileName}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0" Background="Transparent" BorderThickness="0" IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).SharedMedia.IsSelecting}">
+                                                                <CheckBox x:Name="MediaItemSelectCheck" IsChecked="{Binding IsSelected, Mode=OneWay}" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0" />
                                                             </Button>
                                                         </Grid>
                                                     </Border>

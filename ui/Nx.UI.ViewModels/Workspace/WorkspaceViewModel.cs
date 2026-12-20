@@ -240,6 +240,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             () => this.CanManageActiveRoom,
             () => this.IsDetailsPaneOpen = true,
             open => this.IsMobileDetailsOpen = open);
+        this.DetailsDrawer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DetailsDrawerViewModel.SubPane))
+            {
+                this.SharedMedia.ClearSelection();
+            }
+        };
         _photoViewer = new RoomPhotoViewerAdapter(
             _session,
             _loc,
