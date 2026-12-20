@@ -1,0 +1,261 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using Nx.Abstractions.Chat;
+using Nx.Abstractions.Context;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Contracts.Storage;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Domain.Storage;
+using Nx.Server.TestDoubles;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary>Server-side forward of a stored attachment: the object row is cloned into the destination room.</summary>
+public sealed class AttachmentForwardServiceTests
+{
+    private const string Key = "organization/attachments/shared-blob";
+
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
+    private readonly MemberId _alice = MemberId.NewVersion7();
+    private readonly MemberId _bob = MemberId.NewVersion7();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 20, 8, 0, 0, TimeSpan.Zero));
+    private readonly InMemoryIdentityStore _identity = new();
+    private readonly InMemoryChatStore _store;
+    private readonly InMemoryStorageObjectStore _objects = new();
+    private readonly ChatTestServices _chat;
+    private long _destinationSeqBefore;
+
+    public AttachmentForwardServiceTests()
+    {
+        _store = new InMemoryChatStore(_time);
+        this.Seed(_alice, "Alice", OrganizationRole.Owner);
+        this.Seed(_bob, "Bob", OrganizationRole.Member);
+        _chat = ChatRoomServiceComposer.Create(_store, _identity, new MemberTargetValidationCharacterizationTests.RecordingRealtimePublisher(), _time, _objects);
+    }
+
+    [Fact]
+    public async Task Forward_MemberOfBothRooms_ClonesRowIntoDestinationAndSendsMessageWithCloneId()
+    {
+        (RoomId source, RoomId destination, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+        Guid clientId = Guid.CreateVersion7();
+
+        SendMessageResult result = await this.ForwardAsync(_alice, destination, sourceObject.Id, clientId).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        StorageObjectRecord clone = (await _objects.GetObjectAsync(_organization, new StorageObjectId(clientId)).ConfigureAwait(true))!;
+        Assert.Equal(destination, clone.RoomId);
+        Assert.Equal(Key, clone.ObjectKey);
+        Assert.Equal(StorageObjectStatus.Committed, clone.Status);
+        Assert.Equal(_alice, clone.UploaderId);
+        MessageRecord message = _store.GetStoredMessage(_organization, destination, result.MessageId)!;
+        Assert.Equal(clone.Id, message.AttachmentObjectId);
+        Assert.Equal(sourceObject, await _objects.GetObjectAsync(_organization, sourceObject.Id).ConfigureAwait(true));
+        Assert.NotEqual(source, destination);
+    }
+
+    [Fact]
+    public async Task Forward_RetriedWithSameClientMessageId_ReusesTheClone()
+    {
+        (_, RoomId destination, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+        Guid clientId = Guid.CreateVersion7();
+
+        SendMessageResult first = await this.ForwardAsync(_alice, destination, sourceObject.Id, clientId).ConfigureAwait(true);
+        SendMessageResult second = await this.ForwardAsync(_alice, destination, sourceObject.Id, clientId).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, first.Status);
+        Assert.Equal(OpStatus.Ok, second.Status);
+        Assert.Equal(first.MessageId, second.MessageId);
+        Assert.Equal(2, _objects.CountObjects(_organization));
+    }
+
+    [Fact]
+    public async Task Forward_CrossOrganizationObject_ReturnsNotFoundAndWritesNothing()
+    {
+        (_, RoomId destination, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+        OrganizationId other = OrganizationId.NewVersion7();
+        StorageObjectRecord foreign = sourceObject with { OrganizationId = other, Id = StorageObjectId.NewVersion7() };
+        await _objects.CreatePendingObjectAsync(other, foreign).ConfigureAwait(true);
+
+        SendMessageResult result = await this.ForwardAsync(_alice, destination, foreign.Id, Guid.CreateVersion7()).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, result.Status);
+        this.AssertNothingWritten(destination);
+    }
+
+    [Fact]
+    public async Task Forward_CallerNotMemberOfSourceRoom_ReturnsNotFoundAndWritesNothing()
+    {
+        (RoomId source, RoomId destination, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+        Assert.NotEqual(default, source);
+
+        // Bob belongs to the destination only.
+        SendMessageResult result = await this.ForwardAsync(_bob, destination, sourceObject.Id, Guid.CreateVersion7()).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, result.Status);
+        this.AssertNothingWritten(destination);
+    }
+
+    [Fact]
+    public async Task Forward_SourceRoomSharingBlocked_ReturnsForbiddenAndWritesNothing()
+    {
+        (RoomId source, RoomId destination, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await _chat.SetRoomSharingBlockedAsync(this.Ctx(_alice), source, true).ConfigureAwait(true));
+
+        SendMessageResult result = await this.ForwardAsync(_alice, destination, sourceObject.Id, Guid.CreateVersion7()).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, result.Status);
+        this.AssertNothingWritten(destination);
+    }
+
+    [Fact]
+    public async Task Forward_SourceObjectRecalled_ReturnsNotFoundAndWritesNothing()
+    {
+        (_, RoomId destination, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+        await _objects.CreatePendingObjectAsync(_organization, sourceObject with { Status = StorageObjectStatus.Recalled }).ConfigureAwait(true);
+
+        SendMessageResult result = await this.ForwardAsync(_alice, destination, sourceObject.Id, Guid.CreateVersion7()).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, result.Status);
+        this.AssertNothingWritten(destination);
+    }
+
+    [Fact]
+    public async Task Forward_OmniMediaObject_ReturnsInvalid()
+    {
+        (_, RoomId destination, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+        await _objects.CreatePendingObjectAsync(_organization, sourceObject with { Purpose = StorageObjectPurpose.OmniMedia }).ConfigureAwait(true);
+
+        SendMessageResult result = await this.ForwardAsync(_alice, destination, sourceObject.Id, Guid.CreateVersion7()).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, result.Status);
+        this.AssertNothingWritten(destination);
+    }
+
+    [Fact]
+    public async Task Forward_AfterSourceRecall_ForwardedCopyStaysCommitted()
+    {
+        (RoomId source, RoomId destination, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+        Guid clientId = Guid.CreateVersion7();
+        SendMessageResult forwarded = await this.ForwardAsync(_alice, destination, sourceObject.Id, clientId).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, forwarded.Status);
+        SendMessageResult original = await _chat.SendMessageAsync(
+            this.Ctx(_alice),
+            new SendMessageCommand { RoomId = source, ClientMessageId = Guid.CreateVersion7(), Body = "orig", AttachmentObjectId = sourceObject.Id }).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, original.Status);
+
+        Assert.Equal(OpStatus.Ok, await _chat.RecallMessageAsync(this.Ctx(_alice), source, original.MessageId).ConfigureAwait(true));
+        await _objects.CreatePendingObjectAsync(_organization, sourceObject with { Status = StorageObjectStatus.Recalled }).ConfigureAwait(true);
+
+        StorageObjectRecord clone = (await _objects.GetObjectAsync(_organization, new StorageObjectId(clientId)).ConfigureAwait(true))!;
+        Assert.Equal(StorageObjectStatus.Committed, clone.Status);
+        Assert.Equal(clone.Id, _store.GetStoredMessage(_organization, destination, forwarded.MessageId)!.AttachmentObjectId);
+    }
+
+    private void AssertNothingWritten(RoomId destination)
+    {
+        Assert.Equal(1, _objects.CountObjects(_organization));
+        Assert.Equal(_destinationSeqBefore, _store.GetRoomLastSeq(_organization, destination));
+    }
+
+    private Task<SendMessageResult> ForwardAsync(MemberId sender, RoomId destination, StorageObjectId objectId, Guid clientId)
+        => _chat.SendMessageAsync(
+            this.Ctx(sender),
+            new SendMessageCommand { RoomId = destination, ClientMessageId = clientId, Body = "fwd", AttachmentObjectId = objectId });
+
+    private async Task<(RoomId Source, RoomId Destination, StorageObjectRecord SourceObject)> ArrangeAsync()
+    {
+        RequestContext alice = this.Ctx(_alice);
+        OpenRoomResult source = await _chat.CreateChannelAsync(alice, new CreateChannelCommand { Name = "Source", Kind = RoomKind.PublicChannel }).ConfigureAwait(true);
+        OpenRoomResult destination = await _chat.CreateChannelAsync(alice, new CreateChannelCommand { Name = "Destination", Kind = RoomKind.PublicChannel }).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, source.Status);
+        Assert.Equal(OpStatus.Ok, destination.Status);
+        Assert.Equal(OpStatus.Ok, await _chat.AddRoomMembersAsync(alice, destination.RoomId, [_bob]).ConfigureAwait(true));
+        StorageObjectRecord record = new()
+        {
+            OrganizationId = _organization,
+            Id = StorageObjectId.NewVersion7(),
+            UploaderId = _alice,
+            RoomId = source.RoomId,
+            Purpose = StorageObjectPurpose.ChatAttachment,
+            ObjectKey = Key,
+            OriginalFileName = "plan.pdf",
+            ContentType = "application/pdf",
+            SizeBytes = 42,
+            Status = StorageObjectStatus.Committed,
+            CreatedAt = _time.GetUtcNow(),
+            CommittedAt = _time.GetUtcNow(),
+        };
+        await _objects.CreatePendingObjectAsync(_organization, record).ConfigureAwait(true);
+        _destinationSeqBefore = _store.GetRoomLastSeq(_organization, destination.RoomId);
+        return (source.RoomId, destination.RoomId, record);
+    }
+
+    private void Seed(MemberId memberId, string name, OrganizationRole role)
+    {
+        DateTimeOffset now = _time.GetUtcNow();
+        _identity.UpsertOrganizationAsync(new OrganizationRecord
+        {
+            Id = _organization,
+            Slug = _organization.Value.ToString("N")[..8],
+            Name = "Organization",
+            Status = OrganizationStatus.Active,
+            CreatedAt = now,
+        }).GetAwaiter().GetResult();
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_organization, now);
+        _identity.EnsureSystemRolesSeededAsync(_organization, roles).GetAwaiter().GetResult();
+        string slug = role == OrganizationRole.Owner ? SystemRoleCatalog.OwnerSlug : SystemRoleCatalog.MemberSlug;
+        RoleId roleId = roles.First(r => string.Equals(r.Slug, slug, StringComparison.Ordinal)).Id;
+        _identity.CreateProvisionedMemberAsync(
+            _organization,
+            new MemberRecord
+            {
+                OrganizationId = _organization,
+                Id = memberId,
+                DisplayName = name,
+                EmailNormalized = $"{name.ToLowerInvariant()}@example.com",
+                Role = role,
+                Status = MemberStatus.Active,
+                PasswordHash = "test-hash",
+                CreatedAt = now,
+            },
+            [new MemberRoleAssignment(roleId, null)],
+            new AuditLogEntry
+            {
+                OrganizationId = _organization,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = memberId,
+                TargetMemberId = memberId,
+                Action = AuditAction.MemberProvisioned,
+                CreatedAt = now,
+            }).GetAwaiter().GetResult();
+    }
+
+    private RequestContext Ctx(MemberId memberId)
+    {
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_organization, DateTimeOffset.UtcNow);
+        OrganizationRoleDefinition[] assigned = [.. roles.Where(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
+        return new RequestContext(
+            _organization,
+            memberId,
+            DeviceSessionId.NewVersion7(),
+            Guid.NewGuid(),
+            OrganizationRole.Member,
+            OrganizationCapabilities.None,
+            EffectivePermissionSet.FromDefinitions(assigned),
+            1,
+            77,
+            CancellationToken.None);
+    }
+}

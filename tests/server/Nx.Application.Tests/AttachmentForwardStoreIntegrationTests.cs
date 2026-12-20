@@ -1,0 +1,125 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Nx.Abstractions.Storage;
+using Nx.Application.Retention;
+using Nx.Contracts.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Retention;
+using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Retention;
+using Nx.Server.TestDoubles;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary>Forward clone and blob-sharing guard against real PostgreSQL (CI only).</summary>
+[Trait("Category", "Integration")]
+public sealed class AttachmentForwardStoreIntegrationTests : IAsyncLifetime
+{
+    private readonly FakeStoredObjectInspector _inspector = new();
+    private SendPathHarness _db = null!;
+    private PostgresStorageObjectStore _store = null!;
+
+    public async Task InitializeAsync()
+    {
+        _db = await SendPathHarness.StartAsync().ConfigureAwait(false);
+        _store = new PostgresStorageObjectStore(_db.Runtime);
+    }
+
+    public async Task DisposeAsync() => await _db.DisposeAsync().ConfigureAwait(false);
+
+    [Fact]
+    public async Task Clone_CommittedSource_InsertsRowInDestinationRoom()
+    {
+        (OrganizationId organization, RoomId source, RoomId destination, MemberId member, Guid sourceId) = await this.ArrangeAsync("clone", 2).ConfigureAwait(true);
+        StorageObjectId clone = StorageObjectId.NewVersion7();
+
+        bool cloned = await _store.CloneCommittedObjectAsync(organization, new StorageObjectId(sourceId), clone, destination, member, _db.Now).ConfigureAwait(true);
+
+        Assert.True(cloned);
+        Assert.NotEqual(source, destination);
+        Assert.Equal(1L, await _db.AdminScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{clone.Value}' AND room_id = '{destination.Value}' AND object_key = 'k/{sourceId}' AND status = 2 AND purpose = 4 AND uploader_id = '{member.Value}';").ConfigureAwait(true));
+        Assert.False(await _store.CloneCommittedObjectAsync(organization, new StorageObjectId(sourceId), clone, destination, member, _db.Now).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Clone_RecalledSource_ReturnsFalse()
+    {
+        (OrganizationId organization, _, RoomId destination, MemberId member, Guid sourceId) = await this.ArrangeAsync("recalled", 2).ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE storage_object SET status = 4 WHERE organization_id = '{organization.Value}' AND id = '{sourceId}';").ConfigureAwait(true);
+
+        bool cloned = await _store.CloneCommittedObjectAsync(organization, new StorageObjectId(sourceId), StorageObjectId.NewVersion7(), destination, member, _db.Now).ConfigureAwait(true);
+
+        Assert.False(cloned);
+    }
+
+    [Fact]
+    public async Task Clone_OtherOrganization_ReturnsFalse()
+    {
+        (_, _, RoomId destination, MemberId member, Guid sourceId) = await this.ArrangeAsync("alpha", 2).ConfigureAwait(true);
+        (OrganizationId other, _, _, _, _) = await this.ArrangeAsync("beta", 2).ConfigureAwait(true);
+
+        bool cloned = await _store.CloneCommittedObjectAsync(other, new StorageObjectId(sourceId), StorageObjectId.NewVersion7(), destination, member, _db.Now).ConfigureAwait(true);
+
+        Assert.False(cloned);
+    }
+
+    [Fact]
+    public async Task ListObjectsPendingDeletion_SharedKey_ReportsBlobShared()
+    {
+        (OrganizationId organization, _, RoomId destination, MemberId member, Guid sourceId) = await this.ArrangeAsync("shared", 2).ConfigureAwait(true);
+        Assert.True(await _store.CloneCommittedObjectAsync(organization, new StorageObjectId(sourceId), StorageObjectId.NewVersion7(), destination, member, _db.Now).ConfigureAwait(true));
+        await this.QueueAsync(organization, sourceId).ConfigureAwait(true);
+
+        IReadOnlyList<PendingObjectDeletion> due = await _store.ListObjectsPendingDeletionAsync(organization, _db.Now, 10).ConfigureAwait(true);
+
+        PendingObjectDeletion item = Assert.Single(due);
+        Assert.True(item.BlobShared);
+    }
+
+    [Fact]
+    public async Task FullPass_PurgesSourceWhileCloneLives_DoesNotDeleteBlob()
+    {
+        (OrganizationId organization, _, RoomId destination, MemberId member, Guid sourceId) = await this.ArrangeAsync("pass", 2).ConfigureAwait(true);
+        StorageObjectId clone = StorageObjectId.NewVersion7();
+        Assert.True(await _store.CloneCommittedObjectAsync(organization, new StorageObjectId(sourceId), clone, destination, member, _db.Now).ConfigureAwait(true));
+        await this.QueueAsync(organization, sourceId).ConfigureAwait(true);
+
+        _ = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
+
+        Assert.Empty(_inspector.DeletedKeys);
+        Assert.Equal(0L, await _db.AdminScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{sourceId}';").ConfigureAwait(true));
+        Assert.Equal(1L, await _db.AdminScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{clone.Value}' AND status = 2;").ConfigureAwait(true));
+    }
+
+    private Task QueueAsync(OrganizationId organization, Guid objectId)
+        => _db.ExecAdminAsync($"UPDATE storage_object SET status = 3, purge_attempts = 0, purge_requested_at = now(), purge_next_attempt_at = now() WHERE organization_id = '{organization.Value}' AND id = '{objectId}';");
+
+    private RetentionPurgeService Service()
+        => new(
+            new PostgresRetentionStore(_db.Runtime),
+            _store,
+            _inspector,
+            new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
+            _db.Time,
+            NullLogger.Instance);
+
+    private async Task<(OrganizationId Organization, RoomId Source, RoomId Destination, MemberId Member, Guid SourceObjectId)> ArrangeAsync(string slug, int members)
+    {
+        (OrganizationId organization, List<MemberId> ids) = await _db.SeedOrganizationAsync(slug, members).ConfigureAwait(true);
+        RoomId source = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, ids[0], ids).ConfigureAwait(true);
+        RoomId destination = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, ids[0], ids).ConfigureAwait(true);
+        Guid objectId = Guid.CreateVersion7();
+        await _db.ExecAdminAsync(
+            $"""
+            INSERT INTO storage_object (organization_id, id, uploader_id, room_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at)
+            VALUES ('{organization.Value}', '{objectId}', '{ids[0].Value}', '{source.Value}', 4, 'k/{objectId}', 'plan.pdf', 'application/pdf', 10, 2, now(), now());
+            """).ConfigureAwait(true);
+        return (organization, source, destination, ids[0], objectId);
+    }
+}

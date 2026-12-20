@@ -806,6 +806,14 @@ public sealed class SettingsViewModelTests
             CancellationToken ct = default)
             => _inner.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
 
+        public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
+            Guid roomId,
+            Guid clientMessageId,
+            ChatAttachmentPreview attachment,
+            string captionBody,
+            CancellationToken ct = default)
+            => _inner.ForwardAttachmentMessageAsync(roomId, clientMessageId, attachment, captionBody, ct);
+
         public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
             => _inner.DownloadObjectBytesAsync(objectId, ct);
 

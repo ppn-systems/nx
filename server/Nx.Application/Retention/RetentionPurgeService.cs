@@ -257,7 +257,9 @@ public sealed class RetentionPurgeService
             bool confirmed;
             try
             {
-                confirmed = await _inspector.DeleteAsync(organizationId, item.Id, item.ObjectKey, ct).ConfigureAwait(false);
+                // A blob still referenced by another live row (a forwarded clone) is kept; only this row is removed.
+                confirmed = item.BlobShared
+                    || await _inspector.DeleteAsync(organizationId, item.Id, item.ObjectKey, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
             {

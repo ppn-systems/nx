@@ -133,6 +133,33 @@ public sealed class PostgresStorageObjectStore : IStorageObjectStore
     }
 
     /// <inheritdoc />
+    public async Task<bool> CloneCommittedObjectAsync(
+        OrganizationId organizationId,
+        StorageObjectId sourceObjectId,
+        StorageObjectId cloneObjectId,
+        RoomId destinationRoomId,
+        MemberId uploaderId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.CloneCommittedObject);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(sourceObjectId.Value);
+            _ = first.Parameters.AddWithValue(cloneObjectId.Value);
+            _ = first.Parameters.AddWithValue(destinationRoomId.Value);
+            _ = first.Parameters.AddWithValue(uploaderId.Value);
+            _ = first.Parameters.AddWithValue(nowUtc.ToUniversalTime());
+
+            object? scalar = await db.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return scalar is not null;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default)
     {
         NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
@@ -228,7 +255,7 @@ public sealed class PostgresStorageObjectStore : IStorageObjectStore
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    items.Add(new PendingObjectDeletion(new StorageObjectId(reader.GetGuid(0)), reader.GetString(1), reader.GetInt32(2)));
+                    items.Add(new PendingObjectDeletion(new StorageObjectId(reader.GetGuid(0)), reader.GetString(1), reader.GetInt32(2), reader.GetBoolean(3)));
                 }
             }
 

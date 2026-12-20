@@ -84,6 +84,51 @@ internal sealed class AttachmentSessionService
         return this.Build(roomId, clientMessageId, effectiveBody, quoteReply, objectId, file, ack.IsOk, ack.MessageId, ack.RoomSeq, ack.CreatedAtUnixMs, isChannel: false);
     }
 
+    public async Task<ChatMessageItem> ForwardAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        ChatAttachmentPreview attachment,
+        string captionBody,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(attachment);
+        string body = string.IsNullOrWhiteSpace(captionBody) ? attachment.FileName : captionBody.Trim();
+        SendMessageOutcome ack = await _socket.SendMessageAsync(
+            roomId,
+            clientMessageId,
+            body,
+            null,
+            mentionIds: null,
+            mentionAll: false,
+            attachmentObjectId: attachment.ObjectId,
+            ct: ct).ConfigureAwait(false);
+
+        // The server stores the clone under the client message id, so the preview carries that id as its object id.
+        ChatAttachmentPreview clone = ChatAttachmentPreview.Create(
+            clientMessageId,
+            attachment.FileName,
+            attachment.ContentType,
+            attachment.SizeBytes,
+            attachment.ImageBytes,
+            attachment.ImageWidth,
+            attachment.ImageHeight);
+        return new ChatMessageItem
+        {
+            MessageId = ack.MessageId == Guid.Empty ? clientMessageId : ack.MessageId,
+            RoomId = roomId,
+            RoomSeq = ack.RoomSeq,
+            ClientMessageId = clientMessageId,
+            SenderId = _state.Account.MemberId,
+            SenderName = _state.Account.DisplayName,
+            SenderColorIndex = AvatarPalette.FromId(_state.Account.MemberId),
+            IsMine = true,
+            Body = body,
+            Attachment = clone,
+            DeliveryState = ack.IsOk ? MessageDeliveryState.Sent : MessageDeliveryState.Failed,
+            CreatedAtUtc = ack.CreatedAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(ack.CreatedAtUnixMs) : _time.GetUtcNow(),
+        };
+    }
+
     private async Task<ChatMessageItem> SendToCustomerAsync(
         ConversationRoomItem room,
         Guid clientMessageId,

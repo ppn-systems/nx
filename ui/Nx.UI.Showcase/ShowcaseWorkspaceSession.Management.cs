@@ -632,6 +632,48 @@ public sealed partial class ShowcaseWorkspaceSession
     }
 
     /// <inheritdoc />
+    public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        ChatAttachmentPreview attachment,
+        string captionBody,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(attachment);
+        _ = ct;
+
+        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+        {
+            throw new InvalidOperationException("Room not found in showcase session.");
+        }
+
+        string body = string.IsNullOrWhiteSpace(captionBody) ? attachment.FileName : captionBody.Trim();
+        ChatAttachmentPreview clone = ChatAttachmentPreview.Create(
+            clientMessageId,
+            attachment.FileName,
+            attachment.ContentType,
+            attachment.SizeBytes,
+            attachment.ImageBytes,
+            attachment.ImageWidth,
+            attachment.ImageHeight);
+        if (_objectBytes.TryGetValue(attachment.ObjectId, out byte[]? bytes))
+        {
+            _objectBytes[clientMessageId] = bytes;
+        }
+
+        ChatMessageItem msg = this.AppendOutgoingMessage(
+            room,
+            clientMessageId,
+            body,
+            isInternalNote: false,
+            quoteReply: null,
+            clone,
+            previewText: attachment.FileName);
+
+        return Task.FromResult(msg);
+    }
+
+    /// <inheritdoc />
     public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
     {
         _ = ct;
