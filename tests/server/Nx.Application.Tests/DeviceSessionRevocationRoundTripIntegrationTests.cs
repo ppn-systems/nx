@@ -74,6 +74,11 @@ public sealed class DeviceSessionRevocationRoundTripIntegrationTests : IAsyncLif
         (OrganizationId organizationMany, List<MemberId> membersMany) = await _harness.SeedOrganizationAsync("dr-many", 1).ConfigureAwait(true);
         List<DeviceSessionRecord> many = await this.SignInAsync(organizationMany, membersMany[0], 7).ConfigureAwait(true);
 
+        // Warm-up on a throwaway member so both measurements run against the same connection and statement state.
+        (OrganizationId warmOrganization, List<MemberId> warmMembers) = await _harness.SeedOrganizationAsync("dr-warm", 1).ConfigureAwait(true);
+        List<DeviceSessionRecord> warm = await this.SignInAsync(warmOrganization, warmMembers[0], 2).ConfigureAwait(true);
+        _ = await _identity.Sessions.RevokeOtherMemberSessionsAsync(warmOrganization, warmMembers[0], warm[0].Id, SessionRevokeReason.AdminRevoked, _harness.Now).ConfigureAwait(true);
+
         _relay.Reset();
         _ = await _identity.Sessions.RevokeOtherMemberSessionsAsync(organization, members[0], few[0].Id, SessionRevokeReason.AdminRevoked, _harness.Now).ConfigureAwait(true);
         int turnsFew = _relay.Turns;
