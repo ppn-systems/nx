@@ -122,9 +122,10 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
                 return (false, false, true, FriendRequestId.Empty);
             }
 
-            if (!existingId.IsEmpty)
+            CounterRequestOutcome outcome = FriendRequestTransitions.ResolveCounterRequest(!existingId.IsEmpty, existingSender, recipientId);
+            if (outcome != CounterRequestOutcome.CreateNew)
             {
-                if (existingSender == recipientId)
+                if (outcome == CounterRequestOutcome.AutoAccept)
                 {
                     using (NpgsqlCommand acceptCmd = new(ChatSql.AcceptFriendRequestById, session.Connection, session.Transaction))
                     {
