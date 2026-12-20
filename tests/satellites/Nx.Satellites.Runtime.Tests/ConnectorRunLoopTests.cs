@@ -1,0 +1,131 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Abstractions.Persistence;
+using Nx.Satellites.Runtime.Hosting;
+using Xunit;
+
+namespace Nx.Satellites.Runtime.Tests;
+
+public sealed class ConnectorRunLoopTests
+{
+    private static readonly TimeSpan s_interval = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan s_budget = TimeSpan.FromSeconds(10);
+
+    [Fact]
+    public async Task Run_ListensOnTheGivenChannels_AndRunsThePeriodicSweep()
+    {
+        FakeTimeProvider time = new();
+        IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
+        IReadOnlyList<string>? seen = null;
+        _ = listener.RunAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                seen = call.Arg<IReadOnlyList<string>>();
+                return Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>());
+            });
+        using SemaphoreSlim sweeps = new(0);
+        using CancellationTokenSource cts = new();
+        ConnectorRunLoop loop = new(
+            listener,
+            ["a_channel", "b_channel"],
+            (_, _, _) => Task.CompletedTask,
+            sweepToken =>
+            {
+                sweepToken.ThrowIfCancellationRequested();
+                _ = sweeps.Release();
+                return Task.CompletedTask;
+            },
+            s_interval,
+            time,
+            _ => { },
+            () => Task.CompletedTask,
+            s_budget);
+
+        Task run = loop.RunAsync(cts.Token);
+        time.Advance(s_interval);
+        Assert.True(await sweeps.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true));
+        await cts.CancelAsync().ConfigureAwait(true);
+        await run.ConfigureAwait(true);
+
+        Assert.Equal(["a_channel", "b_channel"], seen);
+    }
+
+    [Fact]
+    public async Task Shutdown_WaitsForWhenIdleWithinTheBudget()
+    {
+        FakeTimeProvider time = new();
+        using CancellationTokenSource cts = new();
+        TaskCompletionSource idle = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ConnectorRunLoop loop = this.Loop(
+            time,
+            () =>
+            {
+                waiting.SetResult();
+                return idle.Task;
+            });
+        await cts.CancelAsync().ConfigureAwait(true);
+
+        Task run = loop.RunAsync(cts.Token);
+        await waiting.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        time.Advance(s_budget - TimeSpan.FromSeconds(1));
+        Assert.False(run.IsCompleted);
+
+        idle.SetResult();
+        await run.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Shutdown_StopsWaitingAtTheBudget_WithoutThrowing()
+    {
+        FakeTimeProvider time = new();
+        using CancellationTokenSource cts = new();
+        TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ConnectorRunLoop loop = this.Loop(
+            time,
+            () =>
+            {
+                waiting.SetResult();
+                return new TaskCompletionSource().Task;
+            });
+        await cts.CancelAsync().ConfigureAwait(true);
+
+        Task run = loop.RunAsync(cts.Token);
+        await waiting.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        // The budget timer is registered right after whenIdle returns; advance the fake clock until it fires (no real sleeping).
+        while (!run.IsCompleted)
+        {
+            time.Advance(s_budget);
+            await Task.Yield();
+        }
+
+        await run.ConfigureAwait(true);
+    }
+
+    [Fact]
+    public void ListenerErrorObserver_ReportsOnlyTheExceptionTypeName()
+    {
+        List<string> reported = [];
+        Action<Exception> observer = ConnectorRunLoop.ListenerErrorObserver(reported.Add);
+
+        observer(new InvalidOperationException("secret-detail"));
+
+        Assert.Equal(["InvalidOperationException"], reported);
+    }
+
+    private ConnectorRunLoop Loop(FakeTimeProvider time, Func<Task> whenIdle)
+    {
+        IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
+        _ = listener.RunAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>()));
+        return new ConnectorRunLoop(listener, ["c"], (_, _, _) => Task.CompletedTask, _ => Task.CompletedTask, s_interval, time, _ => { }, whenIdle, s_budget);
+    }
+}
