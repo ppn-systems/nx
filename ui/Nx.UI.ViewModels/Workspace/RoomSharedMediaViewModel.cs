@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
@@ -26,6 +27,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
     private readonly Action<string> _openExternalLink;
     private readonly Func<bool> _isSharingBlocked;
     private readonly SharedMediaItemActions? _itemActions;
+    private readonly HashSet<(Guid, Guid, string)> _selectedKeys = [];
     private Guid _lastRoomId;
 
     /// <summary>Creates the lists over a message provider and the host actions.</summary>
@@ -59,6 +61,9 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         this.PhotosVideosTab = new SharedMediaTabViewModel(localization, time, supportsSearch: false);
         this.FilesTab = new SharedMediaTabViewModel(localization, time, supportsSearch: true, supportsTypeFilter: true);
         this.LinksTab = new SharedMediaTabViewModel(localization, time, supportsSearch: true);
+        this.PhotosVideosTab.Groups.CollectionChanged += (_, _) => this.RefreshSelection();
+        this.FilesTab.Groups.CollectionChanged += (_, _) => this.RefreshSelection();
+        this.LinksTab.Groups.CollectionChanged += (_, _) => this.RefreshSelection();
     }
 
     /// <summary>Filtered, date-grouped view of <see cref="PhotosVideos"/>.</summary>
@@ -144,7 +149,8 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
                         createdAtUtc: m.CreatedAtUtc,
                         kind: kind,
                         senderColorIndex: m.SenderColorIndex,
-                        actions: _itemActions);
+                        actions: _itemActions,
+                        onSelectionToggled: this.OnEntrySelectionToggled);
 
                     if (kind is SharedMediaKind.Image or SharedMediaKind.Video)
                     {
@@ -188,7 +194,8 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
                             createdAtUtc: m.CreatedAtUtc,
                             senderColorIndex: m.SenderColorIndex,
                             actions: _itemActions,
-                            isLink: true));
+                            isLink: true,
+                            onSelectionToggled: this.OnEntrySelectionToggled));
                     }
                 }
             }
@@ -212,11 +219,20 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
             this.FilesTab.ClearFiltersCommand.Execute(null);
             this.LinksTab.ClearFiltersCommand.Execute(null);
             _lastRoomId = roomId;
+            this.ClearSelection();
+        }
+        else
+        {
+            foreach (SharedMediaEntryViewModel e in photos.Concat(files).Concat(links))
+            {
+                e.IsSelected = _selectedKeys.Contains(e.SelectionKey);
+            }
         }
 
         this.PhotosVideosTab.SetSource(photos);
         this.FilesTab.SetSource(files);
         this.LinksTab.SetSource(links);
+        this.RefreshSelection();
     }
 
     /// <summary>Re-evaluates the sharing-gated flags of every row after the sharing flag flipped.</summary>
@@ -226,5 +242,128 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         {
             entry.NotifySharingBlockedChanged();
         }
+
+        this.RefreshSelection();
+    }
+
+    /// <summary>True while the panel is in multi-select mode.</summary>
+    [ObservableProperty]
+    public partial bool IsSelecting { get; set; }
+
+    /// <summary>Number of selected rows that are visible under the current filters.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(SelectedCountText))]
+    public partial int SelectedCount { get; set; }
+
+    /// <summary>True when at least one visible row is selected.</summary>
+    public bool HasSelection => this.SelectedCount > 0;
+
+    /// <summary>Localized "N selected" label.</summary>
+    public string SelectedCountText => _loc.Format("MediaSelectionCountFormat", this.SelectedCount);
+
+    /// <summary>True when the room allows sharing and a selected row is a downloadable attachment.</summary>
+    [ObservableProperty]
+    public partial bool CanBulkDownload { get; set; }
+
+    /// <summary>True when a selected row supports Delete for me.</summary>
+    [ObservableProperty]
+    public partial bool CanBulkDeleteForMe { get; set; }
+
+    /// <summary>Clears the selection and leaves selection mode.</summary>
+    public void ClearSelection()
+    {
+        this.IsSelecting = false;
+        _selectedKeys.Clear();
+        foreach (SharedMediaEntryViewModel entry in this.PhotosVideos.Concat(this.Files).Concat(this.Links))
+        {
+            entry.IsSelected = false;
+        }
+
+        this.RefreshSelection();
+    }
+
+    [RelayCommand]
+    private void EnterSelection() => this.IsSelecting = true;
+
+    [RelayCommand]
+    private void ExitSelection() => this.ClearSelection();
+
+    [RelayCommand]
+    private async Task BulkDownloadAsync()
+    {
+        if (_isSharingBlocked())
+        {
+            return;
+        }
+
+        List<SharedMediaEntryViewModel> snapshot = this.SelectedEntries();
+        foreach (SharedMediaEntryViewModel entry in snapshot)
+        {
+            if (entry.CanDownloadAttachment)
+            {
+                await entry.DownloadCommand.ExecuteAsync(null).ConfigureAwait(true);
+            }
+        }
+
+        this.ClearSelection();
+    }
+
+    [RelayCommand]
+    private void BulkDeleteForMe()
+    {
+        List<SharedMediaEntryViewModel> snapshot = this.SelectedEntries();
+        HashSet<Guid> seen = [];
+        foreach (SharedMediaEntryViewModel entry in snapshot)
+        {
+            if (entry.CanDeleteForMe && seen.Add(entry.MessageId))
+            {
+                entry.DeleteForMeCommand.Execute(null);
+            }
+        }
+
+        this.ClearSelection();
+    }
+
+    private void OnEntrySelectionToggled(SharedMediaEntryViewModel entry)
+    {
+        if (entry.IsSelected)
+        {
+            _ = _selectedKeys.Add(entry.SelectionKey);
+        }
+        else
+        {
+            _ = _selectedKeys.Remove(entry.SelectionKey);
+        }
+
+        this.RefreshSelection();
+    }
+
+    private List<SharedMediaEntryViewModel> SelectedEntries()
+    {
+        List<SharedMediaEntryViewModel> result = [];
+        foreach (SharedMediaTabViewModel tab in new[] { this.PhotosVideosTab, this.FilesTab, this.LinksTab })
+        {
+            foreach (SharedMediaDateGroupViewModel group in tab.Groups)
+            {
+                foreach (SharedMediaEntryViewModel entry in group.Items)
+                {
+                    if (_selectedKeys.Contains(entry.SelectionKey))
+                    {
+                        result.Add(entry);
+                    }
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private void RefreshSelection()
+    {
+        List<SharedMediaEntryViewModel> selected = this.SelectedEntries();
+        this.SelectedCount = selected.Count;
+        this.CanBulkDownload = !_isSharingBlocked() && selected.Any(static e => e.CanDownloadAttachment);
+        this.CanBulkDeleteForMe = selected.Any(static e => e.CanDeleteForMe);
     }
 }

@@ -21,6 +21,7 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     private readonly Func<Guid, string, Task> _onDownload;
     private readonly Func<bool>? _isSharingBlocked;
     private readonly SharedMediaItemActions? _actions;
+    private readonly Action<SharedMediaEntryViewModel>? _onSelectionToggled;
 
     /// <summary>Initializes a new <see cref="SharedMediaEntryViewModel"/>.</summary>
     public SharedMediaEntryViewModel(
@@ -43,7 +44,8 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
         SharedMediaKind kind = SharedMediaKind.Other,
         int senderColorIndex = 0,
         SharedMediaItemActions? actions = null,
-        bool isLink = false)
+        bool isLink = false,
+        Action<SharedMediaEntryViewModel>? onSelectionToggled = null)
     {
         this.MessageId = messageId;
         this.ObjectId = objectId;
@@ -68,6 +70,7 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
         this.SenderColorIndex = senderColorIndex;
         _actions = actions;
         this.IsLink = isLink;
+        _onSelectionToggled = onSelectionToggled;
     }
 
     private bool Blocked => _isSharingBlocked?.Invoke() ?? false;
@@ -170,6 +173,21 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasThumbnail))]
     [NotifyPropertyChangedFor(nameof(ShowImagePlaceholder))]
     public partial byte[]? ThumbnailBytes { get; set; }
+
+    /// <summary>True while the row is checked in the panel's multi-select mode.</summary>
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
+    /// <summary>Stable identity of the row across <c>Rebuild</c>, which re-creates entries.</summary>
+    public (Guid MessageId, Guid ObjectId, string Link) SelectionKey
+        => (this.MessageId, this.ObjectId, this.IsLink ? this.FileName : string.Empty);
+
+    [RelayCommand]
+    private void ToggleSelection()
+    {
+        this.IsSelected = !this.IsSelected;
+        _onSelectionToggled?.Invoke(this);
+    }
 
     [RelayCommand]
     private void JumpToMessage() => _onJumpToMessage(this.MessageId);

@@ -1692,6 +1692,15 @@
   <data name="MediaItemMenuDownload" xml:space="preserve">
     <value>Download</value>
   </data>
+  <data name="MediaSelectButton" xml:space="preserve">
+    <value>Select</value>
+  </data>
+  <data name="MediaSelectDoneButton" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="MediaSelectionCountFormat" xml:space="preserve">
+    <value>{0} selected</value>
+  </data>
   <data name="DeliveryPillSentLabel" xml:space="preserve">
     <value>Sent</value>
   </data>
