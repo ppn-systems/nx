@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
@@ -19,7 +18,6 @@ namespace Nx.Server.TestDoubles;
 public sealed partial class InMemoryChatStore :
     IRoomStore,
     IRoomTimelineStore,
-    INotificationOutboxStore,
     IConversationLabelStore,
     IRoomModerationStore,
     IRoomPreferenceStore,
@@ -719,19 +717,12 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
-    public Task<IReadOnlyList<NotificationOutboxEntry>> ListNotificationOutboxAsync(
-        OrganizationId organizationId,
-        int limit,
-        CancellationToken ct = default)
+    /// <summary>Test-only inspector of the outbox rows of one organization; not a port member.</summary>
+    public IReadOnlyList<NotificationOutboxEntry> OutboxOf(OrganizationId organizationId)
     {
-        _ = ct;
         lock (_gate)
         {
-            List<NotificationOutboxEntry> list =
-            [
-                .. _outbox.Where(e => e.OrganizationId == organizationId).Take(limit),
-            ];
-            return Task.FromResult<IReadOnlyList<NotificationOutboxEntry>>(list);
+            return [.. _outbox.Where(e => e.OrganizationId == organizationId)];
         }
     }
 

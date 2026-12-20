@@ -305,14 +305,6 @@ internal static partial class ChatSql
         LIMIT $4::bigint;
         """;
 
-    internal const string ListNotificationOutbox = """
-        SELECT organization_id, id, member_id, room_id, seq, reason, attempts
-        FROM notification_outbox
-        WHERE organization_id = $1
-        ORDER BY due_at ASC, id ASC
-        LIMIT $2;
-        """;
-
     internal const string ListMemberConversationLabels = """
         SELECT organization_id, member_id, id, name, color_index, sort_order, updated_at
         FROM conversation_label

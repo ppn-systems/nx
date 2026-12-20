@@ -267,9 +267,7 @@ public sealed class ChatRoomServiceTests
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, msg.Status);
 
-        IReadOnlyList<NotificationOutboxEntry> outbox = await _chatStore
-            .ListNotificationOutboxAsync(_organizationA, 20)
-            .ConfigureAwait(true);
+        IReadOnlyList<NotificationOutboxEntry> outbox = _chatStore.OutboxOf(_organizationA);
         NotificationOutboxEntry entry = Assert.Single(outbox);
         Assert.Equal(_bob, entry.MemberId);
         Assert.Equal(channel.RoomId, entry.RoomId);
