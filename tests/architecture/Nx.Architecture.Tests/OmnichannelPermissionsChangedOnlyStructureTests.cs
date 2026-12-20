@@ -32,12 +32,9 @@ public sealed class OmnichannelPermissionsChangedOnlyStructureTests
     {
         string port = Source("ui", "Nx.UI.Core", "Abstractions", "IOmnichannelWorkspaceSession.cs");
         const string Member = "event Action<OmnichannelPermissionSet>? OmnichannelPermissionsChanged;";
-        int index = port.IndexOf(Member, StringComparison.Ordinal);
-        Assert.True(index >= 0);
-        string tail = port[(index + Member.Length)..];
+        Assert.Contains(Member, port, StringComparison.Ordinal);
         Assert.DoesNotContain("OmnichannelPermissionsChanged =>", port, StringComparison.Ordinal);
         Assert.DoesNotContain("OmnichannelPermissionsChanged {", port, StringComparison.Ordinal);
-        Assert.NotNull(tail);
     }
 
     [Fact]
