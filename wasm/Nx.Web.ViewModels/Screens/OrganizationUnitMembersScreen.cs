@@ -99,52 +99,38 @@ public sealed class OrganizationUnitMembersScreen
             return;
         }
 
-        long ticket = _loads.Begin();
-        this.IsLoading = true;
-        this.ListErrorKey = null;
-        try
-        {
-            (OpStatus status, Guid[] ids) = await units.ListOrganizationUnitMembersAsync(_unitId, ct).ConfigureAwait(false);
-            (OpStatus dirStatus, IReadOnlyList<AdminMemberSnapshot> dir) = await identity.ListMembersForAdminAsync(ct).ConfigureAwait(false);
-            if (!_loads.IsCurrent(ticket))
+        await _loads.RunAsync(
+            v => this.IsLoading = v,
+            k => this.ListErrorKey = k,
+            async ticket =>
             {
-                return;
-            }
-
-            if (status != OpStatus.Ok)
-            {
-                this.ListErrorKey = ScreenErrors.ForStatus(status);
-            }
-            else if (dirStatus != OpStatus.Ok)
-            {
-                this.ListErrorKey = ScreenErrors.ForStatus(dirStatus);
-            }
-            else
-            {
-                _directory = [.. dir.Where(static m => m.Status != MemberStatus.Disabled)];
-                _original.Clear();
-                _selected.Clear();
-                foreach (Guid id in ids)
+                (OpStatus status, Guid[] ids) = await units.ListOrganizationUnitMembersAsync(_unitId, ct).ConfigureAwait(false);
+                (OpStatus dirStatus, IReadOnlyList<AdminMemberSnapshot> dir) = await identity.ListMembersForAdminAsync(ct).ConfigureAwait(false);
+                if (!_loads.IsCurrent(ticket))
                 {
-                    _ = _original.Add(id);
-                    _ = _selected.Add(id);
+                    return;
                 }
-            }
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            if (_loads.IsCurrent(ticket))
-            {
-                this.ListErrorKey = ScreenErrors.Network;
-            }
-        }
-        finally
-        {
-            if (_loads.IsCurrent(ticket))
-            {
-                this.IsLoading = false;
-            }
-        }
+
+                if (status != OpStatus.Ok)
+                {
+                    this.ListErrorKey = ScreenErrors.ForStatus(status);
+                }
+                else if (dirStatus != OpStatus.Ok)
+                {
+                    this.ListErrorKey = ScreenErrors.ForStatus(dirStatus);
+                }
+                else
+                {
+                    _directory = [.. dir.Where(static m => m.Status != MemberStatus.Disabled)];
+                    _original.Clear();
+                    _selected.Clear();
+                    foreach (Guid id in ids)
+                    {
+                        _ = _original.Add(id);
+                        _ = _selected.Add(id);
+                    }
+                }
+            }).ConfigureAwait(false);
     }
 
     /// <summary>Adds a member to the pending selection.</summary>

@@ -63,41 +63,27 @@ public sealed class OrganizationSettingsScreen
             return;
         }
 
-        long ticket = _loads.Begin();
-        this.IsLoading = true;
-        this.LoadErrorKey = null;
-        try
-        {
-            (OpStatus status, bool enabled) = await client.GetOrganizationChatSettingsAsync(ct).ConfigureAwait(false);
-            if (!_loads.IsCurrent(ticket))
+        await _loads.RunAsync(
+            v => this.IsLoading = v,
+            k => this.LoadErrorKey = k,
+            async ticket =>
             {
-                return;
-            }
+                (OpStatus status, bool enabled) = await client.GetOrganizationChatSettingsAsync(ct).ConfigureAwait(false);
+                if (!_loads.IsCurrent(ticket))
+                {
+                    return;
+                }
 
-            if (status == OpStatus.Ok)
-            {
-                this.ChatReceiptsEnabled = enabled;
-                this.IsLoaded = true;
-            }
-            else
-            {
-                this.LoadErrorKey = ScreenErrors.ForStatus(status);
-            }
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            if (_loads.IsCurrent(ticket))
-            {
-                this.LoadErrorKey = ScreenErrors.Network;
-            }
-        }
-        finally
-        {
-            if (_loads.IsCurrent(ticket))
-            {
-                this.IsLoading = false;
-            }
-        }
+                if (status == OpStatus.Ok)
+                {
+                    this.ChatReceiptsEnabled = enabled;
+                    this.IsLoaded = true;
+                }
+                else
+                {
+                    this.LoadErrorKey = ScreenErrors.ForStatus(status);
+                }
+            }).ConfigureAwait(false);
     }
 
     /// <summary>

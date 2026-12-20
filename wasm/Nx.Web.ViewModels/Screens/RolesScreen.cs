@@ -82,43 +82,28 @@ public sealed class RolesScreen
             return;
         }
 
-        long ticket = _loads.Begin();
-        this.IsLoading = true;
-        this.ListErrorKey = null;
-        try
-        {
-            (OpStatus status, OrganizationRoleDefinitionWire[] roles) = await client
-                .ListOrganizationRolesAsync(ct).ConfigureAwait(false);
-            if (!_loads.IsCurrent(ticket))
+        await _loads.RunAsync(
+            v => this.IsLoading = v,
+            k => this.ListErrorKey = k,
+            async ticket =>
             {
-                return;
-            }
+                (OpStatus status, OrganizationRoleDefinitionWire[] roles) = await client
+                    .ListOrganizationRolesAsync(ct).ConfigureAwait(false);
+                if (!_loads.IsCurrent(ticket))
+                {
+                    return;
+                }
 
-            if (status == OpStatus.Ok)
-            {
-                _roles = [.. roles];
-                this.RebuildCatalog();
-            }
-            else
-            {
-                this.ListErrorKey = ScreenErrors.ForStatus(status);
-            }
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            if (_loads.IsCurrent(ticket))
-            {
-                this.ListErrorKey = ScreenErrors.Network;
-            }
-        }
-        finally
-        {
-            // The newest load owns the flag; a superseded one is dropped silently.
-            if (_loads.IsCurrent(ticket))
-            {
-                this.IsLoading = false;
-            }
-        }
+                if (status == OpStatus.Ok)
+                {
+                    _roles = [.. roles];
+                    this.RebuildCatalog();
+                }
+                else
+                {
+                    this.ListErrorKey = ScreenErrors.ForStatus(status);
+                }
+            }).ConfigureAwait(false);
     }
 
     /// <summary>Opens the editor for a new custom role.</summary>

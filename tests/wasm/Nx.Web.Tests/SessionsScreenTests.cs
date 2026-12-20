@@ -59,4 +59,64 @@ public sealed class SessionsScreenTests
         Assert.True(ok);
         Assert.Equal(1, signedOut);
     }
+
+    private static (IIdentitySocketClient Client, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)> First, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)>? Second) NewOverlapping(bool secondPending, DeviceSessionSnapshot laptop)
+    {
+        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)> first = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)>? second = secondPending
+            ? new(TaskCreationOptions.RunContinuationsAsynchronously)
+            : null;
+        IReadOnlyList<DeviceSessionSnapshot> laptopList = [laptop];
+        Task<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)> secondTask = second?.Task ?? Task.FromResult((OpStatus.Ok, laptopList));
+        _ = client.ListMemberDeviceSessionsAsync(s_member, Arg.Any<CancellationToken>()).Returns(first.Task, secondTask);
+        return (client, first, second);
+    }
+
+    [Fact]
+    public async Task Load_Overlapping_NewestResponseWins()
+    {
+        DeviceSessionSnapshot phone = new(Guid.CreateVersion7(), "Phone", 1, 2, false);
+        DeviceSessionSnapshot laptop = new(Guid.CreateVersion7(), "Laptop", 1, 2, false);
+        (IIdentitySocketClient client, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)> first, _) = NewOverlapping(false, laptop);
+        SessionsScreen screen = new(() => client, s_member, () => Task.CompletedTask);
+
+        Task load1 = screen.LoadAsync();
+        await screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal(laptop, Assert.Single(screen.Rows));
+        Assert.False(screen.IsLoading);
+
+        IReadOnlyList<DeviceSessionSnapshot> phoneList = [phone];
+        first.SetResult((OpStatus.Ok, phoneList));
+        await load1.ConfigureAwait(true);
+
+        Assert.Equal(laptop, Assert.Single(screen.Rows));
+        Assert.False(screen.IsLoading);
+    }
+
+    [Fact]
+    public async Task Load_SupersededLoad_DoesNotClearLoadingOfNewest()
+    {
+        DeviceSessionSnapshot phone = new(Guid.CreateVersion7(), "Phone", 1, 2, false);
+        DeviceSessionSnapshot laptop = new(Guid.CreateVersion7(), "Laptop", 1, 2, false);
+        (IIdentitySocketClient client, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)> first, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)>? second) = NewOverlapping(true, laptop);
+        SessionsScreen screen = new(() => client, s_member, () => Task.CompletedTask);
+
+        Task load1 = screen.LoadAsync();
+        Task load2 = screen.LoadAsync();
+        IReadOnlyList<DeviceSessionSnapshot> phoneList = [phone];
+        first.SetResult((OpStatus.Ok, phoneList));
+        await load1.ConfigureAwait(true);
+
+        Assert.True(screen.IsLoading);
+        Assert.Empty(screen.Rows);
+
+        IReadOnlyList<DeviceSessionSnapshot> laptopList = [laptop];
+        second!.SetResult((OpStatus.Ok, laptopList));
+        await load2.ConfigureAwait(true);
+
+        Assert.False(screen.IsLoading);
+        Assert.Equal(laptop, Assert.Single(screen.Rows));
+    }
 }
