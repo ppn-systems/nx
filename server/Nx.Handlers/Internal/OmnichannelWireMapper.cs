@@ -127,6 +127,9 @@ internal static class OmnichannelWireMapper
             TagIds = tagIds,
             Kind = c.Kind,
             GroupMemberCount = c.GroupMemberCount,
+            Pinned = summary.Marker.Pinned,
+            MutedUntilUnixMs = summary.Marker.MutedUntilUnixMs,
+            ManualUnread = summary.Marker.ManualUnread,
         };
     }
 

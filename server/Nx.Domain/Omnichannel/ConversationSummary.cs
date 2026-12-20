@@ -33,6 +33,9 @@ public sealed record ConversationSummary
     /// <summary>Gets a value indicating whether the contact has a phone number.</summary>
     public bool HasPhone { get; init; }
 
+    /// <summary>Gets the shared pin, mute and manual-unread state; the default means no marker row.</summary>
+    public ConversationMarkerState Marker { get; init; } = new();
+
     /// <summary>Gets the UTC time of the latest agent or phone reply, or <see langword="null"/>.</summary>
     public DateTimeOffset? LastOutboundAt { get; init; }
 

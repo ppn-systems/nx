@@ -78,6 +78,12 @@ internal static class OmnichannelDataReaderMapper
             TagIds = await reader.GetFieldValueAsync<Guid[]>(20, ct).ConfigureAwait(false),
             HasPhone = reader.GetBoolean(21),
             LastOutboundAt = await reader.ReadNullableDateTimeOffsetAsync(22, ct).ConfigureAwait(false),
+            Marker = new ConversationMarkerState
+            {
+                Pinned = reader.GetBoolean(25),
+                MutedUntil = await reader.ReadNullableDateTimeOffsetAsync(26, ct).ConfigureAwait(false),
+                ManualUnread = reader.GetBoolean(27),
+            },
         };
     }
 
