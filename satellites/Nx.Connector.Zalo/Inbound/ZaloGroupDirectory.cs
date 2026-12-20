@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,9 +24,9 @@ internal sealed record ZaloGroupMeta(string Name, int MemberCount);
 /// Serves group titles and member counts from one cached <see cref="ZaloGroupInfo"/> list per channel account. There is never a
 /// per-message API call: the list is refreshed at most once per <see cref="RefreshInterval"/>, a failed refresh keeps the stale
 /// list and is not retried before <see cref="FailureBackoff"/>, an unknown id is a cached negative, and refreshes of one account
-/// are single-flight. Logs carry only the account id, a count and an exception type name.
+/// are single-flight. Disposing releases the gates. Logs carry only the account id, a count and an exception type name.
 /// </summary>
-internal sealed class ZaloGroupDirectory
+internal sealed class ZaloGroupDirectory : IDisposable
 {
     /// <summary>Longest time a fetched list is served before the next refresh.</summary>
     public static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(30);
@@ -52,6 +51,15 @@ internal sealed class ZaloGroupDirectory
         _api = api;
         _time = time;
         _logger = logger;
+    }
+
+    /// <summary>Releases the per-account refresh gates.</summary>
+    public void Dispose()
+    {
+        foreach (AccountEntry entry in _accounts.Values)
+        {
+            entry.Dispose();
+        }
     }
 
     /// <summary>Looks up a group of the account; <see langword="null"/> when it is not in the (cached) list.</summary>
@@ -132,11 +140,12 @@ internal sealed class ZaloGroupDirectory
 
     private sealed record ListState(Dictionary<string, ZaloGroupMeta> Groups, DateTimeOffset FetchedAt, DateTimeOffset RetryAfter);
 
-    [SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The gate lives for the process lifetime and never touches SemaphoreSlim.AvailableWaitHandle, so there is nothing to release.")]
-    private sealed class AccountEntry
+    private sealed class AccountEntry : IDisposable
     {
         public readonly SemaphoreSlim Gate = new(1, 1);
 
         public ListState? State;
+
+        public void Dispose() => this.Gate.Dispose();
     }
 }

@@ -94,6 +94,38 @@ public sealed class OmnichannelGroupInboundWorkerTests
         _ = await routing.Received(1).RouteConversationAsync(_organization, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
+    [Fact]
+    public async Task ExistingNamedGroup_FrameWithoutMeta_KeepsItsName()
+    {
+        using OmnichannelInboundWorker worker = this.CreateWorker(null);
+        await this.EnqueueGroupAsync("m1", "u-7", "Lan", "một").ConfigureAwait(true);
+        await this.EnqueueAsync(new ZaloInboundPayload(2, "g-1", "u-8", "Mai", "m2", "cm2", "chat.text", 1_800_000_000_000, false, "hai", [], IsGroup: true)).ConfigureAwait(true);
+
+        Assert.Equal(2, await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true));
+
+        Assert.Equal("Nhóm bán hàng", await this.ContactNameAsync().ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task NewGroupWithoutMeta_DoesNotGetTheThreadIdAsName()
+    {
+        using OmnichannelInboundWorker worker = this.CreateWorker(null);
+        await this.EnqueueAsync(new ZaloInboundPayload(2, "g-1", "u-8", "Mai", "m1", "cm1", "chat.text", 1_800_000_000_000, false, "hai", [], IsGroup: true)).ConfigureAwait(true);
+
+        _ = await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
+
+        string name = await this.ContactNameAsync().ConfigureAwait(true);
+        Assert.Equal(string.Empty, name);
+        Assert.DoesNotContain("g-1", name, StringComparison.Ordinal);
+    }
+
+    private async Task<string> ContactNameAsync()
+    {
+        ConversationRecord conversation = Assert.Single(await _store.ListConversationsAsync(_organization, 10, CancellationToken.None).ConfigureAwait(true));
+        ConversationSummary? summary = await _store.GetConversationSummaryAsync(_organization, MemberId.Empty, conversation.Id, CancellationToken.None).ConfigureAwait(true);
+        return summary!.ContactDisplayName;
+    }
+
     private Task EnqueueGroupAsync(string messageId, string uidFrom, string displayName, string body)
         => this.EnqueueAsync(new ZaloInboundPayload(
             2, "g-1", uidFrom, displayName, messageId, "c" + messageId, "chat.text", 1_800_000_000_000, false, body, [],

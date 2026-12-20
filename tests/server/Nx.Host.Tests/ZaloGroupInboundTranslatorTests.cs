@@ -35,7 +35,7 @@ public sealed class ZaloGroupInboundTranslatorTests
     {
         InboundMessageInput input = Build(Payload(isGroup: true, groupName: "  ", memberCount: 0, uidFrom: "u-7", displayName: "Lan"));
 
-        Assert.Equal("g-1", input.DisplayName);
+        Assert.Equal(string.Empty, input.DisplayName);
     }
 
     [Fact]

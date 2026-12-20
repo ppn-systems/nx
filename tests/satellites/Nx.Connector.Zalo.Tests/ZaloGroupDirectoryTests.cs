@@ -18,7 +18,7 @@ using Zalo.Net.Contracts.Exceptions;
 
 namespace Nx.Connector.Zalo.Tests;
 
-public sealed class ZaloGroupDirectoryTests
+public sealed class ZaloGroupDirectoryTests : IDisposable
 {
     private const string GroupName = "Nhóm bán hàng bí mật";
     private const string GroupId = "g-9911223344";
@@ -35,6 +35,18 @@ public sealed class ZaloGroupDirectoryTests
         _directory = new ZaloGroupDirectory(_api, _time, _logger);
         _ = _api.GetAllGroupsAsync(Arg.Any<ZaloSession>(), Arg.Any<CancellationToken>())
             .Returns([new ZaloGroupInfo(GroupId, GroupName, null, 42, "o"), new ZaloGroupInfo("g-2", "Nhóm hai", null, 7, "o")]);
+    }
+
+    public void Dispose() => _directory.Dispose();
+
+    [Fact]
+    public async Task Dispose_ReleasesTheGates_SoALaterRefreshThrows()
+    {
+        _ = await _directory.GetAsync(_account, GroupId, _session, default).ConfigureAwait(true);
+        _time.Advance(TimeSpan.FromMinutes(31));
+        _directory.Dispose();
+
+        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => _directory.GetAsync(_account, GroupId, _session, default)).ConfigureAwait(true);
     }
 
     [Fact]

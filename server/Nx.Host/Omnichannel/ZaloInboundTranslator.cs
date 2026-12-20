@@ -139,7 +139,8 @@ internal static class ZaloInboundTranslator
         if (isGroup)
         {
             // The group is the conversation's contact; the person who wrote is only a field of the message.
-            displayName = string.IsNullOrWhiteSpace(payload.GroupName) ? payload.ThreadId : payload.GroupName;
+            // A missing title stays empty: the raw thread id is never stored as a name, and an empty name never renames a contact.
+            displayName = string.IsNullOrWhiteSpace(payload.GroupName) ? string.Empty : payload.GroupName;
         }
 
         bool hasText = !string.IsNullOrEmpty(payload.Text);
