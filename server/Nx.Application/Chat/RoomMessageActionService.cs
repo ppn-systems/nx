@@ -123,7 +123,7 @@ public sealed class RoomMessageActionService : IRoomMessageActionService
 
         bool canRecallOwn = context.Permissions.HasPermission(Permissions.ChatMessageDeleteOwn);
         bool canRemoveOthers = RoomAuthorizer.CanRemoveOthersMessages(context.Permissions, context.Role, access.Room!, access.Membership);
-        if (!canRecallOwn && !canRemoveOthers)
+        if (!MessageMutationPolicy.CanAttemptRecall(canRecallOwn, canRemoveOthers))
         {
             return OpStatus.Forbidden;
         }
