@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Nx.UI.Core.Text;
 using Xunit;
@@ -45,16 +46,22 @@ public sealed class VietnameseTextFolderTests
         string folded = "nguyen van a";
         Assert.Same(folded, VietnameseTextFolder.Fold(folded));
 
-        _ = VietnameseTextFolder.Fold(folded);
-        _ = VietnameseTextFolder.ContainsPrefolded(folded, "van");
+        _ = MeasureAllocatedBytes(folded, 200);
+
+        Assert.Equal(0L, MeasureAllocatedBytes(folded, 1000));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+    private static long MeasureAllocatedBytes(string folded, int iterations)
+    {
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 1000; i++)
+        for (int i = 0; i < iterations; i++)
         {
             _ = VietnameseTextFolder.Fold(folded);
             _ = VietnameseTextFolder.ContainsPrefolded(folded, "van");
         }
 
-        Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+        return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
     [Theory]
