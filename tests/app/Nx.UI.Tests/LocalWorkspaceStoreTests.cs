@@ -441,6 +441,134 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         LastActivityAtUtc = lastActivity,
     };
 
+    private async Task<ILocalWorkspaceStore> OpenKindAsync(bool sqlite, TimeProvider time)
+    {
+        if (sqlite)
+        {
+            return await this.OpenStoreAsync(time).ConfigureAwait(true);
+        }
+
+        InMemoryLocalWorkspaceStore memory = new(time: time);
+        this._stores.Add(memory);
+        return memory;
+    }
+
+    private static Task SeedAsync(ILocalWorkspaceStore store, Guid room, params (long Seq, long Expires)[] rows)
+        => store.UpsertMessagesAsync(room, [.. rows.Select(static r => new StoredMessage(Message(Guid.Empty, r.Seq, "m" + r.Seq) with { MessageId = Guid.NewGuid() }, r.Seq + 1, r.Expires))]);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetHighestRoomSeqAsync_NoRows_ReturnsNullForBothStores(bool sqlite)
+    {
+        FakeTimeProvider time = new(s_t0);
+        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, time).ConfigureAwait(true);
+        Guid room = Guid.NewGuid();
+        Assert.Null(await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
+
+        await SeedAsync(store, room, (4, 0)).ConfigureAwait(true);
+        Assert.Equal(4L, await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
+        await store.RemoveRoomAsync(room).ConfigureAwait(true);
+        Assert.Null(await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetHighestRoomSeqAsync_UnorderedRows_ReturnsTheMaximumRoomSeq(bool sqlite)
+    {
+        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, new FakeTimeProvider(s_t0)).ConfigureAwait(true);
+        Guid room = Guid.NewGuid();
+        await SeedAsync(store, room, (3, 0), (1, 0), (7, 0)).ConfigureAwait(true);
+        Assert.Equal(7L, await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetHighestRoomSeqAsync_AllZeroSeqs_ReturnsZeroNotNull(bool sqlite)
+    {
+        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, new FakeTimeProvider(s_t0)).ConfigureAwait(true);
+        Guid room = Guid.NewGuid();
+        await SeedAsync(store, room, (0, 0), (0, 0)).ConfigureAwait(true);
+        Assert.Equal(0L, await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetHighestRoomSeqAsync_ExpiredTopRow_IsIgnored(bool sqlite)
+    {
+        FakeTimeProvider time = new(s_t0);
+        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, time).ConfigureAwait(true);
+        long expired = s_t0.AddSeconds(-1).ToUnixTimeMilliseconds();
+        Guid room = Guid.NewGuid();
+        await SeedAsync(store, room, (9, expired), (5, 0)).ConfigureAwait(true);
+        Assert.Equal(5L, await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
+
+        Guid allExpired = Guid.NewGuid();
+        await SeedAsync(store, allExpired, (9, expired), (5, expired)).ConfigureAwait(true);
+        Assert.Null(await store.GetHighestRoomSeqAsync(allExpired).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetHighestRoomSeqAsync_OtherRoomRows_DoNotLeak(bool sqlite)
+    {
+        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, new FakeTimeProvider(s_t0)).ConfigureAwait(true);
+        Guid a = Guid.NewGuid();
+        Guid b = Guid.NewGuid();
+        await SeedAsync(store, a, (4, 0)).ConfigureAwait(true);
+        await SeedAsync(store, b, (99, 0)).ConfigureAwait(true);
+        Assert.Equal(4L, await store.GetHighestRoomSeqAsync(a).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetHighestRoomSeqAsync_AgreesWithLoadMessages_ForBothStores(bool sqlite)
+    {
+        FakeTimeProvider time = new(s_t0);
+        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, time).ConfigureAwait(true);
+        long expired = s_t0.AddSeconds(-1).ToUnixTimeMilliseconds();
+        Guid room = Guid.NewGuid();
+        Guid empty = Guid.NewGuid();
+        await SeedAsync(store, room, (2, 0), (12, expired), (8, 0), (6, 0)).ConfigureAwait(true);
+
+        foreach (Guid id in new[] { room, empty })
+        {
+            IReadOnlyList<ChatMessageItem> loaded = await store.LoadMessagesAsync(id, 200).ConfigureAwait(true);
+            long? expectedMax = loaded.Count == 0 ? null : loaded.Max(static m => m.RoomSeq);
+            Assert.Equal(expectedMax, await store.GetHighestRoomSeqAsync(id).ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
+    public async Task GetHighestRoomSeqAsync_SqliteQueryUsesRoomSeqIndex()
+    {
+        _ = await this.OpenStoreAsync().ConfigureAwait(true);
+        using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadOnly;Pooling=False");
+        await raw.OpenAsync().ConfigureAwait(true);
+        using SqliteCommand cmd = raw.CreateCommand();
+        cmd.CommandText =
+            """
+            EXPLAIN QUERY PLAN SELECT room_seq FROM messages
+            WHERE room_id = $room AND NOT (expires_at_unix_ms > 0 AND expires_at_unix_ms <= $now)
+            ORDER BY room_seq DESC LIMIT 1
+            """;
+        _ = cmd.Parameters.AddWithValue("$room", Guid.Empty.ToString("D"));
+        _ = cmd.Parameters.AddWithValue("$now", 0L);
+        List<string> details = [];
+        using SqliteDataReader reader = await cmd.ExecuteReaderAsync().ConfigureAwait(true);
+        while (await reader.ReadAsync().ConfigureAwait(true))
+        {
+            details.Add(reader.GetString(3));
+        }
+
+        Assert.Contains(details, d => d.Contains("ix_messages_room_seq", StringComparison.Ordinal));
+    }
+
     private static ChatMessageItem Message(Guid roomId, long seq, string body) => new()
     {
         MessageId = Guid.NewGuid(),

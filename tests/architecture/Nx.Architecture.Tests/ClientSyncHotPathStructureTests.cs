@@ -49,6 +49,29 @@ public sealed class ClientSyncHotPathStructureTests
         Assert.DoesNotContain("Math.Max(0, room.LastSeq", service, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ConversationSync_ReadsTheHighestSeqWithoutLoadingMessages()
+    {
+        string service = Slice(Read("app/Nx.Shell/Services/OmnichannelRoomSessionService.cs"), "LoadMessagesAsync(Guid roomId, CancellationToken ct)");
+        int loop = service.IndexOf("for (int page", StringComparison.Ordinal);
+        Assert.True(loop > 0);
+        string beforeLoop = service[..loop];
+        Assert.Contains("GetHighestRoomSeqAsync(", beforeLoop, StringComparison.Ordinal);
+        Assert.DoesNotContain("store.LoadMessagesAsync(", beforeLoop, StringComparison.Ordinal);
+
+        string cursor = Read("app/Nx.Shell/Services/ConversationSyncCursor.cs");
+        Assert.Contains("long? highestCachedSeq", cursor, StringComparison.Ordinal);
+        Assert.DoesNotContain("ChatMessageItem", cursor, StringComparison.Ordinal);
+        Assert.DoesNotContain("IReadOnlyList", cursor, StringComparison.Ordinal);
+
+        Assert.Contains("Task<long?> GetHighestRoomSeqAsync(", Read("ui/Nx.UI.Core/Abstractions/ILocalWorkspaceStore.cs"), StringComparison.Ordinal);
+
+        string sqlite = Slice(Read("ui/Nx.UI.Storage/LocalStore/SqliteLocalWorkspaceStore.cs"), "GetHighestRoomSeqAsync(");
+        Assert.Contains("ORDER BY room_seq DESC LIMIT 1", sqlite, StringComparison.Ordinal);
+        Assert.DoesNotContain("payload", sqlite, StringComparison.Ordinal);
+        Assert.DoesNotContain("Deserialize", sqlite, StringComparison.Ordinal);
+    }
+
     // Returns the text from the method declaration (the occurrence followed by a newline-opened body) to the next member.
     private static string Slice(string source, string signature)
     {
