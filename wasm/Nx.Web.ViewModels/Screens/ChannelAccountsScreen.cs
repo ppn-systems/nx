@@ -116,18 +116,39 @@ public sealed class ChannelAccountsScreen : IDisposable
         return Array.IndexOf(s_knownReasons, stateReason) >= 0 ? "Channels_Reason_" + stateReason : "Channels_Reason_Other";
     }
 
-    /// <summary>Returns whether the reconnect command applies (the connector accepts it only for a degraded account).</summary>
+    /// <summary>Returns how the platform of the row is linked, read from the capability table (<see cref="AccountLinking.None"/> for an undefined kind).</summary>
+    public static AccountLinking LinkingOf(ChannelAccountSnapshot row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return ChannelCapabilitiesTable.For(row.Kind).Linking;
+    }
+
+    /// <summary>Returns whether the reconnect command applies (only a platform with a connector session, and only while degraded).</summary>
     public static bool CanReconnect(ChannelAccountSnapshot row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return row.Kind == ChannelKind.ZaloPersonal && row.State == ChannelAccountState.Degraded;
+        return LinkingOf(row) == AccountLinking.QrLogin && row.State == ChannelAccountState.Degraded;
     }
 
-    /// <summary>Returns whether the Page access token of the row can be replaced (Facebook accounts, any state).</summary>
+    /// <summary>Returns whether the access token of the row can be replaced (platforms linked by access token, any state).</summary>
     public static bool CanUpdateToken(ChannelAccountSnapshot row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return row.Kind == ChannelKind.FacebookPage;
+        return LinkingOf(row) == AccountLinking.AccessToken;
+    }
+
+    /// <summary>Returns whether the hint that the stored access token was rejected applies.</summary>
+    public static bool ShowsTokenRejectedHint(ChannelAccountSnapshot row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return LinkingOf(row) == AccountLinking.AccessToken && row.State == ChannelAccountState.NeedsRelogin;
+    }
+
+    /// <summary>Returns the resource key of the note shown when disconnecting the row, or null when there is none.</summary>
+    public static string? DisconnectNoteKey(ChannelAccountSnapshot row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return LinkingOf(row) == AccountLinking.AccessToken ? "Channels_Fb_Disconnect_Note" : null;
     }
 
     /// <summary>Returns whether the disconnect command applies.</summary>
@@ -141,7 +162,7 @@ public sealed class ChannelAccountsScreen : IDisposable
     public static bool CanRelogin(ChannelAccountSnapshot row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return row.Kind == ChannelKind.ZaloPersonal
+        return LinkingOf(row) == AccountLinking.QrLogin
             && row.State is ChannelAccountState.NeedsRelogin or ChannelAccountState.Disabled
             && ChannelClientCapabilities.ZaloRelogin;
     }
@@ -150,7 +171,7 @@ public sealed class ChannelAccountsScreen : IDisposable
     public static bool NeedsUnavailableRelogin(ChannelAccountSnapshot row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return row.Kind == ChannelKind.ZaloPersonal
+        return LinkingOf(row) == AccountLinking.QrLogin
             && row.State is ChannelAccountState.NeedsRelogin or ChannelAccountState.Disabled
             && !ChannelClientCapabilities.ZaloRelogin;
     }
