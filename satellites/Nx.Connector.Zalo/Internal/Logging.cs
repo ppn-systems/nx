@@ -112,4 +112,7 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5236, Level = LogLevel.Warning, Message = "Audit write for channel account {ChannelAccountId} of organization {OrganizationId} (action {Action}) failed; the command result is unchanged.")]
     public static partial void ChannelAccountAuditFailed(this ILogger logger, Guid organizationId, Guid channelAccountId, byte action);
+
+    [LoggerMessage(EventId = 5240, Level = LogLevel.Information, Message = "Unclassified Zalo content: msgType {MsgType}, action {Action}, content {ContentKind}, properties [{PropertyNames}].")]
+    public static partial void ContentShapeObserved(this ILogger logger, string msgType, string action, string contentKind, string propertyNames);
 }
