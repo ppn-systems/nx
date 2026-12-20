@@ -118,7 +118,9 @@ public sealed class ChatReadPathRoundTripIntegrationTests : IAsyncLifetime
         (OrganizationId organization, RoomId mentionsOnly, List<MemberId> members) = await this.SeedAsync("rp-hb").ConfigureAwait(true);
         RoomId both = await _harness.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
 
-        _ = await this.AppendAsync(organization, mentionsOnly, members[0], [members[1]]).ConfigureAwait(true);
+        // Every message of the baseline room is recalled, so no reaction statement is sent for it (mentions-only page).
+        MessageRecord recalled = await this.AppendAsync(organization, mentionsOnly, members[0], [members[1]]).ConfigureAwait(true);
+        await _harness.ExecAdminAsync($"UPDATE message SET recalled_at = now() WHERE id = '{recalled.Id.Value}'").ConfigureAwait(true);
         MessageRecord b = await this.AppendAsync(organization, both, members[0], [members[1]]).ConfigureAwait(true);
         await this.ReactAsync(organization, both, b.Id, members[2]).ConfigureAwait(true);
 
