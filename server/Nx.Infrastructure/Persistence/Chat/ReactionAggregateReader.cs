@@ -103,6 +103,26 @@ internal static class ReactionAggregateReader
         return map.TryGetValue(message.Id, out IReadOnlyList<MessageReactionSummary>? chips) ? message with { Reactions = chips } : message;
     }
 
+    /// <summary>Adds the viewer-neutral aggregate statement for one message to <paramref name="batch"/> (the batch form of <see cref="AttachNeutralAsync"/>).</summary>
+    internal static NpgsqlBatchCommand AddNeutralAggregateCommand(NpgsqlBatch batch, OrganizationId organizationId, RoomId roomId, MessageId messageId)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+        NpgsqlBatchCommand command = new(ChatSql.ListReactionAggregates);
+        _ = command.Parameters.AddWithValue(organizationId.Value);
+        _ = command.Parameters.AddWithValue(roomId.Value);
+        _ = command.Parameters.AddWithValue(new Guid[] { messageId.Value });
+        _ = command.Parameters.AddWithValue(Guid.Empty);
+        batch.BatchCommands.Add(command);
+        return command;
+    }
+
+    /// <summary>Sets the chips of <paramref name="message"/> from <paramref name="map"/>; returns it untouched when it has none.</summary>
+    internal static MessageRecord ApplyNeutral(MessageRecord message, Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>> map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        return map.TryGetValue(message.Id, out IReadOnlyList<MessageReactionSummary>? chips) ? message with { Reactions = chips } : message;
+    }
+
     /// <summary>Rebuilds <paramref name="page"/> with <see cref="MessageRecord.Reactions"/> set where a chip list exists; returns it untouched when <paramref name="map"/> is empty.</summary>
     internal static IReadOnlyList<MessageRecord> ApplyAggregates(
         IReadOnlyList<MessageRecord> page,

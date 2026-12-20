@@ -294,7 +294,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
     internal RoomMessagingService CreateMessaging()
     {
         return new RoomMessagingService(
-            this.Rooms,
+            this.RoomAccess,
             this.Timeline,
             this.Identity.Members,
             new NoopNotifier(),

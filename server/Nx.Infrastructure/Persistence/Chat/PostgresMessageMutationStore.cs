@@ -44,11 +44,13 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
     {
         ArgumentNullException.ThrowIfNull(newBody);
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            long? allocated = await AllocateSeqAsync(session, organizationId, roomId, ct).ConfigureAwait(false);
+            long? allocated = await ChatSessionQueries
+                .AllocateNextRoomSeqFirstAsync(session, organizationId, roomId, ct)
+                .ConfigureAwait(false);
             if (allocated is not { } modSeq)
             {
                 return new MessageMutationResult(MessageMutationStatus.NotFound, null);
@@ -67,23 +69,35 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
             }
 
             MessageRecord? updated;
-            using (NpgsqlCommand cmd = new(ChatSql.ApplyMessageEdit, session.Connection, session.Transaction))
+            using (NpgsqlBatch batch = new(session.Connection, session.Transaction))
             {
-                _ = cmd.Parameters.AddWithValue(organizationId.Value);
-                _ = cmd.Parameters.AddWithValue(roomId.Value);
-                _ = cmd.Parameters.AddWithValue(messageId.Value);
-                _ = cmd.Parameters.AddWithValue(newBody);
-                _ = cmd.Parameters.AddWithValue(nowUtc);
-                _ = cmd.Parameters.AddWithValue(modSeq);
-                updated = await ReadMessageAsync(cmd, ct).ConfigureAwait(false);
+                NpgsqlBatchCommand edit = new(ChatSql.ApplyMessageEdit);
+                _ = edit.Parameters.AddWithValue(organizationId.Value);
+                _ = edit.Parameters.AddWithValue(roomId.Value);
+                _ = edit.Parameters.AddWithValue(messageId.Value);
+                _ = edit.Parameters.AddWithValue(newBody);
+                _ = edit.Parameters.AddWithValue(nowUtc);
+                _ = edit.Parameters.AddWithValue(modSeq);
+                batch.BatchCommands.Add(edit);
+                _ = ReactionAggregateReader.AddNeutralAggregateCommand(batch, organizationId, roomId, messageId);
+
+                NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        return new MessageMutationResult(MessageMutationStatus.NotFound, null);
+                    }
+
+                    updated = await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false);
+                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                    Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>> map = await ReactionAggregateReader
+                        .ReadAggregatesAsync(reader, ct)
+                        .ConfigureAwait(false);
+                    updated = ReactionAggregateReader.ApplyNeutral(updated, map);
+                }
             }
 
-            if (updated is null)
-            {
-                return new MessageMutationResult(MessageMutationStatus.NotFound, null);
-            }
-
-            updated = await ReactionAggregateReader.AttachNeutralAsync(session, organizationId, updated, ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return new MessageMutationResult(MessageMutationStatus.Updated, updated);
         }
@@ -102,11 +116,13 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            long? allocated = await AllocateSeqAsync(session, organizationId, roomId, ct).ConfigureAwait(false);
+            long? allocated = await ChatSessionQueries
+                .AllocateNextRoomSeqFirstAsync(session, organizationId, roomId, ct)
+                .ConfigureAwait(false);
             if (allocated is not { } modSeq)
             {
                 return new MessageMutationResult(MessageMutationStatus.NotFound, null);
@@ -127,53 +143,59 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
             bool moderatorRemoval = decision.ModeratorRemoval;
 
             MessageRecord? updated;
-            using (NpgsqlCommand cmd = new(ChatSql.ApplyMessageRecall, session.Connection, session.Transaction))
-            {
-                _ = cmd.Parameters.AddWithValue(organizationId.Value);
-                _ = cmd.Parameters.AddWithValue(roomId.Value);
-                _ = cmd.Parameters.AddWithValue(messageId.Value);
-                _ = cmd.Parameters.AddWithValue(nowUtc);
-                _ = cmd.Parameters.AddWithValue(actorId.Value);
-                _ = cmd.Parameters.AddWithValue(modSeq);
-                updated = await ReadMessageAsync(cmd, ct).ConfigureAwait(false);
-            }
-
-            if (updated is null)
-            {
-                return new MessageMutationResult(MessageMutationStatus.NotFound, null);
-            }
-
-            if (locked.AttachmentObjectId is { } attachmentObjectId)
-            {
-                using NpgsqlCommand retire = new(ChatSql.RetireRecalledAttachmentObject, session.Connection, session.Transaction);
-                _ = retire.Parameters.AddWithValue(organizationId.Value);
-                _ = retire.Parameters.AddWithValue(roomId.Value);
-                _ = retire.Parameters.AddWithValue(attachmentObjectId);
-                _ = retire.Parameters.AddWithValue(nowUtc);
-                _ = await retire.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
-            using (NpgsqlCommand delReactions = new(ChatSql.DeleteReactionsForRecalledMessage, session.Connection, session.Transaction))
-            {
-                _ = delReactions.Parameters.AddWithValue(organizationId.Value);
-                _ = delReactions.Parameters.AddWithValue(roomId.Value);
-                _ = delReactions.Parameters.AddWithValue(messageId.Value);
-                _ = await delReactions.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
             List<Guid> mentioned = [];
-            using (NpgsqlCommand delMentions = new(ChatSql.DeleteRecalledMessageMentions, session.Connection, session.Transaction))
+            using (NpgsqlBatch batch = new(session.Connection, session.Transaction))
             {
+                // Row-returning statements first (recalled row, then deleted mentions); the no-row statements follow and are drained.
+                NpgsqlBatchCommand recall = new(ChatSql.ApplyMessageRecall);
+                _ = recall.Parameters.AddWithValue(organizationId.Value);
+                _ = recall.Parameters.AddWithValue(roomId.Value);
+                _ = recall.Parameters.AddWithValue(messageId.Value);
+                _ = recall.Parameters.AddWithValue(nowUtc);
+                _ = recall.Parameters.AddWithValue(actorId.Value);
+                _ = recall.Parameters.AddWithValue(modSeq);
+                batch.BatchCommands.Add(recall);
+
+                NpgsqlBatchCommand delMentions = new(ChatSql.DeleteRecalledMessageMentions);
                 _ = delMentions.Parameters.AddWithValue(organizationId.Value);
                 _ = delMentions.Parameters.AddWithValue(roomId.Value);
                 _ = delMentions.Parameters.AddWithValue(locked.Seq);
-                NpgsqlDataReader reader = await delMentions.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                batch.BatchCommands.Add(delMentions);
+
+                if (locked.AttachmentObjectId is { } attachmentObjectId)
+                {
+                    NpgsqlBatchCommand retire = new(ChatSql.RetireRecalledAttachmentObject);
+                    _ = retire.Parameters.AddWithValue(organizationId.Value);
+                    _ = retire.Parameters.AddWithValue(roomId.Value);
+                    _ = retire.Parameters.AddWithValue(attachmentObjectId);
+                    _ = retire.Parameters.AddWithValue(nowUtc);
+                    batch.BatchCommands.Add(retire);
+                }
+
+                NpgsqlBatchCommand delReactions = new(ChatSql.DeleteReactionsForRecalledMessage);
+                _ = delReactions.Parameters.AddWithValue(organizationId.Value);
+                _ = delReactions.Parameters.AddWithValue(roomId.Value);
+                _ = delReactions.Parameters.AddWithValue(messageId.Value);
+                batch.BatchCommands.Add(delReactions);
+
+                NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
+                    if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        return new MessageMutationResult(MessageMutationStatus.NotFound, null);
+                    }
+
+                    updated = await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false);
+                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
                     while (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
                         // Column 0 is the room id, which is always the recalled message's room; column 1 is the mentioned member.
                         mentioned.Add(await reader.GetFieldValueAsync<Guid>(1, ct).ConfigureAwait(false));
+                    }
+
+                    while (await reader.NextResultAsync(ct).ConfigureAwait(false))
+                    {
                     }
                 }
             }
@@ -255,19 +277,6 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
             locked.AttachmentObjectId is not null,
             locked.Body);
 
-    private static async Task<long?> AllocateSeqAsync(
-        OrganizationDbSession session,
-        OrganizationId organizationId,
-        RoomId roomId,
-        CancellationToken ct)
-    {
-        using NpgsqlCommand cmd = new(ChatSql.AllocateNextRoomSeq, session.Connection, session.Transaction);
-        _ = cmd.Parameters.AddWithValue(organizationId.Value);
-        _ = cmd.Parameters.AddWithValue(roomId.Value);
-        object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-        return scalar is long seq ? seq : null;
-    }
-
     private static async Task<LockedMessage?> LockMessageAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
@@ -296,17 +305,6 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 await reader.ReadNullableDateTimeOffsetAsync(5, ct).ConfigureAwait(false),
                 await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false),
                 await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false));
-        }
-    }
-
-    private static async Task<MessageRecord?> ReadMessageAsync(NpgsqlCommand cmd, CancellationToken ct)
-    {
-        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        await using (reader.ConfigureAwait(false))
-        {
-            return await reader.ReadAsync(ct).ConfigureAwait(false)
-                ? await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false)
-                : null;
         }
     }
 

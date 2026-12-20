@@ -310,7 +310,7 @@ public sealed class ChatReceiptsSettingCacheTests
         (RoomId room, MemberId caller) = this.SeedRoom();
         RecordingNotifier presence = new();
         RoomMessagingService service = new(
-            _rooms,
+            _access,
             _chat,
             _members,
             Substitute.For<IChatRealtimeNotifier>(),

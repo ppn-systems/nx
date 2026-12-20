@@ -15,6 +15,39 @@ namespace Nx.Infrastructure.Persistence.Chat;
 /// <summary>Shared transaction-scoped chat queries used by more than one chat persistence store.</summary>
 internal static class ChatSessionQueries
 {
+    /// <summary>
+    /// Allocates the next room sequence as the deferred first command of <paramref name="session"/> (tenant pin and allocation share one round trip).
+    /// Returns <see langword="null"/> when the room does not exist in the organization. The session must have been opened with
+    /// <see cref="OrganizationDbSession.OpenDeferredAsync"/>.
+    /// </summary>
+    internal static async Task<long?> AllocateNextRoomSeqFirstAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        RoomId roomId,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.AllocateNextRoomSeq);
+        _ = first.Parameters.AddWithValue(organizationId.Value);
+        _ = first.Parameters.AddWithValue(roomId.Value);
+        object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
+        return scalar is long seq ? seq : null;
+    }
+
+    /// <summary>
+    /// Advances <paramref name="reader"/> past leading result sets that carry no columns (a write without <c>RETURNING</c>) and returns
+    /// whether it now sits on a row-returning result set.
+    /// </summary>
+    internal static async Task<bool> AdvanceToRowSetAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        while (reader.FieldCount == 0 && await reader.NextResultAsync(ct).ConfigureAwait(false))
+        {
+        }
+
+        return reader.FieldCount > 0;
+    }
+
     internal static async Task<(long LastSeq, int MetadataVersion)?> LockRoomForMembershipChangeAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,

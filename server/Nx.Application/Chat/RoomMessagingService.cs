@@ -30,7 +30,7 @@ namespace Nx.Application.Chat;
 /// </summary>
 public sealed class RoomMessagingService : IRoomMessagingService
 {
-    private readonly IRoomStore _roomStore;
+    private readonly IRoomAccessStore _roomAccessStore;
     private readonly IRoomTimelineStore _timelineStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IChatRealtimeNotifier _chatNotifier;
@@ -44,7 +44,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
 
     /// <summary>Initializes a new <see cref="RoomMessagingService"/>.</summary>
     public RoomMessagingService(
-        IRoomStore roomStore,
+        IRoomAccessStore roomAccessStore,
         IRoomTimelineStore timelineStore,
         IMemberDirectoryReader memberDirectory,
         IChatRealtimeNotifier chatNotifier,
@@ -56,7 +56,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
         IRoomPresenceNotifier? presence = null,
         ChatReceiptsSettingCache? receiptsCache = null)
     {
-        ArgumentNullException.ThrowIfNull(roomStore);
+        ArgumentNullException.ThrowIfNull(roomAccessStore);
         ArgumentNullException.ThrowIfNull(timelineStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(chatNotifier);
@@ -64,7 +64,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(sendPrecheckStore);
 
-        _roomStore = roomStore;
+        _roomAccessStore = roomAccessStore;
         _timelineStore = timelineStore;
         _memberDirectory = memberDirectory;
         _chatNotifier = chatNotifier;
@@ -211,14 +211,11 @@ public sealed class RoomMessagingService : IRoomMessagingService
             if (!alreadySent && referenced is { RoomId: { } sourceRoomId } && (sourceRoomId != command.RoomId || referencedByMessage))
             {
                 // A different room's object is a forward candidate: authorize against the source room before anything is written.
-                RoomRecord? sourceRoom = await _roomStore
-                    .GetRoomAsync(context.OrganizationId, sourceRoomId, ct)
+                RoomWithMembership? source = await _roomAccessStore
+                    .GetRoomWithMembershipAsync(context.OrganizationId, sourceRoomId, context.MemberId, ct)
                     .ConfigureAwait(false);
-                RoomMemberRecord? sourceMembership = sourceRoom is null
-                    ? null
-                    : await _roomStore
-                        .GetRoomMemberAsync(context.OrganizationId, sourceRoomId, context.MemberId, ct)
-                        .ConfigureAwait(false);
+                RoomRecord? sourceRoom = source?.Room;
+                RoomMemberRecord? sourceMembership = source?.Membership;
 
                 AttachmentForwardDecision decision = AttachmentForwardPolicy.Evaluate(new AttachmentForwardFacts(
                     context.OrganizationId,
@@ -325,10 +322,10 @@ public sealed class RoomMessagingService : IRoomMessagingService
         if (appendResult.Status != ChatStoreAppendStatus.Appended
             && appendResult.Status != ChatStoreAppendStatus.Duplicate)
         {
+            // Appended and Duplicate never reach this switch (the enclosing guard); the discard arm covers them and any future status.
+#pragma warning disable IDE0072
             OpStatus mapped = appendResult.Status switch
             {
-                ChatStoreAppendStatus.Appended => OpStatus.Ok,
-                ChatStoreAppendStatus.Duplicate => OpStatus.Ok,
                 ChatStoreAppendStatus.RoomNotFound => OpStatus.NotFound,
                 ChatStoreAppendStatus.NotMember => ChatDomainPolicy.ResolveNonMemberStatus(room.Kind),
                 ChatStoreAppendStatus.RoomArchived => OpStatus.Forbidden,
@@ -336,6 +333,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
                 ChatStoreAppendStatus.InvalidReplyTarget => OpStatus.Invalid,
                 _ => OpStatus.Invalid,
             };
+#pragma warning restore IDE0072
 
             return new SendMessageResult { Status = mapped };
         }
@@ -390,18 +388,19 @@ public sealed class RoomMessagingService : IRoomMessagingService
             return OpStatus.Forbidden;
         }
 
-        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-        if (room is null)
+        RoomWithMembership? access = await _roomAccessStore
+            .GetRoomWithMembershipAsync(context.OrganizationId, roomId, context.MemberId, ct)
+            .ConfigureAwait(false);
+        if (access is null)
         {
             return OpStatus.NotFound;
         }
 
-        // The prior position only gates the read receipt, which cannot be published unless this holds.
-        RoomMemberRecord? prior = this.CanPublishReadReceipt(room)
-            ? await _roomStore
-                .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
-                .ConfigureAwait(false)
-            : null;
+        RoomRecord room = access.Room;
+        if (access.Membership is not { } prior)
+        {
+            return ChatDomainPolicy.ResolveNonMemberStatus(room.Kind);
+        }
 
         (long LastReadSeq, int MentionCount)? updated = await _timelineStore
             .MarkRoomReadAsync(context.OrganizationId, roomId, context.MemberId, upToRoomSeq, ct)
@@ -422,7 +421,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
             metadataVersion: room.MetadataVersion,
             ct: ct).ConfigureAwait(false);
 
-        if (prior is not null && updated.Value.LastReadSeq > prior.LastReadSeq)
+        if (updated.Value.LastReadSeq > prior.LastReadSeq)
         {
             await this.PublishReadReceiptAsync(context, room, updated.Value.LastReadSeq, ct).ConfigureAwait(false);
         }
