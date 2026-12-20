@@ -136,6 +136,30 @@ public sealed class DataRequestsScreenTests
     }
 
     [Fact]
+    public async Task Refresh_FailedNamesFetchAfterStatusChange_IsRetriedOnNextPoll()
+    {
+        DataSubjectRequestSnapshot running = Item(DataSubjectRequestKind.MemberErasure, DataSubjectRequestStatus.Running, TimeSpan.Zero);
+        (IIdentitySocketClient client, DataRequestsScreen screen) = NewScreen(running);
+        await screen.LoadAsync();
+        _ = client.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)[WithStatus(running, DataSubjectRequestStatus.Completed)])));
+        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Fault, (IReadOnlyList<AdminMemberSnapshot>)[])));
+        await screen.RefreshAsync();
+        Assert.Equal("An", screen.SubjectName(running));
+
+        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<AdminMemberSnapshot>)[])));
+        await screen.RefreshAsync();
+
+        _ = await client.Received(3).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+        Assert.Null(screen.SubjectName(running));
+
+        await screen.RefreshAsync();
+        _ = await client.Received(3).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Refresh_BeforeNamesLoaded_FetchesThem()
     {
         DataSubjectRequestSnapshot item = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Running, TimeSpan.Zero);

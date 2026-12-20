@@ -28,7 +28,7 @@ public sealed class DataRequestsScreen
     private readonly TimeProvider _time;
     private List<DataSubjectRequestSnapshot> _items = [];
     private Dictionary<Guid, string> _names = [];
-    private bool _namesLoaded;
+    private bool _namesStale = true;
 
     /// <summary>Initializes the screen.</summary>
     public DataRequestsScreen(Func<IIdentitySocketClient?> client, Func<string, bool> can, TimeProvider? time = null)
@@ -121,7 +121,13 @@ public sealed class DataRequestsScreen
 
                 _items = [.. page, .. older];
                 this.HasMore = page.Count >= PageSize || (older.Count > 0 && this.HasMore);
-                if (alwaysRefreshNames || !_namesLoaded || HasChanged(previous, _items))
+                if (alwaysRefreshNames || HasChanged(previous, _items))
+                {
+                    // Stays set until a names fetch succeeds, so a failed or cancelled fetch is retried by the next poll.
+                    _namesStale = true;
+                }
+
+                if (_namesStale)
                 {
                     await this.LoadNamesAsync(client, ticket, ct).ConfigureAwait(false);
                 }
@@ -223,7 +229,7 @@ public sealed class DataRequestsScreen
         if (_loads.IsCurrent(ticket) && status == OpStatus.Ok)
         {
             _names = members.ToDictionary(static m => m.MemberId, static m => m.DisplayName);
-            _namesLoaded = true;
+            _namesStale = false;
         }
     }
 }
