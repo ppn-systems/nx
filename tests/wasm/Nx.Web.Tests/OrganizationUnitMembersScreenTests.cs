@@ -48,6 +48,65 @@ public sealed class OrganizationUnitMembersScreenTests
         Assert.False(screen.IsDirty);
     }
 
+    private static async Task<(OrganizationUnitMembersScreen Screen, Guid Do, Guid Duong, Guid Bui)> BuildOrderedAsync()
+    {
+        Guid unitId = Guid.NewGuid();
+        Guid doId = Guid.NewGuid();
+        Guid duong = Guid.NewGuid();
+        Guid bui = Guid.NewGuid();
+        IOrganizationUnitSocketClient units = Substitute.For<IOrganizationUnitSocketClient>();
+        _ = units.ListOrganizationUnitMembersAsync(unitId, Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, Array.Empty<Guid>()));
+        IIdentitySocketClient identity = Substitute.For<IIdentitySocketClient>();
+        IReadOnlyList<AdminMemberSnapshot> dir = [Member(doId, "Đỗ Dũng"), Member(duong, "Dương An"), Member(bui, "Bùi Bình")];
+        _ = identity.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, dir));
+        OrganizationUnitMembersScreen screen = new(unitId, () => units, () => identity, _ => true);
+        await screen.LoadAsync().ConfigureAwait(false);
+        return (screen, doId, duong, bui);
+    }
+
+    [Fact]
+    public async Task Query_Cleared_RestoresFullLists()
+    {
+        (OrganizationUnitMembersScreen screen, _, Guid a, Guid b, _) = Build();
+        await screen.LoadAsync();
+
+        screen.Query = "bui";
+        Assert.Empty(screen.Assigned);
+        screen.Query = string.Empty;
+
+        Assert.Equal([a], [.. screen.Assigned.Select(m => m.MemberId)]);
+        Assert.Equal([b], [.. screen.Candidates.Select(m => m.MemberId)]);
+    }
+
+    [Fact]
+    public async Task Add_MovesRowFromCandidatesToAssigned_KeepingNameOrder()
+    {
+        (OrganizationUnitMembersScreen screen, Guid doId, Guid duong, Guid bui) = await BuildOrderedAsync();
+        Assert.Equal([bui, doId, duong], [.. screen.Candidates.Select(m => m.MemberId)]);
+
+        screen.Add(duong);
+        screen.Add(bui);
+
+        Assert.Equal([bui, duong], [.. screen.Assigned.Select(m => m.MemberId)]);
+        Assert.Equal([doId], [.. screen.Candidates.Select(m => m.MemberId)]);
+    }
+
+    [Fact]
+    public async Task AssignedAndCandidates_ReturnSameInstanceUntilStateChanges()
+    {
+        (OrganizationUnitMembersScreen screen, _, Guid a, _, _) = Build();
+        await screen.LoadAsync();
+
+        Assert.Same(screen.Assigned, screen.Assigned);
+        Assert.Same(screen.Candidates, screen.Candidates);
+        IReadOnlyList<MemberRow> assigned = screen.Assigned;
+        IReadOnlyList<MemberRow> candidates = screen.Candidates;
+        screen.Remove(a);
+
+        Assert.NotSame(assigned, screen.Assigned);
+        Assert.NotSame(candidates, screen.Candidates);
+    }
+
     [Fact]
     public async Task Search_IsUnaccented()
     {

@@ -49,12 +49,4 @@ public static class VietnameseText
         return foldedQuery.Length == 0
             || (foldedHaystack ?? string.Empty).Contains(foldedQuery, StringComparison.Ordinal);
     }
-
-    /// <summary>Returns whether <paramref name="haystack"/> contains <paramref name="query"/> ignoring accents and case.</summary>
-    public static bool ContainsFolded(string? haystack, string? query)
-    {
-        string foldedQuery = Fold(query).Trim();
-        return foldedQuery.Length == 0
-            || Fold(haystack).Contains(foldedQuery, StringComparison.Ordinal);
-    }
 }
