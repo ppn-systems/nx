@@ -44,6 +44,12 @@ internal interface IZaloSessionApi
 
     /// <summary>Lists the groups the account already belongs to (read-only).</summary>
     Task<IReadOnlyList<ZaloGroupInfo>> GetAllGroupsAsync(ZaloSession session, CancellationToken ct);
+
+    /// <summary>Looks up exactly one user by phone digits; an empty <c>Uid</c> means no visible user.</summary>
+    Task<ZaloUserProfile> FindUserByPhoneAsync(ZaloSession session, string phoneDigits, CancellationToken ct);
+
+    /// <summary>Sends one friend request; a <see langword="null"/> greeting sends the package default.</summary>
+    Task SendFriendRequestAsync(ZaloSession session, string providerUserId, string? greeting, CancellationToken ct);
 }
 
 internal sealed class ZaloClientFactory : IZaloClientFactory
@@ -91,6 +97,12 @@ internal sealed class ZaloSessionApi : IZaloSessionApi
 
     public Task<IReadOnlyList<ZaloGroupInfo>> GetAllGroupsAsync(ZaloSession session, CancellationToken ct)
         => ZaloWebClient.GetAllGroupsAsync(session, ct);
+
+    public Task<ZaloUserProfile> FindUserByPhoneAsync(ZaloSession session, string phoneDigits, CancellationToken ct)
+        => ZaloWebClient.FindUserByPhoneAsync(session, phoneDigits, ct);
+
+    public Task SendFriendRequestAsync(ZaloSession session, string providerUserId, string? greeting, CancellationToken ct)
+        => ZaloWebClient.SendFriendRequestAsync(session, providerUserId, greeting, ct);
 
     // Seen is an instance call; the session carries the cookies, so a short-lived direct client suffices.
     public async Task SendSeenAsync(ZaloSession session, string threadId, ZaloThreadType threadType, string lastMsgId, CancellationToken ct)

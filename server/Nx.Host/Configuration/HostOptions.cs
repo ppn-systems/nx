@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Persistence;
 
 namespace Nx.Host.Configuration;
@@ -80,6 +81,9 @@ internal sealed class HostOptions
     /// <summary>PDP data-subject request settings (<c>NX_DSR_*</c>).</summary>
     public DataSubjectOptions DataSubjects { get; init; } = new();
 
+    /// <summary>Zalo friend lookup and friend request settings (<c>NX_FRIEND_REQUEST_*</c>); disabled by default.</summary>
+    public ChannelFriendRequestSettings FriendRequests { get; init; } = ChannelFriendRequestSettings.Default;
+
     public static HostOptions FromEnvironment()
     {
         ushort port = 57300;
@@ -137,6 +141,7 @@ internal sealed class HostOptions
             ClientAddress = ClientAddressOptions.Parse(ReadOptional(ClientAddressOptions.TrustedProxiesVariable), ReadOptional(ClientAddressOptions.HeaderVariable)),
             Retention = RetentionOptions.FromEnvironment(),
             DataSubjects = DataSubjectOptions.FromEnvironment(),
+            FriendRequests = ChannelFriendRequestSettings.Parse(ReadOptional(ChannelFriendRequestSettings.EnabledVariable), ReadOptional(ChannelFriendRequestSettings.DailyCapVariable)),
             ResumeMaxConcurrent = ResumeAdmissionSizing.ParseOverride(ReadOptional(ResumeAdmissionSizing.OverrideVariable)),
             Throttling = ThrottlingOptions.Parse(ReadOptional(ThrottlingOptions.MaxConnectionsPerIpVariable), ReadOptional(ThrottlingOptions.ConnectAttemptsVariable), ReadOptional(ThrottlingOptions.RateLimitCapacityVariable), ReadOptional(ThrottlingOptions.RateLimitRefillVariable), ReadOptional(ThrottlingOptions.RateLimitAggregateMultiplierVariable)),
         };

@@ -134,6 +134,14 @@ internal static class PostgresHost
                     stores.Members,
                     notifier,
                     TimeProvider.System,
+                    loggerFactory),
+                omniFriendRequestFactory: () => OmnichannelComposition.CreateFriendRequestService(
+                    stores.Omnichannel,
+                    new PostgresChannelFriendRequestStore(dataSource),
+                    stores.Members,
+                    stores.Routing,
+                    options.FriendRequests,
+                    TimeProvider.System,
                     loggerFactory));
 
             await using (runtime.ConfigureAwait(false))

@@ -23,4 +23,10 @@ public enum ConnectorCommandKind : short
 
     /// <summary>Recall an agent-sent message for both sides (never retried).</summary>
     Recall = 12,
+
+    /// <summary>Look up one user by phone (never retried; the request JSON carries digits only and is replaced by the result when the connector finishes).</summary>
+    FindUserByPhone = 21,
+
+    /// <summary>Send one friend request to a user found by an earlier lookup (never retried; the request JSON is replaced by the result when the connector finishes).</summary>
+    SendFriendRequest = 22,
 }

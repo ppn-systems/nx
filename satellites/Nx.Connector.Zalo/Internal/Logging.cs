@@ -110,6 +110,12 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5245, Level = LogLevel.Debug, Message = "Group directory refreshed for account {ChannelAccountId}: {Groups} groups.")]
     public static partial void GroupDirectoryRefreshed(this ILogger logger, Guid channelAccountId, int groups);
 
+    [LoggerMessage(EventId = 5247, Level = LogLevel.Information, Message = "Friend command {CommandId} ({Kind}) finished as {Status}.")]
+    public static partial void FriendCommandFinished(this ILogger logger, Guid commandId, ConnectorCommandKind kind, ChannelFriendRequestStatus status);
+
+    [LoggerMessage(EventId = 5248, Level = LogLevel.Warning, Message = "Friend command {CommandId} ({Kind}) refused: {Reason}.")]
+    public static partial void FriendCommandRefused(this ILogger logger, Guid commandId, ConnectorCommandKind kind, string reason);
+
     [LoggerMessage(EventId = 5246, Level = LogLevel.Warning, Message = "Group directory refresh failed for account {ChannelAccountId} ({Failure}); the stale list is kept.")]
     public static partial void GroupDirectoryRefreshFailed(this ILogger logger, Guid channelAccountId, string failure);
 }
