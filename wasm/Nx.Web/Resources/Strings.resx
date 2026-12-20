@@ -187,6 +187,7 @@
   <data name="Channels_Col_State" xml:space="preserve"><value>Trạng thái</value></data>
   <data name="Channels_Kind_Zalo" xml:space="preserve"><value>Zalo</value></data>
   <data name="Channels_Kind_Messenger" xml:space="preserve"><value>Messenger</value></data>
+  <data name="Channels_Kind_Unknown" xml:space="preserve"><value>Kênh khác</value></data>
   <data name="Channels_NeverConnected" xml:space="preserve"><value>Chưa từng kết nối</value></data>
   <data name="Channels_State_Connecting" xml:space="preserve"><value>Đang kết nối</value></data>
   <data name="Channels_State_Active" xml:space="preserve"><value>Đang hoạt động</value></data>

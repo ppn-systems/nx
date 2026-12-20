@@ -41,8 +41,16 @@ internal static class ChannelKindUsageScanner
 
     /// <summary>Every <c>*.cs</c> file under the given repository-relative roots, excluding build output.</summary>
     public static string[] EnumerateSourceFiles(params string[] relativeRoots)
+        => EnumerateFiles("*.cs", relativeRoots);
+
+    /// <summary>Every <c>*.cs</c> and <c>*.razor</c> file of the admin portal, excluding build output.</summary>
+    public static string[] EnumeratePortalFiles()
+        => [.. EnumerateFiles("*.cs", "wasm/Nx.Web.ViewModels", "wasm/Nx.Web"), .. EnumerateFiles("*.razor", "wasm/Nx.Web.ViewModels", "wasm/Nx.Web")];
+
+    /// <summary>Every file matching <paramref name="searchPattern"/> under the given repository-relative roots, excluding build output.</summary>
+    public static string[] EnumerateFiles(string searchPattern, params string[] relativeRoots)
         => [.. relativeRoots
-            .SelectMany(r => Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, r), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(r => Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, r), searchPattern, SearchOption.AllDirectories))
             .Where(static f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))];
 

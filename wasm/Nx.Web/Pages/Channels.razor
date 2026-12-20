@@ -41,7 +41,7 @@
                 <tr @key="row.ChannelAccountId">
                     <td class="channel-name">
                         @row.DisplayName
-                        <p class="field__help">@(row.Kind == ChannelKind.FacebookPage ? L["Channels_Kind_Messenger"] : L["Channels_Kind_Zalo"])</p>
+                        <p class="field__help">@L[ChannelPresentationTable.For(row.Kind).KindLabelKey]</p>
                         @{
                             string? managerName = _picker.NameOf(row.ManagerMemberId);
                         }
@@ -75,7 +75,7 @@
                         {
                             <p class="field__help">@L[reasonKey]</p>
                         }
-                        @if (row.Kind == ChannelKind.FacebookPage && row.State == ChannelAccountState.NeedsRelogin)
+                        @if (ChannelAccountsScreen.ShowsTokenRejectedHint(row))
                         {
                             <p class="field__help">@L["Channels_Fb_TokenRejectedHint"]</p>
                         }
@@ -143,9 +143,9 @@
         <div class="dialog dialog--sm dialog--confirm" role="alertdialog" aria-modal="true" aria-labelledby="channel-disconnect-text">
             <div class="dialog__body">
                 <p id="channel-disconnect-text">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Disconnect_Confirm"].Value, pending.DisplayName)</p>
-                @if (pending.Kind == ChannelKind.FacebookPage)
+                @if (ChannelAccountsScreen.DisconnectNoteKey(pending) is { } noteKey)
                 {
-                    <p class="field__help">@L["Channels_Fb_Disconnect_Note"]</p>
+                    <p class="field__help">@L[noteKey]</p>
                 }
             </div>
             <div class="dialog__footer">
