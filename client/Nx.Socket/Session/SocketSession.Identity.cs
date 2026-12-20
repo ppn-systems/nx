@@ -127,19 +127,10 @@ public sealed partial class SocketSession
                 wire.EffectivePermissions is null ? [] : [.. wire.EffectivePermissions]);
 
     /// <inheritdoc />
-    public async Task<OpStatus> SignOutSessionAsync(bool allDevices = false, CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<SignOutSession> lease = PacketFactory<SignOutSession>.Acquire();
-        PopulateSignOutSession(lease.Value, allDevices);
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, SignOutTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return reply.Status;
-    }
+    public Task<OpStatus> SignOutSessionAsync(bool allDevices = false, CancellationToken ct = default)
+        => this.SendMutationAsync<SignOutSession>(
+            p => PopulateSignOutSession(p, allDevices),
+            ct, SignOutTimeoutMs);
 
     internal static void PopulateSignOutSession(SignOutSession packet, bool allDevices)
         => packet.AllDevices = allDevices;
@@ -183,25 +174,19 @@ public sealed partial class SocketSession
     }
 
     /// <summary>Changes the caller's own password.</summary>
-    public async Task<OpStatus> ChangeOwnPasswordAsync(
+    public Task<OpStatus> ChangeOwnPasswordAsync(
         string currentPassword,
         string newPassword,
         bool revokeOtherSessions = false,
         CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<ChangeOwnPassword> lease = PacketFactory<ChangeOwnPassword>.Acquire();
-        lease.Value.CurrentPassword = currentPassword ?? string.Empty;
-        lease.Value.NewPassword = newPassword ?? string.Empty;
-        lease.Value.RevokeOtherSessions = revokeOtherSessions;
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultRequestTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return reply.Status;
-    }
+        => this.SendMutationAsync<ChangeOwnPassword>(
+            p =>
+            {
+                p.CurrentPassword = currentPassword ?? string.Empty;
+                p.NewPassword = newPassword ?? string.Empty;
+                p.RevokeOtherSessions = revokeOtherSessions;
+            },
+            ct);
 
     /// <inheritdoc />
     public async Task<PrivacyNoticeStatusSnapshot?> GetPrivacyNoticeStatusAsync(CancellationToken ct = default)
@@ -225,19 +210,10 @@ public sealed partial class SocketSession
     }
 
     /// <inheritdoc />
-    public async Task<OpStatus> AcknowledgePrivacyNoticeAsync(int version, CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<AcknowledgePrivacyNotice> lease = PacketFactory<AcknowledgePrivacyNotice>.Acquire();
-        lease.Value.Version = version;
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultRequestTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return reply.Status;
-    }
+    public Task<OpStatus> AcknowledgePrivacyNoticeAsync(int version, CancellationToken ct = default)
+        => this.SendMutationAsync<AcknowledgePrivacyNotice>(
+            p => p.Version = version,
+            ct);
 
     /// <summary>Lists all system and custom RBAC roles in the caller's organization.</summary>
     public async Task<(OpStatus Status, OrganizationRoleDefinitionWire[] Roles)> ListOrganizationRolesAsync(

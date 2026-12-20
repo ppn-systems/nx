@@ -86,4 +86,91 @@ internal static class MessagePageHydrator
         IReadOnlyList<MessageRecord> hydrated = ChatSessionQueries.ApplyMentions(page, mentionsBySeq);
         return ReactionAggregateReader.ApplyAggregates(hydrated, aggregates);
     }
+
+    /// <summary>
+    /// Hydrates mentions and reaction chips of a page that may span rooms (search, oversee history) with one batched round trip.
+    /// Mentions are keyed by <c>(room_id, seq)</c> because rooms share sequence numbers; mentions and chips attach only to non-recalled rows.
+    /// A <see langword="null"/> <paramref name="viewer"/> is viewer-neutral. The session must already be pinned (first command executed).
+    /// </summary>
+    internal static async Task<IReadOnlyList<MessageRecord>> AttachCrossRoomPageAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        List<MessageRecord> page,
+        MemberId? viewer,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(page);
+
+        if (page.Count == 0)
+        {
+            return page;
+        }
+
+        Guid[] roomIds = new Guid[page.Count];
+        long[] seqs = new long[page.Count];
+        List<Guid> live = [];
+        for (int i = 0; i < page.Count; i++)
+        {
+            roomIds[i] = page[i].RoomId.Value;
+            seqs[i] = page[i].RoomSeq;
+            if (page[i].RecalledAt is null)
+            {
+                live.Add(page[i].Id.Value);
+            }
+        }
+
+        using NpgsqlBatch batch = new(session.Connection, session.Transaction);
+
+        NpgsqlBatchCommand mentions = new(ChatSql.ListMessageMentionsForRoomSeqs);
+        _ = mentions.Parameters.AddWithValue(organizationId.Value);
+        _ = mentions.Parameters.Add(new NpgsqlParameter { Value = roomIds, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
+        _ = mentions.Parameters.Add(new NpgsqlParameter { Value = seqs, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint });
+        batch.BatchCommands.Add(mentions);
+
+        bool withReactions = live.Count > 0;
+        if (withReactions)
+        {
+            NpgsqlBatchCommand reactions = new(ChatSql.ListReactionAggregatesForMessages);
+            _ = reactions.Parameters.AddWithValue(organizationId.Value);
+            _ = reactions.Parameters.AddWithValue(live.ToArray());
+            _ = reactions.Parameters.AddWithValue(viewer?.Value ?? Guid.Empty);
+            batch.BatchCommands.Add(reactions);
+        }
+
+        Dictionary<(Guid RoomId, long Seq), List<MemberId>> mentionsByKey = [];
+        Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>> aggregates = [];
+        NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                (Guid RoomId, long Seq) key = (reader.GetGuid(0), reader.GetInt64(1));
+                if (!mentionsByKey.TryGetValue(key, out List<MemberId>? list))
+                {
+                    list = [];
+                    mentionsByKey[key] = list;
+                }
+
+                list.Add(new MemberId(reader.GetGuid(2)));
+            }
+
+            if (withReactions)
+            {
+                _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                aggregates = await ReactionAggregateReader.ReadAggregatesAsync(reader, ct).ConfigureAwait(false);
+            }
+        }
+
+        for (int i = 0; i < page.Count; i++)
+        {
+            MessageRecord m = page[i];
+            if (m.RecalledAt is null && mentionsByKey.TryGetValue((m.RoomId.Value, m.RoomSeq), out List<MemberId>? mentioned))
+            {
+                page[i] = m with { MentionIds = mentioned };
+            }
+        }
+
+        return ReactionAggregateReader.ApplyAggregates(page, aggregates);
+    }
 }

@@ -4,7 +4,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Codec.Pooling;
 using Nx.Contracts.Chat.C2S;
 using Nx.Contracts.Chat.S2C;
 using Nx.Contracts.Common;
@@ -15,19 +14,10 @@ namespace Nx.Socket.Session;
 public sealed partial class SocketSession
 {
     /// <summary>Announces that the caller started or stopped typing in a room (ephemeral, never persisted).</summary>
-    public async Task<OpStatus> SetTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<SetTyping> lease = PacketFactory<SetTyping>.Acquire();
-        PopulateSetTyping(lease.Value, roomId, isTyping);
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultRequestTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return reply.Status;
-    }
+    public Task<OpStatus> SetTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
+        => this.SendMutationAsync<SetTyping>(
+            p => PopulateSetTyping(p, roomId, isTyping),
+            ct);
 
     /// <summary>Loads the other members' read positions for a room (identities only in small rooms).</summary>
     public Task<RoomReadStatesOutcome> GetRoomReadStatesAsync(Guid roomId, CancellationToken ct = default)

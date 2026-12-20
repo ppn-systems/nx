@@ -52,42 +52,6 @@ internal static class ReactionAggregateReader
         }
     }
 
-    /// <summary>
-    /// Returns the chips per message id for messages of any room of the organization (search across rooms); messages without reactions are absent.
-    /// A <see langword="null"/> <paramref name="viewer"/> yields viewer-neutral flags.
-    /// </summary>
-    internal static async Task<Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>>> LoadForMessagesAsync(
-        OrganizationDbSession session,
-        OrganizationId organizationId,
-        IReadOnlyList<MessageId> messageIds,
-        MemberId? viewer,
-        CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(messageIds);
-
-        if (messageIds.Count == 0)
-        {
-            return [];
-        }
-
-        Guid[] ids = new Guid[messageIds.Count];
-        for (int i = 0; i < ids.Length; i++)
-        {
-            ids[i] = messageIds[i].Value;
-        }
-
-        using NpgsqlCommand cmd = new(ChatSql.ListReactionAggregatesForMessages, session.Connection, session.Transaction);
-        _ = cmd.Parameters.AddWithValue(organizationId.Value);
-        _ = cmd.Parameters.AddWithValue(ids);
-        _ = cmd.Parameters.AddWithValue(viewer?.Value ?? Guid.Empty);
-        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        await using (reader.ConfigureAwait(false))
-        {
-            return await ReadAggregatesAsync(reader, ct).ConfigureAwait(false);
-        }
-    }
-
     /// <summary>Reads an aggregate result (<c>message_id, emoji, count, viewer flag, reactors</c>) from an already open reader.</summary>
     internal static async Task<Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>>> ReadAggregatesAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
@@ -157,39 +121,5 @@ internal static class ReactionAggregateReader
         }
 
         return result;
-    }
-
-    /// <summary>
-    /// Attaches aggregates to every non-recalled row of a page that may span rooms (search, oversee). Returns the same list when nothing has reactions.
-    /// A <see langword="null"/> <paramref name="viewer"/> is viewer-neutral.
-    /// </summary>
-    internal static async Task<IReadOnlyList<MessageRecord>> AttachPageAsync(
-        OrganizationDbSession session,
-        OrganizationId organizationId,
-        IReadOnlyList<MessageRecord> page,
-        MemberId? viewer,
-        CancellationToken ct)
-    {
-        List<MessageId> live = [];
-        foreach (MessageRecord row in page)
-        {
-            if (row.RecalledAt is null)
-            {
-                live.Add(row.Id);
-            }
-        }
-
-        if (live.Count == 0)
-        {
-            return page;
-        }
-
-        Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>> map = await LoadForMessagesAsync(
-            session,
-            organizationId,
-            live,
-            viewer,
-            ct).ConfigureAwait(false);
-        return ApplyAggregates(page, map);
     }
 }

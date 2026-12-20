@@ -50,44 +50,32 @@ public sealed partial class SocketSession
     }
 
     /// <summary>Removes a member from a group or channel.</summary>
-    public async Task<OpStatus> RemoveRoomMemberAsync(
+    public Task<OpStatus> RemoveRoomMemberAsync(
         Guid roomId,
         Guid targetMemberId,
         CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<RemoveRoomMember> lease = PacketFactory<RemoveRoomMember>.Acquire();
-        lease.Value.RoomId = roomId;
-        lease.Value.TargetMemberId = targetMemberId;
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultRequestTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return reply.Status;
-    }
+        => this.SendMutationAsync<RemoveRoomMember>(
+            p =>
+            {
+                p.RoomId = roomId;
+                p.TargetMemberId = targetMemberId;
+            },
+            ct);
 
     /// <summary>Promotes or demotes a room member's role.</summary>
-    public async Task<OpStatus> SetRoomMemberRoleAsync(
+    public Task<OpStatus> SetRoomMemberRoleAsync(
         Guid roomId,
         Guid targetMemberId,
         RoomMemberRole role,
         CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<SetRoomMemberRole> lease = PacketFactory<SetRoomMemberRole>.Acquire();
-        lease.Value.RoomId = roomId;
-        lease.Value.TargetMemberId = targetMemberId;
-        lease.Value.Role = role;
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultRequestTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return reply.Status;
-    }
+        => this.SendMutationAsync<SetRoomMemberRole>(
+            p =>
+            {
+                p.RoomId = roomId;
+                p.TargetMemberId = targetMemberId;
+                p.Role = role;
+            },
+            ct);
 
     /// <summary>Updates a group or channel's name, topic, and S3 avatar object identifier.</summary>
     public Task<OpStatus> UpdateRoomProfileAsync(
