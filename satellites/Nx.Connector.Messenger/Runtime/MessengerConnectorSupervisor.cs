@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -188,10 +187,7 @@ internal sealed class MessengerConnectorSupervisor
             return Task.CompletedTask;
         }
 
-        string[] parts = payload.Split(':');
-        if (parts.Length >= 3
-            && Guid.TryParse(parts[0], CultureInfo.InvariantCulture, out Guid organization)
-            && Guid.TryParse(parts[2], CultureInfo.InvariantCulture, out Guid accountId)
+        if (NotificationPayload.TryReadOutbound(payload, out Guid organization, out Guid accountId)
             && _managed.TryGetValue(accountId, out OrganizationId managedOrganization)
             && managedOrganization == new OrganizationId(organization))
         {
@@ -203,8 +199,7 @@ internal sealed class MessengerConnectorSupervisor
 
     private void SignalMediaForOrganization(string payload, CancellationToken ct)
     {
-        string[] parts = payload.Split(':');
-        if (parts.Length < 2 || !Guid.TryParse(parts[0], CultureInfo.InvariantCulture, out Guid organization))
+        if (!NotificationPayload.TryReadOrganization(payload, out Guid organization))
         {
             return;
         }

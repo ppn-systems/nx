@@ -35,8 +35,6 @@ internal sealed class ZaloInboundMapper
     private readonly ILogger _logger;
     private readonly ZaloMediaRehoster? _media;
     private readonly ZaloAvatarRefresher? _avatars;
-    private long _enqueued;
-    private long _duplicates;
     private long _droppedGroups;
 
     /// <param name="inboundEvents">Inbound event inbox store.</param>
@@ -52,10 +50,6 @@ internal sealed class ZaloInboundMapper
         _media = media;
         _avatars = avatars;
     }
-
-    public long Enqueued => Interlocked.Read(ref _enqueued);
-
-    public long Duplicates => Interlocked.Read(ref _duplicates);
 
     public long DroppedGroups => Interlocked.Read(ref _droppedGroups);
 
@@ -169,7 +163,6 @@ internal sealed class ZaloInboundMapper
             .ConfigureAwait(false);
         if (created)
         {
-            _ = Interlocked.Increment(ref _enqueued);
             if (_avatars is not null && session is not null && !message.IsSelf && !string.IsNullOrEmpty(message.ThreadId))
             {
                 _ = _avatars.Enqueue(organizationId, channelAccountId, message.ThreadId, session);
@@ -178,7 +171,6 @@ internal sealed class ZaloInboundMapper
             return InboundOutcome.Enqueued;
         }
 
-        _ = Interlocked.Increment(ref _duplicates);
         return InboundOutcome.Duplicate;
     }
 }

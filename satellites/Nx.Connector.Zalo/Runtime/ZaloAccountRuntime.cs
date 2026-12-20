@@ -82,9 +82,6 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     /// <summary>Completes when the runtime has stopped (terminal state, cancellation, or listener exit).</summary>
     public Task Completion => _runTask ?? Task.CompletedTask;
 
-    /// <summary>True once the runtime reached a terminal state or finished running.</summary>
-    public bool IsStopped => _runTask?.IsCompleted ?? false;
-
     public void Start()
     {
         if (_runTask is not null)

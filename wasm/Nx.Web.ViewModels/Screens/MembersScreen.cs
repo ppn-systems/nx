@@ -25,7 +25,11 @@ public sealed class MembersScreen
     private readonly Func<string, bool> _can;
     private readonly Func<Guid> _selfId;
     private readonly MemberDialogGate _gate;
+    private const string OwnerSlug = "owner";
     private IReadOnlyList<MemberRow> _members = [];
+    private string[] _foldedNames = [];
+    private string[] _foldedEmails = [];
+    private int _activeOwnerCount;
     private string _query = string.Empty;
     private MemberStatus? _statusFilter;
 
@@ -155,7 +159,7 @@ public sealed class MembersScreen
                     if (adminStatus == OpStatus.Ok)
                     {
                         this.IsAdminList = true;
-                        _members = [.. admins.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount))];
+                        this.SetMembers([.. admins.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount))]);
                         this.ApplyFilter();
                         loaded = true;
                     }
@@ -173,7 +177,7 @@ public sealed class MembersScreen
                     if (status == OpStatus.Ok)
                     {
                         this.IsAdminList = false;
-                        _members = [.. members.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, null, [], 0, 0))];
+                        this.SetMembers([.. members.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, null, [], 0, 0))]);
                         this.ApplyFilter();
                     }
                     else
@@ -235,12 +239,34 @@ public sealed class MembersScreen
 
     private bool IsLastOwner(MemberRow member)
     {
-        if (!member.RoleSlugs.Contains("owner", StringComparer.Ordinal) || member.Status == MemberStatus.Disabled)
+        if (!member.RoleSlugs.Contains(OwnerSlug, StringComparer.Ordinal) || member.Status == MemberStatus.Disabled)
         {
             return false;
         }
 
-        return _members.Count(static m => m.Status != MemberStatus.Disabled && m.RoleSlugs.Contains("owner", StringComparer.Ordinal)) <= 1;
+        return _activeOwnerCount <= 1;
+    }
+
+    private void SetMembers(IReadOnlyList<MemberRow> rows)
+    {
+        string[] names = new string[rows.Count];
+        string[] emails = new string[rows.Count];
+        int owners = 0;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            MemberRow row = rows[i];
+            names[i] = VietnameseText.Fold(row.DisplayName);
+            emails[i] = VietnameseText.Fold(row.Email);
+            if (row.Status != MemberStatus.Disabled && row.RoleSlugs.Contains(OwnerSlug, StringComparer.Ordinal))
+            {
+                owners++;
+            }
+        }
+
+        _members = rows;
+        _foldedNames = names;
+        _foldedEmails = emails;
+        _activeOwnerCount = owners;
     }
 
     private void ReplaceRow(MemberRow old, MemberRow replacement)
@@ -250,13 +276,14 @@ public sealed class MembersScreen
         if (index >= 0)
         {
             rows[index] = replacement;
-            _members = rows;
+            this.SetMembers(rows);
             this.ApplyFilter();
         }
     }
 
     private void ApplyFilter()
     {
+        string foldedQuery = VietnameseText.FoldQuery(_query);
         List<MemberRow> result = [];
         for (int i = 0; i < _members.Count; i++)
         {
@@ -266,9 +293,9 @@ public sealed class MembersScreen
                 continue;
             }
 
-            if (string.IsNullOrWhiteSpace(_query)
-                || VietnameseText.ContainsFolded(member.DisplayName, _query)
-                || VietnameseText.ContainsFolded(member.Email, _query))
+            if (foldedQuery.Length == 0
+                || VietnameseText.ContainsPrefolded(_foldedNames[i], foldedQuery)
+                || VietnameseText.ContainsPrefolded(_foldedEmails[i], foldedQuery))
             {
                 result.Add(member);
             }

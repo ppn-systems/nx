@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -199,8 +198,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     // Payloads are "<organization>:<id>[:<channelAccountId>]"; they are routing hints only, the sweep logic re-reads the tables.
     private async Task OnNotificationAsync(string channel, string payload, CancellationToken ct)
     {
-        string[] parts = payload.Split(':');
-        if (parts.Length < 2 || !Guid.TryParse(parts[0], CultureInfo.InvariantCulture, out Guid organization))
+        if (!NotificationPayload.TryReadOrganization(payload, out Guid organization))
         {
             return;
         }
@@ -211,8 +209,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             await _commands.ProcessOrganizationAsync(organizationId, ct).ConfigureAwait(false);
         }
         else if (string.Equals(channel, OutboundChannel, StringComparison.Ordinal)
-            && parts.Length >= 3
-            && Guid.TryParse(parts[2], CultureInfo.InvariantCulture, out Guid accountId)
+            && NotificationPayload.TryReadOutbound(payload, out _, out Guid accountId)
             && _registry.IsManaged(accountId))
         {
             _dispatcher.Signal(organizationId, accountId, ct);
