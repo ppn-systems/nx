@@ -192,7 +192,7 @@ public sealed partial class WorkspaceViewModel
 
     private async Task DownloadAttachmentAsync(Guid objectId, string fileName)
     {
-        if (objectId == Guid.Empty)
+        if (objectId == Guid.Empty || this.IsRoomSharingBlocked(this.ActiveRoomId))
         {
             return;
         }
@@ -234,6 +234,11 @@ public sealed partial class WorkspaceViewModel
         string fileName,
         byte[]? fallbackInlineBytes)
     {
+        if (this.IsRoomSharingBlocked(this.ActiveRoomId))
+        {
+            return null;
+        }
+
         byte[]? bytes = await this.ResolveAttachmentPayloadBytesAsync(objectId, fileName, fallbackInlineBytes).ConfigureAwait(true);
         if (bytes is null)
         {
@@ -257,6 +262,11 @@ public sealed partial class WorkspaceViewModel
         byte[]? fallbackInlineBytes,
         string? existingLocalPath)
     {
+        if (this.IsRoomSharingBlocked(this.ActiveRoomId))
+        {
+            return null;
+        }
+
         byte[]? bytes = string.IsNullOrWhiteSpace(existingLocalPath)
             ? await this.ResolveAttachmentPayloadBytesAsync(objectId, fileName, fallbackInlineBytes).ConfigureAwait(true)
             : [];

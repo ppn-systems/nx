@@ -136,7 +136,7 @@ public sealed partial class WorkspaceViewModel
 
     private Task CopyMessageTextCoreAsync(string text)
     {
-        if (_clipboardTextWriter is null || string.IsNullOrWhiteSpace(text))
+        if (_clipboardTextWriter is null || string.IsNullOrWhiteSpace(text) || this.IsRoomSharingBlocked(this.ActiveRoomId))
         {
             return Task.CompletedTask;
         }
@@ -172,6 +172,11 @@ public sealed partial class WorkspaceViewModel
 
     private void OpenShareMessageModalCore(ChatMessageItem message)
     {
+        if (this.IsRoomSharingBlocked(message.RoomId))
+        {
+            return;
+        }
+
         List<ConversationLabelItem> labels = new(this.Labels.Items.Count);
         for (int i = 0; i < this.Labels.Items.Count; i++)
         {
@@ -194,6 +199,11 @@ public sealed partial class WorkspaceViewModel
         IReadOnlyList<Guid> targetRoomIds,
         string descriptionText)
     {
+        if (this.IsRoomSharingBlocked(sourceMessage.RoomId))
+        {
+            return;
+        }
+
         string forwardedBody = !string.IsNullOrWhiteSpace(sourceMessage.Body)
             ? sourceMessage.Body
             : (sourceMessage.Attachment?.FileName ?? string.Empty);

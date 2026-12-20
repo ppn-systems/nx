@@ -1602,4 +1602,13 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>SidebarSearchSearching</c>.</summary>
     public string SidebarSearchSearching => this.Get(nameof(this.SidebarSearchSearching));
+
+    /// <summary>Localized string <c>SharingBlockedBanner</c>.</summary>
+    public string SharingBlockedBanner => this.Get(nameof(this.SharingBlockedBanner));
+
+    /// <summary>Localized string <c>SharingBlockedBannerPartial</c>.</summary>
+    public string SharingBlockedBannerPartial => this.Get(nameof(this.SharingBlockedBannerPartial));
+
+    /// <summary>Localized string <c>SharingBlockedCoverText</c>.</summary>
+    public string SharingBlockedCoverText => this.Get(nameof(this.SharingBlockedCoverText));
 }

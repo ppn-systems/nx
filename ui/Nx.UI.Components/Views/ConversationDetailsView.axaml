@@ -981,6 +981,7 @@
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
                                                         <Button Command="{Binding DownloadCommand}"
+                                                                IsEnabled="{Binding CanDownload}"
                                                                 HorizontalAlignment="Stretch"
                                                                 HorizontalContentAlignment="Stretch"
                                                                 Padding="6,6"
@@ -1404,7 +1405,7 @@
                 <ItemsControl IsVisible="{Binding DetailsDrawer.IsFiles}" ItemsSource="{Binding SharedMedia.Files}" Margin="14,12">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
-                            <Button Command="{Binding DownloadCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                            <Button Command="{Binding DownloadCommand}" IsEnabled="{Binding CanDownload}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
                                 <Grid ColumnDefinitions="Auto,10,*">
                                     <controls:FileTypeBadgeControl Grid.Column="0"
                                                                    BadgeKind="{Binding FileBadgeKind}"

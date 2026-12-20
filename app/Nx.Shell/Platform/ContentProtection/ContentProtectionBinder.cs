@@ -1,0 +1,65 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.ComponentModel;
+using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Workspace;
+
+namespace Nx.Shell.Platform.ContentProtection;
+
+/// <summary>
+/// Keeps capture protection tied to the visible room: applies <c>true</c> while a block-sharing room is on screen and
+/// <c>false</c> on leave, sign-out, lock or server switch (no active workspace). Lives as long as the shell view model; never touches local data.
+/// </summary>
+public sealed class ContentProtectionBinder
+{
+    private readonly AppShellViewModel _shell;
+    private readonly Action<bool, string> _apply;
+    private WorkspaceViewModel? _workspace;
+
+    /// <summary>Subscribes to <paramref name="shell"/> and applies the current state once.</summary>
+    public ContentProtectionBinder(AppShellViewModel shell, Action<bool, string> apply)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        ArgumentNullException.ThrowIfNull(apply);
+        _shell = shell;
+        _apply = apply;
+        _shell.PropertyChanged += this.OnShellPropertyChanged;
+        this.Attach(_shell.ActiveWorkspace);
+        this.Push();
+    }
+
+    private void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!string.Equals(e.PropertyName, nameof(AppShellViewModel.ActiveWorkspace), StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        this.Attach(_shell.ActiveWorkspace);
+        this.Push();
+    }
+
+    private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(WorkspaceViewModel.IsActiveRoomSharingBlocked), StringComparison.Ordinal))
+        {
+            this.Push();
+        }
+    }
+
+    private void Attach(WorkspaceViewModel? workspace)
+    {
+        if (ReferenceEquals(_workspace, workspace))
+        {
+            return;
+        }
+
+        _workspace?.PropertyChanged -= this.OnWorkspacePropertyChanged;
+        _workspace = workspace;
+        workspace?.PropertyChanged += this.OnWorkspacePropertyChanged;
+    }
+
+    private void Push() => _apply(_workspace?.IsActiveRoomSharingBlocked == true, _shell.L.SharingBlockedCoverText);
+}

@@ -7,6 +7,8 @@ using Android.Content.PM;
 using Android.OS;
 using Avalonia.Android;
 using Nx.Android.Push;
+using Nx.Android.Security;
+using Nx.Shell.Platform.ContentProtection;
 using Nx.Shell.Push;
 
 namespace Nx.Android;
@@ -30,6 +32,9 @@ public sealed class MainActivity : AvaloniaMainActivity
         PushRegistrationHost.AppId = this.PackageName ?? "com.nx.chat";
         PushRegistrationHost.TokenSource = new AndroidFcmTokenSource(this);
         MessagingService.EnsureChannel(this);
+
+        // The host re-applies the stored desired state, so an activity re-created while a protected room is open stays protected.
+        ContentProtectionHost.Service = new AndroidContentProtectionService(this);
 
         base.OnCreate(savedInstanceState);
 

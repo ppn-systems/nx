@@ -189,8 +189,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.RequestAvatar,
             this.TryGetAvatar);
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
-        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(_session, _loc, this, () => this.Account, () => this.ShowSelfOnlineStatus, () => this.CanAssignOmnichannel, _cache.UpdateRoom);
-        this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null, this.JumpToMessage, this.DownloadAttachmentAsync, this.OpenPhotoViewer, url => this.OpenExternalUriRequested?.Invoke(url));
+        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(_session, _loc, this, () => this.Account, () => this.ShowSelfOnlineStatus, () => this.CanAssignOmnichannel, this.UpdateCachedRoom);
+        this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null, this.JumpToMessage, this.DownloadAttachmentAsync, this.OpenPhotoViewer, url => this.OpenExternalUriRequested?.Invoke(url), () => this.IsActiveRoomSharingBlocked);
         this.Board = new RoomBoardViewModel(_session, _loc, _time, this);
         this.QuickBoardModal = new QuickBoardModalViewModel(
             _session,
@@ -221,7 +221,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _loc, _time,
             this,
             () => this.CanManageActiveRoom,
-            _cache.UpdateRoom,
+            this.UpdateCachedRoom,
             this.RefreshConversationList,
             this.ApplyRoomHistoryCleared,
             this.RemoveActiveRoomFromListAsync);
@@ -399,10 +399,60 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Active room identifier.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedRoom))]
+    [NotifyPropertyChangedFor(nameof(IsActiveRoomSharingBlocked))]
     public partial Guid ActiveRoomId { get; set; }
 
     /// <inheritdoc />
     ConversationRoomItem? IActiveRoomContext.ActiveRoom => _cache.FindRoom(this.ActiveRoomId);
+
+    /// <summary>
+    /// True while an internal room with "block sharing" is on screen: capture protection must be active and
+    /// forward / copy / save are refused. False for omnichannel rooms and, on compact layouts, while only the conversation list shows.
+    /// </summary>
+    public bool IsActiveRoomSharingBlocked
+        => !this.IsOmnichannelRoom
+           && (!this.IsCompactLayout || this.IsMobileConversationOpen)
+           && this.IsRoomSharingBlocked(this.ActiveRoomId);
+
+    /// <summary>How strongly the host platform can block capture; installed by the shell after the platform head set its service.</summary>
+    public ContentProtectionLevel ContentProtection
+    {
+        get => _contentProtection;
+        set
+        {
+            if (_contentProtection == value)
+            {
+                return;
+            }
+
+            _contentProtection = value;
+            this.OnPropertyChanged(nameof(this.ContentProtection));
+            this.OnPropertyChanged(nameof(this.SharingBlockedBannerText));
+        }
+    }
+
+    /// <summary>Banner shown above a protected room; adds the honest limitation sentence unless capture is fully blocked.</summary>
+    public string SharingBlockedBannerText
+        => this.ContentProtection == ContentProtectionLevel.Enforced
+            ? _loc.SharingBlockedBanner
+            : _loc.SharingBlockedBanner + " " + _loc.SharingBlockedBannerPartial;
+
+    private ContentProtectionLevel _contentProtection;
+
+    /// <summary>True when <paramref name="roomId"/> is an internal room with "block sharing" on.</summary>
+    private bool IsRoomSharingBlocked(Guid roomId)
+        => _cache.FindRoom(roomId) is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true };
+
+    private void UpdateCachedRoom(ConversationRoomItem updated)
+    {
+        bool wasBlocked = this.IsRoomSharingBlocked(updated.RoomId);
+        _cache.UpdateRoom(updated);
+        this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
+        if (updated.RoomId == this.ActiveRoomId && wasBlocked != this.IsRoomSharingBlocked(updated.RoomId))
+        {
+            this.RebuildTimeline(updated);
+        }
+    }
 
     /// <summary>Active room title in the chat header.</summary>
     [ObservableProperty]
@@ -435,6 +485,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
     [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
     [NotifyPropertyChangedFor(nameof(CanSendMessage))]
+    [NotifyPropertyChangedFor(nameof(IsActiveRoomSharingBlocked))]
     public partial bool IsOmnichannelRoom { get; set; }
 
     partial void OnIsOmnichannelRoomChanged(bool value)
@@ -526,6 +577,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [NotifyPropertyChangedFor(nameof(IsMobileToolsPanelVisible))]
     [NotifyPropertyChangedFor(nameof(IsMobileQuickRepliesPanelVisible))]
     [NotifyPropertyChangedFor(nameof(IsMobileStickerPanelVisible))]
+    [NotifyPropertyChangedFor(nameof(IsActiveRoomSharingBlocked))]
     public partial bool IsCompactLayout { get; set; }
 
     partial void OnIsCompactLayoutChanged(bool value)
@@ -537,6 +589,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>True on narrow/mobile viewports when the timeline screen is pushed onto the stack.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMobileBottomBarVisible))]
+    [NotifyPropertyChangedFor(nameof(IsActiveRoomSharingBlocked))]
     public partial bool IsMobileConversationOpen { get; set; }
 
     /// <summary>True on narrow/mobile viewports when the full-screen room info screen is pushed over the timeline.</summary>
@@ -889,6 +942,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             }
 
             _cache.ReplaceMetadata(cachedRooms, _cache.QuickReplies);
+            this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
             this.Labels.ApplyLabels(cachedLabels);
             this.RebuildFilterTabs();
             this.RefreshConversationList();
@@ -922,6 +976,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         this.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
         _cache.ReplaceMetadata(rooms, replies);
+        this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
         this.DrawerQuickReplies.ReplaceAll(replies);
         this.QuickReplyLibrary.Rebuild(replies);
         this.Labels.ApplyLabels(labels);

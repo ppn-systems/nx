@@ -371,6 +371,7 @@
                     </Button>
                     <Button Classes="pv-btn"
                             Command="{Binding SharePhotoCommand}"
+                            IsVisible="{Binding !IsSharingBlocked}"
                             AutomationProperties.Name="{Binding L.ShareMessageTooltip}"
                             ToolTip.Tip="{Binding L.ShareMessageTooltip}"
                             Width="34"
@@ -381,6 +382,7 @@
                     </Button>
                     <Button Classes="pv-btn"
                             Command="{Binding CopyImageCommand}"
+                            IsVisible="{Binding !IsSharingBlocked}"
                             AutomationProperties.Name="{Binding L.PhotoViewerCopyTooltip}"
                             ToolTip.Tip="{Binding L.PhotoViewerCopyTooltip}"
                             Width="34"
@@ -391,6 +393,7 @@
                     </Button>
                     <Button Classes="pv-btn"
                             Command="{Binding SaveImageCommand}"
+                            IsVisible="{Binding !IsSharingBlocked}"
                             AutomationProperties.Name="{Binding L.PhotoViewerSaveTooltip}"
                             ToolTip.Tip="{Binding L.PhotoViewerSaveTooltip}"
                             Width="34"

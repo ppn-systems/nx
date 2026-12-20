@@ -23,6 +23,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
     private readonly Func<Guid, string, Task> _download;
     private readonly Action<Guid> _openImagePreview;
     private readonly Action<string> _openExternalLink;
+    private readonly Func<bool> _isSharingBlocked;
 
     /// <summary>Creates the lists over a message provider and the host actions.</summary>
     public RoomSharedMediaViewModel(
@@ -32,7 +33,8 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         Action<Guid> jumpToMessage,
         Func<Guid, string, Task> download,
         Action<Guid> openImagePreview,
-        Action<string> openExternalLink)
+        Action<string> openExternalLink,
+        Func<bool>? isSharingBlocked = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
@@ -48,6 +50,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         _download = download;
         _openImagePreview = openImagePreview;
         _openExternalLink = openExternalLink;
+        _isSharingBlocked = isSharingBlocked ?? (static () => false);
     }
 
     /// <summary>All shared photos and videos in the active room.</summary>
@@ -116,7 +119,8 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
                         att.ImageBytes,
                         _jumpToMessage,
                         _download,
-                        att.IsImage ? _openImagePreview : null);
+                        att.IsImage ? _openImagePreview : null,
+                        isSharingBlocked: _isSharingBlocked);
 
                     if (att.IsImage)
                     {
