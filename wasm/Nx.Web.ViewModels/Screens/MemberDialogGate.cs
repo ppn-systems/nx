@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
@@ -47,12 +46,11 @@ public sealed class MemberDialogGate
     /// <summary>Marks the request finished.</summary>
     public void End() => this.IsBusy = false;
 
-    /// <summary>Sends one request under the gate: begins, awaits <paramref name="call"/>, maps the status and always releases the gate.</summary>
+    /// <summary>Sends one request under the gate: begins, awaits <paramref name="call"/>, maps the status and always releases the gate (cancellation propagates).</summary>
     /// <param name="call">The client call returning its status.</param>
     /// <param name="conflictKey">Localization key used instead of the generic one when the status is <see cref="OpStatus.Conflict"/>.</param>
-    /// <param name="ct">Cancellation token (cancellation propagates; the gate is still released).</param>
     /// <returns>The outcome; <c>Sent == false</c> when there was no client or a request was in flight.</returns>
-    public async Task<MemberDialogOutcome> SendAsync(Func<IIdentitySocketClient, Task<OpStatus>> call, string? conflictKey = null, CancellationToken ct = default)
+    public async Task<MemberDialogOutcome> SendAsync(Func<IIdentitySocketClient, Task<OpStatus>> call, string? conflictKey = null)
     {
         ArgumentNullException.ThrowIfNull(call);
         IIdentitySocketClient? client = this.TryBegin();
@@ -63,7 +61,6 @@ public sealed class MemberDialogGate
 
         try
         {
-            ct.ThrowIfCancellationRequested();
             OpStatus status = await call(client).ConfigureAwait(false);
             if (status == OpStatus.Ok)
             {

@@ -57,6 +57,12 @@ public sealed class MemberEraseDialog
         }
 
         string confirmation = this.Draft.Confirmation.Trim();
+        if (!_gate.IsAvailable)
+        {
+            return false;
+        }
+
+        this.ErrorKey = null;
         MemberDialogOutcome outcome = await _gate
             .SendAsync(
                 async c =>
@@ -67,14 +73,8 @@ public sealed class MemberEraseDialog
                         .ConfigureAwait(false);
                     return status;
                 },
-                "Dsr_Erase_Blocked_LegalHold",
-                ct)
+                "Dsr_Erase_Blocked_LegalHold")
             .ConfigureAwait(false);
-        if (!outcome.Sent)
-        {
-            return false;
-        }
-
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)
         {

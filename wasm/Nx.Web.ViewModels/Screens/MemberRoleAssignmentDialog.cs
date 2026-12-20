@@ -56,14 +56,15 @@ public sealed class MemberRoleAssignmentDialog
             return false;
         }
 
-        MemberDialogOutcome outcome = await _gate
-            .SendAsync(c => c.SetMemberRolesAsync(target.MemberId, [.. this.Selected.Select(RoleGrantWire.Permanent)], ct), ct: ct)
-            .ConfigureAwait(false);
-        if (!outcome.Sent)
+        if (!_gate.IsAvailable)
         {
             return false;
         }
 
+        this.ErrorKey = null;
+        MemberDialogOutcome outcome = await _gate
+            .SendAsync(c => c.SetMemberRolesAsync(target.MemberId, [.. this.Selected.Select(RoleGrantWire.Permanent)], ct))
+            .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)
         {

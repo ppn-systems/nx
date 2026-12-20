@@ -42,18 +42,18 @@ public sealed class MemberExportDialog(MemberDialogGate gate)
             return false;
         }
 
-        MemberDialogOutcome outcome = await gate
-            .SendAsync(
-                async c => (await c
-                    .CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, target.MemberId, Guid.Empty, string.Empty, ct)
-                    .ConfigureAwait(false)).Status,
-                ct: ct)
-            .ConfigureAwait(false);
-        if (!outcome.Sent)
+        if (!gate.IsAvailable)
         {
             return false;
         }
 
+        this.ErrorKey = null;
+        MemberDialogOutcome outcome = await gate
+            .SendAsync(
+                async c => (await c
+                    .CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, target.MemberId, Guid.Empty, string.Empty, ct)
+                    .ConfigureAwait(false)).Status)
+            .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)
         {

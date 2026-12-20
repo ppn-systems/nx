@@ -61,14 +61,15 @@ public sealed class MemberEditDialog
 
         string name = this.Draft.DisplayName.Trim();
         string email = this.Draft.Email.Trim();
-        MemberDialogOutcome outcome = await _gate
-            .SendAsync(c => c.UpdateMemberByAdminAsync(target.MemberId, name, email, ct), "MemberAdmin_Error_EmailInUse", ct)
-            .ConfigureAwait(false);
-        if (!outcome.Sent)
+        if (!_gate.IsAvailable)
         {
             return false;
         }
 
+        this.ErrorKey = null;
+        MemberDialogOutcome outcome = await _gate
+            .SendAsync(c => c.UpdateMemberByAdminAsync(target.MemberId, name, email, ct), "MemberAdmin_Error_EmailInUse")
+            .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)
         {

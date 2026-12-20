@@ -51,6 +51,13 @@ public sealed class MemberProvisionDialog
     /// <summary>Submits the provisioning dialog; on failure the dialog stays open with an error.</summary>
     public async Task<bool> SubmitAsync(CancellationToken ct = default)
     {
+        if (!_gate.IsAvailable)
+        {
+            return false;
+        }
+
+        this.ErrorKey = null;
+
         string email = this.Draft.Email.Trim();
         string displayName = this.Draft.DisplayName.Trim();
         bool mustChange = this.Draft.MustChangePassword;
@@ -64,14 +71,8 @@ public sealed class MemberProvisionDialog
                     password,
                     mustChange,
                     [.. this.Draft.RoleSlugs.Select(RoleGrantWire.Permanent)],
-                    ct).ConfigureAwait(false)).Status,
-                ct: ct)
+                    ct).ConfigureAwait(false)).Status)
             .ConfigureAwait(false);
-        if (!outcome.Sent)
-        {
-            return false;
-        }
-
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)
         {
