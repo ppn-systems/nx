@@ -7,6 +7,9 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
+using Nx.Contracts.Chat;
+using Nx.Shell.Services;
+using Nx.Socket.Chat;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -103,5 +106,15 @@ public sealed class RoomSharingBlockedViewModelTests
     {
         Assert.False(new Harness(omnichannel: true).Vm.IsApplicable);
         Assert.True(new Harness().Vm.IsApplicable);
+    }
+
+    [Fact]
+    public void SyncedSummary_IsSharingBlocked_ReachesConversationRoomItem()
+    {
+        ChatRoomSummarySnapshot snapshot = new(s_roomId, RoomKind.PublicChannel, "kenh", string.Empty, Guid.Empty, 1, 2, RoomMemberRole.Member, 0, 0, 0, 0, IsSharingBlocked: true);
+
+        ConversationRoomItem item = WorkspaceModelMapper.MapRoomSummary(snapshot, new LocalizationService(), DateTimeOffset.UtcNow);
+
+        Assert.True(item.IsSharingBlocked);
     }
 }
