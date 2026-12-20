@@ -845,6 +845,16 @@ public sealed class SessionResumeCharacterizationTests
             return Task.FromResult(1);
         }
 
+        public Task<int> InvalidateDevicesForSessionsAsync(OrganizationId organizationId, IReadOnlyCollection<DeviceSessionId> deviceSessionIds, CancellationToken ct = default)
+        {
+            foreach (DeviceSessionId id in deviceSessionIds)
+            {
+                this.InvalidatedSessions.Add((organizationId, id.Value));
+            }
+
+            return Task.FromResult(deviceSessionIds.Count);
+        }
+
         public Task<int> InvalidateDevicesForMemberAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
             => Task.FromResult(0);
 
