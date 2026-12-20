@@ -79,4 +79,16 @@ public sealed partial class ConversationWire
     /// <summary>Group member count; <c>0</c> when unknown or not a group.</summary>
     [SerializeOrder(15)]
     public int GroupMemberCount { get; set; }
+
+    /// <summary>Whether the conversation is pinned (shared by every member of the channel account).</summary>
+    [SerializeOrder(16)]
+    public bool Pinned { get; set; }
+
+    /// <summary>End of the mute as Unix milliseconds, <c>0</c> when never muted, <c>-1</c> when muted forever; a past value means the mute expired.</summary>
+    [SerializeOrder(17)]
+    public long MutedUntilUnixMs { get; set; }
+
+    /// <summary>Whether the conversation is manually marked unread.</summary>
+    [SerializeOrder(18)]
+    public bool ManualUnread { get; set; }
 }

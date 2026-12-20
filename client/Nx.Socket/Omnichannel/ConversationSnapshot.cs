@@ -25,6 +25,9 @@ namespace Nx.Socket.Omnichannel;
 /// <param name="TagIds">Wire field of the same name.</param>
 /// <param name="Kind">Whether the conversation is a direct thread or a multi-party group.</param>
 /// <param name="GroupMemberCount">Participant count for a group; 0 when unknown or for direct conversations.</param>
+/// <param name="Pinned">Whether the conversation is pinned (shared by every member of the channel account).</param>
+/// <param name="MutedUntilUnixMs">Mute end in Unix milliseconds; 0 never muted, -1 muted forever.</param>
+/// <param name="ManualUnread">Whether the conversation is manually marked unread.</param>
 public sealed record ConversationSnapshot(
     Guid ConversationId,
     Guid ChannelAccountId,
@@ -40,4 +43,7 @@ public sealed record ConversationSnapshot(
     IReadOnlyList<Guid> AssigneeMemberIds,
     IReadOnlyList<Guid> TagIds,
     ChannelConversationKind Kind = ChannelConversationKind.Direct,
-    int GroupMemberCount = 0);
+    int GroupMemberCount = 0,
+    bool Pinned = false,
+    long MutedUntilUnixMs = 0,
+    bool ManualUnread = false);

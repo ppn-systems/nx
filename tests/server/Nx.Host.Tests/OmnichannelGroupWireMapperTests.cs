@@ -51,6 +51,43 @@ public sealed class OmnichannelGroupWireMapperTests
     }
 
     [Fact]
+    public void ToWire_Conversation_CarriesMarkers()
+    {
+        DateTimeOffset until = DateTimeOffset.FromUnixTimeMilliseconds(1_800_000_000_123);
+
+        ConversationWire timed = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Group, 3, new ConversationMarkerState { Pinned = true, MutedUntil = until, ManualUnread = true }));
+        ConversationWire forever = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Group, 3, new ConversationMarkerState { MutedUntil = ConversationMarkerPolicy.MuteForever }));
+        ConversationWire none = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Group, 3));
+
+        Assert.True(timed.Pinned);
+        Assert.Equal(1_800_000_000_123L, timed.MutedUntilUnixMs);
+        Assert.True(timed.ManualUnread);
+        Assert.Equal(-1L, forever.MutedUntilUnixMs);
+        Assert.False(forever.Pinned);
+        Assert.False(none.Pinned);
+        Assert.Equal(0L, none.MutedUntilUnixMs);
+        Assert.False(none.ManualUnread);
+    }
+
+    [Fact]
+    public void ToGroupEventWire_KeepsMarkers_AndStillZeroesReadFields()
+    {
+        ConversationSummary summary = Summary(ChannelConversationKind.Direct, 0, new ConversationMarkerState { Pinned = true, MutedUntil = ConversationMarkerPolicy.MuteForever, ManualUnread = true }) with
+        {
+            LastReadSeq = 9,
+            UnreadCount = 4,
+        };
+
+        ConversationWire wire = OmnichannelWireMapper.ToGroupEventWire(summary);
+
+        Assert.True(wire.Pinned);
+        Assert.Equal(-1L, wire.MutedUntilUnixMs);
+        Assert.True(wire.ManualUnread);
+        Assert.Equal(0L, wire.LastReadSeq);
+        Assert.Equal(0, wire.UnreadCount);
+    }
+
+    [Fact]
     public void ToWire_DirectConversation_HasKindDirectAndEmptySender()
     {
         ConversationWire conversation = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Direct, 0));
@@ -68,7 +105,7 @@ public sealed class OmnichannelGroupWireMapperTests
         Assert.Equal(string.Empty, message.SenderDisplayName);
     }
 
-    private static ConversationSummary Summary(ChannelConversationKind kind, int members)
+    private static ConversationSummary Summary(ChannelConversationKind kind, int members, ConversationMarkerState? marker = null)
         => new()
         {
             Conversation = new ConversationRecord
@@ -83,5 +120,6 @@ public sealed class OmnichannelGroupWireMapperTests
                 GroupMemberCount = members,
             },
             ContactDisplayName = "Nhóm",
+            Marker = marker ?? new ConversationMarkerState(),
         };
 }

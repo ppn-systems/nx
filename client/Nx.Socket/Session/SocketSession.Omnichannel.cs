@@ -204,7 +204,7 @@ public sealed partial class SocketSession
         return result;
     }
 
-    private static ConversationSnapshot CopyConversation(ConversationWire w)
+    internal static ConversationSnapshot CopyConversation(ConversationWire w)
         => new(
             w.ConversationId,
             w.ChannelAccountId,
@@ -220,7 +220,10 @@ public sealed partial class SocketSession
             [.. w.AssigneeMemberIds ?? []],
             [.. w.TagIds ?? []],
             w.Kind,
-            Math.Max(0, w.GroupMemberCount));
+            Math.Max(0, w.GroupMemberCount),
+            w.Pinned,
+            w.MutedUntilUnixMs,
+            w.ManualUnread);
 
     private static ChannelMessageSnapshot[] CopyChannelMessages(ChannelMessageWire[]? wire)
     {
