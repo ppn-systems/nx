@@ -11,6 +11,7 @@ using Nx.Client.Sessions;
 using Nx.Client.Sessions.Abstractions;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Socket.Abstractions;
 using Nx.Socket.Session;
 using Nx.Socket.Trust;
 using Nx.UI.Core.Abstractions;
@@ -33,6 +34,8 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
     private readonly IScopeKeyStore? _scopeKeyStore;
     private readonly ISessionTokenVault _vault;
 
+    private readonly Func<string, string, ISocketSession> _socketFactory;
+
     /// <summary>Initializes a new <see cref="ServerConnectionGateway"/>.</summary>
     public ServerConnectionGateway(
         IKnownHostStore knownHosts,
@@ -40,9 +43,23 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         LocalizationService? localization = null,
         IScopeKeyStore? scopeKeyStore = null,
         ISessionTokenVault? sessionVault = null)
+        : this(knownHosts, static (url, key) => CreateSocket(url, key), time, localization, scopeKeyStore, sessionVault)
+    {
+    }
+
+    /// <summary>Initializes a new <see cref="ServerConnectionGateway"/> with an explicit socket factory (test seam).</summary>
+    internal ServerConnectionGateway(
+        IKnownHostStore knownHosts,
+        Func<string, string, ISocketSession> socketFactory,
+        TimeProvider? time = null,
+        LocalizationService? localization = null,
+        IScopeKeyStore? scopeKeyStore = null,
+        ISessionTokenVault? sessionVault = null)
     {
         ArgumentNullException.ThrowIfNull(knownHosts);
+        ArgumentNullException.ThrowIfNull(socketFactory);
         _knownHosts = knownHosts;
+        _socketFactory = socketFactory;
         _loc = localization ?? new LocalizationService();
         _time = time ?? TimeProvider.System;
         _scopeKeyStore = scopeKeyStore;
@@ -151,7 +168,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         ArgumentNullException.ThrowIfNull(email);
         ArgumentNullException.ThrowIfNull(password);
 
-        SocketSession? session = CreateSocket(server.WebSocketUrl, server.ServerPublicKeyHex);
+        ISocketSession? session = _socketFactory(server.WebSocketUrl, server.ServerPublicKeyHex);
         SessionLifecycle? lifecycle = null;
         ILocalWorkspaceStore? localStore = null;
 
@@ -232,7 +249,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
             return null;
         }
 
-        SocketSession? session = null;
+        ISocketSession? session = null;
         SessionLifecycle? lifecycle = null;
         ILocalWorkspaceStore? localStore = null;
         try
@@ -268,7 +285,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 EffectivePermissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             };
 
-            session = CreateSocket(server.WebSocketUrl, server.ServerPublicKeyHex);
+            session = _socketFactory(server.WebSocketUrl, server.ServerPublicKeyHex);
             localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, ct).ConfigureAwait(false);
             lifecycle = new SessionLifecycle(
                 new SocketSessionTransport(session),
@@ -330,7 +347,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
             Build = ClientBuildInfo.Version,
         });
 
-    private static async ValueTask DisposeAllAsync(SessionLifecycle? lifecycle, SocketSession? session, ILocalWorkspaceStore? localStore)
+    private static async ValueTask DisposeAllAsync(SessionLifecycle? lifecycle, ISocketSession? session, ILocalWorkspaceStore? localStore)
     {
         if (lifecycle is not null)
         {

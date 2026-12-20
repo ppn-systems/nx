@@ -45,7 +45,6 @@ public sealed class RoomSharingBlockedOrganizationAdminHeadlessTests
                         // The caller is not a room moderator; only the organization flag can enable the toggle.
                         vm.CanManageActiveRoom = false;
                         showcase.SetOrganizationAdmin(true);
-                        vm.RoomActions.SharingBlocked.Refresh();
 
                         ConversationDetailsView view = new() { DataContext = vm, Width = 292 };
                         Window window = HeadlessWindows.Track(new Window { Width = 292, Height = 900, Content = view });
@@ -57,7 +56,6 @@ public sealed class RoomSharingBlockedOrganizationAdminHeadlessTests
                             Assert.True(toggle.IsEnabled);
 
                             showcase.SetOrganizationAdmin(false);
-                            vm.RoomActions.SharingBlocked.Refresh();
                             Pump();
                             Assert.False(toggle.IsEnabled);
                         }

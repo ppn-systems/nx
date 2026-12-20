@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -12,6 +13,12 @@ namespace Nx.UI.Core.Abstractions;
 /// </summary>
 public interface IAccountWorkspaceSession
 {
+    /// <summary>
+    /// Raised after the server-computed organization Admin/Owner flag of <c>Account</c> changed
+    /// (permission push or re-authentication); the argument is the new flag.
+    /// </summary>
+    event Action<bool>? OrganizationAdminChanged;
+
     /// <summary>Changes the signed-in member's own password and optionally revokes other device sessions.</summary>
     Task<OpStatus> ChangeOwnPasswordAsync(
         string currentPassword,

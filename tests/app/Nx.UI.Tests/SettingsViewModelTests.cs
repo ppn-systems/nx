@@ -855,6 +855,12 @@ public sealed class SettingsViewModelTests
             remove { }
         }
 
+        public event Action<bool>? OrganizationAdminChanged
+        {
+            add { }
+            remove { }
+        }
+
         public event Action<OmnichannelPermissionSet>? OmnichannelPermissionsChanged
         {
             add { }

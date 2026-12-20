@@ -17,6 +17,38 @@ public sealed class RoomSettingsAccessSharedRuleTests
         => File.ReadAllText(Path.Combine([RepositoryLayout.Root, .. parts]));
 
     [Fact]
+    public void OrganizationAdminChanged_IsAbstractSessionEvent_RaisedAndSubscribed()
+    {
+        string port = Source("ui", "Nx.UI.Core", "Abstractions", "IAccountWorkspaceSession.cs");
+        Assert.Contains("event Action<bool>? OrganizationAdminChanged;", port, StringComparison.Ordinal);
+        Assert.DoesNotContain("OrganizationAdminChanged =>", port, StringComparison.Ordinal);
+        Assert.DoesNotContain("OrganizationAdminChanged {", port, StringComparison.Ordinal);
+
+        string session = Source("app", "Nx.Shell", "Services", "SocketWorkspaceSession.Connection.cs");
+        string pushBody = Body(session, "private void OnOrganizationAdminPush(");
+        Assert.Contains("OrganizationAdminChanged?.Invoke(", pushBody, StringComparison.Ordinal);
+
+        string workspace = Source("ui", "Nx.UI.ViewModels", "Workspace", "WorkspaceViewModel.cs");
+        Assert.Contains("_session.OrganizationAdminChanged +=", workspace, StringComparison.Ordinal);
+        Assert.Contains("_session.OrganizationAdminChanged -=", workspace, StringComparison.Ordinal);
+        string handler = Body(workspace, "private void OnSessionOrganizationAdminChanged(");
+        Assert.Contains("SharingBlocked.Refresh()", handler, StringComparison.Ordinal);
+
+        string omnichannel = Source("ui", "Nx.UI.ViewModels", "Workspace", "WorkspaceViewModel.Omnichannel.cs");
+        Assert.DoesNotContain("SharingBlocked", omnichannel, StringComparison.Ordinal);
+    }
+
+    private static string Body(string source, string signature)
+    {
+        int start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, signature);
+        int next = source.IndexOf("\n    private ", start + signature.Length, StringComparison.Ordinal);
+        int nextPublic = source.IndexOf("\n    public ", start + signature.Length, StringComparison.Ordinal);
+        int end = new[] { next, nextPublic, source.Length }.Where(i => i >= 0).Min();
+        return source[start..end];
+    }
+
+    [Fact]
     public void RoomAuthorizer_DelegatesToSharedRule()
     {
         string source = Source("server", "Nx.Domain", "Chat", "RoomAuthorizer.cs");

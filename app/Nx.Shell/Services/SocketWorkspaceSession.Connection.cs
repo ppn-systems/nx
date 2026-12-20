@@ -55,19 +55,36 @@ public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspace
 
     private void OnLifecycleEnded(SessionEndReason reason) => this.SessionEnded?.Invoke();
 
+    /// <inheritdoc />
+    public event Action<bool>? OrganizationAdminChanged;
+
     private void OnLifecycleAuthenticated(SessionPrincipal principal)
     {
+        bool previousOrganizationAdmin = this.Account.IsOrganizationAdmin;
         this.Account = this.Account with
         {
             DisplayName = principal.DisplayName,
             EffectivePermissions = new HashSet<string>(principal.EffectivePermissions, StringComparer.OrdinalIgnoreCase),
             IsOrganizationAdmin = principal.IsOrganizationAdmin,
         };
+        if (previousOrganizationAdmin != principal.IsOrganizationAdmin)
+        {
+            this.OrganizationAdminChanged?.Invoke(principal.IsOrganizationAdmin);
+        }
+
         this.OnMemberPermissionsPush([.. principal.EffectivePermissions]);
     }
 
     private void OnOrganizationAdminPush(bool isOrganizationAdmin)
-        => this.Account = this.Account with { IsOrganizationAdmin = isOrganizationAdmin };
+    {
+        if (this.Account.IsOrganizationAdmin == isOrganizationAdmin)
+        {
+            return;
+        }
+
+        this.Account = this.Account with { IsOrganizationAdmin = isOrganizationAdmin };
+        this.OrganizationAdminChanged?.Invoke(isOrganizationAdmin);
+    }
 
     private async ValueTask DetachLifecycleAsync()
     {
