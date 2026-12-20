@@ -436,7 +436,6 @@ public sealed class InboundEventProcessorTests
             ChannelAccountId = Guid.CreateVersion7(),
             ProviderEventKey = "msg:m1",
             PayloadJson = payloadJson,
-            ReceivedAt = DateTimeOffset.UnixEpoch,
             Attempts = attempts,
         };
 
@@ -564,7 +563,6 @@ public sealed class InboundEventProcessorIngestTests
             ChannelAccountId = Guid.CreateVersion7(),
             ProviderEventKey = "msg:m1",
             PayloadJson = payloadJson,
-            ReceivedAt = DateTimeOffset.UnixEpoch,
             Attempts = 1,
         };
 

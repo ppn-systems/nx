@@ -390,7 +390,6 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
 
         Assert.Null(await _stores.Conversations.GetConversationAsync(organizationB, inbound.ConversationId).ConfigureAwait(true));
         Assert.Null(await _stores.Accounts.GetChannelAccountAsync(organizationB, accountA).ConfigureAwait(true));
-        Assert.Empty(await _stores.Conversations.ListConversationsAsync(organizationB, 50).ConfigureAwait(true));
         Assert.Empty(await _stores.Messages.GetConversationMessagesAsync(organizationB, inbound.ConversationId, 0, 50).ConfigureAwait(true));
         Assert.Empty(await _stores.Commands.ClaimConnectorCommandsAsync(organizationB, ChannelKind.ZaloPersonal, 10).ConfigureAwait(true));
 

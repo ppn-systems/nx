@@ -14,7 +14,7 @@ internal static class PushSql
 {
     private const string DeviceColumns = """
         organization_id, id, member_id, device_session_id, provider, platform, token, app_id, locale,
-               created_at, updated_at, last_success_at, invalidated_at
+               created_at, updated_at, invalidated_at
         """;
 
     // ---- Global (no RLS) registry read: allowlisted in SqlTenantIsolationGuardTests ----
@@ -93,12 +93,6 @@ internal static class PushSql
         """;
 
     // ---- Devices ----
-
-    internal const string MarkDeviceSuccess = """
-        UPDATE push_device
-        SET last_success_at = $3
-        WHERE organization_id = $1 AND id = $2;
-        """;
 
     internal const string InvalidateDevice = """
         UPDATE push_device

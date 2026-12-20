@@ -56,22 +56,20 @@ public sealed partial class InMemoryChatStore
         }
     }
 
-    public Task<bool> CanSendDirectMessageAsync(
+    public bool CanSendDirectMessage(
         OrganizationId organizationId,
         MemberId senderId,
-        MemberId recipientId,
-        CancellationToken ct = default)
+        MemberId recipientId)
     {
-        _ = ct;
         lock (_gate)
         {
             (MemberId low, MemberId high) = ChatDomainPolicy.OrderDirectPairCanonical(senderId, recipientId);
             if (_friendships.ContainsKey((organizationId, low, high)))
             {
-                return Task.FromResult(true);
+                return true;
             }
 
-            return Task.FromResult(!_allowStrangerMessages.TryGetValue((organizationId, recipientId), out bool allowed) || allowed);
+            return !_allowStrangerMessages.TryGetValue((organizationId, recipientId), out bool allowed) || allowed;
         }
     }
 

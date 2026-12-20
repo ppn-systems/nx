@@ -455,7 +455,6 @@ public sealed class OmnichannelInboundWorkerIsolationTests
             PayloadJson = JsonSerializer.Serialize(
                 new ZaloInboundPayload(99, "thread-1", "uid-1", "Khách Hàng", "m1", "c1", "chat.text", 1_800_000_000_000, false, "text", []),
                 OmnichannelPayloadJsonContext.Default.ZaloInboundPayload),
-            ReceivedAt = DateTimeOffset.UnixEpoch,
             Attempts = 1,
         };
 

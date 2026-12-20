@@ -25,9 +25,6 @@ public sealed record InboundEventRecord
     /// <summary>Provider payload as JSON.</summary>
     public required string PayloadJson { get; init; }
 
-    /// <summary>UTC receive time.</summary>
-    public DateTimeOffset ReceivedAt { get; init; }
-
     /// <summary>Processing attempts so far.</summary>
     public int Attempts { get; init; }
 

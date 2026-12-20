@@ -19,20 +19,6 @@ internal static partial class ChatSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
-    internal const string CanSendDirectMessage = """
-        SELECT EXISTS (
-            SELECT 1
-            FROM friendship
-            WHERE organization_id = $1
-              AND member_low_id = LEAST($2, $3)
-              AND member_high_id = GREATEST($2, $3)
-        ) OR COALESCE((
-            SELECT allow_stranger_messages
-            FROM member
-            WHERE organization_id = $1 AND id = $3
-        ), false);
-        """;
-
     internal const string AreFriends = """
         SELECT EXISTS (
             SELECT 1

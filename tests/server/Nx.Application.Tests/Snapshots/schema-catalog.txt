@@ -390,7 +390,6 @@ column | push_device.created_at timestamp with time zone notnull=true gen= ident
 column | push_device.device_session_id uuid notnull=false gen= ident= default= collation=-
 column | push_device.id uuid notnull=true gen= ident= default= collation=-
 column | push_device.invalidated_at timestamp with time zone notnull=false gen= ident= default= collation=-
-column | push_device.last_success_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | push_device.locale text notnull=true gen= ident= default='vi-VN'::text collation="default"
 column | push_device.member_id uuid notnull=true gen= ident= default= collation=-
 column | push_device.organization_id uuid notnull=true gen= ident= default= collation=-
