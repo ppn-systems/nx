@@ -540,6 +540,18 @@ internal static class OmnichannelSql
         RETURNING message_id, state, kind, part;
         """;
 
+    // Batched permanent failure of claimed jobs; same guard as FailOutboundJob, one statement for the whole id list.
+    internal const string FailOutboundJobs = $"""
+        UPDATE omni_outbound_job
+        SET state = {OutboundJobStateFailed},
+            last_error = $3,
+            claimed_at = NULL,
+            send_started_at = NULL,
+            updated_at = now()
+        WHERE organization_id = $1 AND id = ANY($2) AND state = {OutboundJobStateSending}
+        RETURNING message_id, kind, part;
+        """;
+
     internal const string MarkOutboundSendStarted = $"""
         UPDATE omni_outbound_job
         SET send_started_at = now(), updated_at = now()

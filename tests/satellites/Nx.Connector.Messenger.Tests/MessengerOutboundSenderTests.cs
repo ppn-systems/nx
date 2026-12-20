@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
@@ -375,8 +376,23 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         await _sender.FailPendingAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, first.Id, "account_not_active", null, Arg.Any<CancellationToken>());
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, second.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobsAsync(
+            _organization,
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Contains(first.Id) && ids.Contains(second.Id)),
+            "account_not_active",
+            Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
+    }
+
+    [Fact]
+    public async Task FailPending_WithNoClaimedJobs_MakesNoFailCall()
+    {
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+
+        await _sender.FailPendingAsync(_organization, _account, default).ConfigureAwait(true);
+
+        _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobsAsync(default, default!, default!, default);
+        _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
     }
 
     [Fact]

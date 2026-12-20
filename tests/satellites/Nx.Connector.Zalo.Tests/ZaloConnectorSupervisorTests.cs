@@ -104,7 +104,11 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobsAsync(
+            _organization,
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(job.Id)),
+            "account_not_active",
+            Arg.Any<CancellationToken>());
         _ = _leases.DidNotReceiveWithAnyArgs().TryAcquireAsync(default!, default);
         Assert.False(_registry.IsManaged(_account));
     }
@@ -122,6 +126,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
 
         Assert.True(_registry.IsManaged(_account));
         _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
+        _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobsAsync(default, default!, default!, default);
 
         await _registry.StopAllAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(true);
     }

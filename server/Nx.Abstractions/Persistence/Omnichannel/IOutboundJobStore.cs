@@ -41,6 +41,13 @@ public interface IOutboundJobStore
     Task FailOutboundJobAsync(OrganizationId organizationId, Guid jobId, string errorMessage, DateTimeOffset? retryAt, CancellationToken ct = default);
 
     /// <summary>
+    /// Permanently fails every listed job that is still claimed (<c>Sending</c>) in one transaction; a job in any other state is
+    /// left untouched. The message of a failed send job is marked failed and the dependent text part of a failed attachment part
+    /// is failed, exactly as <see cref="FailOutboundJobAsync"/> does with a null retry time. Empty <paramref name="jobIds"/> is a no-op.
+    /// </summary>
+    Task FailOutboundJobsAsync(OrganizationId organizationId, IReadOnlyCollection<Guid> jobIds, string errorMessage, CancellationToken ct = default);
+
+    /// <summary>
     /// Fencing token: records that the provider call of a claimed job is about to start. Returns <see langword="true"/> only
     /// when this call moved a job that is still sending and had not started; <see langword="false"/> means the job was
     /// reclaimed, finished or started elsewhere and the caller must not send.

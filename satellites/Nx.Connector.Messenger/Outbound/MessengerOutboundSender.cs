@@ -139,15 +139,15 @@ internal sealed class MessengerOutboundSender
             IReadOnlyList<OutboundJobRecord> jobs = await _jobs
                 .ClaimOutboundJobsAsync(organizationId, channelAccountId, ClaimLimit, ct)
                 .ConfigureAwait(false);
-            foreach (OutboundJobRecord job in jobs)
+            if (jobs.Count == 0)
             {
-                await this.FailAsync(organizationId, job, "account_not_active", false, ct).ConfigureAwait(false);
+                return;
             }
 
-            if (jobs.Count > 0)
-            {
-                _logger.PendingJobsFailed(channelAccountId, jobs.Count);
-            }
+            await _jobs
+                .FailOutboundJobsAsync(organizationId, [.. jobs.Select(static j => j.Id)], "account_not_active", ct)
+                .ConfigureAwait(false);
+            _logger.PendingJobsFailed(channelAccountId, jobs.Count);
         }
         finally
         {

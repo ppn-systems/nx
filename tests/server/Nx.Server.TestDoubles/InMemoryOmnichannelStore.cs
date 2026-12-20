@@ -879,34 +879,52 @@ public sealed class InMemoryOmnichannelStore :
     {
         lock (_gate)
         {
-            int index = _jobs.FindIndex(j => j.OrganizationId == organizationId && j.Id == jobId && j.State == OutboundJobState.Sending);
-            if (index < 0)
-            {
-                return Task.CompletedTask;
-            }
+            this.FailOutboundJobLocked(organizationId, jobId, errorMessage, retryAt);
+            return Task.CompletedTask;
+        }
+    }
 
-            OutboundJobRecord job = _jobs[index];
-            bool permanent = retryAt is null;
-            _jobs[index] = job with { State = permanent ? OutboundJobState.Failed : OutboundJobState.Pending, LastError = errorMessage, DueAt = retryAt ?? job.DueAt };
-            _ = _sendStarted.Remove(jobId);
-            if (permanent && job.Kind == OutboundJobKind.Send)
+    public Task FailOutboundJobsAsync(OrganizationId organizationId, IReadOnlyCollection<Guid> jobIds, string errorMessage, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(jobIds);
+        lock (_gate)
+        {
+            foreach (Guid jobId in jobIds)
             {
-                bool anySendPartSent = _jobs.Exists(j => j.OrganizationId == organizationId && j.MessageId == job.MessageId && j.Kind == OutboundJobKind.Send && j.State == OutboundJobState.Sent);
-                this.UpdateMessage(organizationId, job.MessageId, m => m.DeliveryState == DeliveryState.Sent ? m : m with { DeliveryState = anySendPartSent ? DeliveryState.PartiallySent : DeliveryState.Failed });
-                if (this.PartOf(jobId) == OutboundPart.Attachment)
-                {
-                    for (int i = 0; i < _jobs.Count; i++)
-                    {
-                        OutboundJobRecord text = _jobs[i];
-                        if (text.MessageId == job.MessageId && text.Kind == OutboundJobKind.Send && text.State == OutboundJobState.Pending && this.PartOf(text.Id) == OutboundPart.Text)
-                        {
-                            _jobs[i] = text with { State = OutboundJobState.Failed, LastError = "previous_part_failed" };
-                        }
-                    }
-                }
+                this.FailOutboundJobLocked(organizationId, jobId, errorMessage, null);
             }
 
             return Task.CompletedTask;
+        }
+    }
+
+    private void FailOutboundJobLocked(OrganizationId organizationId, Guid jobId, string errorMessage, DateTimeOffset? retryAt)
+    {
+        int index = _jobs.FindIndex(j => j.OrganizationId == organizationId && j.Id == jobId && j.State == OutboundJobState.Sending);
+        if (index < 0)
+        {
+            return;
+        }
+
+        OutboundJobRecord job = _jobs[index];
+        bool permanent = retryAt is null;
+        _jobs[index] = job with { State = permanent ? OutboundJobState.Failed : OutboundJobState.Pending, LastError = errorMessage, DueAt = retryAt ?? job.DueAt };
+        _ = _sendStarted.Remove(jobId);
+        if (permanent && job.Kind == OutboundJobKind.Send)
+        {
+            bool anySendPartSent = _jobs.Exists(j => j.OrganizationId == organizationId && j.MessageId == job.MessageId && j.Kind == OutboundJobKind.Send && j.State == OutboundJobState.Sent);
+            this.UpdateMessage(organizationId, job.MessageId, m => m.DeliveryState == DeliveryState.Sent ? m : m with { DeliveryState = anySendPartSent ? DeliveryState.PartiallySent : DeliveryState.Failed });
+            if (this.PartOf(jobId) == OutboundPart.Attachment)
+            {
+                for (int i = 0; i < _jobs.Count; i++)
+                {
+                    OutboundJobRecord text = _jobs[i];
+                    if (text.MessageId == job.MessageId && text.Kind == OutboundJobKind.Send && text.State == OutboundJobState.Pending && this.PartOf(text.Id) == OutboundPart.Text)
+                    {
+                        _jobs[i] = text with { State = OutboundJobState.Failed, LastError = "previous_part_failed" };
+                    }
+                }
+            }
         }
     }
 
