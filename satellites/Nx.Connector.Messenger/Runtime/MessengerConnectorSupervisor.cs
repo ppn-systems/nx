@@ -15,6 +15,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.Runtime;
+using Nx.Satellites.Runtime.Hosting;
 
 namespace Nx.Connector.Messenger.Runtime;
 
@@ -77,36 +78,23 @@ internal sealed class MessengerConnectorSupervisor
     internal static Action<Exception> CreateListenerErrorObserver(ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
-        return ex => logger.ListenerFailed(ex.GetType().Name);
+        return ConnectorRunLoop.ListenerErrorObserver(logger.ListenerFailed);
     }
 
     internal AccountPassPump<OrganizationId> Dispatcher => _dispatcher;
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled, then waits up to 10 seconds for running pumps.</summary>
-    public async Task RunAsync(CancellationToken ct)
-    {
-        Task listen = _listener.RunAsync([OutboundChannel, InboundChannel], this.OnNotificationAsync, this.SweepAsync, ct);
-        Task periodic = PeriodicSweep.RunAsync(_sweepInterval, _time, this.SweepAsync, _logger.SweepFailed, ct);
-        try
-        {
-            await Task.WhenAll(listen, periodic).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // Shutdown requested.
-        }
-        finally
-        {
-            try
-            {
-                await Task.WhenAll(_dispatcher.WhenIdleAsync(), _media.WhenIdleAsync()).WaitAsync(s_shutdownBudget, CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (TimeoutException)
-            {
-                // Bounded by the shutdown budget; unfinished never-started jobs are recovered by the lease sweep.
-            }
-        }
-    }
+    public Task RunAsync(CancellationToken ct)
+        => new ConnectorRunLoop(
+            _listener,
+            [OutboundChannel, InboundChannel],
+            this.OnNotificationAsync,
+            this.SweepAsync,
+            _sweepInterval,
+            _time,
+            _logger.SweepFailed,
+            () => Task.WhenAll(_dispatcher.WhenIdleAsync(), _media.WhenIdleAsync()),
+            s_shutdownBudget).RunAsync(ct);
 
     /// <summary>One full pass: signal active Facebook Page accounts, fail the queue of inactive ones.</summary>
     public async Task SweepAsync(CancellationToken ct)

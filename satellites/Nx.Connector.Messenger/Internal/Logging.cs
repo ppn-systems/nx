@@ -15,24 +15,6 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5401, Level = LogLevel.Information, Message = "Messenger connector stopped.")]
     public static partial void Stopped(this ILogger logger);
 
-    [LoggerMessage(EventId = 5402, Level = LogLevel.Warning, Message = "Recovered stale outbound jobs of account {ChannelAccountId}: {Requeued} requeued, {Failed} failed.")]
-    public static partial void OutboundJobsReclaimed(this ILogger logger, Guid channelAccountId, int requeued, int failed);
-
-    [LoggerMessage(EventId = 5403, Level = LogLevel.Warning, Message = "Outbound job {JobId} was reclaimed before its send started; nothing was sent.")]
-    public static partial void OutboundClaimLost(this ILogger logger, Guid jobId);
-
-    [LoggerMessage(EventId = 5404, Level = LogLevel.Information, Message = "Outbound job {JobId} finished as {Outcome}.")]
-    public static partial void OutboundFinished(this ILogger logger, Guid jobId, string outcome);
-
-    [LoggerMessage(EventId = 5405, Level = LogLevel.Error, Message = "Outbound job {JobId} faulted ({ErrorType}).")]
-    public static partial void OutboundJobFaulted(this ILogger logger, Guid jobId, string errorType);
-
-    [LoggerMessage(EventId = 5406, Level = LogLevel.Warning, Message = "Releasing unfinished outbound jobs of account {ChannelAccountId} failed ({ErrorType}); the lease sweep recovers them.")]
-    public static partial void OutboundReleaseFailed(this ILogger logger, Guid channelAccountId, string errorType);
-
-    [LoggerMessage(EventId = 5407, Level = LogLevel.Warning, Message = "Failing outbound job {JobId} after a fault did not succeed ({ErrorType}); the lease sweep recovers it.")]
-    public static partial void OutboundFailRecordingFailed(this ILogger logger, Guid jobId, string errorType);
-
     [LoggerMessage(EventId = 5408, Level = LogLevel.Warning, Message = "Outbound delivery pass for account {ChannelAccountId} failed ({ErrorType}); later signals still run.")]
     public static partial void OutboundPumpFailed(this ILogger logger, Guid channelAccountId, string errorType);
 
@@ -50,9 +32,6 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5413, Level = LogLevel.Warning, Message = "Graph call for outbound job {JobId} timed out; the outcome is unknown and the job is not retried.")]
     public static partial void OutboundSendTimedOut(this ILogger logger, Guid jobId);
-
-    [LoggerMessage(EventId = 5414, Level = LogLevel.Information, Message = "Failed {Count} pending outbound jobs of the inactive account {ChannelAccountId}.")]
-    public static partial void PendingJobsFailed(this ILogger logger, Guid channelAccountId, int count);
 
     [LoggerMessage(EventId = 5434, Level = LogLevel.Warning, Message = "Messenger media download failed (kind {Kind}, failure {Failure}).")]
     public static partial void MediaDownloadFailed(this ILogger logger, string kind, Nx.Satellites.Http.MediaDownloadFailure failure);
