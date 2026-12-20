@@ -70,7 +70,8 @@ internal static class InboxQuerySql
         ORDER BY c.id;
         """;
 
-    internal const string ResolveContact = """
+    // Recursive merge-chain walk shared by ResolveContact and GetContactProfile; ends at the closing parenthesis of the chain CTE.
+    private const string ResolveChain = """
         WITH RECURSIVE chain AS (
             SELECT c.id, c.merged_into_id, 0 AS depth
             FROM omni_contact AS c
@@ -80,7 +81,21 @@ internal static class InboxQuerySql
             FROM omni_contact AS n
             JOIN chain ON n.organization_id = $1 AND n.id = chain.merged_into_id
             WHERE chain.depth < 8)
+        """;
+
+    internal const string ResolveContact = $"""
+        {ResolveChain}
         SELECT id FROM chain WHERE merged_into_id IS NULL ORDER BY depth DESC LIMIT 1;
+        """;
+
+    // $1 organization, $2 contact id (any id on a merge chain)
+    internal const string GetContactProfile = $"""
+        {ResolveChain},
+        root AS (SELECT id FROM chain WHERE merged_into_id IS NULL ORDER BY depth DESC LIMIT 1)
+        SELECT ct.id, ct.display_name, ct.provider_display_name, COALESCE(ct.phone, ''), ct.phone_source, ct.avatar_object_id, ct.updated_at,
+               COALESCE((SELECT array_agg(v.id ORDER BY v.id) FROM omni_conversation AS v WHERE v.organization_id = $1 AND v.contact_id = ct.id), ARRAY[]::uuid[])
+        FROM root
+        JOIN omni_contact AS ct ON ct.organization_id = $1 AND ct.id = root.id;
         """;
 
     internal const string GetContact = """
