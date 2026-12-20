@@ -5,6 +5,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -109,6 +110,70 @@ public sealed class ChatReceiptsSettingCacheTests
         Assert.Equal(OpStatus.Ok, await settings.SetChatReceiptsEnabledAsync(admin, true).ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await _presence.SetTypingAsync(this.Context(caller), room, true, null).ConfigureAwait(true));
         Assert.Equal(2, _notifier.Typings);
+    }
+
+    [Fact]
+    public async Task MarkRoomRead_RepeatedAdvances_ReadsSettingOnceWithinTtl()
+    {
+        ReceiptHarness harness = this.CreateReceiptHarness(_cache);
+
+        await this.AdvanceAsync(harness, 5).ConfigureAwait(true);
+
+        Assert.Equal(5, harness.Presence.Receipts);
+        _ = await _organizations.Received(1).GetOrganizationAsync(_organization, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task MarkRoomRead_AfterInvalidate_RereadsSetting()
+    {
+        ReceiptHarness harness = this.CreateReceiptHarness(_cache);
+
+        await this.AdvanceAsync(harness, 1).ConfigureAwait(true);
+        _cache.Invalidate(_organization);
+        await this.AdvanceAsync(harness, 1).ConfigureAwait(true);
+
+        Assert.Equal(2, harness.Presence.Receipts);
+        _ = await _organizations.Received(2).GetOrganizationAsync(_organization, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task MarkRoomRead_AfterTtlExpiry_RereadsSetting()
+    {
+        ReceiptHarness harness = this.CreateReceiptHarness(_cache);
+
+        await this.AdvanceAsync(harness, 1).ConfigureAwait(true);
+        _time.Advance(s_ttl + TimeSpan.FromSeconds(1));
+        await this.AdvanceAsync(harness, 1).ConfigureAwait(true);
+
+        Assert.Equal(2, harness.Presence.Receipts);
+        _ = await _organizations.Received(2).GetOrganizationAsync(_organization, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task MarkRoomRead_SettingDisabledViaService_PublishesNoReceiptAfterInvalidation()
+    {
+        ReceiptHarness harness = this.CreateReceiptHarness(_cache);
+        OrganizationSettingsService settings = new(_identity, _time, _cache);
+        RequestContext admin = OrganizationUnitHarness.ContextWithPermissions(_organization, harness.Caller, Permissions.OrganizationSettingsManage);
+
+        await this.AdvanceAsync(harness, 1).ConfigureAwait(true);
+        Assert.Equal(1, harness.Presence.Receipts);
+
+        Assert.Equal(OpStatus.Ok, await settings.SetChatReceiptsEnabledAsync(admin, false).ConfigureAwait(true));
+        await this.AdvanceAsync(harness, 1).ConfigureAwait(true);
+
+        Assert.Equal(1, harness.Presence.Receipts);
+    }
+
+    [Fact]
+    public async Task MarkRoomRead_WithoutCache_UsesSingleFallbackReadPerReceipt()
+    {
+        ReceiptHarness harness = this.CreateReceiptHarness(null);
+
+        await this.AdvanceAsync(harness, 1).ConfigureAwait(true);
+
+        Assert.Equal(1, harness.Presence.Receipts);
+        _ = await _organizations.Received(1).GetOrganizationAsync(_organization, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -234,6 +299,72 @@ public sealed class ChatReceiptsSettingCacheTests
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ChatReceiptsSettingCache(_organizations, _time, TimeSpan.FromSeconds(-1)));
     }
 
+    private ReceiptHarness CreateReceiptHarness(ChatReceiptsSettingCache? cache)
+    {
+        (RoomId room, MemberId caller) = this.SeedRoom();
+        RecordingNotifier presence = new();
+        RoomMessagingService service = new(
+            _rooms,
+            _chat,
+            _members,
+            Substitute.For<IChatRealtimeNotifier>(),
+            _time,
+            NullLogger.Instance,
+            null,
+            new InMemorySendPrecheckStore(_chat, _chat, _identity),
+            _organizations,
+            presence,
+            cache);
+        MemberId peer = _chat.ListRoomMembersAsync(_organization, room).GetAwaiter().GetResult()
+            .First(m => m.MemberId != caller).MemberId;
+        return new ReceiptHarness(service, presence, room, caller) { Peer = peer };
+    }
+
+    private async Task AdvanceAsync(ReceiptHarness harness, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            long seq = ++harness.NextSeq;
+            _ = await _chat.AppendMessageAsync(
+                _organization,
+                new ChatStoreAppendRequest
+                {
+                    RoomId = harness.Room,
+                    CandidateMessageId = MessageId.NewVersion7(),
+                    SenderId = harness.Peer,
+                    ClientMessageId = Guid.CreateVersion7(),
+                    Kind = MessageKind.User,
+                    Body = $"m{seq}",
+                    MentionIds = [],
+                    NowUtc = _time.GetUtcNow(),
+                }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, await harness.Service.MarkRoomReadAsync(this.Context(harness.Caller), harness.Room, seq).ConfigureAwait(true));
+        }
+    }
+
+    private sealed class ReceiptHarness
+    {
+        public ReceiptHarness(RoomMessagingService service, RecordingNotifier presence, RoomId room, MemberId caller)
+        {
+            this.Service = service;
+            this.Presence = presence;
+            this.Room = room;
+            this.Caller = caller;
+        }
+
+        public RoomMessagingService Service { get; }
+
+        public RecordingNotifier Presence { get; }
+
+        public RoomId Room { get; }
+
+        public MemberId Caller { get; }
+
+        public MemberId Peer { get; set; }
+
+        public long NextSeq { get; set; }
+    }
+
     private void SeedOrganization(OrganizationId id, bool receiptsEnabled)
         => _identity.UpsertOrganizationAsync(new OrganizationRecord
         {
@@ -324,12 +455,18 @@ public sealed class ChatReceiptsSettingCacheTests
     {
         public int Typings { get; private set; }
 
+        public int Receipts { get; private set; }
+
         public Task PublishTypingAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, bool isTyping, ulong? excludeConnectionKey = null, CancellationToken ct = default)
         {
             this.Typings++;
             return Task.CompletedTask;
         }
 
-        public Task PublishReadReceiptAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, long lastReadSeq, CancellationToken ct = default) => Task.CompletedTask;
+        public Task PublishReadReceiptAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, long lastReadSeq, CancellationToken ct = default)
+        {
+            this.Receipts++;
+            return Task.CompletedTask;
+        }
     }
 }

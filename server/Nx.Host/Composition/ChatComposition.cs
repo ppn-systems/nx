@@ -58,7 +58,7 @@ internal static class ChatComposition
         ConnectionRoomBinder binder = new(stores.Rooms, memberDirectory, realtime);
         IOrganizationStore? organizationStore = organizations ?? memberDirectory as IOrganizationStore;
         IRoomPresenceNotifier? presenceNotifier = presence ?? realtime as IRoomPresenceNotifier;
-        RoomMessagingService messaging = new(stores.Rooms, stores.Timeline, memberDirectory, realtime, time, logger, storageStore, stores.SendPrecheck, organizationStore, presenceNotifier);
+        RoomMessagingService messaging = new(stores.Rooms, stores.Timeline, memberDirectory, realtime, time, logger, storageStore, stores.SendPrecheck, organizationStore, presenceNotifier, receiptsCache);
         RoomSyncService sync = new(stores.Rooms, stores.Timeline, memberDirectory, realtime, time);
         ConversationLabelService labels = new(stores.Labels, memberDirectory, realtime, time);
         RoomModerationService moderation = new(stores.Rooms, stores.Moderation, memberDirectory, realtime, realtime, time, storageStore);
