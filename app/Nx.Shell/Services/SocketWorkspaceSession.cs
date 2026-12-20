@@ -45,6 +45,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly TagSessionService _tags;
     private readonly ChannelContactSessionService _channelContacts;
     private readonly ReactionSessionService _reactions;
+    private readonly ChannelRecallSessionService _channelRecall;
     private readonly ChannelAccountRegistry _channelAccounts;
     private readonly MemberDirectoryService _memberDirectory;
     private readonly PushRegistrationCoordinator? _push;
@@ -77,6 +78,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _tags = new TagSessionService(socket, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket, this, _channelRoomStore);
         _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket, _channelRoomStore, _store, RoomSyncSessionService.CachedMessageLimit), new ChatReactionSessionService(socket, _store, RoomSyncSessionService.CachedMessageLimit), _channelRoomStore);
+        _channelRecall = new ChannelRecallSessionService(socket, _channelRoomStore, _time);
         _channelAccounts = new ChannelAccountRegistry(socket, this, _channelRoomStore);
         _memberDirectory = new MemberDirectoryService(socket, this);
         _messageActions = new MessageActionSessionService(socket);

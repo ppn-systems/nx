@@ -49,6 +49,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         "ChannelContactSessionService.cs",
         "ChannelContactMergeService.cs",
         "ChannelReactionSessionService.cs",
+        "ChannelRecallSessionService.cs",
         "ChannelAccountRegistry.cs",
         "MemberDirectoryService.cs",
         "OmnichannelColorMapper.cs",

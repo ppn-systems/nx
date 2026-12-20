@@ -109,6 +109,10 @@ public sealed partial class SocketSession
     public Task<OpStatus> ReactMessageAsync(Guid conversationId, Guid messageId, Reaction reaction, CancellationToken ct = default)
         => this.SendMutationAsync<ReactMessage>(req => PopulateReactMessage(req, conversationId, messageId, reaction), ct);
 
+    /// <inheritdoc />
+    public Task<OpStatus> RecallChannelMessageAsync(Guid conversationId, Guid messageId, CancellationToken ct = default)
+        => this.SendMutationAsync<RecallChannelMessage>(req => PopulateRecallChannelMessage(req, conversationId, messageId), ct);
+
     internal static void PopulateSendChannelMessage(SendChannelMessage req, Guid conversationId, Guid clientMessageId, string? body, Guid? attachmentObjectId)
     {
         req.ConversationId = conversationId;
@@ -122,6 +126,12 @@ public sealed partial class SocketSession
         req.ConversationId = conversationId;
         req.MessageId = messageId;
         req.Reaction = reaction;
+    }
+
+    internal static void PopulateRecallChannelMessage(RecallChannelMessage req, Guid conversationId, Guid messageId)
+    {
+        req.ConversationId = conversationId;
+        req.MessageId = messageId;
     }
 
     /// <inheritdoc />

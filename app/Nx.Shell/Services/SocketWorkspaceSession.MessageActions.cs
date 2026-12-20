@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.UI.Core.Models;
 
 namespace Nx.Shell.Services;
 
@@ -19,4 +20,8 @@ public sealed partial class SocketWorkspaceSession
     /// <inheritdoc />
     public Task<OpStatus> RecallMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
         => _messageActions.RecallMessageAsync(roomId, messageId, ct);
+
+    /// <inheritdoc />
+    public Task<ChannelRecallResult> RecallChannelMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+        => _channelRecall.RecallAsync(roomId, messageId, ct);
 }
