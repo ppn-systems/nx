@@ -68,6 +68,12 @@ public interface IRoomManagementSocketClient
     /// <summary>Clears the caller's own visible history up to <paramref name="upToRoomSeq"/>.</summary>
     Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default);
 
+    /// <summary>Hides one message for the caller only.</summary>
+    Task<OpStatus> HideMessageForMeAsync(
+        Guid roomId,
+        Guid messageId,
+        CancellationToken ct = default);
+
     /// <summary>Pins or unpins a message in a room.</summary>
     Task<OpStatus> SetMessagePinnedAsync(
         Guid roomId,

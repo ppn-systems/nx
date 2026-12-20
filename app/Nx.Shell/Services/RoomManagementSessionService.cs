@@ -25,6 +25,8 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     private readonly TimeProvider _time;
     private readonly MessageSearchSessionService _search;
     private readonly AttachmentSessionService _attachments;
+    private readonly ChannelRoomStore _channelRooms;
+    private readonly ILocalWorkspaceStore _store;
 
     public RoomManagementSessionService(
         ISocketSession socket,
@@ -43,6 +45,8 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         _socket = socket;
         _objectTransfer = objectTransfer;
         _time = time;
+        _channelRooms = channelRooms;
+        _store = store;
         _search = new MessageSearchSessionService(socket, localization, state);
         _attachments = new AttachmentSessionService(socket, objectTransfer, channelRooms, store, state, time);
     }
@@ -118,6 +122,23 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
 
     public Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
         => _socket.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct);
+
+    public async Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+    {
+        if (_channelRooms.Contains(roomId))
+        {
+            // Omnichannel rooms are not Postgres rooms: "delete for me" stays in-memory only for them.
+            return OpStatus.Ok;
+        }
+
+        OpStatus status = await _socket.HideMessageForMeAsync(roomId, messageId, ct).ConfigureAwait(false);
+        if (status == OpStatus.Ok)
+        {
+            await _store.DeleteMessageAsync(roomId, messageId, ct).ConfigureAwait(false);
+        }
+
+        return status;
+    }
 
     public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
         => _socket.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);

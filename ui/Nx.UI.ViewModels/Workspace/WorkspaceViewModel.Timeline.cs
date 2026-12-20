@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Timeline;
 
@@ -155,9 +156,18 @@ public sealed partial class WorkspaceViewModel
     }
 
     private void DeleteMessageForMeCore(Guid messageId)
+        => _ = this.DeleteMessageForMeAsync(messageId);
+
+    private async Task DeleteMessageForMeAsync(Guid messageId)
     {
         ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
         if (room is null)
+        {
+            return;
+        }
+
+        OpStatus status = await _session.HideMessageForMeAsync(room.RoomId, messageId).ConfigureAwait(true);
+        if (status != OpStatus.Ok)
         {
             return;
         }

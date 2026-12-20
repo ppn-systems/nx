@@ -44,6 +44,18 @@ public interface IRoomPreferenceStore
         CancellationToken ct = default);
 
     /// <summary>
+    /// Hides <paramref name="messageId"/> for <paramref name="memberId"/> only; true when the message exists in a room the
+    /// member belongs to (also when already hidden), false otherwise.
+    /// </summary>
+    Task<bool> HideMessageForMemberAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        MessageId messageId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Advances <c>cleared_before_seq</c> of every listed member of <paramref name="roomId"/> to at least
     /// <paramref name="upToRoomSeq"/> in one transaction; non-members are ignored; returns the rows updated.
     /// </summary>

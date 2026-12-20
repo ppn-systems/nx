@@ -135,6 +135,9 @@ public static class ChatOpCode
     /// <summary>Client request deleting a note or reminder from a room's board.</summary>
     public const ushort DeleteRoomBoardItem = 0x205A;
 
+    /// <summary>Client request hiding one message for the caller only.</summary>
+    public const ushort HideMessageForMe = 0x205C;
+
     /// <summary>Client request synchronizing personal contacts, friend requests, group invitations, and stranger privacy.</summary>
     public const ushort SyncContacts = 0x2060;
 

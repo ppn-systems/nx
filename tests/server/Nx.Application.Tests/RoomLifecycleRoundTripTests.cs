@@ -89,6 +89,9 @@ public sealed class RoomLifecycleRoundTripTests
             return inner.ClearRoomHistoryForMembersAsync(organizationId, roomId, memberIds, upToRoomSeq, ct);
         }
 
+        public Task<bool> HideMessageForMemberAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, MessageId messageId, DateTimeOffset nowUtc, CancellationToken ct = default)
+            => inner.HideMessageForMemberAsync(organizationId, roomId, memberId, messageId, nowUtc, ct);
+
         public Task<IReadOnlyList<RoomSummaryRecord>> ListMutualGroupsAsync(OrganizationId organizationId, MemberId callerId, MemberId peerId, CancellationToken ct = default)
             => inner.ListMutualGroupsAsync(organizationId, callerId, peerId, ct);
     }

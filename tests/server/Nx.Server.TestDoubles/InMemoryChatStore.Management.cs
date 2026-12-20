@@ -232,6 +232,32 @@ public sealed partial class InMemoryChatStore
         }
     }
 
+    private readonly HashSet<(OrganizationId Organization, MemberId Member, MessageId Message)> _hiddenMessages = [];
+
+    public Task<bool> HideMessageForMemberAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        MessageId messageId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        _ = nowUtc;
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_members.ContainsKey((organizationId, roomId, memberId))
+                || !_messages.TryGetValue((organizationId, roomId), out List<MessageRecord>? msgs)
+                || !msgs.Exists(m => m.Id == messageId))
+            {
+                return Task.FromResult(false);
+            }
+
+            _ = _hiddenMessages.Add((organizationId, memberId, messageId));
+            return Task.FromResult(true);
+        }
+    }
+
     public Task<int> ClearRoomHistoryForMembersAsync(
         OrganizationId organizationId,
         RoomId roomId,

@@ -359,6 +359,14 @@ public sealed partial class ShowcaseWorkspaceSession
     }
 
     /// <inheritdoc />
+    public Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+    {
+        _ = ct;
+        bool removed = _messages.TryGetValue(roomId, out List<ChatMessageItem>? list) && list.RemoveAll(m => m.MessageId == messageId) > 0;
+        return Task.FromResult(removed ? OpStatus.Ok : OpStatus.NotFound);
+    }
+
+    /// <inheritdoc />
     public Task<OpStatus> SetMessagePinnedAsync(
         Guid roomId,
         Guid messageId,

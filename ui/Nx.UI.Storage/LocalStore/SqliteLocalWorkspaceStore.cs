@@ -833,6 +833,30 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
+    public Task DeleteMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+    {
+        return this.RunAsync(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            using (SqliteCommand attachments = this.Command("DELETE FROM saved_attachments WHERE message_id = $message", tx))
+            {
+                _ = attachments.Parameters.AddWithValue("$message", Id(messageId));
+                _ = await attachments.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+            }
+
+            using (SqliteCommand delete = this.Command("DELETE FROM messages WHERE message_id = $message AND room_id = $room", tx))
+            {
+                _ = delete.Parameters.AddWithValue("$message", Id(messageId));
+                _ = delete.Parameters.AddWithValue("$room", Id(roomId));
+                _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+            }
+
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+        }, ct);
+    }
+
+    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposeRequested, 1) == 1)
