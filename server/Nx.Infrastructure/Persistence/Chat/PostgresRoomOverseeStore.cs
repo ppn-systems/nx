@@ -146,12 +146,7 @@ public sealed class PostgresRoomOverseeStore : IRoomOverseeStore
             }
 
             rows.Reverse();
-            IReadOnlyList<MessageRecord> mentioned = await ChatSessionQueries
-                .AttachMentionsAsync(session, organizationId, roomId, rows, ct)
-                .ConfigureAwait(false);
-            IReadOnlyList<MessageRecord> hydrated = await ReactionAggregateReader
-                .AttachPageAsync(session, organizationId, mentioned, viewer: null, ct)
-                .ConfigureAwait(false);
+            IReadOnlyList<MessageRecord> hydrated = await MessagePageHydrator.AttachCrossRoomPageAsync(session, organizationId, rows, viewer: null, ct).ConfigureAwait(false);
 
             long fromSeq = hydrated.Count > 0 ? hydrated[0].RoomSeq : 0;
             long toSeq = hydrated.Count > 0 ? hydrated[^1].RoomSeq : 0;
