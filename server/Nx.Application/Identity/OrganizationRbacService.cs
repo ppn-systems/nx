@@ -311,14 +311,11 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return OpStatus.NotFound;
         }
 
-        EffectivePermissionSet targetCurrent = await _resolver
-            .ResolveEffectivePermissionsAsync(targetMember, ct)
+        OpStatus authority = await MemberTargetAuthorityGuard.RequireAuthorityOverAsync(_resolver, context.Permissions, targetMember, ct)
             .ConfigureAwait(false);
-
-        if (!RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, targetCurrent.MaxPriority)
-            || !RoleAuthorizationPolicy.CallerHoldsAllEffectivePermissions(context.Permissions, targetCurrent))
+        if (authority != OpStatus.Ok)
         {
-            return OpStatus.Forbidden;
+            return authority;
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();

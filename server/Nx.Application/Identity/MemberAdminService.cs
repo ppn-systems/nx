@@ -376,16 +376,9 @@ public sealed class MemberAdminService : IMemberAdminService
             return (OpStatus.Conflict, null);
         }
 
-        EffectivePermissionSet targetPermissions = await _permissionResolver
-            .ResolveEffectivePermissionsAsync(target, ct)
+        OpStatus authority = await MemberTargetAuthorityGuard.RequireAuthorityOverAsync(_permissionResolver, context.Permissions, target, ct)
             .ConfigureAwait(false);
-        if (!RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, targetPermissions.MaxPriority)
-            || !RoleAuthorizationPolicy.CallerHoldsAllEffectivePermissions(context.Permissions, targetPermissions))
-        {
-            return (OpStatus.Forbidden, null);
-        }
-
-        return (OpStatus.Ok, target);
+        return authority == OpStatus.Ok ? (OpStatus.Ok, target) : (authority, null);
     }
 
     private async Task DisconnectAsync(
