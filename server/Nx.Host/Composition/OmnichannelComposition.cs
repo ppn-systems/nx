@@ -43,6 +43,7 @@ internal static class OmnichannelComposition
             MessageActions = new PostgresMessageActionStore(dataSource),
             MessageStates = new PostgresMessageStateStore(dataSource),
             Media = new PostgresMediaObjectStore(dataSource),
+            Markers = new PostgresConversationMarkerStore(dataSource),
         };
     }
 
@@ -111,6 +112,7 @@ internal static class OmnichannelComposition
         ConversationSyncService sync = new(stores.Conversations, stores.Messages, guard);
         ChannelAccountManagerService accountManager = new(stores.Accounts, memberDirectory, guard, time, logger);
         ConversationWorkflowService workflow = new(stores.Conversations, stores.Accounts, memberDirectory, guard, publisher);
+        ConversationMarkerService markers = new(stores.Markers, stores.Conversations, stores.Accounts, guard, realtime, logger, time);
         MediaAccess mediaAccess = CreateMediaAccess(stores, routing);
         OutboundMessageService outbound = new(
             stores.Conversations,
@@ -132,7 +134,7 @@ internal static class OmnichannelComposition
             guard,
             time);
 
-        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions, facebookPages);
+        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions, facebookPages, markers);
     }
 
     /// <summary>Creates the routing service.</summary>

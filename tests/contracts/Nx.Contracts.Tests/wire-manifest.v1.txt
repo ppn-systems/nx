@@ -141,6 +141,7 @@
 0x4015 Nx.Contracts.Omnichannel.S2C.SendChannelMessageReply | 0:Status:OpStatus | 1:MessageId:Guid | 2:Seq:Int64 | 3:CreatedAtUnixMs:Int64
 0x4016 Nx.Contracts.Omnichannel.C2S.AddInternalNote | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String
 0x4018 Nx.Contracts.Omnichannel.C2S.SetConversationAssignees | 0:ConversationId:Guid | 1:AssigneeMemberIds:Guid[]
+0x4019 Nx.Contracts.Omnichannel.C2S.SetConversationMarker | 0:ConversationId:Guid | 1:Kind:ConversationMarkerKind | 2:Enabled:Boolean | 3:MuteUntilUnixMs:Int64
 0x401C Nx.Contracts.Omnichannel.C2S.MarkConversationRead | 0:ConversationId:Guid | 1:UpToSeq:Int64
 0x4020 Nx.Contracts.Omnichannel.C2S.GetRoutingSettings | 0:ChannelAccountId:Guid
 0x4021 Nx.Contracts.Omnichannel.S2C.GetRoutingSettingsReply | 0:Status:OpStatus | 1:Settings:RoutingSettingsWire
@@ -181,6 +182,7 @@
 0x4806 Nx.Contracts.Omnichannel.S2C.QuickRepliesChangedEvent | 0:Scope:QuickReplyScope
 0x4807 Nx.Contracts.Omnichannel.S2C.ContactChangedEvent | 0:Contact:ContactWire
 0x4808 Nx.Contracts.Omnichannel.S2C.RoutingSettingsChangedEvent | 0:ChannelAccountId:Guid
+0x4809 Nx.Contracts.Omnichannel.S2C.ConversationMarkerChangedEvent | 0:ConversationId:Guid | 1:Pinned:Boolean | 2:MutedUntilUnixMs:Int64 | 3:ManualUnread:Boolean
 0x6000 Nx.Contracts.Storage.C2S.RequestObjectUpload | 0:Purpose:StorageObjectPurpose | 1:RoomId:Guid | 2:OriginalFileName:String | 3:ContentType:String | 4:SizeBytes:Int64 | 5:ImageWidth:Int32 | 6:ImageHeight:Int32
 0x6001 Nx.Contracts.Storage.S2C.RequestObjectUploadReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:SidecarBaseUrl:String | 3:PresignTicket:String | 4:ExpiresAtUnixMs:Int64
 0x6002 Nx.Contracts.Storage.C2S.CompleteObjectUpload | 0:ObjectId:Guid

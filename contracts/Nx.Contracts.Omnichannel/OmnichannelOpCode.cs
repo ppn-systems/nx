@@ -62,6 +62,9 @@ public static class OmnichannelOpCode
     /// <summary>Client request replacing conversation assignees. Replies with <c>MutationResult</c>.</summary>
     public const ushort SetConversationAssignees = 0x4018;
 
+    /// <summary>Client request setting pin, mute or manual-unread of a conversation. Replies with <c>MutationResult</c>.</summary>
+    public const ushort SetConversationMarker = 0x4019;
+
     /// <summary>Client request marking a conversation read. Replies with <c>MutationResult</c>.</summary>
     public const ushort MarkConversationRead = 0x401C;
 
@@ -181,4 +184,7 @@ public static class OmnichannelOpCode
 
     /// <summary>Unsolicited server push reporting changed routing settings.</summary>
     public const ushort RoutingSettingsChangedEvent = 0x4808;
+
+    /// <summary>Unsolicited server push reporting the pin, mute and manual-unread state of a conversation.</summary>
+    public const ushort ConversationMarkerChangedEvent = 0x4809;
 }

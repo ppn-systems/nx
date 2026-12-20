@@ -45,6 +45,8 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
     private readonly IZaloLeaseManager _leases = Substitute.For<IZaloLeaseManager>();
     private readonly FakeTimeProvider _time = new();
     private readonly ZaloRuntimeRegistry _registry;
+    private CancellationTokenSource? _runCts;
+    private Task? _run;
     private readonly ZaloConnectorSupervisor _supervisor;
     private readonly TaskCompletionSource _listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -93,7 +95,28 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
 
     public Task InitializeAsync() => Task.CompletedTask;
 
-    public async Task DisposeAsync() => await _registry.StopAllAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+    public async Task DisposeAsync()
+    {
+        if (_runCts is not null)
+        {
+            await _runCts.CancelAsync().ConfigureAwait(false);
+            if (_run is not null)
+            {
+                try
+                {
+                    await _run.WaitAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Expected: the run was cancelled.
+                }
+            }
+
+            _runCts.Dispose();
+        }
+
+        await _registry.StopAllAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+    }
 
     public void Dispose()
     {
@@ -180,6 +203,77 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         {
             _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, id, Arg.Any<int>(), Arg.Any<CancellationToken>());
         }
+    }
+
+    [Fact]
+    public async Task MarkerSwitchOff_NoMarkerChannelListened_NoFlushCalls()
+    {
+        IConversationMarkerPushStore pushes = Substitute.For<IConversationMarkerPushStore>();
+        (ZaloConnectorSupervisor supervisor, IReadOnlyList<string>? channels, Func<string, string, CancellationToken, Task>? onNotification) = await this.RunMarkerSupervisorAsync(null).ConfigureAwait(true);
+        using (supervisor)
+        {
+            Assert.Null(supervisor.MarkerPump);
+            Assert.DoesNotContain(ZaloConnectorSupervisor.MarkerChannel, channels!);
+            await onNotification!(ZaloConnectorSupervisor.MarkerChannel, $"{_organization.Value}:{Guid.NewGuid()}:{_account}", CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
+        }
+
+        _ = pushes.DidNotReceiveWithAnyArgs().ClaimDueMarkerPushesAsync(default, default, default, default);
+    }
+
+    [Fact]
+    public async Task MarkerSwitchOn_NotificationSignalsFlushForManagedAccountOnly()
+    {
+        IConversationMarkerPushStore pushes = Substitute.For<IConversationMarkerPushStore>();
+        _ = pushes.ClaimDueMarkerPushesAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<ConversationMarkerPush>());
+        ZaloConversationMarkerFlusher flusher = new(pushes, _accounts, _registry, Substitute.For<IZaloMarkerApi>(), _time, TimeSpan.FromSeconds(5), NullLogger.Instance);
+        (ZaloConnectorSupervisor supervisor, IReadOnlyList<string>? channels, Func<string, string, CancellationToken, Task>? onNotification) = await this.RunMarkerSupervisorAsync(flusher).ConfigureAwait(true);
+        using (supervisor)
+        {
+            Assert.Contains(ZaloConnectorSupervisor.MarkerChannel, channels!);
+            Assert.NotNull(supervisor.MarkerPump);
+
+            // Make the account managed through the regular sweep, then signal a managed and an unmanaged account.
+            _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>()).Returns([TestData.Account(_organization, _account)]);
+            _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
+            _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+            await _supervisor.SweepAsync(default).ConfigureAwait(true);
+            await this.WaitUntilSettledAsync().ConfigureAwait(true);
+            pushes.ClearReceivedCalls();
+            Guid stranger = Guid.CreateVersion7();
+
+            await onNotification!(ZaloConnectorSupervisor.MarkerChannel, $"{_organization.Value}:{Guid.NewGuid()}:{stranger}", CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
+            await onNotification(ZaloConnectorSupervisor.MarkerChannel, $"{_organization.Value}:{Guid.NewGuid()}:{_account}", CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
+            await supervisor.MarkerPump!.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+        }
+
+        _ = pushes.Received(1).ClaimDueMarkerPushesAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = pushes.DidNotReceive().ClaimDueMarkerPushesAsync(_organization, Arg.Is<Guid>(id => id != _account), Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    // Starts a second supervisor over the shared registry with a capturing listener; the run is left going until the test ends.
+    private async Task<(ZaloConnectorSupervisor Supervisor, IReadOnlyList<string>? Channels, Func<string, string, CancellationToken, Task>? OnNotification)> RunMarkerSupervisorAsync(ZaloConversationMarkerFlusher? flusher)
+    {
+        IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
+        IReadOnlyList<string>? channels = null;
+        Func<string, string, CancellationToken, Task>? onNotification = null;
+        TaskCompletionSource captured = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = listener
+            .RunAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                channels = call.Arg<IReadOnlyList<string>>();
+                onNotification = call.Arg<Func<string, string, CancellationToken, Task>>();
+                _ = captured.TrySetResult();
+                return Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>());
+            });
+        IZaloClientFactory factory = Substitute.For<IZaloClientFactory>();
+        ZaloCommandProcessor commands = new(_accounts, _commands, _states, factory, _api, _protector, _registry, _time, NullLogger.Instance);
+        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+        ZaloConnectorSupervisor supervisor = new(_accounts, _channelRegistry, listener, _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, flusher);
+        _runCts = new CancellationTokenSource();
+        _run = supervisor.RunAsync(_runCts.Token);
+        await captured.Task.WaitAsync(s_wait).ConfigureAwait(true);
+        return (supervisor, channels, onNotification);
     }
 
     // The first await proves the background runtime finished its account-store reads (it reached the listener);
