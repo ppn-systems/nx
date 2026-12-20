@@ -59,7 +59,7 @@ internal static class OmnichannelDataReaderMapper
             WaitingSince = await reader.ReadNullableDateTimeOffsetAsync(routingOrdinal, ct).ConfigureAwait(false),
             PreviousAssigneeMemberIds = await reader.GetFieldValueAsync<Guid[]>(routingOrdinal + 1, ct).ConfigureAwait(false),
             EscalationCount = reader.GetInt32(routingOrdinal + 2),
-            Kind = (ConversationKind)(byte)reader.GetInt16(kindOrdinal),
+            Kind = (ChannelConversationKind)(byte)reader.GetInt16(kindOrdinal),
             GroupMemberCount = reader.GetInt32(kindOrdinal + 1),
         };
     }

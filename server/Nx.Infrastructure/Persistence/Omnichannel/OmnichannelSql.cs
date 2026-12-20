@@ -310,7 +310,7 @@ internal static class OmnichannelSql
     internal const string UpdateGroupMemberCount = $"""
         UPDATE omni_conversation
         SET group_member_count = $3
-        WHERE organization_id = $1 AND id = $2 AND kind = {ConversationKindGroup} AND group_member_count <> $3;
+        WHERE organization_id = $1 AND id = $2 AND kind = {ChannelConversationKindGroup} AND group_member_count <> $3;
         """;
 
     internal const string InsertProviderMessage = $"""

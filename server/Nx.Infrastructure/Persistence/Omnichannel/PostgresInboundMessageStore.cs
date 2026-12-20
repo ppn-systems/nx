@@ -63,7 +63,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                     _ = await lockReader.ReadAsync(ct).ConfigureAwait(false);
                     conversationId = lockReader.GetGuid(0);
                     lastSeq = lockReader.GetInt64(1);
-                    if ((ConversationKind)(byte)lockReader.GetInt16(2) != input.Kind)
+                    if ((ChannelConversationKind)(byte)lockReader.GetInt16(2) != input.Kind)
                     {
                         // A group id and a user id share the thread key space; never mix kinds in one conversation.
                         throw new InvalidOperationException("conversation_kind_mismatch");
@@ -146,7 +146,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             }
 
             bool contactChanged = false;
-            if (input.Kind == ConversationKind.Group)
+            if (input.Kind == ChannelConversationKind.Group)
             {
                 // The group contact carries the group title only: never a sender's name, avatar or phone.
                 if (!string.IsNullOrWhiteSpace(input.DisplayName))

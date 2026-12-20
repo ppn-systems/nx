@@ -14,5 +14,5 @@ public static class ConversationOutboundPolicy
     /// <summary>Returns whether an agent send, quote, reaction, recall or seen may leave for a conversation of <paramref name="kind"/>.</summary>
     /// <param name="kind">The conversation kind.</param>
     /// <returns><see langword="true"/> for a direct conversation.</returns>
-    public static bool AcceptsAgentOutbound(ConversationKind kind) => kind == ConversationKind.Direct;
+    public static bool AcceptsAgentOutbound(ChannelConversationKind kind) => kind == ChannelConversationKind.Direct;
 }

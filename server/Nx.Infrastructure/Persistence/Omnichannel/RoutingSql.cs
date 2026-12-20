@@ -165,7 +165,7 @@ internal static class RoutingSql
             previous_assignee_member_ids = ARRAY[$3]::uuid[],
             escalation_count = 0,
             updated_at = $4
-        WHERE organization_id = $1 AND id = $2 AND state = {ConversationStateOpen} AND kind = {ConversationKindDirect} AND cardinality(assignee_member_ids) = 0;
+        WHERE organization_id = $1 AND id = $2 AND state = {ConversationStateOpen} AND kind = {ChannelConversationKindDirect} AND cardinality(assignee_member_ids) = 0;
         """;
 
     internal const string AddEscalationAssignee = $"""
@@ -190,7 +190,7 @@ internal static class RoutingSql
         WHERE organization_id = $1
           AND channel_account_id = $2
           AND state = {ConversationStateOpen}
-          AND kind = {ConversationKindDirect}
+          AND kind = {ChannelConversationKindDirect}
           AND cardinality(assignee_member_ids) = 0
           AND waiting_since IS NOT NULL
         ORDER BY waiting_since, id
@@ -212,7 +212,7 @@ internal static class RoutingSql
         WHERE c.organization_id = $1
           AND s.escalate_unread_after_minutes > 0
           AND c.state = {ConversationStateOpen}
-          AND c.kind = {ConversationKindDirect}
+          AND c.kind = {ChannelConversationKindDirect}
           AND cardinality(c.assignee_member_ids) > 0
           AND c.waiting_since IS NOT NULL
           AND c.escalation_count < s.escalation_max_extra_agents

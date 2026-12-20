@@ -141,11 +141,11 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         ApplyInboundResult one = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, first).ConfigureAwait(true);
         ApplyInboundResult two = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, second).ConfigureAwait(true);
 
-        Assert.Equal(ConversationKind.Group, one.Kind);
+        Assert.Equal(ChannelConversationKind.Group, one.Kind);
         Assert.False(one.ContactChanged);
         Assert.Equal(one.ConversationId, two.ConversationId);
         ConversationRecord conversation = (await _stores.Conversations.GetConversationAsync(organization, one.ConversationId).ConfigureAwait(true))!;
-        Assert.Equal(ConversationKind.Group, conversation.Kind);
+        Assert.Equal(ChannelConversationKind.Group, conversation.Kind);
         Assert.Equal(43, conversation.GroupMemberCount);
         Assert.Equal(2, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{organization.Value}' AND sender_provider_user_id IN ('u-7', 'u-8');").ConfigureAwait(true));
         Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_contact WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
@@ -187,7 +187,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("direct-kind-a").ConfigureAwait(true);
         ApplyInboundResult direct = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "thread-1", "user-1", "msg-1", "xin chào")).ConfigureAwait(true);
 
-        Assert.Equal(ConversationKind.Direct, direct.Kind);
+        Assert.Equal(ChannelConversationKind.Direct, direct.Kind);
         Assert.Equal(0, await this.ScalarAsync<short>($"SELECT kind FROM omni_conversation WHERE organization_id = '{organization.Value}' AND id = '{direct.ConversationId}';").ConfigureAwait(true));
         Assert.Equal(0, await this.ScalarAsync<int>($"SELECT group_member_count FROM omni_conversation WHERE organization_id = '{organization.Value}' AND id = '{direct.ConversationId}';").ConfigureAwait(true));
     }
@@ -833,7 +833,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
             ProviderMessageId = providerMessageId,
             Body = body,
             SentAt = new DateTimeOffset(2026, 12, 20, 8, 0, 0, TimeSpan.Zero),
-            Kind = ConversationKind.Group,
+            Kind = ChannelConversationKind.Group,
             GroupMemberCount = members,
             SenderProviderUserId = uidFrom,
             SenderDisplayName = senderName,

@@ -201,14 +201,14 @@ public sealed class OmnichannelGroupOutboundRefusalTests
             CreatedAt = _time.GetUtcNow(),
             UpdatedAt = _time.GetUtcNow(),
         });
-        _store.SeedConversation(this.Conversation(s_organization, s_groupId, ConversationKind.Group, []), "Nhóm bán hàng");
-        _store.SeedConversation(this.Conversation(s_organization, s_directId, ConversationKind.Direct, [s_agent.Value]), "Khách");
-        _store.SeedConversation(this.Conversation(s_otherOrganization, s_foreignGroupId, ConversationKind.Group, []), "Nhóm khác");
+        _store.SeedConversation(this.Conversation(s_organization, s_groupId, ChannelConversationKind.Group, []), "Nhóm bán hàng");
+        _store.SeedConversation(this.Conversation(s_organization, s_directId, ChannelConversationKind.Direct, [s_agent.Value]), "Khách");
+        _store.SeedConversation(this.Conversation(s_otherOrganization, s_foreignGroupId, ChannelConversationKind.Group, []), "Nhóm khác");
         _service = OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time, new InMemoryRoutingStore(_store, _time));
         return _service;
     }
 
-    private ConversationRecord Conversation(OrganizationId organization, Guid id, ConversationKind kind, System.Collections.Generic.IReadOnlyList<Guid> assignees)
+    private ConversationRecord Conversation(OrganizationId organization, Guid id, ChannelConversationKind kind, System.Collections.Generic.IReadOnlyList<Guid> assignees)
         => new()
         {
             OrganizationId = organization,

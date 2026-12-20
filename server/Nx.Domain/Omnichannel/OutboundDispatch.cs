@@ -27,4 +27,4 @@ public sealed record OutboundDispatch(
     Guid? AttachmentObjectId,
     Guid? QuotedMessageId = null,
     OutboundPart Part = OutboundPart.Whole,
-    ConversationKind Kind = ConversationKind.Direct);
+    ChannelConversationKind Kind = ChannelConversationKind.Direct);

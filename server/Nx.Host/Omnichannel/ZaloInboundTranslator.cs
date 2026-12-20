@@ -162,7 +162,7 @@ internal static class ZaloInboundTranslator
             AttachmentFileName = media?.OriginalFileName ?? string.Empty,
             AttachmentContentType = media?.ContentType ?? string.Empty,
             AttachmentSizeBytes = media?.SizeBytes ?? 0,
-            Kind = isGroup ? ConversationKind.Group : ConversationKind.Direct,
+            Kind = isGroup ? ChannelConversationKind.Group : ChannelConversationKind.Direct,
             GroupMemberCount = isGroup ? Math.Max(0, payload.GroupMemberCount) : 0,
             SenderProviderUserId = isGroup ? payload.UidFrom : string.Empty,
             SenderDisplayName = isGroup && !payload.IsSelf ? payload.DisplayName : string.Empty,

@@ -21,7 +21,7 @@ public sealed class ZaloGroupInboundTranslatorTests
     {
         InboundMessageInput input = Build(Payload(isGroup: true, groupName: "Nhóm bán hàng", memberCount: 42, uidFrom: "u-7", displayName: "Lan"));
 
-        Assert.Equal(ConversationKind.Group, input.Kind);
+        Assert.Equal(ChannelConversationKind.Group, input.Kind);
         Assert.Equal("g-1", input.ProviderThreadId);
         Assert.Equal(ZaloInboundTranslator.GroupIdentityPrefix + "g-1", input.ProviderUserId);
         Assert.Equal("Nhóm bán hàng", input.DisplayName);
@@ -59,7 +59,7 @@ public sealed class ZaloGroupInboundTranslatorTests
     {
         InboundMessageInput input = Build(Payload(isGroup: false, groupName: "", memberCount: 0, uidFrom: "g-1", displayName: "Khách"));
 
-        Assert.Equal(ConversationKind.Direct, input.Kind);
+        Assert.Equal(ChannelConversationKind.Direct, input.Kind);
         Assert.Equal("g-1", input.ProviderThreadId);
         Assert.Equal("g-1", input.ProviderUserId);
         Assert.Equal("Khách", input.DisplayName);

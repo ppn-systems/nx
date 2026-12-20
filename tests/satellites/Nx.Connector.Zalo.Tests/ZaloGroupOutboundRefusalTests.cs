@@ -48,7 +48,7 @@ public sealed class ZaloGroupOutboundRefusalTests
     {
         OutboundJobRecord job = this.Queue(OutboundJobKind.Send, Reaction.None);
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "group-9", "xin chào", null, Kind: ConversationKind.Group));
+            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "group-9", "xin chào", null, Kind: ChannelConversationKind.Group));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -63,7 +63,7 @@ public sealed class ZaloGroupOutboundRefusalTests
     {
         OutboundJobRecord job = this.Queue(OutboundJobKind.React, Reaction.Heart);
         _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.Id, job.MessageId, "group-9", "msg-1", "cli-1", Reaction.Heart, ConversationKind.Group));
+            .Returns(new ActionDispatch(job.Id, job.MessageId, "group-9", "msg-1", "cli-1", Reaction.Heart, ChannelConversationKind.Group));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -76,7 +76,7 @@ public sealed class ZaloGroupOutboundRefusalTests
     {
         OutboundJobRecord job = this.Queue(OutboundJobKind.Send, Reaction.None);
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "xin chào", null, Kind: ConversationKind.Direct));
+            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "xin chào", null, Kind: ChannelConversationKind.Direct));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 

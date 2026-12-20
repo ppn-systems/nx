@@ -35,25 +35,25 @@ public sealed class OmnichannelGroupWireMapperTests
     [Fact]
     public void ToWire_Conversation_CarriesKindAndMemberCount()
     {
-        ConversationWire wire = OmnichannelWireMapper.ToWire(Summary(ConversationKind.Group, 42));
+        ConversationWire wire = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Group, 42));
 
-        Assert.Equal(ConversationKind.Group, wire.Kind);
+        Assert.Equal(ChannelConversationKind.Group, wire.Kind);
         Assert.Equal(42, wire.GroupMemberCount);
     }
 
     [Fact]
     public void ToGroupEventWire_AlsoCarriesKind()
     {
-        ConversationWire wire = OmnichannelWireMapper.ToGroupEventWire(Summary(ConversationKind.Group, 7));
+        ConversationWire wire = OmnichannelWireMapper.ToGroupEventWire(Summary(ChannelConversationKind.Group, 7));
 
-        Assert.Equal(ConversationKind.Group, wire.Kind);
+        Assert.Equal(ChannelConversationKind.Group, wire.Kind);
         Assert.Equal(7, wire.GroupMemberCount);
     }
 
     [Fact]
     public void ToWire_DirectConversation_HasKindDirectAndEmptySender()
     {
-        ConversationWire conversation = OmnichannelWireMapper.ToWire(Summary(ConversationKind.Direct, 0));
+        ConversationWire conversation = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Direct, 0));
         ChannelMessageWire message = OmnichannelWireMapper.ToWire(new ChannelMessageRecord
         {
             OrganizationId = s_organization,
@@ -62,13 +62,13 @@ public sealed class OmnichannelGroupWireMapperTests
             Direction = MessageDirection.Inbound,
         });
 
-        Assert.Equal(ConversationKind.Direct, conversation.Kind);
+        Assert.Equal(ChannelConversationKind.Direct, conversation.Kind);
         Assert.Equal(0, conversation.GroupMemberCount);
         Assert.Equal(string.Empty, message.SenderProviderUserId);
         Assert.Equal(string.Empty, message.SenderDisplayName);
     }
 
-    private static ConversationSummary Summary(ConversationKind kind, int members)
+    private static ConversationSummary Summary(ChannelConversationKind kind, int members)
         => new()
         {
             Conversation = new ConversationRecord

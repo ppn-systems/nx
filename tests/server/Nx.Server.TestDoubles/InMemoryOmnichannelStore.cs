@@ -632,21 +632,21 @@ public sealed class InMemoryOmnichannelStore :
                 SenderDisplayName = input.SenderDisplayName,
             };
             list.Add(message);
-            if (input.Kind == ConversationKind.Group && !string.IsNullOrWhiteSpace(input.DisplayName))
+            if (input.Kind == ChannelConversationKind.Group && !string.IsNullOrWhiteSpace(input.DisplayName))
             {
                 _contactNames[(organizationId, conversation.ContactId)] = input.DisplayName;
             }
 
             _conversations[(organizationId, conversation.Id)] = conversation with
             {
-                GroupMemberCount = input.Kind == ConversationKind.Group && input.GroupMemberCount > 0 ? input.GroupMemberCount : conversation.GroupMemberCount,
+                GroupMemberCount = input.Kind == ChannelConversationKind.Group && input.GroupMemberCount > 0 ? input.GroupMemberCount : conversation.GroupMemberCount,
                 LastSeq = seq,
                 LastMessageAt = input.SentAt,
                 LastInboundAt = input.IsSelf ? conversation.LastInboundAt : input.SentAt,
                 WaitingSince = input.IsSelf ? null : conversation.WaitingSince ?? input.SentAt,
             };
             bool contactChanged = false;
-            if (input.Kind == ConversationKind.Direct && !input.IsSelf && VietnamesePhoneDetector.TryDetect(input.Body, out string phone))
+            if (input.Kind == ChannelConversationKind.Direct && !input.IsSelf && VietnamesePhoneDetector.TryDetect(input.Body, out string phone))
             {
                 (OrganizationId, Guid) key = (organizationId, conversation.ContactId);
                 bool known = _contactPhones.TryGetValue(key, out (string Phone, bool AgentSet) current);

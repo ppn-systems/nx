@@ -31,7 +31,7 @@ public sealed record ActionDispatch(
     string ProviderMessageId,
     string ProviderCliMessageId,
     Reaction Reaction,
-    ConversationKind Kind = ConversationKind.Direct);
+    ChannelConversationKind Kind = ChannelConversationKind.Direct);
 
 /// <summary>Result of queueing a reaction job.</summary>
 /// <param name="Created">Whether this call created a new job.</param>

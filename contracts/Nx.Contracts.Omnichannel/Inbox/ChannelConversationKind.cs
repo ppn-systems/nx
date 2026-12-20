@@ -7,7 +7,7 @@ namespace Nx.Contracts.Omnichannel;
 /// Whether an omnichannel conversation is a one-to-one thread or a multi-party group. Values are persisted
 /// (<c>omni_conversation.kind</c>); never renumber.
 /// </summary>
-public enum ConversationKind : byte
+public enum ChannelConversationKind : byte
 {
     /// <summary>One customer, one thread.</summary>
     Direct = 0,

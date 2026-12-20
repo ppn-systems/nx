@@ -64,7 +64,7 @@ public sealed partial class ZaloGroupReceiveStructureTests
 
         Assert.True(offenders.Length == 0, "Files branching on the conversation kind outside the policy: " + string.Join(", ", offenders));
         Assert.True(Branches(Read(allowed[1])), "InboundMessageFanOut.cs no longer branches on the kind; the guard is vacuous.");
-        Assert.True(Branches("if (x.Kind == ConversationKind.Group)"));
+        Assert.True(Branches("if (x.Kind == ChannelConversationKind.Group)"));
         Assert.False(Branches("Kind = c.Kind,"));
     }
 
@@ -94,7 +94,7 @@ public sealed partial class ZaloGroupReceiveStructureTests
         foreach (string name in new[] { "ListQueuedConversations", "AssignConversation", "ListEscalationCandidates" })
         {
             string body = constants.Single(c => c.StartsWith(name + " ", StringComparison.Ordinal));
-            Assert.Contains("ConversationKindDirect", body, StringComparison.Ordinal);
+            Assert.Contains("ChannelConversationKindDirect", body, StringComparison.Ordinal);
         }
     }
 
@@ -134,6 +134,6 @@ public sealed partial class ZaloGroupReceiveStructureTests
 
     private static bool Branches(string text) => ConversationKindBranch().IsMatch(text);
 
-    [GeneratedRegex(@"ConversationKind\.Group\b|\.Kind\s*[!=]=\s*ConversationKind\b|\bKind\s*[!=]=\s*ConversationKind\b|ConversationKind\.\w+\s*[!=]=")]
+    [GeneratedRegex(@"ChannelConversationKind\.Group\b|\.Kind\s*[!=]=\s*ChannelConversationKind\b|\bKind\s*[!=]=\s*ChannelConversationKind\b|ChannelConversationKind\.\w+\s*[!=]=")]
     private static partial Regex ConversationKindBranch();
 }

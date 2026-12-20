@@ -86,7 +86,7 @@ public sealed class PostgresMessageActionStore : IMessageActionStore
                     reader.GetString(3),
                     reader.GetString(4),
                     (Reaction)(byte)reader.GetInt16(5),
-                    (ConversationKind)(byte)reader.GetInt16(6));
+                    (ChannelConversationKind)(byte)reader.GetInt16(6));
             }
         }
     }

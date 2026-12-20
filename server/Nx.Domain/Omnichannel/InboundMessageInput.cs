@@ -55,7 +55,7 @@ public sealed record InboundMessageInput
     public long AttachmentSizeBytes { get; init; }
 
     /// <summary>Gets the conversation kind; for a group, <see cref="ProviderUserId"/> is the namespaced group identity and <see cref="DisplayName"/> the group title.</summary>
-    public ConversationKind Kind { get; init; }
+    public ChannelConversationKind Kind { get; init; }
 
     /// <summary>Gets the group member count; <c>0</c> when unknown or not a group.</summary>
     public int GroupMemberCount { get; init; }

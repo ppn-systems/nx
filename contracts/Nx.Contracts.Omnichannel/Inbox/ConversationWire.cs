@@ -74,7 +74,7 @@ public sealed partial class ConversationWire
 
     /// <summary>Whether the conversation is direct or a group.</summary>
     [SerializeOrder(14)]
-    public ConversationKind Kind { get; set; }
+    public ChannelConversationKind Kind { get; set; }
 
     /// <summary>Group member count; <c>0</c> when unknown or not a group.</summary>
     [SerializeOrder(15)]

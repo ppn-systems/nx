@@ -97,7 +97,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
                     attachment,
                     await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false),
                     (OutboundPart)reader.GetInt16(8),
-                    (ConversationKind)(byte)reader.GetInt16(9));
+                    (ChannelConversationKind)(byte)reader.GetInt16(9));
             }
         }
     }

@@ -61,7 +61,7 @@ public sealed class InboundMessageFanOutTests
     [Fact]
     public async Task PublishCommitted_ForAGroup_SkipsRoutingButStillPublishes()
     {
-        ApplyInboundResult result = this.Arrange(contactChanged: false, ConversationKind.Group);
+        ApplyInboundResult result = this.Arrange(contactChanged: false, ChannelConversationKind.Group);
 
         await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
 
@@ -218,7 +218,7 @@ public sealed class InboundMessageFanOutTests
     private string StageOf(LogRecord entry)
         => entry.Message[entry.Message.IndexOf("Stage=", StringComparison.Ordinal)..].TrimEnd('.');
 
-    private ApplyInboundResult Arrange(bool contactChanged, ConversationKind kind = ConversationKind.Direct)
+    private ApplyInboundResult Arrange(bool contactChanged, ChannelConversationKind kind = ChannelConversationKind.Direct)
     {
         Guid messageId = Guid.CreateVersion7();
         Guid contactId = Guid.CreateVersion7();

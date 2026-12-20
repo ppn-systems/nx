@@ -51,7 +51,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
     /// <inheritdoc />
     public async Task PublishCommittedAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct = default)
     {
-        if (result.Kind == ConversationKind.Direct)
+        if (result.Kind == ChannelConversationKind.Direct)
         {
             // Groups are receive-only: never auto-distributed or escalated.
             await this.RouteAsync(organizationId, result, ct).ConfigureAwait(false);

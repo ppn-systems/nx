@@ -13,4 +13,4 @@ namespace Nx.Domain.Omnichannel;
 /// <param name="MessageId">Message identifier.</param>
 /// <param name="ContactChanged">True when this call changed the contact's detected phone (publish a contact change after commit).</param>
 /// <param name="Kind">Kind of the conversation the message belongs to.</param>
-public readonly record struct ApplyInboundResult(bool Created, Guid ConversationId, long Seq, Guid MessageId, bool ContactChanged = false, ConversationKind Kind = ConversationKind.Direct);
+public readonly record struct ApplyInboundResult(bool Created, Guid ConversationId, long Seq, Guid MessageId, bool ContactChanged = false, ChannelConversationKind Kind = ChannelConversationKind.Direct);

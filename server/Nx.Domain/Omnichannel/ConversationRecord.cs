@@ -51,7 +51,7 @@ public sealed record ConversationRecord
     public int EscalationCount { get; init; }
 
     /// <summary>Gets whether the conversation is a direct thread or a group.</summary>
-    public ConversationKind Kind { get; init; }
+    public ChannelConversationKind Kind { get; init; }
 
     /// <summary>Gets the group member count; <c>0</c> when unknown or not a group.</summary>
     public int GroupMemberCount { get; init; }
