@@ -4,6 +4,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Nx.Abstractions.Omnichannel;
 using Nx.Application.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -97,6 +98,40 @@ public sealed class ChannelAccountServiceFacebookDisconnectTests
 
         ConnectorCommandRecord command = Assert.Single(this._h.Store.Commands);
         Assert.Equal(ConnectorCommandKind.DisconnectAccount, command.Kind);
+        Assert.Equal(ChannelKind.ZaloPersonal, command.ChannelKind);
+    }
+
+    [Fact]
+    public async Task StartZaloQrLogin_OnFacebookAccount_ReturnsNotFoundAndQueuesNothing()
+    {
+        (OmnichannelService service, Guid id) = await this.ConnectedAsync().ConfigureAwait(true);
+
+        StartZaloQrLoginResult result = await service.StartZaloQrLoginAsync(FacebookPageHarness.Manager(), id).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, result.Status);
+        Assert.Empty(this._h.Store.Commands);
+    }
+
+    [Fact]
+    public async Task StartZaloQrLogin_OnZaloAccount_QueuesOneStartQrLoginCommand()
+    {
+        OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
+        Guid zaloId = Guid.Parse("01930000-0000-7000-8000-00000000a203");
+        this._h.Store.SeedAccount(new ChannelAccountRecord
+        {
+            OrganizationId = FacebookPageHarness.OrganizationA,
+            Id = zaloId,
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Zalo",
+            State = ChannelAccountState.Active,
+            CreatedByMemberId = FacebookPageHarness.ManagerA,
+        });
+
+        StartZaloQrLoginResult result = await service.StartZaloQrLoginAsync(FacebookPageHarness.Manager(), zaloId).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        ConnectorCommandRecord command = Assert.Single(this._h.Store.Commands);
+        Assert.Equal(ConnectorCommandKind.StartQrLogin, command.Kind);
         Assert.Equal(ChannelKind.ZaloPersonal, command.ChannelKind);
     }
 

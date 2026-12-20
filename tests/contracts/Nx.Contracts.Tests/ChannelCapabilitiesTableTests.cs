@@ -1,0 +1,105 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Nx.Contracts.Omnichannel;
+using Xunit;
+
+namespace Nx.Contracts.Tests;
+
+public sealed class ChannelCapabilitiesTableTests
+{
+    [Fact]
+    public void Zalo_Row_IsRecall24h_NoTextCap_QrLinking()
+    {
+        ChannelCapabilities row = ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal);
+
+        Assert.Equal(TimeSpan.FromHours(24), row.Recall!.Window);
+        Assert.Null(row.MaxTextChars);
+        Assert.Equal(AccountLinking.QrLogin, row.Linking);
+    }
+
+    [Fact]
+    public void Facebook_Row_IsNoRecall_TextCap2000_AccessTokenLinking()
+    {
+        ChannelCapabilities row = ChannelCapabilitiesTable.For(ChannelKind.FacebookPage);
+
+        Assert.Null(row.Recall);
+        Assert.Equal(2000, row.MaxTextChars);
+        Assert.Equal(AccountLinking.AccessToken, row.Linking);
+    }
+
+    [Fact]
+    public void Zalo_Attachments_AreFiveRulesWithCaptionOnImages()
+    {
+        IReadOnlyList<ChannelAttachmentRule> rules = ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).Attachments;
+
+        Assert.Equal(5, rules.Count);
+        Assert.All(rules, static r => Assert.Equal(ChannelAttachmentCapabilities.ZaloMaxBytes, r.MaxBytes));
+        Assert.All(rules.Where(static r => r.ContentType.StartsWith("image/", StringComparison.Ordinal)), static r => Assert.True(r.AllowsCaption));
+        Assert.False(rules.Single(static r => r.ContentType == "application/pdf").AllowsCaption);
+    }
+
+    [Fact]
+    public void Facebook_Attachments_AreFourRulesNoCaption()
+    {
+        IReadOnlyList<ChannelAttachmentRule> rules = ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).Attachments;
+
+        Assert.Equal(4, rules.Count);
+        Assert.All(rules, static r => Assert.Equal(ChannelAttachmentCapabilities.MessengerMaxBytes, r.MaxBytes));
+        Assert.All(rules, static r => Assert.False(r.AllowsCaption));
+        Assert.Null(ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).FindAttachment("image/webp"));
+    }
+
+    [Fact]
+    public void EveryDefinedChannelKind_HasExactlyOneRow()
+    {
+        ChannelKind[] defined = [.. Enum.GetValues<ChannelKind>()];
+        ChannelKind[] rows = [.. ChannelCapabilitiesTable.All.Select(static c => c.Kind)];
+
+        Assert.Equal(defined.Order(), rows.Order());
+        Assert.Equal(rows.Length, rows.Distinct().Count());
+    }
+
+    [Fact]
+    public void UndefinedKind_ReturnsUnsupported_WithNoRecallNoRulesAndNoQrLinking()
+    {
+        ChannelCapabilities row = ChannelCapabilitiesTable.For((ChannelKind)99);
+
+        Assert.Null(row.Recall);
+        Assert.Null(row.MaxTextChars);
+        Assert.Empty(row.Attachments);
+        Assert.Equal(AccountLinking.None, row.Linking);
+        Assert.Null(row.FindAttachment("image/png"));
+    }
+
+    [Fact]
+    public void Constructor_RejectsDuplicateContentTypesNonPositiveCapAndNonPositiveRecallWindow()
+    {
+        ChannelAttachmentRule[] duplicates = [new("image/png", 1, true), new("IMAGE/PNG", 2, false)];
+
+        _ = Assert.Throws<ArgumentException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, duplicates, AccountLinking.None));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, 0, [], AccountLinking.None));
+        _ = Assert.Throws<ArgumentNullException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, null!, AccountLinking.None));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new RecallCapability(TimeSpan.Zero));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new RecallCapability(TimeSpan.FromSeconds(-1)));
+    }
+
+    [Fact]
+    public void Capabilities_AreImmutable()
+    {
+        foreach (Type type in new[] { typeof(ChannelCapabilities), typeof(RecallCapability) })
+        {
+            foreach (PropertyInfo property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                MethodInfo? setter = property.SetMethod;
+                Assert.True(
+                    setter is null || setter.ReturnParameter.GetRequiredCustomModifiers().Any(static m => m.FullName == "System.Runtime.CompilerServices.IsExternalInit"),
+                    $"{type.Name}.{property.Name} must not have a public setter.");
+            }
+        }
+    }
+}
