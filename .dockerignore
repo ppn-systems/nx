@@ -9,5 +9,7 @@ app/
 ui/
 docs/
 deploy/
+!deploy/backup/backup.sh
+!deploy/backup/check-config.sh
 *.md
 !README.md
