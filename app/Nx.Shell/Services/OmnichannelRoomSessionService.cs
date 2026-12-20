@@ -89,20 +89,8 @@ internal sealed class OmnichannelRoomSessionService(
         try
         {
             IReadOnlyList<ChatMessageItem> cached = await store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct).ConfigureAwait(false);
-            long afterSeq = 0;
-            for (int i = 0; i < cached.Count; i++)
-            {
-                if (cached[i].RoomSeq > afterSeq)
-                {
-                    afterSeq = cached[i].RoomSeq;
-                }
-            }
-
             ConversationRoomItem room = channelRooms[roomId];
-            if (cached.Count == 0)
-            {
-                afterSeq = Math.Max(0, room.LastSeq - RoomSyncSessionService.CachedMessageLimit);
-            }
+            long afterSeq = ConversationSyncCursor.Start(cached, room.LastSeq, RoomSyncSessionService.CachedMessageLimit);
 
             for (int page = 0; page < MaxPages; page++)
             {
@@ -129,16 +117,13 @@ internal sealed class OmnichannelRoomSessionService(
                         ChatMessageItem item = OmnichannelModelMapper.MapMessage(
                             outcome.Messages[i], room, state.Account.MemberId, state.Account.DisplayName, names);
                         stored.Add(new StoredMessage(item, 0, 0));
-                        if (item.RoomSeq > afterSeq)
-                        {
-                            afterSeq = item.RoomSeq;
-                        }
+                        afterSeq = ConversationSyncCursor.Advance(afterSeq, item.RoomSeq);
                     }
 
                     await store.UpsertMessagesAsync(roomId, stored, ct).ConfigureAwait(false);
                 }
 
-                if (!outcome.HasMore || outcome.Messages.Count == 0)
+                if (!ConversationSyncCursor.HasNextPage(outcome.HasMore, outcome.Messages.Count))
                 {
                     break;
                 }
