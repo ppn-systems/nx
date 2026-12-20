@@ -763,6 +763,9 @@ public sealed class SettingsViewModelTests
         public Task<OpStatus> RecallMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
             => _inner.RecallMessageAsync(roomId, messageId, ct);
 
+        public Task<ChannelRecallResult> RecallChannelMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+            => Task.FromResult(new ChannelRecallResult(OpStatus.Forbidden, Task.FromResult(false)));
+
         public Task<System.Collections.Generic.IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(
             Guid roomId,
             string query,

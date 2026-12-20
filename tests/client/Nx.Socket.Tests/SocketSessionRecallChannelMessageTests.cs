@@ -1,0 +1,27 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.C2S;
+using Nx.Socket.Session;
+using Xunit;
+
+namespace Nx.Socket.Tests;
+
+public sealed class SocketSessionRecallChannelMessageTests
+{
+    [Fact]
+    public void RecallChannelMessage_Populate_RoundTrips()
+    {
+        Assert.Equal(OmnichannelOpCode.RecallChannelMessage, RecallChannelMessage.StaticOpCode);
+        Assert.Equal(0x4065, RecallChannelMessage.StaticOpCode);
+        Guid conversationId = Guid.CreateVersion7();
+        Guid messageId = Guid.CreateVersion7();
+        using RecallChannelMessage req = new();
+        SocketSession.PopulateRecallChannelMessage(req, conversationId, messageId);
+        using RecallChannelMessage copy = RecallChannelMessage.Deserialize(req.Serialize());
+        Assert.Equal(conversationId, copy.ConversationId);
+        Assert.Equal(messageId, copy.MessageId);
+    }
+}

@@ -1621,6 +1621,9 @@ public sealed partial class LocalizationService
     /// <summary>Localized string <c>MessageActionFailed</c>.</summary>
     public string MessageActionFailed => this.Get(nameof(this.MessageActionFailed));
 
+    /// <summary>Localized string <c>ChannelRecallNotConfirmed</c>.</summary>
+    public string ChannelRecallNotConfirmed => this.Get(nameof(this.ChannelRecallNotConfirmed));
+
     /// <summary>Localized string <c>ComposerMentionAllHint</c>.</summary>
     public string ComposerMentionAllHint => this.Get(nameof(this.ComposerMentionAllHint));
 

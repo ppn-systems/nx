@@ -23,7 +23,6 @@ public sealed class ContractUsageStructureTests
     // Packet type name -> mandatory reason. Expected to stay empty.
     private static readonly Dictionary<string, string> s_noClientSide = new(StringComparer.Ordinal)
     {
-        ["RecallChannelMessage"] = "client sender lands in prompt 297; remove there",
     };
 
     private static readonly Dictionary<string, string> s_noServerSide = new(StringComparer.Ordinal);

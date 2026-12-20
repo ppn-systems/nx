@@ -47,6 +47,7 @@ public sealed partial class SocketWorkspaceSession
 
     private void OnChannelMessagePush(ChannelMessageSnapshot push)
     {
+        _channelRecall.OnChannelMessage(push.MessageId, push.IsRecalled);
         if (_channelPush.TryMapMessage(push, out ChatMessageItem? item))
         {
             _ = this.PersistPushAsync(new StoredMessage(item, 0, 0));

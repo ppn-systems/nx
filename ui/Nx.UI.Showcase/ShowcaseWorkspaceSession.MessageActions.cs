@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.UI.Core.Models;
 
 namespace Nx.UI.Showcase;
 
@@ -22,5 +23,12 @@ public sealed partial class ShowcaseWorkspaceSession
     {
         _ = (roomId, messageId, ct);
         return Task.FromResult(OpStatus.Ok);
+    }
+
+    /// <inheritdoc />
+    public Task<ChannelRecallResult> RecallChannelMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+    {
+        _ = (roomId, messageId, ct);
+        return Task.FromResult(new ChannelRecallResult(OpStatus.Ok, Task.FromResult(true)));
     }
 }

@@ -22,7 +22,8 @@ public interface IWorkspaceSession
       IRoomManagementWorkspaceSession,
       IContactWorkspaceSession,
       ILocalCacheWorkspaceSession,
-      IChatMessageActionWorkspaceSession
+      IChatMessageActionWorkspaceSession,
+      IChannelMessageRecallWorkspaceSession
 {
     /// <summary>
     /// Lists non-member channels reviewable in read-only oversee mode (every call is audited server-side).
