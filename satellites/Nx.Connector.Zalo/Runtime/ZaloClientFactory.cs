@@ -50,6 +50,9 @@ internal interface IZaloSessionApi
 
     /// <summary>Sends one friend request; a <see langword="null"/> greeting sends the package default.</summary>
     Task SendFriendRequestAsync(ZaloSession session, string providerUserId, string? greeting, CancellationToken ct);
+
+    /// <summary>Withdraws one friend request this account sent; never retried.</summary>
+    Task UndoFriendRequestAsync(ZaloSession session, string providerUserId, CancellationToken ct);
 }
 
 internal sealed class ZaloClientFactory : IZaloClientFactory
@@ -103,6 +106,13 @@ internal sealed class ZaloSessionApi : IZaloSessionApi
 
     public Task SendFriendRequestAsync(ZaloSession session, string providerUserId, string? greeting, CancellationToken ct)
         => ZaloWebClient.SendFriendRequestAsync(session, providerUserId, greeting, ct);
+
+    // Undo is an instance call that builds its own HTTP client from the session.
+    public async Task UndoFriendRequestAsync(ZaloSession session, string providerUserId, CancellationToken ct)
+    {
+        using ZaloWebClient client = new(null);
+        await client.UndoFriendRequestAsync(session, providerUserId, ct).ConfigureAwait(false);
+    }
 
     // Seen is an instance call; the session carries the cookies, so a short-lived direct client suffices.
     public async Task SendSeenAsync(ZaloSession session, string threadId, ZaloThreadType threadType, string lastMsgId, CancellationToken ct)

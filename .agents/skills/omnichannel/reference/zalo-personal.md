@@ -133,11 +133,21 @@ Zalo.Net's own disclaimer: it is independent, not affiliated with or authorized 
 ## Friend requests (prompt 321)
 
 - Manual and one at a time: find one user by phone, then send one friend request to the user that lookup found. Agent-initiated only; never bulk, never a sweep, never a retry.
-- Wire: `0x4070` find, `0x4072` send, `0x4074` get (poll). Replies `0x4071` (shared by find and send) and `0x4075`. `0x4073` is reserved for a later prompt. Result delivery is a poll, not a pushed event.
+- Wire: `0x4070` find, `0x4072` send, `0x4074` get (poll). Replies `0x4071` (shared by find, send and undo) and `0x4075`. `0x4073` is undo (see below). Result delivery is a poll, not a pushed event.
 - Permission: `omnichannel.friend_request.send`, sensitive and explicit-only (not implied by `*` or `omnichannel.*`); held only by Owner and Administrator. Gating is capability-driven (`ChannelCapabilities.FriendRequests`); no code outside `ChannelCapabilitiesTable` names a platform.
 - Kill switch: `NX_FRIEND_REQUEST_ENABLED` (default off) and `NX_FRIEND_REQUEST_DAILY_CAP` (default 30, range 1 to 100). Off returns `Unavailable` with `KillSwitchOff`.
 - Limits: 24 h cooldown per contact, atomic per-account daily cap (advisory lock, count and insert in one transaction), and a block pause derived from persisted rows (2 min, 10 min, 30 min, 6 h).
 - Privacy: the phone number exists only in the single command row; it is never logged, stored elsewhere, echoed or audited. Logs carry ids, a kind and a refusal code only. The request table stores no phone, greeting or display name.
 - Provider failures are interpreted only in `ZaloFriendErrorMap`. Codes 216, 227, 1004 and 1005 are UNVERIFIED against a real account until verified.
-- Still forbidden: friend list or recommendation sweeps, accepting or rejecting requests, and undo (a later prompt).
+- Still forbidden: friend list or recommendation sweeps, accepting or rejecting requests, and any list or reconcile call to discover sent requests.
 - Expiry (Host-side, no connector needed): a command still unanswered after 60 s plus a 15 s grace is expired lazily on every find, send and get for that channel account, and for every channel account of every organization by each routing-worker sweep (so the phone retention bound holds even when nobody polls again) (`IChannelFriendRequestStore.ExpireStaleAsync`, same pattern as `ExpireStaleConnectorCommands`). In one transaction the row becomes `Failed` with error code `expired`, the connector command becomes `Expired` and its request payload (which carries the phone digits) is overwritten. An expired row still counts against the daily cap and the cooldown (fail-closed: the command may have reached Zalo).
+
+### Undo (prompt 323)
+
+- Manual, one request per call: `UndoChannelFriendRequest` (`0x4073`, ids only: `ChannelAccountId`, `SendRequestId`) replies with the shared `0x4071` and the result is polled with `0x4074` using the undo's own request id. No phone is involved.
+- Same gates as send: `omnichannel.friend_request.send`, kill switch, `ChannelCapabilities.FriendRequests`, active account, persisted block pause. No new permission, flag, setting or reply.
+- Any holder of the permission in the organization may undo a sent request of that channel account, not only the sender (shared company account, explicit-only permission, an undo reveals nothing). Only the member who started the undo can poll it.
+- Only a `Sent` request of that account can be withdrawn; one undo may be in flight per request. A missing, foreign or non-`Sent` target is `NotFound` with refusal `UndoTargetMissing` (causes are not distinguished).
+- The undo is its own row (kind 3). It never counts toward the lookup or send cap, and the daily cap and the 24 h per-contact cooldown are not refunded (the send row keeps its `created_at`).
+- Success marks the undo row and the send row `Withdrawn` in one SQL statement (`CompleteUndoAsync`). Failure finishes only the undo row and leaves the request `Sent`, so the undo may be retried. A block-like failure pauses the account like a send. Expiry also covers undo commands (command kind 23); the send row stays `Sent`.
+- `UndoFriendRequestAsync` is an instance call of `ZaloWebClient`. Zalo may refuse an undo for a request already accepted or rejected, which ends as `Failed`/`rejected` (UNVERIFIED on a real account, and checked only against the local Zalo.Net 1.1.0 source and the connector build). Migration `0028` widens the two CHECK constraints (kind 1..3, status 1..7).

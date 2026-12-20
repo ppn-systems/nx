@@ -171,6 +171,7 @@
 0x4070 Nx.Contracts.Omnichannel.C2S.FindChannelFriendByPhone | 0:ChannelAccountId:Guid | 1:Phone:String
 0x4071 Nx.Contracts.Omnichannel.S2C.ChannelFriendRequestStartedReply | 0:Status:OpStatus | 1:Refusal:ChannelFriendRequestRefusal | 2:RequestId:Guid
 0x4072 Nx.Contracts.Omnichannel.C2S.SendChannelFriendRequest | 0:ChannelAccountId:Guid | 1:LookupRequestId:Guid | 2:Greeting:String
+0x4073 Nx.Contracts.Omnichannel.C2S.UndoChannelFriendRequest | 0:ChannelAccountId:Guid | 1:SendRequestId:Guid
 0x4074 Nx.Contracts.Omnichannel.C2S.GetChannelFriendRequest | 0:RequestId:Guid
 0x4075 Nx.Contracts.Omnichannel.S2C.GetChannelFriendRequestReply | 0:Status:OpStatus | 1:RequestStatus:ChannelFriendRequestStatus | 2:DisplayName:String | 3:ErrorCode:String
 0x4800 Nx.Contracts.Omnichannel.S2C.ZaloQrLoginUpdatedEvent | 0:LoginId:Guid | 1:Status:ZaloQrLoginStatus | 2:QrImagePngBase64:String | 3:ExpiresAtUnixMs:Int64 | 4:ChannelAccountId:Guid | 5:DisplayName:String

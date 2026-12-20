@@ -300,6 +300,258 @@ public sealed class ZaloFriendCommandTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Undo_Success_CallsTheApiOnce_WithTheProviderUserId_AndWithdrawsBothRows()
+    {
+        (ConnectorCommandRecord command, Guid sendId) = this.UndoCommand();
+
+        await _handler.UndoAsync(command, CancellationToken.None);
+
+        await _api.Received(1).UndoFriendRequestAsync(Arg.Any<ZaloSession>(), ProviderUid, Arg.Any<CancellationToken>());
+        Assert.Equal(ChannelFriendRequestStatus.Withdrawn, _friends.Row(command.Id).Status);
+        Assert.Equal(ChannelFriendRequestStatus.Withdrawn, _friends.Row(sendId).Status);
+        (ConnectorCommandState state, string json) = this.Written();
+        Assert.Equal(ConnectorCommandState.Succeeded, state);
+        Assert.Equal("{\"status\":\"withdrawn\"}", json);
+        Assert.DoesNotContain(ProviderUid, json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Undo_BlockLikeError_SetsUndoRowBlocked_LeavesSendRowSent_AndASecondCommandIsRefusedAccountPaused_WithoutCallingTheApi()
+    {
+        _ = _api.UndoFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ZaloApiException("HTTP 429 Too Many Requests", null));
+        (ConnectorCommandRecord first, Guid sendId) = this.UndoCommand();
+
+        await _handler.UndoAsync(first, CancellationToken.None);
+
+        ChannelFriendRequestRecord blocked = _friends.Row(first.Id);
+        Assert.Equal(ChannelFriendRequestStatus.Blocked, blocked.Status);
+        Assert.Equal("blocked", blocked.ErrorCode);
+        Assert.Equal(ChannelFriendRequestStatus.Sent, _friends.Row(sendId).Status);
+
+        _api.ClearReceivedCalls();
+        (ConnectorCommandRecord second, _) = this.UndoCommand();
+        await _handler.UndoAsync(second, CancellationToken.None);
+
+        Assert.Equal("account_paused", _friends.Row(second.Id).ErrorCode);
+        Assert.Empty(_api.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Undo_Rejected_SetsUndoRowFailedRejected_AndLeavesSendRowSent()
+    {
+        _ = _api.UndoFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ZaloApiException("provider text must not be copied", 7));
+        (ConnectorCommandRecord command, Guid sendId) = this.UndoCommand();
+
+        await _handler.UndoAsync(command, CancellationToken.None);
+
+        ChannelFriendRequestRecord row = _friends.Row(command.Id);
+        Assert.Equal(ChannelFriendRequestStatus.Failed, row.Status);
+        Assert.Equal("rejected", row.ErrorCode);
+        Assert.Equal(ChannelFriendRequestStatus.Sent, _friends.Row(sendId).Status);
+        Assert.DoesNotContain("provider text", this.Written().Json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Undo_TransientError_SetsFailedProviderError_AndIsNotRetried()
+    {
+        _ = _api.UndoFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("connection reset"));
+        (ConnectorCommandRecord command, Guid sendId) = this.UndoCommand();
+
+        await _handler.UndoAsync(command, CancellationToken.None);
+
+        Assert.Equal("provider_error", _friends.Row(command.Id).ErrorCode);
+        Assert.Equal(ChannelFriendRequestStatus.Sent, _friends.Row(sendId).Status);
+        await _api.Received(1).UndoFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Undo_WhenTheSendRowIsNoLongerSent_FailsInvalidRequest_WithoutAProviderCall()
+    {
+        (ConnectorCommandRecord command, _) = this.UndoCommand(sendStatus: ChannelFriendRequestStatus.Withdrawn);
+
+        await _handler.UndoAsync(command, CancellationToken.None);
+
+        Assert.Empty(_api.ReceivedCalls());
+        Assert.Equal("invalid_request", _friends.Row(command.Id).ErrorCode);
+    }
+
+    [Fact]
+    public async Task Undo_WhenTheSendRowBelongsToAnotherAccountOrProviderId_FailsInvalidRequest_WithoutAProviderCall()
+    {
+        (ConnectorCommandRecord otherAccount, _) = this.UndoCommand(sendAccount: Guid.CreateVersion7());
+        (ConnectorCommandRecord otherUser, _) = this.UndoCommand(sendProviderUserId: "uid-someone-else");
+
+        await _handler.UndoAsync(otherAccount, CancellationToken.None);
+        await _handler.UndoAsync(otherUser, CancellationToken.None);
+
+        Assert.Empty(_api.ReceivedCalls());
+        Assert.Equal("invalid_request", _friends.Row(otherAccount.Id).ErrorCode);
+        Assert.Equal("invalid_request", _friends.Row(otherUser.Id).ErrorCode);
+    }
+
+    [Fact]
+    public async Task Undo_WhenExpired_MakesNoProviderCall()
+    {
+        (ConnectorCommandRecord command, Guid sendId) = this.UndoCommand(expiresAt: _time.GetUtcNow());
+
+        await _handler.UndoAsync(command, CancellationToken.None);
+
+        Assert.Empty(_api.ReceivedCalls());
+        Assert.Equal(ConnectorCommandState.Expired, this.Written().State);
+        Assert.Equal(ChannelFriendRequestStatus.Sent, _friends.Row(sendId).Status);
+    }
+
+    [Theory]
+    [InlineData("{not json")]
+    [InlineData("{}")]
+    [InlineData("{\"providerUserId\":\"\"}")]
+    public async Task Undo_WithInvalidJson_OrMissingProviderUserId_FailsInvalidRequest(string json)
+    {
+        (ConnectorCommandRecord command, _) = this.UndoCommand(json: json);
+
+        await _handler.UndoAsync(command, CancellationToken.None);
+
+        Assert.Empty(_api.ReceivedCalls());
+        Assert.Contains("invalid_request", this.Written().Json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Undo_WhenAccountNotActive_FailsAccountNotActive()
+    {
+        _ = _sessions.GetSession(_account).Returns((ZaloSession?)null);
+        (ConnectorCommandRecord command, _) = this.UndoCommand();
+
+        await _handler.UndoAsync(command, CancellationToken.None);
+
+        Assert.Empty(_api.ReceivedCalls());
+        Assert.Equal("account_not_active", _friends.Row(command.Id).ErrorCode);
+    }
+
+    [Fact]
+    public async Task Processor_WithoutFriendStore_FinishesUndoCommandUnsupported()
+    {
+        (ConnectorCommandRecord command, _) = this.UndoCommand();
+        _ = _commands.ClaimConnectorCommandsAsync(_organization, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(new ConnectorCommandClaim([command], 0));
+        ZaloCommandProcessor processor = new(
+            Substitute.For<IChannelAccountStore>(),
+            _commands,
+            Substitute.For<IMessageStateStore>(),
+            Substitute.For<IZaloClientFactory>(),
+            _api,
+            _protector,
+            Substitute.For<IZaloRuntimeController>(),
+            _time,
+            NullLogger.Instance,
+            _sessions);
+
+        await processor.ProcessOrganizationAsync(_organization, CancellationToken.None);
+        await processor.WhenIdleAsync();
+
+        Assert.Empty(_api.ReceivedCalls());
+        Assert.Contains("unsupported_command", this.Written().Json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Processor_WithFriendStore_RoutesUndoKind()
+    {
+        (ConnectorCommandRecord command, Guid sendId) = this.UndoCommand();
+        _ = _commands.ClaimConnectorCommandsAsync(_organization, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(new ConnectorCommandClaim([command], 0));
+        ZaloCommandProcessor processor = new(
+            Substitute.For<IChannelAccountStore>(),
+            _commands,
+            Substitute.For<IMessageStateStore>(),
+            Substitute.For<IZaloClientFactory>(),
+            _api,
+            _protector,
+            Substitute.For<IZaloRuntimeController>(),
+            _time,
+            NullLogger.Instance,
+            _sessions,
+            null,
+            _friends);
+
+        await processor.ProcessOrganizationAsync(_organization, CancellationToken.None);
+        await processor.WhenIdleAsync();
+
+        Assert.Equal(ChannelFriendRequestStatus.Withdrawn, _friends.Row(command.Id).Status);
+        Assert.Equal(ChannelFriendRequestStatus.Withdrawn, _friends.Row(sendId).Status);
+    }
+
+    [Fact]
+    public async Task Logs_NeverContainProviderIdForUndo()
+    {
+        _ = _api.UndoFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ZaloApiException("HTTP 429", null));
+        (ConnectorCommandRecord blocked, _) = this.UndoCommand();
+        (ConnectorCommandRecord paused, _) = this.UndoCommand();
+        _api.ClearReceivedCalls();
+
+        await _handler.UndoAsync(blocked, CancellationToken.None);
+        await _handler.UndoAsync(paused, CancellationToken.None);
+
+        Assert.NotEmpty(_logger.Messages);
+        foreach (string message in _logger.Messages)
+        {
+            Assert.DoesNotContain(ProviderUid, message, StringComparison.Ordinal);
+        }
+    }
+
+    private (ConnectorCommandRecord Command, Guid SendId) UndoCommand(
+        ChannelFriendRequestStatus sendStatus = ChannelFriendRequestStatus.Sent,
+        Guid? sendAccount = null,
+        string? sendProviderUserId = null,
+        DateTimeOffset? expiresAt = null,
+        string? json = null)
+    {
+        DateTimeOffset at = _time.GetUtcNow();
+        Guid sendId = Guid.CreateVersion7();
+        _friends.Add(new ChannelFriendRequestRecord
+        {
+            OrganizationId = _organization,
+            Id = sendId,
+            ChannelAccountId = sendAccount ?? _account,
+            Kind = ChannelFriendRequestKind.Send,
+            Status = sendStatus,
+            ProviderUserId = sendProviderUserId ?? ProviderUid,
+            RequestedByMemberId = _member,
+            CreatedAt = at,
+            UpdatedAt = at,
+        });
+        Guid undoId = Guid.CreateVersion7();
+        _friends.Add(new ChannelFriendRequestRecord
+        {
+            OrganizationId = _organization,
+            Id = undoId,
+            ChannelAccountId = _account,
+            Kind = ChannelFriendRequestKind.Undo,
+            Status = ChannelFriendRequestStatus.Pending,
+            ProviderUserId = ProviderUid,
+            RelatedRequestId = sendId,
+            RequestedByMemberId = _member,
+            CreatedAt = at,
+            UpdatedAt = at,
+        });
+        ConnectorCommandRecord command = new()
+        {
+            OrganizationId = _organization,
+            Id = undoId,
+            ChannelKind = ChannelKind.ZaloPersonal,
+            ChannelAccountId = _account,
+            Kind = ConnectorCommandKind.UndoFriendRequest,
+            State = ConnectorCommandState.Running,
+            RequestedByMemberId = _member,
+            ResultJson = json ?? $"{{\"providerUserId\":\"{ProviderUid}\"}}",
+            ExpiresAt = expiresAt ?? at.AddSeconds(60),
+        };
+        return (command, sendId);
+    }
+
     private (ConnectorCommandState State, string Json) Written()
     {
         NSubstitute.Core.ICall[] calls = [.. _commands.ReceivedCalls().Where(static c => c.GetMethodInfo().Name == nameof(IConnectorCommandStore.UpdateConnectorCommandAsync))];
@@ -337,6 +589,31 @@ public sealed class ZaloFriendCommandTests : IDisposable
     private sealed class FakeFriendStore : IChannelFriendRequestStore
     {
         private readonly List<ChannelFriendRequestRecord> _rows = [];
+
+        public void Add(ChannelFriendRequestRecord row) => _rows.Add(row);
+
+        public Task<ChannelFriendReservation> TryReserveUndoAsync(ChannelFriendRequestRecord undoRow, DateTimeOffset nowUtc, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        public Task<bool> CompleteUndoAsync(OrganizationId organizationId, Guid undoRequestId, DateTimeOffset nowUtc, CancellationToken ct = default)
+        {
+            int undo = _rows.FindIndex(r => r.OrganizationId == organizationId && r.Id == undoRequestId && r.Kind == ChannelFriendRequestKind.Undo && r.Status == ChannelFriendRequestStatus.Pending);
+            if (undo < 0)
+            {
+                return Task.FromResult(false);
+            }
+
+            Guid? target = _rows[undo].RelatedRequestId;
+            _rows[undo] = _rows[undo] with { Status = ChannelFriendRequestStatus.Withdrawn, UpdatedAt = nowUtc };
+            int send = _rows.FindIndex(r => r.OrganizationId == organizationId && r.Id == target && r.Status == ChannelFriendRequestStatus.Sent);
+            if (send < 0)
+            {
+                return Task.FromResult(false);
+            }
+
+            _rows[send] = _rows[send] with { Status = ChannelFriendRequestStatus.Withdrawn, UpdatedAt = nowUtc };
+            return Task.FromResult(true);
+        }
 
         public ChannelFriendRequestRecord Row(Guid id) => _rows.Single(r => r.Id == id);
 

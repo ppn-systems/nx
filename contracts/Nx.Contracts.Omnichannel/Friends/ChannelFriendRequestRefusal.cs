@@ -37,4 +37,7 @@ public enum ChannelFriendRequestRefusal : byte
 
     /// <summary>The greeting is not valid.</summary>
     InvalidGreeting = 9,
+
+    /// <summary>No sent request of this channel account can be withdrawn: unknown, not sent, already withdrawn or an undo is already in flight.</summary>
+    UndoTargetMissing = 10,
 }

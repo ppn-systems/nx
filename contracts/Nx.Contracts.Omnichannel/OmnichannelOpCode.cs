@@ -146,11 +146,14 @@ public static class OmnichannelOpCode
     /// <summary>Client request looking up one user of a channel account by phone. Replies with <c>ChannelFriendRequestStartedReply</c>.</summary>
     public const ushort FindChannelFriendByPhone = 0x4070;
 
-    /// <summary>Reply to <c>FindChannelFriendByPhone</c> and <c>SendChannelFriendRequest</c>.</summary>
+    /// <summary>Reply to <c>FindChannelFriendByPhone</c>, <c>SendChannelFriendRequest</c> and <c>UndoChannelFriendRequest</c>.</summary>
     public const ushort ChannelFriendRequestStartedReply = 0x4071;
 
-    /// <summary>Client request sending one friend request to a previously found user. Replies with <c>ChannelFriendRequestStartedReply</c>. (0x4073 is reserved for a later prompt.)</summary>
+    /// <summary>Client request sending one friend request to a previously found user. Replies with <c>ChannelFriendRequestStartedReply</c>.</summary>
     public const ushort SendChannelFriendRequest = 0x4072;
+
+    /// <summary>Client request withdrawing one friend request this channel account sent. Replies with <c>ChannelFriendRequestStartedReply</c>.</summary>
+    public const ushort UndoChannelFriendRequest = 0x4073;
 
     /// <summary>Client request reading the status of a friend lookup or request. Replies with <c>GetChannelFriendRequestReply</c>.</summary>
     public const ushort GetChannelFriendRequest = 0x4074;

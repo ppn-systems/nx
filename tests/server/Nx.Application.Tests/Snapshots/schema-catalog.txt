@@ -581,8 +581,8 @@ constraint | omni_channel_account omni_channel_account_organization_id_fkey FORE
 constraint | omni_channel_account omni_channel_account_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | omni_channel_account_registry omni_channel_account_registry_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_channel_account_registry omni_channel_account_registry_pkey PRIMARY KEY (channel_account_id) deferrable=false validated=true
-constraint | omni_channel_friend_request ck_omni_channel_friend_request_kind CHECK ((kind = ANY (ARRAY[1, 2]))) deferrable=false validated=true
-constraint | omni_channel_friend_request ck_omni_channel_friend_request_status CHECK (((status >= 1) AND (status <= 6))) deferrable=false validated=true
+constraint | omni_channel_friend_request ck_omni_channel_friend_request_kind CHECK ((kind = ANY (ARRAY[1, 2, 3]))) deferrable=false validated=true
+constraint | omni_channel_friend_request ck_omni_channel_friend_request_status CHECK (((status >= 1) AND (status <= 7))) deferrable=false validated=true
 constraint | omni_channel_friend_request omni_channel_friend_request_organization_id_channel_accoun_fkey FOREIGN KEY (organization_id, channel_account_id) REFERENCES omni_channel_account(organization_id, id) deferrable=false validated=true
 constraint | omni_channel_friend_request omni_channel_friend_request_organization_id_requested_by_m_fkey FOREIGN KEY (organization_id, requested_by_member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | omni_channel_friend_request omni_channel_friend_request_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true

@@ -22,11 +22,12 @@ public sealed class ChannelFriendRequestContractTests
             OmnichannelOpCode.FindChannelFriendByPhone,
             OmnichannelOpCode.ChannelFriendRequestStartedReply,
             OmnichannelOpCode.SendChannelFriendRequest,
+            OmnichannelOpCode.UndoChannelFriendRequest,
             OmnichannelOpCode.GetChannelFriendRequest,
             OmnichannelOpCode.GetChannelFriendRequestReply,
         ];
 
-        Assert.Equal(new ushort[] { 0x4070, 0x4071, 0x4072, 0x4074, 0x4075 }, codes);
+        Assert.Equal(new ushort[] { 0x4070, 0x4071, 0x4072, 0x4073, 0x4074, 0x4075 }, codes);
         Assert.Equal(codes.Length, codes.Distinct().Count());
     }
 
@@ -35,6 +36,7 @@ public sealed class ChannelFriendRequestContractTests
     {
         Assert.Equal(OmnichannelOpCode.FindChannelFriendByPhone, FindChannelFriendByPhone.StaticOpCode);
         Assert.Equal(OmnichannelOpCode.SendChannelFriendRequest, SendChannelFriendRequest.StaticOpCode);
+        Assert.Equal(OmnichannelOpCode.UndoChannelFriendRequest, UndoChannelFriendRequest.StaticOpCode);
         Assert.Equal(OmnichannelOpCode.GetChannelFriendRequest, GetChannelFriendRequest.StaticOpCode);
         Assert.Equal(OmnichannelOpCode.ChannelFriendRequestStartedReply, ChannelFriendRequestStartedReply.StaticOpCode);
         Assert.Equal(OmnichannelOpCode.GetChannelFriendRequestReply, GetChannelFriendRequestReply.StaticOpCode);
@@ -44,15 +46,31 @@ public sealed class ChannelFriendRequestContractTests
     public void EnumValues_AreTheDocumentedNumbers()
     {
         Assert.Equal(
-            [1, 2, 3, 4, 5, 6],
+            [1, 2, 3, 4, 5, 6, 7],
             [.. Enum.GetValues<ChannelFriendRequestStatus>().Select(static v => (int)v)]);
         Assert.Equal(
-            [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+            [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
             [.. Enum.GetValues<ChannelFriendRequestRefusal>().Select(static v => (int)v)]);
         Assert.Equal(1, (int)ChannelFriendRequestStatus.Pending);
         Assert.Equal(6, (int)ChannelFriendRequestStatus.Blocked);
         Assert.Equal(1, (int)ChannelFriendRequestRefusal.KillSwitchOff);
         Assert.Equal(9, (int)ChannelFriendRequestRefusal.InvalidGreeting);
+        Assert.Equal(7, (int)ChannelFriendRequestStatus.Withdrawn);
+        Assert.Equal(10, (int)ChannelFriendRequestRefusal.UndoTargetMissing);
+    }
+
+    [Fact]
+    public void UndoPacket_HasExactlyTheTwoIds_AndNoText()
+    {
+        PropertyInfo[] properties =
+        [
+            .. typeof(UndoChannelFriendRequest)
+                .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Where(static p => p.GetCustomAttribute<Nalix.Abstractions.Serialization.SerializeOrderAttribute>() is not null),
+        ];
+
+        Assert.Equal(["ChannelAccountId", "SendRequestId"], properties.Select(static p => p.Name).Order(StringComparer.Ordinal));
+        Assert.All(properties, static p => Assert.Equal(typeof(Guid), p.PropertyType));
     }
 
     [Theory]
@@ -84,6 +102,11 @@ public sealed class ChannelFriendRequestContractTests
         Assert.Equal(account, sendCopy.ChannelAccountId);
         Assert.Equal(lookup, sendCopy.LookupRequestId);
         Assert.Equal("Xin chao", sendCopy.Greeting);
+
+        using UndoChannelFriendRequest undo = new() { ChannelAccountId = account, SendRequestId = lookup };
+        using UndoChannelFriendRequest undoCopy = UndoChannelFriendRequest.Deserialize(undo.Serialize());
+        Assert.Equal(account, undoCopy.ChannelAccountId);
+        Assert.Equal(lookup, undoCopy.SendRequestId);
 
         using GetChannelFriendRequest get = new() { RequestId = lookup };
         using GetChannelFriendRequest getCopy = GetChannelFriendRequest.Deserialize(get.Serialize());

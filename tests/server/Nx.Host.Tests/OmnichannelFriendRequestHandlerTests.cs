@@ -204,6 +204,153 @@ public sealed class OmnichannelFriendRequestHandlerTests
     }
 
     [Fact]
+    public async Task Undo_WithoutThePermission_RepliesForbidden_AndQueuesNothing()
+    {
+        OmnichannelFriendRequestHandlers handlers = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent("uid-1");
+        TestConnection connection = _kit.Connect(s_organizationA, s_agent, "omnichannel.*", "omnichannel.channel_account.manage");
+
+        ChannelFriendRequestStartedReply reply = await this.UndoAsync(handlers, connection, s_zalo, sent).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, reply.Status);
+        Assert.Empty(_store.Commands);
+        _ = Assert.Single(_friends.Rows);
+    }
+
+    [Fact]
+    public async Task Undo_WithKillSwitchOff_RepliesUnavailableWithKillSwitchOffRefusal()
+    {
+        OmnichannelFriendRequestHandlers handlers = await this.CreateAsync(false).ConfigureAwait(true);
+        Guid sent = this.SeedSent("uid-1");
+
+        ChannelFriendRequestStartedReply reply = await this.UndoAsync(handlers, this.Agent(), s_zalo, sent).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Unavailable, reply.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.KillSwitchOff, reply.Refusal);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Undo_AsAnonymousConnection_RepliesUnauthorized_AndCallsNoService()
+    {
+        IChannelFriendRequestService service = Substitute.For<IChannelFriendRequestService>();
+        OmnichannelFriendRequestHandlers handlers = new(service, _kit.Registry);
+        IConnection anonymous = Substitute.For<IConnection>();
+        _ = anonymous.ConnectionId.Returns(77_002UL);
+
+        using UndoChannelFriendRequest packet = new() { ChannelAccountId = s_zalo, SendRequestId = Guid.NewGuid() };
+        (IPacketContext<UndoChannelFriendRequest> context, Func<IPacket?> reply) = BuildContext(anonymous, packet);
+        await handlers.HandleUndoChannelFriendRequestAsync(context).ConfigureAwait(true);
+
+        ChannelFriendRequestStartedReply sent = Assert.IsType<ChannelFriendRequestStartedReply>(reply());
+        Assert.Equal(OpStatus.Unauthorized, sent.Status);
+        Assert.Empty(service.ReceivedCalls());
+        sent.Dispose();
+    }
+
+    [Fact]
+    public async Task Undo_OfASentRequest_RepliesOkWithAnUndoRequestId_AndQueuesOneCommand()
+    {
+        OmnichannelFriendRequestHandlers handlers = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent("uid-1");
+
+        ChannelFriendRequestStartedReply reply = await this.UndoAsync(handlers, this.Agent(), s_zalo, sent).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, reply.Status);
+        Assert.NotEqual(Guid.Empty, reply.RequestId);
+        Assert.NotEqual(sent, reply.RequestId);
+        ConnectorCommandRecord command = Assert.Single(_store.Commands);
+        Assert.Equal(reply.RequestId, command.Id);
+        Assert.Equal(ConnectorCommandKind.UndoFriendRequest, command.Kind);
+    }
+
+    [Fact]
+    public async Task Undo_OfAnUnknownOrForeignRequest_RepliesNotFoundWithUndoTargetMissing()
+    {
+        OmnichannelFriendRequestHandlers handlers = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid foreign = Guid.CreateVersion7();
+        _friends.Seed(new ChannelFriendRequestRecord
+        {
+            OrganizationId = s_organizationB,
+            Id = foreign,
+            ChannelAccountId = s_zaloOfB,
+            Kind = ChannelFriendRequestKind.Send,
+            Status = ChannelFriendRequestStatus.Sent,
+            ProviderUserId = "uid-b",
+            RequestedByMemberId = s_outsider,
+            CreatedAt = _time.GetUtcNow(),
+            UpdatedAt = _time.GetUtcNow(),
+        });
+
+        ChannelFriendRequestStartedReply unknown = await this.UndoAsync(handlers, this.Agent(), s_zalo, Guid.NewGuid()).ConfigureAwait(true);
+        ChannelFriendRequestStartedReply other = await this.UndoAsync(handlers, this.Agent(), s_zalo, foreign).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, unknown.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.UndoTargetMissing, unknown.Refusal);
+        Assert.Equal(OpStatus.NotFound, other.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.UndoTargetMissing, other.Refusal);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Undo_ReplyCarriesOnlyTheRequestId()
+    {
+        OmnichannelFriendRequestHandlers handlers = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent("uid-secret-1");
+
+        ChannelFriendRequestStartedReply reply = await this.UndoAsync(handlers, this.Agent(), s_zalo, sent).ConfigureAwait(true);
+
+        Assert.NotNull(reply);
+        foreach (PropertyInfo property in typeof(ChannelFriendRequestStartedReply).GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+        {
+            Assert.DoesNotContain("Provider", property.Name, StringComparison.Ordinal);
+            Assert.DoesNotContain("uid-secret-1", property.GetValue(reply)?.ToString() ?? string.Empty, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Undo_ReplyGoesOnlyToTheAskingConnection()
+    {
+        OmnichannelFriendRequestHandlers handlers = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent("uid-1");
+        TestConnection asking = this.Agent();
+        TestConnection colleague = _kit.Connect(s_organizationA, s_otherAgent, Nx.Domain.Identity.Permissions.OmnichannelFriendRequestSend);
+        TestConnection foreign = _kit.Connect(s_organizationB, s_outsider, Nx.Domain.Identity.Permissions.OmnichannelFriendRequestSend);
+
+        _ = await this.UndoAsync(handlers, asking, s_zalo, sent).ConfigureAwait(true);
+
+        Assert.Empty(colleague.Received);
+        Assert.Empty(foreign.Received);
+    }
+
+    [Fact]
+    public async Task GetResult_OfAnUndo_ByAnotherAgent_RepliesNotFound()
+    {
+        OmnichannelFriendRequestHandlers handlers = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent("uid-1");
+        ChannelFriendRequestStartedReply started = await this.UndoAsync(handlers, this.Agent(), s_zalo, sent).ConfigureAwait(true);
+
+        TestConnection colleague = _kit.Connect(s_organizationA, s_otherAgent, Nx.Domain.Identity.Permissions.OmnichannelFriendRequestSend);
+        GetChannelFriendRequestReply reply = await this.GetAsync(handlers, colleague, started.RequestId).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, reply.Status);
+    }
+
+    [Fact]
+    public async Task Undo_WithEmptyIds_RepliesNotFound()
+    {
+        OmnichannelFriendRequestHandlers handlers = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid sent = this.SeedSent("uid-1");
+
+        ChannelFriendRequestStartedReply emptyAccount = await this.UndoAsync(handlers, this.Agent(), Guid.Empty, sent).ConfigureAwait(true);
+        ChannelFriendRequestStartedReply emptyRequest = await this.UndoAsync(handlers, this.Agent(), s_zalo, Guid.Empty).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, emptyAccount.Status);
+        Assert.Equal(OpStatus.NotFound, emptyRequest.Status);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
     public void Find_OversizedPhone_FailsValidation()
     {
         using FindChannelFriendByPhone packet = new() { Phone = new string('1', 25) };
@@ -257,6 +404,33 @@ public sealed class OmnichannelFriendRequestHandlerTests
             connection,
             packet,
             handlers.HandleFindChannelFriendByPhoneAsync).ConfigureAwait(false);
+    }
+
+    private async Task<ChannelFriendRequestStartedReply> UndoAsync(OmnichannelFriendRequestHandlers handlers, TestConnection connection, Guid account, Guid sendRequestId)
+    {
+        using UndoChannelFriendRequest packet = new() { ChannelAccountId = account, SendRequestId = sendRequestId };
+        return await RunAsync<UndoChannelFriendRequest, ChannelFriendRequestStartedReply>(
+            connection,
+            packet,
+            handlers.HandleUndoChannelFriendRequestAsync).ConfigureAwait(false);
+    }
+
+    private Guid SeedSent(string providerUserId)
+    {
+        Guid id = Guid.CreateVersion7();
+        _friends.Seed(new ChannelFriendRequestRecord
+        {
+            OrganizationId = s_organizationA,
+            Id = id,
+            ChannelAccountId = s_zalo,
+            Kind = ChannelFriendRequestKind.Send,
+            Status = ChannelFriendRequestStatus.Sent,
+            ProviderUserId = providerUserId,
+            RequestedByMemberId = s_agent,
+            CreatedAt = _time.GetUtcNow(),
+            UpdatedAt = _time.GetUtcNow(),
+        });
+        return id;
     }
 
     private async Task<GetChannelFriendRequestReply> GetAsync(OmnichannelFriendRequestHandlers handlers, TestConnection connection, Guid requestId)

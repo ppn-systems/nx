@@ -72,6 +72,11 @@ public sealed class InMemoryChannelFriendRequestStore : IChannelFriendRequestSto
     public Task<ChannelFriendReservation> TryReserveAsync(ChannelFriendRequestRecord row, int dailyCap, DateTimeOffset nowUtc, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(row);
+        if (row.Kind == ChannelFriendRequestKind.Undo)
+        {
+            throw new ArgumentException("An undo row is reserved with TryReserveUndoAsync.", nameof(row));
+        }
+
         lock (_gate)
         {
             if (_knownAccounts is not null && !_knownAccounts.Contains((row.OrganizationId, row.ChannelAccountId)))
@@ -100,6 +105,73 @@ public sealed class InMemoryChannelFriendRequestStore : IChannelFriendRequestSto
 
             _rows.Add(row);
             return Task.FromResult(ChannelFriendReservation.Reserved);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<ChannelFriendReservation> TryReserveUndoAsync(ChannelFriendRequestRecord undoRow, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(undoRow);
+        lock (_gate)
+        {
+            if (_knownAccounts is not null && !_knownAccounts.Contains((undoRow.OrganizationId, undoRow.ChannelAccountId)))
+            {
+                return Task.FromResult(ChannelFriendReservation.AccountNotFound);
+            }
+
+            if (undoRow.Kind != ChannelFriendRequestKind.Undo || undoRow.RelatedRequestId is not Guid targetId || undoRow.ProviderUserId is null)
+            {
+                return Task.FromResult(ChannelFriendReservation.TargetNotUndoable);
+            }
+
+            bool targetOk = _rows.Any(r => r.OrganizationId == undoRow.OrganizationId
+                && r.Id == targetId
+                && r.ChannelAccountId == undoRow.ChannelAccountId
+                && r.Kind == ChannelFriendRequestKind.Send
+                && r.Status == ChannelFriendRequestStatus.Sent
+                && string.Equals(r.ProviderUserId, undoRow.ProviderUserId, StringComparison.Ordinal));
+            bool inFlight = _rows.Any(r => r.OrganizationId == undoRow.OrganizationId
+                && r.ChannelAccountId == undoRow.ChannelAccountId
+                && r.Kind == ChannelFriendRequestKind.Undo
+                && r.RelatedRequestId == targetId
+                && r.Status == ChannelFriendRequestStatus.Pending);
+            if (!targetOk || inFlight)
+            {
+                return Task.FromResult(ChannelFriendReservation.TargetNotUndoable);
+            }
+
+            _rows.Add(undoRow);
+            return Task.FromResult(ChannelFriendReservation.Reserved);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<bool> CompleteUndoAsync(OrganizationId organizationId, Guid undoRequestId, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            int undoIndex = _rows.FindIndex(r => r.OrganizationId == organizationId
+                && r.Id == undoRequestId
+                && r.Kind == ChannelFriendRequestKind.Undo
+                && r.Status == ChannelFriendRequestStatus.Pending);
+            if (undoIndex < 0)
+            {
+                return Task.FromResult(false);
+            }
+
+            Guid? targetId = _rows[undoIndex].RelatedRequestId;
+            _rows[undoIndex] = _rows[undoIndex] with { Status = ChannelFriendRequestStatus.Withdrawn, UpdatedAt = nowUtc };
+            int sendIndex = _rows.FindIndex(r => r.OrganizationId == organizationId
+                && r.Id == targetId
+                && r.Kind == ChannelFriendRequestKind.Send
+                && r.Status == ChannelFriendRequestStatus.Sent);
+            if (sendIndex < 0)
+            {
+                return Task.FromResult(false);
+            }
+
+            _rows[sendIndex] = _rows[sendIndex] with { Status = ChannelFriendRequestStatus.Withdrawn, UpdatedAt = nowUtc };
+            return Task.FromResult(true);
         }
     }
 

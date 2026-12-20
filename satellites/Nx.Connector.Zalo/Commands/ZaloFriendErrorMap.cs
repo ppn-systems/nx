@@ -58,7 +58,7 @@ internal static class ZaloFriendErrorMap
         ArgumentNullException.ThrowIfNull(exception);
         if (exception is ZaloApiException api)
         {
-            if (api.Code == CodeRateLimited || LooksLikeBlock(api.Message))
+            if (api.Code == CodeRateLimited || api.Code == 429 || LooksLikeBlock(api.Message))
             {
                 return ZaloFriendOutcome.Blocked;
             }
@@ -85,7 +85,7 @@ internal static class ZaloFriendErrorMap
     /// <summary>Returns whether the provider text means the account was throttled or blocked.</summary>
     internal static bool LooksLikeBlock(string? message)
         => !string.IsNullOrEmpty(message)
-            && (message.Contains("429", StringComparison.OrdinalIgnoreCase)
+            && (message.Contains("HTTP 429", StringComparison.Ordinal)
                 || message.Contains("rate limit", StringComparison.OrdinalIgnoreCase)
                 || message.Contains("too many request", StringComparison.OrdinalIgnoreCase)
                 || message.Contains("blocked", StringComparison.OrdinalIgnoreCase));

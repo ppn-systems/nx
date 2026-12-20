@@ -25,6 +25,7 @@ public sealed class ContractUsageStructureTests
     {
         ["FindChannelFriendByPhone"] = "live on the Host in prompt 321; the client prompt names it and removes this entry",
         ["SendChannelFriendRequest"] = "live on the Host in prompt 321; the client prompt names it and removes this entry",
+        ["UndoChannelFriendRequest"] = "live on the Host in prompt 323; the client prompt names it and removes this entry",
         ["GetChannelFriendRequest"] = "live on the Host in prompt 321; the client prompt names it and removes this entry",
         ["ChannelFriendRequestStartedReply"] = "live on the Host in prompt 321; the client prompt names it and removes this entry",
         ["GetChannelFriendRequestReply"] = "live on the Host in prompt 321; the client prompt names it and removes this entry",

@@ -20,6 +20,9 @@ public interface IChannelFriendRequestService
     /// <summary>Queues one friend request to the user found by the caller's own earlier lookup.</summary>
     Task<ChannelFriendRequestStarted> StartSendAsync(RequestContext context, Guid channelAccountId, Guid lookupRequestId, string? greeting, CancellationToken ct = default);
 
+    /// <summary>Queues one withdrawal of one friend request the channel account sent; any member holding the permission may withdraw it.</summary>
+    Task<ChannelFriendRequestStarted> StartUndoAsync(RequestContext context, Guid channelAccountId, Guid sendRequestId, CancellationToken ct = default);
+
     /// <summary>Reads the status of a request started by the caller.</summary>
     Task<ChannelFriendRequestOutcome> GetOutcomeAsync(RequestContext context, Guid requestId, CancellationToken ct = default);
 }

@@ -70,6 +70,74 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
         => this.StartAsync(context, channelAccountId, ChannelFriendRequestKind.Send, null, lookupRequestId, greeting, ct);
 
     /// <inheritdoc />
+    public async Task<ChannelFriendRequestStarted> StartUndoAsync(RequestContext context, Guid channelAccountId, Guid sendRequestId, CancellationToken ct = default)
+    {
+        (ChannelAccountRecord? account, ChannelFriendRequestStarted? refused, DateTimeOffset now) = await this.GateAccountAsync(context, channelAccountId, ct).ConfigureAwait(false);
+        if (refused is not null || account is null)
+        {
+            return refused ?? new ChannelFriendRequestStarted(OpStatus.NotFound, ChannelFriendRequestRefusal.None, Guid.Empty);
+        }
+
+        // Any member holding the permission may withdraw: the target must match the stored Sent row of this channel account in the caller's organization.
+        ChannelFriendRequestRecord? target = sendRequestId == Guid.Empty
+            ? null
+            : await _friends.GetAsync(context.OrganizationId, sendRequestId, ct).ConfigureAwait(false);
+        if (target is null
+            || target.Kind != ChannelFriendRequestKind.Send
+            || target.Status != ChannelFriendRequestStatus.Sent
+            || target.ChannelAccountId != account.Id
+            || string.IsNullOrEmpty(target.ProviderUserId))
+        {
+            return this.Refuse(context, OpStatus.NotFound, ChannelFriendRequestRefusal.UndoTargetMissing);
+        }
+
+        string providerUserId = target.ProviderUserId;
+        Guid id = Guid.CreateVersion7();
+        ChannelFriendReservation reservation = await _friends
+            .TryReserveUndoAsync(
+                new ChannelFriendRequestRecord
+                {
+                    OrganizationId = context.OrganizationId,
+                    Id = id,
+                    ChannelAccountId = account.Id,
+                    Kind = ChannelFriendRequestKind.Undo,
+                    Status = ChannelFriendRequestStatus.Pending,
+                    ProviderUserId = providerUserId,
+                    RelatedRequestId = sendRequestId,
+                    RequestedByMemberId = context.MemberId,
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                },
+                now,
+                ct).ConfigureAwait(false);
+        if (reservation != ChannelFriendReservation.Reserved)
+        {
+            return this.Refuse(
+                context,
+                OpStatus.NotFound,
+                reservation == ChannelFriendReservation.TargetNotUndoable ? ChannelFriendRequestRefusal.UndoTargetMissing : ChannelFriendRequestRefusal.None);
+        }
+
+        _ = await _commands.CreateConnectorCommandAsync(
+            new ConnectorCommandRecord
+            {
+                OrganizationId = context.OrganizationId,
+                Id = id,
+                ChannelKind = account.Kind,
+                ChannelAccountId = account.Id,
+                Kind = ConnectorCommandKind.UndoFriendRequest,
+                State = ConnectorCommandState.Pending,
+                RequestedByMemberId = context.MemberId,
+                ResultJson = BuildRequestJson(null, providerUserId, null),
+                ExpiresAt = now + ChannelFriendRequestPolicy.CommandLifetime,
+            },
+            ct).ConfigureAwait(false);
+
+        _logger.FriendRequestStarted(context.OrganizationId.Value, context.MemberId.Value, id, (byte)ChannelFriendRequestKind.Undo);
+        return new ChannelFriendRequestStarted(OpStatus.Ok, ChannelFriendRequestRefusal.None, id);
+    }
+
+    /// <inheritdoc />
     public async Task<ChannelFriendRequestOutcome> GetOutcomeAsync(RequestContext context, Guid requestId, CancellationToken ct = default)
     {
         OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelFriendRequestSend, ct).ConfigureAwait(false);
@@ -172,24 +240,21 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
         return new ChannelFriendRequestStarted(status, refusal, Guid.Empty);
     }
 
-    private async Task<ChannelFriendRequestStarted> StartAsync(
+    // Gates 1-7 shared by every start: permission, kill switch, account, capability, active state, lazy expiry, block pause.
+    private async Task<(ChannelAccountRecord? Account, ChannelFriendRequestStarted? Refused, DateTimeOffset Now)> GateAccountAsync(
         RequestContext context,
         Guid channelAccountId,
-        ChannelFriendRequestKind kind,
-        string? rawPhone,
-        Guid lookupRequestId,
-        string? rawGreeting,
         CancellationToken ct)
     {
         OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelFriendRequestSend, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
-            return new ChannelFriendRequestStarted(gate, ChannelFriendRequestRefusal.None, Guid.Empty);
+            return (null, new ChannelFriendRequestStarted(gate, ChannelFriendRequestRefusal.None, Guid.Empty), default);
         }
 
         if (!_settings.Enabled)
         {
-            return this.Refuse(context, OpStatus.Unavailable, ChannelFriendRequestRefusal.KillSwitchOff);
+            return (null, this.Refuse(context, OpStatus.Unavailable, ChannelFriendRequestRefusal.KillSwitchOff), default);
         }
 
         ChannelAccountRecord? account = channelAccountId == Guid.Empty
@@ -197,17 +262,17 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
             : await _accounts.GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct).ConfigureAwait(false);
         if (account is null)
         {
-            return this.Refuse(context, OpStatus.NotFound, ChannelFriendRequestRefusal.None);
+            return (null, this.Refuse(context, OpStatus.NotFound, ChannelFriendRequestRefusal.None), default);
         }
 
         if (!ChannelCapabilitiesTable.For(account.Kind).FriendRequests)
         {
-            return this.Refuse(context, OpStatus.Invalid, ChannelFriendRequestRefusal.CapabilityUnsupported);
+            return (null, this.Refuse(context, OpStatus.Invalid, ChannelFriendRequestRefusal.CapabilityUnsupported), default);
         }
 
         if (account.State != ChannelAccountState.Active)
         {
-            return this.Refuse(context, OpStatus.Conflict, ChannelFriendRequestRefusal.AccountNotActive);
+            return (null, this.Refuse(context, OpStatus.Conflict, ChannelFriendRequestRefusal.AccountNotActive), default);
         }
 
         _ = await this.ExpireStaleAsync(context.OrganizationId, account.Id, ct).ConfigureAwait(false);
@@ -219,7 +284,25 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
         if (streak.LastBlockedAt is DateTimeOffset lastBlocked
             && now < lastBlocked + ChannelFriendRequestPolicy.PauseFor(streak.Count))
         {
-            return this.Refuse(context, OpStatus.RateLimited, ChannelFriendRequestRefusal.AccountPaused);
+            return (null, this.Refuse(context, OpStatus.RateLimited, ChannelFriendRequestRefusal.AccountPaused), default);
+        }
+
+        return (account, null, now);
+    }
+
+    private async Task<ChannelFriendRequestStarted> StartAsync(
+        RequestContext context,
+        Guid channelAccountId,
+        ChannelFriendRequestKind kind,
+        string? rawPhone,
+        Guid lookupRequestId,
+        string? rawGreeting,
+        CancellationToken ct)
+    {
+        (ChannelAccountRecord? account, ChannelFriendRequestStarted? refused, DateTimeOffset now) = await this.GateAccountAsync(context, channelAccountId, ct).ConfigureAwait(false);
+        if (refused is not null || account is null)
+        {
+            return refused ?? new ChannelFriendRequestStarted(OpStatus.NotFound, ChannelFriendRequestRefusal.None, Guid.Empty);
         }
 
         string? phoneDigits = null;
@@ -286,6 +369,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
             case ChannelFriendReservation.CooldownActive:
                 return this.Refuse(context, OpStatus.RateLimited, ChannelFriendRequestRefusal.CooldownActive);
             case ChannelFriendReservation.AccountNotFound:
+            case ChannelFriendReservation.TargetNotUndoable:
             default:
                 return this.Refuse(context, OpStatus.NotFound, ChannelFriendRequestRefusal.None);
         }

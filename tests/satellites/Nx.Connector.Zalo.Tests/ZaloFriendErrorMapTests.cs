@@ -45,4 +45,14 @@ public sealed class ZaloFriendErrorMapTests
         Assert.False(ZaloFriendErrorMap.LooksLikeBlock("all fine"));
         Assert.True(ZaloFriendErrorMap.LooksLikeBlock("Rate Limit exceeded"));
     }
+
+    [Fact]
+    public void LooksLikeBlock_ReadsOnlyAnchoredHttp429_NotABareNumber()
+    {
+        Assert.True(ZaloFriendErrorMap.LooksLikeBlock("HTTP 429 Too Many Requests"));
+        Assert.False(ZaloFriendErrorMap.LooksLikeBlock("user 14290 not found"));
+        Assert.False(ZaloFriendErrorMap.LooksLikeBlock("error 4291"));
+        Assert.Equal(ZaloFriendOutcome.Rejected, ZaloFriendErrorMap.Classify(new ZaloApiException("account 42912 unknown", null)));
+        Assert.Equal(ZaloFriendOutcome.Blocked, ZaloFriendErrorMap.Classify(new ZaloApiException("x", 429)));
+    }
 }

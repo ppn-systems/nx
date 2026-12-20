@@ -18,9 +18,21 @@ public interface IChannelFriendRequestStore
 {
     /// <summary>
     /// Atomically checks the per-contact cooldown and the per-account daily cap and, when both allow it, inserts
-    /// <paramref name="row"/> (a <see cref="ChannelFriendRequestStatus.Pending"/> row).
+    /// <paramref name="row"/> (a <see cref="ChannelFriendRequestStatus.Pending"/> row). Never called with <see cref="ChannelFriendRequestKind.Undo"/>.
     /// </summary>
     Task<ChannelFriendReservation> TryReserveAsync(ChannelFriendRequestRecord row, int dailyCap, DateTimeOffset nowUtc, CancellationToken ct = default);
+
+    /// <summary>
+    /// Atomically verifies that <paramref name="undoRow"/> targets a sent request of its channel account with no undo in flight and inserts
+    /// the pending undo row. It never touches the daily cap or the cooldown, so a withdrawal refunds nothing.
+    /// </summary>
+    Task<ChannelFriendReservation> TryReserveUndoAsync(ChannelFriendRequestRecord undoRow, DateTimeOffset nowUtc, CancellationToken ct = default);
+
+    /// <summary>
+    /// Marks the undo row and its related send row <see cref="ChannelFriendRequestStatus.Withdrawn"/> in one statement. Returns
+    /// <see langword="false"/> when the undo row is absent in that organization or is no longer pending.
+    /// </summary>
+    Task<bool> CompleteUndoAsync(OrganizationId organizationId, Guid undoRequestId, DateTimeOffset nowUtc, CancellationToken ct = default);
 
     /// <summary>Reads a row, or <see langword="null"/> when it is absent in that organization.</summary>
     Task<ChannelFriendRequestRecord?> GetAsync(OrganizationId organizationId, Guid id, CancellationToken ct = default);

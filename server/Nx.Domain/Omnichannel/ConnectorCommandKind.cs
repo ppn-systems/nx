@@ -29,4 +29,7 @@ public enum ConnectorCommandKind : short
 
     /// <summary>Send one friend request to a user found by an earlier lookup (never retried; the request JSON is replaced by the result when the connector finishes).</summary>
     SendFriendRequest = 22,
+
+    /// <summary>Withdraw one friend request; never retried; the request JSON carries the provider user id only and is replaced by the result when the connector finishes.</summary>
+    UndoFriendRequest = 23,
 }
