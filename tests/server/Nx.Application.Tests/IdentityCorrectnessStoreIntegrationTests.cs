@@ -253,6 +253,89 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task EnsureSystemRolesSeeded_SecondCallWithSameCatalog_ChangesNoEpoch()
+    {
+        Seeded s = await this.SeedAsync("seed-steady").ConfigureAwait(true);
+        MemberId holder = await s.AddMemberAsync("steady@x.vn", "Steady", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        int before = (await s.Store.Members.GetMemberAsync(s.Organization, holder).ConfigureAwait(true))!.PermissionEpoch;
+
+        await s.Store.Roles.EnsureSystemRolesSeededAsync(s.Organization, SystemRoleCatalog.CreateSystemRoles(s.Organization, s_now)).ConfigureAwait(true);
+
+        Assert.Equal(before, (await s.Store.Members.GetMemberAsync(s.Organization, holder).ConfigureAwait(true))!.PermissionEpoch);
+    }
+
+    [Fact]
+    public async Task EnsureSystemRolesSeeded_StaleGrants_SyncedAndHoldersEpochBumpedInOneOrganizationOnly()
+    {
+        Seeded a = await this.SeedAsync("seed-stale-a").ConfigureAwait(true);
+        Seeded b = await this.SeedAsync("seed-stale-b").ConfigureAwait(true);
+        MemberId holderA = await a.AddMemberAsync("a-member@x.vn", "A", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        MemberId otherRoleA = await a.AddMemberAsync("a-guest@x.vn", "A guest", SystemRoleCatalog.GuestSlug).ConfigureAwait(true);
+        MemberId holderB = await b.AddMemberAsync("b-member@x.vn", "B", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        int epochA = (await a.Store.Members.GetMemberAsync(a.Organization, holderA).ConfigureAwait(true))!.PermissionEpoch;
+        int epochOther = (await a.Store.Members.GetMemberAsync(a.Organization, otherRoleA).ConfigureAwait(true))!.PermissionEpoch;
+        int epochB = (await b.Store.Members.GetMemberAsync(b.Organization, holderB).ConfigureAwait(true))!.PermissionEpoch;
+
+        IReadOnlyList<OrganizationRoleDefinition> original = SystemRoleCatalog.CreateSystemRoles(a.Organization, s_now);
+        List<OrganizationRoleDefinition> altered = [.. original];
+        int index = altered.FindIndex(static r => r.Slug == SystemRoleCatalog.MemberSlug);
+        altered[index] = altered[index] with { Permissions = [Permissions.ChatMessagePost] };
+        await a.Store.Roles.EnsureSystemRolesSeededAsync(a.Organization, altered).ConfigureAwait(true);
+
+        Assert.Equal(epochA + 1, (await a.Store.Members.GetMemberAsync(a.Organization, holderA).ConfigureAwait(true))!.PermissionEpoch);
+        Assert.Equal(epochOther, (await a.Store.Members.GetMemberAsync(a.Organization, otherRoleA).ConfigureAwait(true))!.PermissionEpoch);
+        Assert.Equal(epochB, (await b.Store.Members.GetMemberAsync(b.Organization, holderB).ConfigureAwait(true))!.PermissionEpoch);
+
+        await a.Store.Roles.EnsureSystemRolesSeededAsync(a.Organization, original).ConfigureAwait(true);
+
+        IReadOnlyList<OrganizationRoleDefinition> stored = await a.Store.Roles.ListOrganizationRolesAsync(a.Organization).ConfigureAwait(true);
+        Assert.Equal(
+            original.Single(static r => r.Slug == SystemRoleCatalog.MemberSlug).Permissions.OrderBy(static x => x, StringComparer.Ordinal),
+            stored.Single(static r => r.Slug == SystemRoleCatalog.MemberSlug).Permissions.OrderBy(static x => x, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task SetMemberRoles_ThreeRolesWithOneExpiry_PersistsEveryRowAndExpiry()
+    {
+        Seeded s = await this.SeedAsync("setroles-three").ConfigureAwait(true);
+        MemberId target = await s.AddMemberAsync("t@x.vn", "T", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        DateTimeOffset expiry = s_now.AddDays(5);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await s.Store.Roles.ListOrganizationRolesAsync(s.Organization).ConfigureAwait(true);
+        RoleId admin = roles.Single(static r => r.Slug == SystemRoleCatalog.AdminSlug).Id;
+        RoleId auditor = roles.Single(static r => r.Slug == SystemRoleCatalog.AuditorSlug).Id;
+
+        SetMemberRolesOutcome outcome = await s.Store.Roles.SetMemberRolesAsync(
+            s.Organization,
+            target,
+            [new MemberRoleAssignment(s.MemberRoleId, null), new MemberRoleAssignment(admin, expiry), new MemberRoleAssignment(auditor, null)],
+            OrganizationRole.Member,
+            OrganizationCapabilities.None,
+            keepsOwnerRole: false,
+            s_now,
+            AuditLogEntry.Create(s.Organization, s.Owner, AuditAction.MemberRolesUpdated, s_now, targetMemberId: target)).ConfigureAwait(true);
+
+        Assert.Equal(MemberMutationStatus.Applied, outcome.Status);
+        IReadOnlyList<MemberAssignedRole> stored = await s.Store.Roles.ListMemberRoleAssignmentsAsync(s.Organization, target).ConfigureAwait(true);
+        Assert.Equal(3, stored.Count);
+        Assert.Equal(expiry, stored.Single(r => r.Role.Id == admin).ExpiresAtUtc);
+        Assert.Null(stored.Single(r => r.Role.Id == auditor).ExpiresAtUtc);
+        Assert.Null(stored.Single(r => r.Role.Id == s.MemberRoleId).ExpiresAtUtc);
+    }
+
+    [Fact]
+    public async Task CreateProvisionedMember_TwoRoles_PersistsBothRows()
+    {
+        Seeded s = await this.SeedAsync("provision-two").ConfigureAwait(true);
+
+        MemberId id = await s.AddMemberAsync("two@x.vn", "Two", SystemRoleCatalog.MemberSlug, SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
+
+        IReadOnlyList<MemberAssignedRole> stored = await s.Store.Roles.ListMemberRoleAssignmentsAsync(s.Organization, id).ConfigureAwait(true);
+        Assert.Equal(
+            [SystemRoleCatalog.AdminSlug, SystemRoleCatalog.MemberSlug],
+            stored.Select(static r => r.Role.Slug).OrderBy(static x => x, StringComparer.Ordinal));
+    }
+
     private async Task<Seeded> SeedAsync(string slug)
     {
         PostgresIdentityStores store = new(_runtimeDataSource!);

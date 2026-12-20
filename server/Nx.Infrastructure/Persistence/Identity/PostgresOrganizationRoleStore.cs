@@ -37,44 +37,89 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
     {
         ArgumentNullException.ThrowIfNull(systemRoles);
 
+        if (systemRoles.Count == 0)
+        {
+            return;
+        }
+
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            for (int i = 0; i < systemRoles.Count; i++)
+            int count = systemRoles.Count;
+            Guid[] ids = new Guid[count];
+            string[] slugs = new string[count];
+            string[] displayNames = new string[count];
+            short[] priorities = new short[count];
+            short[] tiers = new short[count];
+            string[] permissions = new string[count];
+            string[] inherits = new string[count];
+            DateTimeOffset[] createdAts = new DateTimeOffset[count];
+            for (int i = 0; i < count; i++)
             {
                 OrganizationRoleDefinition role = systemRoles[i];
-                using NpgsqlCommand cmd = new(IdentitySql.EnsureSystemRole, db.Connection, db.Transaction);
-                _ = cmd.Parameters.AddWithValue(organizationId.Value);
-                _ = cmd.Parameters.AddWithValue(role.Id.Value);
-                _ = cmd.Parameters.AddWithValue(role.Slug);
-                _ = cmd.Parameters.AddWithValue(role.DisplayName);
-                _ = cmd.Parameters.AddWithValue(role.Priority);
-                _ = cmd.Parameters.AddWithValue((short)role.AuthorityTier);
-                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Permissions));
-                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Inherits));
-                _ = cmd.Parameters.AddWithValue(role.CreatedAt);
-                Guid? changedRoleId = null;
+                ids[i] = role.Id.Value;
+                slugs[i] = role.Slug;
+                displayNames[i] = role.DisplayName;
+                priorities[i] = role.Priority;
+                tiers[i] = (short)role.AuthorityTier;
+                permissions[i] = JoinNewlineDelimited(role.Permissions);
+                inherits[i] = JoinNewlineDelimited(role.Inherits);
+                createdAts[i] = role.CreatedAt;
+            }
+
+            List<Guid> changedRoleIds = [];
+            using (NpgsqlCommand cmd = new(IdentitySql.EnsureSystemRoles, db.Connection, db.Transaction))
+            {
+                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, ids);
+                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, slugs);
+                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, displayNames);
+                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Smallint, priorities);
+                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Smallint, tiers);
+                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, permissions);
+                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, inherits);
+                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.TimestampTz, createdAts);
                 NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
-                    if (await reader.ReadAsync(ct).ConfigureAwait(false) && reader.GetBoolean(1))
+                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        changedRoleId = reader.GetGuid(0);
+                        if (reader.GetBoolean(1))
+                        {
+                            changedRoleIds.Add(reader.GetGuid(0));
+                        }
                     }
                 }
+            }
 
-                if (changedRoleId is Guid storedRoleId)
-                {
-                    // Stored system-role grants were stale and have just been synced to the catalog: invalidate holders' permission epoch (by the stored id).
-                    using NpgsqlCommand bump = new(IdentitySql.BumpEpochForRoleHolders, db.Connection, db.Transaction);
-                    _ = bump.Parameters.AddWithValue(organizationId.Value);
-                    _ = bump.Parameters.AddWithValue(storedRoleId);
-                    _ = await bump.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-                }
+            if (changedRoleIds.Count > 0)
+            {
+                // Stored system-role grants were stale and have just been synced to the catalog: invalidate holders' permission epoch (by the stored ids).
+                using NpgsqlCommand bump = new(IdentitySql.BumpEpochForRolesHolders, db.Connection, db.Transaction);
+                _ = bump.Parameters.AddWithValue(NpgsqlDbType.Uuid, organizationId.Value);
+                _ = bump.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, changedRoleIds.ToArray());
+                _ = await bump.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
             await db.CommitAsync(ct).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Joins permission nodes or slugs with a newline for the set-based seed; fails closed when a node itself contains a newline
+    /// (which would silently split into extra grants server-side).
+    /// </summary>
+    private static string JoinNewlineDelimited(IReadOnlyList<string> items)
+    {
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (items[i].Contains('\n', StringComparison.Ordinal) || items[i].Contains('\r', StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("System role permission or inherit entries must not contain line breaks.");
+            }
+        }
+
+        return string.Join('\n', items);
     }
 
     /// <inheritdoc />
@@ -354,15 +399,22 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
                 _ = await delCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            for (int i = 0; i < roleAssignments.Count; i++)
+            if (roleAssignments.Count > 0)
             {
-                MemberRoleAssignment assignment = roleAssignments[i];
-                using NpgsqlCommand insCmd = new(IdentitySql.InsertMemberRole, db.Connection, db.Transaction);
-                _ = insCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = insCmd.Parameters.AddWithValue(targetMemberId.Value);
-                _ = insCmd.Parameters.AddWithValue(assignment.RoleId.Value);
-                _ = insCmd.Parameters.AddWithValue(auditEntry.CreatedAt);
-                _ = insCmd.Parameters.AddWithValue((object?)assignment.ExpiresAtUtc ?? DBNull.Value);
+                Guid[] roleIds = new Guid[roleAssignments.Count];
+                DateTimeOffset?[] expiries = new DateTimeOffset?[roleAssignments.Count];
+                for (int i = 0; i < roleAssignments.Count; i++)
+                {
+                    roleIds[i] = roleAssignments[i].RoleId.Value;
+                    expiries[i] = roleAssignments[i].ExpiresAtUtc;
+                }
+
+                using NpgsqlCommand insCmd = new(IdentitySql.InsertMemberRoles, db.Connection, db.Transaction);
+                _ = insCmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, organizationId.Value);
+                _ = insCmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, targetMemberId.Value);
+                _ = insCmd.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, auditEntry.CreatedAt);
+                _ = insCmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, roleIds);
+                _ = insCmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.TimestampTz, expiries);
                 _ = await insCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 

@@ -34,7 +34,7 @@ public sealed class RoleChangeRefreshBatchTests
         Assert.Equal(1, h.Counting.UpdateSummariesBatchCalls);
         Assert.Equal(0, h.Counting.ListMemberRoleAssignmentsCalls);
         Assert.Equal(0, h.Counting.UpdateSummaryCalls);
-        Assert.Equal(3, h.Counting.ListOrganizationRolesCalls);
+        Assert.Equal(2, h.Counting.ListOrganizationRolesCalls);
         Assert.Equal(1, h.Counting.ListMembersByRolesCalls);
         Assert.Equal(holders, h.Realtime.Pushes.Count);
         Assert.Equal(expectedOrder, [.. h.Realtime.Pushes.Select(static p => p.Member)]);
