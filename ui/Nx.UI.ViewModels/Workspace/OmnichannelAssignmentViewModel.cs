@@ -263,6 +263,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         }
 
         string query = (this.SearchQuery ?? string.Empty).Trim();
+        FoldedQuery foldedQuery = FoldedQuery.Create(query);
         List<OmnichannelAssigneeOptionViewModel> items = new(_directory.Count + 1);
         bool hasSelfInDirectory = false;
         for (int i = 0; i < _directory.Count; i++)
@@ -275,7 +276,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         }
 
         if (!hasSelfInDirectory
-            && (string.IsNullOrEmpty(query) || VietnameseTextFolder.ContainsFolded(_account().DisplayName, query)))
+            && (string.IsNullOrEmpty(query) || foldedQuery.Matches(_account().DisplayName)))
         {
             items.Add(new OmnichannelAssigneeOptionViewModel(
                 _account().MemberId,
@@ -292,8 +293,8 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         {
             ConversationMemberItem member = _directory[i];
             if (!string.IsNullOrEmpty(query)
-                && !VietnameseTextFolder.ContainsFolded(member.DisplayName, query)
-                && !VietnameseTextFolder.ContainsFolded(member.RoleLabel, query))
+                && !foldedQuery.Matches(member.DisplayName)
+                && !foldedQuery.Matches(member.RoleLabel))
             {
                 continue;
             }

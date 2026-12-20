@@ -171,12 +171,13 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
 
     private void Filter()
     {
+        FoldedQuery foldedQuery = FoldedQuery.Create(this.SearchQuery);
         List<AddMemberCandidateViewModel> filtered = [];
         for (int i = 0; i < _allCandidates.Count; i++)
         {
             AddMemberCandidateViewModel c = _allCandidates[i];
-            if (!VietnameseTextFolder.ContainsFolded(c.DisplayName, this.SearchQuery)
-                && !VietnameseTextFolder.ContainsFolded(c.RoleLabel, this.SearchQuery))
+            if (!foldedQuery.Matches(c.DisplayName)
+                && !foldedQuery.Matches(c.RoleLabel))
             {
                 continue;
             }

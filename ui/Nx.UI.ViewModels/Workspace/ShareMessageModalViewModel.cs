@@ -256,6 +256,7 @@ public sealed partial class ShareMessageModalViewModel : ObservableObject
         }
 
         string query = (this.SearchQuery ?? string.Empty).Trim();
+        FoldedQuery foldedQuery = FoldedQuery.Create(query);
         List<ShareTargetItemViewModel> matches = [];
         for (int i = 0; i < _allTargets.Count; i++)
         {
@@ -275,7 +276,7 @@ public sealed partial class ShareMessageModalViewModel : ObservableObject
                 continue;
             }
 
-            if (!string.IsNullOrEmpty(query) && !VietnameseTextFolder.ContainsFolded(target.Title, query))
+            if (!string.IsNullOrEmpty(query) && !foldedQuery.Matches(target.Title))
             {
                 continue;
             }

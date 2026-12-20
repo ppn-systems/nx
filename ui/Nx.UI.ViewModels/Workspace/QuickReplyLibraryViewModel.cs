@@ -270,13 +270,14 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
             return;
         }
 
+        FoldedQuery foldedQuery = FoldedQuery.Create(query);
         List<QuickReplyEntryViewModel> matches = [];
         for (int i = 0; i < this.QuickReplyEntries.Count; i++)
         {
             QuickReplyEntryViewModel item = this.QuickReplyEntries[i];
-            if (VietnameseTextFolder.ContainsFolded(item.Shortcut, query)
-                || VietnameseTextFolder.ContainsFolded(item.Title, query)
-                || VietnameseTextFolder.ContainsFolded(item.Content, query))
+            if (foldedQuery.Matches(item.Shortcut)
+                || foldedQuery.Matches(item.Title)
+                || foldedQuery.Matches(item.Content))
             {
                 matches.Add(item);
             }

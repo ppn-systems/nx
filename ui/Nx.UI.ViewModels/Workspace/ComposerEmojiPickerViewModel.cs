@@ -101,11 +101,12 @@ public sealed partial class ComposerEmojiPickerViewModel : ObservableObject
             return;
         }
 
+        FoldedQuery foldedQuery = FoldedQuery.Create(q);
         List<StickerOptionViewModel> matches = [];
         for (int i = 0; i < _allStickers.Count; i++)
         {
             StickerOptionViewModel s = _allStickers[i];
-            if (VietnameseTextFolder.ContainsFolded(s.Label, q) || s.Glyph.Contains(q, StringComparison.Ordinal))
+            if (foldedQuery.Matches(s.Label) || s.Glyph.Contains(q, StringComparison.Ordinal))
             {
                 matches.Add(s);
             }
