@@ -45,12 +45,12 @@ public sealed class SocketWorkspacePushCursorTests
         SocketWorkspaceSession session = CreateSession(socket, store);
         await using (session.ConfigureAwait(true))
         {
-            Task getSignal = store.ArmGet();
+            Task getSignal = store.ArmPushProcessed();
             push(Push(Snap(6, 6, "six")));
             await getSignal.ConfigureAwait(true);
             Assert.Equal(4, await store.Inner.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
 
-            Task setSignal = store.ArmSet();
+            Task setSignal = store.ArmCursorAdvanced();
             push(Push(Snap(5, 5, "five")));
             await setSignal.ConfigureAwait(true);
 
@@ -72,7 +72,7 @@ public sealed class SocketWorkspacePushCursorTests
         SocketWorkspaceSession session = CreateSession(socket, store);
         await using (session.ConfigureAwait(true))
         {
-            Task getSignal = store.ArmGet();
+            Task getSignal = store.ArmPushProcessed();
             push(Push(Snap(6, 6, "six")));
             await getSignal.ConfigureAwait(true);
             Assert.Equal(4, await store.Inner.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
@@ -97,7 +97,7 @@ public sealed class SocketWorkspacePushCursorTests
         SocketWorkspaceSession session = CreateSession(socket, store);
         await using (session.ConfigureAwait(true))
         {
-            Task getSignal = store.ArmGet();
+            Task getSignal = store.ArmPushProcessed();
             push(Push(Snap(4, 4, "four")));
             await getSignal.ConfigureAwait(true);
             Assert.Equal(2, await store.Inner.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
@@ -105,6 +105,28 @@ public sealed class SocketWorkspacePushCursorTests
             _ = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
 
             Assert.Equal(4, await store.Inner.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
+    public async Task PushContiguousMessage_UsesOneStoreCall_AndNoSeparateUpsertOrCursorCalls()
+    {
+        ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> push);
+        NotifyingStore store = new(new InMemoryLocalWorkspaceStore(ScopeKey));
+        await store.Inner.SetHighestModSeqAsync(s_room, 4).ConfigureAwait(true);
+
+        SocketWorkspaceSession session = CreateSession(socket, store);
+        await using (session.ConfigureAwait(true))
+        {
+            Task processed = store.ArmPushProcessed();
+            push(Push(Snap(5, 5, "five")));
+            await processed.ConfigureAwait(true);
+
+            Assert.Equal(1, store.PushedUpsertCalls);
+            Assert.Equal(0, store.UpsertCalls);
+            Assert.Equal(0, store.GetCursorCalls);
+            Assert.Equal(0, store.SetCursorCalls);
+            Assert.Equal(5, await store.Inner.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
         }
     }
 
@@ -170,8 +192,12 @@ public sealed class SocketWorkspacePushCursorTests
     /// <summary>Forwards to an in-memory store and lets a test await the next cursor read or write deterministically.</summary>
     private sealed class NotifyingStore : ILocalWorkspaceStore
     {
-        private TaskCompletionSource? _get;
-        private TaskCompletionSource? _set;
+        private TaskCompletionSource? _processed;
+        private TaskCompletionSource? _advanced;
+        private int _pushedUpsertCalls;
+        private int _upsertCalls;
+        private int _getCursorCalls;
+        private int _setCursorCalls;
 
         public NotifyingStore(InMemoryLocalWorkspaceStore inner) => this.Inner = inner;
 
@@ -179,29 +205,49 @@ public sealed class SocketWorkspacePushCursorTests
 
         public string ScopeKey => this.Inner.ScopeKey;
 
-        public Task ArmGet()
+        public int PushedUpsertCalls => Volatile.Read(ref _pushedUpsertCalls);
+
+        public int UpsertCalls => Volatile.Read(ref _upsertCalls);
+
+        public int GetCursorCalls => Volatile.Read(ref _getCursorCalls);
+
+        public int SetCursorCalls => Volatile.Read(ref _setCursorCalls);
+
+        public Task ArmPushProcessed()
         {
-            _get = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            return _get.Task;
+            _processed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            return _processed.Task;
         }
 
-        public Task ArmSet()
+        public Task ArmCursorAdvanced()
         {
-            _set = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            return _set.Task;
+            _advanced = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            return _advanced.Task;
         }
 
-        public async Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default)
+        public async Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default)
         {
-            long value = await this.Inner.GetHighestModSeqAsync(roomId, ct).ConfigureAwait(false);
-            _ = Interlocked.Exchange(ref _get, null)?.TrySetResult();
-            return value;
+            _ = Interlocked.Increment(ref _pushedUpsertCalls);
+            bool advanced = await this.Inner.UpsertPushedMessageAsync(roomId, message, ct).ConfigureAwait(false);
+            if (advanced)
+            {
+                _ = Interlocked.Exchange(ref _advanced, null)?.TrySetResult();
+            }
+
+            _ = Interlocked.Exchange(ref _processed, null)?.TrySetResult();
+            return advanced;
         }
 
-        public async Task SetHighestModSeqAsync(Guid roomId, long modSeq, CancellationToken ct = default)
+        public Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default)
         {
-            await this.Inner.SetHighestModSeqAsync(roomId, modSeq, ct).ConfigureAwait(false);
-            _ = Interlocked.Exchange(ref _set, null)?.TrySetResult();
+            _ = Interlocked.Increment(ref _getCursorCalls);
+            return this.Inner.GetHighestModSeqAsync(roomId, ct);
+        }
+
+        public Task SetHighestModSeqAsync(Guid roomId, long modSeq, CancellationToken ct = default)
+        {
+            _ = Interlocked.Increment(ref _setCursorCalls);
+            return this.Inner.SetHighestModSeqAsync(roomId, modSeq, ct);
         }
 
         public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default) => this.Inner.LoadRoomsAsync(ct);
@@ -214,7 +260,11 @@ public sealed class SocketWorkspacePushCursorTests
 
         public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default) => this.Inner.LoadMessagesAsync(roomId, limit, ct);
 
-        public Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default) => this.Inner.UpsertMessagesAsync(roomId, messages, ct);
+        public Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
+        {
+            _ = Interlocked.Increment(ref _upsertCalls);
+            return this.Inner.UpsertMessagesAsync(roomId, messages, ct);
+        }
 
         public Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default) => this.Inner.ReplaceRoomMessagesAsync(roomId, messages, ct);
 

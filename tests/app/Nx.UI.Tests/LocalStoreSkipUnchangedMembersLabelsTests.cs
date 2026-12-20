@@ -223,6 +223,99 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
         Assert.Equal(["b", "a", "c"], [.. loaded.Select(l => l.Name)]);
     }
 
+    [Fact]
+    public async Task ReplaceMembers_DuplicateIds_Sqlite_LastOccurrenceWinsAndSortsAtItsPosition()
+    {
+        SqliteLocalWorkspaceStore store = this._store!;
+        Guid room = Guid.NewGuid();
+        ConversationMemberItem a1 = Member("a1");
+
+        await store.ReplaceMembersAsync(room, [a1, Member("b"), a1 with { DisplayName = "a2" }]).ConfigureAwait(true);
+
+        IReadOnlyList<ConversationMemberItem> loaded = await store.LoadMembersAsync(room).ConfigureAwait(true);
+        Assert.Equal(["b", "a2"], [.. loaded.Select(m => m.DisplayName)]);
+    }
+
+    [Fact]
+    public async Task ReplaceMembers_DuplicateIds_ThenRepeat_RewritesTheFlippedRowTwice_ObservedBehaviour()
+    {
+        SqliteLocalWorkspaceStore store = this._store!;
+        Guid room = Guid.NewGuid();
+        ConversationMemberItem a1 = Member("a1");
+        ConversationMemberItem b = Member("b");
+        ConversationMemberItem a2 = a1 with { DisplayName = "a2" };
+        await store.ReplaceMembersAsync(room, [a1, b, a2]).ConfigureAwait(true);
+        long baseline = this.LogCount();
+
+        await store.ReplaceMembersAsync(room, [a1, b, a2]).ConfigureAwait(true);
+
+        // Observed: within one call the first occurrence flips the stored row back to its payload and the last occurrence
+        // flips it again, so a repeat is NOT a no-op for duplicate ids (two writes, same final state). Characterisation only.
+        Assert.Equal(baseline + 2, this.LogCount());
+    }
+
+    /// <summary>Characterises a known divergence between the stores (the in-memory one keeps duplicates); not a requirement.</summary>
+    [Fact]
+    public async Task ReplaceMembers_DuplicateIds_Memory_KeepsAllEntriesVerbatim_KnownDivergenceFromSqlite()
+    {
+        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        await using (store.ConfigureAwait(true))
+        {
+            Guid room = Guid.NewGuid();
+            ConversationMemberItem a1 = Member("a1");
+
+            await store.ReplaceMembersAsync(room, [a1, Member("b"), a1 with { DisplayName = "a2" }]).ConfigureAwait(true);
+
+            IReadOnlyList<ConversationMemberItem> loaded = await store.LoadMembersAsync(room).ConfigureAwait(true);
+            Assert.Equal(["a1", "b", "a2"], [.. loaded.Select(m => m.DisplayName)]);
+        }
+    }
+
+    [Fact]
+    public async Task ReplaceLabels_DuplicateIds_Sqlite_LastOccurrenceWinsAndSortsAtItsPosition()
+    {
+        SqliteLocalWorkspaceStore store = this._store!;
+        ConversationLabelItem a1 = Label("a1");
+
+        await store.ReplaceLabelsAsync([a1, Label("b"), a1 with { Name = "a2" }]).ConfigureAwait(true);
+
+        IReadOnlyList<ConversationLabelItem> loaded = await store.LoadLabelsAsync().ConfigureAwait(true);
+        Assert.Equal(["b", "a2"], [.. loaded.Select(l => l.Name)]);
+    }
+
+    [Fact]
+    public async Task ReplaceLabels_DuplicateIds_ThenRepeat_RewritesTheFlippedRowTwice_ObservedBehaviour()
+    {
+        SqliteLocalWorkspaceStore store = this._store!;
+        ConversationLabelItem a1 = Label("a1");
+        ConversationLabelItem b = Label("b");
+        ConversationLabelItem a2 = a1 with { Name = "a2" };
+        await store.ReplaceLabelsAsync([a1, b, a2]).ConfigureAwait(true);
+        long baseline = this.LogCount();
+
+        await store.ReplaceLabelsAsync([a1, b, a2]).ConfigureAwait(true);
+
+        // Observed: within one call the first occurrence flips the stored row back to its payload and the last occurrence
+        // flips it again, so a repeat is NOT a no-op for duplicate ids (two writes, same final state). Characterisation only.
+        Assert.Equal(baseline + 2, this.LogCount());
+    }
+
+    /// <summary>Characterises a known divergence between the stores (the in-memory one keeps duplicates); not a requirement.</summary>
+    [Fact]
+    public async Task ReplaceLabels_DuplicateIds_Memory_KeepsAllEntriesVerbatim_KnownDivergenceFromSqlite()
+    {
+        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        await using (store.ConfigureAwait(true))
+        {
+            ConversationLabelItem a1 = Label("a1");
+
+            await store.ReplaceLabelsAsync([a1, Label("b"), a1 with { Name = "a2" }]).ConfigureAwait(true);
+
+            IReadOnlyList<ConversationLabelItem> loaded = await store.LoadLabelsAsync().ConfigureAwait(true);
+            Assert.Equal(["a1", "b", "a2"], [.. loaded.Select(l => l.Name)]);
+        }
+    }
+
     private static ConversationMemberItem Member(string name) => new()
     {
         MemberId = Guid.NewGuid(),

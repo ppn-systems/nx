@@ -461,6 +461,44 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
+    public Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        return this.RunAsync<bool>(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            await this.UpsertMessagesCoreAsync(roomId, [message], tx, workerCt).ConfigureAwait(false);
+
+            long current;
+            using (SqliteCommand read = this.Command("SELECT highest_mod_seq FROM room_sync_state WHERE room_id = $room", tx))
+            {
+                _ = read.Parameters.AddWithValue("$room", Id(roomId));
+                object? value = await read.ExecuteScalarAsync(workerCt).ConfigureAwait(false);
+                current = value is long l ? l : 0L;
+            }
+
+            bool advanced = message.ModSeq == current + 1;
+            if (advanced)
+            {
+                using SqliteCommand write = this.Command(
+                    """
+                    INSERT INTO room_sync_state(room_id, highest_mod_seq) VALUES($room, $seq)
+                    ON CONFLICT(room_id) DO UPDATE SET highest_mod_seq = max(highest_mod_seq, excluded.highest_mod_seq)
+                    """,
+                    tx);
+                _ = write.Parameters.AddWithValue("$room", Id(roomId));
+                _ = write.Parameters.AddWithValue("$seq", message.ModSeq);
+                _ = await write.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+            }
+
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+            await this.PurgeIfDueAsync(workerCt).ConfigureAwait(false);
+            return advanced;
+        }, ct);
+    }
+
+    /// <inheritdoc />
     public Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(messages);

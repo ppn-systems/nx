@@ -36,6 +36,15 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// <summary>Upserts messages by id; a stored row is replaced only when the incoming mod-seq is greater or equal.</summary>
     Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default);
 
+    /// <summary>
+    /// Upserts one pushed message and advances the room cursor in one atomic unit: the cursor moves to
+    /// <paramref name="message"/>.<c>ModSeq</c> only when that value is exactly the stored cursor plus one (a gapless
+    /// stream, otherwise the next delta sync catches up from the old cursor), never backwards. When the upsert fails
+    /// the cursor is untouched; when the cursor write fails the upsert is rolled back. Returns
+    /// <see langword="true"/> when the cursor advanced.
+    /// </summary>
+    Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default);
+
     /// <summary>Deletes all messages of the room and inserts the given ones in one transaction.</summary>
     Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default);
 
