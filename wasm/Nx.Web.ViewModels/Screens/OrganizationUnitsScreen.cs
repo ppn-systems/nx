@@ -20,6 +20,8 @@ public sealed class OrganizationUnitsScreen
     private readonly Func<IOrganizationUnitSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private List<OrganizationUnitRow> _all = [];
+    private IReadOnlyList<OrganizationUnitRow> _ordered = [];
+    private OrganizationUnitKind _kindFilter = OrganizationUnitKind.None;
 
     /// <summary>Initializes the screen.</summary>
     public OrganizationUnitsScreen(Func<IOrganizationUnitSocketClient?> client, Func<string, bool> can)
@@ -31,24 +33,18 @@ public sealed class OrganizationUnitsScreen
     }
 
     /// <summary>Gets the units passing <see cref="KindFilter"/>, ordered by kind then name.</summary>
-    public IReadOnlyList<OrganizationUnitRow> Units
-    {
-        get
-        {
-            List<OrganizationUnitRow> rows = this.KindFilter == OrganizationUnitKind.None
-                ? [.. _all]
-                : _all.FindAll(r => r.Kind == this.KindFilter);
-            rows.Sort(static (a, b) =>
-            {
-                int byKind = a.Kind.CompareTo(b.Kind);
-                return byKind != 0 ? byKind : string.Compare(VietnameseText.Fold(a.Name), VietnameseText.Fold(b.Name), StringComparison.Ordinal);
-            });
-            return rows;
-        }
-    }
+    public IReadOnlyList<OrganizationUnitRow> Units => _ordered;
 
     /// <summary>Gets or sets the kind filter; <see cref="OrganizationUnitKind.None"/> shows all.</summary>
-    public OrganizationUnitKind KindFilter { get; set; } = OrganizationUnitKind.None;
+    public OrganizationUnitKind KindFilter
+    {
+        get => _kindFilter;
+        set
+        {
+            _kindFilter = value;
+            this.Rebuild();
+        }
+    }
 
     /// <summary>Gets a value indicating whether the list is loading.</summary>
     public bool IsLoading { get; private set; }
@@ -106,6 +102,7 @@ public sealed class OrganizationUnitsScreen
                     }
 
                     _all = rows;
+                    this.Rebuild();
                 }
                 else
                 {
@@ -209,6 +206,7 @@ public sealed class OrganizationUnitsScreen
             }
 
             _ = _all.RemoveAll(r => r.UnitId == pending.UnitId);
+            this.Rebuild();
             this.PendingDelete = null;
             return true;
         }
@@ -222,6 +220,33 @@ public sealed class OrganizationUnitsScreen
             this.IsBusy = false;
         }
     }
+
+    private void Rebuild()
+    {
+        List<KeyValuePair<string, OrganizationUnitRow>> keyed = new(_all.Count);
+        foreach (OrganizationUnitRow row in _all)
+        {
+            if (_kindFilter == OrganizationUnitKind.None || row.Kind == _kindFilter)
+            {
+                keyed.Add(new KeyValuePair<string, OrganizationUnitRow>(VietnameseText.Fold(row.Name), row));
+            }
+        }
+
+        keyed.Sort(static (a, b) =>
+        {
+            int byKind = a.Value.Kind.CompareTo(b.Value.Kind);
+            return byKind != 0 ? byKind : string.Compare(a.Key, b.Key, StringComparison.Ordinal);
+        });
+
+        OrganizationUnitRow[] ordered = new OrganizationUnitRow[keyed.Count];
+        for (int i = 0; i < ordered.Length; i++)
+        {
+            ordered[i] = keyed[i].Value;
+        }
+
+        _ordered = ordered;
+    }
+
 }
 
 /// <summary>Editor draft of a unit.</summary>
