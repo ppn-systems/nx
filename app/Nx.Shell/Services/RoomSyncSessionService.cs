@@ -75,7 +75,6 @@ internal sealed class RoomSyncSessionService(
             }
 
             List<StoredMessage> stored = new(outcome.Messages.Count);
-            long maxModSeq = 0;
             for (int i = 0; i < outcome.Messages.Count; i++)
             {
                 ChatMessageSnapshot snapshot = outcome.Messages[i];
@@ -84,27 +83,10 @@ internal sealed class RoomSyncSessionService(
                     state.Account.MemberId,
                     state.Account.DisplayName,
                     loc));
-                if (snapshot.ModSeq > maxModSeq)
-                {
-                    maxModSeq = snapshot.ModSeq;
-                }
             }
 
-            if (outcome.HasMore)
-            {
-                // More changes than one page: the server returned the newest page, so the local copy is replaced.
-                await store.ReplaceRoomMessagesAsync(roomId, stored, ct).ConfigureAwait(false);
-            }
-            else if (stored.Count > 0)
-            {
-                await store.UpsertMessagesAsync(roomId, stored, ct).ConfigureAwait(false);
-            }
-
-            if (stored.Count > 0)
-            {
-                // Cursor = max mod_seq actually received, never HeadSeq (hidden/expired rows would skip a gap).
-                await store.SetHighestModSeqAsync(roomId, maxModSeq, ct).ConfigureAwait(false);
-            }
+            // HasMore: the server returned the newest page only, so the local copy is replaced.
+            await store.ApplyRoomSyncAsync(roomId, stored, outcome.HasMore, ct).ConfigureAwait(false);
 
             return await store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
         }

@@ -48,6 +48,15 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// <summary>Deletes all messages of the room and inserts the given ones in one transaction.</summary>
     Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default);
 
+    /// <summary>
+    /// Applies one delta-sync page in one atomic unit: optionally deletes all stored messages of the room, upserts
+    /// <paramref name="messages"/> (same rule as <see cref="UpsertMessagesAsync"/>), and, only when
+    /// <paramref name="messages"/> is not empty, advances the room cursor to <c>max(stored cursor, highest ModSeq of messages)</c>.
+    /// The cursor is the highest mod-seq actually received, never the server head sequence (hidden or expired rows
+    /// would otherwise skip a gap). When any step fails nothing is changed.
+    /// </summary>
+    Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default);
+
     /// <summary>Gets the highest known mod-seq of a room, or 0 when unknown.</summary>
     Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default);
 
@@ -57,13 +66,13 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// <summary>Loads the members of a room in stored order.</summary>
     Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default);
 
-    /// <summary>Replaces the members of a room.</summary>
+    /// <summary>Replaces the members of a room. Duplicate ids in the input collapse to the last occurrence, kept at that occurrence's position.</summary>
     Task ReplaceMembersAsync(Guid roomId, IReadOnlyList<ConversationMemberItem> members, CancellationToken ct = default);
 
     /// <summary>Loads all labels in stored order.</summary>
     Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default);
 
-    /// <summary>Replaces all labels.</summary>
+    /// <summary>Replaces all labels. Duplicate ids in the input collapse to the last occurrence, kept at that occurrence's position.</summary>
     Task ReplaceLabelsAsync(IReadOnlyList<ConversationLabelItem> labels, CancellationToken ct = default);
 
     /// <summary>Loads all drafts keyed by room id.</summary>

@@ -67,13 +67,76 @@ public sealed partial class LocalStoreCursorTransactionStructureTests
         Assert.Contains(files, static f => f.EndsWith("InMemoryLocalWorkspaceStore.cs", StringComparison.Ordinal));
         foreach (string file in files)
         {
-            Assert.Contains("Task<bool> UpsertPushedMessageAsync(", File.ReadAllText(file), StringComparison.Ordinal);
+            string text = File.ReadAllText(file);
+            Assert.Contains("Task<bool> UpsertPushedMessageAsync(", text, StringComparison.Ordinal);
+            Assert.Contains("Task ApplyRoomSyncAsync(", text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void RoomSync_UsesTheAtomicStoreMember()
+    {
+        string source = Read("app/Nx.Shell/Services/RoomSyncSessionService.cs");
+        int start = source.IndexOf("public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        int end = source.IndexOf("/// <summary>", start, StringComparison.Ordinal);
+        Assert.True(end > start);
+        string body = source[start..end];
+
+        Assert.Contains("ApplyRoomSyncAsync(", body, StringComparison.Ordinal);
+        Assert.Contains("GetHighestModSeqAsync(", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetHighestModSeqAsync(", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("UpsertMessagesAsync(", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("ReplaceRoomMessagesAsync(", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SqliteStore_ApplyRoomSync_IsOneTransactionOnTheWorker()
+    {
+        string source = Read(StorePath);
+        int start = source.IndexOf("public Task ApplyRoomSyncAsync(", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        int end = source.IndexOf("/// <inheritdoc />", start, StringComparison.Ordinal);
+        Assert.True(end > start);
+        string body = source[start..end];
+
+        Assert.Equal(1, Regex.Count(body, Regex.Escape("BeginAsync(")));
+        Assert.Equal(1, Regex.Count(body, Regex.Escape("CommitAsync(")));
+        Assert.Contains("UpsertMessagesCoreAsync(", body, StringComparison.Ordinal);
+        Assert.Contains("room_sync_state", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("this.UpsertMessagesAsync(", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("this.ReplaceRoomMessagesAsync(", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("this.GetHighestModSeqAsync(", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("this.SetHighestModSeqAsync(", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ILocalWorkspaceStore_HasNoMemberWithABody()
+    {
+        string source = Read("ui/Nx.UI.Core/Abstractions/ILocalWorkspaceStore.cs");
+
+        Assert.Contains("Task ApplyRoomSyncAsync(", source, StringComparison.Ordinal);
+        Assert.DoesNotMatch(MemberWithBody(), source);
+    }
+
+    [Fact]
+    public void StoreClasses_NeverDeleteTheDatabase_SoLogoutKeepsLocalData()
+    {
+        foreach (string path in new[] { StorePath, "ui/Nx.UI.Storage/LocalStore/InMemoryLocalWorkspaceStore.cs" })
+        {
+            string source = Read(path);
+            Assert.DoesNotContain("File.Delete(", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("Directory.Delete(", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("DeleteDatabase", source, StringComparison.Ordinal);
         }
     }
 
     [Fact]
     public void LocalStoreSchema_StillVersion2()
         => Assert.Contains("CurrentVersion = 2", Read("ui/Nx.UI.Storage/LocalStore/LocalStoreSchema.cs"), StringComparison.Ordinal);
+
+    [GeneratedRegex(@"\)\s*(=>|\{)", RegexOptions.CultureInvariant)]
+    private static partial Regex MemberWithBody();
 
     [GeneratedRegex(@"class\s+\w+\s*:[^{;(]*\bILocalWorkspaceStore\b", RegexOptions.CultureInvariant)]
     private static partial Regex StoreImplementer();

@@ -266,6 +266,8 @@ public sealed class SocketWorkspacePushCursorTests
             return this.Inner.UpsertMessagesAsync(roomId, messages, ct);
         }
 
+        public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default) => this.Inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, ct);
+
         public Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default) => this.Inner.ReplaceRoomMessagesAsync(roomId, messages, ct);
 
         public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default) => this.Inner.LoadMembersAsync(roomId, ct);

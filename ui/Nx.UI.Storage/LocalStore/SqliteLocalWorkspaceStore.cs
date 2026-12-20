@@ -519,6 +519,50 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
+    public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return this.RunAsync(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            if (replaceRoomMessages)
+            {
+                using SqliteCommand delete = this.Command("DELETE FROM messages WHERE room_id = $room", tx);
+                _ = delete.Parameters.AddWithValue("$room", Id(roomId));
+                _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+            }
+
+            await this.UpsertMessagesCoreAsync(roomId, messages, tx, workerCt).ConfigureAwait(false);
+
+            if (messages.Count > 0)
+            {
+                long maxModSeq = messages[0].ModSeq;
+                for (int i = 1; i < messages.Count; i++)
+                {
+                    if (messages[i].ModSeq > maxModSeq)
+                    {
+                        maxModSeq = messages[i].ModSeq;
+                    }
+                }
+
+                using SqliteCommand cursor = this.Command(
+                    """
+                    INSERT INTO room_sync_state(room_id, highest_mod_seq) VALUES($room, $seq)
+                    ON CONFLICT(room_id) DO UPDATE SET highest_mod_seq = max(highest_mod_seq, excluded.highest_mod_seq)
+                    """,
+                    tx);
+                _ = cursor.Parameters.AddWithValue("$room", Id(roomId));
+                _ = cursor.Parameters.AddWithValue("$seq", maxModSeq);
+                _ = await cursor.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+            }
+
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+            await this.PurgeIfDueAsync(workerCt).ConfigureAwait(false);
+        }, ct);
+    }
+
+    /// <inheritdoc />
     public Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default)
     {
         return this.RunAsync<long>(async workerCt =>
@@ -576,8 +620,9 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
         {
             SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            List<ConversationMemberItem> unique = LastOccurrenceWins.Collapse(members, static m => m.MemberId);
             HashSet<string> keep = new(StringComparer.Ordinal);
-            foreach (ConversationMemberItem item in members)
+            foreach (ConversationMemberItem item in unique)
             {
                 _ = keep.Add(Id(item.MemberId));
             }
@@ -618,9 +663,9 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             SqliteParameter ordinal = insert.Parameters.Add("$ordinal", SqliteType.Integer);
             SqliteParameter payload = insert.Parameters.Add("$payload", SqliteType.Text);
             room.Value = Id(roomId);
-            for (int i = 0; i < members.Count; i++)
+            for (int i = 0; i < unique.Count; i++)
             {
-                ConversationMemberItem item = members[i];
+                ConversationMemberItem item = unique[i];
                 member.Value = Id(item.MemberId);
                 ordinal.Value = i;
                 payload.Value = JsonSerializer.Serialize(item with { AvatarBytes = null }, LocalStoreJsonContext.Default.ConversationMemberItem);
@@ -660,8 +705,9 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
         {
             SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            List<ConversationLabelItem> unique = LastOccurrenceWins.Collapse(labels, static l => l.LabelId);
             HashSet<string> keep = new(StringComparer.Ordinal);
-            foreach (ConversationLabelItem item in labels)
+            foreach (ConversationLabelItem item in unique)
             {
                 _ = keep.Add(Id(item.LabelId));
             }
@@ -697,9 +743,9 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             SqliteParameter label = insert.Parameters.Add("$label", SqliteType.Text);
             SqliteParameter ordinal = insert.Parameters.Add("$ordinal", SqliteType.Integer);
             SqliteParameter payload = insert.Parameters.Add("$payload", SqliteType.Text);
-            for (int i = 0; i < labels.Count; i++)
+            for (int i = 0; i < unique.Count; i++)
             {
-                ConversationLabelItem item = labels[i];
+                ConversationLabelItem item = unique[i];
                 label.Value = Id(item.LabelId);
                 ordinal.Value = i;
                 payload.Value = JsonSerializer.Serialize(item, LocalStoreJsonContext.Default.ConversationLabelItem);
