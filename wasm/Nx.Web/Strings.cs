@@ -5,7 +5,8 @@ namespace Nx.Web;
 
 /// <summary>
 /// Marker type for <c>Resources/Strings.resx</c> (vi-VN default) and <c>Strings.en.resx</c>.
+/// Public only so the localizer marker is not reported as a never-instantiated internal class (CA1812).
 /// </summary>
-internal sealed class Strings
+public sealed class Strings
 {
 }

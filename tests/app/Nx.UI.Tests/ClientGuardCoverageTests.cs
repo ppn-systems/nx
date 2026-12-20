@@ -201,7 +201,7 @@ public sealed class ClientGuardCoverageTests
     }
 
     /// <summary>Stands in for a future packet outside a <c>.C2S</c> namespace with an array and its bound.</summary>
-    private sealed class CanaryArrayPacket
+    private abstract class CanaryArrayPacket
     {
         public const int MaxIds = 7;
 

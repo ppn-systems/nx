@@ -38,8 +38,8 @@ internal static class Program
         _ = builder.Services.AddSingleton(TimeProvider.System);
         _ = builder.Services.AddLocalization(static options => options.ResourcesPath = "Resources");
         _ = builder.Services.AddSingleton<ISessionVault, BrowserSessionVault>();
-        _ = builder.Services.AddSingleton<ICrossTabLock, BrowserCrossTabLock>();
-        _ = builder.Services.AddSingleton<ISocketSessionFactory, SocketSessionFactory>();
+        _ = builder.Services.AddSingleton<ICrossTabLock>(static sp => new BrowserCrossTabLock(sp.GetRequiredService<IJSRuntime>()));
+        _ = builder.Services.AddSingleton<ISocketSessionFactory>(static sp => new SocketSessionFactory(sp.GetRequiredService<ServerOptions>(), sp.GetRequiredService<BuildInfo>()));
         _ = builder.Services.AddSingleton(static sp => new AdminSession(
             sp.GetRequiredService<ServerOptions>(),
             new Uri(sp.GetRequiredService<NavigationManager>().BaseUri).Host,
@@ -52,8 +52,8 @@ internal static class Program
             AdminSession session = sp.GetRequiredService<AdminSession>();
             return new ChannelAccountsScreen(() => session.Omnichannel, session.Can, sp.GetRequiredService<TimeProvider>());
         });
-        _ = builder.Services.AddSingleton<UpdateBridge>();
-        _ = builder.Services.AddScoped<ToastService>();
+        _ = builder.Services.AddSingleton(static sp => new UpdateBridge(sp.GetRequiredService<IJSRuntime>(), sp.GetRequiredService<AdminSession>()));
+        _ = builder.Services.AddScoped(static sp => new ToastService(sp.GetRequiredService<TimeProvider>()));
 
         WebAssemblyHost host = builder.Build();
 

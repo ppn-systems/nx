@@ -381,6 +381,7 @@ dotnet_diagnostic.IDE0005.severity = error
 dotnet_diagnostic.IDE0051.severity = error
 dotnet_diagnostic.IDE0052.severity = error
 dotnet_diagnostic.IDE0060.severity = error
+dotnet_diagnostic.CA1812.severity = error
 dotnet_diagnostic.CA1823.severity = error
 
 dotnet_diagnostic.CA1848.severity = none
