@@ -3,13 +3,10 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Chat;
-using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.C2S;
@@ -53,28 +50,35 @@ public sealed class ChatManagementHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleListRoomMembersAsync(IPacketContext<ListRoomMembers> context)
+    public ValueTask HandleListRoomMembersAsync(IPacketContext<ListRoomMembers> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         Guid roomGuid = context.Packet.RoomId;
         RoomId roomId = new(roomGuid);
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await SendListRoomMembersReplyAsync(sender, OpStatus.Unauthorized, roomGuid, [], ct).ConfigureAwait(false);
-            return;
-        }
-
-        (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> members) = await _moderation
-            .ListRoomMembersAsync(rc, roomId, ct)
-            .ConfigureAwait(false);
-
-        RoomMemberWire[] wires = status == OpStatus.Ok ? ChatWireMapper.ToWireRoomMembers(members) : [];
-        await SendListRoomMembersReplyAsync(sender, status, roomGuid, wires, ct).ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListRoomMembers, ListRoomMembersReply, (IRoomModerationService Moderation, RoomId RoomId, Guid RoomGuid), (OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, Guid RoomGuid)>(
+            context,
+            _registry,
+            (_moderation, roomId, roomGuid),
+            static async (rc, state, ct) =>
+            {
+                (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> members) = await state.Moderation
+                    .ListRoomMembersAsync(rc, state.RoomId, ct)
+                    .ConfigureAwait(false);
+                return (status, members, state.RoomGuid);
+            },
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.RoomId = res.RoomGuid;
+                reply.Members = res.Status == OpStatus.Ok ? ChatWireMapper.ToWireRoomMembers(res.Members) : [];
+            },
+            static (reply, state) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.RoomId = state.RoomGuid;
+                reply.Members = [];
+            });
     }
 
     /// <summary>Opcode <c>0x2042</c>. Removes a member from a room.</summary>
@@ -299,40 +303,50 @@ public sealed class ChatManagementHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleSearchRoomMessagesAsync(IPacketContext<SearchRoomMessages> context)
+    public ValueTask HandleSearchRoomMessagesAsync(IPacketContext<SearchRoomMessages> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         Guid roomGuid = context.Packet.RoomId;
         RoomId roomId = new(roomGuid);
         string query = context.Packet.Query;
         MemberId? senderFilter = context.Packet.SenderMemberId == Guid.Empty ? null : new MemberId(context.Packet.SenderMemberId);
         int limit = context.Packet.Limit;
+        long fromUnixMs = context.Packet.FromUnixMs;
+        long toUnixMs = context.Packet.ToUnixMs;
+        long beforeUnixMs = context.Packet.BeforeUnixMs;
+        Guid beforeMessageId = context.Packet.BeforeMessageId;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<SearchRoomMessages, SearchRoomMessagesReply, (IRoomPreferenceService Preferences, RoomId RoomId, Guid RoomGuid, string Query, MemberId? SenderFilter, int Limit, long FromUnixMs, long ToUnixMs, long BeforeUnixMs, Guid BeforeMessageId), (OpStatus Status, IReadOnlyList<MessageRecord> Messages, Guid RoomGuid)>(
+            context,
+            _registry,
+            (_preferences, roomId, roomGuid, query, senderFilter, limit, fromUnixMs, toUnixMs, beforeUnixMs, beforeMessageId),
+            static async (rc, state, ct) =>
+            {
+                if (!WireTimestamp.TryFromOptionalUnixMs(state.FromUnixMs, out DateTimeOffset? fromUtc)
+                    || !WireTimestamp.TryFromOptionalUnixMs(state.ToUnixMs, out DateTimeOffset? toUtc)
+                    || !WireTimestamp.TryFromOptionalUnixMs(state.BeforeUnixMs, out DateTimeOffset? beforeUtc))
+                {
+                    return (OpStatus.Invalid, [], state.RoomGuid);
+                }
 
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await SendSearchReplyAsync(sender, OpStatus.Unauthorized, roomGuid, [], ct).ConfigureAwait(false);
-            return;
-        }
-
-        if (!WireTimestamp.TryFromOptionalUnixMs(context.Packet.FromUnixMs, out DateTimeOffset? fromUtc)
-            || !WireTimestamp.TryFromOptionalUnixMs(context.Packet.ToUnixMs, out DateTimeOffset? toUtc)
-            || !WireTimestamp.TryFromOptionalUnixMs(context.Packet.BeforeUnixMs, out DateTimeOffset? beforeUtc))
-        {
-            await SendSearchReplyAsync(sender, OpStatus.Invalid, roomGuid, [], ct).ConfigureAwait(false);
-            return;
-        }
-
-        SearchCursor? before = beforeUtc is { } beforeAt ? new SearchCursor(beforeAt, new MessageId(context.Packet.BeforeMessageId)) : null;
-        (OpStatus status, IReadOnlyList<MessageRecord> messages) = await _preferences
-            .SearchRoomMessagesAsync(rc, roomId, query, senderFilter, fromUtc, toUtc, limit, before, ct)
-            .ConfigureAwait(false);
-
-        MessageWire[] wires = status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(messages) : [];
-        await SendSearchReplyAsync(sender, status, roomGuid, wires, ct).ConfigureAwait(false);
+                SearchCursor? before = beforeUtc is { } beforeAt ? new SearchCursor(beforeAt, new MessageId(state.BeforeMessageId)) : null;
+                (OpStatus status, IReadOnlyList<MessageRecord> messages) = await state.Preferences
+                    .SearchRoomMessagesAsync(rc, state.RoomId, state.Query, state.SenderFilter, fromUtc, toUtc, state.Limit, before, ct)
+                    .ConfigureAwait(false);
+                return (status, messages, state.RoomGuid);
+            },
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.RoomId = res.RoomGuid;
+                reply.Messages = res.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(res.Messages) : [];
+            },
+            static (reply, state) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.RoomId = state.RoomGuid;
+                reply.Messages = [];
+            });
     }
 
     /// <summary>Opcode <c>0x2054</c>. Lists mutual groups shared with a peer member.</summary>
@@ -342,28 +356,35 @@ public sealed class ChatManagementHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleListMutualGroupsAsync(IPacketContext<ListMutualGroups> context)
+    public ValueTask HandleListMutualGroupsAsync(IPacketContext<ListMutualGroups> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         Guid peerGuid = context.Packet.PeerMemberId;
         MemberId peerId = new(peerGuid);
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await SendMutualGroupsReplyAsync(sender, OpStatus.Unauthorized, peerGuid, [], ct).ConfigureAwait(false);
-            return;
-        }
-
-        (OpStatus status, IReadOnlyList<RoomSummaryRecord> rooms) = await _preferences
-            .ListMutualGroupsAsync(rc, peerId, ct)
-            .ConfigureAwait(false);
-
-        MutualGroupWire[] wires = status == OpStatus.Ok ? ChatWireMapper.ToWireMutualGroups(rooms) : [];
-        await SendMutualGroupsReplyAsync(sender, status, peerGuid, wires, ct).ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListMutualGroups, ListMutualGroupsReply, (IRoomPreferenceService Preferences, MemberId PeerId, Guid PeerGuid), (OpStatus Status, IReadOnlyList<RoomSummaryRecord> Rooms, Guid PeerGuid)>(
+            context,
+            _registry,
+            (_preferences, peerId, peerGuid),
+            static async (rc, state, ct) =>
+            {
+                (OpStatus status, IReadOnlyList<RoomSummaryRecord> rooms) = await state.Preferences
+                    .ListMutualGroupsAsync(rc, state.PeerId, ct)
+                    .ConfigureAwait(false);
+                return (status, rooms, state.PeerGuid);
+            },
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.PeerMemberId = res.PeerGuid;
+                reply.Rooms = res.Status == OpStatus.Ok ? ChatWireMapper.ToWireMutualGroups(res.Rooms) : [];
+            },
+            static (reply, state) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.PeerMemberId = state.PeerGuid;
+                reply.Rooms = [];
+            });
     }
 
     /// <summary>Opcode <c>0x2056</c>. Lists notes and reminders on a room's board.</summary>
@@ -373,28 +394,35 @@ public sealed class ChatManagementHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleListRoomBoardItemsAsync(IPacketContext<ListRoomBoardItems> context)
+    public ValueTask HandleListRoomBoardItemsAsync(IPacketContext<ListRoomBoardItems> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         Guid roomGuid = context.Packet.RoomId;
         RoomId roomId = new(roomGuid);
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await SendBoardItemsReplyAsync(sender, OpStatus.Unauthorized, roomGuid, [], ct).ConfigureAwait(false);
-            return;
-        }
-
-        (OpStatus status, IReadOnlyList<RoomBoardItemRecord> items) = await _board
-            .ListRoomBoardItemsAsync(rc, roomId, ct)
-            .ConfigureAwait(false);
-
-        RoomBoardItemWire[] wires = status == OpStatus.Ok ? ChatWireMapper.ToWireBoardItems(items) : [];
-        await SendBoardItemsReplyAsync(sender, status, roomGuid, wires, ct).ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListRoomBoardItems, ListRoomBoardItemsReply, (IRoomBoardService Board, RoomId RoomId, Guid RoomGuid), (OpStatus Status, IReadOnlyList<RoomBoardItemRecord> Items, Guid RoomGuid)>(
+            context,
+            _registry,
+            (_board, roomId, roomGuid),
+            static async (rc, state, ct) =>
+            {
+                (OpStatus status, IReadOnlyList<RoomBoardItemRecord> items) = await state.Board
+                    .ListRoomBoardItemsAsync(rc, state.RoomId, ct)
+                    .ConfigureAwait(false);
+                return (status, items, state.RoomGuid);
+            },
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.RoomId = res.RoomGuid;
+                reply.Items = res.Status == OpStatus.Ok ? ChatWireMapper.ToWireBoardItems(res.Items) : [];
+            },
+            static (reply, state) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.RoomId = state.RoomGuid;
+                reply.Items = [];
+            });
     }
 
     /// <summary>Opcode <c>0x2058</c>. Creates or updates a board note or reminder.</summary>
@@ -404,40 +432,45 @@ public sealed class ChatManagementHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleUpsertRoomBoardItemAsync(IPacketContext<UpsertRoomBoardItem> context)
+    public ValueTask HandleUpsertRoomBoardItemAsync(IPacketContext<UpsertRoomBoardItem> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         BoardItemId? itemId = context.Packet.ItemId == Guid.Empty ? null : new BoardItemId(context.Packet.ItemId);
         RoomId roomId = new(context.Packet.RoomId);
         RoomBoardItemKind kind = context.Packet.Kind;
         string title = context.Packet.Title;
         string content = context.Packet.Content;
         bool isPinned = context.Packet.IsPinned;
+        long dueAtUnixMs = context.Packet.DueAtUnixMs;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<UpsertRoomBoardItem, UpsertRoomBoardItemReply, (IRoomBoardService Board, BoardItemId? ItemId, RoomId RoomId, RoomBoardItemKind Kind, string Title, string Content, bool IsPinned, long DueAtUnixMs), (OpStatus Status, RoomBoardItemRecord? Item)>(
+            context,
+            _registry,
+            (_board, itemId, roomId, kind, title, content, isPinned, dueAtUnixMs),
+            static async (rc, state, ct) =>
+            {
+                if (!WireTimestamp.TryFromOptionalUnixMs(state.DueAtUnixMs, out DateTimeOffset? dueAt))
+                {
+                    return (OpStatus.Invalid, null);
+                }
 
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await SendUpsertBoardReplyAsync(sender, OpStatus.Unauthorized, RoomBoardItemWire.Create(), ct).ConfigureAwait(false);
-            return;
-        }
-
-        if (!WireTimestamp.TryFromOptionalUnixMs(context.Packet.DueAtUnixMs, out DateTimeOffset? dueAt))
-        {
-            await SendUpsertBoardReplyAsync(sender, OpStatus.Invalid, RoomBoardItemWire.Create(), ct).ConfigureAwait(false);
-            return;
-        }
-
-        (OpStatus status, RoomBoardItemRecord? item) = await _board
-            .UpsertRoomBoardItemAsync(rc, itemId, roomId, kind, title, content, dueAt, isPinned, ct)
-            .ConfigureAwait(false);
-
-        RoomBoardItemWire wire = status == OpStatus.Ok && item is not null
-            ? ChatWireMapper.ToWireBoardItem(item)
-            : RoomBoardItemWire.Create();
-        await SendUpsertBoardReplyAsync(sender, status, wire, ct).ConfigureAwait(false);
+                (OpStatus status, RoomBoardItemRecord? item) = await state.Board
+                    .UpsertRoomBoardItemAsync(rc, state.ItemId, state.RoomId, state.Kind, state.Title, state.Content, dueAt, state.IsPinned, ct)
+                    .ConfigureAwait(false);
+                return (status, item);
+            },
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.Item = res.Status == OpStatus.Ok && res.Item is not null
+                    ? ChatWireMapper.ToWireBoardItem(res.Item)
+                    : RoomBoardItemWire.Create();
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.Item = RoomBoardItemWire.Create();
+            });
     }
 
     /// <summary>Opcode <c>0x205A</c>. Deletes a board note or reminder.</summary>
@@ -459,87 +492,4 @@ public sealed class ChatManagementHandlers
             (_board, roomId, itemId),
             static (rc, state, ct) => state._board.DeleteRoomBoardItemAsync(rc, state.roomId, state.itemId, ct));
     }
-
-    private static ValueTask SendListRoomMembersReplyAsync(
-        IPacketSender sender,
-        OpStatus status,
-        Guid roomId,
-        RoomMemberWire[] members,
-        CancellationToken ct)
-        => PacketReplies.ReplyAsync<ListRoomMembersReply, (OpStatus Status, Guid RoomId, RoomMemberWire[] Members)>(
-            sender,
-            (status, roomId, members),
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.RoomId = state.RoomId;
-                reply.Members = state.Members;
-            },
-            ct);
-
-    private static ValueTask SendSearchReplyAsync(
-        IPacketSender sender,
-        OpStatus status,
-        Guid roomId,
-        MessageWire[] messages,
-        CancellationToken ct)
-        => PacketReplies.ReplyAsync<SearchRoomMessagesReply, (OpStatus Status, Guid RoomId, MessageWire[] Messages)>(
-            sender,
-            (status, roomId, messages),
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.RoomId = state.RoomId;
-                reply.Messages = state.Messages;
-            },
-            ct);
-
-    private static ValueTask SendMutualGroupsReplyAsync(
-        IPacketSender sender,
-        OpStatus status,
-        Guid peerMemberId,
-        MutualGroupWire[] rooms,
-        CancellationToken ct)
-        => PacketReplies.ReplyAsync<ListMutualGroupsReply, (OpStatus Status, Guid PeerMemberId, MutualGroupWire[] Rooms)>(
-            sender,
-            (status, peerMemberId, rooms),
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.PeerMemberId = state.PeerMemberId;
-                reply.Rooms = state.Rooms;
-            },
-            ct);
-
-    private static ValueTask SendBoardItemsReplyAsync(
-        IPacketSender sender,
-        OpStatus status,
-        Guid roomId,
-        RoomBoardItemWire[] items,
-        CancellationToken ct)
-        => PacketReplies.ReplyAsync<ListRoomBoardItemsReply, (OpStatus Status, Guid RoomId, RoomBoardItemWire[] Items)>(
-            sender,
-            (status, roomId, items),
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.RoomId = state.RoomId;
-                reply.Items = state.Items;
-            },
-            ct);
-
-    private static ValueTask SendUpsertBoardReplyAsync(
-        IPacketSender sender,
-        OpStatus status,
-        RoomBoardItemWire item,
-        CancellationToken ct)
-        => PacketReplies.ReplyAsync<UpsertRoomBoardItemReply, (OpStatus Status, RoomBoardItemWire Item)>(
-            sender,
-            (status, item),
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.Item = state.Item;
-            },
-            ct);
 }

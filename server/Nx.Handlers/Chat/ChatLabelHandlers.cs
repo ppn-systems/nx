@@ -2,9 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Chat;
@@ -12,7 +10,6 @@ using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.C2S;
 using Nx.Contracts.Chat.S2C;
 using Nx.Contracts.Common;
-using Nx.Abstractions.Context;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Internal;
@@ -43,34 +40,27 @@ public sealed class ChatLabelHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleSyncConversationLabelsAsync(IPacketContext<SyncConversationLabels> context)
+    public ValueTask HandleSyncConversationLabelsAsync(IPacketContext<SyncConversationLabels> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await SendSyncLabelsErrorAsync(sender, OpStatus.Unauthorized, ct).ConfigureAwait(false);
-            return;
-        }
-
-        SyncConversationLabelsResult result = await _labels.SyncLabelsAsync(rc, ct).ConfigureAwait(false);
-        ConversationLabelWire[] wireLabels = result.Status == OpStatus.Ok
-            ? ChatWireMapper.ToWireLabels(result.Labels)
-            : [];
-
-        await PacketReplies.ReplyAsync<SyncConversationLabelsReply, (OpStatus Status, ConversationLabelWire[] Labels)>(
-            sender,
-            (result.Status, wireLabels),
-            static (reply, state) =>
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<SyncConversationLabels, SyncConversationLabelsReply, IConversationLabelService, SyncConversationLabelsResult>(
+            context,
+            _registry,
+            _labels,
+            static (rc, labels, ct) => labels.SyncLabelsAsync(rc, ct),
+            static (reply, result) =>
             {
-                reply.Status = state.Status;
-                reply.Labels = state.Labels;
+                reply.Status = result.Status;
+                reply.Labels = result.Status == OpStatus.Ok
+                    ? ChatWireMapper.ToWireLabels(result.Labels)
+                    : [];
             },
-            ct).ConfigureAwait(false);
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.Labels = [];
+            });
     }
 
     /// <summary>Opcode <c>0x2032</c>. Creates or updates a personal conversation label.</summary>
@@ -80,36 +70,28 @@ public sealed class ChatLabelHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleUpsertConversationLabelAsync(IPacketContext<UpsertConversationLabel> context)
+    public ValueTask HandleUpsertConversationLabelAsync(IPacketContext<UpsertConversationLabel> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-
         UpsertConversationLabelCommand command = ChatWireMapper.ToUpsertConversationLabelCommand(context.Packet);
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await SendUpsertLabelErrorAsync(sender, OpStatus.Unauthorized, ct).ConfigureAwait(false);
-            return;
-        }
-
-        UpsertConversationLabelResult result = await _labels.UpsertLabelAsync(rc, command, ct).ConfigureAwait(false);
-        ConversationLabelWire wireLabel = result.Status == OpStatus.Ok && result.Label is not null
-            ? ChatWireMapper.ToWireLabel(result.Label)
-            : ConversationLabelWire.Create();
-
-        await PacketReplies.ReplyAsync<UpsertConversationLabelReply, (OpStatus Status, ConversationLabelWire Label)>(
-            sender,
-            (result.Status, wireLabel),
-            static (reply, state) =>
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<UpsertConversationLabel, UpsertConversationLabelReply, (IConversationLabelService Labels, UpsertConversationLabelCommand Command), UpsertConversationLabelResult>(
+            context,
+            _registry,
+            (_labels, command),
+            static (rc, state, ct) => state.Labels.UpsertLabelAsync(rc, state.Command, ct),
+            static (reply, result) =>
             {
-                reply.Status = state.Status;
-                reply.Label = state.Label;
+                reply.Status = result.Status;
+                reply.Label = result.Status == OpStatus.Ok && result.Label is not null
+                    ? ChatWireMapper.ToWireLabel(result.Label)
+                    : ConversationLabelWire.Create();
             },
-            ct).ConfigureAwait(false);
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.Label = ConversationLabelWire.Create();
+            });
     }
 
     /// <summary>Opcode <c>0x2034</c>. Deletes a personal conversation label.</summary>
@@ -150,26 +132,4 @@ public sealed class ChatLabelHandlers
             (_labels, roomId, labelIds),
             static (rc, state, ct) => state._labels.SetRoomLabelsAsync(rc, state.roomId, state.labelIds, ct));
     }
-
-    private static ValueTask SendSyncLabelsErrorAsync(IPacketSender sender, OpStatus status, CancellationToken ct)
-        => PacketReplies.ReplyAsync<SyncConversationLabelsReply, OpStatus>(
-            sender,
-            status,
-            static (reply, s) =>
-            {
-                reply.Status = s;
-                reply.Labels = [];
-            },
-            ct);
-
-    private static ValueTask SendUpsertLabelErrorAsync(IPacketSender sender, OpStatus status, CancellationToken ct)
-        => PacketReplies.ReplyAsync<UpsertConversationLabelReply, OpStatus>(
-            sender,
-            status,
-            static (reply, s) =>
-            {
-                reply.Status = s;
-                reply.Label = ConversationLabelWire.Create();
-            },
-            ct);
 }
