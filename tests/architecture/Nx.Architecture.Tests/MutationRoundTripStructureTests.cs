@@ -55,6 +55,45 @@ public sealed class MutationRoundTripStructureTests
     }
 
     [Fact]
+    public void PinStore_UsesDeferredSessionAndOneBatch()
+    {
+        string source = File.ReadAllText(Path.Combine(ChatPersistence, "PostgresMessagePinStore.cs"));
+
+        foreach (string required in new[] { "OpenDeferredAsync", "AllocateNextRoomSeqFirstAsync", "ChatSql.SetMessagePinned", "AddNeutralAggregateCommand", "ApplyNeutral", "CommitAsync" })
+        {
+            Assert.Contains(required, source, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(1, Count(source, "OpenDeferredAsync"));
+        Assert.Equal(1, CountBatches(source));
+        Assert.Equal(1, Count(source, "CommitAsync("));
+        foreach (string forbidden in new[] { ".OpenAsync(", "new(ChatSql.", "NpgsqlCommand ", "AttachNeutralAsync" })
+        {
+            Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
+        }
+
+        int allocate = source.IndexOf("AllocateNextRoomSeqFirstAsync", StringComparison.Ordinal);
+        int pin = source.IndexOf("ChatSql.SetMessagePinned", StringComparison.Ordinal);
+        Assert.True(allocate >= 0 && allocate < pin, "Allocation (room lock) must precede the pin UPDATE (message lock).");
+    }
+
+    [Fact]
+    public void ReactionAggregateReader_HasNoPerStatementLoad()
+    {
+        string source = File.ReadAllText(Path.Combine(ChatPersistence, "ReactionAggregateReader.cs"));
+
+        foreach (string required in new[] { "AddNeutralAggregateCommand", "ReadAggregatesAsync", "ApplyNeutral", "ApplyAggregates" })
+        {
+            Assert.Contains(required, source, StringComparison.Ordinal);
+        }
+
+        foreach (string forbidden in new[] { "AttachNeutralAsync", "LoadAsync" })
+        {
+            Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void MutationStatements_AreOrganizationScoped()
     {
         Type sql = Infrastructure.GetType("Nx.Infrastructure.Persistence.Chat.ChatSql", throwOnError: true)!;
@@ -63,7 +102,7 @@ public sealed class MutationRoundTripStructureTests
         {
             "AllocateNextRoomSeq", "LockMessageForReaction", "GetOwnReactionEmoji", "UpsertReaction", "DeleteOwnReaction", "BumpMessageModSeq",
             "LockMessageForMutation", "ApplyMessageEdit", "ApplyMessageRecall", "RetireRecalledAttachmentObject", "DeleteReactionsForRecalledMessage",
-            "DeleteRecalledMessageMentions", "ListReactionAggregates",
+            "DeleteRecalledMessageMentions", "ListReactionAggregates", "SetMessagePinned",
         })
         {
             FieldInfo field = sql.GetField(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!;
