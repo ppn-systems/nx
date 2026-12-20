@@ -171,11 +171,21 @@ public sealed partial class InMemoryChatStore
                 && ((r.SenderId == senderId && this.RecipientOf(r) == recipientId)
                     || (r.SenderId == recipientId && this.RecipientOf(r) == senderId)));
 
+            CounterRequestOutcome outcome = FriendRequestTransitions.ResolveCounterRequest(
+                existing is not null,
+                existing?.SenderId ?? MemberId.Empty,
+                recipientId);
             if (existing is not null)
             {
-                if (existing.SenderId == recipientId)
+                if (outcome == CounterRequestOutcome.AutoAccept)
                 {
-                    _friendRequests[(organizationId, existing.Id)] = existing with { Status = FriendRequestStatus.Accepted };
+                    _friendRequests[(organizationId, existing.Id)] = existing with
+                    {
+                        Status = FriendRequestTransitions.Decide(
+                            FriendRequestStatus.Pending,
+                            FriendRequestActor.Recipient,
+                            FriendRequestAction.Accept).NewStatus,
+                    };
                     _friendships[(organizationId, low, high)] = nowUtc;
                     return Task.FromResult((false, true, false, existing.Id));
                 }
@@ -214,17 +224,21 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
-            if (!_friendRequests.TryGetValue((organizationId, requestId), out FriendRequestRecord? existing)
-                || this.RecipientOf(existing) != recipientId
-                || existing.Status != FriendRequestStatus.Pending)
+            if (!_friendRequests.TryGetValue((organizationId, requestId), out FriendRequestRecord? existing))
             {
                 return Task.FromResult((false, MemberId.Empty));
             }
 
-            _friendRequests[(organizationId, requestId)] = existing with
+            FriendRequestTransition decision = FriendRequestTransitions.Decide(
+                existing.Status,
+                FriendRequestTransitions.ResolveActor(recipientId, existing.SenderId, this.RecipientOf(existing)),
+                FriendRequestTransitions.ActionFor(accept));
+            if (!decision.Allowed)
             {
-                Status = accept ? FriendRequestStatus.Accepted : FriendRequestStatus.Rejected,
-            };
+                return Task.FromResult((false, MemberId.Empty));
+            }
+
+            _friendRequests[(organizationId, requestId)] = existing with { Status = decision.NewStatus };
 
             if (accept)
             {
@@ -247,14 +261,21 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
-            if (!_friendRequests.TryGetValue((organizationId, requestId), out FriendRequestRecord? existing)
-                || existing.SenderId != senderId
-                || existing.Status != FriendRequestStatus.Pending)
+            if (!_friendRequests.TryGetValue((organizationId, requestId), out FriendRequestRecord? existing))
             {
                 return Task.FromResult((false, MemberId.Empty));
             }
 
-            _friendRequests[(organizationId, requestId)] = existing with { Status = FriendRequestStatus.Cancelled };
+            FriendRequestTransition decision = FriendRequestTransitions.Decide(
+                existing.Status,
+                FriendRequestTransitions.ResolveActor(senderId, existing.SenderId, this.RecipientOf(existing)),
+                FriendRequestAction.Cancel);
+            if (!decision.Allowed)
+            {
+                return Task.FromResult((false, MemberId.Empty));
+            }
+
+            _friendRequests[(organizationId, requestId)] = existing with { Status = decision.NewStatus };
             return Task.FromResult((true, this.RecipientOf(existing)));
         }
     }
@@ -353,17 +374,21 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
-            if (!_roomInvitations.TryGetValue((organizationId, invitationId), out RoomInvitationRecord? existing)
-                || this.InviteeOf(existing) != inviteeId
-                || existing.Status != RoomInvitationStatus.Pending)
+            if (!_roomInvitations.TryGetValue((organizationId, invitationId), out RoomInvitationRecord? existing))
             {
                 return Task.FromResult((false, RoomId.Empty, MemberId.Empty));
             }
 
-            _roomInvitations[(organizationId, invitationId)] = existing with
+            RoomInvitationTransition decision = RoomInvitationTransitions.Decide(
+                existing.Status,
+                RoomInvitationTransitions.ResolveActor(inviteeId, existing.InviterId, this.InviteeOf(existing)),
+                RoomInvitationTransitions.ActionFor(accept));
+            if (!decision.Allowed)
             {
-                Status = accept ? RoomInvitationStatus.Accepted : RoomInvitationStatus.Rejected,
-            };
+                return Task.FromResult((false, RoomId.Empty, MemberId.Empty));
+            }
+
+            _roomInvitations[(organizationId, invitationId)] = existing with { Status = decision.NewStatus };
 
             return Task.FromResult((true, existing.RoomId, existing.InviterId));
         }
@@ -379,9 +404,16 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
-            if (!_roomInvitations.TryGetValue((organizationId, invitationId), out RoomInvitationRecord? existing)
-                || this.InviteeOf(existing) != inviteeId
-                || existing.Status != RoomInvitationStatus.Pending)
+            if (!_roomInvitations.TryGetValue((organizationId, invitationId), out RoomInvitationRecord? existing))
+            {
+                return Task.FromResult(RoomInvitationAcceptResult.NotFound);
+            }
+
+            RoomInvitationTransition decision = RoomInvitationTransitions.Decide(
+                existing.Status,
+                RoomInvitationTransitions.ResolveActor(inviteeId, existing.InviterId, this.InviteeOf(existing)),
+                RoomInvitationAction.Accept);
+            if (!decision.Allowed)
             {
                 return Task.FromResult(RoomInvitationAcceptResult.NotFound);
             }
@@ -391,7 +423,7 @@ public sealed partial class InMemoryChatStore
                 return Task.FromResult(RoomInvitationAcceptResult.RoomUnavailable);
             }
 
-            _roomInvitations[(organizationId, invitationId)] = existing with { Status = RoomInvitationStatus.Accepted };
+            _roomInvitations[(organizationId, invitationId)] = existing with { Status = decision.NewStatus };
 
             bool added = !_members.ContainsKey((organizationId, existing.RoomId, inviteeId));
             if (added)

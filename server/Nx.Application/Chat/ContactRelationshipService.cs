@@ -222,7 +222,10 @@ public sealed class ContactRelationshipService : IContactRelationshipService
             return OpStatus.NotFound;
         }
 
-        ContactsChangeKind kind = accept ? ContactsChangeKind.FriendRequestAccepted : ContactsChangeKind.FriendRequestUpdated;
+        FriendRequestAction action = FriendRequestTransitions.ActionFor(accept);
+        ContactsChangeKind kind = FriendRequestTransitions.TargetStatus(action) == FriendRequestStatus.Accepted
+            ? ContactsChangeKind.FriendRequestAccepted
+            : ContactsChangeKind.FriendRequestUpdated;
         await this.PublishToBothAsync(
             context.OrganizationId, context.MemberId, senderId,
             kind, kind, senderId.Value, context.MemberId.Value, ct).ConfigureAwait(false);

@@ -116,9 +116,7 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            short nextStatus = accept
-                ? (short)RoomInvitationStatus.Accepted
-                : (short)RoomInvitationStatus.Rejected;
+            short nextStatus = (short)RoomInvitationTransitions.TargetStatus(RoomInvitationTransitions.ActionFor(accept));
 
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.RespondRoomInvitation);
             _ = first.Parameters.AddWithValue(organizationId.Value);
@@ -200,7 +198,7 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
                 _ = respondCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = respondCmd.Parameters.AddWithValue(invitationId.Value);
                 _ = respondCmd.Parameters.AddWithValue(inviteeId.Value);
-                _ = respondCmd.Parameters.AddWithValue((short)RoomInvitationStatus.Accepted);
+                _ = respondCmd.Parameters.AddWithValue((short)RoomInvitationTransitions.TargetStatus(RoomInvitationAction.Accept));
                 _ = respondCmd.Parameters.AddWithValue(nowUtc);
                 NpgsqlDataReader reader = await respondCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))

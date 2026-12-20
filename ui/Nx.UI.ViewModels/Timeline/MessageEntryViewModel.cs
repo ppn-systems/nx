@@ -92,7 +92,9 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         Func<Guid, Task<byte[]?>>? downloadObjectBytes = null,
         IVideoPlaybackService? videoPlayback = null,
         string videoOpeningLabel = "Opening video…",
-        string videoFailedLabel = "Could not open video")
+        string videoFailedLabel = "Could not open video",
+        DeliveryTickKind deliveryTick = DeliveryTickKind.None,
+        DeliveryTickKind bottomDeliveryTick = DeliveryTickKind.None)
     {
         _videoOpeningLabel = videoOpeningLabel;
         _videoFailedLabel = videoFailedLabel;
@@ -125,6 +127,8 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         this.IsEdited = isEdited;
         this.EditedText = editedText;
         this.DeliveryGlyph = deliveryGlyph;
+        this.DeliveryTick = deliveryTick;
+        this.BottomDeliveryTick = bottomDeliveryTick;
         this.MentionsMe = mentionsMe;
         this.AccessibleSummary = accessibleSummary;
         this.QuoteReplyTooltip = quoteReplyTooltip;
@@ -347,6 +351,15 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
     /// <summary>Delivery status indicator glyph (<c>✓</c>, <c>✓✓</c>, <c>…</c>, <c>!</c>).</summary>
     public string DeliveryGlyph { get; }
+
+    /// <summary>Localized accessible name of the footer delivery tick; empty for incoming messages.</summary>
+    public string DeliveryTickAccessibleName { get; init; } = string.Empty;
+
+    /// <summary>Vector tick kind rendered in the bubble footer for outgoing messages.</summary>
+    public DeliveryTickKind DeliveryTick { get; }
+
+    /// <summary>Vector tick kind rendered in the bottom delivery pill.</summary>
+    public DeliveryTickKind BottomDeliveryTick { get; }
 
     /// <summary>Whether this message mentions the current user.</summary>
     public bool MentionsMe { get; }

@@ -1,0 +1,101 @@
+# 218 — Pure Domain transition policies for friend requests and room invitations, shared by Application, Postgres and the in-memory doubles
+
+> **Coordinator decisions (binding):**
+> - Dev phase: no wire, contract, migration or SQL-text change; `WireProtocol.Version` stays 1; golden manifests untouched. Error codes (`OpStatus`) and store return shapes stay identical.
+> - Do not touch any path in the in-flight list (`inflight.txt`); this prompt needs none of them. In particular do not edit `server/Nx.Application/Nx.Application.csproj`, `DeadCodeGuardTests.cs`, `RoomModerationService.cs` or `CallerRoomAccessGuard.cs`.
+> - Owner decision: no line-count pin, cap or budget in any test. Lock the design with structural tests only.
+> - The executor has no Docker: Testcontainers integration tests (`FriendRequestRaceIntegrationTests`, `RoomInvitationAcceptIntegrationTests`, `SqlPrepareSmokeIntegrationTests`) are left to CI; state that in the PR body. Never skip or weaken a test, never write "Org", never prefix a C# type with `Nx`.
+
+> **Type:** refactor
+> **Scope:** `server/chat contacts` (Domain transition policies + consumers) + unit and architecture tests
+> **Depends on:** none
+> **Declared paths:**
+> - `server/Nx.Domain/Chat/FriendRequestTransitions.cs` (new)
+> - `server/Nx.Domain/Chat/RoomInvitationTransitions.cs` (new)
+> - `server/Nx.Application/Chat/ContactRelationshipService.cs`
+> - `server/Nx.Application/Chat/RoomInvitationService.cs`
+> - `server/Nx.Infrastructure/Persistence/Chat/PostgresFriendshipStore.cs`
+> - `server/Nx.Infrastructure/Persistence/Chat/PostgresRoomInvitationStore.cs`
+> - `tests/server/Nx.Server.TestDoubles/InMemoryChatStore.Contacts.cs`
+> - `tests/server/Nx.Application.Tests/FriendRequestTransitionsTests.cs` (new)
+> - `tests/server/Nx.Application.Tests/RoomInvitationTransitionsTests.cs` (new)
+> - `tests/server/Nx.Application.Tests/ContactTransitionSqlParityTests.cs` (new)
+> - `tests/architecture/Nx.Architecture.Tests/ContactTransitionBoundaryTests.cs` (new)
+
+## Context
+
+The friend-request and room-invitation lifecycles are enforced only by SQL `WHERE` guards (Postgres) and by hand-copied `if` conditions in the in-memory double; no Domain type states which (status, actor, action) combinations are legal, so the two implementations can drift and the rules are not unit-testable without a database. This prompt adds two pure Domain policies, makes both stores (real and in-memory) and both Application services consume them, keeps every SQL guard unchanged as defense in depth, and locks the structure with unit tests over the full transition tables and an architecture test.
+
+## Findings
+
+All facts verified on `master` a5d3bd77.
+
+- Verified: statuses are `Pending=1, Accepted=2, Rejected=3, Cancelled=4` for both `FriendRequestStatus` (`server/Nx.Domain/Chat/FriendRequestStatus.cs:9-22`) and `RoomInvitationStatus` (`RoomInvitationStatus.cs:9-23`). Existing Domain policy style: `ContactDomainPolicy` static class (`ContactDomainPolicy.cs:12-37`).
+- Verified: the only transition paths that exist are: friend request Accept/Reject by recipient (`ChatSql.Contacts.cs:111-124`: `recipient_id = $3 AND status = Pending`, Accept additionally requires an Active sender, `:115`), Cancel by sender (`:126-131`: `sender_id = $3 AND status = Pending`), auto-accept on a mutual request (`PostgresFriendshipStore.cs:119-156`: pending request between the pair whose sender is the new recipient -> `AcceptFriendRequestById` + `InsertFriendship`; same-direction pending -> returns the existing id with `Created=false`; none -> insert), invitation Accept/Decline by invitee (`ChatSql.Contacts.cs:170-175`: `invitee_id = $3 AND status = Pending`, new status passed as `$4`; `PostgresRoomInvitationStore.cs:119-121` picks it with a ternary; Accept path `:198-215` reuses the same SQL with `RoomInvitationStatus.Accepted`).
+- Verified: there is NO invitation revoke, NO invitation expiry and NO admin override anywhere: `IRoomInvitationService` has exactly 2 methods (`ContactApplicationStructureTests.cs:51`), `IRoomInvitationStore` exposes create/list/respond/accept only, and `RoomInvitationStatus.Cancelled` is never written. Per the no-speculative-contracts rule this prompt adds no revoke/expire action; `Cancelled` is modelled as a terminal status that no action reaches.
+- Verified: Application services do not read the record before calling the store; they pass the caller id and rely on the atomic store call returning `(false, ...)` -> `OpStatus.NotFound` for wrong actor, wrong status and unknown id alike (`ContactRelationshipService.cs:216-223`, `:250-257`; `RoomInvitationService.cs:162-167`, `:193-199`). Adding a pre-read would add a round trip and a TOCTOU window, so the policy is consulted where the state is actually known: inside the stores. The services consult the policy for the action/target-status mapping that selects the realtime change kind (`ContactRelationshipService.cs:225` ternary) and the invitation action.
+- Verified: in-memory duplicates of the rules: `InMemoryChatStore.Contacts.cs:168-184` (pending lookup + `existing.SenderId == recipientId` auto-accept), `:217-227` (respond: recipient + Pending), `:250-257` (cancel: sender + Pending), `:356-366` (invitation respond), and the accept variant `:382-385`. The in-memory store keeps recipient/invitee in side dictionaries (`:24-31`, `RecipientOf`/`InviteeOf`).
+- Verified: tests that already characterise behaviour through those paths: `ContactRelationshipServiceTests.cs`, `ContactRelationshipLifecycleTests.cs`, `RoomInvitationServiceTests.cs`, `RoomInvitationAcceptServiceTests.cs` (all in `tests/server/Nx.Application.Tests`, in-memory), `ContactApplicationStructureTests.cs`, `SqlEnumValuesPinTests.cs:63-68`, and the Postgres-only `FriendRequestRaceIntegrationTests.cs`, `RoomInvitationAcceptIntegrationTests.cs`, `SqlPrepareSmokeIntegrationTests.cs`.
+- Verified: `tests/server/Nx.Application.Tests` sees `ChatSql` constants (`Nx.Infrastructure.csproj` has `InternalsVisibleTo Nx.Application.Tests`) and `Nx.Server.TestDoubles` references `Nx.Domain` (`Nx.Server.TestDoubles.csproj:20`).
+- Verified: `LayerDependencyTests.cs:36` pins `Nx.Domain` to zero server references; `RoutingDomainBoundaryTests.cs` (prompt 214) is the style model for a Domain-purity reflection test.
+- Verified, do NOT unify: the in-memory double checks `AreFriends` before looking for a pending request (`InMemoryChatStore.Contacts.cs:162-166`) whereas Postgres checks it only when no pending request exists (`PostgresFriendshipStore.cs:119-123`). The two orders are indistinguishable for reachable states (friendship creation consumes the pending request); keep both orders as they are.
+
+## Tasks
+
+1. Create `server/Nx.Domain/Chat/FriendRequestTransitions.cs` (namespace `Nx.Domain.Chat`, 2-line header, XML docs on every public member, explicit types, no `var`, no `Task`/`CancellationToken`/`ILogger`/`TimeProvider`). Contents:
+   - `public enum TransitionRejection : byte { None = 0, NotPending = 1, WrongActor = 2 }` (shared by both policies).
+   - `public enum FriendRequestActor : byte { Sender = 1, Recipient = 2, Other = 3 }`, `public enum FriendRequestAction : byte { Accept = 1, Reject = 2, Cancel = 3 }`, `public enum CounterRequestOutcome : byte { CreateNew = 1, AutoAccept = 2, AlreadyPending = 3 }`.
+   - `public readonly record struct FriendRequestTransition(bool Allowed, FriendRequestStatus NewStatus, TransitionRejection Rejection)`; when `Allowed` is false `NewStatus` equals the input status.
+   - `public static class FriendRequestTransitions` with: `FriendRequestActor ResolveActor(MemberId actor, MemberId sender, MemberId recipient)` (Sender if `actor == sender`, else Recipient if `actor == recipient`, else Other); `FriendRequestAction ActionFor(bool accept)` (true -> Accept, false -> Reject); `FriendRequestStatus TargetStatus(FriendRequestAction action)` (Accept->Accepted, Reject->Rejected, Cancel->Cancelled); `FriendRequestTransition Decide(FriendRequestStatus current, FriendRequestActor actor, FriendRequestAction action)` with this precedence: actor not permitted for the action (Accept/Reject need `Recipient`; Cancel needs `Sender`) -> `WrongActor`; else `current != Pending` -> `NotPending`; else allowed with `TargetStatus(action)`; `CounterRequestOutcome ResolveCounterRequest(bool hasPendingBetweenPair, MemberId existingSenderId, MemberId newRecipientId)` (no pending -> `CreateNew`; `existingSenderId == newRecipientId` -> `AutoAccept`, i.e. the new sender is the existing request's recipient and is accepting it via `Decide(Pending, Recipient, Accept)`; otherwise `AlreadyPending`).
+2. Create `server/Nx.Domain/Chat/RoomInvitationTransitions.cs` with `RoomInvitationActor { Invitee = 1, Inviter = 2, Other = 3 }`, `RoomInvitationAction { Accept = 1, Decline = 2 }`, `readonly record struct RoomInvitationTransition(bool Allowed, RoomInvitationStatus NewStatus, TransitionRejection Rejection)` and static `RoomInvitationTransitions` with `ResolveActor(MemberId actor, MemberId inviter, MemberId invitee)`, `ActionFor(bool accept)`, `TargetStatus(RoomInvitationAction)` (Accept->Accepted, Decline->Rejected) and `Decide(...)` (only `Invitee` may act; precedence identical to Task 1). Do not add Revoke/Expire (see Findings).
+3. Edit `PostgresRoomInvitationStore.cs`: replace the `short nextStatus = accept ? ... : ...` ternary (`:119-121`) with `(short)RoomInvitationTransitions.TargetStatus(RoomInvitationTransitions.ActionFor(accept))`, and the literal `(short)RoomInvitationStatus.Accepted` at `:203` with `(short)RoomInvitationTransitions.TargetStatus(RoomInvitationAction.Accept)`. Do not change any SQL string, parameter order or return value.
+4. Edit `PostgresFriendshipStore.cs`: replace the `existingId.IsEmpty` / `existingSender == recipientId` branching (`:119-156`) with a switch on `FriendRequestTransitions.ResolveCounterRequest(!existingId.IsEmpty, existingSender, recipientId)` preserving the exact existing results: `AutoAccept` -> the accept + `InsertFriendship` + commit block unchanged (including the `accepted is not Guid` -> `(false,false,false,Empty)` path); `AlreadyPending` -> `(false,false,false,existingId)`; `CreateNew` -> the insert block. Keep the `AreFriendsCoreAsync` call and its position (only when no pending request). Leave `RespondFriendRequestAsync`/`CancelFriendRequestAsync` SQL selection as is (the SQL `WHERE` guards are the atomic authority and stay), but add no new SQL.
+5. Edit `InMemoryChatStore.Contacts.cs` so the double decides through the policy: in `RespondFriendRequestAsync`, `CancelFriendRequestAsync`, `RespondRoomInvitationAsync`, `AcceptRoomInvitationAsync` replace the hand-written `recipient/sender/invitee != caller || status != Pending` condition by `Decide(existing.Status, ResolveActor(caller, sender, recipient-from-side-dictionary), action)` and use `NewStatus` instead of the `accept ? ... : ...` ternary; in `CreateOrAutoAcceptFriendRequestAsync` use `ResolveCounterRequest` and `Decide(Pending, Recipient, Accept)` for the auto-accept status. Return values, lock usage and the friends-first ordering (see Findings) stay exactly as on `master`. The room-unavailable check in `AcceptRoomInvitationAsync` stays after the policy decision, as today.
+6. Edit `ContactRelationshipService.cs`: in `RespondFriendRequestAsync` derive `FriendRequestAction action = FriendRequestTransitions.ActionFor(accept);` and the change kind from `FriendRequestTransitions.TargetStatus(action) == FriendRequestStatus.Accepted` instead of the raw `accept` ternary (`:225`); pass `accept` to the store unchanged. In `CancelFriendRequestAsync` reference `FriendRequestTransitions.TargetStatus(FriendRequestAction.Cancel)` only if it replaces a real expression; do not add a dead branch. Edit `RoomInvitationService.cs`: compute `RoomInvitationAction action = RoomInvitationTransitions.ActionFor(accept);` and branch on `action == RoomInvitationAction.Accept` instead of `if (accept)` (`:160`). `OpStatus` outcomes, store call arguments and publish order unchanged. Do not add a store read.
+7. Create `tests/server/Nx.Application.Tests/FriendRequestTransitionsTests.cs` (plain xUnit, no DB): `Decide_FullTable_MatchesExpected` as a `[Theory]` generated from `Enum.GetValues` over all 4 statuses x 3 actors x 3 actions (36 rows) asserting `Allowed` is true exactly for (Pending, Recipient, Accept->Accepted), (Pending, Recipient, Reject->Rejected), (Pending, Sender, Cancel->Cancelled); `Decide_WrongActor_TakesPrecedenceOverNotPending` (`(Accepted, Other, Accept)` -> `WrongActor`); `Decide_RecipientAcceptsNonPending_ReturnsNotPending` for each of Accepted/Rejected/Cancelled; `Decide_Disallowed_KeepsCurrentStatus`; `ResolveActor_Sender_Recipient_Other`; `ActionFor_TrueIsAccept_FalseIsReject`; `ResolveCounterRequest_NoPending_CreateNew`, `..._ExistingFromRecipient_AutoAccept`, `..._ExistingFromSameSender_AlreadyPending`; `AutoAccept_TargetsAccepted` (`Decide(Pending, Recipient, Accept).NewStatus == Accepted`).
+8. Create `tests/server/Nx.Application.Tests/RoomInvitationTransitionsTests.cs`: the same full-table theory (4 statuses x 3 actors x 2 actions = 24 rows; allowed only (Pending, Invitee, Accept->Accepted) and (Pending, Invitee, Decline->Rejected)); `Decide_InviterCannotRespond_WrongActor`; `CancelledStatus_IsTerminal_NoActionReaches` (no allowed row has `NewStatus == Cancelled`); `ResolveActor_Invitee_Inviter_Other`; `ActionFor_TrueIsAccept_FalseIsDecline`.
+9. Create `tests/server/Nx.Application.Tests/ContactTransitionSqlParityTests.cs` (no DB; reads `ChatSql` constants): assert that, for each of `AcceptFriendRequestById`, `RejectFriendRequestById`, `CancelFriendRequestById`, the SQL text contains `$"SET status = {(short)FriendRequestTransitions.TargetStatus(action)}"` and `$"status = {(short)FriendRequestStatus.Pending}"` (guard); that Accept/Reject text contains `recipient_id = $3` and Cancel text contains `sender_id = $3`; that `RespondRoomInvitation` contains `invitee_id = $3` and `status = {(short)RoomInvitationStatus.Pending}`; and that `InsertFriendRequest`/`InsertRoomInvitation` insert `Pending`. This is the drift lock between SQL guards and the policy. Read `ChatSql.Contacts.cs:111-175` and `SqlEnumValues.cs:19-24` first so the substrings match the interpolated literals exactly.
+10. Create `tests/architecture/Nx.Architecture.Tests/ContactTransitionBoundaryTests.cs` (style of `RoutingDomainBoundaryTests`, uses `RepositoryLayout`): structural only.
+   - `TransitionPolicies_AreStaticDomainTypes`: `Nx.Domain.Chat.FriendRequestTransitions` and `Nx.Domain.Chat.RoomInvitationTransitions` exist in the `Nx.Domain` assembly, are `IsAbstract && IsSealed`, no public method returns `Task`/`Task<>`/`ValueTask`/`ValueTask<>` or takes `CancellationToken`.
+   - `TransitionPolicies_ReferenceNoIoTypes`: the two Domain source files contain none of `System.IO`, `Npgsql`, `Task`, `CancellationToken`, `ILogger`, `TimeProvider`, `DateTime`.
+   - `ApplicationServices_ConsultTransitionPolicies`: `ContactRelationshipService.cs` contains `FriendRequestTransitions.`; `RoomInvitationService.cs` contains `RoomInvitationTransitions.`.
+   - `PostgresStores_ConsultTransitionPolicies`: `PostgresFriendshipStore.cs` contains `FriendRequestTransitions.ResolveCounterRequest`; `PostgresRoomInvitationStore.cs` contains `RoomInvitationTransitions.`; neither contains `RoomInvitationStatus.Accepted`/`RoomInvitationStatus.Rejected`.
+   - `InMemoryChatStore_DecidesThroughPolicies`: `InMemoryChatStore.Contacts.cs` contains `FriendRequestTransitions.Decide(`, `RoomInvitationTransitions.Decide(`, `FriendRequestTransitions.ResolveCounterRequest(` and no `existing.Status != FriendRequestStatus.Pending` / `existing.Status != RoomInvitationStatus.Pending` substring.
+   - `TransitionRules_LiveOnlyInDomain`: no `*.cs` under `server/Nx.Application` declares a method named `Decide`, `ResolveActor` or `ResolveCounterRequest`.
+
+## Constraints
+
+- Skills: `chat-domain`, `csharp-aot`, `testing`, `do-not-do`, `review-gates`. Explicit types (no `var`), `this.` on instance members where the file already does so, 2-line header, XML docs on public members, no `Nx`/`Nalix` type prefixes, never "Org".
+- Pure refactor: identical `OpStatus`, identical store tuples, identical SQL text, identical store call order and counts. `ContactRelationshipServiceTests`, `ContactRelationshipLifecycleTests`, `RoomInvitationServiceTests`, `RoomInvitationAcceptServiceTests`, `ContactApplicationStructureTests`, `SqlEnumValuesPinTests` must pass UNMODIFIED (none is in Declared paths); a failure means the extraction changed behaviour, so fix the extraction, never the test.
+- Plausible wrong fixes: (a) adding a "get request by id" store method so the service can pre-check - rejected (extra round trip, TOCTOU, port change); (b) removing or loosening any SQL `WHERE` guard because "the policy covers it" - the guards are the atomic authority and stay; (c) mapping `TransitionRejection` to new `OpStatus` values - all rejections stay `OpStatus.NotFound` exactly as today; (d) adding Revoke/Expire actions or a Cancelled-writing path (no handler or client exists); (e) giving Domain any reference beyond `Nalix.Abstractions` and `Nx.Contracts.*`.
+- The Active-sender guard in `AcceptFriendRequestById` (`ChatSql.Contacts.cs:115`) is a directory fact, not a status transition; it stays SQL-only and is out of the policy.
+- Stay strictly inside `Declared paths`; any other required edit is a blocker issue.
+
+## Definition of done
+
+- [ ] `FriendRequestTransitions.Decide(Pending, Recipient, Accept)` returns `Allowed=true, NewStatus=Accepted`; `(Accepted, Recipient, Accept)` returns `Allowed=false, Rejection=NotPending`; `(Pending, Sender, Accept)` returns `Rejection=WrongActor`; the 36-row table test passes.
+- [ ] `RoomInvitationTransitions.Decide(Pending, Invitee, Decline)` returns `NewStatus=Rejected`; `(Pending, Inviter, Accept)` returns `WrongActor`; the 24-row table test passes and no allowed row yields `Cancelled`.
+- [ ] `ContactTransitionSqlParityTests` pass: the three friend-request update statements and `RespondRoomInvitation` still contain the Pending guard and actor column, and each friend-request `SET status` literal equals `(short)FriendRequestTransitions.TargetStatus(...)`.
+- [ ] All six `ContactTransitionBoundaryTests` methods pass; the PR body states that re-adding `existing.Status != FriendRequestStatus.Pending` to `InMemoryChatStore.Contacts.cs` makes `InMemoryChatStore_DecidesThroughPolicies` fail (verified once locally, then reverted).
+- [ ] The unmodified existing tests listed in Constraints pass; `git diff` shows no change to any `ChatSql*.cs` file or any `*.sql`.
+- [ ] No new line-count assertion anywhere in the diff.
+- [ ] All Verification commands exit `0` with `0 Warning(s), 0 Error(s)`; PR body says Testcontainers tests were not run locally.
+
+## Verification
+
+```pwsh
+# Run sequentially, never in parallel, never against Nx.sln:
+dotnet build server/Nx.Domain/Nx.Domain.csproj -c Release
+dotnet build server/Nx.Application/Nx.Application.csproj -c Release
+dotnet build server/Nx.Infrastructure/Nx.Infrastructure.csproj -c Release
+dotnet test tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj -c Release --verbosity minimal --filter "FullyQualifiedName~FriendRequestTransitionsTests|FullyQualifiedName~RoomInvitationTransitionsTests|FullyQualifiedName~ContactTransitionSqlParityTests|FullyQualifiedName~ContactRelationship|FullyQualifiedName~RoomInvitation|FullyQualifiedName~SqlEnumValuesPinTests"
+dotnet test tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj -c Release --verbosity minimal
+```
+
+## Out of scope
+
+- Invitation revoke/expire, admin override of invitations, a Cancelled-writing path, new packets or `OpStatus` values.
+- Any pre-read of the request/invitation in the Application services; any change to `IFriendshipStore`, `IRoomInvitationStore` or other Abstractions.
+- SQL text, migrations, `ChatSql*.cs`, realtime notifier behaviour, client/UI code, DM-policy and stranger-messaging rules.
+- Unifying the friends-first versus pending-first ordering between the in-memory double and Postgres.
+- Any line-count test.
