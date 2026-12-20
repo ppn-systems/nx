@@ -9,7 +9,7 @@ internal static class ChannelFriendRequestSql
     internal const string AccountLock = """
         SELECT pg_advisory_xact_lock(hashtextextended($1::text || $2::text, 0))
         FROM omni_channel_account
-        WHERE organization_id = $1 AND id = $2;
+        WHERE organization_id = $1::uuid AND id = $2::uuid;
         """;
 
     internal const string AccountExists = """
