@@ -447,6 +447,8 @@ public sealed class MemberAdminServiceTests
 
         public int ForSessionCalls { get; private set; }
 
+        public int ForSessionsCalls { get; private set; }
+
         public int ForMemberCalls { get; private set; }
 
         public Task<PushDeviceRecord> UpsertDeviceAsync(PushDeviceRecord device, CancellationToken ct = default)
@@ -456,6 +458,12 @@ public sealed class MemberAdminServiceTests
         {
             this.ForSessionCalls++;
             return this.Inner.InvalidateDevicesForSessionAsync(organizationId, deviceSessionId, ct);
+        }
+
+        public Task<int> InvalidateDevicesForSessionsAsync(OrganizationId organizationId, IReadOnlyCollection<DeviceSessionId> deviceSessionIds, CancellationToken ct = default)
+        {
+            this.ForSessionsCalls++;
+            return this.Inner.InvalidateDevicesForSessionsAsync(organizationId, deviceSessionIds, ct);
         }
 
         public Task<int> InvalidateDevicesForMemberAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)

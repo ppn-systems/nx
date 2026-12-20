@@ -9,6 +9,7 @@ COPY contracts/Directory.Build.props contracts/
 COPY contracts/Nx.Contracts.Chat/Nx.Contracts.Chat.csproj contracts/Nx.Contracts.Chat/
 COPY contracts/Nx.Contracts.Common/Nx.Contracts.Common.csproj contracts/Nx.Contracts.Common/
 COPY contracts/Nx.Contracts.Identity/Nx.Contracts.Identity.csproj contracts/Nx.Contracts.Identity/
+COPY contracts/Nx.Contracts.Omnichannel/Nx.Contracts.Omnichannel.csproj contracts/Nx.Contracts.Omnichannel/
 COPY contracts/Nx.Contracts.Storage/Nx.Contracts.Storage.csproj contracts/Nx.Contracts.Storage/
 COPY satellites/Nx.FCM/Nx.FCM.csproj satellites/Nx.FCM/
 COPY server/Nx.Abstractions/Nx.Abstractions.csproj server/Nx.Abstractions/
