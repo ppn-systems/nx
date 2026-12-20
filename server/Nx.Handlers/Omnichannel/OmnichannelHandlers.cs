@@ -11,6 +11,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.C2S;
 using Nx.Contracts.Omnichannel.S2C;
 using Nx.Domain.Identity;
+using Nx.Domain.Omnichannel;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
@@ -303,6 +304,35 @@ public sealed class OmnichannelHandlers
             _registry,
             (_service, conversationId, assignees),
             static (rc, state, ct) => state._service.SetAssigneesAsync(rc, state.conversationId, state.assignees, ct));
+    }
+
+    /// <summary>
+    /// Opcode <c>0x4019</c>. Sets the pin, mute or manual-unread marker of a conversation. The marker is shared by every staff
+    /// member of the channel account: the service decides, holders of <c>omnichannel.conversation.assign</c> or the appointed
+    /// manager of the conversation's channel account.
+    /// </summary>
+    [PacketOpcode(OmnichannelOpCode.SetConversationMarker)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(30, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.OmnichannelConversationRead)]
+    public ValueTask HandleSetConversationMarkerAsync(IPacketContext<SetConversationMarker> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Guid conversationId = context.Packet.ConversationId;
+        bool wellFormed = ConversationMarkerChange.TryFromWire(
+            context.Packet.Kind,
+            context.Packet.Enabled,
+            context.Packet.MuteUntilUnixMs,
+            out ConversationMarkerChange change);
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_service, conversationId, wellFormed, change),
+            static (rc, state, ct) => state.wellFormed
+                ? state._service.SetConversationMarkerAsync(rc, state.conversationId, state.change, ct)
+                : Task.FromResult(OpStatus.Invalid));
     }
 
     /// <summary>Opcode <c>0x401C</c>. Advances the caller's read cursor on a conversation.</summary>

@@ -25,7 +25,8 @@ public static class ChannelCapabilitiesTable
         ],
         AccountLinking.QrLogin,
         groups: true,
-        friendRequests: true);
+        friendRequests: true,
+        threadMarkers: true);
 
     private static readonly ChannelCapabilities s_facebook = new(
         ChannelKind.FacebookPage,

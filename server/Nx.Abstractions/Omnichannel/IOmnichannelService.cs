@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
+using Nx.Domain.Omnichannel;
 
 namespace Nx.Abstractions.Omnichannel;
 
@@ -65,6 +66,9 @@ public interface IOmnichannelService
         Guid conversationId,
         IReadOnlyList<Guid> assigneeMemberIds,
         CancellationToken ct = default);
+
+    /// <summary>Sets the pin, mute or manual-unread marker of a conversation.</summary>
+    Task<OpStatus> SetConversationMarkerAsync(RequestContext context, Guid conversationId, ConversationMarkerChange change, CancellationToken ct = default);
 
     /// <summary>Recalls an agent-sent message on the provider for both sides.</summary>
     Task<OpStatus> RecallMessageAsync(RequestContext context, Guid conversationId, Guid messageId, CancellationToken ct = default);

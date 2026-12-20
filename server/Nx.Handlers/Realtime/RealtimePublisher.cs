@@ -150,6 +150,13 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         CancellationToken ct = default)
         => this._omnichannel.PublishConversationChangedAsync(organizationId, conversation, ct);
 
+    public Task PublishConversationMarkerChangedAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        ConversationMarkerState state,
+        CancellationToken ct = default)
+        => this._omnichannel.PublishConversationMarkerChangedAsync(organizationId, conversationId, state, ct);
+
     public Task PublishRoutingSettingsChangedAsync(
         OrganizationId organizationId,
         Guid channelAccountId,

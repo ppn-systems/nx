@@ -41,7 +41,8 @@ internal static class OmnichannelServiceComposer
         MessageActionService actions = new(store, store, store, store, store, guard, time);
 
         FacebookPageAccountService facebookPages = new(store, store, pageTokens, guard, time, log);
+        ConversationMarkerService markers = new(new InMemoryConversationMarkerStore(store, store), store, store, guard, realtime, log, time);
 
-        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions, facebookPages);
+        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions, facebookPages, markers);
     }
 }

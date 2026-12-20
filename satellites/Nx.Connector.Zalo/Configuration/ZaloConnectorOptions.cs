@@ -22,6 +22,7 @@ internal sealed class ZaloConnectorOptions
     public const string PostgresVariable = "NX_POSTGRES_CONNECTION_STRING";
     public const string SecretKeyVariable = "NX_OMNI_SECRET_KEY";
     public const string LogContentShapesVariable = "NX_ZALO_LOG_CONTENT_SHAPES";
+    public const string ConversationMarkerSyncVariable = "NX_ZALO_CONVERSATION_MARKER_SYNC";
 
     private const int SecretKeyLength = 32;
     private const int MaxCallTimeoutSeconds = 40;
@@ -46,6 +47,12 @@ internal sealed class ZaloConnectorOptions
 
     /// <summary>When <see langword="true"/>, records only the message type, action and JSON property names of unclassified content (never values). Default off.</summary>
     public bool LogContentShapes { get; init; }
+
+    /// <summary>
+    /// Kill switch of the conversation pin, mute and manual-unread push. Default off: the connector then neither claims nor calls Zalo and
+    /// intents stay pending. Enable it only after the owner verified the calls on a real account.
+    /// </summary>
+    public bool ConversationMarkerSyncEnabled { get; init; }
 
     /// <summary>Reads the options through <paramref name="lookup"/> (the process environment in production).</summary>
     public static ZaloConnectorOptions Load(Func<string, string?> lookup)
@@ -79,6 +86,7 @@ internal sealed class ZaloConnectorOptions
             CallTimeout = TimeSpan.FromSeconds(callTimeoutSeconds),
             Media = ZaloMediaOptions.Load(lookup),
             LogContentShapes = ParseFlag(lookup(LogContentShapesVariable)),
+            ConversationMarkerSyncEnabled = ParseFlag(lookup(ConversationMarkerSyncVariable)),
         };
     }
 

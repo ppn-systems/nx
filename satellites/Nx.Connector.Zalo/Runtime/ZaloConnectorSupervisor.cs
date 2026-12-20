@@ -27,6 +27,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
 {
     public const string CommandChannel = "nx_omni_command";
     public const string OutboundChannel = "nx_omni_outbound";
+    public const string MarkerChannel = "nx_omni_marker";
 
     private static readonly TimeSpan s_shutdownBudget = TimeSpan.FromSeconds(10);
 
@@ -42,6 +43,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     private readonly ILogger _logger;
     private readonly SemaphoreSlim _sweepGate = new(1, 1);
     private readonly AccountPassPump<OrganizationId> _dispatcher;
+    private readonly AccountPassPump<OrganizationId>? _markerPump;
 
     public ZaloConnectorSupervisor(
         IChannelAccountStore accounts,
@@ -53,7 +55,8 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         IZaloLeaseManager leases,
         TimeSpan sweepInterval,
         TimeProvider time,
-        ILogger logger)
+        ILogger logger,
+        ZaloConversationMarkerFlusher? markers = null)
     {
         _accounts = accounts;
         _channelRegistry = channelRegistry;
@@ -68,6 +71,13 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         _dispatcher = new AccountPassPump<OrganizationId>(
             sender.ProcessAccountAsync,
             (accountId, ex) => logger.OutboundPumpFailed(accountId, ex.GetType().Name));
+
+        // Null when the marker kill switch is off: the marker channel is then not even listened to.
+        _markerPump = markers is null
+            ? null
+            : new AccountPassPump<OrganizationId>(
+                markers.ProcessAccountAsync,
+                (accountId, ex) => logger.MarkerPassFailed(accountId, ex.GetType().Name));
     }
 
     /// <summary>Observer for the notification listener's failures: logs the exception type name only.</summary>
@@ -79,6 +89,8 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
 
     internal AccountPassPump<OrganizationId> Dispatcher => _dispatcher;
 
+    internal AccountPassPump<OrganizationId>? MarkerPump => _markerPump;
+
     public void Dispose() => _sweepGate.Dispose();
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled, then stops every runtime within 10 seconds.</summary>
@@ -86,13 +98,13 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     {
         ConnectorRunLoop runLoop = new(
             _listener,
-            [CommandChannel, OutboundChannel],
+            _markerPump is null ? [CommandChannel, OutboundChannel] : [CommandChannel, OutboundChannel, MarkerChannel],
             this.OnNotificationAsync,
             this.SweepAsync,
             _sweepInterval,
             _time,
             _logger.SweepFailed,
-            _dispatcher.WhenIdleAsync,
+            this.WhenIdleAsync,
             s_shutdownBudget);
         try
         {
@@ -101,6 +113,15 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         finally
         {
             await _registry.StopAllAsync(s_shutdownBudget).ConfigureAwait(false);
+        }
+    }
+
+    private async Task WhenIdleAsync()
+    {
+        await _dispatcher.WhenIdleAsync().ConfigureAwait(false);
+        if (_markerPump is not null)
+        {
+            await _markerPump.WhenIdleAsync().ConfigureAwait(false);
         }
     }
 
@@ -129,6 +150,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             foreach ((OrganizationId organizationId, Guid accountId) in _registry.ManagedAccounts)
             {
                 _dispatcher.Signal(organizationId, accountId, ct);
+                _markerPump?.Signal(organizationId, accountId, ct);
             }
         }
         finally
@@ -209,6 +231,13 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             && _registry.IsManaged(accountId))
         {
             _dispatcher.Signal(organizationId, accountId, ct);
+        }
+        else if (_markerPump is not null
+            && string.Equals(channel, MarkerChannel, StringComparison.Ordinal)
+            && NotificationPayload.TryReadOutbound(payload, out _, out Guid markerAccountId)
+            && _registry.IsManaged(markerAccountId))
+        {
+            _markerPump.Signal(organizationId, markerAccountId, ct);
         }
     }
 }

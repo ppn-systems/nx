@@ -13,7 +13,7 @@ public sealed class ZaloConnectorOptionsTests
 {
     private const string Variable = "NX_ZALO_CALL_TIMEOUT_SECONDS";
 
-    internal static Func<string, string?> Env(string? callTimeout = null, string? logContentShapes = null)
+    internal static Func<string, string?> Env(string? callTimeout = null, string? logContentShapes = null, string? markerSync = null)
     {
         Dictionary<string, string> values = new()
         {
@@ -30,8 +30,29 @@ public sealed class ZaloConnectorOptionsTests
             values[ZaloConnectorOptions.LogContentShapesVariable] = logContentShapes;
         }
 
+        if (markerSync is not null)
+        {
+            values[ZaloConnectorOptions.ConversationMarkerSyncVariable] = markerSync;
+        }
+
         return name => values.GetValueOrDefault(name);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("0")]
+    [InlineData("false")]
+    [InlineData("yes")]
+    public void ConversationMarkerSync_UnsetOrFalse_IsOff(string? value)
+        => Assert.False(ZaloConnectorOptions.Load(Env(markerSync: value)).ConversationMarkerSyncEnabled);
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("true")]
+    [InlineData("TRUE")]
+    public void ConversationMarkerSync_OneOrTrue_IsOn(string value)
+        => Assert.True(ZaloConnectorOptions.Load(Env(markerSync: value)).ConversationMarkerSyncEnabled);
 
     [Fact]
     public void LogContentShapes_DefaultsOff()

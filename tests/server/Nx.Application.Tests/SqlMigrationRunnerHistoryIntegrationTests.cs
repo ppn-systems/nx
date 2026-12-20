@@ -70,7 +70,8 @@ public sealed class SqlMigrationRunnerHistoryIntegrationTests : IAsyncLifetime
             "0021_room_sharing_blocked.sql", "0022_message_hidden.sql", "0023_storage_object_key_index.sql",
             "0024_conversation_kind_and_group_sender.sql",
             "0025_group_sender_data_subject_requests.sql",
-            "0026_channel_friend_request.sql"], await this.VersionsAsync().ConfigureAwait(true));
+            "0026_channel_friend_request.sql",
+            "0027_conversation_markers.sql"], await this.VersionsAsync().ConfigureAwait(true));
     }
 
     [Fact]

@@ -99,6 +99,19 @@ public sealed class ChannelCapabilitiesTableTests
     }
 
     [Fact]
+    public void Zalo_Row_HasThreadMarkers() => Assert.True(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).ThreadMarkers);
+
+    [Fact]
+    public void Facebook_Row_HasNoThreadMarkers() => Assert.False(ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).ThreadMarkers);
+
+    [Fact]
+    public void Unsupported_HasNoThreadMarkers()
+    {
+        Assert.False(ChannelCapabilities.Unsupported(ChannelKind.ZaloPersonal).ThreadMarkers);
+        Assert.False(ChannelCapabilitiesTable.For((ChannelKind)99).ThreadMarkers);
+    }
+
+    [Fact]
     public void Constructor_RejectsDuplicateContentTypesNonPositiveCapAndNonPositiveRecallWindow()
     {
         ChannelAttachmentRule[] duplicates = [new("image/png", 1, true), new("IMAGE/PNG", 2, false)];

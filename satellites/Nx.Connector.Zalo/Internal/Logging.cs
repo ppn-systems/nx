@@ -118,4 +118,19 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5246, Level = LogLevel.Warning, Message = "Group directory refresh failed for account {ChannelAccountId} ({Failure}); the stale list is kept.")]
     public static partial void GroupDirectoryRefreshFailed(this ILogger logger, Guid channelAccountId, string failure);
+
+    [LoggerMessage(EventId = 5250, Level = LogLevel.Information, Message = "Conversation marker {Kind} of conversation {ConversationId} was sent to the provider.")]
+    public static partial void MarkerFlushed(this ILogger logger, Guid conversationId, ConversationMarkerKind kind);
+
+    [LoggerMessage(EventId = 5251, Level = LogLevel.Warning, Message = "Conversation marker {Kind} of conversation {ConversationId} failed on attempt {Attempts} ({ErrorCode}).")]
+    public static partial void MarkerFailed(this ILogger logger, Guid conversationId, ConversationMarkerKind kind, int attempts, string errorCode);
+
+    [LoggerMessage(EventId = 5252, Level = LogLevel.Warning, Message = "Conversation marker {Kind} of conversation {ConversationId} was reverted ({ErrorCode}).")]
+    public static partial void MarkerReverted(this ILogger logger, Guid conversationId, ConversationMarkerKind kind, string errorCode);
+
+    [LoggerMessage(EventId = 5253, Level = LogLevel.Warning, Message = "Marker sync of account {ChannelAccountId} was throttled by the provider; paused for {BackoffSeconds} s.")]
+    public static partial void MarkerBlocked(this ILogger logger, Guid channelAccountId, int backoffSeconds);
+
+    [LoggerMessage(EventId = 5254, Level = LogLevel.Warning, Message = "Marker sync pass for account {ChannelAccountId} failed ({ErrorType}); later signals still run.")]
+    public static partial void MarkerPassFailed(this ILogger logger, Guid channelAccountId, string errorType);
 }
