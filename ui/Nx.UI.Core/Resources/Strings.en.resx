@@ -1941,6 +1941,9 @@
   <data name="MessageActionFailed" xml:space="preserve">
     <value>This message action could not be completed</value>
   </data>
+  <data name="ChannelRecallNotConfirmed" xml:space="preserve">
+    <value>Zalo has not confirmed the recall yet. Please try again later.</value>
+  </data>
   <data name="ComposerMentionAllHint" xml:space="preserve">
     <value>Notify everyone in this room</value>
   </data>

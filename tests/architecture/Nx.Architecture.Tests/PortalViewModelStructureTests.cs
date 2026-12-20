@@ -173,6 +173,48 @@ public sealed partial class PortalViewModelStructureTests
     }
 
     [Fact]
+    public void ServerAddressUsesSharedNormalizer()
+    {
+        string wasm = Path.Combine(RepositoryLayout.Root, "wasm");
+        string[] allowed = ["ServerSelection.cs", "ServerOptions.cs"];
+        foreach (string path in SourceFiles(wasm))
+        {
+            string name = Path.GetFileName(path);
+            if (File.ReadAllText(path).Contains("ServerEndpointNormalizer", StringComparison.Ordinal))
+            {
+                Assert.True(allowed.Contains(name, StringComparer.Ordinal), $"{name} must not reference ServerEndpointNormalizer.");
+            }
+        }
+
+        string selection = File.ReadAllText(Path.Combine(ViewModels, "Configuration", "ServerSelection.cs"));
+        Assert.Contains("ServerEndpointNormalizer", selection, StringComparison.Ordinal);
+        Assert.DoesNotContain("Uri.TryCreate(", selection, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FactoryAndVaultFollowSelection()
+    {
+        string services = Path.Combine(RepositoryLayout.Root, "wasm", "Nx.Web", "Services");
+        string factory = File.ReadAllText(Path.Combine(services, "SocketSessionFactory.cs"));
+        string vault = File.ReadAllText(Path.Combine(services, "BrowserSessionVault.cs"));
+        string trust = File.ReadAllText(Path.Combine(ViewModels, "Session", "ServerTrust.cs"));
+
+        Assert.Contains("selection.WebSocketUri", factory, StringComparison.Ordinal);
+        Assert.DoesNotContain("GetWebSocketUri(", factory, StringComparison.Ordinal);
+        Assert.Contains("selection.HostKey", vault, StringComparison.Ordinal);
+        Assert.Contains("_selection.HostKey", trust, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DeployWorkflowOpensConnectSrcToWssOnly()
+    {
+        string workflow = File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".github", "workflows", "deploy-admin.yml"));
+
+        Assert.Contains("connect-src 'self' wss:", workflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("sed -i \"s|ws://localhost:\\*|${origin}|\"", workflow, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NewPortalTypes_HaveNoNxOrCorePrefix()
     {
         foreach (string path in NewPortalFiles())

@@ -100,11 +100,10 @@ jobs:
             --arg organization "${ADMIN_ORGANIZATION_SLUG:-}" \
             '{Server: {WebSocketUrl: $url, PublicKeyHex: $key, OrganizationSlug: $organization}}' \
             > out/wwwroot/appsettings.json
-          # Narrow the CSP connect-src from the dev-only loopback source to the exact configured origin.
+          # Production policy: connect-src 'self' wss: (the dev-only loopback source is removed).
           headers=out/wwwroot/_headers
-          [ "$(grep -c 'ws://localhost:\*' "$headers")" = "1" ] || { echo "::error::_headers must contain exactly one ws://localhost:* source"; exit 1; }
-          origin="$(printf '%s' "$ADMIN_WEBSOCKET_URL" | sed -E 's#^(wss://[^/?\#]+).*#\1#')"
-          sed -i "s|ws://localhost:\*|${origin}|" "$headers"
+          [ "$(grep -c ' ws://localhost:\*' "$headers")" = "1" ] || { echo "::error::_headers must contain exactly one ws://localhost:* source"; exit 1; }
+          sed -i 's| ws://localhost:\*||' "$headers"
           # Precompressed copies were made before the file above was rewritten; Pages compresses on its own.
           find out/wwwroot \( -name '*.br' -o -name '*.gz' \) -delete
 
@@ -130,11 +129,12 @@ jobs:
           fi
           jq -e '.Server.WebSocketUrl | startswith("wss://")' "$root/appsettings.json" > /dev/null || { echo "::error::appsettings.json has a bad WebSocketUrl"; fail=1; }
           headers="$root/_headers"
-          origin="$(jq -r .Server.WebSocketUrl "$root/appsettings.json" | sed -E 's#^(wss://[^/?\#]+).*#\1#')"
-          grep -qF "connect-src 'self' ${origin};" "$headers" || { echo "::error::_headers connect-src is not exactly 'self' plus the configured origin"; fail=1; }
           connect="$(grep -oE 'connect-src [^;]*' "$headers" || true)"
-          if printf '%s' "$connect" | grep -qE 'ws://|localhost|\*|wss:( |$)'; then
-            echo "::error::_headers connect-src contains a dev or wildcard source"; fail=1
+          if [ "$connect" != "connect-src 'self' wss:" ]; then
+            echo "::error::_headers connect-src is not exactly: connect-src 'self' wss:"; fail=1
+          fi
+          if printf '%s' "$connect" | grep -qE 'ws:|localhost|\*|http:|https:'; then
+            echo "::error::_headers connect-src contains a dev, wildcard or non-wss source"; fail=1
           fi
           grep -q "'wasm-unsafe-eval'" "$headers" || { echo "::error::_headers lost 'wasm-unsafe-eval'"; fail=1; }
           grep -q "frame-ancestors 'none'" "$headers" || { echo "::error::_headers lost frame-ancestors 'none'"; fail=1; }

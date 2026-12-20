@@ -260,6 +260,10 @@ public sealed partial class WorkspaceViewModel
         this.SaveCustomerInfoCommand.NotifyCanExecuteChanged();
         this.QuickReplyLibrary.NotifyPermissionsChanged();
         this.QuickReplyLibrary.Rebuild(_cache.QuickReplies);
+        if (_cache.FindRoom(this.ActiveRoomId) is { Section: WorkspaceSection.Omnichannel } activeRoom)
+        {
+            this.RebuildTimeline(activeRoom);
+        }
     }
 
     /// <summary>Records a neutral error line; a refusal also re-reads the permissions from the session.</summary>

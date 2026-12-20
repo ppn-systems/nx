@@ -15,7 +15,7 @@ namespace Nx.Web.Services;
 /// Creates pinned-key sessions. The key is <see cref="ServerTrust.EffectiveKeyHex"/> (configured, or confirmed by the
 /// user); a real connection never runs a TOFU probe.
 /// </summary>
-internal sealed class SocketSessionFactory(ServerOptions server, ServerTrust trust, BuildInfo build) : ISocketSessionFactory
+internal sealed class SocketSessionFactory(ServerSelection selection, ServerTrust trust, BuildInfo build) : ISocketSessionFactory
 {
     public ISocketSession Create()
     {
@@ -26,7 +26,7 @@ internal sealed class SocketSessionFactory(ServerOptions server, ServerTrust tru
 
         return new SocketSession(new SocketSessionOptions
         {
-            WebSocketUri = server.GetWebSocketUri(),
+            WebSocketUri = selection.WebSocketUri,
             ServerPublicKeyHex = trust.EffectiveKeyHex,
             AllowTofuProbe = false,
             Platform = ClientPlatform.Web,

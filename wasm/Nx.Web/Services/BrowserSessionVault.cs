@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.JSInterop;
 using Nx.Web.ViewModels.Abstractions;
+using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.Services;
@@ -13,11 +14,11 @@ namespace Nx.Web.Services;
 /// <summary>
 /// <see cref="ISessionVault"/> over <c>wwwroot/js/session.js</c>: <c>localStorage</c> when remembered, <c>sessionStorage</c> otherwise.
 /// </summary>
-internal sealed class BrowserSessionVault(IJSRuntime js) : ISessionVault
+internal sealed class BrowserSessionVault(IJSRuntime js, ServerSelection selection) : ISessionVault
 {
     public async ValueTask<VaultEntry?> ReadAsync()
     {
-        string? raw = await js.InvokeAsync<string?>("nxSession.read").ConfigureAwait(false);
+        string? raw = await js.InvokeAsync<string?>("nxSession.read", selection.HostKey).ConfigureAwait(false);
         if (string.IsNullOrEmpty(raw) || raw.Length < 2)
         {
             return null;
@@ -42,7 +43,7 @@ internal sealed class BrowserSessionVault(IJSRuntime js) : ISessionVault
         string json = JsonSerializer.Serialize(entry, VaultJsonContext.Default.VaultEntry);
         try
         {
-            return await js.InvokeAsync<bool>("nxSession.write", json, entry.Persistent).ConfigureAwait(false);
+            return await js.InvokeAsync<bool>("nxSession.write", json, entry.Persistent, selection.HostKey).ConfigureAwait(false);
         }
         catch (JSException)
         {
@@ -54,7 +55,7 @@ internal sealed class BrowserSessionVault(IJSRuntime js) : ISessionVault
     {
         try
         {
-            await js.InvokeVoidAsync("nxSession.clear").ConfigureAwait(false);
+            await js.InvokeVoidAsync("nxSession.clear", selection.HostKey).ConfigureAwait(false);
         }
         catch (JSException)
         {
@@ -81,7 +82,7 @@ internal sealed class BrowserSessionVault(IJSRuntime js) : ISessionVault
         ArgumentNullException.ThrowIfNull(entryRemoved);
         StorageListener listener = new(entryRemoved);
         DotNetObjectReference<StorageListener> reference = DotNetObjectReference.Create(listener);
-        _ = js.InvokeVoidAsync("nxSession.subscribe", reference).AsTask();
+        _ = js.InvokeVoidAsync("nxSession.subscribe", reference, selection.HostKey).AsTask();
         return new Subscription(js, reference);
     }
 

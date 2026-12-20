@@ -501,6 +501,35 @@ async function main() {
             await page.waitForSelector('input[type=password]', { timeout: 60000 });
             check('a reload goes straight to sign-in without a prompt', (await page.locator('#trust-confirm').count()) === 0);
 
+            // ---- Choose another server by typing it (per-server session scope, wss-only transport).
+            const firstHost = storageKey.slice('nx.admin.server-key:'.length);
+            const sessionKey = `nx.admin.session:${firstHost}`;
+            const shownHost = (await page.locator('#login-server').innerText()).trim();
+            await page.evaluate(([key, value]) => window.sessionStorage.setItem(key, value), [sessionKey, '{"token":"nxs_probe"}']);
+            await page.click('#login-change-server');
+            await page.fill('#server-input', new URL(site.base).host);
+            await page.click('#server-submit');
+            await page.waitForSelector('#login-server', { timeout: 60000 });
+            check('typing the same host keeps #login-server unchanged', (await page.locator('#login-server').innerText()).trim() === shownHost);
+            check('the typed server is stored under nx.admin.server', (await page.evaluate(() => window.localStorage.getItem('nx.admin.server'))) !== null);
+
+            await page.click('#login-change-server');
+            await page.fill('#server-input', 'ws://example.com');
+            await page.click('#server-submit');
+            await page.waitForSelector('#server-error', { timeout: 10000 });
+            check('ws:// to a non-loopback host shows #server-error', await page.locator('#server-error').isVisible());
+
+            await page.fill('#server-input', '127.0.0.1:9');
+            await page.click('#server-submit');
+            await page.waitForSelector('#trust-change-server', { timeout: 60000 });
+            const otherSession = await page.evaluate(() => Object.keys(window.sessionStorage).filter(k => k.startsWith('nx.admin.session:')));
+            check('after switching to a second host the first host session entry is left untouched and unused',
+                otherSession.includes(sessionKey) && (await page.locator('#login-email').count()) === 0, JSON.stringify(otherSession));
+            await page.click('#trust-change-server');
+            await page.click('#server-reset');
+            await page.waitForSelector('#login-server', { timeout: 60000 });
+            check('"use the configured server" returns to the first host', (await page.locator('#login-server').innerText()).trim() === shownHost);
+
             await page.evaluate(k => window.localStorage.setItem(k, 'f'.repeat(64)), storageKey);
             await page.reload();
             await page.waitForSelector('[role=alert]', { timeout: 60000 });
