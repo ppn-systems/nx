@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Application.Chat;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Common;
@@ -20,15 +21,17 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
 {
     private readonly IOrganizationStore _store;
     private readonly TimeProvider _time;
+    private readonly ChatReceiptsSettingCache? _receiptsCache;
 
     /// <summary>Initializes a new <see cref="OrganizationSettingsService"/>.</summary>
-    public OrganizationSettingsService(IOrganizationStore store, TimeProvider time)
+    public OrganizationSettingsService(IOrganizationStore store, TimeProvider time, ChatReceiptsSettingCache? receiptsCache = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(time);
 
         this._store = store;
         this._time = time;
+        this._receiptsCache = receiptsCache;
     }
 
     /// <inheritdoc />
@@ -53,9 +56,16 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
             return guard;
         }
 
-        return await this._store
-            .SetChatReceiptsEnabledAsync(context.OrganizationId, context.MemberId, enabled, this._time.GetUtcNow(), ct)
-            .ConfigureAwait(false);
+        try
+        {
+            return await this._store
+                .SetChatReceiptsEnabledAsync(context.OrganizationId, context.MemberId, enabled, this._time.GetUtcNow(), ct)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            this._receiptsCache?.Invalidate(context.OrganizationId);
+        }
     }
 
     private static OpStatus Guard(RequestContext context)

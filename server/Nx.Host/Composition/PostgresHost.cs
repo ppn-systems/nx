@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Domain.Identity;
 using Nx.Application.Omnichannel;
@@ -64,6 +65,8 @@ internal static class PostgresHost
 
             await IdentityComposition.BootstrapAsync(options, stores, cts.Token).ConfigureAwait(false);
 
+            ChatReceiptsSettingCache receiptsCache = new(stores.Identity.Organizations, TimeProvider.System, ChatReceiptsSettingCache.DefaultTimeToLive);
+
             HostRuntime runtime = Startup.BuildHost(
                 options,
                 logger,
@@ -76,7 +79,8 @@ internal static class PostgresHost
                     loggerFactory.CreateLogger("Nx.Application.Chat"),
                     stores.StorageObjects,
                     stores.Identity.Organizations,
-                    presence),
+                    presence,
+                    receiptsCache),
                 storageService: storage.Service,
                 omnichannelFactory: notifier => OmnichannelComposition.CreateOmnichannelService(
                     stores.Omnichannel,
@@ -123,7 +127,8 @@ internal static class PostgresHost
                     logger),
                 organizationSettingsFactory: () => IdentityComposition.CreateOrganizationSettingsService(
                     stores.Identity.Organizations,
-                    TimeProvider.System),
+                    TimeProvider.System,
+                    receiptsCache),
                 omniInboxFactory: notifier => OmnichannelComposition.CreateInboxService(
                     stores.InboxQuery,
                     stores.Members,
