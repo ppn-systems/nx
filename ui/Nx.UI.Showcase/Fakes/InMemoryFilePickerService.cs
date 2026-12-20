@@ -30,6 +30,12 @@ public sealed class InMemoryFilePickerService : IFilePickerService
     /// <summary>Recorded file names revealed via <see cref="SaveToDownloadsAndRevealAsync"/>.</summary>
     public List<string> RevealedFiles { get; } = [];
 
+    /// <summary>Recorded paths saved via <see cref="SaveToDownloadsAsync"/> (no reveal).</summary>
+    public List<string> SavedToDownloads { get; } = [];
+
+    /// <summary>Recorded paths opened via <see cref="OpenInDefaultAppAsync"/>.</summary>
+    public List<string> OpenedFiles { get; } = [];
+
     /// <summary>Number of <see cref="PickImageAsync"/> calls.</summary>
     public int PickImageCalls { get; private set; }
 
@@ -137,5 +143,31 @@ public sealed class InMemoryFilePickerService : IFilePickerService
             : existingLocalPath;
         this.RevealedFiles.Add(targetPath);
         return Task.FromResult<string?>(targetPath);
+    }
+
+    /// <inheritdoc />
+    public Task<string?> SaveToDownloadsAsync(
+        string suggestedFileName,
+        byte[] data,
+        string? existingLocalPath = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(suggestedFileName);
+        ArgumentNullException.ThrowIfNull(data);
+        _ = ct;
+        string targetPath = string.IsNullOrWhiteSpace(existingLocalPath)
+            ? "memory://downloads/" + suggestedFileName
+            : existingLocalPath;
+        this.SavedToDownloads.Add(targetPath);
+        return Task.FromResult<string?>(targetPath);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> OpenInDefaultAppAsync(string localPath, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(localPath);
+        _ = ct;
+        this.OpenedFiles.Add(localPath);
+        return Task.FromResult(true);
     }
 }

@@ -395,5 +395,11 @@ public sealed class ProfileAndRoomDetailsTests
 
         public Task<bool> SaveFileAsync(string suggestedFileName, byte[] data, CancellationToken ct = default)
             => Task.FromResult(true);
+
+        public Task<string?> SaveToDownloadsAsync(string suggestedFileName, byte[] data, string? existingLocalPath = null, CancellationToken ct = default)
+            => Task.FromResult<string?>(existingLocalPath ?? suggestedFileName);
+
+        public Task<bool> OpenInDefaultAppAsync(string localPath, CancellationToken ct = default)
+            => Task.FromResult(false);
     }
 }

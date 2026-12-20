@@ -287,6 +287,40 @@ public sealed partial class WorkspaceViewModel
         return savedPath;
     }
 
+    private async Task<string?> OpenAttachmentAsync(
+        Guid messageId,
+        Guid objectId,
+        string fileName,
+        byte[]? fallbackInlineBytes,
+        string? existingLocalPath)
+    {
+        if (this.IsRoomSharingBlocked(this.ActiveRoomId))
+        {
+            return null;
+        }
+
+        byte[]? bytes = string.IsNullOrWhiteSpace(existingLocalPath)
+            ? await this.ResolveAttachmentPayloadBytesAsync(objectId, fileName, fallbackInlineBytes).ConfigureAwait(true)
+            : [];
+        if (bytes is null)
+        {
+            return null;
+        }
+
+        string? savedPath = await _filePickerService
+            .SaveToDownloadsAsync(fileName, bytes, existingLocalPath)
+            .ConfigureAwait(true);
+        if (string.IsNullOrWhiteSpace(savedPath))
+        {
+            return null;
+        }
+
+        _ = await _filePickerService.OpenInDefaultAppAsync(savedPath).ConfigureAwait(true);
+        _cache.SetSavedAttachmentPath(messageId, savedPath);
+        _ = _session.SetSavedAttachmentPathAsync(messageId, savedPath, CancellationToken.None);
+        return savedPath;
+    }
+
     private HashSet<Guid> GetAdminSenderIdSet()
     {
         HashSet<Guid> admins = [];

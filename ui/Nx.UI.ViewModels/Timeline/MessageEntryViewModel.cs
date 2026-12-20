@@ -404,7 +404,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowAttachmentLoadButton))]
     [NotifyPropertyChangedFor(nameof(ShowRenderedImagePreview))]
-    [NotifyPropertyChangedFor(nameof(ShowDocumentPlaceholderCard))]
+    [NotifyPropertyChangedFor(nameof(ShowAttachmentPreviewArea))]
     public partial bool IsAttachmentPreviewLoaded { get; set; }
 
     /// <summary>True when the attachment exists but preview auto-loading is disabled until clicked.</summary>
@@ -413,8 +413,8 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>True when an image attachment has loaded bytes ready for visual preview.</summary>
     public bool ShowRenderedImagePreview => this.IsImageAttachment && this.IsAttachmentPreviewLoaded && this.HasAttachmentImageBytes;
 
-    /// <summary>True when the Zalo neutral document/cloud preview canvas should be displayed.</summary>
-    public bool ShowDocumentPlaceholderCard => this.HasAttachment && !this.ShowRenderedImagePreview && !this.IsVideoAttachment;
+    /// <summary>True when the rounded preview area (loaded thumbnail or video card) renders; documents have no preview area.</summary>
+    public bool ShowAttachmentPreviewArea => this.ShowRenderedImagePreview || this.ShowVideoCard;
 
     /// <summary>Local filesystem path when the attachment has been saved to disk.</summary>
     [ObservableProperty]
@@ -498,6 +498,9 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>Reveals or downloads the attached file in the OS file manager.</summary>
     public IRelayCommand? OpenAttachmentFolderCommand { get; }
 
+    /// <summary>Opens the attachment in its default application (the file row's primary action).</summary>
+    public IRelayCommand? OpenAttachmentCommand { get; init; }
+
     /// <summary>True when the Open Folder action button should be shown.</summary>
     public bool HasOpenAttachmentFolderAction => this.OpenAttachmentFolderCommand is not null;
 
@@ -520,7 +523,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     [RelayCommand]
     private async Task PrimaryAttachmentCardActionAsync()
     {
-        if (this.ShowAttachmentLoadButton)
+        if (this.ShowAttachmentLoadButton && this.IsImageAttachment)
         {
             this.LoadAttachmentPreview();
             return;
@@ -540,9 +543,9 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
             return;
         }
 
-        if (this.OpenAttachmentFolderCommand is not null)
+        if (this.OpenAttachmentCommand is not null)
         {
-            this.OpenAttachmentFolderCommand.Execute(null);
+            this.OpenAttachmentCommand.Execute(null);
             return;
         }
 

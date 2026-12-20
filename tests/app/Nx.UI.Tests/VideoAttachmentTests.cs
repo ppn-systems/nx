@@ -338,7 +338,7 @@ public sealed class VideoAttachmentTests
                     Button card = control.GetVisualDescendants().OfType<Button>().First(b => b.Name == "VideoCard");
                     Assert.True(card.IsVisible);
                     Assert.Contains(card.GetVisualDescendants(), v => v is Avalonia.Controls.PathIcon { Name: "VideoPlayGlyph" });
-                    Assert.False(entry.ShowDocumentPlaceholderCard);
+                    Assert.True(entry.ShowAttachmentPreviewArea);
                 }
                 finally
                 {

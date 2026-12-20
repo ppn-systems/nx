@@ -45,4 +45,17 @@ public interface IFilePickerService
         string? existingLocalPath = null,
         CancellationToken ct = default)
         => Task.FromResult<string?>(existingLocalPath ?? suggestedFileName);
+
+    /// <summary>
+    /// Saves <paramref name="data"/> to the user's Downloads folder (or reuses <paramref name="existingLocalPath"/>) WITHOUT revealing it,
+    /// and returns the local path, or <see langword="null"/> when nothing could be saved.
+    /// </summary>
+    Task<string?> SaveToDownloadsAsync(
+        string suggestedFileName,
+        byte[] data,
+        string? existingLocalPath = null,
+        CancellationToken ct = default);
+
+    /// <summary>Opens <paramref name="localPath"/> with the operating system default application; returns <see langword="false"/> when it could not be launched.</summary>
+    Task<bool> OpenInDefaultAppAsync(string localPath, CancellationToken ct = default);
 }

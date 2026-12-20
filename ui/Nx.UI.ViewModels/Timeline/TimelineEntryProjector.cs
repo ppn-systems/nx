@@ -54,7 +54,8 @@ internal static class TimelineEntryProjector
         IVideoPlaybackService? videoPlayback = null,
         Action<ChatMessageItem>? beginEditMessage = null,
         Action<Guid>? beginRecallMessage = null,
-        Func<Guid, string?>? seenByLabelOf = null)
+        Func<Guid, string?>? seenByLabelOf = null,
+        Func<Guid, Guid, string, byte[]?, string?, Task<string?>>? openAttachmentAsync = null)
     {
         Dictionary<Guid, ChatMessageItem> byId = new(messages.Count);
         for (int k = 0; k < messages.Count; k++)
@@ -246,6 +247,22 @@ internal static class TimelineEntryProjector
                     }
                 });
 
+            IRelayCommand? openAttachmentCmd = msg.Attachment is null || openAttachmentAsync is null
+                ? null
+                : new AsyncRelayCommand(async () =>
+                {
+                    string? savedPath = await openAttachmentAsync(
+                        msgIdForActions,
+                        capturedAttachmentObjId,
+                        capturedAttachmentFileName,
+                        capturedAttachmentBytes,
+                        createdEntry?.LocalSavedPath).ConfigureAwait(true);
+                    if (!string.IsNullOrWhiteSpace(savedPath) && createdEntry is not null)
+                    {
+                        createdEntry.LocalSavedPath = savedPath;
+                    }
+                });
+
             createdEntry = new MessageEntryViewModel(
                 msg.MessageId,
                 msg.IsMine,
@@ -337,6 +354,7 @@ internal static class TimelineEntryProjector
                 CanRecallMessage = canRecall,
                 EditActionLabel = loc.Get("MessageActionEdit"),
                 RecallActionLabel = loc.Get("MessageActionRecall"),
+                OpenAttachmentCommand = openAttachmentCmd,
                 EditMessageCommand = canEdit ? new RelayCommand(() => beginEditMessage!(capturedMessage)) : null,
                 RecallMessageCommand = canRecall ? new RelayCommand(() => beginRecallMessage!(msgIdForActions)) : null,
             };

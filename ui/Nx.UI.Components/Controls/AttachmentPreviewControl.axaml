@@ -9,8 +9,9 @@
                 MinWidth="260"
                 MaxWidth="344"
                 Spacing="10">
-        <!-- 1. Top Rounded Preview Area (Photo Thumbnail OR Zalo Stacked-Document Placeholder Canvas) -->
+        <!-- 1. Top Rounded Preview Area (photo thumbnail or video card only; documents have none) -->
         <Border CornerRadius="8"
+                IsVisible="{Binding ShowAttachmentPreviewArea}"
                 ClipToBounds="True"
                 Background="{DynamicResource Nx.AttachmentPreviewCanvasBg}">
             <Grid>
@@ -53,108 +54,64 @@
                                   VerticalAlignment="Center" />
                     </Border>
                 </Button>
-
-                <!-- Document / Cloud Placeholder Canvas (Zalo Desktop Style) -->
-                <Button Command="{Binding PrimaryAttachmentCardActionCommand}"
-                        IsVisible="{Binding ShowDocumentPlaceholderCard}"
-                        Cursor="Hand"
-                        Height="172"
-                        Padding="0"
-                        HorizontalAlignment="Stretch"
-                        HorizontalContentAlignment="Center"
-                        VerticalContentAlignment="Center"
-                        Background="Transparent"
-                        BorderThickness="0">
-                    <Grid Width="136" Height="116" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <!-- Subtle background sparkles matching Zalo document preview art -->
-                        <Ellipse Width="3" Height="3" Fill="#8893A0" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="18,22,0,0" />
-                        <Ellipse Width="2.5" Height="2.5" Fill="#9CA6B2" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,28,16,0" />
-                        <Ellipse Width="3" Height="3" Fill="#8893A0" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,14,24" />
-                        <Ellipse Width="2.5" Height="2.5" Fill="#9CA6B2" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14,0,0,30" />
-
-                        <!-- Back Stacked Page (Left) -->
-                        <Border Width="48"
-                                Height="64"
-                                CornerRadius="4"
-                                Background="#B4BBC4"
-                                BorderBrush="#9FA7B2"
-                                BorderThickness="1"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Margin="-16,6,0,0" />
-
-                        <!-- Middle Stacked Page (Right) -->
-                        <Border Width="48"
-                                Height="64"
-                                CornerRadius="4"
-                                Background="#BCC3CC"
-                                BorderBrush="#A6AEB9"
-                                BorderThickness="1"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Margin="16,-6,0,0" />
-
-                        <!-- Front Stacked Page -->
-                        <Border Width="52"
-                                Height="68"
-                                CornerRadius="5"
-                                Background="#C5CCD4"
-                                BorderBrush="#A8B0BB"
-                                BorderThickness="1.2"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center">
-                            <StackPanel Margin="8,11,8,8" Spacing="6">
-                                <Border Height="5" Width="22" CornerRadius="2" Background="#A2AAB5" HorizontalAlignment="Left" />
-                                <Border Height="22" CornerRadius="3" Background="#A2AAB5" />
-                                <Border Height="4" Width="28" CornerRadius="2" Background="#ACB4BF" HorizontalAlignment="Left" />
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-                </Button>
             </Grid>
         </Border>
 
         <!-- 2. Bottom File Info + Cloud Status + Folder/Download Action Buttons -->
         <Grid ColumnDefinitions="Auto,10,*,8,Auto">
-            <controls:FileTypeBadgeControl Grid.Column="0"
-                                           BadgeKind="{Binding AttachmentBadgeKind}"
-                                           BadgeText="{Binding AttachmentExtensionBadgeText}"
-                                           VerticalAlignment="Center" />
+            <Button x:Name="AttachmentOpenRow"
+                    Grid.Column="0"
+                    Grid.ColumnSpan="3"
+                    Command="{Binding PrimaryAttachmentCardActionCommand}"
+                    AutomationProperties.Name="{Binding AttachmentDisplayFileName}"
+                    Cursor="Hand"
+                    Padding="0"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    Background="Transparent"
+                    BorderThickness="0">
+                <Grid ColumnDefinitions="Auto,10,*">
+                    <controls:FileTypeBadgeControl Grid.Column="0"
+                                                   BadgeKind="{Binding AttachmentBadgeKind}"
+                                                   BadgeText="{Binding AttachmentExtensionBadgeText}"
+                                                   VerticalAlignment="Center" />
 
-            <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
-                <TextBlock Text="{Binding AttachmentDisplayFileName}"
-                           ToolTip.Tip="{Binding AttachmentFileName}"
-                           FontSize="13.5"
-                           FontWeight="Bold"
-                           TextTrimming="CharacterEllipsis"
-                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding AttachmentDisplayFileName}"
+                                   ToolTip.Tip="{Binding AttachmentFileName}"
+                                   FontSize="13.5"
+                                   FontWeight="Bold"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource Nx.TextPrimary}" />
 
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding AttachmentSizeLabel}"
-                               FontSize="12"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource Nx.BubbleMineMuted}" />
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding AttachmentSizeLabel}"
+                                       FontSize="12"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Nx.BubbleMineMuted}" />
 
-                    <Grid VerticalAlignment="Center">
-                        <PathIcon Data="{DynamicResource Nx.Icon.CloudCheck}"
-                                  IsVisible="{Binding !IsAttachmentSavedLocally}"
-                                  Width="13"
-                                  Height="13"
-                                  Foreground="{DynamicResource Nx.BubbleMineMuted}" />
-                        <PathIcon Data="{DynamicResource Nx.Icon.Check}"
-                                  IsVisible="{Binding IsAttachmentSavedLocally}"
-                                  Width="12"
-                                  Height="12"
-                                  Foreground="{DynamicResource Nx.Online}" />
-                    </Grid>
+                            <Grid VerticalAlignment="Center">
+                                <PathIcon Data="{DynamicResource Nx.Icon.CloudCheck}"
+                                          IsVisible="{Binding !IsAttachmentSavedLocally}"
+                                          Width="13"
+                                          Height="13"
+                                          Foreground="{DynamicResource Nx.BubbleMineMuted}" />
+                                <PathIcon Data="{DynamicResource Nx.Icon.Check}"
+                                          IsVisible="{Binding IsAttachmentSavedLocally}"
+                                          Width="12"
+                                          Height="12"
+                                          Foreground="{DynamicResource Nx.Online}" />
+                            </Grid>
 
-                    <TextBlock Text="{Binding AttachmentStorageStatusText}"
-                               FontSize="12"
-                               TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource Nx.BubbleMineMuted}" />
-                </StackPanel>
-            </StackPanel>
+                            <TextBlock Text="{Binding AttachmentStorageStatusText}"
+                                       FontSize="12"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Nx.BubbleMineMuted}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Button>
 
             <StackPanel Grid.Column="4"
                         Orientation="Horizontal"
