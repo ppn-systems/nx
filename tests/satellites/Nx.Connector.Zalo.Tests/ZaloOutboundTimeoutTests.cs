@@ -54,20 +54,20 @@ public sealed class ZaloOutboundTimeoutTests
     public async Task Characterize_OperationCanceledWithLiveToken_AfterFence_FailsNonRetryable_AndIsNotResent()
     {
         OutboundJobRecord job = this.QueueTextJob(attempts: 1);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new TaskCanceledException("http timeout"));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "internal_error", null, Arg.Any<CancellationToken>());
-        _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Characterize_TransportError_AfterFence_IsRetried()
     {
         OutboundJobRecord job = this.QueueTextJob(attempts: 1);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new System.Net.Http.HttpRequestException("down"));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
@@ -81,7 +81,7 @@ public sealed class ZaloOutboundTimeoutTests
         OutboundJobRecord job = this.QueueTextJob(attempts: 1);
         using CancellationTokenSource shutdown = new();
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => HangAsync(began, call.Arg<CancellationToken>()));
 
         Task run = _sender.ProcessAccountAsync(_organization, _account, shutdown.Token);
@@ -103,7 +103,7 @@ public sealed class ZaloOutboundTimeoutTests
         ZaloOutboundSender sender = this.NewSender(logger);
         OutboundJobRecord job = this.QueueTextJob(attempts: 1);
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => HangAsync(began, call.Arg<CancellationToken>()));
 
         Task run = sender.ProcessAccountAsync(_organization, _account, default);
@@ -113,7 +113,7 @@ public sealed class ZaloOutboundTimeoutTests
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
-        _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         _ = Assert.Single(logger.Messages, static m => m.Contains("timed out", StringComparison.Ordinal));
     }
 
@@ -133,7 +133,7 @@ public sealed class ZaloOutboundTimeoutTests
                 _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
                     .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "hi", null, Guid.CreateVersion7()));
                 _ = _jobs.GetQuoteDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(new QuoteDispatch(job.Id, "thread-9", "q-1", "cli-q", "peer", "quoted", 1700000000000L));
-                _ = _api.SendQuoteAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<QuoteDispatch>(), Arg.Any<CancellationToken>())
+                _ = _api.SendQuoteAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<QuoteDispatch>(), Arg.Any<CancellationToken>())
                     .Returns(c => HangAsync(began, c.Arg<CancellationToken>()));
                 break;
             case "image":
@@ -141,7 +141,7 @@ public sealed class ZaloOutboundTimeoutTests
                     .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "hi", Guid.CreateVersion7()));
                 _ = _media.GetOutboundAttachmentAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(new OutboundAttachment("k", "a.png", "image/png", MediaBytes.Png.Length));
                 blobs.Objects["k"] = (MediaBytes.Png, "image/png");
-                _ = _api.SendImageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+                _ = _api.SendImageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
                     .Returns(c => HangAsync(began, c.Arg<CancellationToken>()));
                 break;
             default:
@@ -149,7 +149,7 @@ public sealed class ZaloOutboundTimeoutTests
                 _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([action]);
                 _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
                     .Returns(new ActionDispatch(job.Id, job.MessageId, "thread-9", "m-1", "cli-1", Reaction.Like));
-                _ = _api.AddReactionAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ZaloReactionType>(), Arg.Any<CancellationToken>())
+                _ = _api.AddReactionAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ZaloReactionType>(), Arg.Any<CancellationToken>())
                     .Returns(c => HangVoidAsync(began, c.Arg<CancellationToken>()));
                 break;
         }
@@ -174,9 +174,9 @@ public sealed class ZaloOutboundTimeoutTests
         _ = _jobs.GetOutboundDispatchAsync(_organization, second.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundDispatch(second.Id, _account, second.ConversationId, second.MessageId, "thread-10", "hai", null));
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => HangAsync(began, call.Arg<CancellationToken>()));
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), "thread-10", Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new ZaloSendResult("m2", "c2"));
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), "thread-10", Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new ZaloSendResult("m2", "c2"));
 
         Task run = sender.ProcessAccountAsync(_organization, _account, default);
         await began.Task.WaitAsync(s_wait).ConfigureAwait(true);
@@ -194,7 +194,7 @@ public sealed class ZaloOutboundTimeoutTests
         OutboundJobRecord job = this.QueueTextJob(attempts: 1);
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource finish = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(async call =>
             {
                 _ = began.TrySetResult();
@@ -222,13 +222,13 @@ public sealed class ZaloOutboundTimeoutTests
         _ = _jobs.GetOutboundDispatchAsync(_organization, bad.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundDispatch(bad.Id, _account, bad.ConversationId, bad.MessageId, "thread-10", "hai", null));
         CancellationToken providerToken = default;
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 providerToken = call.Arg<CancellationToken>();
                 return Task.FromResult(new ZaloSendResult("m", "c"));
             });
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), "thread-10", Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), "thread-10", Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new System.Net.Http.HttpRequestException("down"));
         using CancellationTokenSource outer = new();
 

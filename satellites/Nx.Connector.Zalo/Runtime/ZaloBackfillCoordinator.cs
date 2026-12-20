@@ -88,6 +88,17 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
             return false;
         }
 
+        // Take the token before claiming the slot: a disposed source is a refusal, never a failure inside the pass task.
+        CancellationToken token;
+        try
+        {
+            token = _cts.Token;
+        }
+        catch (ObjectDisposedException)
+        {
+            return false;
+        }
+
         // Claiming the slot and publishing the pass task is one atomic step: a non-null Current means a pass is in flight.
         TaskCompletionSource done = new(TaskCreationOptions.RunContinuationsAsynchronously);
         if (Interlocked.CompareExchange(ref _current, done.Task, null) is not null)
@@ -95,7 +106,15 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
             return false;
         }
 
-        _ = Task.Run(() => this.RunPassAsync(done, _cts.Token), CancellationToken.None);
+        // DisposeAsync sets the flag before reading the slot: either it sees this claim and awaits the pass, or we see the flag here.
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            _ = Interlocked.CompareExchange(ref _current, null, done.Task);
+            _ = done.TrySetResult();
+            return false;
+        }
+
+        _ = Task.Run(() => this.RunPassAsync(done, token), CancellationToken.None);
         return true;
     }
 

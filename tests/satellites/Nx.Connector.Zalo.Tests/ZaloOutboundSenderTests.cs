@@ -52,7 +52,7 @@ public sealed class ZaloOutboundSenderTests
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), "thread-9", "xin chào", Arg.Any<CancellationToken>());
+        _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<ZaloThreadType>(), "xin chào", Arg.Any<CancellationToken>());
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "zalo-msg-1", "cli-1", Arg.Any<CancellationToken>());
     }
 
@@ -63,7 +63,7 @@ public sealed class ZaloOutboundSenderTests
     public async Task ZaloFailure_SchedulesRetry(int attempts, int seconds)
     {
         OutboundJobRecord job = this.QueueJob(attempts, attachment: null);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new ZaloApiException("boom", 5));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
@@ -76,7 +76,7 @@ public sealed class ZaloOutboundSenderTests
     public async Task TransportFailure_SchedulesRetry_AndDoesNotStrandTheBatch()
     {
         OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: null);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new System.Net.Http.HttpRequestException("down"));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
@@ -88,7 +88,7 @@ public sealed class ZaloOutboundSenderTests
     public async Task ZaloFailure_AfterFourAttempts_FailsPermanently()
     {
         OutboundJobRecord job = this.QueueJob(attempts: 4, attachment: null);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new ZaloApiException("boom", 5));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
@@ -106,13 +106,13 @@ public sealed class ZaloOutboundSenderTests
         OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: Guid.CreateVersion7());
         _ = _media.GetOutboundAttachmentAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundAttachment("organization/omni-media/obj", "a.png", "image/png", bytes.Length));
-        _ = _api.SendImageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        _ = _api.SendImageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloSendResult("zalo-img-1", "cli-img-1"));
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Is<byte[]>(b => System.Linq.Enumerable.SequenceEqual(b, bytes)), "a.png", "xin chào", Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<ZaloThreadType>(), Arg.Is<byte[]>(b => System.Linq.Enumerable.SequenceEqual(b, bytes)), "a.png", "xin chào", Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "zalo-img-1", "cli-img-1", Arg.Any<CancellationToken>());
     }
 
@@ -131,8 +131,8 @@ public sealed class ZaloOutboundSenderTests
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "attachment_kind_not_supported", null, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default, default!, default!, default, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
     }
 
     private (ZaloOutboundSender Sender, OutboundJobRecord Job) QueueAttachmentJob(byte[] bytes, string storedName, string declaredType, string body = "", long? sizeBytes = null)
@@ -143,7 +143,7 @@ public sealed class ZaloOutboundSenderTests
         OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: Guid.CreateVersion7(), body);
         _ = _media.GetOutboundAttachmentAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundAttachment("organization/omni-media/obj", storedName, declaredType, sizeBytes ?? bytes.Length));
-        _ = _api.SendImageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        _ = _api.SendImageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloSendResult("zalo-file-1", "cli-file-1"));
         return (sender, job);
     }
@@ -155,7 +155,7 @@ public sealed class ZaloOutboundSenderTests
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<byte[]>(), "Báo giá.pdf", null, Arg.Any<CancellationToken>());
+        _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<ZaloThreadType>(), Arg.Any<byte[]>(), "Báo giá.pdf", null, Arg.Any<CancellationToken>());
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "zalo-file-1", "cli-file-1", Arg.Any<CancellationToken>());
     }
 
@@ -166,7 +166,7 @@ public sealed class ZaloOutboundSenderTests
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<byte[]>(), "a.png", Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<ZaloThreadType>(), Arg.Any<byte[]>(), "a.png", Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -181,8 +181,8 @@ public sealed class ZaloOutboundSenderTests
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "attachment_caption_not_supported", null, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default, default!, default!, default, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed class ZaloOutboundSenderTests
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "attachment_content_mismatch", null, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default, default!, default!, default, default);
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public sealed class ZaloOutboundSenderTests
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "attachment_content_mismatch", null, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default, default!, default!, default, default);
     }
 
     [Fact]
@@ -215,7 +215,7 @@ public sealed class ZaloOutboundSenderTests
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "attachment_too_large", null, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default, default!, default!, default, default);
     }
 
     [Theory]
@@ -244,7 +244,7 @@ public sealed class ZaloOutboundSenderTests
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "media_not_configured", null, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default, default!, default!, default, default);
     }
 
     [Fact]
@@ -271,7 +271,7 @@ public sealed class ZaloOutboundSenderTests
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
     }
 
     [Fact]
@@ -286,8 +286,8 @@ public sealed class ZaloOutboundSenderTests
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
         await _sender.ProcessAccountAsync(_organization, accountB, default).ConfigureAwait(true);
 
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
-        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default, default!, default!, default, default);
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, jobA.Id, "account_not_active", null, Arg.Any<CancellationToken>());
     }
 
@@ -301,7 +301,7 @@ public sealed class ZaloOutboundSenderTests
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, jobA.Id, "account_not_active", null, Arg.Any<CancellationToken>());
         _ = _sessions.DidNotReceive().GetSession(accountB);
     }
@@ -317,7 +317,7 @@ public sealed class ZaloOutboundSenderTests
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _api.Received(1).SendTextAsync(Arg.Is<ZaloSession>(session => ReferenceEquals(session, sessionA)), "thread-9", "xin chào", Arg.Any<CancellationToken>());
+        _ = _api.Received(1).SendTextAsync(Arg.Is<ZaloSession>(session => ReferenceEquals(session, sessionA)), "thread-9", Arg.Any<ZaloThreadType>(), "xin chào", Arg.Any<CancellationToken>());
         _ = _sessions.DidNotReceive().GetSession(accountB);
     }
 
@@ -338,8 +338,8 @@ public sealed class ZaloOutboundSenderTests
             Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
         _ = _sessions.DidNotReceiveWithAnyArgs().GetSession(default);
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
-        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default, default!, default!, default, default);
     }
 
     [Fact]
@@ -382,7 +382,7 @@ public sealed class ZaloOutboundSenderTests
             .Returns([job]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", body, attachment));
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloSendResult("zalo-msg-1", "cli-1"));
         return job;
     }
