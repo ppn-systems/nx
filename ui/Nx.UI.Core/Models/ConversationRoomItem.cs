@@ -24,8 +24,15 @@ public sealed record ConversationRoomItem
     /// <summary>Room kind.</summary>
     public required ConversationKind Kind { get; init; }
 
-    /// <summary>External channel platform of an omnichannel conversation; <see langword="null"/> for internal chat. An undefined value is kept as is and resolves to "no capabilities" through the tables.</summary>
-    public ChannelKind? ExternalChannel { get; init; }
+    /// <summary>
+    /// External channel platform of an omnichannel conversation; <see langword="null"/> for internal chat. A non-zero undefined value is kept as is and resolves
+    /// to "no capabilities" through the tables; zero (what a cache written before the enum was replaced stored for internal chat) reads as <see langword="null"/>.
+    /// </summary>
+    public ChannelKind? ExternalChannel
+    {
+        get;
+        init => field = value is ChannelKind kind && kind == 0 ? null : value;
+    }
 
     /// <summary>Display title (channel name, DM peer name, or merged customer name).</summary>
     public required string Title { get; init; }

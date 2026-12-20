@@ -140,6 +140,18 @@ public sealed class ChannelClientPolicyTests
     }
 
     [Fact]
+    public void CachedRoom_WithZeroChannel_IsInternal_NoRecallNoPresentation()
+    {
+        const string Json = """{"RoomId":"01930000-0000-7000-8000-00000000f501","Section":0,"Kind":0,"ExternalChannel":0,"Title":"Nhóm"}""";
+
+        ConversationRoomItem? room = System.Text.Json.JsonSerializer.Deserialize<ConversationRoomItem>(Json);
+
+        Assert.NotNull(room);
+        Assert.Null(room.ExternalChannel);
+        Assert.Equal(ChannelPresentation.Neutral, ChannelPresentationTable.For(room.ExternalChannel));
+    }
+
+    [Fact]
     public void Mapper_AgentSentFlag()
     {
         Guid agent = Guid.NewGuid();

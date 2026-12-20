@@ -169,6 +169,21 @@ public sealed class ChannelRecallDialogViewModelTests
     }
 
     [Fact]
+    public async Task LateNotice_DialogReplacedWhileRequestPending_IsDropped()
+    {
+        TaskCompletionSource<ChannelRecallResult> reply = new();
+        Fixture f = Fixture.Create(s_zalo, OpStatus.Ok, Task.FromResult(false), pending: reply.Task);
+        f.Vm.BeginRecall(s_message);
+        Task running = f.Vm.ConfirmRecallCommand.ExecuteAsync(null);
+
+        f.Vm.BeginRecall(Guid.Parse("01930000-0000-7000-8000-00000000d102"));
+        reply.SetResult(new ChannelRecallResult(OpStatus.Ok, Task.FromResult(false)));
+        await running.ConfigureAwait(true);
+
+        Assert.Equal(string.Empty, f.Vm.Notice);
+    }
+
+    [Fact]
     public async Task Notice_ForCurrentMessage_StillShown()
     {
         TaskCompletionSource<bool> confirmed = new();
@@ -199,12 +214,12 @@ public sealed class ChannelRecallDialogViewModelTests
 
         public LocalizationService Loc { get; }
 
-        public static Fixture Create(Guid room, OpStatus status, Task<bool> confirmed, Func<Guid>? activeRoom = null)
+        public static Fixture Create(Guid room, OpStatus status, Task<bool> confirmed, Func<Guid>? activeRoom = null, Task<ChannelRecallResult>? pending = null)
         {
             IChatMessageActionWorkspaceSession chat = Substitute.For<IChatMessageActionWorkspaceSession>();
             IChannelMessageRecallWorkspaceSession channel = Substitute.For<IChannelMessageRecallWorkspaceSession>();
             _ = channel.RecallChannelMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult(new ChannelRecallResult(status, confirmed)));
+                .Returns(pending ?? Task.FromResult(new ChannelRecallResult(status, confirmed)));
             LocalizationService loc = new();
             MessageActionsViewModel vm = new(chat, channel, loc, activeRoom ?? (() => room), id => id == s_zalo);
             return new Fixture(vm, chat, channel, loc);

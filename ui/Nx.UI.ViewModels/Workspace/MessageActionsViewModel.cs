@@ -119,12 +119,16 @@ public sealed partial class MessageActionsViewModel : ObservableObject
             return;
         }
 
-        ChannelRecallResult result = await _channelSession.RecallChannelMessageAsync(_roomId, _targetId).ConfigureAwait(true);
+        // Captured before the await: the dialog may be replaced or the room switched while the request is pending.
+        Guid roomId = _roomId;
+        Guid targetId = _targetId;
+        int epoch = _noticeEpoch;
+        ChannelRecallResult result = await _channelSession.RecallChannelMessageAsync(roomId, targetId).ConfigureAwait(true);
         this.Complete(result.Status);
         if (result.Status == OpStatus.Ok)
         {
             // The command ends once the server replied; the confirmation is observed on its own so another recall can start at once.
-            _ = this.ObserveConfirmationAsync(_roomId, _noticeEpoch, result.Confirmed);
+            _ = this.ObserveConfirmationAsync(roomId, epoch, result.Confirmed);
         }
     }
 
