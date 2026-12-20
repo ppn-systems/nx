@@ -87,6 +87,10 @@ public sealed class MediaDiskCacheEvictionTests : IDisposable
         Guid read = Guid.CreateVersion7();
         await cache.WriteAsync(stale, [1, 2, 3]);
         await cache.WriteAsync(read, [4, 5, 6]);
+
+        // The one-time startup sweep must have finished on the fresh files so it cannot observe the back-dated state.
+        await cache.WhenStartupSweepCompletedAsync();
+
         DateTime old = _time.GetUtcNow().UtcDateTime - TimeSpan.FromDays(31);
         File.SetLastWriteTimeUtc(cache.GetPath(stale), old);
         File.SetLastWriteTimeUtc(cache.GetPath(read), old);
@@ -96,6 +100,22 @@ public sealed class MediaDiskCacheEvictionTests : IDisposable
 
         Assert.False(File.Exists(cache.GetPath(stale)));
         Assert.True(File.Exists(cache.GetPath(read)));
+    }
+
+    [Fact]
+    public async Task StartupSweep_OnFirstContains_EvictsPreExistingIdleFile()
+    {
+        MediaDiskCache first = this.NewCache(maxAge: TimeSpan.FromDays(30));
+        Guid id = Guid.CreateVersion7();
+        await first.WriteAsync(id, [1, 2, 3]);
+        await first.WhenStartupSweepCompletedAsync();
+        File.SetLastWriteTimeUtc(first.GetPath(id), _time.GetUtcNow().UtcDateTime - TimeSpan.FromDays(31));
+
+        MediaDiskCache second = this.NewCache(maxAge: TimeSpan.FromDays(30));
+        _ = second.Contains(Guid.CreateVersion7());
+        await second.WhenStartupSweepCompletedAsync();
+
+        Assert.False(File.Exists(first.GetPath(id)));
     }
 
     [Fact]
