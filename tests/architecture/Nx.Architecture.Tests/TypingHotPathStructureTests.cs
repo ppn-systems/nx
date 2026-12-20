@@ -25,6 +25,53 @@ public sealed class TypingHotPathStructureTests
     }
 
     [Fact]
+    public void RoomMessagingService_ReadsReceiptsSettingOnlyThroughTheCacheOrOneFallbackCall()
+    {
+        string source = ServerSource("Nx.Application", "Chat", "RoomMessagingService.cs");
+        Assert.Equal(1, Count(source, "GetOrganizationAsync("));
+        Assert.Contains("ChatReceiptsSettingCache", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ChatReceiptsSetting_IsReadDirectlyOnlyByTheCacheTheSettingsServiceAndTheTwoFallbacks()
+    {
+        string root = Path.Combine(RepositoryLayout.Root, "server", "Nx.Application");
+        string[] allowed =
+        [
+            Path.Combine("Chat", "ChatReceiptsSettingCache.cs"),
+            Path.Combine("Chat", "RoomPresenceService.cs"),
+            Path.Combine("Chat", "RoomMessagingService.cs"),
+            Path.Combine("Identity", "OrganizationSettingsService.cs"),
+        ];
+        foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        {
+            string[] parts = file.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (parts.Contains("bin") || parts.Contains("obj"))
+            {
+                continue;
+            }
+
+            string relative = Path.GetRelativePath(root, file);
+            if (allowed.Contains(relative, StringComparer.Ordinal))
+            {
+                continue;
+            }
+
+            Assert.DoesNotContain("GetOrganizationAsync(", File.ReadAllText(file), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void ChatComposition_PassesTheReceiptsCacheToMessaging()
+    {
+        string source = ServerSource("Nx.Host", "Composition", "ChatComposition.cs");
+        string line = Assert.Single(
+            source.Split('\n'),
+            static l => l.TrimStart().StartsWith("RoomMessagingService messaging = new(", StringComparison.Ordinal));
+        Assert.Contains("receiptsCache", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void OrganizationSettingsService_InvalidatesTheCacheInAFinallyBlock()
     {
         string source = ServerSource("Nx.Application", "Identity", "OrganizationSettingsService.cs");

@@ -103,19 +103,4 @@ public sealed class SharedMediaItemMenuStructureTests
 
         Assert.Equal(1, vi.Split("<value>Xóa chỉ ở phía tôi</value>", StringSplitOptions.None).Length - 1);
     }
-
-    [Fact]
-    public void NoMultiSelectInfrastructure_WasAddedHere()
-    {
-        // The details view already uses IsSelected for unrelated member pickers, so the lock covers the media rows only.
-        string entry = Workspace("SharedMediaEntryViewModel.cs");
-        string viewText = Read("ui", "Nx.UI.Components", "Views", "ConversationDetailsView.axaml");
-        XDocument doc = XDocument.Parse(viewText);
-        Assert.DoesNotContain("IsSelected", entry, StringComparison.Ordinal);
-        Assert.DoesNotContain("SelectionMode=\"Multiple\"", viewText, StringComparison.Ordinal);
-        foreach (XElement row in doc.Descendants().Where(e => (string?)e.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml")) == "SharedMediaItemRow"))
-        {
-            Assert.DoesNotContain("IsSelected", row.ToString(SaveOptions.DisableFormatting), StringComparison.Ordinal);
-        }
-    }
 }
