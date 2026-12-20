@@ -22,6 +22,13 @@ public sealed class OmnichannelPersistenceStructureTests
     private const string RemovedRoutingStoreName = "Postgres" + "Routing" + "Store";
     private const string RemovedRoutingPortName = "I" + "Routing" + "Store";
 
+    // Exact-count exceptions to the 8-method port cap; a stale or growing entry fails the test.
+    private static readonly Dictionary<string, int> s_portMethodCountExceptions = new(StringComparer.Ordinal)
+    {
+        // Outbound delivery lifecycle: claim, dispatch, quote, start fence, complete, fail one, fail batch, release, reclaim.
+        ["IOutboundJobStore"] = 9,
+    };
+
     [Fact]
     public void OmnichannelPersistenceStores_ImplementExactlyOnePersistencePort()
     {
@@ -77,7 +84,14 @@ public sealed class OmnichannelPersistenceStructureTests
 
             checkedCount++;
             int methods = type.GetMethods().Length;
-            if (methods > 8)
+            if (s_portMethodCountExceptions.TryGetValue(type.Name, out int exact))
+            {
+                if (methods != exact)
+                {
+                    violations.Add($"{type.FullName} declares {methods} methods but its exception requires exactly {exact}.");
+                }
+            }
+            else if (methods > 8)
             {
                 violations.Add($"{type.FullName} declares {methods} methods (max 8).");
             }
