@@ -216,7 +216,10 @@ internal sealed class ConnectionRegistry : IDisposable
         foreach (ConnectionState state in states)
         {
             AuthenticatedPrincipal? principal = state.Principal;
-            if (principal is not null && principal.DeviceSessionId == sessionId)
+            if (principal is not null
+                && principal.OrganizationId == organizationId
+                && principal.MemberId == memberId
+                && principal.DeviceSessionId == sessionId)
             {
                 matches.Add(state.Connection);
             }

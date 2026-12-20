@@ -11,6 +11,7 @@ using Nx.Abstractions.Identity;
 using Nx.Abstractions.Push;
 using Nx.Abstractions.Storage;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.C2S;
 using Nx.Contracts.Identity.S2C;
 using Nx.Contracts.Storage.C2S;
@@ -34,14 +35,18 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
     private static async Task<TOut> RunAsync<TRequest, TReply, TOut>(
         Action<TRequest> configure,
         Func<IPacketContext<TRequest>, ValueTask> handle,
-        Func<TReply, TOut> project)
+        Func<TReply, TOut> project,
+        IConnection? connection = null)
         where TRequest : class, IPacket, IDisposable, new()
         where TReply : class, IPacket
     {
         using TRequest packet = new();
         configure(packet);
-        IConnection anonymous = Substitute.For<IConnection>();
-        _ = anonymous.ConnectionId.Returns(Interlocked.Increment(ref s_nextConnectionId));
+        IConnection anonymous = connection ?? Substitute.For<IConnection>();
+        if (connection is null)
+        {
+            _ = anonymous.ConnectionId.Returns(Interlocked.Increment(ref s_nextConnectionId));
+        }
 
         TOut? captured = default;
         bool replied = false;
@@ -156,6 +161,31 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
             x => (x.Status, x.MemberId));
 
         Assert.Equal(OpStatus.Unauthorized, status);
+        Assert.Equal(Guid.Empty, memberId);
+        AssertNoServiceCalls(svc);
+    }
+
+    [Fact]
+    public async Task HandleProvisionMember_AuthenticatedInvalidPacket_RepliesInvalidWithoutCallingService()
+    {
+        RealtimeTestKit kit = new();
+        TestConnection caller = kit.Connect(RealtimeIds.NewOrganization(), RealtimeIds.NewMember());
+        IMemberAccountService svc = Substitute.For<IMemberAccountService>();
+        MemberAccountHandlers handlers = new(svc, kit.Registry);
+
+        (OpStatus status, Guid memberId) = await RunAsync<ProvisionMember, ProvisionMemberReply, (OpStatus, Guid)>(
+            static p =>
+            {
+                p.Email = "a@example.test";
+                p.DisplayName = "A";
+                p.InitialPassword = "pw";
+                p.RoleGrants = [new RoleGrantWire { Slug = "member", ExpiresAtUnixMs = -1 }];
+            },
+            handlers.HandleProvisionMemberAsync,
+            x => (x.Status, x.MemberId),
+            caller.Connection);
+
+        Assert.Equal(OpStatus.Invalid, status);
         Assert.Equal(Guid.Empty, memberId);
         AssertNoServiceCalls(svc);
     }

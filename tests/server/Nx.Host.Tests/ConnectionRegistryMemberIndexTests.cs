@@ -128,6 +128,36 @@ public sealed class ConnectionRegistryMemberIndexTests
     }
 
     [Fact]
+    public void BindPrincipal_RebindToOtherOrganization_IsIsolatedFromOldOrganization()
+    {
+        OrganizationId organizationA = RealtimeIds.NewOrganization();
+        OrganizationId organizationB = RealtimeIds.NewOrganization();
+        MemberId memberM = RealtimeIds.NewMember();
+        MemberId memberB = RealtimeIds.NewMember();
+        DeviceSessionId oldSession = DeviceSessionId.NewVersion7();
+        TestConnection connection = _kit.ConnectDevice(organizationA, memberM, oldSession);
+
+        _kit.Registry.BindPrincipal(connection.Connection, new AuthenticatedPrincipal(
+            organizationB,
+            memberB,
+            DeviceSessionId.NewVersion7(),
+            Guid.NewGuid(),
+            OrganizationRole.Member,
+            OrganizationCapabilities.None,
+            RealtimeTestKit.Permissions(organizationB),
+            0));
+        EffectivePermissionSet granted = RealtimeTestKit.Permissions(organizationA, "organization.member.read");
+
+        _kit.Registry.UpdateMemberPermissions(organizationA, memberM, granted);
+
+        Assert.Empty(_kit.Registry.FindConnectionsByMember(organizationA, memberM));
+        Assert.Equal(new HashSet<ulong> { connection.Id }, Ids(_kit.Registry.FindConnectionsByMember(organizationB, memberB)));
+        Assert.Empty(_kit.Registry.FindConnectionsByDeviceSession(organizationA, memberM, oldSession));
+        Assert.True(_kit.Registry.TryGetPrincipal(connection.Id, out AuthenticatedPrincipal? principal));
+        Assert.NotSame(granted, principal!.Permissions);
+    }
+
+    [Fact]
     public void FindConnectionsByDeviceSession_ReturnsOnlyMatchingSession()
     {
         OrganizationId organization = RealtimeIds.NewOrganization();
