@@ -230,6 +230,9 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             using ListTagsReply list = await CallAsync<ListTags, ListTagsReply>(agent, static _ => { }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, list.Status);
             Assert.Equal("VIP", Assert.Single(list.Tags).Name);
+
+            using MutationResult bulk = await CallAsync<BulkTagConversations, MutationResult>(owner, p => { p.ConversationIds = [Guid.CreateVersion7()]; p.AddTagIds = [created.TagId]; }).ConfigureAwait(true);
+            Assert.Equal(OmnichannelOpCode.BulkTagConversations, bulk.RequestOpCode);
         }
         finally
         {

@@ -88,7 +88,7 @@ public sealed class SocketSessionTagsTests
     }
 
     [Fact]
-    public void BulkTagConversations_PopulatesAndMapsReply()
+    public void BulkTagConversations_PopulatesRequest()
     {
         Assert.Equal(OmnichannelOpCode.BulkTagConversations, BulkTagConversations.StaticOpCode);
         Guid[] convs = [Guid.CreateVersion7(), Guid.CreateVersion7()];
@@ -100,11 +100,7 @@ public sealed class SocketSessionTagsTests
         Assert.Equal(convs, copy.ConversationIds);
         Assert.Equal(add, copy.AddTagIds);
         Assert.Equal(remove, copy.RemoveTagIds);
-
-        using BulkTagConversationsReply reply = new() { Status = OpStatus.Invalid, Updated = 4 };
-        using BulkTagConversationsReply rc = BulkTagConversationsReply.Deserialize(reply.Serialize());
-        Assert.Equal(OmnichannelOpCode.BulkTagConversationsReply, BulkTagConversationsReply.StaticOpCode);
-        Assert.Equal(OpStatus.Invalid, rc.Status);
+        Assert.Equal(SharedOpCode.MutationResult, MutationResult.StaticOpCode);
     }
 
     [Fact]
