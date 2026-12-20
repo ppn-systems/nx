@@ -264,7 +264,7 @@ public sealed class OmnichannelMessageActionServiceTests
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord sent = this.SeedSent(s_agent);
-        _time.Advance(OutboundRecallPolicy.ZaloRecallWindow + TimeSpan.FromSeconds(1));
+        _time.Advance(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).Recall!.Window + TimeSpan.FromSeconds(1));
 
         Assert.Equal(OpStatus.Invalid, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, sent.Id).ConfigureAwait(true));
 

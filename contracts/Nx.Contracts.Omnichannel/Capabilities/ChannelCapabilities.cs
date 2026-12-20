@@ -1,0 +1,98 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+
+namespace Nx.Contracts.Omnichannel;
+
+/// <summary>Immutable description of what one channel platform can do; equality is by <see cref="Kind"/> alone.</summary>
+public sealed record ChannelCapabilities
+{
+    /// <summary>Initializes the capabilities of one platform.</summary>
+    /// <param name="kind">The platform.</param>
+    /// <param name="recall">Recall capability, or <see langword="null"/> when the platform has no recall.</param>
+    /// <param name="maxTextChars">Longest caption sent as its own text part, or <see langword="null"/> for no cap.</param>
+    /// <param name="attachments">Outbound attachment rules; content types must be unique (case-insensitive).</param>
+    /// <param name="linking">How an account is linked to the provider.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="attachments"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">An attachment content type repeats.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTextChars"/> is not positive.</exception>
+    public ChannelCapabilities(
+        ChannelKind kind,
+        RecallCapability? recall,
+        int? maxTextChars,
+        IReadOnlyList<ChannelAttachmentRule> attachments,
+        AccountLinking linking)
+    {
+        ArgumentNullException.ThrowIfNull(attachments);
+        if (maxTextChars is int cap && cap <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxTextChars), maxTextChars, "The text cap must be positive when set.");
+        }
+
+        ChannelAttachmentRule[] copy = new ChannelAttachmentRule[attachments.Count];
+        for (int i = 0; i < copy.Length; i++)
+        {
+            ChannelAttachmentRule rule = attachments[i];
+            for (int j = 0; j < i; j++)
+            {
+                if (string.Equals(copy[j].ContentType, rule.ContentType, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException("Attachment content types must be unique.", nameof(attachments));
+                }
+            }
+
+            copy[i] = rule;
+        }
+
+        this.Kind = kind;
+        this.Recall = recall;
+        this.MaxTextChars = maxTextChars;
+        this.Attachments = copy;
+        this.Linking = linking;
+    }
+
+    /// <summary>Gets the platform.</summary>
+    public ChannelKind Kind { get; }
+
+    /// <summary>Gets the recall capability, or <see langword="null"/> when the platform has no recall.</summary>
+    public RecallCapability? Recall { get; }
+
+    /// <summary>Gets the longest caption that travels as its own text part, or <see langword="null"/> for no cap.</summary>
+    public int? MaxTextChars { get; }
+
+    /// <summary>Gets the outbound attachment rules.</summary>
+    public IReadOnlyList<ChannelAttachmentRule> Attachments { get; }
+
+    /// <summary>Gets how an account is linked to the provider.</summary>
+    public AccountLinking Linking { get; }
+
+    /// <summary>Capabilities of a kind with no table row: no recall, no cap, no attachments and no linking flow.</summary>
+    /// <param name="kind">The kind with no row.</param>
+    /// <returns>The empty capabilities.</returns>
+    public static ChannelCapabilities Unsupported(ChannelKind kind)
+        => new(kind, null, null, [], AccountLinking.None);
+
+    /// <summary>Finds the attachment rule for <paramref name="contentType"/>, or <see langword="null"/> when it is not sendable.</summary>
+    /// <param name="contentType">The content type to look up.</param>
+    /// <returns>The rule, or <see langword="null"/>.</returns>
+    public ChannelAttachmentRule? FindAttachment(string? contentType)
+    {
+        foreach (ChannelAttachmentRule rule in this.Attachments)
+        {
+            if (string.Equals(rule.ContentType, contentType, StringComparison.OrdinalIgnoreCase))
+            {
+                return rule;
+            }
+        }
+
+        return null;
+    }
+
+    /// <inheritdoc />
+    public bool Equals(ChannelCapabilities? other) => other is not null && this.Kind == other.Kind;
+
+    /// <inheritdoc />
+    public override int GetHashCode() => this.Kind.GetHashCode();
+}

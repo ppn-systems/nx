@@ -47,7 +47,6 @@ public sealed class OutboundRecallPolicyTests
         RecallDecision expected)
     {
         RecallSubject subject = new(
-            channel,
             direction,
             hasSender ? s_sender : null,
             state,
@@ -55,10 +54,20 @@ public sealed class OutboundRecallPolicyTests
             s_now - TimeSpan.FromMilliseconds(ageMs),
             recalled ? s_now : null);
 
-        Assert.Equal(expected, OutboundRecallPolicy.Decide(subject, callerIsSender ? s_sender : s_other, canAssign, s_now));
+        Assert.Equal(expected, OutboundRecallPolicy.Decide(subject, ChannelCapabilitiesTable.For(channel), callerIsSender ? s_sender : s_other, canAssign, s_now));
     }
 
     [Fact]
-    public void ZaloRecallWindow_IsTwentyFourHours()
-        => Assert.Equal(TimeSpan.FromHours(24), OutboundRecallPolicy.ZaloRecallWindow);
+    public void Decide_UsesTheCapabilityWindow_NotAConstant()
+    {
+        ChannelCapabilities oneHour = new(ChannelKind.ZaloPersonal, new RecallCapability(TimeSpan.FromHours(1)), null, [], AccountLinking.QrLogin);
+        ChannelCapabilities none = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.QrLogin);
+
+        Assert.Equal(RecallDecision.Allowed, OutboundRecallPolicy.Decide(Sent(TimeSpan.FromHours(1)), oneHour, s_sender, false, s_now));
+        Assert.Equal(RecallDecision.WindowExpired, OutboundRecallPolicy.Decide(Sent(TimeSpan.FromHours(1) + TimeSpan.FromMilliseconds(1)), oneHour, s_sender, false, s_now));
+        Assert.Equal(RecallDecision.ChannelUnsupported, OutboundRecallPolicy.Decide(Sent(TimeSpan.FromSeconds(1)), none, s_sender, false, s_now));
+    }
+
+    private static RecallSubject Sent(TimeSpan age)
+        => new(MessageDirection.Outbound, s_sender, DeliveryState.Sent, true, s_now - age, null);
 }

@@ -72,7 +72,7 @@ public sealed class ChannelAccountService : IChannelAccountService
             ChannelAccountRecord? target = await _accounts
                 .GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct)
                 .ConfigureAwait(false);
-            if (target is null || target.Kind != ChannelKind.ZaloPersonal)
+            if (target is null || ChannelCapabilitiesTable.For(target.Kind).Linking != AccountLinking.QrLogin)
             {
                 return new StartZaloQrLoginResult(OpStatus.NotFound, Guid.Empty);
             }
@@ -189,10 +189,10 @@ public sealed class ChannelAccountService : IChannelAccountService
             return OpStatus.NotFound;
         }
 
-        if (account.Kind == ChannelKind.FacebookPage)
+        if (ChannelCapabilitiesTable.For(account.Kind).Linking == AccountLinking.AccessToken)
         {
-            // No connector claims Facebook commands: disconnect is a direct soft-disable that wipes the token, and there
-            // is nothing to reconnect without a new token (the admin connects the Page again).
+            // Token-linked accounts have no connector session, so no connector claims their commands: disconnect is a direct
+            // soft-disable that wipes the token, and there is nothing to reconnect without a new token (the admin connects the Page again).
             if (kind == ConnectorCommandKind.ReconnectAccount)
             {
                 return OpStatus.Invalid;
