@@ -149,7 +149,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         TaskCompletionSource bDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Guid jobA = this.ClaimOnce(_accountA, 1)[0].Id;
         Guid jobB = this.ClaimOnce(_accountB, 1)[0].Id;
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => ReferenceEquals(call.Arg<ZaloSession>(), _sessionA) ? SlowAsync(aBegan, releaseA) : Task.FromResult(new ZaloSendResult("b", "b")));
         _ = _jobs.CompleteOutboundJobAsync(_organization, jobB, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call =>
@@ -229,7 +229,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         ConcurrentQueue<DateTimeOffset> sendTimes = new();
         TaskCompletionSource secondSent = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource firstCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 sendTimes.Enqueue(_time.GetUtcNow());
@@ -276,7 +276,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Jobs(a1, a2), Jobs());
         TaskCompletionSource a1Done = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource bDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new ZaloSendResult("m", "c"));
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new ZaloSendResult("m", "c"));
         _ = _jobs.CompleteOutboundJobAsync(_organization, a1.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
             _ = a1Done.TrySetResult();
@@ -333,7 +333,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Jobs(aJobs), Jobs());
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountB, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Jobs(bJobs), Jobs());
         ConcurrentBag<(string Thread, ZaloSession Session)> calls = [];
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(async call =>
             {
                 await Task.Yield();
@@ -361,7 +361,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         OutboundJobRecord second = this.NewJob(_accountA);
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Jobs(first, second), Jobs());
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => HangAsync(began, call.Arg<CancellationToken>()));
         _runCts = new CancellationTokenSource();
 
@@ -446,7 +446,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
     private Gate GateSends()
     {
         Gate gate = new();
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => SlowAsync(gate.Began, gate.Release));
         return gate;
     }

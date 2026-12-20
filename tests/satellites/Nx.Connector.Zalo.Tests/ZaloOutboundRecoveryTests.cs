@@ -48,9 +48,9 @@ public sealed class ZaloOutboundRecoveryTests
         OutboundJobRecord job1 = this.Job("t1");
         OutboundJobRecord job2 = this.Job("t2");
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job1, job2]);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), "t1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), "t1", Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("boom"));
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), "t2", Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), "t2", Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloSendResult("m2", "c2"));
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
@@ -70,7 +70,7 @@ public sealed class ZaloOutboundRecoveryTests
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "internal_error", Arg.Is<DateTimeOffset?>(d => d != null), Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class ZaloOutboundRecoveryTests
         ZaloOutboundSender sender = this.NewSender(TimeSpan.FromSeconds(5));
         OutboundJobRecord first = this.Job("t1");
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first]);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloSendResult("m", "c"));
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -97,7 +97,7 @@ public sealed class ZaloOutboundRecoveryTests
             _organization,
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Contains(a.Id) && ids.Contains(b.Id)),
             CancellationToken.None);
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public sealed class ZaloOutboundRecoveryTests
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
         _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
         _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
     }

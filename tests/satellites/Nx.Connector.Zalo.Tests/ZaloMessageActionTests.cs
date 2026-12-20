@@ -59,7 +59,7 @@ public sealed class ZaloMessageActionTests : IDisposable
             .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "trả lời", null, quotedId));
         QuoteDispatch quote = new(job.Id, "thread-9", "msg-q", "cli-q", "uid-customer", "câu hỏi gốc", 1_766_000_000_000);
         _ = _jobs.GetQuoteDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(quote);
-        _ = _api.SendQuoteAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<QuoteDispatch>(), Arg.Any<CancellationToken>())
+        _ = _api.SendQuoteAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<QuoteDispatch>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloSendResult("zalo-out-1", "cli-out-1"));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
@@ -67,10 +67,11 @@ public sealed class ZaloMessageActionTests : IDisposable
         _ = _api.Received(1).SendQuoteAsync(
             Arg.Any<ZaloSession>(),
             "thread-9",
+            Arg.Any<ZaloThreadType>(),
             "trả lời",
             Arg.Is<QuoteDispatch>(q => q.QuotedProviderMessageId == "msg-q" && q.QuotedProviderCliMessageId == "cli-q" && q.QuotedSenderUid == "uid-customer"),
             Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "zalo-out-1", "cli-out-1", Arg.Any<CancellationToken>());
     }
 
@@ -85,7 +86,7 @@ public sealed class ZaloMessageActionTests : IDisposable
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "quote_target_not_found", null, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendQuoteAsync(default!, default!, default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendQuoteAsync(default!, default!, default, default!, default!, default);
     }
 
     [Theory]
@@ -103,7 +104,7 @@ public sealed class ZaloMessageActionTests : IDisposable
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _api.Received(1).AddReactionAsync(Arg.Any<ZaloSession>(), "thread-9", "msg-1", "cli-1", expected, Arg.Any<CancellationToken>());
+        _ = _api.Received(1).AddReactionAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<ZaloThreadType>(), "msg-1", "cli-1", expected, Arg.Any<CancellationToken>());
         _ = _states.Received(1).SetReactionAsync(_organization, job.MessageId, reaction, false, Arg.Any<CancellationToken>());
     }
 
@@ -117,7 +118,7 @@ public sealed class ZaloMessageActionTests : IDisposable
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "reaction_not_supported", null, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().AddReactionAsync(default!, default!, default!, default!, default, default);
+        _ = _api.DidNotReceiveWithAnyArgs().AddReactionAsync(default!, default!, default, default!, default!, default, default);
     }
 
     [Fact]

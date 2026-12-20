@@ -110,11 +110,6 @@ public sealed class OutboundMessageService : IOutboundMessageService
             return Failed(OpStatus.NotFound);
         }
 
-        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(conversation.Kind))
-        {
-            return Failed(OpStatus.Invalid);
-        }
-
         Guid? quotedMessageId = null;
         if (command.QuotedMessageId != Guid.Empty)
         {
@@ -154,6 +149,12 @@ public sealed class OutboundMessageService : IOutboundMessageService
         if (account.State != ChannelAccountState.Active)
         {
             return Failed(OpStatus.Unavailable);
+        }
+
+        // The channel capability row decides whether this conversation kind may be addressed; refuse before any claim.
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(conversation.Kind, ChannelCapabilitiesTable.For(account.Kind), AgentOutboundAction.Send))
+        {
+            return Failed(OpStatus.Invalid);
         }
 
         // The channel decides which attachment kinds, sizes and captions it can deliver; refuse before the claim side effect.

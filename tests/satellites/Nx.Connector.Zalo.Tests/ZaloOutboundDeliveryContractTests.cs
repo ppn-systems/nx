@@ -72,12 +72,12 @@ public sealed class ZaloOutboundDeliveryContractTests : OutboundDeliveryContract
         public bool HasRetryableFailureBeforeSend => false;
 
         public void ProviderSucceeds(string providerMessageId)
-            => _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            => _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(new ZaloSendResult(providerMessageId, "cli-1"));
 
         // Permanent here because the seeded job has used all its attempts (Zalo retries ZaloApiException while attempts remain).
         public void ProviderRejectsPermanently()
-            => _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            => _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .ThrowsAsync(new ZaloApiException("boom", 5));
 
         public void ProviderFailsRetryablyBeforeSend() => throw new NotSupportedException("Not applicable to text jobs.");
@@ -85,7 +85,7 @@ public sealed class ZaloOutboundDeliveryContractTests : OutboundDeliveryContract
         // No Zalo catch clause handles this fault, so the loop's fault barrier fails the job as internal_error, non-retryable
         // because the fence was taken. The deadline path is covered by ZaloOutboundTimeoutTests.
         public void ProviderOutcomeIsAmbiguous()
-            => _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            => _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .ThrowsAsync(new InvalidOperationException("unmapped provider fault"));
 
         public Task SeedActiveAccountAndJobAsync() => this.SeedAsync(ChannelAccountState.Active);

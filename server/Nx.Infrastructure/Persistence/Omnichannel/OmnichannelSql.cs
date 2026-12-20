@@ -668,7 +668,7 @@ internal static class OmnichannelSql
 
     internal const string GetQuoteDispatch = $"""
         SELECT j.id, c.provider_thread_id, q.provider_message_id, q.provider_cli_message_id,
-               CASE WHEN q.direction = {MessageDirectionInbound} THEN c.provider_thread_id ELSE COALESCE(a.external_account_uid, '') END,
+               CASE WHEN q.direction = {MessageDirectionInbound} THEN COALESCE(q.sender_provider_user_id, c.provider_thread_id) ELSE COALESCE(a.external_account_uid, '') END,
                left(q.body, 200),
                (extract(epoch FROM q.created_at) * 1000)::bigint
         FROM omni_outbound_job AS j
