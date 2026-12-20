@@ -251,6 +251,49 @@ public sealed class AttachmentSingleActionTests
         }
     }
 
+    [Theory]
+    [InlineData("setup.exe", true)]
+    [InlineData("SETUP.EXE", true)]
+    [InlineData("run.Ps1", true)]
+    [InlineData("a.bat", true)]
+    [InlineData("a.msi", true)]
+    [InlineData("a.js", true)]
+    [InlineData("a.lnk", true)]
+    [InlineData("a.sh", true)]
+    [InlineData("a.apk", true)]
+    [InlineData("a.appref-ms", true)]
+    [InlineData("a.pdf", false)]
+    [InlineData("a.DOCX", false)]
+    [InlineData("a.png", false)]
+    [InlineData("noext", false)]
+    public void IsExecutableExtension_DecisionTable(string name, bool blocked)
+        => Assert.Equal(blocked, DesktopFilePickerService.IsExecutableExtension(name));
+
+    [Fact]
+    public async Task DesktopFilePickerService_OpenInDefaultApp_ExecutableIsRevealedNotLaunched()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "nx-249-" + Guid.NewGuid().ToString("N") + ".EXE");
+        await File.WriteAllBytesAsync(path, [1]).ConfigureAwait(true);
+        try
+        {
+            System.Collections.Generic.List<ProcessStartInfo> launched = [];
+            DesktopFilePickerService service = new(() => null, null, null, startInfo =>
+            {
+                launched.Add(startInfo);
+                return true;
+            });
+
+            Assert.True(await service.OpenInDefaultAppAsync(path).ConfigureAwait(true));
+
+            ProcessStartInfo only = Assert.Single(launched);
+            Assert.NotEqual(path, only.FileName);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact]
     public async Task Workspace_PdfPrimaryAction_OpensOnce_RevealsNever_FolderButtonRevealsOnce()
     {

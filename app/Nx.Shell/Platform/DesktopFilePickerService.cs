@@ -355,9 +355,27 @@ public sealed class DesktopFilePickerService : IFilePickerService
             return Task.FromResult(false);
         }
 
+        if (IsExecutableExtension(localPath))
+        {
+            // Never launch an executable or script received from chat: reveal it instead (one file-manager window).
+            this.RevealInFileManager(localPath);
+            return Task.FromResult(true);
+        }
+
         ProcessStartInfo? info = BuildOpenStartInfo(localPath, CurrentPlatform());
         return Task.FromResult(info is not null && this.TryStart(info));
     }
+
+    private static readonly HashSet<string> s_executableExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".exe", ".msi", ".bat", ".cmd", ".com", ".scr", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh",
+        ".hta", ".lnk", ".url", ".reg", ".jar", ".app", ".pkg", ".dmg", ".sh", ".command", ".appref-ms", ".cpl", ".msc",
+        ".pif", ".apk",
+    };
+
+    /// <summary>True when <paramref name="path"/> has an executable or scriptable extension that must never be launched directly (case-insensitive).</summary>
+    internal static bool IsExecutableExtension(string path)
+        => s_executableExtensions.Contains(Path.GetExtension(path.AsSpan()).ToString());
 
     private static string BuildUniqueFilePath(string directory, string fileName)
     {
