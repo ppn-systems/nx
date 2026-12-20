@@ -99,6 +99,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.OmnichannelPermissionsChanged += this.OnSessionOmnichannelPermissionsChanged;
         _channelPermissions = _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
         _session.ContactsChanged += this.OnSessionContactsChanged;
+        _session.OrganizationAdminChanged += this.OnSessionOrganizationAdminChanged;
         _loc.LocaleChanged += this.OnLocaleChanged;
 
         this.Labels = new ConversationLabelManagerViewModel(
@@ -1212,6 +1213,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.QuickRepliesChanged -= this.OnSessionQuickRepliesChanged;
         _session.OmnichannelPermissionsChanged -= this.OnSessionOmnichannelPermissionsChanged;
         _session.ContactsChanged -= this.OnSessionContactsChanged;
+        _session.OrganizationAdminChanged -= this.OnSessionOrganizationAdminChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         this.Presence.Dispose();
         _muteCoordinator.Dispose();
@@ -1262,6 +1264,18 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 this.Labels.ApplyLabels(labels);
             }
         });
+
+    private void OnSessionOrganizationAdminChanged(bool isOrganizationAdmin)
+    {
+        _ = isOrganizationAdmin;
+        _dispatcher.Post(() =>
+        {
+            if (!_disposed)
+            {
+                this.RoomActions.SharingBlocked.Refresh();
+            }
+        });
+    }
 
     private void OnSessionOmnichannelLabelsChanged(IReadOnlyList<ConversationLabelItem> labels)
         => _dispatcher.Post(() =>

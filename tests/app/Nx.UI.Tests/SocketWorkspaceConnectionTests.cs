@@ -129,11 +129,38 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
             Assert.False(f.Session.Account.IsOrganizationAdmin);
             TaskCompletionSource authenticated = new(TaskCreationOptions.RunContinuationsAsynchronously);
             f.Lifecycle.Authenticated += _ => authenticated.TrySetResult();
+            List<bool> raised = [];
+            f.Session.OrganizationAdminChanged += raised.Add;
 
             f.Lifecycle.Resume(f.Entry("stored-token"));
             await authenticated.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
             Assert.Equal(isOrganizationAdmin, f.Session.Account.IsOrganizationAdmin);
+            if (isOrganizationAdmin)
+            {
+                Assert.Equal([true], raised);
+            }
+            else
+            {
+                Assert.Empty(raised);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task OrganizationAdminPush_RaisesOrganizationAdminChangedAfterAccountIsUpdated()
+    {
+        Fixture f = new();
+        await using (f.Session.ConfigureAwait(true))
+        {
+            List<(bool Flag, bool AccountFlag)> seen = [];
+            f.Session.OrganizationAdminChanged += flag => seen.Add((flag, f.Session.Account.IsOrganizationAdmin));
+
+            f.RaiseOrganizationAdmin(true);
+            f.RaiseOrganizationAdmin(true);
+            f.RaiseOrganizationAdmin(false);
+
+            Assert.Equal([(true, true), (false, false)], seen);
         }
     }
 
