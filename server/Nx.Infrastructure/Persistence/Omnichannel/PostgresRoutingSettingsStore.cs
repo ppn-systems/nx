@@ -186,16 +186,6 @@ public sealed class PostgresRoutingSettingsStore : IRoutingSettingsStore
         }
     }
 
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<CycleSlot>> GetCycleAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
-    {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            return await RoutingSessionQueries.ReadCycleAsync(session, organizationId, channelAccountId, ct).ConfigureAwait(false);
-        }
-    }
-
     internal static string SerializeWorkingDays(IReadOnlyList<WorkingDay> days)
     {
         StringBuilder sb = new("[");

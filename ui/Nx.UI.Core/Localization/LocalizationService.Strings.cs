@@ -1590,4 +1590,16 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>SharingBlockedHelp</c>.</summary>
     public string SharingBlockedHelp => this.Get(nameof(this.SharingBlockedHelp));
+
+    /// <summary>Localized string <c>SidebarSearchRoomsHeader</c>.</summary>
+    public string SidebarSearchRoomsHeader => this.Get(nameof(this.SidebarSearchRoomsHeader));
+
+    /// <summary>Localized string <c>SidebarSearchMessagesHeader</c>.</summary>
+    public string SidebarSearchMessagesHeader => this.Get(nameof(this.SidebarSearchMessagesHeader));
+
+    /// <summary>Localized string <c>SidebarSearchNoMessages</c>.</summary>
+    public string SidebarSearchNoMessages => this.Get(nameof(this.SidebarSearchNoMessages));
+
+    /// <summary>Localized string <c>SidebarSearchSearching</c>.</summary>
+    public string SidebarSearchSearching => this.Get(nameof(this.SidebarSearchSearching));
 }

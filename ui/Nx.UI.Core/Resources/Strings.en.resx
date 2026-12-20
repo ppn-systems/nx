@@ -1992,4 +1992,16 @@
   <data name="SharingBlockedHelp" xml:space="preserve">
     <value>Blocks screenshots and screen recording, forwarding and copying messages, and saving photos, videos and files to the device. Deterrence only: another camera can still capture the screen.</value>
   </data>
+  <data name="SidebarSearchRoomsHeader" xml:space="preserve">
+    <value>Conversations</value>
+  </data>
+  <data name="SidebarSearchMessagesHeader" xml:space="preserve">
+    <value>Messages</value>
+  </data>
+  <data name="SidebarSearchNoMessages" xml:space="preserve">
+    <value>No messages found</value>
+  </data>
+  <data name="SidebarSearchSearching" xml:space="preserve">
+    <value>Searching messages…</value>
+  </data>
 </root>

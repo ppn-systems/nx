@@ -135,30 +135,6 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<PushDeviceRecord>> ListActiveDevicesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-    {
-        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(PushSql.ListActiveDevices);
-            Add(first, organizationId.Value);
-            Add(first, memberId.Value);
-
-            List<PushDeviceRecord> rows = [];
-            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    rows.Add(await ReadDeviceAsync(reader, ct).ConfigureAwait(false));
-                }
-            }
-
-            return rows;
-        }
-    }
-
-    /// <inheritdoc />
     public Task MarkPushJobSentAsync(OrganizationId organizationId, Guid outboxId, CancellationToken ct = default)
         => this.ExecuteAsync(organizationId, PushSql.MarkPushJobSent, ct, outboxId, _timeProvider.GetUtcNow());
 

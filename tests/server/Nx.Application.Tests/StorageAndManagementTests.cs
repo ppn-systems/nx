@@ -564,9 +564,6 @@ public sealed class StorageAndManagementTests
 
         public Task ResetCycleAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
             => _inner.ResetCycleAsync(organizationId, channelAccountId, ct);
-
-        public Task<IReadOnlyList<CycleSlot>> GetCycleAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
-            => _inner.GetCycleAsync(organizationId, channelAccountId, ct);
     }
 
     private StorageObjectId SeedOmniPhoto(InMemoryOmnichannelStore omni, Guid account, Guid conversationId, MemberId assignee)

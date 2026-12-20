@@ -14,16 +14,14 @@ namespace Nx.Architecture.Tests;
 /// Locks the removal of write-only server paths (push device last-success tracking, inbound event receive time)
 /// and fails when a persistence-port method has no production caller.
 /// </summary>
-public sealed class StoreInterfaceCallerGuardTests
+public sealed partial class StoreInterfaceCallerGuardTests
 {
     private static readonly string[] s_skippedDirectories = ["bin", "obj", ".git", "node_modules", "TestResults"];
 
     // Key = Interface.Method, value = mandatory reason.
     private static readonly Dictionary<string, string> s_allowList = new(StringComparer.Ordinal)
     {
-        ["INotificationOutboxStore.ListNotificationOutboxAsync"] = "test observation seam; production reads this state through the push claim path (PostgresPushDeliveryStore.ClaimPushJobsAsync) and the notification_outbox SQL, never through this port.",
-        ["IRoutingSettingsStore.GetCycleAsync"] = "test observation seam; production reads the routing cycle inside the routing assignment statements, never through this port.",
-        ["IPushDeliveryStore.ListActiveDevicesAsync"] = "test observation seam; production loads devices inside ClaimPushJobsAsync (PostgresPushDeliveryStore), never through this port.",
+        ["INotificationOutboxStore.ListNotificationOutboxAsync"] = "test observation seam; production reads this state through the push claim path (PostgresPushDeliveryStore.ClaimPushJobsAsync) and the notification_outbox SQL, never through this port; deleted by the follow-up prompt once ChatSql.cs and InMemoryChatStore.cs are free.",
     };
 
     [Fact]
@@ -52,6 +50,43 @@ public sealed class StoreInterfaceCallerGuardTests
             "server/Nx.Infrastructure/Migrations/Scripts/0020_drop_push_device_last_success_at.sql"));
         Assert.Contains("DROP COLUMN IF EXISTS last_success_at", migration, StringComparison.Ordinal);
         Assert.Contains("push_device", migration, StringComparison.Ordinal);
+    }
+
+    [GeneratedRegex(@"\bPushSql\.ListActiveDevices\b|\bconst string ListActiveDevices\b", RegexOptions.CultureInvariant)]
+    private static partial Regex ListActiveDevicesConstant();
+
+    [Fact]
+    public void DeletedTestOnlyPorts_StayDeleted()
+    {
+        Assert.Null(typeof(Nx.Abstractions.Persistence.Push.IPushDeliveryStore).GetMethod("ListActiveDevicesAsync"));
+        Assert.Null(typeof(Nx.Abstractions.Persistence.Omnichannel.IRoutingSettingsStore).GetMethod("GetCycleAsync"));
+
+        List<string> hits = [];
+        foreach (string layer in new[] { "server", "satellites", "tests" })
+        {
+            foreach (string file in EnumerateCs(Path.Combine(RepositoryLayout.Root, layer)))
+            {
+                if (string.Equals(Path.GetFileName(file), "StoreInterfaceCallerGuardTests.cs", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                string text = File.ReadAllText(file);
+                if (text.Contains("ListActiveDevicesAsync", StringComparison.Ordinal)
+                    || text.Contains("GetCycleAsync", StringComparison.Ordinal)
+                    || ListActiveDevicesConstant().IsMatch(text))
+                {
+                    hits.Add(RepositoryLayout.Relative(file));
+                }
+            }
+        }
+
+        Assert.True(hits.Count == 0, "Deleted test-only store ports must stay deleted:\n" + string.Join('\n', hits));
+
+        string autoAssign = File.ReadAllText(Path.Combine(
+            RepositoryLayout.Root,
+            "server/Nx.Infrastructure/Persistence/Omnichannel/PostgresAutoAssignStore.cs"));
+        Assert.Contains("RoutingSessionQueries.ReadCycleAsync", autoAssign, StringComparison.Ordinal);
     }
 
     [Fact]

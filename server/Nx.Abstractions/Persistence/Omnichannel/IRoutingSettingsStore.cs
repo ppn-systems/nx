@@ -42,7 +42,4 @@ public interface IRoutingSettingsStore
 
     /// <summary>Deletes the persisted cycle so the next assignment refills it with the current weights.</summary>
     Task ResetCycleAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default);
-
-    /// <summary>Gets the persisted cycle (diagnostics and tests).</summary>
-    Task<IReadOnlyList<CycleSlot>> GetCycleAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default);
 }

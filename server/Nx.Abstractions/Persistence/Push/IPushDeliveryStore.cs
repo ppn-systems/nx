@@ -26,9 +26,6 @@ public interface IPushDeliveryStore
     /// </summary>
     Task<IReadOnlyList<PushJob>> ClaimPushJobsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default);
 
-    /// <summary>Lists non-invalidated devices of <paramref name="memberId"/>.</summary>
-    Task<IReadOnlyList<PushDeviceRecord>> ListActiveDevicesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
-
     /// <summary>Marks a claimed job as sent.</summary>
     Task MarkPushJobSentAsync(OrganizationId organizationId, Guid outboxId, CancellationToken ct = default);
 
