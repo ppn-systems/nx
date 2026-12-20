@@ -67,15 +67,22 @@ public sealed class ChannelAccountService : IChannelAccountService
             return new StartZaloQrLoginResult(gate, Guid.Empty);
         }
 
+        ChannelAccountRecord? target = null;
         if (channelAccountId != Guid.Empty)
         {
-            ChannelAccountRecord? target = await _accounts
+            target = await _accounts
                 .GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct)
                 .ConfigureAwait(false);
             if (target is null || ChannelCapabilitiesTable.For(target.Kind).Linking != AccountLinking.QrLogin)
             {
                 return new StartZaloQrLoginResult(OpStatus.NotFound, Guid.Empty);
             }
+        }
+
+        ChannelKind? qrKind = target?.Kind ?? QrLoginKind();
+        if (qrKind is null)
+        {
+            return new StartZaloQrLoginResult(OpStatus.Invalid, Guid.Empty);
         }
 
         // The wire packet carries no acknowledgement field, so the server records "an admin started a login
@@ -85,7 +92,7 @@ public sealed class ChannelAccountService : IChannelAccountService
             {
                 OrganizationId = context.OrganizationId,
                 Id = Guid.CreateVersion7(),
-                ChannelKind = ChannelKind.ZaloPersonal,
+                ChannelKind = qrKind.Value,
                 ChannelAccountId = channelAccountId == Guid.Empty ? null : channelAccountId,
                 Kind = ConnectorCommandKind.BeginLogin,
                 State = ConnectorCommandState.Pending,
@@ -97,6 +104,31 @@ public sealed class ChannelAccountService : IChannelAccountService
 
         _logger.ZaloQrLoginRequested(context.OrganizationId.Value, context.MemberId.Value, command.Id, ZaloTosWarningVersion);
         return new StartZaloQrLoginResult(OpStatus.Ok, command.Id);
+    }
+
+    private static ChannelKind? QrLoginKind()
+        => SelectQrLoginKind(Enum.GetValues<ChannelKind>(), ChannelCapabilitiesTable.For);
+
+    /// <summary>Returns the one defined kind linked by QR login; zero or several candidates fail closed with <see langword="null"/>.</summary>
+    internal static ChannelKind? SelectQrLoginKind(IEnumerable<ChannelKind> candidates, Func<ChannelKind, ChannelCapabilities> lookup)
+    {
+        ChannelKind? found = null;
+        foreach (ChannelKind candidate in candidates)
+        {
+            if (!Enum.IsDefined(candidate) || lookup(candidate).Linking != AccountLinking.QrLogin)
+            {
+                continue;
+            }
+
+            if (found is not null)
+            {
+                return null;
+            }
+
+            found = candidate;
+        }
+
+        return found;
     }
 
     /// <inheritdoc />
@@ -123,7 +155,7 @@ public sealed class ChannelAccountService : IChannelAccountService
             {
                 OrganizationId = context.OrganizationId,
                 Id = Guid.CreateVersion7(),
-                ChannelKind = ChannelKind.ZaloPersonal,
+                ChannelKind = login.ChannelKind,
                 Kind = ConnectorCommandKind.CancelLogin,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,

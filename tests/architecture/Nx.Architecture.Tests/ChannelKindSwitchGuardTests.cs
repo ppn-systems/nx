@@ -23,10 +23,12 @@ public sealed class ChannelKindSwitchGuardTests
     [Fact]
     public void DomainAndApplication_DoNotBranchOnChannelKind_OutsideTheAllowList()
     {
-        string[] offenders = [.. ScanFiles("server/Nx.Domain", "server/Nx.Application")
-            .Where(static f => !s_allowList.Contains(Relative(f), StringComparer.Ordinal))
-            .Where(static f => HasBranch(File.ReadAllText(f)))
-            .Select(Relative)];
+        string[] files = ChannelKindUsageScanner.EnumerateSourceFiles("server/Nx.Domain", "server/Nx.Application");
+        AssertScannedChannelKind(files);
+        string[] offenders = [.. files
+            .Where(static f => !s_allowList.Contains(ChannelKindUsageScanner.Relative(f), StringComparer.Ordinal))
+            .Where(static f => ChannelKindUsageScanner.HasComparison(File.ReadAllText(f)))
+            .Select(ChannelKindUsageScanner.Relative)];
 
         Assert.Empty(offenders);
     }
@@ -34,10 +36,12 @@ public sealed class ChannelKindSwitchGuardTests
     [Fact]
     public void OnlyTheCapabilityTable_NamesKindsAsLookupKeys_InContracts()
     {
-        string[] offenders = [.. ScanFiles("contracts/Nx.Contracts.Omnichannel")
+        string[] contractFiles = ChannelKindUsageScanner.EnumerateSourceFiles("contracts/Nx.Contracts.Omnichannel");
+        Assert.NotEmpty(contractFiles);
+        string[] offenders = [.. contractFiles
             .Where(static f => File.ReadAllText(f).Contains("ChannelKind.ZaloPersonal", StringComparison.Ordinal)
                 || File.ReadAllText(f).Contains("ChannelKind.FacebookPage", StringComparison.Ordinal))
-            .Select(Relative)
+            .Select(ChannelKindUsageScanner.Relative)
             .Where(static r => !r.EndsWith("Capabilities/ChannelCapabilitiesTable.cs", StringComparison.Ordinal)
                 && !r.EndsWith("Accounts/ChannelKind.cs", StringComparison.Ordinal))];
 
@@ -79,9 +83,11 @@ public sealed class ChannelKindSwitchGuardTests
     [Fact]
     public void HostAndHandlers_DoNotBranchOnChannelKind()
     {
-        string[] offenders = [.. ScanFiles("server/Nx.Host", "server/Nx.Handlers")
-            .Where(static f => HasBranch(File.ReadAllText(f)))
-            .Select(Relative)];
+        string[] files = ChannelKindUsageScanner.EnumerateSourceFiles("server/Nx.Host", "server/Nx.Handlers");
+        AssertScannedChannelKind(files);
+        string[] offenders = [.. files
+            .Where(static f => ChannelKindUsageScanner.HasComparison(File.ReadAllText(f)))
+            .Select(ChannelKindUsageScanner.Relative)];
 
         Assert.Empty(offenders);
     }
@@ -89,10 +95,12 @@ public sealed class ChannelKindSwitchGuardTests
     [Fact]
     public void HostNamesPlatformKinds_OnlyInThePerPlatformHandlerClasses()
     {
-        string[] actual = [.. ScanFiles("server/Nx.Host")
+        string[] hostFiles = ChannelKindUsageScanner.EnumerateSourceFiles("server/Nx.Host");
+        Assert.NotEmpty(hostFiles);
+        string[] actual = [.. hostFiles
             .Where(static f => File.ReadAllText(f).Contains("ChannelKind.ZaloPersonal", StringComparison.Ordinal)
                 || File.ReadAllText(f).Contains("ChannelKind.FacebookPage", StringComparison.Ordinal))
-            .Select(Relative)
+            .Select(ChannelKindUsageScanner.Relative)
             .Order(StringComparer.Ordinal)];
 
         Assert.Equal(
@@ -134,46 +142,67 @@ public sealed class ChannelKindSwitchGuardTests
         }
     }
 
-    // A use of a ChannelKind member is a branch when a comparison, pattern, case label or switch arm touches it. Plain
-    // assignments and property defaults are not branches.
-    private static bool HasBranch(string text)
+    [Fact]
+    public void AllowList_EntriesAreLive()
     {
-        const string Marker = "ChannelKind.";
-        int index = text.IndexOf(Marker, StringComparison.Ordinal);
-        while (index >= 0)
+        foreach (string entry in s_allowList)
         {
-            int end = index + Marker.Length;
-            while (end < text.Length && (char.IsLetterOrDigit(text[end]) || text[end] == '_'))
-            {
-                end++;
-            }
-
-            string before = text[..index].TrimEnd();
-            string after = text[end..].TrimStart();
-            bool isBranch = before.EndsWith("==", StringComparison.Ordinal)
-                || before.EndsWith("!=", StringComparison.Ordinal)
-                || before.EndsWith(" is", StringComparison.Ordinal)
-                || before.EndsWith(" not", StringComparison.Ordinal)
-                || before.EndsWith("case", StringComparison.Ordinal)
-                || after.StartsWith("==", StringComparison.Ordinal)
-                || after.StartsWith("!=", StringComparison.Ordinal)
-                || after.StartsWith("=>", StringComparison.Ordinal);
-            if (isBranch)
-            {
-                return true;
-            }
-
-            index = text.IndexOf(Marker, end, StringComparison.Ordinal);
+            string path = Path.Combine(RepositoryLayout.Root, entry);
+            Assert.True(File.Exists(path), entry + " no longer exists; remove the stale allow-list entry.");
+            Assert.True(
+                ChannelKindUsageScanner.HasComparison(File.ReadAllText(path)),
+                entry + " no longer compares a ChannelKind; remove the stale allow-list entry.");
         }
-
-        return false;
     }
 
-    private static string Relative(string path) => Path.GetRelativePath(RepositoryLayout.Root, path).Replace('\\', '/');
+    [Fact]
+    public void ChannelAccountService_NamesNoPlatformKind()
+    {
+        string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Omnichannel", "Accounts", "ChannelAccountService.cs"));
 
-    private static string[] ScanFiles(params string[] roots)
-        => [.. roots
-            .SelectMany(r => Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, r), "*.cs", SearchOption.AllDirectories))
-            .Where(static f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))];
+        Assert.DoesNotContain("ChannelKind.ZaloPersonal", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("ChannelKind.FacebookPage", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("if (kind == ChannelKind.ZaloPersonal) {}")]
+    [InlineData("if (kind != ChannelKind.FacebookPage) {}")]
+    [InlineData("kind.Equals(ChannelKind.ZaloPersonal)")]
+    [InlineData("ChannelKind.ZaloPersonal.Equals(kind)")]
+    [InlineData("bool b = kind is ChannelKind.ZaloPersonal;")]
+    [InlineData("bool b = kind is not ChannelKind.ZaloPersonal;")]
+    [InlineData("bool b = kind is ChannelKind.ZaloPersonal or ChannelKind.FacebookPage;")]
+    [InlineData("bool b = kind is (ChannelKind.ZaloPersonal or ChannelKind.FacebookPage);")]
+    [InlineData("bool b = kind >= ChannelKind.FacebookPage;")]
+    [InlineData("bool b = kind < ChannelKind.FacebookPage;")]
+    [InlineData("int n = flag ? 1 : 2; ChannelKind k = flag ? ChannelKind.ZaloPersonal : other;")]
+    [InlineData("ChannelKind k = flag ? other : ChannelKind.ZaloPersonal;")]
+    [InlineData("switch (kind) { case ChannelKind.ZaloPersonal: break; }")]
+    [InlineData("x = kind switch { ChannelKind.ZaloPersonal => 1, _ => 0 };")]
+    [InlineData("if (row is { Kind: ChannelKind.ZaloPersonal }) {}")]
+    [InlineData("if (row is { ExternalChannel: ChannelKind.FacebookPage }) {}")]
+    [InlineData("if (row is { Id: 1, Kind: ChannelKind.ZaloPersonal }) {}")]
+    public void ChannelKindUsageScanner_DetectsEveryComparisonShape(string fixture)
+    {
+        ArgumentNullException.ThrowIfNull(fixture);
+        Assert.True(ChannelKindUsageScanner.HasComparison(fixture), fixture);
+    }
+
+    [Theory]
+    [InlineData("Kind = ChannelKind.ZaloPersonal,")]
+    [InlineData("public ChannelKind ChannelKind { get; init; } = ChannelKind.ZaloPersonal;")]
+    [InlineData("public override ChannelKind Kind => ChannelKind.ZaloPersonal;")]
+    [InlineData("Foo(kind: ChannelKind.FacebookPage);")]
+    [InlineData("// ChannelKind")]
+    public void ChannelKindUsageScanner_IgnoresPlainAssignments(string fixture)
+    {
+        ArgumentNullException.ThrowIfNull(fixture);
+        Assert.False(ChannelKindUsageScanner.HasComparison(fixture), fixture);
+    }
+
+    private static void AssertScannedChannelKind(string[] files)
+    {
+        Assert.NotEmpty(files);
+        Assert.Contains(files, static f => File.ReadAllText(f).Contains("ChannelKind", StringComparison.Ordinal));
+    }
 }

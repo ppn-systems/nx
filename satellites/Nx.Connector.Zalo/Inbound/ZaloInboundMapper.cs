@@ -125,7 +125,7 @@ internal sealed class ZaloInboundMapper
             string.Empty,
             history.SenderName,
             history.ThreadId,
-            history.IsGroup ? ZaloThreadType.Group : ZaloThreadType.User,
+            ZaloThreadTypes.ForConversation(history.IsGroup),
             history.Timestamp.ToString(CultureInfo.InvariantCulture),
             new ZaloHistoryContent(history.Content ?? string.Empty),
             [],

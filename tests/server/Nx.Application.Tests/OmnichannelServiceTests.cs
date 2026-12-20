@@ -136,6 +136,66 @@ public sealed class OmnichannelServiceTests
     }
 
     [Fact]
+    public async Task StartZaloQrLogin_ForExistingAccount_UsesTheAccountsKind()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+
+        _ = await service
+            .StartZaloQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), s_accountId)
+            .ConfigureAwait(true);
+
+        ChannelAccountRecord account = (await _store.GetChannelAccountAsync(s_organizationA, s_accountId).ConfigureAwait(true))!;
+        Assert.Equal(account.Kind, Assert.Single(_store.Commands).ChannelKind);
+    }
+
+    [Fact]
+    public async Task StartZaloQrLogin_NewAccount_UsesTheQrLoginRowOfTheCapabilityTable()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelKind expected = ChannelCapabilitiesTable.All.First(static r => r.Linking == AccountLinking.QrLogin).Kind;
+
+        _ = await service
+            .StartZaloQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), Guid.Empty)
+            .ConfigureAwait(true);
+
+        Assert.Equal(expected, Assert.Single(_store.Commands).ChannelKind);
+    }
+
+    [Fact]
+    public void SelectQrLoginKind_ExactlyOneMatch_ReturnsIt()
+    {
+        ChannelKind[] all = Enum.GetValues<ChannelKind>();
+        ChannelKind only = all[0];
+
+        Assert.Equal(only, ChannelAccountService.SelectQrLoginKind(all, k => Row(k, k == only)));
+    }
+
+    [Fact]
+    public void SelectQrLoginKind_NoMatch_FailsClosed()
+        => Assert.Null(ChannelAccountService.SelectQrLoginKind(Enum.GetValues<ChannelKind>(), static k => Row(k, false)));
+
+    [Fact]
+    public void SelectQrLoginKind_SeveralMatches_FailsClosed()
+        => Assert.Null(ChannelAccountService.SelectQrLoginKind(Enum.GetValues<ChannelKind>(), static k => Row(k, true)));
+
+    private static ChannelCapabilities Row(ChannelKind kind, bool qr)
+        => new(kind, null, null, [], qr ? AccountLinking.QrLogin : AccountLinking.None);
+
+    [Fact]
+    public async Task CancelZaloQrLogin_CopiesTheKindOfTheStartCommand()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        RequestContext admin = Ctx(s_admin, Permissions.OmnichannelChannelAccountManage);
+        StartZaloQrLoginResult started = await service.StartZaloQrLoginAsync(admin, Guid.Empty).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, await service.CancelZaloQrLoginAsync(admin, started.LoginId).ConfigureAwait(true));
+
+        ConnectorCommandRecord start = _store.Commands.Single(static c => c.Kind == ConnectorCommandKind.BeginLogin);
+        ConnectorCommandRecord cancel = _store.Commands.Single(static c => c.Kind == ConnectorCommandKind.CancelLogin);
+        Assert.Equal(start.ChannelKind, cancel.ChannelKind);
+    }
+
+    [Fact]
     public async Task ListChannelAccounts_Admin_ReturnsOnlyOwnOrganization()
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);

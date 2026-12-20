@@ -59,6 +59,29 @@ public sealed partial class ClientChannelKindGuardTests
     }
 
     [Fact]
+    public void ScannedFiles_AreNotEmpty_AndPlatformRegexDetectsKnownBadStrings()
+    {
+        string[] relative = [.. ScannedFiles().Select(Relative)];
+        Assert.Contains(relative, static r => r.StartsWith("ui/", StringComparison.Ordinal) && r.EndsWith(".cs", StringComparison.Ordinal));
+        Assert.Contains(relative, static r => r.StartsWith("ui/", StringComparison.Ordinal) && r.EndsWith(".axaml", StringComparison.Ordinal));
+        Assert.Contains(relative, static r => r.StartsWith("app/Nx.Shell/", StringComparison.Ordinal));
+
+        foreach (string bad in new[]
+        {
+            "kind == ChannelKind.ZaloPersonal",
+            "kind.Equals(ChannelKind.FacebookPage)",
+            "flag ? ChannelKind.ZaloPersonal : x",
+            "kind is ChannelKind.FacebookPage",
+            "kind > ChannelKind.ZaloPersonal",
+        })
+        {
+            Assert.True(PlatformName().IsMatch(bad), bad);
+        }
+
+        Assert.DoesNotMatch(PlatformName(), "ChannelKind kind;");
+    }
+
+    [Fact]
     public void Ui_And_Shell_DoNotSwitchOnAChannelKind()
     {
         List<string> offenders = [];
