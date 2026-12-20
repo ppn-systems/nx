@@ -58,8 +58,6 @@ public sealed class RetentionPurgeService
     /// </summary>
     public static readonly TimeSpan RecalledAttachmentGrace = TimeSpan.FromHours(1);
 
-    private static readonly TimeSpan s_maxObjectBackoff = TimeSpan.FromHours(6);
-
     private readonly IRetentionStore _retention;
     private readonly IStorageObjectStore _objects;
     private readonly IStoredObjectInspector? _inspector;
@@ -248,8 +246,8 @@ public sealed class RetentionPurgeService
             return (0, due.Count);
         }
 
-        int deleted = 0;
-        int deferred = 0;
+        List<StorageObjectId> confirmedIds = [];
+        List<ObjectDeletionRetry> retries = [];
         for (int i = 0; i < due.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
@@ -268,27 +266,29 @@ public sealed class RetentionPurgeService
 
             if (confirmed)
             {
-                // The row goes only after the stored object is confirmed gone, so an object is never orphaned silently.
-                if (await _objects.CompleteObjectDeletionAsync(organizationId, item.Id, ct).ConfigureAwait(false))
-                {
-                    deleted++;
-                }
-
-                continue;
+                confirmedIds.Add(item.Id);
             }
+            else
+            {
+                retries.Add(new ObjectDeletionRetry(item.Id, now + ObjectDeletionBackoff.Delay(item.Attempts + 1)));
+            }
+        }
 
-            deferred++;
-            await _objects.RecordObjectDeletionFailureAsync(organizationId, item.Id, now + Backoff(item.Attempts + 1), ct).ConfigureAwait(false);
+        // Rows go only after every stored-object delete returned; the delete is idempotent, so a pass cancelled between the two steps
+        // simply confirms again next time.
+        int deleted = 0;
+        if (confirmedIds.Count > 0)
+        {
+            deleted = await _objects.CompleteObjectDeletionsAsync(organizationId, confirmedIds, ct).ConfigureAwait(false);
+        }
+
+        int deferred = 0;
+        if (retries.Count > 0)
+        {
+            await _objects.RecordObjectDeletionFailuresAsync(organizationId, retries, ct).ConfigureAwait(false);
+            deferred = retries.Count;
         }
 
         return (deleted, deferred);
-    }
-
-    /// <summary>Backoff after <paramref name="failedAttempts"/> failures: 2^n minutes, capped at six hours.</summary>
-    public static TimeSpan Backoff(int failedAttempts)
-    {
-        int exponent = Math.Clamp(failedAttempts, 1, 16);
-        TimeSpan delay = TimeSpan.FromMinutes(Math.Pow(2, exponent));
-        return delay > s_maxObjectBackoff ? s_maxObjectBackoff : delay;
     }
 }

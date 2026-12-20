@@ -96,14 +96,37 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
         Guid youngA = await this.InsertAsync(organizationA, memberA, status: 1, ageHours: 0).ConfigureAwait(true);
         DateTimeOffset cutoff = DateTimeOffset.UtcNow.AddHours(-1);
 
-        Assert.False(await _store!.DeleteExpiredPendingObjectAsync(organizationA, new StorageObjectId(committedA), cutoff).ConfigureAwait(true));
-        Assert.False(await _store.DeleteExpiredPendingObjectAsync(organizationA, new StorageObjectId(pendingB), cutoff).ConfigureAwait(true));
-        Assert.False(await _store.DeleteExpiredPendingObjectAsync(organizationA, new StorageObjectId(youngA), cutoff).ConfigureAwait(true));
-        Assert.True(await _store.DeleteExpiredPendingObjectAsync(organizationA, new StorageObjectId(pendingA), cutoff).ConfigureAwait(true));
+        Assert.Empty(await _store!.DeleteExpiredPendingObjectsAsync(organizationA, [new StorageObjectId(committedA)], cutoff).ConfigureAwait(true));
+        Assert.Empty(await _store.DeleteExpiredPendingObjectsAsync(organizationA, [new StorageObjectId(pendingB)], cutoff).ConfigureAwait(true));
+        Assert.Empty(await _store.DeleteExpiredPendingObjectsAsync(organizationA, [new StorageObjectId(youngA)], cutoff).ConfigureAwait(true));
+        Assert.Equal([new StorageObjectId(pendingA)], await _store.DeleteExpiredPendingObjectsAsync(organizationA, [new StorageObjectId(pendingA)], cutoff).ConfigureAwait(true));
 
         Assert.Equal(1, await this.CountAsync(organizationA, committedA).ConfigureAwait(true));
         Assert.Equal(1, await this.CountAsync(organizationB, pendingB).ConfigureAwait(true));
         Assert.Equal(0, await this.CountAsync(organizationA, pendingA).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task DeletePending_BatchOfMixedRows_RemovesOnlyPendingExpiredOfTheOrganization()
+    {
+        (OrganizationId organizationA, MemberId memberA) = await this.SeedOrganizationAsync("batch-a").ConfigureAwait(true);
+        (OrganizationId organizationB, MemberId memberB) = await this.SeedOrganizationAsync("batch-b").ConfigureAwait(true);
+        Guid pendingA = await this.InsertAsync(organizationA, memberA, status: 1, ageHours: 3).ConfigureAwait(true);
+        Guid committedA = await this.InsertAsync(organizationA, memberA, status: 2, ageHours: 3).ConfigureAwait(true);
+        Guid pendingB = await this.InsertAsync(organizationB, memberB, status: 1, ageHours: 3).ConfigureAwait(true);
+        Guid youngA = await this.InsertAsync(organizationA, memberA, status: 1, ageHours: 0).ConfigureAwait(true);
+        DateTimeOffset cutoff = DateTimeOffset.UtcNow.AddHours(-1);
+
+        IReadOnlyList<StorageObjectId> removed = await _store!.DeleteExpiredPendingObjectsAsync(
+            organizationA,
+            [new StorageObjectId(pendingA), new StorageObjectId(committedA), new StorageObjectId(pendingB), new StorageObjectId(youngA)],
+            cutoff).ConfigureAwait(true);
+
+        Assert.Equal([new StorageObjectId(pendingA)], removed);
+        Assert.Equal(0, await this.CountAsync(organizationA, pendingA).ConfigureAwait(true));
+        Assert.Equal(1, await this.CountAsync(organizationA, committedA).ConfigureAwait(true));
+        Assert.Equal(1, await this.CountAsync(organizationB, pendingB).ConfigureAwait(true));
+        Assert.Equal(1, await this.CountAsync(organizationA, youngA).ConfigureAwait(true));
     }
 
     [Fact]
