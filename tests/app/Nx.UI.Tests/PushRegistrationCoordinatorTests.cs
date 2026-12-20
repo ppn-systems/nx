@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Shell.Push;
+using Nx.Shell.Push.Abstractions;
 using Nx.Socket.Abstractions;
 using Nx.UI.Core.Abstractions;
 using Xunit;
@@ -23,7 +24,7 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
 
     private readonly FakeTokenSource _source = new();
     private readonly FakeClient _client = new();
-    private readonly InMemoryPushDeviceIdStore _ids = new();
+    private readonly SignalingDeviceIdStore _ids = new();
     private readonly SignalingTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
 
     [Fact]
@@ -64,14 +65,42 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
         await _client.WaitForRegistrationsAsync(1);
         Guid first = _client.LastDeviceId;
 
-        _client.NextDeviceId = Guid.NewGuid();
+        Guid second = Guid.NewGuid();
+        _client.NextDeviceId = second;
         _source.Raise("fcm-2");
         await _client.WaitForRegistrationsAsync(2);
+        await _ids.WaitForSavesAsync(2);
+        await _client.WaitForUnregistrationsAsync(1);
 
         Assert.Equal(["fcm-1", "fcm-2"], [.. _client.RegisteredSnapshot().Select(r => r.Token)]);
-        await _client.WaitForUnregistrationsAsync(1);
         Assert.Contains(first, _client.UnregisteredSnapshot());
-        Assert.Equal(_client.NextDeviceId, await _ids.LoadAsync(Scope));
+        Assert.Equal(second, await _ids.LoadAsync(Scope));
+    }
+
+    [Fact]
+    public async Task TokenRotation_StoresNewDeviceIdOnlyAfterRotatedDeviceIsUnregistered()
+    {
+        _source.Token = "fcm-1";
+        PushRegistrationCoordinator coordinator = this.Create();
+        coordinator.Start();
+        await _client.WaitForRegistrationsAsync(1);
+        await _ids.WaitForSavesAsync(1);
+        Guid first = _client.LastDeviceId;
+
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ids.BlockSave = gate;
+        Guid second = Guid.NewGuid();
+        _client.NextDeviceId = second;
+        _source.Raise("fcm-2");
+        await _client.WaitForUnregistrationsAsync(1);
+
+        Assert.Equal(first, await _ids.LoadAsync(Scope));
+        Assert.Contains(first, _client.UnregisteredSnapshot());
+
+        gate.SetResult();
+        await _ids.WaitForSavesAsync(2);
+
+        Assert.Equal(second, await _ids.LoadAsync(Scope));
     }
 
     [Fact]
@@ -300,15 +329,17 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
                 return Task.FromResult((this.StatusToReturn, Guid.Empty));
             }
 
+            Guid issued;
             lock (_gate)
             {
                 _registered.Add((provider, platform, token, appId, locale));
-                this.LastDeviceId = this.NextDeviceId;
+                issued = this.NextDeviceId;
+                this.LastDeviceId = issued;
             }
 
             _registeredSignal.Increment();
 
-            return Task.FromResult((OpStatus.Ok, this.NextDeviceId));
+            return Task.FromResult((OpStatus.Ok, issued));
         }
 
         public Task<OpStatus> UnregisterPushDeviceAsync(Guid deviceId, CancellationToken ct = default)
@@ -331,5 +362,29 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
         public Task WaitForRegistrationsAsync(int count) => _registeredSignal.WaitAsync(count);
 
         public Task WaitForUnregistrationsAsync(int count) => _unregisteredSignal.WaitAsync(count);
+    }
+
+    private sealed class SignalingDeviceIdStore : IPushDeviceIdStore
+    {
+        private readonly InMemoryPushDeviceIdStore _inner = new();
+        private readonly CountSignal _saved = new();
+
+        public TaskCompletionSource? BlockSave { get; set; }
+
+        public Task<Guid?> LoadAsync(string scopeKey, CancellationToken ct = default) => _inner.LoadAsync(scopeKey, ct);
+
+        public async Task SaveAsync(string scopeKey, Guid? deviceId, CancellationToken ct = default)
+        {
+            TaskCompletionSource? gate = this.BlockSave;
+            if (gate is not null)
+            {
+                await gate.Task.ConfigureAwait(false);
+            }
+
+            await _inner.SaveAsync(scopeKey, deviceId, ct).ConfigureAwait(false);
+            _saved.Increment();
+        }
+
+        public Task WaitForSavesAsync(int count) => _saved.WaitAsync(count);
     }
 }
