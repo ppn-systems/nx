@@ -64,7 +64,7 @@ public sealed class SidecarStoredObjectWriter : IStoredObjectWriter
         timeout.CancelAfter(s_putTimeout);
         try
         {
-            string? url = await this.PresignAsync("PUT", organizationId, objectId, objectKey, contentType, length, timeout.Token).ConfigureAwait(false);
+            string? url = await this.PresignAsync(StoragePresignMethod.Put, organizationId, objectId, objectKey, contentType, length, timeout.Token).ConfigureAwait(false);
             if (url is null)
             {
                 return false;
@@ -97,7 +97,7 @@ public sealed class SidecarStoredObjectWriter : IStoredObjectWriter
         timeout.CancelAfter(s_presignTimeout);
         try
         {
-            return await this.PresignAsync("GET", organizationId, objectId, objectKey, contentType, sizeBytes, timeout.Token).ConfigureAwait(false);
+            return await this.PresignAsync(StoragePresignMethod.Get, organizationId, objectId, objectKey, contentType, sizeBytes, timeout.Token).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException && !(ex is OperationCanceledException && ct.IsCancellationRequested))
         {

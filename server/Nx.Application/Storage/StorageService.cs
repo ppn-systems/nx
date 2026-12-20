@@ -100,21 +100,28 @@ public sealed class StorageService : IStorageService
             return new RequestObjectUploadOutcome { Status = OpStatus.Invalid };
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
-        {
-            return new RequestObjectUploadOutcome { Status = OpStatus.Forbidden };
-        }
-
-        RoomId? scopedRoomId = null;
-
         // An omnichannel agent attaches images to customer replies without a room.
         bool roomless = command.Purpose == StorageObjectPurpose.ChatAttachment
             && (command.RoomId is null || command.RoomId.Value.IsEmpty)
             && context.Permissions.HasPermission(Permissions.OmnichannelConversationHandle);
-        if (!roomless && command.Purpose is StorageObjectPurpose.RoomAvatar or StorageObjectPurpose.ChatAttachment)
+        bool roomScoped = !roomless && command.Purpose is StorageObjectPurpose.RoomAvatar or StorageObjectPurpose.ChatAttachment;
+
+        // A room-scoped upload with a room id gets the same active-member check (and Forbidden) from
+        // RequireRoomMemberAsync below, so the standalone read runs only when that guard would not read.
+        if (!roomScoped || command.RoomId is null || command.RoomId.Value.IsEmpty)
+        {
+            MemberRecord? caller = await OrganizationMemberValidator
+                .GetActiveCallerAsync(_memberDirectory, context, ct)
+                .ConfigureAwait(false);
+            if (caller is null)
+            {
+                return new RequestObjectUploadOutcome { Status = OpStatus.Forbidden };
+            }
+        }
+
+        RoomId? scopedRoomId = null;
+
+        if (roomScoped)
         {
             RoomAccessCheck access = await CallerRoomAccessGuard
                 .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, command.RoomId ?? default, requireActiveRoom: true, ct)
@@ -166,7 +173,7 @@ public sealed class StorageService : IStorageService
         long expiresUnixMs = expiresAt.ToUnixTimeMilliseconds();
         string ticket = _ticketSigner.Sign(new StoragePresignTicket
         {
-            Method = "PUT",
+            Method = StoragePresignMethod.Put,
             OrganizationId = context.OrganizationId,
             ObjectId = objectId,
             ObjectKey = objectKey,
@@ -326,7 +333,7 @@ public sealed class StorageService : IStorageService
         long expiresUnixMs = expiresAt.ToUnixTimeMilliseconds();
         string ticket = _ticketSigner.Sign(new StoragePresignTicket
         {
-            Method = "GET",
+            Method = StoragePresignMethod.Get,
             OrganizationId = context.OrganizationId,
             ObjectId = record.Id,
             ObjectKey = record.ObjectKey,

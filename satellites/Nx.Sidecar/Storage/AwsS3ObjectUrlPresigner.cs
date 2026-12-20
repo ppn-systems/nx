@@ -70,12 +70,12 @@ public sealed class AwsS3ObjectUrlPresigner : IObjectUrlPresigner, IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(ticket.Method);
         ArgumentException.ThrowIfNullOrWhiteSpace(ticket.ObjectKey);
 
-        HttpVerb verb = ticket.Method.Trim().ToUpperInvariant() switch
+        HttpVerb verb = ticket.Method switch
         {
-            "PUT" => HttpVerb.PUT,
-            "GET" => HttpVerb.GET,
-            "HEAD" => HttpVerb.HEAD,
-            "DELETE" => HttpVerb.DELETE,
+            StoragePresignMethod.Put => HttpVerb.PUT,
+            StoragePresignMethod.Get => HttpVerb.GET,
+            StoragePresignMethod.Head => HttpVerb.HEAD,
+            StoragePresignMethod.Delete => HttpVerb.DELETE,
             _ => throw new ArgumentOutOfRangeException(nameof(ticket), ticket.Method, "Unsupported presign method."),
         };
 

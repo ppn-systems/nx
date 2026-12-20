@@ -64,5 +64,5 @@ internal static class PresignEndpoints
     }
 
     private static string? SignedContentType(StoragePresignTicket ticket)
-        => string.Equals(ticket.Method, "PUT", StringComparison.Ordinal) ? ticket.ContentType : null;
+        => string.Equals(ticket.Method, StoragePresignMethod.Put, StringComparison.Ordinal) ? ticket.ContentType : null;
 }

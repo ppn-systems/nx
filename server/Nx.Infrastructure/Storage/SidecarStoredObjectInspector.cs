@@ -52,7 +52,7 @@ public sealed class SidecarStoredObjectInspector : IStoredObjectInspector
         timeout.CancelAfter(s_callTimeout);
         try
         {
-            string? url = await this.PresignAsync("HEAD", organizationId, objectId, objectKey, timeout.Token).ConfigureAwait(false);
+            string? url = await this.PresignAsync(StoragePresignMethod.Head, organizationId, objectId, objectKey, timeout.Token).ConfigureAwait(false);
             if (url is null)
             {
                 return unavailable;
@@ -89,7 +89,7 @@ public sealed class SidecarStoredObjectInspector : IStoredObjectInspector
         timeout.CancelAfter(s_callTimeout);
         try
         {
-            string? url = await this.PresignAsync("DELETE", organizationId, objectId, objectKey, timeout.Token).ConfigureAwait(false);
+            string? url = await this.PresignAsync(StoragePresignMethod.Delete, organizationId, objectId, objectKey, timeout.Token).ConfigureAwait(false);
             if (url is null)
             {
                 return false;
