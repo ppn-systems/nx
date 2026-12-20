@@ -16,9 +16,13 @@ namespace Nx.Handlers.Session;
 
 internal sealed class ConnectionRegistry : IDisposable
 {
+    private static readonly IConnection[] s_noConnections = [];
+
     private readonly IConnectionHub _hub;
     private readonly Action<ulong>? _onConnectionRemoved;
     private readonly ConcurrentDictionary<ulong, ConnectionState> _states = new();
+    private readonly Lock _indexGate = new();
+    private readonly Dictionary<MemberKey, MemberConnections> _byMember = [];
 
     public ConnectionRegistry(IConnectionHub hub, Action<ulong>? onConnectionRemoved = null)
     {
@@ -61,7 +65,23 @@ internal sealed class ConnectionRegistry : IDisposable
 
         if (_states.TryGetValue(connection.ConnectionId, out ConnectionState? state))
         {
-            state.Principal = principal;
+            lock (this._indexGate)
+            {
+                // Bind only while the registry still maps this connection id to this very state, so a bind racing
+                // OnConnectionUnregistered cannot leave a stale index entry.
+                if (_states.TryGetValue(connection.ConnectionId, out ConnectionState? current)
+                    && ReferenceEquals(current, state))
+                {
+                    AuthenticatedPrincipal? previous = state.Principal;
+                    if (previous is not null)
+                    {
+                        this.RemoveFromIndex(new MemberKey(previous.OrganizationId, previous.MemberId), state);
+                    }
+
+                    state.Principal = principal;
+                    this.AddToIndex(new MemberKey(principal.OrganizationId, principal.MemberId), state);
+                }
+            }
         }
 
         connection.Level = principal.Permissions.AuthorityTier < PermissionLevel.GUEST
@@ -83,26 +103,32 @@ internal sealed class ConnectionRegistry : IDisposable
         OrganizationRole summaryRole = permissions.ToSummaryRole();
         OrganizationCapabilities summaryCapabilities = permissions.ToSummaryCapabilities();
 
-        foreach (ConnectionState state in _states.Values)
+        lock (this._indexGate)
         {
-            AuthenticatedPrincipal? principal = state.Principal;
-            if (principal is null
-                || principal.OrganizationId != organizationId
-                || principal.MemberId != memberId)
+            if (!this._byMember.TryGetValue(new MemberKey(organizationId, memberId), out MemberConnections? member))
             {
-                continue;
+                return;
             }
 
-            state.Principal = principal with
+            foreach (ConnectionState state in member.States)
             {
-                Role = summaryRole,
-                Capabilities = summaryCapabilities,
-                Permissions = permissions,
-            };
+                AuthenticatedPrincipal? principal = state.Principal;
+                if (principal is null)
+                {
+                    continue;
+                }
 
-            if (!state.Connection.IsDisposed)
-            {
-                state.Connection.Level = newLevel;
+                state.Principal = principal with
+                {
+                    Role = summaryRole,
+                    Capabilities = summaryCapabilities,
+                    Permissions = permissions,
+                };
+
+                if (!state.Connection.IsDisposed)
+                {
+                    state.Connection.Level = newLevel;
+                }
             }
         }
     }
@@ -151,7 +177,17 @@ internal sealed class ConnectionRegistry : IDisposable
     {
         if (_states.TryGetValue(connectionId, out ConnectionState? state))
         {
-            state.Principal = null;
+            lock (this._indexGate)
+            {
+                AuthenticatedPrincipal? previous = state.Principal;
+                if (previous is not null)
+                {
+                    this.RemoveFromIndex(new MemberKey(previous.OrganizationId, previous.MemberId), state);
+                }
+
+                state.Principal = null;
+            }
+
             if (!state.Connection.IsDisposed)
             {
                 state.Connection.Level = PermissionLevel.ESTABLISHED;
@@ -165,14 +201,22 @@ internal sealed class ConnectionRegistry : IDisposable
         MemberId memberId,
         DeviceSessionId sessionId)
     {
+        ConnectionState[] states;
+        lock (this._indexGate)
+        {
+            if (!this._byMember.TryGetValue(new MemberKey(organizationId, memberId), out MemberConnections? member))
+            {
+                return s_noConnections;
+            }
+
+            states = member.States;
+        }
+
         List<IConnection> matches = [];
-        foreach (ConnectionState state in _states.Values)
+        foreach (ConnectionState state in states)
         {
             AuthenticatedPrincipal? principal = state.Principal;
-            if (principal is not null
-                && principal.OrganizationId == organizationId
-                && principal.MemberId == memberId
-                && principal.DeviceSessionId == sessionId)
+            if (principal is not null && principal.DeviceSessionId == sessionId)
             {
                 matches.Add(state.Connection);
             }
@@ -181,29 +225,30 @@ internal sealed class ConnectionRegistry : IDisposable
         return matches;
     }
 
+    /// <summary>
+    /// Returns the live connections of one member of one organization. The result is an immutable snapshot that is
+    /// shared between callers and must be treated as read-only. Costs one dictionary lookup and no allocation.
+    /// </summary>
     public IReadOnlyList<IConnection> FindConnectionsByMember(
         OrganizationId organizationId,
         MemberId memberId)
     {
-        List<IConnection> matches = [];
-        foreach (ConnectionState state in _states.Values)
+        lock (this._indexGate)
         {
-            AuthenticatedPrincipal? principal = state.Principal;
-            if (principal is not null
-                && principal.OrganizationId == organizationId
-                && principal.MemberId == memberId)
-            {
-                matches.Add(state.Connection);
-            }
+            return this._byMember.TryGetValue(new MemberKey(organizationId, memberId), out MemberConnections? member)
+                ? member.Connections
+                : s_noConnections;
         }
-
-        return matches;
     }
 
     public void Dispose()
     {
         _hub.ConnectionUnregistered -= this.OnConnectionUnregistered;
-        _states.Clear();
+        lock (this._indexGate)
+        {
+            _states.Clear();
+            this._byMember.Clear();
+        }
     }
 
     private void OnConnectionUnregistered(IConnection connection)
@@ -213,7 +258,76 @@ internal sealed class ConnectionRegistry : IDisposable
             return;
         }
 
-        _ = _states.TryRemove(connection.ConnectionId, out _);
+        lock (this._indexGate)
+        {
+            if (_states.TryRemove(connection.ConnectionId, out ConnectionState? removed))
+            {
+                AuthenticatedPrincipal? principal = removed.Principal;
+                if (principal is not null)
+                {
+                    this.RemoveFromIndex(new MemberKey(principal.OrganizationId, principal.MemberId), removed);
+                }
+            }
+        }
+
         _onConnectionRemoved?.Invoke(connection.ConnectionId);
+    }
+
+    // Callers hold _indexGate. Copy-on-write: published arrays are never mutated.
+    private void AddToIndex(MemberKey key, ConnectionState state)
+    {
+        if (!this._byMember.TryGetValue(key, out MemberConnections? existing))
+        {
+            this._byMember[key] = new MemberConnections([state], [state.Connection]);
+            return;
+        }
+
+        int length = existing.States.Length;
+        ConnectionState[] states = new ConnectionState[length + 1];
+        IConnection[] connections = new IConnection[length + 1];
+        Array.Copy(existing.States, states, length);
+        Array.Copy(existing.Connections, connections, length);
+        states[length] = state;
+        connections[length] = state.Connection;
+        this._byMember[key] = new MemberConnections(states, connections);
+    }
+
+    // Callers hold _indexGate.
+    private void RemoveFromIndex(MemberKey key, ConnectionState state)
+    {
+        if (!this._byMember.TryGetValue(key, out MemberConnections? existing))
+        {
+            return;
+        }
+
+        int index = Array.IndexOf(existing.States, state);
+        if (index < 0)
+        {
+            return;
+        }
+
+        int length = existing.States.Length;
+        if (length == 1)
+        {
+            _ = this._byMember.Remove(key);
+            return;
+        }
+
+        ConnectionState[] states = new ConnectionState[length - 1];
+        IConnection[] connections = new IConnection[length - 1];
+        Array.Copy(existing.States, 0, states, 0, index);
+        Array.Copy(existing.States, index + 1, states, index, length - index - 1);
+        Array.Copy(existing.Connections, 0, connections, 0, index);
+        Array.Copy(existing.Connections, index + 1, connections, index, length - index - 1);
+        this._byMember[key] = new MemberConnections(states, connections);
+    }
+
+    private readonly record struct MemberKey(OrganizationId OrganizationId, MemberId MemberId);
+
+    private sealed class MemberConnections(ConnectionState[] states, IConnection[] connections)
+    {
+        public ConnectionState[] States { get; } = states;
+
+        public IConnection[] Connections { get; } = connections;
     }
 }

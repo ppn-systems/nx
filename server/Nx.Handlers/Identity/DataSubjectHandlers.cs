@@ -3,11 +3,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -45,27 +43,32 @@ public sealed class DataSubjectHandlers
     [PacketRateLimit(10, 60)]
     [PacketTimeout(5_000)]
     // No [RequirePermission]: the service returns Forbidden so the typed reply carries Status.
-    public async ValueTask HandleCreateDataSubjectRequestAsync(IPacketContext<CreateDataSubjectRequest> context)
+    public ValueTask HandleCreateDataSubjectRequestAsync(IPacketContext<CreateDataSubjectRequest> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
 
         // The typed confirmation is never kept: capture it and drop the packet's reference immediately.
         string confirmation = context.Packet.Confirmation;
         context.Packet.Confirmation = string.Empty;
 
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await SendCreateReplyAsync(sender, OpStatus.Unauthorized, Guid.Empty, ct).ConfigureAwait(false);
-            return;
-        }
-
-        (OpStatus status, Guid requestId) = await _service
-            .CreateAsync(rc, context.Packet.Kind, context.Packet.TargetMemberId, context.Packet.TargetContactId, confirmation, ct)
-            .ConfigureAwait(false);
-        await SendCreateReplyAsync(sender, status, requestId, ct).ConfigureAwait(false);
+        DataSubjectRequestKind kind = context.Packet.Kind;
+        Guid targetMemberId = context.Packet.TargetMemberId;
+        Guid targetContactId = context.Packet.TargetContactId;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<CreateDataSubjectRequest, CreateDataSubjectRequestReply, (IDataSubjectService Service, DataSubjectRequestKind Kind, Guid TargetMemberId, Guid TargetContactId, string Confirmation), (OpStatus Status, Guid RequestId)>(
+            context,
+            this._registry,
+            (this._service, kind, targetMemberId, targetContactId, confirmation),
+            static (rc, state, ct) => state.Service.CreateAsync(rc, state.Kind, state.TargetMemberId, state.TargetContactId, state.Confirmation, ct),
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.RequestId = res.RequestId;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.RequestId = Guid.Empty;
+            });
     }
 
     /// <summary>Opcode <c>0x104C</c>. Lists data-subject requests, newest first.</summary>
@@ -74,23 +77,33 @@ public sealed class DataSubjectHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 60)]
     [PacketTimeout(5_000)]
-    public async ValueTask HandleListDataSubjectRequestsAsync(IPacketContext<ListDataSubjectRequests> context)
+    public ValueTask HandleListDataSubjectRequestsAsync(IPacketContext<ListDataSubjectRequests> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await SendListReplyAsync(sender, OpStatus.Unauthorized, [], ct).ConfigureAwait(false);
-            return;
-        }
-
-        (OpStatus status, IReadOnlyList<DataSubjectRequestView> items) = await _service
-            .ListAsync(rc, context.Packet.Limit, context.Packet.BeforeRequestId, ct)
-            .ConfigureAwait(false);
-        await SendListReplyAsync(sender, status, ToWire(items), ct).ConfigureAwait(false);
+        int limit = context.Packet.Limit;
+        Guid before = context.Packet.BeforeRequestId;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListDataSubjectRequests, ListDataSubjectRequestsReply, (IDataSubjectService Service, int Limit, Guid Before), (OpStatus Status, DataSubjectRequestWire[] Items)>(
+            context,
+            this._registry,
+            (this._service, limit, before),
+            static async (rc, state, ct) =>
+            {
+                (OpStatus status, IReadOnlyList<DataSubjectRequestView> items) = await state.Service
+                    .ListAsync(rc, state.Limit, state.Before, ct)
+                    .ConfigureAwait(false);
+                return (status, ToWire(items));
+            },
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.Items = res.Items;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.Items = [];
+            });
     }
 
     /// <summary>Opcode <c>0x104E</c>. Returns a short-lived download URL of a completed export.</summary>
@@ -99,29 +112,36 @@ public sealed class DataSubjectHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(10, 60)]
     [PacketTimeout(5_000)]
-    public async ValueTask HandleGetDataSubjectExportDownloadAsync(IPacketContext<GetDataSubjectExportDownload> context)
+    public ValueTask HandleGetDataSubjectExportDownloadAsync(IPacketContext<GetDataSubjectExportDownload> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await SendDownloadReplyAsync(sender, OpStatus.Unauthorized, string.Empty, 0, string.Empty, ct).ConfigureAwait(false);
-            return;
-        }
-
-        (OpStatus status, string url, DateTimeOffset expiresAt, string fileName) = await _service
-            .GetExportDownloadAsync(rc, context.Packet.RequestId, ct)
-            .ConfigureAwait(false);
-        await SendDownloadReplyAsync(
-            sender,
-            status,
-            url,
-            status == OpStatus.Ok ? expiresAt.ToUnixTimeMilliseconds() : 0,
-            fileName,
-            ct).ConfigureAwait(false);
+        Guid requestId = context.Packet.RequestId;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetDataSubjectExportDownload, GetDataSubjectExportDownloadReply, (IDataSubjectService Service, Guid RequestId), (OpStatus Status, string Url, long ExpiresAtUnixMs, string FileName)>(
+            context,
+            this._registry,
+            (this._service, requestId),
+            static async (rc, state, ct) =>
+            {
+                (OpStatus status, string url, DateTimeOffset expiresAt, string fileName) = await state.Service
+                    .GetExportDownloadAsync(rc, state.RequestId, ct)
+                    .ConfigureAwait(false);
+                return (status, url, status == OpStatus.Ok ? expiresAt.ToUnixTimeMilliseconds() : 0, fileName);
+            },
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.Url = res.Url;
+                reply.ExpiresAtUnixMs = res.ExpiresAtUnixMs;
+                reply.FileName = res.FileName;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.Url = string.Empty;
+                reply.ExpiresAtUnixMs = 0;
+                reply.FileName = string.Empty;
+            });
     }
 
     private static DataSubjectRequestWire[] ToWire(IReadOnlyList<DataSubjectRequestView> items)
@@ -147,44 +167,4 @@ public sealed class DataSubjectHandlers
         return result;
     }
 
-    private static ValueTask SendCreateReplyAsync(IPacketSender sender, OpStatus status, Guid requestId, CancellationToken ct)
-        => PacketReplies.ReplyAsync<CreateDataSubjectRequestReply, (OpStatus Status, Guid RequestId)>(
-            sender,
-            (status, requestId),
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.RequestId = state.RequestId;
-            },
-            ct);
-
-    private static ValueTask SendListReplyAsync(IPacketSender sender, OpStatus status, DataSubjectRequestWire[] items, CancellationToken ct)
-        => PacketReplies.ReplyAsync<ListDataSubjectRequestsReply, (OpStatus Status, DataSubjectRequestWire[] Items)>(
-            sender,
-            (status, items),
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.Items = state.Items;
-            },
-            ct);
-
-    private static ValueTask SendDownloadReplyAsync(
-        IPacketSender sender,
-        OpStatus status,
-        string url,
-        long expiresAtUnixMs,
-        string fileName,
-        CancellationToken ct)
-        => PacketReplies.ReplyAsync<GetDataSubjectExportDownloadReply, (OpStatus Status, string Url, long ExpiresAtUnixMs, string FileName)>(
-            sender,
-            (status, url, expiresAtUnixMs, fileName),
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.Url = state.Url;
-                reply.ExpiresAtUnixMs = state.ExpiresAtUnixMs;
-                reply.FileName = state.FileName;
-            },
-            ct);
 }

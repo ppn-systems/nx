@@ -2,11 +2,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Context;
 using Nx.Abstractions.Push;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -45,33 +43,26 @@ public sealed class PushDeviceHandlers
     [PacketRateLimit(10, 60)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleRegisterPushDeviceAsync(IPacketContext<RegisterPushDevice> context)
+    public ValueTask HandleRegisterPushDeviceAsync(IPacketContext<RegisterPushDevice> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        CancellationToken ct = context.CancellationToken;
-        RegisterPushDevice packet = context.Packet;
-        RegisterPushDeviceOutcome outcome;
-
-        if (_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            RegisterPushDeviceCommand command = BuildCommand(packet);
-            outcome = await _service.RegisterAsync(rc, command, ct).ConfigureAwait(false);
-        }
-        else
-        {
-            outcome = new RegisterPushDeviceOutcome(OpStatus.Unauthorized, Guid.Empty);
-        }
-
-        await PacketReplies.ReplyAsync<RegisterPushDeviceReply, RegisterPushDeviceOutcome>(
-            context.Sender,
-            outcome,
-            static (reply, state) =>
+        RegisterPushDeviceCommand command = BuildCommand(context.Packet);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<RegisterPushDevice, RegisterPushDeviceReply, (IPushDeviceService Service, RegisterPushDeviceCommand Command), RegisterPushDeviceOutcome>(
+            context,
+            this._registry,
+            (this._service, command),
+            static (rc, state, ct) => state.Service.RegisterAsync(rc, state.Command, ct),
+            static (reply, res) =>
             {
-                reply.Status = state.Status;
-                reply.PushDeviceId = state.DeviceId;
+                reply.Status = res.Status;
+                reply.PushDeviceId = res.DeviceId;
             },
-            ct).ConfigureAwait(false);
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.PushDeviceId = Guid.Empty;
+            });
     }
 
     /// <summary>Opcode <c>0x1022</c>. Unregisters one of the caller's push devices.</summary>
