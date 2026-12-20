@@ -137,6 +137,9 @@ public static class OmnichannelOpCode
     /// <summary>Client request reacting to a message. Replies with <c>MutationResult</c>.</summary>
     public const ushort ReactMessage = 0x4064;
 
+    /// <summary>Client request recalling an agent-sent message for both sides. Replies with <c>MutationResult</c>.</summary>
+    public const ushort RecallChannelMessage = 0x4065;
+
     /// <summary>Unsolicited server push reporting Zalo QR login progress.</summary>
     public const ushort ZaloQrLoginUpdatedEvent = 0x4800;
 

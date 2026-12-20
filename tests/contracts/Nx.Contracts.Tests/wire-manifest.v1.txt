@@ -166,6 +166,7 @@
 0x4054 Nx.Contracts.Omnichannel.C2S.UpdateContact | 0:ContactId:Guid | 1:DisplayName:String | 2:Phone:String
 0x4058 Nx.Contracts.Omnichannel.C2S.MergeContacts | 0:TargetContactId:Guid | 1:SourceContactIds:Guid[]
 0x4064 Nx.Contracts.Omnichannel.C2S.ReactMessage | 0:ConversationId:Guid | 1:MessageId:Guid | 2:Reaction:Reaction
+0x4065 Nx.Contracts.Omnichannel.C2S.RecallChannelMessage | 0:ConversationId:Guid | 1:MessageId:Guid
 0x4800 Nx.Contracts.Omnichannel.S2C.ZaloQrLoginUpdatedEvent | 0:LoginId:Guid | 1:Status:ZaloQrLoginStatus | 2:QrImagePngBase64:String | 3:ExpiresAtUnixMs:Int64 | 4:ChannelAccountId:Guid | 5:DisplayName:String
 0x4801 Nx.Contracts.Omnichannel.S2C.ChannelAccountStatusChangedEvent | 0:Account:ChannelAccountWire
 0x4802 Nx.Contracts.Omnichannel.S2C.ChannelMessageEvent | 0:Message:ChannelMessageWire

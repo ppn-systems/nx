@@ -148,6 +148,78 @@ public sealed class ZaloMessageActionTests : IDisposable
         _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, seen.Id, ConnectorCommandState.Failed, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
+    private const string RecallJson = "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\",\"cliMsgId\":\"cli-77\"}";
+
+    [Fact]
+    public async Task RecallCommand_CallsUndoOnce_ThenMarksMessageRecalledByProviderId()
+    {
+        ConnectorCommandRecord recall = this.Command(ConnectorCommandKind.Recall, RecallJson, _time.GetUtcNow().AddSeconds(60));
+        ZaloCommandProcessor processor = this.Processor(recall);
+
+        await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
+        await processor.WhenIdleAsync().ConfigureAwait(true);
+
+        _ = _api.Received(1).UndoMessageAsync(Arg.Any<ZaloSession>(), "thread-9", "msg-77", "cli-77", Arg.Any<CancellationToken>());
+        _ = _states.Received(1).MarkRecalledByProviderIdAsync(_organization, _account, "thread-9", "msg-77", _time.GetUtcNow(), Arg.Any<CancellationToken>());
+        _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, recall.Id, ConnectorCommandState.Succeeded, Arg.Is<string>(r => r.Contains("recalled", StringComparison.Ordinal)), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecallCommand_WhenZaloRefuses_DoesNotMarkRecalled_AndFailsOnce()
+    {
+        ConnectorCommandRecord recall = this.Command(ConnectorCommandKind.Recall, RecallJson, _time.GetUtcNow().AddSeconds(60));
+        _ = _api.UndoMessageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ZaloApiException("boom", 5));
+        ZaloCommandProcessor processor = this.Processor(recall);
+
+        await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
+        await processor.WhenIdleAsync().ConfigureAwait(true);
+
+        _ = _api.Received(1).UndoMessageAsync(Arg.Any<ZaloSession>(), "thread-9", "msg-77", "cli-77", Arg.Any<CancellationToken>());
+        _ = _states.DidNotReceiveWithAnyArgs().MarkRecalledByProviderIdAsync(default, default, default!, default!, default, default);
+        _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, recall.Id, ConnectorCommandState.Failed, Arg.Is<string>(r => r.Contains("provider_error", StringComparison.Ordinal)), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExpiredRecallCommand_MakesNoProviderCall()
+    {
+        ConnectorCommandRecord recall = this.Command(ConnectorCommandKind.Recall, RecallJson, _time.GetUtcNow().AddSeconds(-1));
+        ZaloCommandProcessor processor = this.Processor(recall);
+
+        await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
+        await processor.WhenIdleAsync().ConfigureAwait(true);
+
+        _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default!, default!, default);
+        _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, recall.Id, ConnectorCommandState.Expired, Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecallCommand_WithoutCliMsgId_FailsInvalidRequest_WithoutProviderCall()
+    {
+        ConnectorCommandRecord recall = this.Command(ConnectorCommandKind.Recall, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\"}", _time.GetUtcNow().AddSeconds(60));
+        ZaloCommandProcessor processor = this.Processor(recall);
+
+        await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
+        await processor.WhenIdleAsync().ConfigureAwait(true);
+
+        _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default!, default!, default);
+        _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, recall.Id, ConnectorCommandState.Failed, Arg.Is<string>(r => r.Contains("invalid_request", StringComparison.Ordinal)), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecallCommand_WithoutSession_FailsAccountNotActive()
+    {
+        ConnectorCommandRecord recall = this.Command(ConnectorCommandKind.Recall, RecallJson, _time.GetUtcNow().AddSeconds(60));
+        _ = _sessions.GetSession(_account).Returns((ZaloSession?)null);
+        ZaloCommandProcessor processor = this.Processor(recall);
+
+        await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
+        await processor.WhenIdleAsync().ConfigureAwait(true);
+
+        _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default!, default!, default);
+        _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, recall.Id, ConnectorCommandState.Failed, Arg.Is<string>(r => r.Contains("account_not_active", StringComparison.Ordinal)), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public void InboundMapper_DoesNotEmitRecallOrReactionPayloads_BecauseZaloNetDoesNotSurfaceThem()
     {
@@ -202,6 +274,7 @@ public sealed class ZaloMessageActionTests : IDisposable
         return new ZaloCommandProcessor(
             _accounts,
             _commands,
+            _states,
             Substitute.For<IZaloClientFactory>(),
             _api,
             _protector,

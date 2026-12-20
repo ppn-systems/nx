@@ -20,4 +20,7 @@ public enum ConnectorCommandKind : short
 
     /// <summary>Mark a customer thread seen up to a provider message (ephemeral, never retried).</summary>
     Seen = 11,
+
+    /// <summary>Recall an agent-sent message for both sides (never retried).</summary>
+    Recall = 12,
 }

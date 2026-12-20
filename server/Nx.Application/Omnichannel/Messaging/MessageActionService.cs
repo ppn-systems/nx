@@ -16,7 +16,7 @@ using Nx.Domain.Omnichannel;
 namespace Nx.Application.Omnichannel.Messaging;
 
 /// <summary>
-/// Provider-visible omnichannel message actions (reaction, seen). Permissions are re-checked for every
+/// Provider-visible omnichannel message actions (reaction, recall, seen). Permissions are re-checked for every
 /// operation. Seen throttle state lives in this instance, so exactly one instance must exist per process.
 /// </summary>
 public sealed class MessageActionService : IMessageActionService
@@ -25,6 +25,7 @@ public sealed class MessageActionService : IMessageActionService
     public static readonly TimeSpan SeenThrottle = TimeSpan.FromSeconds(5);
 
     private static readonly TimeSpan s_ephemeralLifetime = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_recallLifetime = TimeSpan.FromSeconds(60);
     private const int MaxThrottleEntries = 20_000;
 
     private readonly IConversationStore _conversations;
@@ -117,6 +118,94 @@ public sealed class MessageActionService : IMessageActionService
             .ConfigureAwait(false);
         return queued is null ? OpStatus.NotFound : OpStatus.Ok;
     }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> RecallMessageAsync(RequestContext context, Guid conversationId, Guid messageId, CancellationToken ct = default)
+    {
+        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return gate;
+        }
+
+        if (conversationId == Guid.Empty || messageId == Guid.Empty)
+        {
+            return OpStatus.Invalid;
+        }
+
+        ConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
+        if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
+        {
+            return OpStatus.NotFound;
+        }
+
+        ChannelMessageRecord? message = await _messages.GetMessageAsync(context.OrganizationId, messageId, ct).ConfigureAwait(false);
+        if (message is null || message.ConversationId != conversationId)
+        {
+            return OpStatus.NotFound;
+        }
+
+        ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
+        if (account is null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        RecallDecision decision = OutboundRecallPolicy.Decide(
+            new RecallSubject(
+                account.Kind,
+                message.Direction,
+                message.SenderMemberId,
+                message.DeliveryState,
+                OutboundMessageRules.HasProviderIds(message),
+                message.CreatedAt,
+                message.RecalledAt),
+            context.MemberId.Value,
+            CallerAccessGuard.HasAssign(context),
+            now);
+        if (decision == RecallDecision.AlreadyRecalled)
+        {
+            return OpStatus.Ok;
+        }
+
+        if (decision != RecallDecision.Allowed)
+        {
+            return Map(decision);
+        }
+
+        if (account.State != ChannelAccountState.Active)
+        {
+            return OpStatus.Unavailable;
+        }
+
+        // Provider ids only (thread, message, client message); never the message body.
+        _ = await _commands.CreateConnectorCommandAsync(
+            new ConnectorCommandRecord
+            {
+                OrganizationId = context.OrganizationId,
+                Id = Guid.CreateVersion7(),
+                ChannelKind = account.Kind,
+                ChannelAccountId = account.Id,
+                Kind = ConnectorCommandKind.Recall,
+                State = ConnectorCommandState.Pending,
+                RequestedByMemberId = context.MemberId,
+                ResultJson = BuildThreadPayload(conversation.ProviderThreadId, message.ProviderMessageId, message.ProviderCliMessageId),
+                ExpiresAt = now.Add(s_recallLifetime),
+            },
+            ct).ConfigureAwait(false);
+        return OpStatus.Ok;
+    }
+
+    private static OpStatus Map(RecallDecision decision)
+        => decision switch
+        {
+            RecallDecision.Allowed or RecallDecision.AlreadyRecalled => OpStatus.Ok,
+            RecallDecision.NotAuthorised => OpStatus.Forbidden,
+            RecallDecision.NotDelivered => OpStatus.Conflict,
+            RecallDecision.ChannelUnsupported or RecallDecision.NotRecallable or RecallDecision.WindowExpired => OpStatus.Invalid,
+            _ => OpStatus.Invalid,
+        };
 
     /// <inheritdoc />
     public async Task<OpStatus> MarkReadAsync(RequestContext context, Guid conversationId, long upToSeq, CancellationToken ct = default)
@@ -218,7 +307,7 @@ public sealed class MessageActionService : IMessageActionService
     }
 
     // Provider ids only (thread and message identifiers); never message text. AOT-safe: no reflection serializer.
-    private static string BuildThreadPayload(string threadId, string? lastMessageId)
+    private static string BuildThreadPayload(string threadId, string? lastMessageId, string? cliMessageId = null)
     {
         using System.IO.MemoryStream buffer = new();
         using (System.Text.Json.Utf8JsonWriter writer = new(buffer))
@@ -228,6 +317,11 @@ public sealed class MessageActionService : IMessageActionService
             if (lastMessageId is not null)
             {
                 writer.WriteString("msgId", lastMessageId);
+            }
+
+            if (cliMessageId is not null)
+            {
+                writer.WriteString("cliMsgId", cliMessageId);
             }
 
             writer.WriteEndObject();

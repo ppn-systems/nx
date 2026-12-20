@@ -125,6 +125,10 @@ public sealed class OmnichannelService : IOmnichannelService
         => _actions.ReactMessageAsync(context, conversationId, messageId, reaction, ct);
 
     /// <inheritdoc />
+    public Task<OpStatus> RecallMessageAsync(RequestContext context, Guid conversationId, Guid messageId, CancellationToken ct = default)
+        => _actions.RecallMessageAsync(context, conversationId, messageId, ct);
+
+    /// <inheritdoc />
     public Task<OpStatus> MarkReadAsync(RequestContext context, Guid conversationId, long upToSeq, CancellationToken ct = default)
         => _actions.MarkReadAsync(context, conversationId, upToSeq, ct);
 }

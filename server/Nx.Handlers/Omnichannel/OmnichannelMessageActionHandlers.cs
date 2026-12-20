@@ -15,7 +15,7 @@ using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Omnichannel;
 
-/// <summary>Handlers for reacting to messages on omnichannel conversations.</summary>
+/// <summary>Handlers for reacting to and recalling messages on omnichannel conversations.</summary>
 [PacketHandler("Nx.OmnichannelMessageActions")]
 public sealed class OmnichannelMessageActionHandlers
 {
@@ -48,5 +48,24 @@ public sealed class OmnichannelMessageActionHandlers
             _registry,
             (_service, conversationId, messageId, reaction),
             static (rc, state, ct) => state._service.ReactMessageAsync(rc, state.conversationId, state.messageId, state.reaction, ct));
+    }
+
+    /// <summary>Opcode <c>0x4065</c>. Recalls an agent-sent message for both sides.</summary>
+    [PacketOpcode(OmnichannelOpCode.RecallChannelMessage)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(30, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.OmnichannelConversationHandle)]
+    public ValueTask HandleRecallChannelMessageAsync(IPacketContext<RecallChannelMessage> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Guid conversationId = context.Packet.ConversationId;
+        Guid messageId = context.Packet.MessageId;
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_service, conversationId, messageId),
+            static (rc, state, ct) => state._service.RecallMessageAsync(rc, state.conversationId, state.messageId, ct));
     }
 }
