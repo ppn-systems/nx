@@ -2,11 +2,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -43,26 +41,36 @@ public sealed class PrivacyNoticeHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 60)]
     [PacketTimeout(5_000)]
-    public async ValueTask HandleGetPrivacyNoticeStatusAsync(IPacketContext<GetPrivacyNoticeStatus> context)
+    public ValueTask HandleGetPrivacyNoticeStatusAsync(IPacketContext<GetPrivacyNoticeStatus> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await SendReplyAsync(sender, OpStatus.Unauthorized, 0, 0, ct).ConfigureAwait(false);
-            return;
-        }
-
-        (OpStatus status, PrivacyAckRecord? latest) = await _service.GetStatusAsync(rc, ct).ConfigureAwait(false);
-        await SendReplyAsync(
-            sender,
-            status,
-            latest?.Version ?? 0,
-            latest is null ? 0 : latest.AcknowledgedAt.ToUnixTimeMilliseconds(),
-            ct).ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetPrivacyNoticeStatus, GetPrivacyNoticeStatusReply, IPrivacyNoticeService, (OpStatus Status, int Acknowledged, long AtMs)>(
+            context,
+            this._registry,
+            this._service,
+            static async (rc, service, ct) =>
+            {
+                (OpStatus status, PrivacyAckRecord? latest) = await service.GetStatusAsync(rc, ct).ConfigureAwait(false);
+                return (
+                    status,
+                    latest?.Version ?? 0,
+                    latest is null ? 0 : latest.AcknowledgedAt.ToUnixTimeMilliseconds());
+            },
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.CurrentVersion = res.Status == OpStatus.Ok ? PrivacyNoticePolicy.CurrentVersion : 0;
+                reply.AcknowledgedVersion = res.Acknowledged;
+                reply.AcknowledgedAtUnixMs = res.AtMs;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.CurrentVersion = 0;
+                reply.AcknowledgedVersion = 0;
+                reply.AcknowledgedAtUnixMs = 0;
+            });
     }
 
     /// <summary>Opcode <c>0x103E</c>. Records the caller's acknowledgement of the current notice version.</summary>
@@ -83,21 +91,4 @@ public sealed class PrivacyNoticeHandlers
             static (rc, state, ct) => state._service.AcknowledgeAsync(rc, state.version, ct));
     }
 
-    private static ValueTask SendReplyAsync(
-        IPacketSender sender,
-        OpStatus status,
-        int acknowledgedVersion,
-        long acknowledgedAtUnixMs,
-        CancellationToken ct)
-        => PacketReplies.ReplyAsync<GetPrivacyNoticeStatusReply, (OpStatus Status, int Acknowledged, long AtMs)>(
-            sender,
-            (status, acknowledgedVersion, acknowledgedAtUnixMs),
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.CurrentVersion = state.Status == OpStatus.Ok ? PrivacyNoticePolicy.CurrentVersion : 0;
-                reply.AcknowledgedVersion = state.Acknowledged;
-                reply.AcknowledgedAtUnixMs = state.AtMs;
-            },
-            ct);
 }

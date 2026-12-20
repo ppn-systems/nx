@@ -109,15 +109,15 @@ public sealed class MemberAccountService : IMemberAccountService
             ? null
             : command.RoleExpiresAtUtc;
 
-        (OpStatus resolveStatus, List<MemberRoleAssignment> assignments, List<MemberAssignedRole> assignedRoles) =
+        AssignableRolesResolution resolution =
             RoleAuthorizationPolicy.ResolveAssignableRoles(context.Permissions, catalog, requestedSlugs, requestedExpires, now);
 
-        if (resolveStatus != OpStatus.Ok)
+        if (resolution.Status != OpStatus.Ok)
         {
-            return new ProvisionMemberOutcome(resolveStatus, default);
+            return new ProvisionMemberOutcome(resolution.Status, default);
         }
 
-        EffectivePermissionSet effective = EffectivePermissionSet.FromAssignedRoles(assignedRoles, catalog, now);
+        EffectivePermissionSet effective = resolution.Effective;
 
         MemberId memberId = MemberId.NewVersion7();
         MemberRecord member = new()
@@ -143,7 +143,7 @@ public sealed class MemberAccountService : IMemberAccountService
             targetMemberId: memberId);
 
         await _credentialStore
-            .CreateProvisionedMemberAsync(context.OrganizationId, member, assignments, audit, ct)
+            .CreateProvisionedMemberAsync(context.OrganizationId, member, resolution.Assignments, audit, ct)
             .ConfigureAwait(false);
 
         return new ProvisionMemberOutcome(OpStatus.Ok, memberId);

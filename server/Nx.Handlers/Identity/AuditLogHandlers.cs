@@ -3,12 +3,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -46,48 +43,39 @@ public sealed class AuditLogHandlers
     [PacketTimeout(5_000)]
     // No [RequirePermission]: OrganizationScopeMiddleware would answer with MutationResult; AuditLogService enforces
     // compliance.audit.read and replies with ListAuditLogReply(Status = Forbidden).
-    public async ValueTask HandleListAuditLogAsync(IPacketContext<ListAuditLog> context)
+    public ValueTask HandleListAuditLogAsync(IPacketContext<ListAuditLog> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         ListAuditLog packet = context.Packet;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListAuditLog, ListAuditLogReply, (IAuditLogService Service, ListAuditLog Packet), (OpStatus Status, AuditEntryWire[] Entries, bool HasMore)>(
+            context,
+            this._registry,
+            (this._auditLogService, packet),
+            static async (rc, state, ct) =>
+            {
+                if (!IdentityWireMapper.TryToAuditLogQuery(state.Packet, out AuditLogQuery query))
+                {
+                    return (OpStatus.Invalid, [], false);
+                }
 
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await SendReplyAsync(sender, OpStatus.Unauthorized, [], false, ct).ConfigureAwait(false);
-            return;
-        }
-
-        if (!IdentityWireMapper.TryToAuditLogQuery(packet, out AuditLogQuery query))
-        {
-            await SendReplyAsync(sender, OpStatus.Invalid, [], false, ct).ConfigureAwait(false);
-            return;
-        }
-
-        (OpStatus status, IReadOnlyList<AuditLogListItem> items, bool hasMore) = await _auditLogService
-            .ListAsync(rc, query, ct)
-            .ConfigureAwait(false);
-
-        await SendReplyAsync(sender, status, IdentityWireMapper.ToWireAuditEntries(items), hasMore, ct).ConfigureAwait(false);
+                (OpStatus status, IReadOnlyList<AuditLogListItem> items, bool hasMore) = await state.Service
+                    .ListAsync(rc, query, ct)
+                    .ConfigureAwait(false);
+                return (status, IdentityWireMapper.ToWireAuditEntries(items), hasMore);
+            },
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.Entries = res.Entries;
+                reply.HasMore = res.HasMore;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.Entries = [];
+                reply.HasMore = false;
+            });
     }
 
-    private static ValueTask SendReplyAsync(
-        IPacketSender sender,
-        OpStatus status,
-        AuditEntryWire[] entries,
-        bool hasMore,
-        CancellationToken ct)
-        => PacketReplies.ReplyAsync<ListAuditLogReply, (OpStatus Status, AuditEntryWire[] Entries, bool HasMore)>(
-            sender,
-            (status, entries, hasMore),
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.Entries = state.Entries;
-                reply.HasMore = state.HasMore;
-            },
-            ct);
 }

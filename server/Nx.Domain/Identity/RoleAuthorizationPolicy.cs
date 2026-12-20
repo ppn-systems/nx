@@ -154,7 +154,7 @@ public static class RoleAuthorizationPolicy
     /// <summary>
     /// Validates and resolves requested role slugs and optional expiration timestamps against caller authority.
     /// </summary>
-    public static (OpStatus Status, List<MemberRoleAssignment> Assignments, List<MemberAssignedRole> AssignedRoles) ResolveAssignableRoles(
+    public static AssignableRolesResolution ResolveAssignableRoles(
         EffectivePermissionSet callerPermissions,
         IReadOnlyList<OrganizationRoleDefinition> catalog,
         IReadOnlyList<string> requestedSlugs,
@@ -167,13 +167,13 @@ public static class RoleAuthorizationPolicy
 
         if (requestedSlugs.Count > MaxRolesPerMember)
         {
-            return (OpStatus.Invalid, [], []);
+            return AssignableRolesResolution.Rejected(OpStatus.Invalid);
         }
 
         bool hasExpiryArray = requestedExpiresAtUtc is { Count: > 0 };
         if (requestedExpiresAtUtc is { Count: > 0 } expiryCheck && expiryCheck.Count != requestedSlugs.Count)
         {
-            return (OpStatus.Invalid, [], []);
+            return AssignableRolesResolution.Rejected(OpStatus.Invalid);
         }
 
         Dictionary<string, CompiledRole> compiledCatalog = RoleHierarchyCompiler.CompileCatalog(catalog);
@@ -187,19 +187,19 @@ public static class RoleAuthorizationPolicy
             OrganizationRoleDefinition? match = FindRoleBySlug(catalog, slug);
             if (match is null)
             {
-                return (OpStatus.Invalid, [], []);
+                return AssignableRolesResolution.Rejected(OpStatus.Invalid);
             }
 
             DateTimeOffset? expiresAt = hasExpiryArray && requestedExpiresAtUtc is { } expiries ? expiries[i] : null;
             if (expiresAt is { } exp && exp <= nowUtc)
             {
-                return (OpStatus.Invalid, [], []);
+                return AssignableRolesResolution.Rejected(OpStatus.Invalid);
             }
 
             if (!HasStrictPriorityAuthority(callerPermissions, match.Priority)
                 || !CallerHoldsAllRolePermissions(callerPermissions, compiledCatalog[match.Slug]))
             {
-                return (OpStatus.Forbidden, [], []);
+                return AssignableRolesResolution.Rejected(OpStatus.Forbidden);
             }
 
             if (seen.Add(match.Id))
@@ -211,10 +211,11 @@ public static class RoleAuthorizationPolicy
 
         if (assignments.Count == 0)
         {
-            return (OpStatus.Invalid, [], []);
+            return AssignableRolesResolution.Rejected(OpStatus.Invalid);
         }
 
-        return (OpStatus.Ok, assignments, assignedRoles);
+        EffectivePermissionSet effective = EffectivePermissionSet.FromAssignedRoles(assignedRoles, compiledCatalog, nowUtc);
+        return new AssignableRolesResolution(OpStatus.Ok, assignments, assignedRoles, effective);
     }
 
     /// <summary>Finds a role definition by its case-insensitive slug.</summary>

@@ -148,11 +148,18 @@ internal static class IdentitySql
         RETURNING permission_epoch;
         """;
 
-    public const string EnsureSystemRole =
+    /// <summary>
+    /// Set-based system-role seed. Permissions and inherits travel as one newline-joined text per role
+    /// (the store rejects any node containing a newline before encoding).
+    /// </summary>
+    public const string EnsureSystemRoles =
         """
         INSERT INTO organization_role (
             organization_id, id, slug, display_name, priority, authority_tier, is_system, permissions, inherits, created_at)
-        VALUES ($1, $2, $3, $4, $5, $6, true, $7, $8, $9)
+        SELECT $1::uuid, r.id, r.slug, r.display_name, r.priority, r.authority_tier, true,
+               string_to_array(r.permissions, E'\n'), string_to_array(r.inherits, E'\n'), r.created_at
+        FROM unnest($2::uuid[], $3::text[], $4::text[], $5::smallint[], $6::smallint[], $7::text[], $8::text[], $9::timestamptz[])
+            AS r(id, slug, display_name, priority, authority_tier, permissions, inherits, created_at)
         ON CONFLICT (organization_id, slug) DO UPDATE
             SET permissions = EXCLUDED.permissions,
                 inherits = EXCLUDED.inherits
@@ -162,13 +169,13 @@ internal static class IdentitySql
         RETURNING id, (xmax <> 0) AS grants_changed;
         """;
 
-    /// <summary>Bumps <c>permission_epoch</c> of every member assigned the role whose grants were just synced.</summary>
-    public const string BumpEpochForRoleHolders =
+    /// <summary>Bumps <c>permission_epoch</c> of every member assigned any role whose grants were just synced.</summary>
+    public const string BumpEpochForRolesHolders =
         """
         UPDATE member
         SET permission_epoch = permission_epoch + 1
         WHERE organization_id = $1
-          AND id IN (SELECT member_id FROM member_role WHERE organization_id = $1 AND role_id = $2);
+          AND id IN (SELECT member_id FROM member_role WHERE organization_id = $1 AND role_id = ANY($2::uuid[]));
         """;
 
     public const string ListOrganizationRoles =
@@ -246,10 +253,11 @@ internal static class IdentitySql
         WHERE organization_id = $1 AND member_id = $2;
         """;
 
-    public const string InsertMemberRole =
+    public const string InsertMemberRoles =
         """
         INSERT INTO member_role (organization_id, member_id, role_id, assigned_at, expires_at)
-        VALUES ($1, $2, $3, $4, $5)
+        SELECT $1::uuid, $2::uuid, a.role_id, $3::timestamptz, a.expires_at
+        FROM unnest($4::uuid[], $5::timestamptz[]) AS a(role_id, expires_at)
         ON CONFLICT (organization_id, member_id, role_id) DO UPDATE SET
             expires_at = EXCLUDED.expires_at;
         """;
