@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>The single outbound decision: direct always, group only for send and reaction on a channel with the Groups capability.</summary>
+/// <summary>The single outbound decision: direct always, group for send, reaction and recall (never seen) on a channel with the Groups capability.</summary>
 public sealed class ConversationOutboundPolicyTests
 {
     private static readonly ChannelCapabilities s_zalo = ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal);
@@ -27,9 +27,9 @@ public sealed class ConversationOutboundPolicyTests
     [Theory]
     [InlineData(AgentOutboundAction.Send, true)]
     [InlineData(AgentOutboundAction.Reaction, true)]
-    [InlineData(AgentOutboundAction.Recall, false)]
+    [InlineData(AgentOutboundAction.Recall, true)]
     [InlineData(AgentOutboundAction.Seen, false)]
-    public void ZaloGroup_IsAcceptedOnlyForSendAndReaction(AgentOutboundAction action, bool expected)
+    public void ZaloGroup_IsAcceptedForSendReactionAndRecallButNeverSeen(AgentOutboundAction action, bool expected)
         => Assert.Equal(expected, ConversationOutboundPolicy.AcceptsAgentOutbound(ChannelConversationKind.Group, s_zalo, action));
 
     [Theory]
@@ -43,6 +43,7 @@ public sealed class ConversationOutboundPolicyTests
     [Theory]
     [InlineData(AgentOutboundAction.Send)]
     [InlineData(AgentOutboundAction.Reaction)]
+    [InlineData(AgentOutboundAction.Recall)]
     public void GroupWithUnsupportedCapabilities_IsRefused(AgentOutboundAction action)
         => Assert.False(ConversationOutboundPolicy.AcceptsAgentOutbound(
             ChannelConversationKind.Group,

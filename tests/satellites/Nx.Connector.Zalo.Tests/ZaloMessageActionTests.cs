@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -10,12 +11,14 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Commands;
+using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Infrastructure.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
@@ -130,7 +133,7 @@ public sealed class ZaloMessageActionTests : IDisposable
         await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
         await processor.WhenIdleAsync().ConfigureAwait(true);
 
-        _ = _api.DidNotReceiveWithAnyArgs().SendSeenAsync(default!, default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendSeenAsync(default!, default!, default, default!, default);
         _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, command.Id, ConnectorCommandState.Expired, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -138,14 +141,14 @@ public sealed class ZaloMessageActionTests : IDisposable
     public async Task SeenCommand_CallsSeenOnce_WithoutRetryOnFailure()
     {
         ConnectorCommandRecord seen = this.Command(ConnectorCommandKind.Seen, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\"}", _time.GetUtcNow().AddSeconds(10));
-        _ = _api.SendSeenAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendSeenAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new ZaloApiException("boom", 5));
         ZaloCommandProcessor processor = this.Processor(seen);
 
         await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
         await processor.WhenIdleAsync().ConfigureAwait(true);
 
-        _ = _api.Received(1).SendSeenAsync(Arg.Any<ZaloSession>(), "thread-9", "msg-77", Arg.Any<CancellationToken>());
+        _ = _api.Received(1).SendSeenAsync(Arg.Any<ZaloSession>(), "thread-9", ZaloThreadTypes.ForConversation(false), "msg-77", Arg.Any<CancellationToken>());
         _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, seen.Id, ConnectorCommandState.Failed, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -160,7 +163,7 @@ public sealed class ZaloMessageActionTests : IDisposable
         await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
         await processor.WhenIdleAsync().ConfigureAwait(true);
 
-        _ = _api.Received(1).UndoMessageAsync(Arg.Any<ZaloSession>(), "thread-9", "msg-77", "cli-77", Arg.Any<CancellationToken>());
+        _ = _api.Received(1).UndoMessageAsync(Arg.Any<ZaloSession>(), "thread-9", ZaloThreadTypes.ForConversation(false), "msg-77", "cli-77", Arg.Any<CancellationToken>());
         _ = _states.Received(1).MarkRecalledByProviderIdAsync(_organization, _account, "thread-9", "msg-77", _time.GetUtcNow(), Arg.Any<CancellationToken>());
         _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, recall.Id, ConnectorCommandState.Succeeded, Arg.Is<string>(r => r.Contains("recalled", StringComparison.Ordinal)), Arg.Any<CancellationToken>());
     }
@@ -169,14 +172,14 @@ public sealed class ZaloMessageActionTests : IDisposable
     public async Task RecallCommand_WhenZaloRefuses_DoesNotMarkRecalled_AndFailsOnce()
     {
         ConnectorCommandRecord recall = this.Command(ConnectorCommandKind.Recall, RecallJson, _time.GetUtcNow().AddSeconds(60));
-        _ = _api.UndoMessageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.UndoMessageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new ZaloApiException("boom", 5));
         ZaloCommandProcessor processor = this.Processor(recall);
 
         await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
         await processor.WhenIdleAsync().ConfigureAwait(true);
 
-        _ = _api.Received(1).UndoMessageAsync(Arg.Any<ZaloSession>(), "thread-9", "msg-77", "cli-77", Arg.Any<CancellationToken>());
+        _ = _api.Received(1).UndoMessageAsync(Arg.Any<ZaloSession>(), "thread-9", ZaloThreadTypes.ForConversation(false), "msg-77", "cli-77", Arg.Any<CancellationToken>());
         _ = _states.DidNotReceiveWithAnyArgs().MarkRecalledByProviderIdAsync(default, default, default!, default!, default, default);
         _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, recall.Id, ConnectorCommandState.Failed, Arg.Is<string>(r => r.Contains("provider_error", StringComparison.Ordinal)), Arg.Any<CancellationToken>());
     }
@@ -190,7 +193,7 @@ public sealed class ZaloMessageActionTests : IDisposable
         await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
         await processor.WhenIdleAsync().ConfigureAwait(true);
 
-        _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default, default!, default!, default);
         _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, recall.Id, ConnectorCommandState.Expired, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -203,7 +206,7 @@ public sealed class ZaloMessageActionTests : IDisposable
         await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
         await processor.WhenIdleAsync().ConfigureAwait(true);
 
-        _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default, default!, default!, default);
         _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, recall.Id, ConnectorCommandState.Failed, Arg.Is<string>(r => r.Contains("invalid_request", StringComparison.Ordinal)), Arg.Any<CancellationToken>());
     }
 
@@ -217,8 +220,105 @@ public sealed class ZaloMessageActionTests : IDisposable
         await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
         await processor.WhenIdleAsync().ConfigureAwait(true);
 
-        _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default, default!, default!, default);
         _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, recall.Id, ConnectorCommandState.Failed, Arg.Is<string>(r => r.Contains("account_not_active", StringComparison.Ordinal)), Arg.Any<CancellationToken>());
+    }
+
+    private async Task RunAsync(ConnectorCommandKind kind, string json)
+    {
+        ConnectorCommandRecord command = this.Command(kind, json, _time.GetUtcNow().AddSeconds(60));
+        _lastCommand = command;
+        ZaloCommandProcessor processor = this.Processor(command);
+        await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
+        await processor.WhenIdleAsync().ConfigureAwait(true);
+    }
+
+    private ConnectorCommandRecord? _lastCommand;
+
+    private void AssertFailed(string reason)
+        => _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, _lastCommand!.Id, ConnectorCommandState.Failed, Arg.Is<string>(r => r.Contains(reason, StringComparison.Ordinal)), Arg.Any<CancellationToken>());
+
+    [Fact]
+    public async Task RecallCommand_WithGroupKind_UndoesWithTheGroupThreadType_ThenMarksRecalled()
+    {
+        await this.RunAsync(ConnectorCommandKind.Recall, "{\"threadId\":\"group-9\",\"msgId\":\"msg-77\",\"cliMsgId\":\"cli-77\",\"kind\":1}").ConfigureAwait(true);
+
+        _ = _api.Received(1).UndoMessageAsync(Arg.Any<ZaloSession>(), "group-9", ZaloThreadTypes.ForConversation(true), "msg-77", "cli-77", Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceive().UndoMessageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), ZaloThreadTypes.ForConversation(false), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _states.Received(1).MarkRecalledByProviderIdAsync(_organization, _account, "group-9", "msg-77", _time.GetUtcNow(), Arg.Any<CancellationToken>());
+        _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, _lastCommand!.Id, ConnectorCommandState.Succeeded, Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecallCommand_WithDirectKind_UndoesWithTheUserThreadType()
+    {
+        await this.RunAsync(ConnectorCommandKind.Recall, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\",\"cliMsgId\":\"cli-77\",\"kind\":0}").ConfigureAwait(true);
+
+        _ = _api.Received(1).UndoMessageAsync(Arg.Any<ZaloSession>(), "thread-9", ZaloThreadTypes.ForConversation(false), "msg-77", "cli-77", Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceive().UndoMessageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), ZaloThreadTypes.ForConversation(true), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecallCommand_WithoutKind_IsTreatedAsDirect_NeverGroup()
+    {
+        await this.RunAsync(ConnectorCommandKind.Recall, RecallJson).ConfigureAwait(true);
+
+        _ = _api.Received(1).UndoMessageAsync(Arg.Any<ZaloSession>(), "thread-9", ZaloThreadTypes.ForConversation(false), "msg-77", "cli-77", Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceive().UndoMessageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), ZaloThreadTypes.ForConversation(true), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecallCommand_WithUndefinedKind_FailsGroupNotSupported_WithoutProviderCall()
+    {
+        await this.RunAsync(ConnectorCommandKind.Recall, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\",\"cliMsgId\":\"cli-77\",\"kind\":9}").ConfigureAwait(true);
+
+        _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default, default!, default!, default);
+        _ = _states.DidNotReceiveWithAnyArgs().MarkRecalledByProviderIdAsync(default, default, default!, default!, default, default);
+        this.AssertFailed("group_not_supported");
+    }
+
+    [Fact]
+    public async Task RecallCommand_WithNonNumericKind_FailsInvalidRequest()
+    {
+        await this.RunAsync(ConnectorCommandKind.Recall, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\",\"cliMsgId\":\"cli-77\",\"kind\":\"group\"}").ConfigureAwait(true);
+
+        _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default, default!, default!, default);
+        this.AssertFailed("invalid_request");
+    }
+
+    [Fact]
+    public async Task SeenCommand_WithGroupKind_FailsGroupNotSupported_WithoutProviderCall()
+    {
+        await this.RunAsync(ConnectorCommandKind.Seen, "{\"threadId\":\"group-9\",\"msgId\":\"msg-77\",\"kind\":1}").ConfigureAwait(true);
+
+        _ = _api.DidNotReceiveWithAnyArgs().SendSeenAsync(default!, default!, default, default!, default);
+        this.AssertFailed("group_not_supported");
+    }
+
+    [Fact]
+    public async Task SeenCommand_WithDirectKind_UsesTheUserThreadType()
+    {
+        await this.RunAsync(ConnectorCommandKind.Seen, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\",\"kind\":0}").ConfigureAwait(true);
+
+        _ = _api.Received(1).SendSeenAsync(Arg.Any<ZaloSession>(), "thread-9", ZaloThreadTypes.ForConversation(false), "msg-77", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SeenCommand_WithoutKind_IsTreatedAsDirect_NeverGroup()
+    {
+        await this.RunAsync(ConnectorCommandKind.Seen, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\"}").ConfigureAwait(true);
+
+        _ = _api.Received(1).SendSeenAsync(Arg.Any<ZaloSession>(), "thread-9", ZaloThreadTypes.ForConversation(false), "msg-77", Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceive().SendSeenAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), ZaloThreadTypes.ForConversation(true), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void ThreadActionRequest_DeserialisesOlderPayloadWithoutKindAsDirect()
+    {
+        ThreadActionRequest? request = JsonSerializer.Deserialize("{\"threadId\":\"t\",\"msgId\":\"m\"}", OmnichannelPayloadJsonContext.Default.ThreadActionRequest);
+
+        Assert.NotNull(request);
+        Assert.Equal(ChannelConversationKind.Direct, request.Kind);
     }
 
     [Fact]

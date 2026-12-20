@@ -171,6 +171,12 @@ internal sealed class ZaloCommandProcessor
             return;
         }
 
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(request.Kind, ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal), AgentOutboundAction.Seen))
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "group_not_supported")).ConfigureAwait(false);
+            return;
+        }
+
         if (session is null)
         {
             await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_not_active")).ConfigureAwait(false);
@@ -179,7 +185,7 @@ internal sealed class ZaloCommandProcessor
 
         try
         {
-            await _api.SendSeenAsync(session, request.ThreadId, request.MsgId, ct).ConfigureAwait(false);
+            await _api.SendSeenAsync(session, request.ThreadId, ZaloThreadTypes.ForKind(request.Kind), request.MsgId, ct).ConfigureAwait(false);
             await this.FinishAsync(command, ConnectorCommandState.Succeeded, new ConnectorCommandResultPayload("seen", null, 0, null, null, null)).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException)
@@ -204,6 +210,12 @@ internal sealed class ZaloCommandProcessor
             return;
         }
 
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(request.Kind, ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal), AgentOutboundAction.Recall))
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "group_not_supported")).ConfigureAwait(false);
+            return;
+        }
+
         ZaloSession? session = command.ChannelAccountId is { } accountId ? _sessions?.GetSession(accountId) : null;
         if (session is null || command.ChannelAccountId is not { } account)
         {
@@ -213,7 +225,7 @@ internal sealed class ZaloCommandProcessor
 
         try
         {
-            await _api.UndoMessageAsync(session, request.ThreadId, request.MsgId, request.CliMsgId, ct).ConfigureAwait(false);
+            await _api.UndoMessageAsync(session, request.ThreadId, ZaloThreadTypes.ForKind(request.Kind), request.MsgId, request.CliMsgId, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException)
         {

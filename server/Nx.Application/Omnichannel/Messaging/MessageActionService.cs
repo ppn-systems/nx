@@ -205,7 +205,7 @@ public sealed class MessageActionService : IMessageActionService
                 Kind = ConnectorCommandKind.Recall,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = BuildThreadPayload(conversation.ProviderThreadId, message.ProviderMessageId, message.ProviderCliMessageId),
+                ResultJson = BuildThreadPayload(conversation.ProviderThreadId, conversation.Kind, message.ProviderMessageId, message.ProviderCliMessageId),
                 ExpiresAt = now.Add(s_recallLifetime),
             },
             ct).ConfigureAwait(false);
@@ -288,7 +288,7 @@ public sealed class MessageActionService : IMessageActionService
             return;
         }
 
-        // Opening a group never sends a seen receipt: the command would address the group id as a user thread.
+        // A group read receipt is not sent: it is visible to every member and no per-account setting allows it.
         if (!ConversationOutboundPolicy.AcceptsAgentOutbound(conversation.Kind, ChannelCapabilitiesTable.For(account.Kind), AgentOutboundAction.Seen))
         {
             return;
@@ -310,20 +310,21 @@ public sealed class MessageActionService : IMessageActionService
                 Kind = ConnectorCommandKind.Seen,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = BuildThreadPayload(conversation.ProviderThreadId, lastInbound),
+                ResultJson = BuildThreadPayload(conversation.ProviderThreadId, conversation.Kind, lastInbound),
                 ExpiresAt = now.Add(s_ephemeralLifetime),
             },
             ct).ConfigureAwait(false);
     }
 
     // Provider ids only (thread and message identifiers); never message text. AOT-safe: no reflection serializer.
-    private static string BuildThreadPayload(string threadId, string? lastMessageId, string? cliMessageId = null)
+    private static string BuildThreadPayload(string threadId, ChannelConversationKind kind, string? lastMessageId, string? cliMessageId = null)
     {
         using System.IO.MemoryStream buffer = new();
         using (System.Text.Json.Utf8JsonWriter writer = new(buffer))
         {
             writer.WriteStartObject();
             writer.WriteString("threadId", threadId);
+            writer.WriteNumber("kind", (byte)kind);
             if (lastMessageId is not null)
             {
                 writer.WriteString("msgId", lastMessageId);

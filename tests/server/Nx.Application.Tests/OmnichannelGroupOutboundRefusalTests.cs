@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
@@ -17,12 +18,13 @@ using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Storage;
+using Nx.Infrastructure.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>Agent send, quote, attachment and reaction reach a group of a channel that supports groups; recall, seen and groups of other channels stay refused.</summary>
+/// <summary>Agent send, quote, attachment and reaction reach a group of a channel that supports groups; recall is accepted for a group of such a channel and carries the group kind; seen and groups of other channels stay refused.</summary>
 public sealed class OmnichannelGroupOutboundRefusalTests
 {
     private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
@@ -164,14 +166,68 @@ public sealed class OmnichannelGroupOutboundRefusalTests
     }
 
     [Fact]
-    public async Task Recall_OnAGroup_ReturnsInvalid_AndQueuesNoCommand()
+    public async Task Recall_OnAZaloGroupMessageSentByTheCaller_ReturnsOk_AndQueuesOneRecallCommandWithGroupKind()
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord sent = _store.SeedMessage(Message(s_groupId, MessageDirection.Outbound, s_agent));
 
+        Assert.Equal(OpStatus.Ok, await service.RecallMessageAsync(Handle(s_agent), s_groupId, sent.Id).ConfigureAwait(true));
+
+        ConnectorCommandRecord command = Assert.Single(_store.Commands);
+        Assert.Equal(ConnectorCommandKind.Recall, command.Kind);
+        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, OmnichannelPayloadJsonContext.Default.ThreadActionRequest);
+        Assert.NotNull(request);
+        Assert.Equal(ChannelConversationKind.Group, request.Kind);
+        Assert.Equal("thread-" + s_groupId.ToString("N"), request.ThreadId);
+        Assert.DoesNotContain("nội dung", command.ResultJson, StringComparison.Ordinal);
+        Assert.Empty(_store.OutboundJobs);
+    }
+
+    [Fact]
+    public async Task Recall_OnAGroupMessageSentByAnotherAgent_ReturnsForbidden_WithoutAssign()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        MemberId other = new(Guid.Parse("01930000-0000-7000-8000-00000000f102"));
+        await this.SeedMemberAsync(other).ConfigureAwait(true);
+        ChannelMessageRecord sent = _store.SeedMessage(Message(s_groupId, MessageDirection.Outbound, s_agent));
+
+        Assert.Equal(OpStatus.Forbidden, await service.RecallMessageAsync(Handle(other), s_groupId, sent.Id).ConfigureAwait(true));
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Recall_OnAGroupMessageOlderThanTheWindow_ReturnsInvalid_AndQueuesNoCommand()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord sent = _store.SeedMessage(Message(s_groupId, MessageDirection.Outbound, s_agent));
+        _time.Advance(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).Recall!.Window + TimeSpan.FromSeconds(1));
+
         Assert.Equal(OpStatus.Invalid, await service.RecallMessageAsync(Handle(s_agent), s_groupId, sent.Id).ConfigureAwait(true));
         Assert.Empty(_store.Commands);
-        Assert.Empty(_store.OutboundJobs);
+    }
+
+    [Fact]
+    public async Task Recall_OnAFacebookGroupMessage_ReturnsInvalid_AndQueuesNoCommand()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord sent = _store.SeedMessage(Message(s_facebookGroupId, MessageDirection.Outbound, s_agent));
+
+        Assert.Equal(OpStatus.Invalid, await service.RecallMessageAsync(Handle(s_agent), s_facebookGroupId, sent.Id).ConfigureAwait(true));
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Recall_OnADirectMessage_QueuesCommandWithDirectKind()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord sent = _store.SeedMessage(Message(s_directId, MessageDirection.Outbound, s_agent));
+
+        Assert.Equal(OpStatus.Ok, await service.RecallMessageAsync(Handle(s_agent), s_directId, sent.Id).ConfigureAwait(true));
+
+        ConnectorCommandRecord command = Assert.Single(_store.Commands);
+        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, OmnichannelPayloadJsonContext.Default.ThreadActionRequest);
+        Assert.Equal(ChannelConversationKind.Direct, request?.Kind);
+        Assert.Contains("\"kind\":0", command.ResultJson, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -188,14 +244,17 @@ public sealed class OmnichannelGroupOutboundRefusalTests
     }
 
     [Fact]
-    public async Task MarkRead_OnADirectConversation_StillQueuesSeen()
+    public async Task MarkRead_OnADirectConversation_QueuesSeenWithDirectKind()
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord inbound = _store.SeedMessage(Message(s_directId, MessageDirection.Inbound, null));
 
         Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(Handle(s_agent), s_directId, inbound.Seq).ConfigureAwait(true));
 
-        _ = Assert.Single(_store.Commands);
+        ConnectorCommandRecord command = Assert.Single(_store.Commands);
+        Assert.Equal(ConnectorCommandKind.Seen, command.Kind);
+        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, OmnichannelPayloadJsonContext.Default.ThreadActionRequest);
+        Assert.Equal(ChannelConversationKind.Direct, request?.Kind);
     }
 
     [Fact]

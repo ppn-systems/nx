@@ -132,6 +132,34 @@ public sealed class ZaloGroupOutboundTests
     }
 
     [Fact]
+    public async Task Text_ToAnUndefinedConversationKind_FailsGroupNotSupported_WithoutAnyZaloCall()
+    {
+        OutboundJobRecord job = this.Queue((ChannelConversationKind)9, GroupThread);
+
+        await this.Sender().ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "group_not_supported", null, Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendQuoteAsync(default!, default!, default, default!, default!, default);
+        _ = _jobs.DidNotReceiveWithAnyArgs().MarkOutboundSendStartedAsync(default, default, default);
+    }
+
+    [Fact]
+    public async Task Reaction_OnAnUndefinedConversationKind_FailsGroupNotSupported_WithoutAnyZaloCall()
+    {
+        OutboundJobRecord job = NewJob(_organization, _account) with { Kind = OutboundJobKind.React, Reaction = Reaction.Heart };
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new ActionDispatch(job.Id, job.MessageId, GroupThread, "msg-1", "cli-1", Reaction.Heart, (ChannelConversationKind)9));
+
+        await this.Sender().ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "group_not_supported", null, Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().AddReactionAsync(default!, default!, default, default!, default!, default, default);
+        _ = _jobs.DidNotReceiveWithAnyArgs().MarkOutboundSendStartedAsync(default, default, default);
+    }
+
+    [Fact]
     public async Task GroupAndDirectJobsOfOneAccount_AreSeparatedByTheMinimumInterval()
     {
         TimeSpan interval = TimeSpan.FromSeconds(5);
