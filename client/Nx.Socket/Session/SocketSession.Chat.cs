@@ -68,53 +68,29 @@ public sealed partial class SocketSession
     }
 
     /// <summary>Joins a public channel in the authenticated member's organization.</summary>
-    public async Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<JoinPublicChannel> lease = PacketFactory<JoinPublicChannel>.Acquire();
-        lease.Value.RoomId = roomId;
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultRequestTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return reply.Status;
-    }
+    public Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default)
+        => this.SendMutationAsync<JoinPublicChannel>(
+            p => p.RoomId = roomId,
+            ct);
 
     /// <summary>Adds organization members to a channel.</summary>
-    public async Task<OpStatus> AddRoomMembersAsync(
+    public Task<OpStatus> AddRoomMembersAsync(
         Guid roomId,
         Guid[] memberIds,
         CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<AddRoomMembers> lease = PacketFactory<AddRoomMembers>.Acquire();
-        lease.Value.RoomId = roomId;
-        lease.Value.MemberIds = memberIds ?? [];
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultRequestTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return reply.Status;
-    }
+        => this.SendMutationAsync<AddRoomMembers>(
+            p =>
+            {
+                p.RoomId = roomId;
+                p.MemberIds = memberIds ?? [];
+            },
+            ct);
 
     /// <summary>Leaves a non-managed channel.</summary>
-    public async Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<LeaveRoom> lease = PacketFactory<LeaveRoom>.Acquire();
-        lease.Value.RoomId = roomId;
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultRequestTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return reply.Status;
-    }
+    public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
+        => this.SendMutationAsync<LeaveRoom>(
+            p => p.RoomId = roomId,
+            ct);
 
     /// <summary>Sends a message (or inline quote-reply) idempotently to a room.</summary>
     public async Task<SendMessageOutcome> SendMessageAsync(
@@ -153,23 +129,17 @@ public sealed partial class SocketSession
     }
 
     /// <summary>Advances the member's monotonic read cursor in a room.</summary>
-    public async Task<OpStatus> MarkRoomReadAsync(
+    public Task<OpStatus> MarkRoomReadAsync(
         Guid roomId,
         long upToRoomSeq,
         CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<MarkRoomRead> lease = PacketFactory<MarkRoomRead>.Acquire();
-        lease.Value.RoomId = roomId;
-        lease.Value.UpToRoomSeq = upToRoomSeq;
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultRequestTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return reply.Status;
-    }
+        => this.SendMutationAsync<MarkRoomRead>(
+            p =>
+            {
+                p.RoomId = roomId;
+                p.UpToRoomSeq = upToRoomSeq;
+            },
+            ct);
 
     /// <summary>Synchronizes the member's authoritative room list and unread state.</summary>
     public Task<SyncRoomsOutcome> SyncRoomsAsync(CancellationToken ct = default)
@@ -320,38 +290,23 @@ public sealed partial class SocketSession
     }
 
     /// <summary>Deletes a personal conversation label owned by the caller.</summary>
-    public async Task<OpStatus> DeleteConversationLabelAsync(Guid labelId, CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<DeleteConversationLabel> lease = PacketFactory<DeleteConversationLabel>.Acquire();
-        lease.Value.LabelId = labelId;
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultRequestTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return reply.Status;
-    }
+    public Task<OpStatus> DeleteConversationLabelAsync(Guid labelId, CancellationToken ct = default)
+        => this.SendMutationAsync<DeleteConversationLabel>(
+            p => p.LabelId = labelId,
+            ct);
 
     /// <summary>Replaces the personal labels assigned to a room.</summary>
-    public async Task<OpStatus> SetRoomConversationLabelsAsync(
+    public Task<OpStatus> SetRoomConversationLabelsAsync(
         Guid roomId,
         Guid[]? labelIds = null,
         CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<SetRoomConversationLabels> lease = PacketFactory<SetRoomConversationLabels>.Acquire();
-        lease.Value.RoomId = roomId;
-        lease.Value.LabelIds = labelIds ?? [];
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultRequestTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return reply.Status;
-    }
+        => this.SendMutationAsync<SetRoomConversationLabels>(
+            p =>
+            {
+                p.RoomId = roomId;
+                p.LabelIds = labelIds ?? [];
+            },
+            ct);
 
     /// <summary>Subscribes to unsolicited multi-device conversation label synchronization pushes.</summary>
     public IDisposable SubscribeConversationLabelsChanged(Action<IReadOnlyList<ConversationLabelSnapshot>> callback)
