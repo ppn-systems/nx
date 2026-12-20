@@ -37,9 +37,10 @@ public sealed class ChannelRecallClientStructureTests
 
         Assert.Contains("RecallChannelMessageAsync(", service, StringComparison.Ordinal);
         Assert.DoesNotContain(".RecallMessageAsync(", service, StringComparison.Ordinal);
-        Assert.DoesNotContain("FacebookMessenger", service, StringComparison.Ordinal);
-        Assert.Contains("ExternalChannelKind.ZaloPersonal", policy, StringComparison.Ordinal);
-        Assert.DoesNotContain("FacebookMessenger", policy, StringComparison.Ordinal);
+        Assert.Contains("ChannelCapabilitiesTable.For(", service, StringComparison.Ordinal);
+        Assert.Contains("ChannelCapabilitiesTable.For(", policy, StringComparison.Ordinal);
+        Assert.DoesNotContain("ZaloPersonal", service, StringComparison.Ordinal);
+        Assert.DoesNotContain("ZaloPersonal", policy, StringComparison.Ordinal);
     }
 
     [Fact]

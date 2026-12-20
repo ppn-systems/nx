@@ -84,7 +84,7 @@ public sealed class OrganizationUnitBadgeTests
 
     private static ConversationListItemViewModel Item(string badge)
         => new(
-            Guid.NewGuid(), ConversationKind.PrivateChannel, ExternalChannelKind.None, "t", "T", 0,
+            Guid.NewGuid(), ConversationKind.PrivateChannel, null, "t", "T", 0,
             false, false, false, string.Empty, string.Empty, string.Empty, string.Empty, 0, 0)
         {
             UnitBadgeText = badge,

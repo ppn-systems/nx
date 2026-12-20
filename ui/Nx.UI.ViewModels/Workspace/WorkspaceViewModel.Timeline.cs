@@ -75,7 +75,7 @@ public sealed partial class WorkspaceViewModel
             this.MessageDetails.Show, this.DeleteMessageForMeCore, this.OpenPhotoViewer, room.AvatarBytes ?? this.ActiveRoomAvatarBytes,
             () => this.AddMembersModal.OpenCommand.Execute(null), this.DownloadMessageAttachmentAsync, this.OpenAttachmentFolderAsync,
             msgId => _cache.TryGetSavedAttachmentPath(msgId, out string? saved) ? saved : null,
-            _session.IsObjectCachedLocally, id => _session.DownloadObjectBytesAsync(id), _videoPlayback, this.MessageActions.BeginEdit, this.MessageActions.BeginRecall, this.Presence.SeenByLabel, this.OpenAttachmentAsync, this.CanHandleOmnichannel);
+            _session.IsObjectCachedLocally, id => _session.DownloadObjectBytesAsync(id), _videoPlayback, this.MessageActions.BeginEdit, this.MessageActions.BeginRecall, this.Presence.SeenByLabel, this.OpenAttachmentAsync, new RecallAuthority(this.CanHandleOmnichannel, this.CanAssignOmnichannel));
 
         this.TimelineEntries.ReplaceAll(entries);
 
@@ -217,13 +217,13 @@ public sealed partial class WorkspaceViewModel
         ChatAttachmentPreview? attachment = sourceMessage.Attachment is { ObjectId: var objectId } && objectId != Guid.Empty
             ? sourceMessage.Attachment
             : null;
-        bool sourceIsInternal = _cache.FindRoom(sourceMessage.RoomId) is { ExternalChannel: ExternalChannelKind.None };
+        bool sourceIsInternal = _cache.FindRoom(sourceMessage.RoomId) is { ExternalChannel: null };
         string caption = sourceMessage.Body ?? string.Empty;
 
         for (int i = 0; i < targetRoomIds.Count; i++)
         {
             Guid targetRoomId = targetRoomIds[i];
-            bool targetIsInternal = _cache.FindRoom(targetRoomId) is { ExternalChannel: ExternalChannelKind.None };
+            bool targetIsInternal = _cache.FindRoom(targetRoomId) is { ExternalChannel: null };
             if (attachment is not null && sourceIsInternal && targetIsInternal)
             {
                 ChatMessageItem forwarded = await _session.ForwardAttachmentMessageAsync(

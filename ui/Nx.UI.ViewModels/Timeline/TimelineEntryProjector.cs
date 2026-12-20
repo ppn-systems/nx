@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
@@ -56,7 +57,7 @@ internal static class TimelineEntryProjector
         Action<Guid>? beginRecallMessage = null,
         Func<Guid, string?>? seenByLabelOf = null,
         Func<Guid, Guid, string, byte[]?, string?, Task<string?>>? openAttachmentAsync = null,
-        bool canRecallChannelMessages = false)
+        RecallAuthority recallAuthority = default)
     {
         Dictionary<Guid, ChatMessageItem> byId = new(messages.Count);
         DateTime[] localDates = new DateTime[messages.Count];
@@ -67,6 +68,7 @@ internal static class TimelineEntryProjector
         }
 
         TimelineLabels labels = TimelineLabels.Create(loc);
+        ReactionPalette? reactionPalette = ReactionBarBuilder.PaletteOf(room);
         List<string>? directoryNames = room.Section != WorkspaceSection.InternalChat && mentionDirectory is not null
             ? [.. mentionDirectory.Values]
             : null;
@@ -217,7 +219,7 @@ internal static class TimelineEntryProjector
             }
 
             bool canEdit = beginEditMessage is not null && MessageActionPolicy.CanEdit(room, msg);
-            bool canRecall = beginRecallMessage is not null && MessageActionPolicy.CanRecall(room, msg, nowUtc, canRecallChannelMessages);
+            bool canRecall = beginRecallMessage is not null && MessageActionPolicy.CanRecall(room, msg, nowUtc, recallAuthority);
 
             MessageEntryViewModel? createdEntry = null;
             IRelayCommand? downloadCmd = msg.Attachment is null
@@ -357,7 +359,7 @@ internal static class TimelineEntryProjector
                 HasReactionPicker = hasReactionPicker,
                 IsReactionPickerEnabled = !room.IsExternalSendUnavailable,
                 ReactionPickerAccessibleName = labels.ReactionPickerAccessibleName,
-                ReactionChoices = hasReactionPicker ? ReactionBarBuilder.BuildChoices(room.RoomId, msg, labels.ReactionChoiceNames, toggleReactionAsync) : [],
+                ReactionChoices = hasReactionPicker && reactionPalette is not null ? ReactionBarBuilder.BuildChoices(room.RoomId, msg, reactionPalette, labels.ReactionChoiceNames[reactionPalette], toggleReactionAsync) : [],
                 CanEditMessage = canEdit,
                 CanRecallMessage = canRecall,
                 EditActionLabel = labels.EditAction,

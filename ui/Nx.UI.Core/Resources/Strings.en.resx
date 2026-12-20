@@ -2103,4 +2103,10 @@
   <data name="MediaStorageClearFiltersButton" xml:space="preserve">
     <value>Clear filters</value>
   </data>
+  <data name="ChannelNameZaloPersonal" xml:space="preserve">
+    <value>Zalo</value>
+  </data>
+  <data name="ChannelNameFacebookPage" xml:space="preserve">
+    <value>Messenger</value>
+  </data>
 </root>

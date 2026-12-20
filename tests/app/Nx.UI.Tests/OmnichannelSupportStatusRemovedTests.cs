@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -118,7 +119,7 @@ public sealed class OmnichannelSupportStatusRemovedTests
             RoomId = Guid.NewGuid(),
             Section = WorkspaceSection.Omnichannel,
             Kind = ConversationKind.ExternalCustomer,
-            ExternalChannel = ExternalChannelKind.ZaloPersonal,
+            ExternalChannel = ChannelKind.ZaloPersonal,
             Title = title,
             LastSeq = 1,
             UnreadCount = 1,

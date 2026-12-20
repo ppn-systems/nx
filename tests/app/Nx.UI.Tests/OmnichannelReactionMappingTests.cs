@@ -59,7 +59,7 @@ public sealed class OmnichannelReactionMappingTests
                 RoomId = snapshot.ConversationId,
                 Section = WorkspaceSection.Omnichannel,
                 Kind = ConversationKind.ExternalCustomer,
-                ExternalChannel = ExternalChannelKind.ZaloPersonal,
+                ExternalChannel = ChannelKind.ZaloPersonal,
                 Title = "Khách",
             },
             Guid.NewGuid(),

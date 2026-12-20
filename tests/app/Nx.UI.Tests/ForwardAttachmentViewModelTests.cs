@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Chat;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -217,7 +218,7 @@ public sealed class ForwardAttachmentViewModelTests
                     RoomId = s_roomOmni,
                     Section = WorkspaceSection.Omnichannel,
                     Kind = ConversationKind.ExternalCustomer,
-                    ExternalChannel = ExternalChannelKind.ZaloPersonal,
+                    ExternalChannel = ChannelKind.ZaloPersonal,
                     Title = "Khách",
                     LastActivityAtUtc = s_now,
                 },

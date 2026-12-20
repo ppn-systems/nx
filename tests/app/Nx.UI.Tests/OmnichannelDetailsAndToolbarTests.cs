@@ -11,6 +11,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -326,7 +327,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
                     RoomId = Guid.NewGuid(),
                     Section = WorkspaceSection.Omnichannel,
                     Kind = ConversationKind.ExternalCustomer,
-                    ExternalChannel = ExternalChannelKind.ZaloPersonal,
+                    ExternalChannel = ChannelKind.ZaloPersonal,
                     Title = "Khách mới",
                     LastSeq = 1,
                     UnreadCount = 1,

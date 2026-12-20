@@ -7,6 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -177,7 +178,7 @@ public sealed class OmnichannelSendGuardViewModelTests
             RoomId = ChannelVmFixture.Room,
             Section = WorkspaceSection.Omnichannel,
             Kind = ConversationKind.ExternalCustomer,
-            ExternalChannel = ExternalChannelKind.ZaloPersonal,
+            ExternalChannel = ChannelKind.ZaloPersonal,
             Title = "Lan",
             ChannelContactId = ChannelVmFixture.Contact,
             ChannelAccountId = Guid.Parse("01930000-0000-7000-8000-00000000e501"),

@@ -77,7 +77,6 @@ internal sealed class OverseeSessionService
                     RoomId = room.RoomId,
                     Section = WorkspaceSection.InternalChat,
                     Kind = room.Kind == RoomKind.PrivateChannel ? ConversationKind.PrivateChannel : ConversationKind.PublicChannel,
-                    ExternalChannel = ExternalChannelKind.None,
                     Title = room.Name,
                     Topic = room.Topic,
                     AvatarColorIndex = AvatarPalette.FromId(room.RoomId),

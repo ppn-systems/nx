@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using System;
 using System.Collections.Generic;
 using Nx.Contracts.Omnichannel;
 
@@ -13,7 +12,7 @@ namespace Nx.UI.Core.Models;
 /// <param name="NameKey">Resource key of the localized accessible name.</param>
 public sealed record ZaloReactionChoice(Reaction Reaction, string Emoji, string NameKey);
 
-/// <summary>The six reactions Zalo offers, in contract order, and the emoji mapping used by chips and the picker.</summary>
+/// <summary>The six reactions Zalo offers, in contract order; the glyph mapping lives on <c>ReactionPalette</c>.</summary>
 public static class ZaloReactionCatalog
 {
     private static readonly ZaloReactionChoice[] s_choices =
@@ -28,34 +27,4 @@ public static class ZaloReactionCatalog
 
     /// <summary>Gets the six choices in contract order.</summary>
     public static IReadOnlyList<ZaloReactionChoice> Choices => s_choices;
-
-    /// <summary>Returns the glyph of a reaction, or an empty string for <see cref="Reaction.None"/> and undefined values.</summary>
-    public static string EmojiOf(Reaction reaction)
-    {
-        for (int i = 0; i < s_choices.Length; i++)
-        {
-            if (s_choices[i].Reaction == reaction)
-            {
-                return s_choices[i].Emoji;
-            }
-        }
-
-        return string.Empty;
-    }
-
-    /// <summary>Resolves a glyph (ordinal compare) back to its reaction kind.</summary>
-    public static bool TryFromEmoji(string? emoji, out Reaction reaction)
-    {
-        for (int i = 0; i < s_choices.Length; i++)
-        {
-            if (string.Equals(s_choices[i].Emoji, emoji, StringComparison.Ordinal))
-            {
-                reaction = s_choices[i].Reaction;
-                return true;
-            }
-        }
-
-        reaction = Reaction.None;
-        return false;
-    }
 }

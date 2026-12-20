@@ -3,12 +3,13 @@
 
 using System;
 using Nx.Contracts.Chat;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Models;
 
 namespace Nx.UI.ViewModels.Timeline;
 
 /// <summary>
-/// Client-side mirror of the server edit/recall rules, including Zalo recall. It only decides which actions are offered;
+/// Client-side mirror of the server edit/recall rules, including channel recall driven by the capability table. It only decides which actions are offered;
 /// the server stays authoritative and re-checks every request.
 /// </summary>
 internal static class MessageActionPolicy
@@ -16,32 +17,34 @@ internal static class MessageActionPolicy
     /// <summary>Author recall window; mirrors the server constant.</summary>
     public static readonly TimeSpan AuthorRecallWindow = TimeSpan.FromHours(24);
 
-    /// <summary>Zalo agent recall window; mirrors the server's <c>OutboundRecallPolicy.ZaloRecallWindow</c> (the server stays authoritative).</summary>
-    public static readonly TimeSpan ChannelRecallWindow = TimeSpan.FromHours(24);
-
     /// <summary>True when the caller may edit <paramref name="msg"/>: own, live, text-only message.</summary>
     public static bool CanEdit(ConversationRoomItem room, ChatMessageItem msg)
-        => room.ExternalChannel == ExternalChannelKind.None
+        => room.ExternalChannel is null
             && msg.IsMine
             && !msg.IsSystem
             && !msg.IsInternalNote
             && !msg.IsRecalled
             && msg.Attachment is null;
 
-    /// <summary>True when the caller may recall <paramref name="msg"/>: author within the window, or a room moderator/owner.</summary>
-    public static bool CanRecall(ConversationRoomItem room, ChatMessageItem msg, DateTimeOffset nowUtc, bool canRecallChannelMessage)
+    /// <summary>
+    /// True when the caller may recall <paramref name="msg"/>. Internal chat: author within the window, or a room moderator/owner.
+    /// Channel rooms: the platform has recall in <see cref="ChannelCapabilitiesTable"/>, the message is a sent, live, Nx-sent
+    /// outbound message inside the platform window, and the caller sent it or has the assign permission (the server rule).
+    /// </summary>
+    public static bool CanRecall(ConversationRoomItem room, ChatMessageItem msg, DateTimeOffset nowUtc, RecallAuthority authority)
     {
-        if (room.ExternalChannel != ExternalChannelKind.None)
+        if (room.ExternalChannel is ChannelKind kind)
         {
-            return room.ExternalChannel == ExternalChannelKind.ZaloPersonal
-                && canRecallChannelMessage
+            RecallCapability? recall = ChannelCapabilitiesTable.For(kind).Recall;
+            return recall is not null
+                && authority.CanHandle
                 && !room.IsOverseeReadOnly
-                && msg.IsMine
                 && !msg.IsRecalled
                 && !msg.IsInternalNote
                 && !msg.IsSystem
                 && msg.DeliveryState == MessageDeliveryState.Sent
-                && nowUtc - msg.CreatedAtUtc <= ChannelRecallWindow;
+                && nowUtc - msg.CreatedAtUtc <= recall.Window
+                && (msg.IsMine || (authority.CanAssign && msg.IsAgentSent));
         }
 
         if (msg.IsSystem || msg.IsInternalNote || msg.IsRecalled)

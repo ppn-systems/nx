@@ -5,13 +5,13 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Storage;
 using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
@@ -137,18 +137,11 @@ internal sealed class AttachmentSessionService
         QuoteReplyPreview? quoteReply,
         CancellationToken ct)
     {
-        ChannelKind? kind = room.ExternalChannel switch
-        {
-            ExternalChannelKind.ZaloPersonal => ChannelKind.ZaloPersonal,
-            ExternalChannelKind.FacebookMessenger => ChannelKind.FacebookPage,
-            ExternalChannelKind.None => null,
-            _ => null,
-        };
-        ChannelAttachmentRule? rule = kind is null ? null : ChannelAttachmentCapabilities.Find(kind.Value, file.ContentType);
-
         // Note mode never reaches here: the composer refuses staging in note mode and blocks sending a file staged earlier.
-        // Refused before any upload (the server would return Invalid, leaving an orphan object); a caption the channel cannot carry is split server-side unless Messenger text could never be delivered.
-        if (quoteReply is not null || rule is null || file.Data.LongLength > rule.MaxBytes || room.IsExternalSendUnavailable || (caption.Length > 0 && !rule.AllowsCaption && kind == ChannelKind.FacebookPage && caption.Length > ChannelAttachmentCapabilities.MessengerMaxTextChars))
+        // Refused before any upload (the server would return Invalid, leaving an orphan object); a caption the channel cannot carry is split server-side unless the platform text could never be delivered.
+        if (quoteReply is not null
+            || room.IsExternalSendUnavailable
+            || ChannelContentGate.Evaluate(room.ExternalChannel, file.ContentType, file.Data.LongLength, caption.Length) != ChannelContentVerdict.Accepted)
         {
             return this.Build(room.RoomId, clientMessageId, caption, quoteReply, Guid.Empty, null, false, Guid.Empty, 0, 0, isChannel: true);
         }

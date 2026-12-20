@@ -3,6 +3,8 @@
 
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Nx.Contracts.Omnichannel;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
@@ -17,7 +19,7 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     public ConversationListItemViewModel(
         Guid roomId,
         ConversationKind kind,
-        ExternalChannelKind externalChannel,
+        ChannelKind? externalChannel,
         string title,
         string avatarInitials,
         int avatarColorIndex,
@@ -157,15 +159,7 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
             && string.Equals(this.ChannelBadgeText, ChannelBadge(room.ExternalChannel), StringComparison.Ordinal);
     }
 
-    private static string ChannelBadge(ExternalChannelKind externalChannel)
-    {
-        return externalChannel switch
-        {
-            ExternalChannelKind.ZaloPersonal => "Z",
-            ExternalChannelKind.FacebookMessenger => "M",
-            ExternalChannelKind.None or _ => string.Empty,
-        };
-    }
+    private static string ChannelBadge(ChannelKind? externalChannel) => ChannelPresentationTable.For(externalChannel).BadgeText;
 
     internal void UpdateInPlace(
         string timestampText,

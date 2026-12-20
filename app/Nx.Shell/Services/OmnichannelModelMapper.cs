@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Omnichannel;
 using Nx.Socket.Omnichannel;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
@@ -45,9 +46,7 @@ internal static class OmnichannelModelMapper
             RoomId = s.ConversationId,
             Section = WorkspaceSection.Omnichannel,
             Kind = ConversationKind.ExternalCustomer,
-            ExternalChannel = s.Channel == ChannelKind.FacebookPage
-                ? ExternalChannelKind.FacebookMessenger
-                : ExternalChannelKind.ZaloPersonal,
+            ExternalChannel = s.Channel,
             Title = title,
             AvatarColorIndex = AvatarPalette.FromId(s.ConversationId),
             AvatarObjectId = s.ContactAvatarObjectId,
@@ -107,6 +106,7 @@ internal static class OmnichannelModelMapper
             SenderColorIndex = AvatarPalette.FromId(senderId),
             IsMine = isMine,
             IsInternalNote = m.Direction == MessageDirection.InternalNote,
+            IsAgentSent = !inbound && m.Direction != MessageDirection.InternalNote && m.SenderMemberId != Guid.Empty,
             Body = m.IsRecalled ? string.Empty : m.Body,
             IsRecalled = m.IsRecalled,
             Attachment = m.AttachmentObjectId == Guid.Empty || m.IsRecalled
@@ -127,26 +127,26 @@ internal static class OmnichannelModelMapper
                 _ => MessageDeliveryState.Sent,
             },
             CreatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(m.CreatedAtUnixMs),
-            Reactions = MapReactions(m),
+            Reactions = MapReactions(m, ChannelPresentationTable.For(room.ExternalChannel).Reactions),
         };
     }
 
     /// <summary>Renders the customer's reaction (not mine) and the agents' reaction (mine) as one chip each.</summary>
-    private static IReadOnlyList<ReactionSummaryItem> MapReactions(ChannelMessageSnapshot m)
+    private static IReadOnlyList<ReactionSummaryItem> MapReactions(ChannelMessageSnapshot m, ReactionPalette? palette)
     {
-        if (m.IsRecalled || m.Direction == MessageDirection.InternalNote)
+        if (palette is null || m.IsRecalled || m.Direction == MessageDirection.InternalNote)
         {
             return [];
         }
 
         List<ReactionSummaryItem> chips = [];
-        string customer = ZaloReactionCatalog.EmojiOf(m.CustomerReaction);
+        string customer = palette.EmojiOf(m.CustomerReaction);
         if (customer.Length > 0)
         {
             chips.Add(new ReactionSummaryItem(customer, 1, false));
         }
 
-        string agent = ZaloReactionCatalog.EmojiOf(m.AgentReaction);
+        string agent = palette.EmojiOf(m.AgentReaction);
         if (agent.Length > 0)
         {
             chips.Add(new ReactionSummaryItem(agent, 1, true));
