@@ -36,7 +36,7 @@ public sealed class SocketSessionIdentityTests
     }
 
     [Fact]
-    public void ReadPrincipal_CopiesAllSixFields_AndNullYieldsEmpty()
+    public void ReadPrincipal_CopiesAllSevenFields_AndNullYieldsEmpty()
     {
         Guid organization = Guid.NewGuid();
         Guid member = Guid.NewGuid();
@@ -49,9 +49,11 @@ public sealed class SocketSessionIdentityTests
             DisplayName = "An",
             RoleSlugs = ["owner"],
             EffectivePermissions = ["a.b"],
+            IsOrganizationAdmin = true,
         };
 
-        (Guid o, Guid m, Guid d, string name, string[] roles, string[] perms) = SocketSession.ReadPrincipal(wire);
+        (Guid o, Guid m, Guid d, string name, string[] roles, string[] perms, bool isAdmin) = SocketSession.ReadPrincipal(wire);
+        Assert.True(isAdmin);
         Assert.Equal(organization, o);
         Assert.Equal(member, m);
         Assert.Equal(device, d);
@@ -64,7 +66,8 @@ public sealed class SocketSessionIdentityTests
         Assert.Equal(["owner"], roles);
         Assert.Equal(["a.b"], perms);
 
-        (Guid o2, Guid m2, Guid d2, string name2, string[] roles2, string[] perms2) = SocketSession.ReadPrincipal(null);
+        (Guid o2, Guid m2, Guid d2, string name2, string[] roles2, string[] perms2, bool isAdmin2) = SocketSession.ReadPrincipal(null);
+        Assert.False(isAdmin2);
         Assert.Equal(Guid.Empty, o2);
         Assert.Equal(Guid.Empty, m2);
         Assert.Equal(Guid.Empty, d2);

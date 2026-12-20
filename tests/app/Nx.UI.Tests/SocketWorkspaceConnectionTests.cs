@@ -105,6 +105,54 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Reauthenticated_AppliesServerComputedOrganizationAdminFlag(bool isOrganizationAdmin)
+    {
+        Fixture f = new();
+        await f.Vault.WriteAsync(f.Entry("stored-token")).ConfigureAwait(true);
+        _ = f.Socket.AuthenticateSessionAsync("stored-token", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new SessionAuthOutcome(
+                OpStatus.Ok,
+                IdentityAuthFailure.None,
+                "rotated-token",
+                s_organization,
+                s_member,
+                Guid.CreateVersion7(),
+                "Tên mới",
+                ["member"],
+                [],
+                IsOrganizationAdmin: isOrganizationAdmin));
+        await using (f.Session.ConfigureAwait(true))
+        {
+            Assert.False(f.Session.Account.IsOrganizationAdmin);
+            TaskCompletionSource authenticated = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            f.Lifecycle.Authenticated += _ => authenticated.TrySetResult();
+
+            f.Lifecycle.Resume(f.Entry("stored-token"));
+            await authenticated.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+            Assert.Equal(isOrganizationAdmin, f.Session.Account.IsOrganizationAdmin);
+        }
+    }
+
+    [Fact]
+    public async Task OrganizationAdminPush_UpdatesAccount()
+    {
+        Fixture f = new();
+        await using (f.Session.ConfigureAwait(true))
+        {
+            Assert.False(f.Session.Account.IsOrganizationAdmin);
+
+            f.RaiseOrganizationAdmin(true);
+            Assert.True(f.Session.Account.IsOrganizationAdmin);
+
+            f.RaiseOrganizationAdmin(false);
+            Assert.False(f.Session.Account.IsOrganizationAdmin);
+        }
+    }
+
     [Fact]
     public async Task RestoreLastSession_PinnedHost_ReturnsReconnectingSessionWithoutWaitingForTheNetwork()
     {
@@ -210,6 +258,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
     private sealed class Fixture
     {
         private Action<SessionRevokeReason>? _revoked;
+        private Action<bool>? _organizationAdmin;
 
         public Fixture()
         {
@@ -219,6 +268,8 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
                 .Returns(new WireHelloOutcome(WireHelloStatus.Ok, 0));
             _ = this.Socket.SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             _ = this.Socket.SubscribeSessionRevoked(Arg.Do<Action<SessionRevokeReason>>(cb => _revoked = cb))
+                .Returns(Substitute.For<IDisposable>());
+            _ = this.Socket.SubscribeOrganizationAdminChanged(Arg.Do<Action<bool>>(cb => _organizationAdmin = cb))
                 .Returns(Substitute.For<IDisposable>());
             _ = this.Socket.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(new SignInWithPasswordOutcome(
@@ -269,5 +320,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
             => new(this.Key, s_server.HostKey, s_server.WebSocketUrl, s_organization, "Tôi", "me@example.test", token, 1);
 
         public void RaiseRevoked(SessionRevokeReason reason) => _revoked!(reason);
+
+        public void RaiseOrganizationAdmin(bool isOrganizationAdmin) => _organizationAdmin!(isOrganizationAdmin);
     }
 }

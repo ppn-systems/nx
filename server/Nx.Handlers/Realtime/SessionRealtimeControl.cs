@@ -71,6 +71,7 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
         IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
         string[] roleSlugs = [.. permissions.RoleSlugs];
         string[] effectivePermissions = [.. permissions.FlattenedPermissions];
+        bool isOrganizationAdmin = permissions.IsOrganizationAdminOrOwner;
 
         for (int i = 0; i < connections.Count; i++)
         {
@@ -88,6 +89,7 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
                 lease.Value.RoleSlugs = roleSlugs;
                 lease.Value.EffectivePermissions = effectivePermissions;
                 lease.Value.PermissionEpoch = permissionEpoch;
+                lease.Value.IsOrganizationAdmin = isOrganizationAdmin;
                 await connection.SendAsync(lease.Value, true, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)

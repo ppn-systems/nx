@@ -71,6 +71,10 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
     /// <inheritdoc />
     public ServerAccountDescriptor Account { get; private set; }
 
+    /// <summary>Sets the server-computed organization Admin/Owner flag on the showcase account.</summary>
+    public void SetOrganizationAdmin(bool isOrganizationAdmin)
+        => this.Account = this.Account with { IsOrganizationAdmin = isOrganizationAdmin };
+
     /// <summary>Recorded typing indicator calls for verification in tests.</summary>
     public IReadOnlyList<(Guid RoomId, bool IsTyping)> TypingHistory => _typingHistory;
 

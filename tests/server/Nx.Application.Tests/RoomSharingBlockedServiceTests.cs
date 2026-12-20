@@ -27,6 +27,7 @@ public sealed class RoomSharingBlockedServiceTests
     private readonly MemberId _alice = MemberId.NewVersion7();
     private readonly MemberId _bob = MemberId.NewVersion7();
     private readonly MemberId _carol = MemberId.NewVersion7();
+    private readonly MemberId _dave = MemberId.NewVersion7();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 8, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryChatStore _store;
@@ -75,6 +76,30 @@ public sealed class RoomSharingBlockedServiceTests
 
         Assert.Equal(OpStatus.Forbidden, status);
         Assert.False(await this.FlagOfAsync(_alice, room).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetRoomSharingBlocked_OrganizationAdminWhoIsNotAMemberOrModerator_Succeeds()
+    {
+        this.Seed(_dave, "Dave", OrganizationRole.Admin);
+        RoomId room = await this.CreateChannelAsync().ConfigureAwait(true);
+
+        OpStatus status = await _chat.SetRoomSharingBlockedAsync(this.Ctx(_dave, role: OrganizationRole.Admin), room, true).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.True(await this.FlagOfAsync(_alice, room).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetRoomSharingBlocked_OrganizationOwnerWhoIsNotAMember_Succeeds()
+    {
+        this.Seed(_dave, "Dave", OrganizationRole.Owner);
+        RoomId room = await this.CreateChannelAsync().ConfigureAwait(true);
+
+        OpStatus status = await _chat.SetRoomSharingBlockedAsync(this.Ctx(_dave, role: OrganizationRole.Owner), room, true).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.True(await this.FlagOfAsync(_alice, room).ConfigureAwait(true));
     }
 
     [Fact]
@@ -163,7 +188,12 @@ public sealed class RoomSharingBlockedServiceTests
         }).GetAwaiter().GetResult();
         IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_organization, now);
         _identity.EnsureSystemRolesSeededAsync(_organization, roles).GetAwaiter().GetResult();
-        string slug = role == OrganizationRole.Owner ? SystemRoleCatalog.OwnerSlug : SystemRoleCatalog.MemberSlug;
+        string slug = role switch
+        {
+            OrganizationRole.Owner => SystemRoleCatalog.OwnerSlug,
+            OrganizationRole.Admin => SystemRoleCatalog.AdminSlug,
+            OrganizationRole.Member or OrganizationRole.Guest or _ => SystemRoleCatalog.MemberSlug,
+        };
         RoleId roleId = roles.First(r => string.Equals(r.Slug, slug, StringComparison.Ordinal)).Id;
         _identity.CreateProvisionedMemberAsync(
             _organization,
@@ -190,7 +220,7 @@ public sealed class RoomSharingBlockedServiceTests
             }).GetAwaiter().GetResult();
     }
 
-    private RequestContext Ctx(MemberId memberId, OrganizationId? organization = null)
+    private RequestContext Ctx(MemberId memberId, OrganizationId? organization = null, OrganizationRole role = OrganizationRole.Member)
     {
         IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_organization, DateTimeOffset.UtcNow);
         OrganizationRoleDefinition[] assigned = [.. roles.Where(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
@@ -199,7 +229,7 @@ public sealed class RoomSharingBlockedServiceTests
             memberId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
-            OrganizationRole.Member,
+            role,
             OrganizationCapabilities.None,
             EffectivePermissionSet.FromDefinitions(assigned),
             1,

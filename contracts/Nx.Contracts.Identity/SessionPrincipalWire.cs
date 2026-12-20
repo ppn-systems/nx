@@ -39,4 +39,8 @@ public sealed partial class SessionPrincipalWire
     /// <summary>Flattened effective RBAC permission nodes for UI gating (empty on failure).</summary>
     [SerializeOrder(5)]
     public string[] EffectivePermissions { get; set; } = [];
+
+    /// <summary>Server-computed organization Admin/Owner flag (false on failure); clients never derive it from role slugs.</summary>
+    [SerializeOrder(6)]
+    public bool IsOrganizationAdmin { get; set; }
 }

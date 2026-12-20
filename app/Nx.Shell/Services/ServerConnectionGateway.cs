@@ -192,6 +192,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 DisplayName = principal.DisplayName,
                 Email = email.Trim(),
                 EffectivePermissions = new HashSet<string>(principal.EffectivePermissions, StringComparer.OrdinalIgnoreCase),
+                IsOrganizationAdmin = principal.IsOrganizationAdmin,
             };
 
             localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, ct).ConfigureAwait(false);
@@ -263,7 +264,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 DisplayName = entry.DisplayName,
                 Email = entry.Email,
 
-                // Empty = fail closed until the first successful authentication.
+                // Empty permissions and IsOrganizationAdmin = false (default) = fail closed until the first successful authentication.
                 EffectivePermissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             };
 

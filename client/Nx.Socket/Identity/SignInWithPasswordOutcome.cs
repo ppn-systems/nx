@@ -23,4 +23,5 @@ public sealed record SignInWithPasswordOutcome(
     string[] RoleSlugs,
     string[] EffectivePermissions,
     bool MustChangePassword,
-    string HomeNodeWebSocketUrl);
+    string HomeNodeWebSocketUrl,
+    bool IsOrganizationAdmin = false);

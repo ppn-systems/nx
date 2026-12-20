@@ -13,4 +13,5 @@ public sealed record SessionPrincipal(
     Guid DeviceSessionId,
     string DisplayName,
     IReadOnlyList<string> RoleSlugs,
-    IReadOnlyList<string> EffectivePermissions);
+    IReadOnlyList<string> EffectivePermissions,
+    bool IsOrganizationAdmin = false);

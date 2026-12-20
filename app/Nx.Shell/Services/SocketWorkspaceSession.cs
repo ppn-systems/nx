@@ -98,6 +98,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _subscriptions.Add(_socket.SubscribeQuickRepliesChanged(_quickReplies.OnChangedHint));
         _subscriptions.Add(_socket.SubscribeChannelContactChanged(_channelContacts.OnPush));
         _subscriptions.Add(_socket.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush));
+        _subscriptions.Add(_socket.SubscribeOrganizationAdminChanged(this.OnOrganizationAdminPush));
         this.Presence = new RoomPresenceBridge(socket, account.MemberId);
         this.AgentAvailabilityClient = new AgentAvailabilitySessionService(socket);
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
