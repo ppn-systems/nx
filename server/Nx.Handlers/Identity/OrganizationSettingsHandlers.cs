@@ -2,11 +2,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -46,19 +44,29 @@ public sealed class OrganizationSettingsHandlers
     [PacketTimeout(5_000)]
     // No [RequirePermission]: OrganizationScopeMiddleware would answer with MutationResult; the service enforces
     // organization.settings.manage and the reply carries Status = Forbidden.
-    public async ValueTask HandleGetOrganizationChatSettingsAsync(IPacketContext<GetOrganizationChatSettings> context)
+    public ValueTask HandleGetOrganizationChatSettingsAsync(IPacketContext<GetOrganizationChatSettings> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        CancellationToken ct = context.CancellationToken;
-        if (!this._registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await ReplyGetAsync(context.Sender, OpStatus.Unauthorized, false, ct).ConfigureAwait(false);
-            return;
-        }
-
-        (OpStatus status, bool enabled) = await this._service.GetChatSettingsAsync(rc, ct).ConfigureAwait(false);
-        await ReplyGetAsync(context.Sender, status, status == OpStatus.Ok && enabled, ct).ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetOrganizationChatSettings, GetOrganizationChatSettingsReply, IOrganizationSettingsService, (OpStatus Status, bool Enabled)>(
+            context,
+            this._registry,
+            this._service,
+            static async (rc, service, ct) =>
+            {
+                (OpStatus status, bool enabled) = await service.GetChatSettingsAsync(rc, ct).ConfigureAwait(false);
+                return (status, status == OpStatus.Ok && enabled);
+            },
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.ChatReceiptsEnabled = res.Enabled;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.ChatReceiptsEnabled = false;
+            });
     }
 
     /// <summary>Opcode <c>0x1052</c>. Switches typing indicators and read receipts on or off for the organization.</summary>
@@ -80,14 +88,4 @@ public sealed class OrganizationSettingsHandlers
             static (rc, state, ct) => state._service.SetChatReceiptsEnabledAsync(rc, state.enabled, ct));
     }
 
-    private static ValueTask ReplyGetAsync(IPacketSender sender, OpStatus status, bool enabled, CancellationToken ct)
-        => PacketReplies.ReplyAsync<GetOrganizationChatSettingsReply, (OpStatus Status, bool Enabled)>(
-            sender,
-            (status, enabled),
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.ChatReceiptsEnabled = state.Enabled;
-            },
-            ct);
 }
