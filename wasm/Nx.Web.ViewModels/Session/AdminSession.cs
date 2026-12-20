@@ -40,6 +40,7 @@ public sealed class AdminSession : IAsyncDisposable
     private readonly SessionVaultKeeper _keeper;
     private readonly SessionRestorer _restorer;
     private readonly ReconnectLoop _reconnect;
+    private readonly ServerTrust _trust;
 
     private ISocketSession? _session;
     private IDisposable? _vaultSubscription;
@@ -53,21 +54,25 @@ public sealed class AdminSession : IAsyncDisposable
     /// <param name="vault">Browser storage for the session entry.</param>
     /// <param name="crossTabLock">Cross-tab lock.</param>
     /// <param name="time">Time source for backoff delays.</param>
+    /// <param name="trust">Decides which server key the connection is pinned to.</param>
     public AdminSession(
         ServerOptions options,
         string pageHost,
         ISocketSessionFactory factory,
         ISessionVault vault,
         ICrossTabLock crossTabLock,
-        TimeProvider time)
+        TimeProvider time,
+        ServerTrust trust)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(trust);
         ArgumentNullException.ThrowIfNull(factory);
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(crossTabLock);
         ArgumentNullException.ThrowIfNull(time);
 
         _options = options;
+        _trust = trust;
         _pageHost = pageHost ?? string.Empty;
         _vault = vault;
         _connector = new SessionConnector(factory, () => this.UpdateRequired?.Invoke());
@@ -94,6 +99,9 @@ public sealed class AdminSession : IAsyncDisposable
 
     /// <summary>Raised when the server requires a different wire protocol version (a newer portal build exists).</summary>
     public event Action? UpdateRequired;
+
+    /// <summary>Gets the server key trust decision (drives the confirmation, mismatch and retry screens).</summary>
+    public ServerTrust Trust => _trust;
 
     /// <summary>Gets the configuration validation result.</summary>
     public ServerConfigStatus ConfigStatus { get; }
@@ -160,6 +168,69 @@ public sealed class AdminSession : IAsyncDisposable
             return;
         }
 
+        await _trust.ResolveAsync(ct).ConfigureAwait(false);
+        if (_trust.State != ServerTrustState.Pinned)
+        {
+            this.State = AdminState.ServerTrustRequired;
+            this.RaiseChanged();
+            return;
+        }
+
+        await this.ContinueStartAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Confirms the displayed server fingerprint, pins the key and continues starting.</summary>
+    public async Task ConfirmServerKeyAsync(CancellationToken ct = default)
+    {
+        await _trust.ConfirmAsync(ct).ConfigureAwait(false);
+        await this.ContinueAfterTrustChangeAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Declines the displayed server fingerprint; nothing is stored and nothing connects.</summary>
+    public void DeclineServerKey()
+    {
+        _trust.Decline();
+        this.RaiseChanged();
+    }
+
+    /// <summary>Forgets the stored server key (the only way out of a key mismatch) and resolves again.</summary>
+    public async Task ForgetServerAsync(CancellationToken ct = default)
+    {
+        await _trust.ForgetAsync(ct).ConfigureAwait(false);
+        await this.ContinueAfterTrustChangeAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Probes the server key again after a decline or a network failure.</summary>
+    public async Task RetryServerProbeAsync(CancellationToken ct = default)
+    {
+        if (this.State != AdminState.ServerTrustRequired || _trust.State is ServerTrustState.Mismatch or ServerTrustState.ConfirmationRequired)
+        {
+            return;
+        }
+
+        await _trust.ResolveAsync(ct).ConfigureAwait(false);
+        await this.ContinueAfterTrustChangeAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task ContinueAfterTrustChangeAsync(CancellationToken ct)
+    {
+        if (this.State != AdminState.ServerTrustRequired)
+        {
+            return;
+        }
+
+        if (_trust.State == ServerTrustState.Pinned)
+        {
+            await this.ContinueStartAsync(ct).ConfigureAwait(false);
+        }
+        else
+        {
+            this.RaiseChanged();
+        }
+    }
+
+    private async Task ContinueStartAsync(CancellationToken ct)
+    {
         _vaultSubscription = _vault.SubscribeChanges(this.OnVaultChanged);
 
         VaultEntry? entry = await _vault.ReadAsync().ConfigureAwait(false);

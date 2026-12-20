@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
@@ -18,6 +19,8 @@ namespace Nx.Web;
 
 internal static class Program
 {
+    private const string MissingKeyWarning = "Server:PublicKeyHex is not configured; the server key will be confirmed by the user (TOFU). Pin the key in configuration for production.";
+
     private static async Task Main(string[] args)
     {
         WebAssemblyHostBuilder builder = WebAssemblyHostBuilder.CreateDefault(args);
@@ -39,14 +42,22 @@ internal static class Program
         _ = builder.Services.AddLocalization(static options => options.ResourcesPath = "Resources");
         _ = builder.Services.AddSingleton<ISessionVault, BrowserSessionVault>();
         _ = builder.Services.AddSingleton<ICrossTabLock>(static sp => new BrowserCrossTabLock(sp.GetRequiredService<IJSRuntime>()));
-        _ = builder.Services.AddSingleton<ISocketSessionFactory>(static sp => new SocketSessionFactory(sp.GetRequiredService<ServerOptions>(), sp.GetRequiredService<BuildInfo>()));
+        _ = builder.Services.AddSingleton<IServerKeyStore>(static sp => new BrowserServerKeyStore(sp.GetRequiredService<IJSRuntime>()));
+        _ = builder.Services.AddSingleton<IServerKeyProbe>(static sp => new BrowserServerKeyProbe(sp.GetRequiredService<BuildInfo>()));
+        _ = builder.Services.AddSingleton(static sp => new ServerTrust(
+            sp.GetRequiredService<ServerOptions>(),
+            sp.GetRequiredService<IServerKeyStore>(),
+            sp.GetRequiredService<IServerKeyProbe>(),
+            sp.GetRequiredService<TimeProvider>()));
+        _ = builder.Services.AddSingleton<ISocketSessionFactory>(static sp => new SocketSessionFactory(sp.GetRequiredService<ServerOptions>(), sp.GetRequiredService<ServerTrust>(), sp.GetRequiredService<BuildInfo>()));
         _ = builder.Services.AddSingleton(static sp => new AdminSession(
             sp.GetRequiredService<ServerOptions>(),
             new Uri(sp.GetRequiredService<NavigationManager>().BaseUri).Host,
             sp.GetRequiredService<ISocketSessionFactory>(),
             sp.GetRequiredService<ISessionVault>(),
             sp.GetRequiredService<ICrossTabLock>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ServerTrust>()));
         _ = builder.Services.AddSingleton(static sp =>
         {
             AdminSession session = sp.GetRequiredService<AdminSession>();
@@ -56,6 +67,11 @@ internal static class Program
         _ = builder.Services.AddScoped(static sp => new ToastService(sp.GetRequiredService<TimeProvider>()));
 
         WebAssemblyHost host = builder.Build();
+
+        if (!server.HasConfiguredKey && string.IsNullOrWhiteSpace(server.PublicKeyHex))
+        {
+            host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Nx.Web").LogWarning("{Message}", MissingKeyWarning);
+        }
 
         IJSRuntime js = host.Services.GetRequiredService<IJSRuntime>();
         build.Id = await js.InvokeAsync<string>("nxUpdate.build").ConfigureAwait(false);

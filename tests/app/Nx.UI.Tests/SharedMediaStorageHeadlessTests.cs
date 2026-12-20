@@ -234,8 +234,8 @@ public sealed class SharedMediaStorageHeadlessTests
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);
                         await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
-                        ConversationDetailsView view = new() { DataContext = vm, Width = DetailsPaneWidths.MediaStorage };
-                        Window window = HeadlessWindows.Track(new Window { Width = DetailsPaneWidths.MediaStorage, Height = 1200, Content = view });
+                        ConversationDetailsView view = new() { DataContext = vm, Width = DetailsPaneWidths.Panel };
+                        Window window = HeadlessWindows.Track(new Window { Width = DetailsPaneWidths.Panel, Height = 1200, Content = view });
                         window.Show();
                         try
                         {

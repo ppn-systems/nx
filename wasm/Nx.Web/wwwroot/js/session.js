@@ -6,6 +6,8 @@
     var ENTRY_KEY = 'nx.admin.session';
     var DEVICE_KEY = 'nx.admin.device';
     var LANG_KEY = 'nx.admin.lang';
+    var SERVER_KEY_PREFIX = 'nx.admin.server-key:';
+    var PUBLIC_KEY_HEX = /^[0-9a-fA-F]{64}$/;
     var listener = null;
 
     function local() {
@@ -64,6 +66,22 @@
             if (existing) { return existing; }
             set(local(), DEVICE_KEY, id);
             return get(local(), DEVICE_KEY) || id;
+        },
+
+        // The server public key the user confirmed (64 hex characters, not a secret), keyed by host:port.
+        // localStorage only; clear() never touches it, so signing out keeps the pinned server.
+        getServerKey: function (serverKey) {
+            var value = get(local(), SERVER_KEY_PREFIX + String(serverKey).toLowerCase());
+            return value && PUBLIC_KEY_HEX.test(value) ? value : null;
+        },
+
+        setServerKey: function (serverKey, hex) {
+            if (typeof hex !== 'string' || !PUBLIC_KEY_HEX.test(hex)) { return false; }
+            return set(local(), SERVER_KEY_PREFIX + String(serverKey).toLowerCase(), hex);
+        },
+
+        removeServerKey: function (serverKey) {
+            remove(local(), SERVER_KEY_PREFIX + String(serverKey).toLowerCase());
         },
 
         getLanguage: function () {

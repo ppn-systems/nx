@@ -3,7 +3,7 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
+using Nx.Contracts.Common;
 
 namespace Nx.UI.Core.Models;
 
@@ -45,21 +45,5 @@ public sealed record PinnedServerEndpoint
     }
 
     /// <summary>Friendly grouped verification code for first-time server confirmation.</summary>
-    public string VerificationCode
-    {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(this.ServerPublicKeyHex))
-            {
-                return string.Empty;
-            }
-
-            string upper = this.ServerPublicKeyHex.Trim().ToUpperInvariant();
-            return upper.Length < 24
-                ? upper
-                : string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{upper[..4]}-{upper[4..8]}-{upper[8..12]}-{upper[12..16]}-{upper[16..20]}-{upper[20..24]}");
-        }
-    }
+    public string VerificationCode => ServerKeyFingerprint.Format(this.ServerPublicKeyHex);
 }
