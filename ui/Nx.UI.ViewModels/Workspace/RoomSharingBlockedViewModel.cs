@@ -56,14 +56,27 @@ public sealed partial class RoomSharingBlockedViewModel : ObservableObject
     /// <summary>False for omnichannel rooms, where the row is hidden.</summary>
     public bool IsApplicable => !_room.IsOmnichannelRoom;
 
-    /// <summary>True when the caller may flip the flag.</summary>
-    public bool CanToggle => this.IsApplicable && _canManage();
+    /// <summary>
+    /// True when the caller may flip the flag. Mirrors the server's <c>RoomAuthorizer.CanManageRoomSettings</c>:
+    /// any member of a direct room, otherwise the caller must manage the room.
+    /// </summary>
+    public bool CanToggle => this.IsApplicable && this.MayManageActiveRoom();
+
+    /// <summary>Raises change notification for <see cref="IsApplicable"/> and <see cref="CanToggle"/> after the active room or the caller's role changed.</summary>
+    public void Refresh()
+    {
+        this.OnPropertyChanged(nameof(this.IsApplicable));
+        this.OnPropertyChanged(nameof(this.CanToggle));
+    }
+
+    private bool MayManageActiveRoom()
+        => _room.ActiveRoom is { } room && (room.Kind == ConversationKind.Direct || _canManage());
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ToggleAsync()
     {
         ConversationRoomItem? room = _room.ActiveRoom;
-        if (room is null || _room.IsOmnichannelRoom || !_canManage())
+        if (room is null || !this.CanToggle)
         {
             return;
         }

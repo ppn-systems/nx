@@ -109,6 +109,55 @@ public sealed class RoomSharingBlockedViewModelTests
     }
 
     [Fact]
+    public void CanToggle_DirectRoomWithoutManageRights_IsEnabled()
+    {
+        Harness h = new() { CanManage = false };
+        h.Context.ActiveRoom = h.Context.ActiveRoom! with { Kind = ConversationKind.Direct };
+
+        Assert.True(h.Vm.CanToggle);
+    }
+
+    [Fact]
+    public async Task Toggle_DirectRoomWithoutManageRights_CallsSession()
+    {
+        Harness h = new() { CanManage = false };
+        h.Context.ActiveRoom = h.Context.ActiveRoom! with { Kind = ConversationKind.Direct };
+
+        await h.Vm.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = h.Session.Received(1).SetRoomSharingBlockedAsync(s_roomId, true, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void CanToggle_GroupRoom_FollowsManageRights(bool canManage, bool expected)
+    {
+        Harness h = new() { CanManage = canManage };
+
+        Assert.Equal(expected, h.Vm.CanToggle);
+    }
+
+    [Fact]
+    public void Refresh_AfterSwitchingRoom_RaisesCanToggleChangedAndUpdatesValue()
+    {
+        Harness h = new() { CanManage = false };
+        List<string?> raised = [];
+        h.Vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        Assert.False(h.Vm.CanToggle);
+
+        h.Context.ActiveRoom = h.Context.ActiveRoom! with { Kind = ConversationKind.Direct };
+        h.Vm.Refresh();
+
+        Assert.Contains(nameof(RoomSharingBlockedViewModel.CanToggle), raised);
+        Assert.True(h.Vm.CanToggle);
+
+        h.Context.IsOmnichannelRoom = true;
+        h.Vm.Refresh();
+        Assert.False(h.Vm.CanToggle);
+    }
+
+    [Fact]
     public void SyncedSummary_IsSharingBlocked_ReachesConversationRoomItem()
     {
         ChatRoomSummarySnapshot snapshot = new(s_roomId, RoomKind.PublicChannel, "kenh", string.Empty, Guid.Empty, 1, 2, RoomMemberRole.Member, 0, 0, 0, 0, IsSharingBlocked: true);

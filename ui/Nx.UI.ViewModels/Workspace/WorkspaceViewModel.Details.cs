@@ -113,6 +113,7 @@ public sealed partial class WorkspaceViewModel
         }
 
         this.CanManageActiveRoom = this.IsGroupOrChannel && callerIsAdmin;
+        this.RoomActions.SharingBlocked.Refresh();
         this.CanEditActiveRoomInfo = room.Section == WorkspaceSection.Omnichannel
             ? this.CanEditCustomerInfo
             : !this.IsGroupOrChannel
