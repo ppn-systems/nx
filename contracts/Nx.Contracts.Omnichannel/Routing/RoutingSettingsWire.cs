@@ -14,10 +14,10 @@ namespace Nx.Contracts.Omnichannel;
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class RoutingSettingsWire
 {
-    /// <summary>Wire-level bound for <see cref="WorkingDays"/>; must equal <c>RoutingSettingsService.MaxWorkingDays</c>.</summary>
+    /// <summary>Wire-level bound for <see cref="WorkingDays"/>; must equal <c>RoutingSettingsRules.MaxWorkingDays</c>.</summary>
     public const int MaxWorkingDays = 28;
 
-    /// <summary>Wire-level bound for <see cref="Agents"/>; must equal <c>RoutingSettingsService.MaxAgents</c>.</summary>
+    /// <summary>Wire-level bound for <see cref="Agents"/>; must equal <c>RoutingSettingsRules.MaxAgents</c>.</summary>
     public const int MaxAgents = 200;
 
     /// <summary>Factory method required by Nalix <c>LiteSerializer.Fill</c>.</summary>
