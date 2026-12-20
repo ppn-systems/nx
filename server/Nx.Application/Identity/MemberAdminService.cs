@@ -381,6 +381,10 @@ public sealed class MemberAdminService : IMemberAdminService
         return authority == OpStatus.Ok ? (OpStatus.Ok, target) : (authority, null);
     }
 
+    /// <summary>
+    /// Invalidates push devices with a single member-wide statement (both callers revoked every session of the member)
+    /// and then disconnects each revoked session, which stays per session because the event names the session id.
+    /// </summary>
     private async Task DisconnectAsync(
         OrganizationId organizationId,
         MemberId memberId,
@@ -388,15 +392,15 @@ public sealed class MemberAdminService : IMemberAdminService
         SessionRevokeReason reason,
         CancellationToken ct)
     {
+        if (sessionIds.Count > 0 && _pushDevices is not null)
+        {
+            _ = await _pushDevices
+                .InvalidateDevicesForMemberAsync(organizationId, memberId, ct)
+                .ConfigureAwait(false);
+        }
+
         for (int i = 0; i < sessionIds.Count; i++)
         {
-            if (_pushDevices is not null)
-            {
-                _ = await _pushDevices
-                    .InvalidateDevicesForSessionAsync(organizationId, sessionIds[i].Value, ct)
-                    .ConfigureAwait(false);
-            }
-
             await _realtimeControl
                 .DisconnectDeviceSessionAsync(organizationId, memberId, sessionIds[i], reason, ct)
                 .ConfigureAwait(false);

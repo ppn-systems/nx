@@ -11,12 +11,14 @@ using Microsoft.Extensions.Time.Testing;
 using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
+using Nx.Abstractions.Persistence.Push;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Domain.Push;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -312,6 +314,163 @@ public sealed class MemberAdminServiceTests
         return (caller, auditor);
     }
 
+    [Fact]
+    public async Task SetDisabled_MemberWithThreeSessions_InvalidatesPushDevicesWithOneMemberWideCall()
+    {
+        (Fixture f, CountingPushRegistry push, MemberId target, DeviceSessionId[] sessions, Guid[] ids, Guid otherId) =
+            await SeedPushScenarioAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, await f.Service.SetDisabledAsync(f.Owner, target, true).ConfigureAwait(true));
+
+        AssertOneMemberWideCall(f, push, target, sessions, ids, otherId, SessionRevokeReason.AccountDisabled);
+    }
+
+    [Fact]
+    public async Task ResetMemberPassword_MemberWithThreeSessions_InvalidatesPushDevicesWithOneMemberWideCall()
+    {
+        (Fixture f, CountingPushRegistry push, MemberId target, DeviceSessionId[] sessions, Guid[] ids, Guid otherId) =
+            await SeedPushScenarioAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, await f.Service.ResetPasswordAsync(f.Owner, target, "Brand-New-Password-9!").ConfigureAwait(true));
+
+        AssertOneMemberWideCall(f, push, target, sessions, ids, otherId, SessionRevokeReason.AdminRevoked);
+    }
+
+    [Fact]
+    public async Task SetDisabled_MemberWithoutSessions_MakesNoPushInvalidationCall()
+    {
+        CountingPushRegistry push = new(new InMemoryPushDeviceRegistry());
+        Fixture f = await Fixture.CreateAsync(push).ConfigureAwait(true);
+        MemberId target = await f.AddMemberAsync("nosess@admin.vn", "No Sessions", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, await f.Service.SetDisabledAsync(f.Owner, target, true).ConfigureAwait(true));
+
+        Assert.Equal(0, push.ForMemberCalls);
+        Assert.Equal(0, push.ForSessionCalls);
+    }
+
+    [Fact]
+    public async Task SetDisabled_ForbiddenTarget_MakesNoPushInvalidationCall()
+    {
+        CountingPushRegistry push = new(new InMemoryPushDeviceRegistry());
+        Fixture f = await Fixture.CreateAsync(push).ConfigureAwait(true);
+        MemberId admin = await f.AddMemberAsync("admin2@admin.vn", "Admin", SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
+        RequestContext adminContext = await f.ContextForAsync(admin, SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, await f.Service.SetDisabledAsync(adminContext, f.Owner.MemberId, true).ConfigureAwait(true));
+
+        Assert.Equal(0, push.ForMemberCalls);
+        Assert.Equal(0, push.ForSessionCalls);
+    }
+
+    private static async Task<(Fixture F, CountingPushRegistry Push, MemberId Target, DeviceSessionId[] Sessions, Guid[] Ids, Guid OtherId)> SeedPushScenarioAsync()
+    {
+        InMemoryPushDeviceRegistry inner = new();
+        CountingPushRegistry push = new(inner);
+        Fixture f = await Fixture.CreateAsync(push).ConfigureAwait(false);
+        MemberId target = await f.AddMemberAsync("push@admin.vn", "Push Target", SystemRoleCatalog.MemberSlug).ConfigureAwait(false);
+        MemberId other = await f.AddMemberAsync("pushother@admin.vn", "Push Other", SystemRoleCatalog.MemberSlug).ConfigureAwait(false);
+        DeviceSessionId[] sessions =
+        [
+            await f.AddSessionAsync(target).ConfigureAwait(false),
+            await f.AddSessionAsync(target).ConfigureAwait(false),
+            await f.AddSessionAsync(target).ConfigureAwait(false),
+        ];
+        Guid[] ids = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+        Guid[] sessionRefs = [sessions[0].Value, sessions[1].Value, Guid.Empty];
+        for (int i = 0; i < ids.Length; i++)
+        {
+            _ = await inner.UpsertDeviceAsync(NewDevice(f.Owner.OrganizationId, target, ids[i], i == 2 ? null : sessionRefs[i], "target-token-" + i)).ConfigureAwait(false);
+        }
+
+        Guid otherId = Guid.NewGuid();
+        _ = await inner.UpsertDeviceAsync(NewDevice(f.Owner.OrganizationId, other, otherId, null, "other-token")).ConfigureAwait(false);
+        return (f, push, target, sessions, ids, otherId);
+    }
+
+    private static PushDeviceRecord NewDevice(OrganizationId organizationId, MemberId memberId, Guid id, Guid? sessionId, string token)
+        => new()
+        {
+            OrganizationId = organizationId,
+            Id = id,
+            MemberId = memberId,
+            DeviceSessionId = sessionId,
+            Provider = PushProvider.Fcm,
+            Platform = PushPlatform.Android,
+            Token = token,
+        };
+
+    private static void AssertOneMemberWideCall(
+        Fixture f,
+        CountingPushRegistry push,
+        MemberId target,
+        DeviceSessionId[] sessions,
+        Guid[] ids,
+        Guid otherId,
+        SessionRevokeReason reason)
+    {
+        Assert.Equal(1, push.ForMemberCalls);
+        Assert.Equal(0, push.ForSessionCalls);
+        Assert.Equal(3, f.Realtime.Disconnected.Count);
+        for (int i = 0; i < sessions.Length; i++)
+        {
+            Assert.Contains((target, sessions[i], reason), f.Realtime.Disconnected);
+        }
+
+        IReadOnlyList<PushDeviceRecord> rows = push.Inner.Rows;
+        for (int i = 0; i < ids.Length; i++)
+        {
+            _ = Assert.NotNull(FindRow(rows, ids[i]).InvalidatedAt);
+        }
+
+        Assert.Null(FindRow(rows, otherId).InvalidatedAt);
+    }
+
+    private static PushDeviceRecord FindRow(IReadOnlyList<PushDeviceRecord> rows, Guid id)
+    {
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].Id == id)
+            {
+                return rows[i];
+            }
+        }
+
+        throw new InvalidOperationException("Push device row not found.");
+    }
+
+    private sealed class CountingPushRegistry : IPushDeviceRegistry
+    {
+        public CountingPushRegistry(InMemoryPushDeviceRegistry inner) => this.Inner = inner;
+
+        public InMemoryPushDeviceRegistry Inner { get; }
+
+        public int ForSessionCalls { get; private set; }
+
+        public int ForMemberCalls { get; private set; }
+
+        public Task<PushDeviceRecord> UpsertDeviceAsync(PushDeviceRecord device, CancellationToken ct = default)
+            => this.Inner.UpsertDeviceAsync(device, ct);
+
+        public Task<int> InvalidateDevicesForSessionAsync(OrganizationId organizationId, Guid deviceSessionId, CancellationToken ct = default)
+        {
+            this.ForSessionCalls++;
+            return this.Inner.InvalidateDevicesForSessionAsync(organizationId, deviceSessionId, ct);
+        }
+
+        public Task<int> InvalidateDevicesForMemberAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        {
+            this.ForMemberCalls++;
+            return this.Inner.InvalidateDevicesForMemberAsync(organizationId, memberId, ct);
+        }
+
+        public Task<bool> InvalidateOwnedDeviceAsync(OrganizationId organizationId, MemberId memberId, Guid deviceId, CancellationToken ct = default)
+            => this.Inner.InvalidateOwnedDeviceAsync(organizationId, memberId, deviceId, ct);
+
+        public Task<int> TrimActiveDevicesAsync(OrganizationId organizationId, MemberId memberId, int maxActive, CancellationToken ct = default)
+            => this.Inner.TrimActiveDevicesAsync(organizationId, memberId, maxActive, ct);
+    }
+
     private sealed class Fixture
     {
         private Fixture(InMemoryIdentityStore store, MemberAdminService service, RecordingRealtimeControl realtime, RequestContext owner)
@@ -330,7 +489,7 @@ public sealed class MemberAdminServiceTests
 
         public RequestContext Owner { get; }
 
-        public static async Task<Fixture> CreateAsync()
+        public static async Task<Fixture> CreateAsync(IPushDeviceRegistry? pushDevices = null)
         {
             TestPbkdf2Config.EnsureFastIterations();
             FakeTimeProvider time = new(s_now);
@@ -347,7 +506,7 @@ public sealed class MemberAdminServiceTests
                 }).ConfigureAwait(false);
 
             MemberPermissionResolver resolver = new(store, store, store, realtime, time);
-            MemberAdminService service = new(store, store, store, resolver, realtime, time);
+            MemberAdminService service = new(store, store, store, resolver, realtime, time, pushDevices);
             Fixture fixture = new(store, service, realtime, default);
             RequestContext owner = await fixture.ContextForAsync(organizationId, ownerId, SystemRoleCatalog.OwnerSlug).ConfigureAwait(false);
             return new Fixture(store, service, realtime, owner);
