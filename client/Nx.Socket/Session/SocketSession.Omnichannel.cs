@@ -218,7 +218,9 @@ public sealed partial class SocketSession
             w.LastMessageAtUnixMs,
             w.LastMessagePreview ?? string.Empty,
             [.. w.AssigneeMemberIds ?? []],
-            [.. w.TagIds ?? []]);
+            [.. w.TagIds ?? []],
+            w.Kind,
+            Math.Max(0, w.GroupMemberCount));
 
     private static ChannelMessageSnapshot[] CopyChannelMessages(ChannelMessageWire[]? wire)
     {
@@ -254,5 +256,7 @@ public sealed partial class SocketSession
             w.QuotedMessageId,
             w.IsRecalled,
             w.CustomerReaction,
-            w.AgentReaction);
+            w.AgentReaction,
+            w.SenderProviderUserId ?? string.Empty,
+            w.SenderDisplayName ?? string.Empty);
 }

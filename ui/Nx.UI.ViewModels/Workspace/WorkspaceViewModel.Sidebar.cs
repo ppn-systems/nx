@@ -238,6 +238,7 @@ public sealed partial class WorkspaceViewModel
                 PrimaryLabelColorIndex = labelColor,
                 AvatarObjectId = r.AvatarObjectId,
                 UnitBadgeText = unitBadge,
+                IsGroup = r.IsGroup,
             };
             if (r.AvatarObjectId != Guid.Empty)
             {

@@ -362,7 +362,7 @@ internal static class TimelineEntryProjector
                     && isObjectCachedLocally?.Invoke(cachedObjectId) == true,
                 DeliveryTickAccessibleName = msg.IsMine ? FormatBottomDeliveryLabel(msg, labels) : string.Empty,
                 HasReactionPicker = hasReactionPicker,
-                IsReactionPickerEnabled = !room.IsExternalSendUnavailable,
+                IsReactionPickerEnabled = !room.IsExternalSendUnavailable && GroupConversationPolicy.AllowsOutbound(room),
                 ReactionPickerAccessibleName = labels.ReactionPickerAccessibleName,
                 ReactionChoices = hasReactionPicker && reactionPalette is not null ? ReactionBarBuilder.BuildChoices(room.RoomId, msg, reactionPalette, labels.ReactionChoiceNames[reactionPalette], toggleReactionAsync) : [],
                 CanEditMessage = canEdit,

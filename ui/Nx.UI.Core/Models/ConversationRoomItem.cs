@@ -107,6 +107,12 @@ public sealed record ConversationRoomItem
     /// <summary>True when replies to the customer cannot be sent right now.</summary>
     public bool IsExternalSendUnavailable { get; init; }
 
+    /// <summary>A multi-party conversation the connected account belongs to; false for direct and internal rooms.</summary>
+    public bool IsGroup { get; init; }
+
+    /// <summary>Participant count of a group conversation; 0 = unknown.</summary>
+    public int GroupMemberCount { get; init; }
+
     /// <summary>
     /// Organization tag identifiers applied to the conversation (omnichannel). Live server state: never written to
     /// the local cache, it is re-synced from the server on every load.

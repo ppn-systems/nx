@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Socket.Abstractions;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
 
 namespace Nx.Shell.Services;
@@ -41,7 +42,8 @@ internal sealed class ChannelRecallSessionService
             || !_rooms.TryGet(roomId, out ConversationRoomItem? room)
             || room.ExternalChannel is not ChannelKind kind
             || ChannelCapabilitiesTable.For(kind).Recall is null
-            || room.IsOverseeReadOnly)
+            || room.IsOverseeReadOnly
+            || !GroupConversationPolicy.AllowsOutbound(room))
         {
             return new ChannelRecallResult(OpStatus.Invalid, Task.FromResult(false));
         }

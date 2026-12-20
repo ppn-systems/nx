@@ -28,9 +28,20 @@ internal static class OmnichannelModelMapper
         ArgumentNullException.ThrowIfNull(memberNames);
         ArgumentNullException.ThrowIfNull(loc);
 
-        string title = string.IsNullOrWhiteSpace(s.ContactDisplayName)
-            ? loc.Format("FallbackMemberNameFormat", s.ContactId.ToString("N")[..6])
-            : s.ContactDisplayName;
+        bool isGroup = s.Kind == ChannelConversationKind.Group;
+        string title;
+        if (!string.IsNullOrWhiteSpace(s.ContactDisplayName))
+        {
+            title = s.ContactDisplayName;
+        }
+        else if (isGroup)
+        {
+            title = loc.Get("GroupConversationFallbackTitle");
+        }
+        else
+        {
+            title = loc.Format("FallbackMemberNameFormat", s.ContactId.ToString("N")[..6]);
+        }
 
         List<string> names = new(s.AssigneeMemberIds.Count);
         for (int i = 0; i < s.AssigneeMemberIds.Count; i++)
@@ -53,6 +64,8 @@ internal static class OmnichannelModelMapper
             ChannelContactId = s.ContactId,
             ChannelAccountId = s.ChannelAccountId,
             IsExternalSendUnavailable = sendUnavailable,
+            IsGroup = isGroup,
+            GroupMemberCount = s.GroupMemberCount,
             LastSeq = s.LastSeq,
             LastReadSeq = s.LastReadSeq,
             UnreadCount = s.UnreadCount,
@@ -72,7 +85,8 @@ internal static class OmnichannelModelMapper
         ConversationRoomItem room,
         Guid selfMemberId,
         string selfDisplayName,
-        IReadOnlyDictionary<Guid, string> memberNames)
+        IReadOnlyDictionary<Guid, string> memberNames,
+        LocalizationService? loc = null)
     {
         ArgumentNullException.ThrowIfNull(m);
         ArgumentNullException.ThrowIfNull(room);
@@ -82,7 +96,18 @@ internal static class OmnichannelModelMapper
         bool isMine = !inbound && m.SenderMemberId == selfMemberId;
         Guid senderId = inbound ? room.ChannelContactId : m.SenderMemberId;
         string senderName;
-        if (inbound)
+        if (inbound && room.IsGroup)
+        {
+            senderName = string.IsNullOrWhiteSpace(m.SenderDisplayName)
+                ? loc?.Get("GroupSenderFallbackName") ?? string.Empty
+                : m.SenderDisplayName;
+            Guid groupSenderId = GroupSenderIdentity.ToSenderId(m.SenderProviderUserId);
+            if (groupSenderId != Guid.Empty)
+            {
+                senderId = groupSenderId;
+            }
+        }
+        else if (inbound)
         {
             senderName = room.Title;
         }
