@@ -169,7 +169,7 @@ public sealed class RoomInvitationAcceptServiceTests
 
         IRealtimeGroupManager groups = Substitute.For<IRealtimeGroupManager>();
         _ = groups.AddMemberToRoomGroupAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("group down")));
-        RoomInvitationService service = new(chat, chat, Fixture.ActiveDirectory(), groups, new RecordingNotifier(), time);
+        RoomInvitationService service = new(chat, chat, chat, Fixture.ActiveDirectory(), groups, new RecordingNotifier(), time);
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.RespondRoomInvitationAsync(Fixture.Ctx(), invitationId, accept: true)).ConfigureAwait(true);
@@ -292,6 +292,7 @@ public sealed class RoomInvitationAcceptServiceTests
             RoomInvitationService service = new(
                 store,
                 rooms,
+                Substitute.For<IRoomAccessStore>(),
                 ActiveDirectory(callerStatus),
                 groups,
                 notifier,

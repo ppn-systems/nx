@@ -86,36 +86,6 @@ public sealed class PostgresRoomStore : IRoomStore
     }
 
     /// <inheritdoc />
-    public async Task<RoomWithMembership?> GetRoomWithMembershipAsync(
-        OrganizationId organizationId,
-        RoomId roomId,
-        MemberId memberId,
-        CancellationToken ct = default)
-    {
-        OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
-            .ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.GetRoomWithMembership);
-            _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.AddWithValue(roomId.Value);
-            _ = first.Parameters.AddWithValue(memberId.Value);
-
-            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                if (!await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    return null;
-                }
-
-                return await ChatDataReaderMapper.ReadRoomWithMembershipAsync(reader, ct).ConfigureAwait(false);
-            }
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersAsync(
         OrganizationId organizationId,
         RoomId roomId,

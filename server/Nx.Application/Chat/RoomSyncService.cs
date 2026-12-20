@@ -24,7 +24,7 @@ namespace Nx.Application.Chat;
 /// </summary>
 public sealed class RoomSyncService : IRoomSyncService
 {
-    private readonly IRoomStore _roomStore;
+    private readonly IRoomAccessStore _roomAccessStore;
     private readonly IRoomTimelineStore _timelineStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
@@ -32,18 +32,18 @@ public sealed class RoomSyncService : IRoomSyncService
 
     /// <summary>Initializes a new <see cref="RoomSyncService"/>.</summary>
     public RoomSyncService(
-        IRoomStore roomStore,
+        IRoomAccessStore roomAccessStore,
         IRoomTimelineStore timelineStore,
         IMemberDirectoryReader memberDirectory,
         IRealtimeGroupManager realtimeGroups,
         TimeProvider? time = null)
     {
-        ArgumentNullException.ThrowIfNull(roomStore);
+        ArgumentNullException.ThrowIfNull(roomAccessStore);
         ArgumentNullException.ThrowIfNull(timelineStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(realtimeGroups);
 
-        _roomStore = roomStore;
+        _roomAccessStore = roomAccessStore;
         _timelineStore = timelineStore;
         _memberDirectory = memberDirectory;
         _realtimeGroups = realtimeGroups;
@@ -94,7 +94,7 @@ public sealed class RoomSyncService : IRoomSyncService
         CancellationToken ct = default)
     {
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
+            .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
         if (!access.IsOk)
         {
@@ -134,7 +134,7 @@ public sealed class RoomSyncService : IRoomSyncService
         CancellationToken ct = default)
     {
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
+            .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
         if (!access.IsOk)
         {

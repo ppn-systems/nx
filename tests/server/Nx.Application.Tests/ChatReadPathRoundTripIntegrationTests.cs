@@ -30,6 +30,7 @@ public sealed class ChatReadPathRoundTripIntegrationTests : IAsyncLifetime
     private PgTurnCountingRelay _relay = null!;
     private NpgsqlDataSource _relayed = null!;
     private PostgresRoomStore _rooms = null!;
+    private PostgresRoomAccessStore _access = null!;
     private PostgresRoomTimelineStore _timeline = null!;
 
     public ChatReadPathRoundTripIntegrationTests(ITestOutputHelper output) => _output = output;
@@ -52,6 +53,7 @@ public sealed class ChatReadPathRoundTripIntegrationTests : IAsyncLifetime
         };
         _relayed = PostgresDataSourceFactory.Create(relayed.ConnectionString);
         _rooms = new PostgresRoomStore(_relayed);
+        _access = new PostgresRoomAccessStore(_relayed);
         _timeline = new PostgresRoomTimelineStore(_relayed);
     }
 
@@ -93,7 +95,7 @@ public sealed class ChatReadPathRoundTripIntegrationTests : IAsyncLifetime
 
         int roomTurns = await this.MeasureAsync(() => _rooms.GetRoomAsync(organization, room)).ConfigureAwait(true);
         int memberTurns = await this.MeasureAsync(() => _rooms.GetRoomMemberAsync(organization, room, members[1])).ConfigureAwait(true);
-        int withMembershipTurns = await this.MeasureAsync(() => _rooms.GetRoomWithMembershipAsync(organization, room, members[1])).ConfigureAwait(true);
+        int withMembershipTurns = await this.MeasureAsync(() => _access.GetRoomWithMembershipAsync(organization, room, members[1])).ConfigureAwait(true);
         _output.WriteLine($"turns: GetRoom = {roomTurns}, GetRoomMember = {memberTurns}, GetRoomWithMembership = {withMembershipTurns}");
 
         Assert.True(roomTurns > 0);
@@ -106,7 +108,7 @@ public sealed class ChatReadPathRoundTripIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("rp-wmm").ConfigureAwait(true);
 
-        RoomWithMembership? result = await _rooms.GetRoomWithMembershipAsync(organization, room, members[1]).ConfigureAwait(true);
+        RoomWithMembership? result = await _access.GetRoomWithMembershipAsync(organization, room, members[1]).ConfigureAwait(true);
 
         Assert.NotNull(result);
         Assert.Equal(room, result.Room.Id);
@@ -121,7 +123,7 @@ public sealed class ChatReadPathRoundTripIntegrationTests : IAsyncLifetime
         (OrganizationId organization, List<MemberId> pool) = await _harness.SeedOrganizationAsync("rp-wmn", 3).ConfigureAwait(true);
         RoomId room = await _harness.CreateChannelAsync(organization, RoomKind.PrivateChannel, pool[0], [pool[0], pool[1]]).ConfigureAwait(true);
 
-        RoomWithMembership? result = await _rooms.GetRoomWithMembershipAsync(organization, room, pool[2]).ConfigureAwait(true);
+        RoomWithMembership? result = await _access.GetRoomWithMembershipAsync(organization, room, pool[2]).ConfigureAwait(true);
 
         Assert.NotNull(result);
         Assert.Equal(room, result.Room.Id);
@@ -135,7 +137,7 @@ public sealed class ChatReadPathRoundTripIntegrationTests : IAsyncLifetime
         (OrganizationId other, List<MemberId> otherPool) = await _harness.SeedOrganizationAsync("rp-wmb", 1).ConfigureAwait(true);
         Assert.NotEqual(organization, other);
 
-        RoomWithMembership? result = await _rooms.GetRoomWithMembershipAsync(other, room, otherPool[0]).ConfigureAwait(true);
+        RoomWithMembership? result = await _access.GetRoomWithMembershipAsync(other, room, otherPool[0]).ConfigureAwait(true);
 
         Assert.Null(result);
     }

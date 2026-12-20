@@ -25,6 +25,7 @@ public sealed class StorageService : IStorageService
 {
     private readonly IStorageObjectStore _objectStore;
     private readonly IRoomStore _roomStore;
+    private readonly IRoomAccessStore _roomAccessStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IStorageTicketSigner _ticketSigner;
     private readonly TimeProvider _time;
@@ -36,6 +37,7 @@ public sealed class StorageService : IStorageService
     public StorageService(
         IStorageObjectStore objectStore,
         IRoomStore roomStore,
+        IRoomAccessStore roomAccessStore,
         IMemberDirectoryReader memberDirectory,
         IStorageTicketSigner ticketSigner,
         TimeProvider time,
@@ -52,6 +54,7 @@ public sealed class StorageService : IStorageService
 
         _objectStore = objectStore;
         _roomStore = roomStore;
+        _roomAccessStore = roomAccessStore;
         _memberDirectory = memberDirectory;
         _ticketSigner = ticketSigner;
         _time = time;
@@ -114,7 +117,7 @@ public sealed class StorageService : IStorageService
         if (!roomless && command.Purpose is StorageObjectPurpose.RoomAvatar or StorageObjectPurpose.ChatAttachment)
         {
             RoomAccessCheck access = await CallerRoomAccessGuard
-                .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, command.RoomId ?? default, requireActiveRoom: true, ct)
+                .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, command.RoomId ?? default, requireActiveRoom: true, ct)
                 .ConfigureAwait(false);
             if (!access.IsOk || access.Room is null)
             {

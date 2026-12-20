@@ -25,6 +25,7 @@ namespace Nx.Application.Chat;
 public sealed class RoomPresenceService : IRoomPresenceService
 {
     private readonly IRoomStore _roomStore;
+    private readonly IRoomAccessStore _roomAccessStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IOrganizationStore? _organizations;
     private readonly IRoomPresenceNotifier? _notifier;
@@ -33,6 +34,7 @@ public sealed class RoomPresenceService : IRoomPresenceService
     /// <summary>Initializes a new <see cref="RoomPresenceService"/>.</summary>
     public RoomPresenceService(
         IRoomStore roomStore,
+        IRoomAccessStore roomAccessStore,
         IMemberDirectoryReader memberDirectory,
         IOrganizationStore? organizations,
         IRoomPresenceNotifier? notifier,
@@ -42,6 +44,7 @@ public sealed class RoomPresenceService : IRoomPresenceService
         ArgumentNullException.ThrowIfNull(memberDirectory);
 
         _roomStore = roomStore;
+        _roomAccessStore = roomAccessStore;
         _memberDirectory = memberDirectory;
         _organizations = organizations;
         _notifier = notifier;
@@ -57,7 +60,7 @@ public sealed class RoomPresenceService : IRoomPresenceService
         CancellationToken ct = default)
     {
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
+            .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
         if (!access.IsOk || access.Room is null)
         {
@@ -89,7 +92,7 @@ public sealed class RoomPresenceService : IRoomPresenceService
         CancellationToken ct = default)
     {
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
+            .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
         if (!access.IsOk || access.Room is null)
         {

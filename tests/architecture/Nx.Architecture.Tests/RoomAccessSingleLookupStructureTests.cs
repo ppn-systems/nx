@@ -24,12 +24,23 @@ public sealed class RoomAccessSingleLookupStructureTests
     ];
 
     [Fact]
-    public void IRoomStore_DeclaresGetRoomWithMembership()
+    public void IRoomAccessStore_DeclaresOnlyGetRoomWithMembership()
     {
-        MethodInfo? method = typeof(IRoomStore).GetMethod("GetRoomWithMembershipAsync");
+        MethodInfo[] methods = typeof(IRoomAccessStore).GetMethods();
 
-        Assert.NotNull(method);
+        MethodInfo method = Assert.Single(methods);
+        Assert.Equal("GetRoomWithMembershipAsync", method.Name);
         Assert.Equal(typeof(Task<RoomWithMembership?>), method.ReturnType);
+        Assert.Null(typeof(IRoomStore).GetMethod("GetRoomWithMembershipAsync"));
+    }
+
+    [Fact]
+    public void CallerRoomAccessGuard_DependsOnTheNarrowAccessPort()
+    {
+        string source = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Chat", "CallerRoomAccessGuard.cs"));
+
+        Assert.Contains("IRoomAccessStore roomAccessStore", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("IRoomStore", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -48,9 +59,9 @@ public sealed class RoomAccessSingleLookupStructureTests
     }
 
     [Fact]
-    public void PostgresRoomStore_GetRoomWithMembership_IsOneDeferredStatement()
+    public void PostgresRoomAccessStore_GetRoomWithMembership_IsOneDeferredStatement()
     {
-        string source = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Infrastructure", "Persistence", "Chat", "PostgresRoomStore.cs"));
+        string source = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Infrastructure", "Persistence", "Chat", "PostgresRoomAccessStore.cs"));
         int start = source.IndexOf("Task<RoomWithMembership?> GetRoomWithMembershipAsync(", StringComparison.Ordinal);
         Assert.True(start >= 0);
         int next = source.IndexOf("/// <inheritdoc />", start, StringComparison.Ordinal);

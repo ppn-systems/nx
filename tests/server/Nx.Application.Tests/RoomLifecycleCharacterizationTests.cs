@@ -297,6 +297,7 @@ public sealed class RoomLifecycleCharacterizationTests
                 NullLogger.Instance);
             f.Membership = new RoomMembershipService(
                 f.Store,
+                f.Store,
                 f._identity,
                 f.Realtime,
                 f.Realtime,

@@ -25,18 +25,18 @@ internal static class ChatRoomServiceComposer
         IRoomPresenceNotifier? presence = null)
     {
         RoomCreationService creation = new(chatStore, memberDirectory, realtime, realtime, time, NullLogger.Instance);
-        RoomMembershipService membership = new(chatStore, memberDirectory, realtime, realtime, time, chatStore);
+        RoomMembershipService membership = new(chatStore, chatStore, memberDirectory, realtime, realtime, time, chatStore);
         ConnectionRoomBinder binder = new(chatStore, memberDirectory, realtime);
         RoomMessagingService messaging = new(chatStore, chatStore, memberDirectory, realtime, time, NullLogger.Instance, storageStore, new InMemorySendPrecheckStore(chatStore, chatStore, memberDirectory), organizations, presence);
         RoomSyncService sync = new(chatStore, chatStore, memberDirectory, realtime, time);
         ConversationLabelService labels = new(chatStore, memberDirectory, realtime, time);
-        RoomModerationService moderation = new(chatStore, chatStore, memberDirectory, realtime, realtime, time, storageStore);
-        RoomPreferenceService preferences = new(chatStore, chatStore, chatStore, chatStore, memberDirectory, realtime, time);
+        RoomModerationService moderation = new(chatStore, chatStore, chatStore, memberDirectory, realtime, realtime, time, storageStore);
+        RoomPreferenceService preferences = new(chatStore, chatStore, chatStore, chatStore, chatStore, memberDirectory, realtime, time);
         RoomBoardService board = new(chatStore, chatStore, memberDirectory, time);
-        RoomInvitationService invitations = new(chatStore, chatStore, memberDirectory, realtime, realtime, time, chatStore);
+        RoomInvitationService invitations = new(chatStore, chatStore, chatStore, memberDirectory, realtime, realtime, time, chatStore);
         ContactRelationshipService contacts = new(chatStore, chatStore, chatStore, memberDirectory, realtime, invitations, time);
         RoomOverseeService oversee = new(chatStore, memberDirectory, time);
-        RoomPresenceService roomPresence = new(chatStore, memberDirectory, organizations, presence);
+        RoomPresenceService roomPresence = new(chatStore, chatStore, memberDirectory, organizations, presence);
         RoomMessageActionService messageActions = new(chatStore, chatStore, memberDirectory, realtime, time, NullLogger.Instance);
         RoomReactionService reactions = new(chatStore, chatStore, memberDirectory, realtime, time, NullLogger.Instance);
         return new ChatTestServices(binder, creation, membership, messaging, sync, labels, moderation, preferences, board, contacts, oversee, roomPresence, messageActions, reactions);

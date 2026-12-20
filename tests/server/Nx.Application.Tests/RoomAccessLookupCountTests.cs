@@ -40,7 +40,7 @@ public sealed class RoomAccessLookupCountTests
         _chat = new InMemoryChatStore(_time);
         _rooms = new CountingRoomStore(_chat);
         _sync = new RoomSyncService(_rooms, _chat, _identity, new NullRealtime(), _time);
-        _presence = new RoomPresenceService(_rooms, _identity, _identity, new NullNotifier());
+        _presence = new RoomPresenceService(_rooms, _rooms, _identity, _identity, new NullNotifier());
     }
 
     [Fact]
@@ -214,11 +214,11 @@ public sealed class RoomAccessLookupCountTests
             CancellationToken.None);
     }
 
-    private sealed class CountingRoomStore : IRoomStore
+    private sealed class CountingRoomStore : IRoomStore, IRoomAccessStore
     {
-        private readonly IRoomStore _inner;
+        private readonly InMemoryChatStore _inner;
 
-        public CountingRoomStore(IRoomStore inner) => _inner = inner;
+        public CountingRoomStore(InMemoryChatStore inner) => _inner = inner;
 
         public int GetRoomCalls { get; private set; }
 

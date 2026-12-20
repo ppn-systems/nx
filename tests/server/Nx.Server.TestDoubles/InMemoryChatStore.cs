@@ -17,6 +17,7 @@ namespace Nx.Server.TestDoubles;
 
 public sealed partial class InMemoryChatStore :
     IRoomStore,
+    IRoomAccessStore,
     IRoomTimelineStore,
     IConversationLabelStore,
     IRoomModerationStore,

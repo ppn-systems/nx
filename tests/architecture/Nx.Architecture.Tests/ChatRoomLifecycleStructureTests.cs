@@ -35,7 +35,7 @@ public sealed class ChatRoomLifecycleStructureTests
     public void RoomLifecycleServices_ConstructorsStayNarrow()
     {
         AssertConstructor("RoomCreationService", 6, "IRoomPreferenceStore");
-        AssertConstructor("RoomMembershipService", 6, "ILogger");
+        AssertConstructor("RoomMembershipService", 7, "ILogger");
         AssertConstructor("ConnectionRoomBinder", 3, "TimeProvider", "IChatRealtimeNotifier", "ILogger", "IRoomPreferenceStore");
     }
 

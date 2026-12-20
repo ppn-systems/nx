@@ -26,6 +26,7 @@ namespace Nx.Application.Chat;
 public sealed class RoomModerationService : IRoomModerationService
 {
     private readonly IRoomStore _roomStore;
+    private readonly IRoomAccessStore _roomAccessStore;
     private readonly IRoomModerationStore _moderationStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
@@ -36,6 +37,7 @@ public sealed class RoomModerationService : IRoomModerationService
     /// <summary>Initializes a new <see cref="RoomModerationService"/>.</summary>
     public RoomModerationService(
         IRoomStore roomStore,
+        IRoomAccessStore roomAccessStore,
         IRoomModerationStore moderationStore,
         IMemberDirectoryReader memberDirectory,
         IRealtimeGroupManager realtimeGroups,
@@ -51,6 +53,7 @@ public sealed class RoomModerationService : IRoomModerationService
         ArgumentNullException.ThrowIfNull(time);
 
         _roomStore = roomStore;
+        _roomAccessStore = roomAccessStore;
         _moderationStore = moderationStore;
         _memberDirectory = memberDirectory;
         _realtimeGroups = realtimeGroups;
@@ -66,7 +69,7 @@ public sealed class RoomModerationService : IRoomModerationService
         CancellationToken ct = default)
     {
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
+            .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
         if (!access.IsOk)
         {
@@ -388,7 +391,7 @@ public sealed class RoomModerationService : IRoomModerationService
     }
 
     private Task<RoomAccessCheck> ResolveActorAsync(RequestContext context, RoomId roomId, CancellationToken ct)
-        => CallerRoomAccessGuard.RequireRoomActorAsync(_memberDirectory, _roomStore, context, roomId, ct);
+        => CallerRoomAccessGuard.RequireRoomActorAsync(_memberDirectory, _roomAccessStore, context, roomId, ct);
 
     private async Task NotifyRoomMembersMetadataUpdatedAsync(
         OrganizationId organizationId,

@@ -25,6 +25,7 @@ namespace Nx.Application.Chat;
 public sealed class RoomPreferenceService : IRoomPreferenceService
 {
     private readonly IRoomStore _roomStore;
+    private readonly IRoomAccessStore _roomAccessStore;
     private readonly IRoomPreferenceStore _preferenceStore;
     private readonly IMessagePinStore _pinStore;
     private readonly IMessageSearchStore _searchStore;
@@ -35,6 +36,7 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
     /// <summary>Initializes a new <see cref="RoomPreferenceService"/>.</summary>
     public RoomPreferenceService(
         IRoomStore roomStore,
+        IRoomAccessStore roomAccessStore,
         IRoomPreferenceStore preferenceStore,
         IMessagePinStore pinStore,
         IMessageSearchStore searchStore,
@@ -51,6 +53,7 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
         ArgumentNullException.ThrowIfNull(time);
 
         _roomStore = roomStore;
+        _roomAccessStore = roomAccessStore;
         _preferenceStore = preferenceStore;
         _pinStore = pinStore;
         _searchStore = searchStore;
@@ -271,7 +274,7 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
         else
         {
             RoomAccessCheck access = await CallerRoomAccessGuard
-                .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
+                .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, roomId, ct: ct)
                 .ConfigureAwait(false);
             if (!access.IsOk)
             {
