@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Buffers;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
@@ -65,35 +64,26 @@ internal static class MessengerWebhookEndpoints
             sizeFeature.MaxRequestBodySize = MessengerMaxBodyBytes;
         }
 
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(MessengerMaxBodyBytes + 1);
+        MessengerWebhookBody? lease;
         try
         {
-            int total = 0;
-            try
-            {
-                while (true)
-                {
-                    int read = await request.Body.ReadAsync(buffer.AsMemory(total, buffer.Length - total), ct).ConfigureAwait(false);
-                    if (read == 0)
-                    {
-                        break;
-                    }
+            lease = await MessengerWebhookBodyReader.ReadAsync(request.Body, request.ContentLength, MessengerMaxBodyBytes, ct).ConfigureAwait(false);
+        }
+        catch (BadHttpRequestException)
+        {
+            return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+        }
 
-                    total += read;
-                    if (total > MessengerMaxBodyBytes)
-                    {
-                        return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
-                    }
-                }
-            }
-            catch (BadHttpRequestException)
-            {
-                return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
-            }
+        if (lease is null)
+        {
+            return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+        }
 
+        using (lease)
+        {
             string? signature = request.Headers["X-Hub-Signature-256"];
             if (!MessengerSignatureVerifier.IsValidSignature(
-                    buffer.AsSpan(0, total),
+                    lease.Memory.Span,
                     signature,
                     options.FacebookAppSecret ?? string.Empty,
                     options.FacebookAppSecretPrevious))
@@ -116,7 +106,7 @@ internal static class MessengerWebhookEndpoints
 
             try
             {
-                MessengerWebhookResult result = await processor.ProcessAsync(buffer.AsMemory(0, total), ct).ConfigureAwait(false);
+                MessengerWebhookResult result = await processor.ProcessAsync(lease.Memory, ct).ConfigureAwait(false);
                 if (result.Ignored)
                 {
                     logger.MessengerWebhookIgnored();
@@ -133,10 +123,6 @@ internal static class MessengerWebhookEndpoints
                 logger.MessengerWebhookStagingFailed(ex.GetType().Name);
                 return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
             }
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 }

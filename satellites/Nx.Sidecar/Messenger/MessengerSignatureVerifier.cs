@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Buffers;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -14,6 +15,7 @@ namespace Nx.Sidecar.Messenger;
 internal static class MessengerSignatureVerifier
 {
     private const string Prefix = "sha256=";
+    private const int StackLimit = 256;
 
     public static bool IsValidSignature(ReadOnlySpan<byte> rawBody, string? headerValue, string appSecret, string? previousAppSecret)
     {
@@ -27,12 +29,8 @@ internal static class MessengerSignatureVerifier
             return false;
         }
 
-        byte[] supplied;
-        try
-        {
-            supplied = Convert.FromHexString(headerValue.AsSpan(Prefix.Length));
-        }
-        catch (FormatException)
+        Span<byte> supplied = stackalloc byte[32];
+        if (Convert.FromHexString(headerValue.AsSpan(Prefix.Length), supplied, out _, out int written) != OperationStatus.Done || written != 32)
         {
             return false;
         }
@@ -52,14 +50,46 @@ internal static class MessengerSignatureVerifier
             return false;
         }
 
-        byte[] a = SHA256.HashData(Encoding.UTF8.GetBytes(supplied));
-        byte[] b = SHA256.HashData(Encoding.UTF8.GetBytes(expected));
+        Span<byte> a = stackalloc byte[32];
+        Span<byte> b = stackalloc byte[32];
+        Hash(supplied, a);
+        Hash(expected, b);
         return CryptographicOperations.FixedTimeEquals(a, b);
+    }
+
+    private static void Hash(string value, Span<byte> destination)
+    {
+        if (Encoding.UTF8.GetMaxByteCount(value.Length) <= StackLimit)
+        {
+            Span<byte> bytes = stackalloc byte[StackLimit];
+            int n = Encoding.UTF8.GetBytes(value, bytes);
+            _ = SHA256.TryHashData(bytes[..n], destination, out _);
+            CryptographicOperations.ZeroMemory(bytes[..n]);
+            return;
+        }
+
+        byte[] heap = Encoding.UTF8.GetBytes(value);
+        _ = SHA256.TryHashData(heap, destination, out _);
+        CryptographicOperations.ZeroMemory(heap);
     }
 
     private static bool Matches(ReadOnlySpan<byte> rawBody, string secret, ReadOnlySpan<byte> supplied)
     {
-        byte[] mac = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), rawBody);
+        Span<byte> mac = stackalloc byte[32];
+        if (Encoding.UTF8.GetMaxByteCount(secret.Length) <= StackLimit)
+        {
+            Span<byte> key = stackalloc byte[StackLimit];
+            int n = Encoding.UTF8.GetBytes(secret, key);
+            _ = HMACSHA256.TryHashData(key[..n], rawBody, mac, out _);
+            CryptographicOperations.ZeroMemory(key[..n]);
+        }
+        else
+        {
+            byte[] heap = Encoding.UTF8.GetBytes(secret);
+            _ = HMACSHA256.TryHashData(heap, rawBody, mac, out _);
+            CryptographicOperations.ZeroMemory(heap);
+        }
+
         return CryptographicOperations.FixedTimeEquals(mac, supplied);
     }
 }
