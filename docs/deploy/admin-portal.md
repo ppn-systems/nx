@@ -17,7 +17,7 @@ Triển khai **chỉ chạy tay**: workflow `.github/workflows/deploy-admin.yml`
 
 ## Khóa công khai của máy chủ
 
-`ADMIN_SERVER_PUBLIC_KEY` là khóa X25519 của `Nx.Host`, đúng **64 ký tự hex**. Lấy từ log của `Nx.Host` lúc khởi động (cùng khóa mà ứng dụng desktop hiển thị khi kết nối lần đầu). Mỗi environment có máy chủ và khóa riêng nên phải đặt riêng. Khóa được lưu trong volume `nx_host_identity` và giữ nguyên qua các lần redeploy; chỉ đổi nếu volume bị xóa. Khóa và URL là giá trị công khai (được gửi tới mọi trình duyệt) nên là Variable, không phải Secret. Không commit khóa thật vào repository; ví dụ trong tài liệu chỉ là giá trị giả.
+`ADMIN_SERVER_PUBLIC_KEY` là **tùy chọn** (khuyến nghị đặt cho production). Khi để trống, lần truy cập đầu tiên trên mỗi trình duyệt sẽ hiển thị mã đối chiếu để người dùng xác nhận; nếu khóa của máy chủ đổi sau đó, cổng bị chặn cho đến khi người dùng chọn "Quên máy chủ này". Khi đặt, khóa này luôn được ưu tiên. Giá trị là khóa X25519 của `Nx.Host`, đúng **64 ký tự hex**. Lấy từ log của `Nx.Host` lúc khởi động (cùng khóa mà ứng dụng desktop hiển thị khi kết nối lần đầu). Mỗi environment có máy chủ và khóa riêng nên phải đặt riêng. Khóa được lưu trong volume `nx_host_identity` và giữ nguyên qua các lần redeploy; chỉ đổi nếu volume bị xóa. Khóa và URL là giá trị công khai (được gửi tới mọi trình duyệt) nên là Variable, không phải Secret. Không commit khóa thật vào repository; ví dụ trong tài liệu chỉ là giá trị giả.
 
 `ADMIN_WEBSOCKET_URL` phải bắt đầu bằng `wss://`, ví dụ `wss://nx-staging.example.com/ws/`; hostname này phải đi qua Cloudflare Tunnel tới `Nx.Host` (xem `cloudflare-tunnel.md`).
 

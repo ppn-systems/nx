@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
+using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
@@ -285,13 +286,15 @@ public sealed class AdminSessionTests : IAsyncLifetime
     public async Task UnavailableConfiguration_StaysOfflineAndNeverConnects()
     {
         this._vault.Local = new VaultEntry("nxs_keep", "acme", s_member.ToString(), "Owner");
+        ServerOptions unavailable = new() { Unavailable = true };
         AdminSession admin = new(
-            new ServerOptions { Unavailable = true },
+            unavailable,
             "admin.example.com",
             this._factory,
             this._vault,
             this._lock,
-            new FakeTimeProvider());
+            new FakeTimeProvider(),
+            InMemoryServerKeyStore.ConfiguredTrust(unavailable));
         this._created.Add(admin);
 
         await admin.StartAsync();
@@ -305,19 +308,47 @@ public sealed class AdminSessionTests : IAsyncLifetime
     [Fact]
     public async Task InvalidConfiguration_NeverConnects()
     {
+        ServerOptions malformed = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = "zz" };
         AdminSession admin = new(
-            new ServerOptions { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = string.Empty },
+            malformed,
             "admin.example.com",
             this._factory,
             this._vault,
             this._lock,
-            new FakeTimeProvider());
+            new FakeTimeProvider(),
+            InMemoryServerKeyStore.ConfiguredTrust(malformed));
         this._created.Add(admin);
 
         await admin.StartAsync();
 
         Assert.Equal(AdminState.ConfigurationError, admin.State);
         Assert.Equal(0, this._factory.Created);
+    }
+
+    [Fact]
+    public async Task MissingKey_StartsInServerTrustRequired_AndOpensNoSocket()
+    {
+        this._vault.Local = new VaultEntry("nxs_keep", "acme", s_member.ToString(), "Owner");
+        ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = string.Empty };
+        IServerKeyProbe probe = Substitute.For<IServerKeyProbe>();
+        _ = probe.ProbeAsync(Arg.Any<Uri>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, new string('b', 64), "nx.example.com:443")));
+        AdminSession admin = new(
+            options,
+            "admin.example.com",
+            this._factory,
+            this._vault,
+            this._lock,
+            new FakeTimeProvider(),
+            new ServerTrust(options, new InMemoryServerKeyStore(), probe, new FakeTimeProvider()));
+        this._created.Add(admin);
+
+        await admin.StartAsync();
+
+        Assert.Equal(AdminState.ServerTrustRequired, admin.State);
+        Assert.Equal(ServerTrustState.ConfirmationRequired, admin.Trust.State);
+        Assert.Equal(0, this._factory.Created);
+        Assert.Equal("nxs_keep", this._vault.Local!.Token);
     }
 
     [Fact]
@@ -448,13 +479,15 @@ public sealed class AdminSessionTests : IAsyncLifetime
 
     private AdminSession Create()
     {
+        ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
         AdminSession admin = new(
-            new ServerOptions { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" },
+            options,
             "admin.example.com",
             this._factory,
             this._vault,
             this._lock,
-            this._time);
+            this._time,
+            InMemoryServerKeyStore.ConfiguredTrust(options));
         this._created.Add(admin);
         return admin;
     }
