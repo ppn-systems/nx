@@ -97,8 +97,8 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `APNS_USE_SANDBOX` | Variable | Required for push | Nx.FCM | `true` cho staging | `false` |
 | `WNS_CLIENT_ID` | Variable | Required for push | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
 | `ADMIN_PAGES_PROJECT` | Variable | Required for admin portal | deploy-admin.yml | Tên project Cloudflare Pages (Direct Upload) của environment | `nx-admin-staging` |
-| `ADMIN_WEBSOCKET_URL` | Variable | Required for admin portal | deploy-admin.yml | URL `wss://` công khai của `Nx.Host` qua tunnel (phải bắt đầu bằng `wss://`) | `wss://nx-staging.example.com/ws/` |
-| `ADMIN_SERVER_PUBLIC_KEY` | Variable | Required for admin portal | deploy-admin.yml | Khóa công khai X25519 của `Nx.Host` (64 ký tự hex, log khi khởi động); khác nhau theo environment | `0123456789abcdef…` (64 hex, ví dụ giả) |
+| `ADMIN_WEBSOCKET_URL` | Variable | Optional (khuyến nghị cho production) | deploy-admin.yml | URL `wss://` công khai của `Nx.Host` qua tunnel; để trống thì portal mở màn hình chọn server; nếu đặt, phải là `wss://` hợp lệ (được kiểm tra nghiêm ngặt khi build) | `wss://nx-staging.example.com/ws/` |
+| `ADMIN_SERVER_PUBLIC_KEY` | Variable | Optional (khuyến nghị cho production) | deploy-admin.yml | Khóa công khai X25519 của `Nx.Host` (log khi khởi động); khác nhau theo environment; để trống thì trình duyệt yêu cầu xác nhận khóa của server; nếu đặt, phải là 64 ký tự hex (kiểm tra nghiêm ngặt khi build) | `0123456789abcdef…` (64 hex, ví dụ giả) |
 | `ADMIN_ORGANIZATION_SLUG` | Variable | Optional | deploy-admin.yml | Slug tổ chức điền sẵn ở form đăng nhập; bỏ trống thì form hỏi | `acme` |
 | `NX_BACKUP_S3_ENDPOINT` | Variable | Optional (bật cả bộ hoặc không bật) | db-backup | Endpoint S3 off-site, **chỉ `https://`** (ví dụ R2 của một tài khoản/bucket riêng); không được là `object-storage` trong stack | `https://<account>.r2.cloudflarestorage.com` |
 | `NX_BACKUP_S3_BUCKET` | Variable | Optional (bật cả bộ hoặc không bật) | db-backup | Bucket riêng cho sao lưu, **khác `NX_S3_BUCKET`** (guard từ chối nếu trùng); không public | `nx-backup-prod` |
@@ -187,8 +187,8 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `APNS_USE_SANDBOX` | Variable | Required for push | Nx.FCM | `true` cho staging | `false` |
 | `WNS_CLIENT_ID` | Variable | Required for push | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
 | `ADMIN_PAGES_PROJECT` | Variable | Required for admin portal | deploy-admin.yml | Tên project Cloudflare Pages (Direct Upload) của environment | `nx-admin-staging` |
-| `ADMIN_WEBSOCKET_URL` | Variable | Required for admin portal | deploy-admin.yml | URL `wss://` công khai của `Nx.Host` qua tunnel (phải bắt đầu bằng `wss://`) | `wss://nx-staging.example.com/ws/` |
-| `ADMIN_SERVER_PUBLIC_KEY` | Variable | Required for admin portal | deploy-admin.yml | Khóa công khai X25519 của `Nx.Host` (64 ký tự hex, log khi khởi động); khác nhau theo environment | `0123456789abcdef…` (64 hex, ví dụ giả) |
+| `ADMIN_WEBSOCKET_URL` | Variable | Optional (khuyến nghị cho production) | deploy-admin.yml | URL `wss://` công khai của `Nx.Host` qua tunnel; để trống thì portal mở màn hình chọn server; nếu đặt, phải là `wss://` hợp lệ (được kiểm tra nghiêm ngặt khi build) | `wss://nx-staging.example.com/ws/` |
+| `ADMIN_SERVER_PUBLIC_KEY` | Variable | Optional (khuyến nghị cho production) | deploy-admin.yml | Khóa công khai X25519 của `Nx.Host` (log khi khởi động); khác nhau theo environment; để trống thì trình duyệt yêu cầu xác nhận khóa của server; nếu đặt, phải là 64 ký tự hex (kiểm tra nghiêm ngặt khi build) | `0123456789abcdef…` (64 hex, ví dụ giả) |
 | `ADMIN_ORGANIZATION_SLUG` | Variable | Optional | deploy-admin.yml | Slug tổ chức điền sẵn ở form đăng nhập; bỏ trống thì form hỏi | `acme` |
 | `NX_BACKUP_S3_ENDPOINT` | Variable | Required now (production) | db-backup | Endpoint S3 off-site, **chỉ `https://`** (ví dụ R2 của một tài khoản/bucket riêng); không được là `object-storage` trong stack | `https://<account>.r2.cloudflarestorage.com` |
 | `NX_BACKUP_S3_BUCKET` | Variable | Required now (production) | db-backup | Bucket riêng cho sao lưu, **khác `NX_S3_BUCKET`** (guard từ chối nếu trùng); không public | `nx-backup-prod` |
