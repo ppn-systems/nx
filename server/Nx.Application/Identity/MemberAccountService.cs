@@ -207,15 +207,15 @@ public sealed class MemberAccountService : IMemberAccountService
                     ct)
                 .ConfigureAwait(false);
 
+            if (_pushDevices is not null && revokedSessions.Count > 0)
+            {
+                _ = await _pushDevices
+                    .InvalidateDevicesForSessionsAsync(context.OrganizationId, revokedSessions, ct)
+                    .ConfigureAwait(false);
+            }
+
             for (int i = 0; i < revokedSessions.Count; i++)
             {
-                if (_pushDevices is not null)
-                {
-                    _ = await _pushDevices
-                        .InvalidateDevicesForSessionAsync(context.OrganizationId, revokedSessions[i].Value, ct)
-                        .ConfigureAwait(false);
-                }
-
                 await _realtimeControl
                     .DisconnectDeviceSessionAsync(
                         context.OrganizationId,

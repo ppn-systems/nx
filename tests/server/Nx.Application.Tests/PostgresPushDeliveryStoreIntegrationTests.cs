@@ -297,6 +297,32 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task InvalidateDevicesForSessions_TouchesOnlyListedSessionsOfThatOrganization()
+    {
+        (OrganizationId organizationA, MemberId memberA, _) = await this.SeedOrganizationAsync("batcha").ConfigureAwait(true);
+        (OrganizationId organizationB, MemberId memberB, _) = await this.SeedOrganizationAsync("batchb").ConfigureAwait(true);
+        Guid sessionOne = Guid.CreateVersion7();
+        Guid sessionTwo = Guid.CreateVersion7();
+        Guid sessionThree = Guid.CreateVersion7();
+
+        PushDeviceRecord listedOne = await _store!.UpsertDeviceAsync(NewDevice(organizationA, memberA, PushProvider.Fcm, PushPlatform.Android, "b1") with { DeviceSessionId = sessionOne }).ConfigureAwait(true);
+        PushDeviceRecord listedTwo = await _store.UpsertDeviceAsync(NewDevice(organizationA, memberA, PushProvider.Fcm, PushPlatform.Android, "b2") with { DeviceSessionId = sessionTwo }).ConfigureAwait(true);
+        PushDeviceRecord unlisted = await _store.UpsertDeviceAsync(NewDevice(organizationA, memberA, PushProvider.Fcm, PushPlatform.Android, "b3") with { DeviceSessionId = sessionThree }).ConfigureAwait(true);
+        PushDeviceRecord otherOrganization = await _store.UpsertDeviceAsync(NewDevice(organizationB, memberB, PushProvider.Fcm, PushPlatform.Android, "b4") with { DeviceSessionId = sessionOne }).ConfigureAwait(true);
+
+        Assert.Equal(2, await _store.InvalidateDevicesForSessionsAsync(organizationA, [new DeviceSessionId(sessionOne), new DeviceSessionId(sessionTwo)]).ConfigureAwait(true));
+
+        IReadOnlyList<(Guid Id, string Token)> activeA = await this.ActiveDevicesAsync(organizationA, memberA).ConfigureAwait(true);
+        Assert.Equal(unlisted.Id, Assert.Single(activeA).Id);
+        IReadOnlyList<(Guid Id, string Token)> activeB = await this.ActiveDevicesAsync(organizationB, memberB).ConfigureAwait(true);
+        Assert.Equal(otherOrganization.Id, Assert.Single(activeB).Id);
+
+        // Invalidated, never deleted.
+        Assert.Equal(2, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{organizationA.Value}' AND id IN ('{listedOne.Id}', '{listedTwo.Id}') AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(0, await _store.InvalidateDevicesForSessionsAsync(organizationA, []).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task InvalidateOwnedDevice_RequiresOwnerAndOrganization()
     {
         (OrganizationId organization, MemberId owner, _) = await this.SeedOrganizationAsync("own").ConfigureAwait(true);

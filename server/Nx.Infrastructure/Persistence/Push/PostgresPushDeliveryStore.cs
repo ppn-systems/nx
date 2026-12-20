@@ -271,6 +271,20 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
         => this.ExecuteCountAsync(organizationId, PushSql.InvalidateDevicesForSession, ct, deviceSessionId, _timeProvider.GetUtcNow());
 
     /// <inheritdoc />
+    public Task<int> InvalidateDevicesForSessionsAsync(OrganizationId organizationId, IReadOnlyCollection<DeviceSessionId> deviceSessionIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(deviceSessionIds);
+        if (deviceSessionIds.Count == 0)
+        {
+            return Task.FromResult(0);
+        }
+
+        Guid[] guids = [.. deviceSessionIds.Select(static d => d.Value)];
+
+        return this.ExecuteCountAsync(organizationId, PushSql.InvalidateDevicesForSessions, ct, guids, _timeProvider.GetUtcNow());
+    }
+
+    /// <inheritdoc />
     public Task<int> InvalidateDevicesForMemberAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
         => this.ExecuteCountAsync(organizationId, PushSql.InvalidateDevicesForMember, ct, memberId.Value, _timeProvider.GetUtcNow());
 

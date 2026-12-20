@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
@@ -23,6 +24,12 @@ public interface IPushDeviceRegistry
 
     /// <summary>Invalidates (never deletes) active devices registered from <paramref name="deviceSessionId"/>.</summary>
     Task<int> InvalidateDevicesForSessionAsync(OrganizationId organizationId, Guid deviceSessionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Invalidates (never deletes) active devices registered from any of <paramref name="deviceSessionIds"/> in one statement;
+    /// an empty collection is a no-op that returns 0 and opens no connection.
+    /// </summary>
+    Task<int> InvalidateDevicesForSessionsAsync(OrganizationId organizationId, IReadOnlyCollection<DeviceSessionId> deviceSessionIds, CancellationToken ct = default);
 
     /// <summary>Invalidates (never deletes) every active device of <paramref name="memberId"/>.</summary>
     Task<int> InvalidateDevicesForMemberAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
