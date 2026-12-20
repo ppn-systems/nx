@@ -1950,4 +1950,40 @@
   <data name="MentionLimitExceededFormat" xml:space="preserve">
     <value>Mỗi tin nhắn chỉ có thể nhắc tên tối đa {0} người.</value>
   </data>
+  <data name="AgentAvailabilityTitle" xml:space="preserve">
+    <value>Trạng thái nhận khách</value>
+  </data>
+  <data name="AgentAvailabilityAvailable" xml:space="preserve">
+    <value>Sẵn sàng</value>
+  </data>
+  <data name="AgentAvailabilityAway" xml:space="preserve">
+    <value>Tạm vắng</value>
+  </data>
+  <data name="AgentAvailabilityLocked" xml:space="preserve">
+    <value>Bị khóa</value>
+  </data>
+  <data name="AgentAvailabilityOffline" xml:space="preserve">
+    <value>Ngoại tuyến</value>
+  </data>
+  <data name="AgentAvailabilityOnline" xml:space="preserve">
+    <value>Trực tuyến</value>
+  </data>
+  <data name="AgentAvailabilityLockedByManager" xml:space="preserve">
+    <value>Quản lý đã khóa nhận khách. Liên hệ quản lý để mở lại.</value>
+  </data>
+  <data name="AgentAvailabilityForbidden" xml:space="preserve">
+    <value>Bạn không được phép đổi trạng thái này.</value>
+  </data>
+  <data name="AgentAvailabilityFailed" xml:space="preserve">
+    <value>Không đổi được trạng thái. Thử lại.</value>
+  </data>
+  <data name="AgentAvailabilityTeamTitle" xml:space="preserve">
+    <value>Đội ngũ</value>
+  </data>
+  <data name="AgentAvailabilityUnreplied" xml:space="preserve">
+    <value>Chưa trả lời</value>
+  </data>
+  <data name="AgentAvailabilityUnknownMember" xml:space="preserve">
+    <value>Thành viên không rõ tên</value>
+  </data>
 </root>

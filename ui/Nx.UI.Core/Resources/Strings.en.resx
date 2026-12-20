@@ -1950,4 +1950,40 @@
   <data name="MentionLimitExceededFormat" xml:space="preserve">
     <value>A message can mention at most {0} people.</value>
   </data>
+  <data name="AgentAvailabilityTitle" xml:space="preserve">
+    <value>Receiving status</value>
+  </data>
+  <data name="AgentAvailabilityAvailable" xml:space="preserve">
+    <value>Available</value>
+  </data>
+  <data name="AgentAvailabilityAway" xml:space="preserve">
+    <value>Away</value>
+  </data>
+  <data name="AgentAvailabilityLocked" xml:space="preserve">
+    <value>Locked</value>
+  </data>
+  <data name="AgentAvailabilityOffline" xml:space="preserve">
+    <value>Offline</value>
+  </data>
+  <data name="AgentAvailabilityOnline" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="AgentAvailabilityLockedByManager" xml:space="preserve">
+    <value>A manager locked your receiving status. Ask a manager to unlock it.</value>
+  </data>
+  <data name="AgentAvailabilityForbidden" xml:space="preserve">
+    <value>You are not allowed to change this status.</value>
+  </data>
+  <data name="AgentAvailabilityFailed" xml:space="preserve">
+    <value>Could not change the status. Try again.</value>
+  </data>
+  <data name="AgentAvailabilityTeamTitle" xml:space="preserve">
+    <value>Team</value>
+  </data>
+  <data name="AgentAvailabilityUnreplied" xml:space="preserve">
+    <value>Unreplied</value>
+  </data>
+  <data name="AgentAvailabilityUnknownMember" xml:space="preserve">
+    <value>Unnamed member</value>
+  </data>
 </root>
