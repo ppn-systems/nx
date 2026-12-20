@@ -65,6 +65,7 @@ public sealed partial class WorkspaceView : UserControl
         _profile?.PropertyChanged -= this.OnProfilePropertyChanged;
         _workspace?.PropertyChanged -= this.OnWorkspacePropertyChanged;
         _workspace?.PhotoViewer.PropertyChanged -= this.OnPhotoViewerPropertyChanged;
+        _workspace?.DetailsDrawer.PropertyChanged -= this.OnDetailsDrawerPropertyChanged;
         _workspace?.OpenExternalUriRequested -= this.OnOpenExternalUriRequested;
         _photoViewerWindow?.Close();
         _photoViewerWindow = null;
@@ -173,10 +174,19 @@ public sealed partial class WorkspaceView : UserControl
         this.SettingsGearButton.Flyout?.Hide();
     }
 
+    private void OnDetailsDrawerPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DetailsDrawerViewModel.SubPane))
+        {
+            this.UpdateResponsiveLayout();
+        }
+    }
+
     private void HookWorkspace(WorkspaceViewModel? workspace)
     {
         _workspace?.PropertyChanged -= this.OnWorkspacePropertyChanged;
         _workspace?.PhotoViewer.PropertyChanged -= this.OnPhotoViewerPropertyChanged;
+        _workspace?.DetailsDrawer.PropertyChanged -= this.OnDetailsDrawerPropertyChanged;
         _workspace?.OpenExternalUriRequested -= this.OnOpenExternalUriRequested;
 
         _workspace = workspace;
@@ -185,6 +195,7 @@ public sealed partial class WorkspaceView : UserControl
             _workspace.PropertyChanged += this.OnWorkspacePropertyChanged;
             _workspace.PhotoViewer.UseExternalWindow = Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime;
             _workspace.PhotoViewer.PropertyChanged += this.OnPhotoViewerPropertyChanged;
+            _workspace.DetailsDrawer.PropertyChanged += this.OnDetailsDrawerPropertyChanged;
             _workspace.OpenExternalUriRequested += this.OnOpenExternalUriRequested;
         }
     }
@@ -277,7 +288,7 @@ public sealed partial class WorkspaceView : UserControl
             Grid.SetColumn(this.TimelinePaneHost, 2);
             Grid.SetColumnSpan(this.TimelinePaneHost, 1);
 
-            this.DetailsPaneHost.Width = 292;
+            this.DetailsPaneHost.Width = DetailsPaneWidths.Resolve(_workspace?.DetailsDrawer.SubPane ?? DetailsSubPane.Overview, this.Bounds.Width);
             Grid.SetColumn(this.DetailsPaneHost, 3);
             Grid.SetColumnSpan(this.DetailsPaneHost, 1);
             this.DetailsPaneHost.IsVisible = _workspace?.IsDetailsPaneOpen ?? false;

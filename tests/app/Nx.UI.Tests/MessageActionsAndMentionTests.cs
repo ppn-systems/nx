@@ -386,7 +386,19 @@ public sealed class MessageActionsAndMentionTests
                             SelectableTextBlock? textHost = richCtrl.FindControl<SelectableTextBlock>("TextHost");
                             Assert.NotNull(textHost);
 
-                            Rect linkRect = textHost.TextLayout.HitTestTextPosition(10);
+                            // Derive the probe position from the link span itself so the hit-test follows the rendered wrapping at any pane width.
+                            int linkStart = 0;
+                            foreach (MessageTextSpan span in richCtrl.Spans!)
+                            {
+                                if (span.Kind == MessageTextSpanKind.Link)
+                                {
+                                    break;
+                                }
+
+                                linkStart += span.Text.Length;
+                            }
+
+                            Rect linkRect = textHost.TextLayout.HitTestTextPosition(linkStart + 5);
                             Point linkPoint = new(
                                 linkRect.X + Math.Max(2.0, linkRect.Width * 0.5) + textHost.Padding.Left,
                                 linkRect.Y + (linkRect.Height * 0.5) + textHost.Padding.Top);

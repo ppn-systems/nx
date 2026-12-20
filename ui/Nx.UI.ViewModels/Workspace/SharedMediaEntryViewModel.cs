@@ -34,7 +34,10 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
         Func<Guid, string, Task> onDownload,
         Action<Guid>? onOpenImagePreview = null,
         Action<string>? onOpenExternalLink = null,
-        Func<bool>? isSharingBlocked = null)
+        Func<bool>? isSharingBlocked = null,
+        Guid senderId = default,
+        bool isMine = false,
+        DateTimeOffset createdAtUtc = default)
     {
         this.MessageId = messageId;
         this.ObjectId = objectId;
@@ -52,6 +55,9 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
         _onOpenImagePreview = onOpenImagePreview;
         _onOpenExternalLink = onOpenExternalLink;
         _isSharingBlocked = isSharingBlocked;
+        this.SenderId = senderId;
+        this.IsMine = isMine;
+        this.CreatedAtUtc = createdAtUtc;
     }
 
     /// <summary>False while the active room blocks sharing, hiding the download button (the download choke point refuses as well).</summary>
@@ -74,6 +80,15 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
 
     /// <summary>Sender display name.</summary>
     public string SenderName { get; }
+
+    /// <summary>Sender account identifier (empty when unknown).</summary>
+    public Guid SenderId { get; }
+
+    /// <summary>True when the signed-in user sent the item.</summary>
+    public bool IsMine { get; }
+
+    /// <summary>UTC creation time of the source message (default when unknown).</summary>
+    public DateTimeOffset CreatedAtUtc { get; }
 
     /// <summary>Formatted timestamp.</summary>
     public string TimestampText { get; }

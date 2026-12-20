@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:lim="clr-namespace:Nx.UI.ViewModels.Composer;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Controls.SharedMediaFilterBar"
+             x:DataType="vm:SharedMediaTabViewModel"
+             x:Name="Root">
+    <StackPanel Spacing="8">
+        <TextBox x:Name="MediaStorageSearchBox"
+                 Text="{Binding Query, Mode=TwoWay}"
+                 PlaceholderText="{Binding #Root.Placeholder}"
+                 AutomationProperties.Name="{Binding #Root.Placeholder}"
+                 MaxLength="{x:Static lim:ComposerLimits.SearchQuery}"
+                 IsVisible="{Binding SupportsSearch}" />
+        <Grid ColumnDefinitions="*,8,*">
+            <ComboBox x:Name="MediaStorageSenderFilter"
+                      Grid.Column="0"
+                      HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding SenderOptions}"
+                      SelectedItem="{Binding SelectedSender, Mode=TwoWay}"
+                      AutomationProperties.Name="{Binding #Root.SenderLabel}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SharedMediaSenderOption">
+                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <ComboBox x:Name="MediaStorageTimeFilter"
+                      Grid.Column="2"
+                      HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding TimeOptions}"
+                      SelectedItem="{Binding SelectedTime, Mode=TwoWay}"
+                      AutomationProperties.Name="{Binding #Root.TimeLabel}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SharedMediaTimeOption">
+                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </Grid>
+        <Button x:Name="MediaStorageClearFilters"
+                Command="{Binding ClearFiltersCommand}"
+                IsVisible="{Binding IsFiltered}"
+                Content="{Binding #Root.ClearFiltersText}"
+                AutomationProperties.Name="{Binding #Root.ClearFiltersText}"
+                HorizontalAlignment="Left"
+                Padding="10,4"
+                CornerRadius="6"
+                Background="Transparent"
+                Foreground="{DynamicResource Nx.Accent}" />
+    </StackPanel>
+</UserControl>

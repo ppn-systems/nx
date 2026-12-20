@@ -25,6 +25,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
     private readonly Action<Guid> _openImagePreview;
     private readonly Action<string> _openExternalLink;
     private readonly Func<bool> _isSharingBlocked;
+    private Guid _lastRoomId;
 
     /// <summary>Creates the lists over a message provider and the host actions.</summary>
     public RoomSharedMediaViewModel(
@@ -52,7 +53,19 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         _openImagePreview = openImagePreview;
         _openExternalLink = openExternalLink;
         _isSharingBlocked = isSharingBlocked ?? (static () => false);
+        this.PhotosVideosTab = new SharedMediaTabViewModel(localization, time, supportsSearch: false);
+        this.FilesTab = new SharedMediaTabViewModel(localization, time, supportsSearch: true);
+        this.LinksTab = new SharedMediaTabViewModel(localization, time, supportsSearch: true);
     }
+
+    /// <summary>Filtered, date-grouped view of <see cref="PhotosVideos"/>.</summary>
+    public SharedMediaTabViewModel PhotosVideosTab { get; }
+
+    /// <summary>Filtered, date-grouped view of <see cref="Files"/>.</summary>
+    public SharedMediaTabViewModel FilesTab { get; }
+
+    /// <summary>Filtered, date-grouped view of <see cref="Links"/>.</summary>
+    public SharedMediaTabViewModel LinksTab { get; }
 
     /// <summary>All shared photos and videos in the active room.</summary>
     public ObservableRangeList<SharedMediaEntryViewModel> PhotosVideos { get; } = [];
@@ -121,7 +134,10 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
                         _jumpToMessage,
                         _download,
                         att.IsImage ? _openImagePreview : null,
-                        isSharingBlocked: _isSharingBlocked);
+                        isSharingBlocked: _isSharingBlocked,
+                        senderId: m.SenderId,
+                        isMine: m.IsMine,
+                        createdAtUtc: m.CreatedAtUtc);
 
                     if (att.IsImage)
                     {
@@ -158,7 +174,10 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
                             thumbnailBytes: null,
                             _jumpToMessage,
                             _download,
-                            onOpenExternalLink: _openExternalLink));
+                            onOpenExternalLink: _openExternalLink,
+                            senderId: m.SenderId,
+                            isMine: m.IsMine,
+                            createdAtUtc: m.CreatedAtUtc));
                     }
                 }
             }
@@ -175,6 +194,18 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         this.Links.ReplaceAll(links);
         this.LinksPreview.ReplaceAll(links.Count > 3 ? links.GetRange(0, 3) : links);
         this.HasLinks = links.Count > 0;
+
+        if (roomId != _lastRoomId)
+        {
+            this.PhotosVideosTab.ClearFiltersCommand.Execute(null);
+            this.FilesTab.ClearFiltersCommand.Execute(null);
+            this.LinksTab.ClearFiltersCommand.Execute(null);
+            _lastRoomId = roomId;
+        }
+
+        this.PhotosVideosTab.SetSource(photos);
+        this.FilesTab.SetSource(files);
+        this.LinksTab.SetSource(links);
     }
 
     /// <summary>Re-evaluates <see cref="SharedMediaEntryViewModel.CanDownload"/> on every row after the sharing flag flipped.</summary>

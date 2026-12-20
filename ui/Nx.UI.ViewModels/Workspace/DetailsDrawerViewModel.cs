@@ -55,6 +55,7 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsPhotosVideos))]
     [NotifyPropertyChangedFor(nameof(IsFiles))]
     [NotifyPropertyChangedFor(nameof(IsLinks))]
+    [NotifyPropertyChangedFor(nameof(IsMediaStorage))]
     [NotifyPropertyChangedFor(nameof(IsMutualGroups))]
     [NotifyPropertyChangedFor(nameof(IsSearchInChat))]
     [NotifyPropertyChangedFor(nameof(HasBackButton))]
@@ -82,6 +83,9 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
     /// <summary>True when viewing the <c>&lt; Links</c> sub-pane.</summary>
     public bool IsLinks => this.SubPane == DetailsSubPane.Links;
 
+    /// <summary>True when viewing any of the media storage tabs (photos/videos, files, links).</summary>
+    public bool IsMediaStorage => this.SubPane is DetailsSubPane.PhotosVideos or DetailsSubPane.Files or DetailsSubPane.Links;
+
     /// <summary>True when viewing the <c>&lt; Mutual groups</c> sub-pane.</summary>
     public bool IsMutualGroups => this.SubPane == DetailsSubPane.MutualGroups;
 
@@ -97,9 +101,7 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
         DetailsSubPane.Members => _loc.DetailsMembersHeaderTitle,
         DetailsSubPane.ManageGroup => _loc.DetailsManageGroupHeaderTitle,
         DetailsSubPane.Board => _loc.DetailsGroupBoardHeaderTitle,
-        DetailsSubPane.PhotosVideos => _loc.DetailsMediaHeaderTitle,
-        DetailsSubPane.Files => _loc.DetailsFilesHeaderTitle,
-        DetailsSubPane.Links => _loc.DetailsLinksHeaderTitle,
+        DetailsSubPane.PhotosVideos or DetailsSubPane.Files or DetailsSubPane.Links => _loc.DetailsMediaStorageHeaderTitle,
         DetailsSubPane.MutualGroups => _loc.DetailsMutualGroupsHeaderTitle,
         DetailsSubPane.SearchInChat => _loc.DetailsSearchChatHeaderTitle,
         DetailsSubPane.Overview or _ => _isCompactLayout()

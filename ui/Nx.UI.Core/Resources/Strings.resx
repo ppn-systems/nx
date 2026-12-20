@@ -909,15 +909,6 @@
   <data name="DetailsGroupBoardHeaderTitle" xml:space="preserve">
     <value>Bảng tin nhóm</value>
   </data>
-  <data name="DetailsMediaHeaderTitle" xml:space="preserve">
-    <value>Ảnh/Video</value>
-  </data>
-  <data name="DetailsFilesHeaderTitle" xml:space="preserve">
-    <value>Tệp tin</value>
-  </data>
-  <data name="DetailsLinksHeaderTitle" xml:space="preserve">
-    <value>Liên kết</value>
-  </data>
   <data name="DetailsMutualGroupsHeaderTitle" xml:space="preserve">
     <value>Nhóm chung</value>
   </data>
@@ -2012,5 +2003,44 @@
   </data>
   <data name="SharingBlockedCoverText" xml:space="preserve">
     <value>Nội dung bị ẩn khi đang quay hoặc chiếu màn hình.</value>
+  </data>
+  <data name="DetailsMediaStorageHeaderTitle" xml:space="preserve">
+    <value>Kho lưu trữ</value>
+  </data>
+  <data name="MediaStorageSearchFilesPlaceholder" xml:space="preserve">
+    <value>Tìm tệp tin</value>
+  </data>
+  <data name="MediaStorageSearchLinksPlaceholder" xml:space="preserve">
+    <value>Tìm liên kết</value>
+  </data>
+  <data name="MediaStorageSenderFilterLabel" xml:space="preserve">
+    <value>Người gửi</value>
+  </data>
+  <data name="MediaStorageSenderAllOption" xml:space="preserve">
+    <value>Tất cả người gửi</value>
+  </data>
+  <data name="MediaStorageSenderYouOption" xml:space="preserve">
+    <value>Bạn</value>
+  </data>
+  <data name="MediaStorageTimeFilterLabel" xml:space="preserve">
+    <value>Thời gian</value>
+  </data>
+  <data name="MediaStorageTimeAllOption" xml:space="preserve">
+    <value>Mọi lúc</value>
+  </data>
+  <data name="MediaStorageTimeLast7DaysOption" xml:space="preserve">
+    <value>7 ngày qua</value>
+  </data>
+  <data name="MediaStorageTimeLast30DaysOption" xml:space="preserve">
+    <value>30 ngày qua</value>
+  </data>
+  <data name="MediaStorageTimeLast3MonthsOption" xml:space="preserve">
+    <value>3 tháng qua</value>
+  </data>
+  <data name="MediaStorageNoMatchesText" xml:space="preserve">
+    <value>Không có kết quả phù hợp</value>
+  </data>
+  <data name="MediaStorageClearFiltersButton" xml:space="preserve">
+    <value>Xóa bộ lọc</value>
   </data>
 </root>
