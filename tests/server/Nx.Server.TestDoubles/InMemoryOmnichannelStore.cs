@@ -589,10 +589,16 @@ public sealed class InMemoryOmnichannelStore :
                     State = ConversationState.Open,
                     CreatedAt = input.SentAt,
                     UpdatedAt = input.SentAt,
+                    Kind = input.Kind,
                 };
                 _conversations[(organizationId, conversation.Id)] = conversation;
                 _contactNames[(organizationId, conversation.ContactId)] = input.DisplayName;
                 _messages[(organizationId, conversation.Id)] = [];
+            }
+
+            if (conversation.Kind != input.Kind)
+            {
+                throw new InvalidOperationException("conversation_kind_mismatch");
             }
 
             List<ChannelMessageRecord> list = _messages[(organizationId, conversation.Id)];
@@ -600,7 +606,7 @@ public sealed class InMemoryOmnichannelStore :
                 string.Equals(m.ProviderMessageId, input.ProviderMessageId, StringComparison.Ordinal));
             if (duplicate is not null)
             {
-                return Task.FromResult(new ApplyInboundResult(false, conversation.Id, duplicate.Seq, duplicate.Id));
+                return Task.FromResult(new ApplyInboundResult(false, conversation.Id, duplicate.Seq, duplicate.Id, false, input.Kind));
             }
 
             Guid? quotedId = string.IsNullOrEmpty(input.QuotedProviderMessageId)
@@ -622,17 +628,25 @@ public sealed class InMemoryOmnichannelStore :
                 Body = input.Body,
                 DeliveryState = input.IsSelf ? DeliveryState.Sent : DeliveryState.None,
                 CreatedAt = input.SentAt,
+                SenderProviderUserId = input.SenderProviderUserId,
+                SenderDisplayName = input.SenderDisplayName,
             };
             list.Add(message);
+            if (input.Kind == ConversationKind.Group && !string.IsNullOrWhiteSpace(input.DisplayName))
+            {
+                _contactNames[(organizationId, conversation.ContactId)] = input.DisplayName;
+            }
+
             _conversations[(organizationId, conversation.Id)] = conversation with
             {
+                GroupMemberCount = input.Kind == ConversationKind.Group && input.GroupMemberCount > 0 ? input.GroupMemberCount : conversation.GroupMemberCount,
                 LastSeq = seq,
                 LastMessageAt = input.SentAt,
                 LastInboundAt = input.IsSelf ? conversation.LastInboundAt : input.SentAt,
                 WaitingSince = input.IsSelf ? null : conversation.WaitingSince ?? input.SentAt,
             };
             bool contactChanged = false;
-            if (!input.IsSelf && VietnamesePhoneDetector.TryDetect(input.Body, out string phone))
+            if (input.Kind == ConversationKind.Direct && !input.IsSelf && VietnamesePhoneDetector.TryDetect(input.Body, out string phone))
             {
                 (OrganizationId, Guid) key = (organizationId, conversation.ContactId);
                 bool known = _contactPhones.TryGetValue(key, out (string Phone, bool AgentSet) current);
@@ -643,7 +657,7 @@ public sealed class InMemoryOmnichannelStore :
                 }
             }
 
-            return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, contactChanged));
+            return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, contactChanged, input.Kind));
         }
     }
 

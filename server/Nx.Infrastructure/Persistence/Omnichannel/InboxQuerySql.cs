@@ -12,7 +12,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// </summary>
 internal static class InboxQuerySql
 {
-    // Column order matches OmnichannelDataReaderMapper.ReadSummaryAsync (21 = has phone, 22 = last outbound time).
+    // Column order matches OmnichannelDataReaderMapper.ReadSummaryAsync (21 = has phone, 22 = last outbound time, 23 = kind, 24 = group member count).
     private const string RowSelect = $"""
         SELECT c.organization_id, c.id, c.channel_account_id, c.contact_id, c.provider_thread_id, c.state, c.last_seq,
                c.last_message_at, c.last_inbound_at, c.assignee_member_ids, c.created_at, c.updated_at,
@@ -33,7 +33,7 @@ internal static class InboxQuerySql
                          LIMIT 1), ''),
                c.waiting_since, c.previous_assignee_member_ids, c.escalation_count::int,
                tg.tag_ids,
-               ct.phone_digits <> '', c.last_outbound_at
+               ct.phone_digits <> '', c.last_outbound_at, c.kind, c.group_member_count
         FROM omni_conversation AS c
         CROSS JOIN LATERAL (
             SELECT COALESCE(array_agg(t.tag_id ORDER BY t.tag_id), ARRAY[]::uuid[]) AS tag_ids

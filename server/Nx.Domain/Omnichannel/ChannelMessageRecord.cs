@@ -69,4 +69,10 @@ public sealed record ChannelMessageRecord
 
     /// <summary>The agents' reaction to this message.</summary>
     public Reaction AgentReaction { get; init; }
+
+    /// <summary>Gets the provider id of the person who sent the message in a group; empty otherwise.</summary>
+    public string SenderProviderUserId { get; init; } = string.Empty;
+
+    /// <summary>Gets the display name of the person who sent the message in a group; empty otherwise.</summary>
+    public string SenderDisplayName { get; init; } = string.Empty;
 }

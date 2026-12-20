@@ -110,6 +110,11 @@ public sealed class OutboundMessageService : IOutboundMessageService
             return Failed(OpStatus.NotFound);
         }
 
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(conversation.Kind))
+        {
+            return Failed(OpStatus.Invalid);
+        }
+
         Guid? quotedMessageId = null;
         if (command.QuotedMessageId != Guid.Empty)
         {

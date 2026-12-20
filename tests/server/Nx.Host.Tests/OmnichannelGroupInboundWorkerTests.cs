@@ -1,0 +1,134 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Persistence;
+using Nx.Contracts.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Host.Omnichannel;
+using Nx.Infrastructure.Omnichannel;
+using Nx.Server.TestDoubles;
+using Xunit;
+
+namespace Nx.Host.Tests;
+
+/// <summary>Group frames flow through the inbound worker into one group conversation, never a sender contact, never routing.</summary>
+public sealed class OmnichannelGroupInboundWorkerTests
+{
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero));
+    private readonly InMemoryOmnichannelStore _store = new();
+    private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
+    private readonly OrganizationId _organization = new(Guid.CreateVersion7());
+    private readonly Guid _account = Guid.CreateVersion7();
+
+    [Fact]
+    public async Task GroupMessage_CreatesAGroupConversation_WithSenderOnTheMessage()
+    {
+        using OmnichannelInboundWorker worker = this.CreateWorker(null);
+        await this.EnqueueGroupAsync("m1", "u-7", "Lan", "xin chào cả nhóm").ConfigureAwait(true);
+
+        Assert.Equal(1, await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true));
+
+        ConversationRecord conversation = Assert.Single(await _store.ListConversationsAsync(_organization, 10, CancellationToken.None).ConfigureAwait(true));
+        Assert.Equal(ConversationKind.Group, conversation.Kind);
+        Assert.Equal(42, conversation.GroupMemberCount);
+        ChannelMessageRecord message = Assert.Single(await _store.GetConversationMessagesAsync(_organization, conversation.Id, 0, 10, CancellationToken.None).ConfigureAwait(true));
+        Assert.Equal("u-7", message.SenderProviderUserId);
+        Assert.Equal("Lan", message.SenderDisplayName);
+    }
+
+    [Fact]
+    public async Task TwoSendersWithTheSameDisplayName_ShareOneConversationAndNoContact()
+    {
+        using OmnichannelInboundWorker worker = this.CreateWorker(null);
+        await this.EnqueueGroupAsync("m1", "u-7", "Lan", "một").ConfigureAwait(true);
+        await this.EnqueueGroupAsync("m2", "u-8", "Lan", "hai").ConfigureAwait(true);
+
+        Assert.Equal(2, await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true));
+
+        ConversationRecord conversation = Assert.Single(await _store.ListConversationsAsync(_organization, 10, CancellationToken.None).ConfigureAwait(true));
+        IReadOnlyList<ChannelMessageRecord> messages = await _store.GetConversationMessagesAsync(_organization, conversation.Id, 0, 10, CancellationToken.None).ConfigureAwait(true);
+        Assert.Equal(2, messages.Count);
+        Assert.Contains(messages, m => m.SenderProviderUserId == "u-7");
+        Assert.Contains(messages, m => m.SenderProviderUserId == "u-8");
+        // One contact: the group itself, named by its title, never by a sender.
+        ConversationSummary? summary = await _store.GetConversationSummaryAsync(_organization, MemberId.Empty, conversation.Id, CancellationToken.None).ConfigureAwait(true);
+        Assert.Equal("Nhóm bán hàng", summary!.ContactDisplayName);
+    }
+
+    [Fact]
+    public async Task GroupMessage_WithPhoneInBody_DoesNotSetAContactPhone()
+    {
+        using OmnichannelInboundWorker worker = this.CreateWorker(null);
+        await this.EnqueueGroupAsync("m1", "u-7", "Lan", "gọi em 0912345678 nhé").ConfigureAwait(true);
+
+        _ = await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Empty(_realtime.ContactChanges);
+        ConversationRecord conversation = Assert.Single(await _store.ListConversationsAsync(_organization, 10, CancellationToken.None).ConfigureAwait(true));
+        ConversationSummary? summary = await _store.GetConversationSummaryAsync(_organization, MemberId.Empty, conversation.Id, CancellationToken.None).ConfigureAwait(true);
+        Assert.False(summary!.HasPhone);
+    }
+
+    [Fact]
+    public async Task GroupMessage_IsNotRouted_ButADirectMessageIs()
+    {
+        IRoutingService routing = Substitute.For<IRoutingService>();
+        using OmnichannelInboundWorker worker = this.CreateWorker(routing);
+        await this.EnqueueGroupAsync("m1", "u-7", "Lan", "nhóm").ConfigureAwait(true);
+
+        _ = await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
+        _ = await routing.DidNotReceiveWithAnyArgs().RouteConversationAsync(default, default, default).ConfigureAwait(true);
+
+        await this.EnqueueAsync(new ZaloInboundPayload(1, "thread-1", "uid-1", "Khách", "d1", "cd1", "chat.text", 1_800_000_000_000, false, "xin chào", [])).ConfigureAwait(true);
+        _ = await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
+        _ = await routing.Received(1).RouteConversationAsync(_organization, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    private Task EnqueueGroupAsync(string messageId, string uidFrom, string displayName, string body)
+        => this.EnqueueAsync(new ZaloInboundPayload(
+            2, "g-1", uidFrom, displayName, messageId, "c" + messageId, "chat.text", 1_800_000_000_000, false, body, [],
+            IsGroup: true, GroupName: "Nhóm bán hàng", GroupMemberCount: 42));
+
+    private async Task EnqueueAsync(ZaloInboundPayload payload)
+    {
+        string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
+        Assert.True(await _store.TryEnqueueInboundEventAsync(_organization, _account, "msg:" + payload.MsgId, json).ConfigureAwait(true));
+    }
+
+    private OmnichannelInboundWorker CreateWorker(IRoutingService? routing)
+        => new(
+            _store,
+            _store,
+            _store,
+            _store,
+            _store,
+            _store,
+            _store,
+            new IdleListener(),
+            _realtime,
+            _time,
+            TimeSpan.FromMinutes(30),
+            NullLogger.Instance,
+            routing: routing,
+            inbox: new InMemoryInboxQueryStore(_store));
+
+    private sealed class IdleListener : IPostgresNotificationListener
+    {
+        public Task RunAsync(
+            IReadOnlyList<string> channels,
+            Func<string, string, CancellationToken, Task> onNotification,
+            Func<CancellationToken, Task> onConnected,
+            CancellationToken ct)
+            => Task.Delay(Timeout.Infinite, ct);
+    }
+}

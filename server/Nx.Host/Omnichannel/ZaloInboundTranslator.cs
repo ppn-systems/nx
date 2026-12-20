@@ -3,6 +3,7 @@
 
 using System;
 using System.Text.Json;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Omnichannel;
@@ -12,6 +13,9 @@ namespace Nx.Host.Omnichannel;
 /// <summary>Translates a versioned Zalo inbound payload (versions 1 and 2) into an <see cref="InboundMessageInput"/>.</summary>
 internal static class ZaloInboundTranslator
 {
+    /// <summary>Prefix of the contact identity key of a group conversation, so a user identity can never be reused as a group contact.</summary>
+    public const string GroupIdentityPrefix = "group:";
+
     /// <summary>Payload version carrying provider attachment URLs (no re-hosted media).</summary>
     public const int LegacyVersion = 1;
 
@@ -131,6 +135,13 @@ internal static class ZaloInboundTranslator
             ? payload.ThreadId
             : payload.DisplayName;
 
+        bool isGroup = payload.IsGroup;
+        if (isGroup)
+        {
+            // The group is the conversation's contact; the person who wrote is only a field of the message.
+            displayName = string.IsNullOrWhiteSpace(payload.GroupName) ? payload.ThreadId : payload.GroupName;
+        }
+
         bool hasText = !string.IsNullOrEmpty(payload.Text);
         string body = hasText
             ? payload.Text!
@@ -140,7 +151,7 @@ internal static class ZaloInboundTranslator
         {
             ChannelAccountId = inbound.ChannelAccountId,
             ProviderThreadId = payload.ThreadId,
-            ProviderUserId = payload.ThreadId,
+            ProviderUserId = isGroup ? string.Concat(GroupIdentityPrefix, payload.ThreadId) : payload.ThreadId,
             DisplayName = displayName,
             ProviderMessageId = payload.MsgId,
             ProviderCliMessageId = payload.CliMsgId ?? string.Empty,
@@ -151,6 +162,10 @@ internal static class ZaloInboundTranslator
             AttachmentFileName = media?.OriginalFileName ?? string.Empty,
             AttachmentContentType = media?.ContentType ?? string.Empty,
             AttachmentSizeBytes = media?.SizeBytes ?? 0,
+            Kind = isGroup ? ConversationKind.Group : ConversationKind.Direct,
+            GroupMemberCount = isGroup ? Math.Max(0, payload.GroupMemberCount) : 0,
+            SenderProviderUserId = isGroup ? payload.UidFrom : string.Empty,
+            SenderDisplayName = isGroup && !payload.IsSelf ? payload.DisplayName : string.Empty,
         };
     }
 }

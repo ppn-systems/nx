@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Contracts.Omnichannel;
 
 namespace Nx.Domain.Omnichannel;
 
@@ -15,6 +16,7 @@ namespace Nx.Domain.Omnichannel;
 /// <param name="AttachmentObjectId">Attached storage object, or <see langword="null"/> for a text-only message.</param>
 /// <param name="QuotedMessageId">Quoted message of the same conversation, when the reply quotes one.</param>
 /// <param name="Part">Which part of the message this job delivers; <see cref="OutboundPart.Whole"/> for every message that is not split.</param>
+/// <param name="Kind">Kind of the conversation the job belongs to; an agent outbound only leaves for a kind that <see cref="ConversationOutboundPolicy"/> accepts.</param>
 public sealed record OutboundDispatch(
     Guid JobId,
     Guid ChannelAccountId,
@@ -24,4 +26,5 @@ public sealed record OutboundDispatch(
     string Body,
     Guid? AttachmentObjectId,
     Guid? QuotedMessageId = null,
-    OutboundPart Part = OutboundPart.Whole);
+    OutboundPart Part = OutboundPart.Whole,
+    ConversationKind Kind = ConversationKind.Direct);

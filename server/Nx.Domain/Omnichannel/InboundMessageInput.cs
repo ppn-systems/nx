@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Contracts.Omnichannel;
 
 namespace Nx.Domain.Omnichannel;
 
@@ -52,4 +53,16 @@ public sealed record InboundMessageInput
 
     /// <summary>Attachment size in bytes.</summary>
     public long AttachmentSizeBytes { get; init; }
+
+    /// <summary>Gets the conversation kind; for a group, <see cref="ProviderUserId"/> is the namespaced group identity and <see cref="DisplayName"/> the group title.</summary>
+    public ConversationKind Kind { get; init; }
+
+    /// <summary>Gets the group member count; <c>0</c> when unknown or not a group.</summary>
+    public int GroupMemberCount { get; init; }
+
+    /// <summary>Gets the provider id of the person who sent the message in a group; empty otherwise.</summary>
+    public string SenderProviderUserId { get; init; } = string.Empty;
+
+    /// <summary>Gets the display name of the person who sent the message in a group; empty otherwise.</summary>
+    public string SenderDisplayName { get; init; } = string.Empty;
 }

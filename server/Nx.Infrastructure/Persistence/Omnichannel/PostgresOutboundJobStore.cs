@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
@@ -95,7 +96,8 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
                     reader.GetString(5),
                     attachment,
                     await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false),
-                    (OutboundPart)reader.GetInt16(8));
+                    (OutboundPart)reader.GetInt16(8),
+                    (ConversationKind)(byte)reader.GetInt16(9));
             }
         }
     }
