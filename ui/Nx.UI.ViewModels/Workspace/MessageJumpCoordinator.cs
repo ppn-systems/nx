@@ -17,35 +17,27 @@ public sealed class MessageJumpCoordinator
     private readonly Func<Guid, Task> _selectRoom;
     private readonly Func<Guid, bool> _tryHighlight;
     private readonly Func<Guid, long, Task<bool>> _loadWindow;
-    private readonly Func<Guid, string?> _roomTitle;
 
     /// <summary>Creates the coordinator over host-supplied delegates.</summary>
     /// <param name="room">Active-room context used to decide whether a room switch is needed.</param>
     /// <param name="selectRoom">Makes a room the active one and loads its timeline.</param>
     /// <param name="tryHighlight">Highlights and scrolls to a message already present in the active timeline; false when absent.</param>
     /// <param name="loadWindow">Loads the messages around a room sequence into the active timeline; false when nothing was loaded.</param>
-    /// <param name="roomTitle">Resolves a room title for display, or null when the room is unknown.</param>
     public MessageJumpCoordinator(
         IActiveRoomContext room,
         Func<Guid, Task> selectRoom,
         Func<Guid, bool> tryHighlight,
-        Func<Guid, long, Task<bool>> loadWindow,
-        Func<Guid, string?> roomTitle)
+        Func<Guid, long, Task<bool>> loadWindow)
     {
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(selectRoom);
         ArgumentNullException.ThrowIfNull(tryHighlight);
         ArgumentNullException.ThrowIfNull(loadWindow);
-        ArgumentNullException.ThrowIfNull(roomTitle);
         _room = room;
         _selectRoom = selectRoom;
         _tryHighlight = tryHighlight;
         _loadWindow = loadWindow;
-        _roomTitle = roomTitle;
     }
-
-    /// <summary>Resolves a room title for display, or null when the room is unknown.</summary>
-    public string? RoomTitle(Guid roomId) => _roomTitle(roomId);
 
     /// <summary>
     /// Jumps to a message. Returns <see langword="true"/> when it was highlighted, <see langword="false"/> when it no longer

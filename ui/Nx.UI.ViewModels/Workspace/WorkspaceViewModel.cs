@@ -209,7 +209,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.SendPlainMessageDirectAsync);
         this.Presence = new RoomPresenceViewModel(_session.Presence, this, () => _cache.ActiveMembers, _session.Account.MemberId, () => _prefs.SendTypingIndicator, _dispatcher, _time, _loc, this.RebuildTimeline);
         this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? this.ActiveRoomTitle, this.Presence.SeenByDetailText);
-        this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, this, new MessageJumpCoordinator(this, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync, id => _cache.FindRoom(id)?.Title));
+        this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, this, new MessageJumpCoordinator(this, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync));
         this.Management = new RoomManagementViewModel(
             _session,
             this,

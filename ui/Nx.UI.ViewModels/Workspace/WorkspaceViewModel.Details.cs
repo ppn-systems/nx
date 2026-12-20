@@ -98,6 +98,7 @@ public sealed partial class WorkspaceViewModel
         this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
         this.RoomActions.IsHidden = room.IsHidden;
         this.RoomActions.DisappearingSeconds = room.DisappearingSeconds;
+        this.RoomActions.NotifyLevel.Refresh();
 
         bool callerIsAdmin = false;
         for (int i = 0; i < members.Count; i++)

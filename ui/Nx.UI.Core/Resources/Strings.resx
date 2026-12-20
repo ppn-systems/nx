@@ -1758,12 +1758,6 @@
   <data name="ReactionPickerAccessibleName" xml:space="preserve">
     <value>Chọn cảm xúc</value>
   </data>
-  <data name="SearchScopeThisChat" xml:space="preserve">
-    <value>Trong cuộc trò chuyện này</value>
-  </data>
-  <data name="SearchScopeAllChats" xml:space="preserve">
-    <value>Tất cả cuộc trò chuyện</value>
-  </data>
   <data name="SearchNoResults" xml:space="preserve">
     <value>Không tìm thấy tin nhắn phù hợp.</value>
   </data>
@@ -1884,8 +1878,11 @@
   <data name="SeenByCount" xml:space="preserve">
     <value>Đã xem bởi {0}</value>
   </data>
-  <data name="QuickActionNotifyLabel" xml:space="preserve">
-    <value>Thông báo</value>
+  <data name="DisappearingModalTitle" xml:space="preserve">
+    <value>Đặt thời gian tự xóa tin nhắn</value>
+  </data>
+  <data name="NotifyLevelRowTitle" xml:space="preserve">
+    <value>Mức thông báo</value>
   </data>
   <data name="NotifyLevelModalTitle" xml:space="preserve">
     <value>Thông báo của cuộc trò chuyện</value>

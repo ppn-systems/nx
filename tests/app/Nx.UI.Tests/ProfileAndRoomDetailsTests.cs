@@ -124,7 +124,9 @@ public sealed class ProfileAndRoomDetailsTests
                 Assert.False(vm.IsActiveRoomMuted);
 
                 // Disappearing messages
-                await vm.RoomActions.SetDisappearingCommand.ExecuteAsync(86400).ConfigureAwait(true);
+                vm.RoomActions.Disappearing.OpenCommand.Execute(null);
+                vm.RoomActions.Disappearing.SelectCommand.Execute(86400);
+                await vm.RoomActions.Disappearing.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.Equal(86400, vm.RoomActions.DisappearingSeconds);
 
                 // Hide conversation + ShowHiddenConversations toggle

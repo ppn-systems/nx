@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.RoomDisappearingModalView"
+             x:DataType="vm:RoomDisappearingViewModel">
+    <Border Background="{DynamicResource Nx.BackdropScrim}"
+            PointerPressed="OnBackdropPointerPressed">
+        <Border MaxWidth="380"
+                Margin="16"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                CornerRadius="12"
+                BoxShadow="0 16 40 0 #66000000">
+            <StackPanel Spacing="0">
+                <Border Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding L.DisappearingModalTitle}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <Button Grid.Column="1" Command="{Binding CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        </Button>
+                    </Grid>
+                </Border>
+                <ItemsControl Margin="16" ItemsSource="{Binding Options}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DisappearingOptionViewModel">
+                            <RadioButton GroupName="DisappearingOptions"
+                                         Content="{Binding Label}"
+                                         IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                         Click="OnOptionClick"
+                                         Margin="0,2" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Border Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,1,0,0">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                        <Button Command="{Binding CloseCommand}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.Elevated}">
+                            <TextBlock Text="{Binding L.CancelButton}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </Button>
+                        <Button Command="{Binding ConfirmCommand}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.Accent}">
+                            <TextBlock Text="{Binding L.ConfirmAcceptButton}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+    </Border>
+</UserControl>

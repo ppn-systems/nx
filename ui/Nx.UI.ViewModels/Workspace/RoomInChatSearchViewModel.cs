@@ -16,16 +16,6 @@ using Nx.UI.ViewModels.Collections;
 
 namespace Nx.UI.ViewModels.Workspace;
 
-/// <summary>Where a message search looks.</summary>
-public enum SearchScope
-{
-    /// <summary>Only the active conversation.</summary>
-    ThisChat = 0,
-
-    /// <summary>Every conversation the caller belongs to.</summary>
-    AllChats = 1,
-}
-
 /// <summary>Message search of the details drawer: explicit (Enter / button) search, keyset paging and jump-to-message.</summary>
 public sealed partial class RoomInChatSearchViewModel : ObservableObject
 {
@@ -45,7 +35,6 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     private readonly MessageJumpCoordinator _jump;
     private CancellationTokenSource? _inFlight;
     private string _lastQuery = string.Empty;
-    private SearchScope _lastScope;
     private Guid _lastRoomId;
 
     /// <summary>Creates the search over the active-room context.</summary>
@@ -75,10 +64,6 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     [ObservableProperty]
     public partial string Query { get; set; } = string.Empty;
 
-    /// <summary>Whether the search covers this chat only or every chat.</summary>
-    [ObservableProperty]
-    public partial SearchScope Scope { get; set; }
-
     /// <summary>True while a search or a page load is running.</summary>
     [ObservableProperty]
     public partial bool IsSearching { get; set; }
@@ -95,20 +80,6 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     [ObservableProperty]
     public partial string Notice { get; set; } = string.Empty;
 
-    /// <summary>True when <see cref="Scope"/> is <see cref="SearchScope.AllChats"/>; bound by the scope toggle.</summary>
-    public bool IsAllChatsScope
-    {
-        get => this.Scope == SearchScope.AllChats;
-        set => this.Scope = value ? SearchScope.AllChats : SearchScope.ThisChat;
-    }
-
-    /// <summary>True when <see cref="Scope"/> is <see cref="SearchScope.ThisChat"/>; bound by the scope toggle.</summary>
-    public bool IsThisChatScope
-    {
-        get => this.Scope == SearchScope.ThisChat;
-        set => this.Scope = value ? SearchScope.ThisChat : SearchScope.AllChats;
-    }
-
     /// <summary>True when the hint about the minimum query length should be shown.</summary>
     public bool ShowMinLengthHint => !this.IsSearching && !this.HasNoResults && this.Results.Count == 0;
 
@@ -118,16 +89,6 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         this.CancelInFlight();
         this.ClearResults();
         this.Query = string.Empty;
-        this.Scope = SearchScope.ThisChat;
-    }
-
-    partial void OnScopeChanged(SearchScope value)
-    {
-        _ = value;
-        this.CancelInFlight();
-        this.ClearResults();
-        this.OnPropertyChanged(nameof(this.IsAllChatsScope));
-        this.OnPropertyChanged(nameof(this.IsThisChatScope));
     }
 
     partial void OnIsSearchingChanged(bool value)
@@ -142,7 +103,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         this.OnPropertyChanged(nameof(this.ShowMinLengthHint));
     }
 
-    /// <summary>Searches for <see cref="Query"/> in the current <see cref="Scope"/>, replacing the results.</summary>
+    /// <summary>Searches for <see cref="Query"/> in the active room, replacing the results.</summary>
     [RelayCommand]
     private async Task ExecuteAsync()
     {
@@ -155,14 +116,13 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
             return;
         }
 
-        Guid roomId = this.Scope == SearchScope.AllChats ? Guid.Empty : _room.ActiveRoomId;
-        if (this.Scope == SearchScope.ThisChat && roomId == Guid.Empty)
+        Guid roomId = _room.ActiveRoomId;
+        if (roomId == Guid.Empty)
         {
             return;
         }
 
         _lastQuery = query;
-        _lastScope = this.Scope;
         _lastRoomId = roomId;
         await this.RunAsync(roomId, query, before: null, append: false).ConfigureAwait(true);
     }
@@ -211,7 +171,6 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
                     hit.RoomId,
                     hit.MessageId,
                     hit.RoomSeq,
-                    _lastScope == SearchScope.AllChats ? _jump.RoomTitle(hit.RoomId) ?? string.Empty : string.Empty,
                     hit.SenderName,
                     hit.Body,
                     RelativeTimeFormatter.FormatShort(hit.CreatedAtUtc, now, _loc),
