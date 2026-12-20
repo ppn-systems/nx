@@ -459,20 +459,52 @@ async function main() {
     };
 
     try {
-        // ---- Configuration error: empty key never opens a WebSocket.
+        // ---- Configuration error: a malformed (non-empty) key never opens a WebSocket and never falls back to TOFU.
         {
             const context = await browser.newContext({ locale: 'vi-VN' });
             const page = await context.newPage();
             watch(page);
             let sockets = 0;
             page.on('websocket', () => { sockets += 1; });
-            site.appsettings = { Server: { WebSocketUrl: host.wsUrl, PublicKeyHex: '', OrganizationSlug: '' } };
+            site.appsettings = { Server: { WebSocketUrl: host.wsUrl, PublicKeyHex: 'zz', OrganizationSlug: '' } };
             await page.goto(`${site.base}/login`);
             await page.waitForSelector('section.card[role="alert"]', { timeout: 60000 });
             await sleep(1500);
             const configText = await page.evaluate(() => document.body.innerText);
-            check('empty PublicKeyHex shows the configuration error page', configText.includes('Cấu hình máy chủ'), configText.slice(0, 200));
-            check('empty PublicKeyHex opens no WebSocket', sockets === 0, `sockets=${sockets}`);
+            check('malformed PublicKeyHex shows the configuration error page', configText.includes('Cấu hình máy chủ'), configText.slice(0, 200));
+            check('malformed PublicKeyHex opens no WebSocket', sockets === 0, `sockets=${sockets}`);
+            site.appsettings = null;
+            await context.close();
+        }
+
+        // ---- Empty key: warning, fingerprint confirmation, stored key, hard mismatch.
+        {
+            const context = await browser.newContext({ locale: 'vi-VN' });
+            const page = await context.newPage();
+            watch(page);
+            const wsUri = new URL(host.wsUrl);
+            const storageKey = `nx.admin.server-key:${wsUri.hostname}:${wsUri.port || '443'}`.toLowerCase();
+            site.appsettings = { Server: { WebSocketUrl: host.wsUrl, PublicKeyHex: '', OrganizationSlug: '' } };
+            await page.goto(`${site.base}/login`);
+            await page.waitForSelector('#trust-fingerprint', { timeout: 60000 });
+            const fingerprint = (await page.textContent('#trust-fingerprint')) ?? '';
+            check('empty PublicKeyHex shows a non-empty fingerprint', /^[0-9A-F]{4}(-[0-9A-F]{4}){5}$/.test(fingerprint.trim()), fingerprint);
+            check('empty PublicKeyHex shows no sign-in form before confirmation', (await page.locator('#login-email, form input[type=password]').count()) === 0);
+            check('nothing is stored before confirmation', (await page.evaluate(k => window.localStorage.getItem(k), storageKey)) === null);
+
+            await page.click('#trust-confirm');
+            await page.waitForSelector('input[type=password]', { timeout: 60000 });
+            const stored = await page.evaluate(k => window.localStorage.getItem(k), storageKey);
+            check('confirming stores the server key under nx.admin.server-key:<host:port>', /^[0-9a-fA-F]{64}$/.test(stored ?? ''), String(stored));
+
+            await page.reload();
+            await page.waitForSelector('input[type=password]', { timeout: 60000 });
+            check('a reload goes straight to sign-in without a prompt', (await page.locator('#trust-confirm').count()) === 0);
+
+            await page.evaluate(k => window.localStorage.setItem(k, 'f'.repeat(64)), storageKey);
+            await page.reload();
+            await page.waitForSelector('[role=alert]', { timeout: 60000 });
+            check('a changed key is a hard mismatch with no confirm button', (await page.locator('#trust-confirm').count()) === 0);
             site.appsettings = null;
             await context.close();
         }

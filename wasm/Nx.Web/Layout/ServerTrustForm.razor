@@ -1,0 +1,89 @@
+@using Nx.Web.ViewModels.Session
+@inject AdminSession Session
+@inject IStringLocalizer<Strings> L
+<main class="auth">
+    <section class="card">
+        <div class="auth__brand">
+            <BrandMark Size="lg" />
+            <p class="auth__product">@L["App_Title"]</p>
+        </div>
+        <h1>@L["Trust_Title"]</h1>
+        @switch (Session.Trust.State)
+        {
+            case ServerTrustState.ConfirmationRequired:
+                <p id="trust-warning" class="notice notice--warning" role="status">@L["Trust_NoPinnedKeyWarning"]</p>
+                <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Trust_Description"].Value, Session.Trust.DisplayHost)</p>
+                <p class="muted">@L["Trust_HostLabel"]</p>
+                <p><strong id="trust-host">@Session.Trust.DisplayHost</strong></p>
+                <p class="muted">@L["Trust_FingerprintLabel"]</p>
+                <p><code id="trust-fingerprint">@Session.Trust.Fingerprint</code></p>
+                <p class="muted">@L["Trust_Risk"]</p>
+                <button id="trust-confirm" type="button" class="@("btn btn--primary btn--block" + (_busy ? " is-loading" : string.Empty))" disabled="@_busy" @onclick="ConfirmAsync">@L["Trust_Confirm"]</button>
+                <button id="trust-decline" type="button" class="btn btn--secondary btn--block" disabled="@_busy" @onclick="Decline">@L["Trust_Decline"]</button>
+                break;
+            case ServerTrustState.Declined:
+                <p id="trust-declined">@L["Trust_DeclinedMessage"]</p>
+                <button id="trust-retry" type="button" class="btn btn--primary btn--block" disabled="@_busy" @onclick="RetryAsync">@L["Trust_Retry"]</button>
+                break;
+            case ServerTrustState.Unreachable:
+                <p id="trust-unreachable" role="alert">@L["Trust_UnreachableMessage"]</p>
+                <button id="trust-retry" type="button" class="btn btn--primary btn--block" disabled="@_busy" @onclick="RetryAsync">@L["Trust_Retry"]</button>
+                break;
+            case ServerTrustState.Mismatch:
+                <div id="trust-mismatch" class="notice notice--warning" role="alert">
+                    <strong>@L["Trust_MismatchTitle"]</strong>
+                    <span>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Trust_MismatchMessage"].Value, Session.Trust.DisplayHost)</span>
+                </div>
+                @if (!_confirmForget)
+                {
+                    <button id="trust-forget" type="button" class="btn btn--danger btn--block" disabled="@_busy" @onclick="AskForget">@L["Trust_Forget"]</button>
+                }
+                else
+                {
+                    <p id="trust-forget-warning" class="muted">@L["Trust_ForgetWarning"]</p>
+                    <button id="trust-forget-confirm" type="button" class="btn btn--danger btn--solid btn--block" disabled="@_busy" @onclick="ForgetAsync">@L["Trust_ForgetConfirm"]</button>
+                    <button id="trust-forget-cancel" type="button" class="btn btn--secondary btn--block" disabled="@_busy" @onclick="CancelForget">@L["Trust_ForgetCancel"]</button>
+                }
+                break;
+        }
+    </section>
+</main>
+
+@code {
+    private bool _busy;
+    private bool _confirmForget;
+
+    private async Task ConfirmAsync() => await RunAsync(Session.ConfirmServerKeyAsync);
+
+    private void Decline() => Session.DeclineServerKey();
+
+    private async Task RetryAsync() => await RunAsync(Session.RetryServerProbeAsync);
+
+    private void AskForget() => _confirmForget = true;
+
+    private void CancelForget() => _confirmForget = false;
+
+    private async Task ForgetAsync()
+    {
+        _confirmForget = false;
+        await RunAsync(Session.ForgetServerAsync);
+    }
+
+    private async Task RunAsync(Func<System.Threading.CancellationToken, Task> action)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await action(default);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

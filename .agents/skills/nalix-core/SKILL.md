@@ -116,7 +116,7 @@ the built-ins to re-order. Detail: `reference/handlers-and-middleware.md`.
 
 - `ListenTcp`/`ListenWebSocket` (obsolete), or relying on `UseSecureConnections()` without a path (auto-generates
   a new identity in an empty container: every pinned client breaks).
-- `AllowTofu = true` or pinning a key typed by the user. The key comes only from the TOFU probe the user confirmed (`IKnownHostStore`), never typed or pasted.
+- `AllowTofu = true` or pinning a key typed by the user. The key comes only from the TOFU probe the user confirmed (`IKnownHostStore`), never typed or pasted. The admin portal may also read `ServerPublicKeyHex` from its deployer-written configuration (`Server:PublicKeyHex`); without it the portal follows the same TOFU confirmation flow, and a user never types or pastes a key at runtime.
 - Leaving `ConnectionQuotaOptions.MaxConnectionsPerIpAddress` at the Nalix default of 10 in production (one school = one IP); Nx sets it from `NX_MAX_CONNECTIONS_PER_IP` (default 600).
 - Client `KeepAliveIntervalMillis = 0` (default) against server `IdleTimeoutMs = 60 000`: idle sockets get reaped.
 - Storing "hello done"/auth state as a plain connection attribute: attributes are copied on resume.
