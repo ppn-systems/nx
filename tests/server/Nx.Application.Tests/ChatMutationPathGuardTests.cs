@@ -43,6 +43,8 @@ public sealed class ChatMutationPathGuardTests
             .Returns(call => _chat.GetRoomAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<RoomId>(1), call.ArgAt<CancellationToken>(2)));
         _ = _rooms.GetRoomMemberAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>())
             .Returns(call => _chat.GetRoomMemberAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<RoomId>(1), call.ArgAt<MemberId>(2), call.ArgAt<CancellationToken>(3)));
+        _ = _rooms.GetRoomWithMembershipAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>())
+            .Returns(call => _chat.GetRoomWithMembershipAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<RoomId>(1), call.ArgAt<MemberId>(2), call.ArgAt<CancellationToken>(3)));
         _ = _rooms.JoinPublicChannelAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
             .Returns(call => _chat.JoinPublicChannelAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<RoomId>(1), call.ArgAt<MemberId>(2), call.ArgAt<DateTimeOffset>(3), call.ArgAt<CancellationToken>(4)));
         _ = _rooms.AddRoomMembersAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<IReadOnlyList<MemberId>>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
@@ -136,8 +138,9 @@ public sealed class ChatMutationPathGuardTests
 
         Assert.Equal(OpStatus.Ok, await this.RunAsync(operation, context, room).ConfigureAwait(true));
 
-        _ = await _rooms.Received(1).GetRoomAsync(_organization, room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await _rooms.Received(1).GetRoomMemberAsync(_organization, room, admin, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.Received(1).GetRoomWithMembershipAsync(_organization, room, admin, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.DidNotReceive().GetRoomAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.DidNotReceive().GetRoomMemberAsync(_organization, room, admin, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -167,7 +170,7 @@ public sealed class ChatMutationPathGuardTests
 
         Assert.Equal(OpStatus.Forbidden, await this.RunAsync(operation, this.Context(inactive), room).ConfigureAwait(true));
 
-        _ = await _rooms.DidNotReceive().GetRoomAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.DidNotReceive().GetRoomWithMembershipAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Theory]
@@ -178,7 +181,7 @@ public sealed class ChatMutationPathGuardTests
 
         Assert.Equal(OpStatus.Unauthorized, await this.RunAsync(operation, this.Context(owner, OrganizationId.Empty), room).ConfigureAwait(true));
         Assert.Equal(OpStatus.Unauthorized, await this.RunAsync(operation, this.Context(MemberId.Empty), room).ConfigureAwait(true));
-        _ = await _rooms.DidNotReceive().GetRoomAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.DidNotReceive().GetRoomWithMembershipAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Theory]
@@ -191,14 +194,14 @@ public sealed class ChatMutationPathGuardTests
 
         Assert.Equal(OpStatus.NotFound, await this.RunAsync(operation, this.Context(other, otherMember), room).ConfigureAwait(true));
 
-        _ = await _rooms.DidNotReceive().GetRoomAsync(_organization, Arg.Any<RoomId>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await _rooms.DidNotReceive().GetRoomMemberAsync(_organization, Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.DidNotReceive().GetRoomWithMembershipAsync(_organization, Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     private async Task AssertSingleLookupAsync(RoomId room, MemberId caller)
     {
-        _ = await _rooms.Received(1).GetRoomAsync(_organization, room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await _rooms.Received(1).GetRoomMemberAsync(_organization, room, caller, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.Received(1).GetRoomWithMembershipAsync(_organization, room, caller, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.DidNotReceive().GetRoomAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.DidNotReceive().GetRoomMemberAsync(_organization, room, caller, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     private async Task<OpStatus> RunAsync(int operation, RequestContext context, RoomId room)

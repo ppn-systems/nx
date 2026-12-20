@@ -116,6 +116,25 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
+    public Task<RoomWithMembership?> GetRoomWithMembershipAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room))
+            {
+                return Task.FromResult<RoomWithMembership?>(null);
+            }
+
+            _ = _members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? member);
+            return Task.FromResult<RoomWithMembership?>(new RoomWithMembership(room, member));
+        }
+    }
+
     public Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersAsync(
         OrganizationId organizationId,
         RoomId roomId,

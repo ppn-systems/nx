@@ -25,6 +25,16 @@ public interface IRoomStore
         MemberId memberId,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Gets a room and the membership of <paramref name="memberId"/> in one statement strictly inside <paramref name="organizationId"/>;
+    /// null when the room does not exist in that organization, otherwise <see cref="RoomWithMembership.Membership"/> is null for a non-member.
+    /// </summary>
+    Task<RoomWithMembership?> GetRoomWithMembershipAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct = default);
+
     /// <summary>Lists all members of <paramref name="roomId"/> inside <paramref name="organizationId"/>.</summary>
     Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersAsync(
         OrganizationId organizationId,

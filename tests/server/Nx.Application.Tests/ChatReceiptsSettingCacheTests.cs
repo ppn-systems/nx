@@ -51,6 +51,8 @@ public sealed class ChatReceiptsSettingCacheTests
             .Returns(call => _chat.GetRoomAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<RoomId>(1), call.ArgAt<CancellationToken>(2)));
         _ = _rooms.GetRoomMemberAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>())
             .Returns(call => _chat.GetRoomMemberAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<RoomId>(1), call.ArgAt<MemberId>(2), call.ArgAt<CancellationToken>(3)));
+        _ = _rooms.GetRoomWithMembershipAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>())
+            .Returns(call => _chat.GetRoomWithMembershipAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<RoomId>(1), call.ArgAt<MemberId>(2), call.ArgAt<CancellationToken>(3)));
         _members = Substitute.For<IMemberDirectoryReader>();
         _ = _members.GetMemberAsync(Arg.Any<OrganizationId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>())
             .Returns(call => _identity.GetMemberAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<MemberId>(1), call.ArgAt<CancellationToken>(2)));
@@ -62,7 +64,7 @@ public sealed class ChatReceiptsSettingCacheTests
     }
 
     [Fact]
-    public async Task SetTyping_FirstCall_PerformsExactlyFourStoreLookups()
+    public async Task SetTyping_FirstCall_PerformsExactlyThreeStoreLookups()
     {
         (RoomId room, MemberId caller) = this.SeedRoom();
 
@@ -70,13 +72,14 @@ public sealed class ChatReceiptsSettingCacheTests
 
         Assert.Equal(OpStatus.Ok, status);
         _ = await _members.Received(1).GetMemberAsync(_organization, caller, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await _rooms.Received(1).GetRoomAsync(_organization, room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await _rooms.Received(1).GetRoomMemberAsync(_organization, room, caller, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.Received(1).GetRoomWithMembershipAsync(_organization, room, caller, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.DidNotReceive().GetRoomAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.DidNotReceive().GetRoomMemberAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await _organizations.Received(1).GetOrganizationAsync(_organization, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
-    public async Task SetTyping_SteadyState_PerformsExactlyThreeStoreLookupsPerKeystroke()
+    public async Task SetTyping_SteadyState_PerformsExactlyTwoStoreLookupsPerKeystroke()
     {
         (RoomId room, MemberId caller) = this.SeedRoom();
         _ = await _presence.SetTypingAsync(this.Context(caller), room, true, null).ConfigureAwait(true);
@@ -87,8 +90,9 @@ public sealed class ChatReceiptsSettingCacheTests
         }
 
         _ = await _members.Received(11).GetMemberAsync(_organization, caller, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await _rooms.Received(11).GetRoomAsync(_organization, room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await _rooms.Received(11).GetRoomMemberAsync(_organization, room, caller, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.Received(11).GetRoomWithMembershipAsync(_organization, room, caller, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.DidNotReceive().GetRoomAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.DidNotReceive().GetRoomMemberAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await _organizations.Received(1).GetOrganizationAsync(_organization, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal(11, _notifier.Typings);
     }

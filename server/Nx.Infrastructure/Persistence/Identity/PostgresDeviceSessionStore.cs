@@ -317,13 +317,9 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
                 }
             }
 
-            for (int i = 0; i < revokedIds.Count; i++)
-            {
-                using NpgsqlCommand delLookup = new(IdentitySql.DeleteTokenLookupBySession, db.Connection, db.Transaction);
-                _ = delLookup.Parameters.AddWithValue(organizationId.Value);
-                _ = delLookup.Parameters.AddWithValue(revokedIds[i].Value);
-                _ = await delLookup.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
+            await DeviceSessionRevocation
+                .DeleteTokenLookupsAsync(db, organizationId, DeviceSessionRevocation.ToGuids(revokedIds), ct)
+                .ConfigureAwait(false);
 
             await db.CommitAsync(ct).ConfigureAwait(false);
             return revokedIds;
@@ -395,13 +391,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
             }
         }
 
-        for (int i = 0; i < replacedIds.Count; i++)
-        {
-            using NpgsqlCommand delLookup = new(IdentitySql.DeleteTokenLookupBySession, db.Connection, db.Transaction);
-            _ = delLookup.Parameters.AddWithValue(organizationId.Value);
-            _ = delLookup.Parameters.AddWithValue(replacedIds[i]);
-            _ = await delLookup.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-        }
+        await DeviceSessionRevocation.DeleteTokenLookupsAsync(db, organizationId, replacedIds, ct).ConfigureAwait(false);
 
         using (NpgsqlCommand insertCmd = new(IdentitySql.InsertDeviceSession, db.Connection, db.Transaction))
         {

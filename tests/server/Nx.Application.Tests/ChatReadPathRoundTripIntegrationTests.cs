@@ -87,6 +87,60 @@ public sealed class ChatReadPathRoundTripIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetRoomWithMembership_TakesOneTurn_LikeGetRoom()
+    {
+        (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("rp-wm").ConfigureAwait(true);
+
+        int roomTurns = await this.MeasureAsync(() => _rooms.GetRoomAsync(organization, room)).ConfigureAwait(true);
+        int memberTurns = await this.MeasureAsync(() => _rooms.GetRoomMemberAsync(organization, room, members[1])).ConfigureAwait(true);
+        int withMembershipTurns = await this.MeasureAsync(() => _rooms.GetRoomWithMembershipAsync(organization, room, members[1])).ConfigureAwait(true);
+        _output.WriteLine($"turns: GetRoom = {roomTurns}, GetRoomMember = {memberTurns}, GetRoomWithMembership = {withMembershipTurns}");
+
+        Assert.True(roomTurns > 0);
+        Assert.Equal(roomTurns, withMembershipTurns);
+        Assert.True(roomTurns + memberTurns > withMembershipTurns);
+    }
+
+    [Fact]
+    public async Task GetRoomWithMembership_Member_ReturnsRoomAndMembership()
+    {
+        (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("rp-wmm").ConfigureAwait(true);
+
+        RoomWithMembership? result = await _rooms.GetRoomWithMembershipAsync(organization, room, members[1]).ConfigureAwait(true);
+
+        Assert.NotNull(result);
+        Assert.Equal(room, result.Room.Id);
+        Assert.NotNull(result.Membership);
+        Assert.Equal(members[1], result.Membership.MemberId);
+        Assert.Equal(room, result.Membership.RoomId);
+    }
+
+    [Fact]
+    public async Task GetRoomWithMembership_NonMember_ReturnsRoomAndNullMembership()
+    {
+        (OrganizationId organization, List<MemberId> pool) = await _harness.SeedOrganizationAsync("rp-wmn", 3).ConfigureAwait(true);
+        RoomId room = await _harness.CreateChannelAsync(organization, RoomKind.PrivateChannel, pool[0], [pool[0], pool[1]]).ConfigureAwait(true);
+
+        RoomWithMembership? result = await _rooms.GetRoomWithMembershipAsync(organization, room, pool[2]).ConfigureAwait(true);
+
+        Assert.NotNull(result);
+        Assert.Equal(room, result.Room.Id);
+        Assert.Null(result.Membership);
+    }
+
+    [Fact]
+    public async Task GetRoomWithMembership_OtherOrganization_ReturnsNull()
+    {
+        (OrganizationId organization, RoomId room, List<MemberId> _) = await this.SeedAsync("rp-wma").ConfigureAwait(true);
+        (OrganizationId other, List<MemberId> otherPool) = await _harness.SeedOrganizationAsync("rp-wmb", 1).ConfigureAwait(true);
+        Assert.NotEqual(organization, other);
+
+        RoomWithMembership? result = await _rooms.GetRoomWithMembershipAsync(other, room, otherPool[0]).ConfigureAwait(true);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
     public async Task ListRoomMembers_Turns_EqualGetRoomTurns()
     {
         (OrganizationId organization, RoomId room, List<MemberId> _) = await this.SeedAsync("rp-lm").ConfigureAwait(true);

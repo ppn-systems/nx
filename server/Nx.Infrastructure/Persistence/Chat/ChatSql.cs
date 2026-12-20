@@ -42,6 +42,12 @@ internal static partial class ChatSql
         WHERE organization_id = $1 AND room_id = $2 AND member_id = $3;
         """;
 
+    internal const string GetRoomWithMembership = $"""
+        SELECT r.*, m.*
+        FROM (SELECT {RoomColumns} FROM room WHERE organization_id = $1 AND id = $2) r
+        LEFT JOIN (SELECT {RoomMemberColumns} FROM room_member WHERE organization_id = $1 AND room_id = $2 AND member_id = $3) m ON true;
+        """;
+
     internal const string ListRoomMembers = $"""
         SELECT {RoomMemberColumns}
         FROM room_member

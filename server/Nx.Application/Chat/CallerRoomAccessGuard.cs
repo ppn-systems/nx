@@ -75,18 +75,12 @@ internal static class CallerRoomAccessGuard
             return new RoomAccessCheck(OpStatus.Forbidden, null, null, null);
         }
 
-        RoomRecord? room = await roomStore
-            .GetRoomAsync(context.OrganizationId, roomId, ct)
+        RoomWithMembership? result = await roomStore
+            .GetRoomWithMembershipAsync(context.OrganizationId, roomId, context.MemberId, ct)
             .ConfigureAwait(false);
-        if (room is null)
-        {
-            return new RoomAccessCheck(OpStatus.NotFound, caller, null, null);
-        }
-
-        RoomMemberRecord? membership = await roomStore
-            .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
-            .ConfigureAwait(false);
-        return new RoomAccessCheck(OpStatus.Ok, caller, room, membership);
+        return result is null
+            ? new RoomAccessCheck(OpStatus.NotFound, caller, null, null)
+            : new RoomAccessCheck(OpStatus.Ok, caller, result.Room, result.Membership);
     }
 
     public static async Task<RoomAccessCheck> RequireRoomMemberAsync(

@@ -247,6 +247,9 @@ public sealed class RoomMarkReadPriorLookupTests
             return _inner.GetRoomMemberAsync(organizationId, roomId, memberId, ct);
         }
 
+        public Task<RoomWithMembership?> GetRoomWithMembershipAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, CancellationToken ct = default)
+            => _inner.GetRoomWithMembershipAsync(organizationId, roomId, memberId, ct);
+
         public Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersAsync(OrganizationId organizationId, RoomId roomId, CancellationToken ct = default)
             => _inner.ListRoomMembersAsync(organizationId, roomId, ct);
 
