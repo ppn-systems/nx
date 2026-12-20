@@ -57,6 +57,7 @@ enum Nx.Contracts.Identity.OrganizationRole : Byte | Guest=1 | Member=2 | Admin=
 enum Nx.Contracts.Identity.PushDevicePlatform : Byte | Android=1 | Ios=2 | MacOs=3 | Windows=4
 enum Nx.Contracts.Identity.PushDeviceProvider : Byte | Fcm=1 | Apns=2 | Wns=3
 enum Nx.Contracts.Identity.SessionRevokeReason : Byte | UserSignOut=1 | AdminRevoked=2 | AccountDisabled=3 | OrganizationSuspended=4 | TokenReuseDetected=5 | RoleChanged=6 | MemberErased=7
+enum Nx.Contracts.Omnichannel.AccountLinking : Int32 | None=0 | QrLogin=1 | AccessToken=2
 enum Nx.Contracts.Omnichannel.AgentAvailability : Byte | Available=1 | Away=2 | Locked=3
 enum Nx.Contracts.Omnichannel.ChannelAccountState : Byte | Connecting=1 | Active=2 | Degraded=3 | NeedsRelogin=4 | Disabled=5
 enum Nx.Contracts.Omnichannel.ChannelKind : Byte | ZaloPersonal=1 | FacebookPage=2
