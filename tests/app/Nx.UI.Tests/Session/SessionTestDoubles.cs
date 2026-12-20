@@ -328,7 +328,21 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public Task DeleteMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default) => _inner.DeleteMessageAsync(roomId, messageId, ct);
 
-    public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default) => _inner.LoadMessagesAsync(roomId, limit, ct);
+    public int LoadMessagesCalls { get; private set; }
+
+    public int HighestRoomSeqCalls { get; private set; }
+
+    public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default)
+    {
+        this.LoadMessagesCalls++;
+        return _inner.LoadMessagesAsync(roomId, limit, ct);
+    }
+
+    public Task<long?> GetHighestRoomSeqAsync(Guid roomId, CancellationToken ct = default)
+    {
+        this.HighestRoomSeqCalls++;
+        return _inner.GetHighestRoomSeqAsync(roomId, ct);
+    }
 
     public Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default) => _inner.UpsertMessagesAsync(roomId, messages, ct);
 

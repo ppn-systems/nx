@@ -88,9 +88,9 @@ internal sealed class OmnichannelRoomSessionService(
     {
         try
         {
-            IReadOnlyList<ChatMessageItem> cached = await store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct).ConfigureAwait(false);
+            long? highestCached = await store.GetHighestRoomSeqAsync(roomId, ct).ConfigureAwait(false);
             ConversationRoomItem room = channelRooms[roomId];
-            long afterSeq = ConversationSyncCursor.Start(cached, room.LastSeq, RoomSyncSessionService.CachedMessageLimit);
+            long afterSeq = ConversationSyncCursor.Start(highestCached, room.LastSeq, RoomSyncSessionService.CachedMessageLimit);
 
             for (int page = 0; page < MaxPages; page++)
             {

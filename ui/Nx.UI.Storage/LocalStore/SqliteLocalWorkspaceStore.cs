@@ -447,6 +447,24 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
+    public Task<long?> GetHighestRoomSeqAsync(Guid roomId, CancellationToken ct = default)
+    {
+        return this.RunAsync<long?>(async workerCt =>
+        {
+            using SqliteCommand cmd = this.Command(
+                """
+                SELECT room_seq FROM messages
+                WHERE room_id = $room AND NOT (expires_at_unix_ms > 0 AND expires_at_unix_ms <= $now)
+                ORDER BY room_seq DESC LIMIT 1
+                """);
+            _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
+            _ = cmd.Parameters.AddWithValue("$now", this._time.GetUtcNow().ToUnixTimeMilliseconds());
+            object? value = await cmd.ExecuteScalarAsync(workerCt).ConfigureAwait(false);
+            return value is long l ? l : null;
+        }, ct);
+    }
+
+    /// <inheritdoc />
     public Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(messages);

@@ -262,6 +262,8 @@ public sealed class SocketWorkspacePushCursorTests
 
         public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default) => this.Inner.LoadMessagesAsync(roomId, limit, ct);
 
+        public Task<long?> GetHighestRoomSeqAsync(Guid roomId, CancellationToken ct = default) => this.Inner.GetHighestRoomSeqAsync(roomId, ct);
+
         public Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
         {
             _ = Interlocked.Increment(ref _upsertCalls);
