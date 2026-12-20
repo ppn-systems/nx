@@ -25,6 +25,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
     private readonly Action<Guid> _openImagePreview;
     private readonly Action<string> _openExternalLink;
     private readonly Func<bool> _isSharingBlocked;
+    private readonly SharedMediaItemActions? _itemActions;
     private Guid _lastRoomId;
 
     /// <summary>Creates the lists over a message provider and the host actions.</summary>
@@ -36,7 +37,8 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         Func<Guid, string, Task> download,
         Action<Guid> openImagePreview,
         Action<string> openExternalLink,
-        Func<bool>? isSharingBlocked = null)
+        Func<bool>? isSharingBlocked = null,
+        SharedMediaItemActions? itemActions = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
@@ -53,6 +55,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         _openImagePreview = openImagePreview;
         _openExternalLink = openExternalLink;
         _isSharingBlocked = isSharingBlocked ?? (static () => false);
+        _itemActions = itemActions;
         this.PhotosVideosTab = new SharedMediaTabViewModel(localization, time, supportsSearch: false);
         this.FilesTab = new SharedMediaTabViewModel(localization, time, supportsSearch: true, supportsTypeFilter: true);
         this.LinksTab = new SharedMediaTabViewModel(localization, time, supportsSearch: true);
@@ -140,7 +143,8 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
                         isMine: m.IsMine,
                         createdAtUtc: m.CreatedAtUtc,
                         kind: kind,
-                        senderColorIndex: m.SenderColorIndex);
+                        senderColorIndex: m.SenderColorIndex,
+                        actions: _itemActions);
 
                     if (kind is SharedMediaKind.Image or SharedMediaKind.Video)
                     {
@@ -178,10 +182,13 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
                             _jumpToMessage,
                             _download,
                             onOpenExternalLink: _openExternalLink,
+                            isSharingBlocked: _isSharingBlocked,
                             senderId: m.SenderId,
                             isMine: m.IsMine,
                             createdAtUtc: m.CreatedAtUtc,
-                            senderColorIndex: m.SenderColorIndex));
+                            senderColorIndex: m.SenderColorIndex,
+                            actions: _itemActions,
+                            isLink: true));
                     }
                 }
             }
@@ -212,12 +219,12 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         this.LinksTab.SetSource(links);
     }
 
-    /// <summary>Re-evaluates <see cref="SharedMediaEntryViewModel.CanDownload"/> on every row after the sharing flag flipped.</summary>
+    /// <summary>Re-evaluates the sharing-gated flags of every row after the sharing flag flipped.</summary>
     public void NotifySharingBlockedChanged()
     {
         foreach (SharedMediaEntryViewModel entry in this.PhotosVideos.Concat(this.Files).Concat(this.Links))
         {
-            entry.NotifyCanDownloadChanged();
+            entry.NotifySharingBlockedChanged();
         }
     }
 }

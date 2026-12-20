@@ -190,7 +190,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.TryGetAvatar);
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
         this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(_session, _loc, this, () => this.Account, () => this.ShowSelfOnlineStatus, () => this.CanAssignOmnichannel, this.UpdateCachedRoom);
-        this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null, this.JumpToMessage, this.DownloadAttachmentAsync, this.OpenPhotoViewer, url => this.OpenExternalUriRequested?.Invoke(url), () => this.IsActiveRoomSharingBlocked);
+        this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null, this.JumpToMessage, this.DownloadAttachmentAsync, this.OpenPhotoViewer, url => this.OpenExternalUriRequested?.Invoke(url), () => this.IsActiveRoomSharingBlocked,
+            new SharedMediaItemActions(
+                _loc,
+                copyText: clipboardTextWriter is null ? null : this.CopyMessageTextCoreAsync,
+                copyImage: clipboardImageWriter is null ? null : id => _photoViewer!.CopyPhotoAsync(id),
+                forward: id => _photoViewer!.ShareMessage(id),
+                saveToDevice: (messageId, objectId, fileName, bytes) => this.OpenAttachmentFolderAsync(messageId, objectId, fileName, bytes, _cache.TryGetSavedAttachmentPath(messageId, out string? saved) ? saved : null),
+                deleteForMe: this.DeleteMessageForMeCore));
         this.Board = new RoomBoardViewModel(_session, _loc, _time, this);
         this.QuickBoardModal = new QuickBoardModalViewModel(
             _session,

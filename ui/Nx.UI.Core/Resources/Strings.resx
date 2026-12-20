@@ -1677,6 +1677,21 @@
   <data name="AttachmentDownloadTooltip" xml:space="preserve">
     <value>Lưu về máy</value>
   </data>
+  <data name="MediaItemMenuCopy" xml:space="preserve">
+    <value>Sao chép</value>
+  </data>
+  <data name="MediaItemMenuForward" xml:space="preserve">
+    <value>Chuyển tiếp</value>
+  </data>
+  <data name="MediaItemMenuSaveToDevice" xml:space="preserve">
+    <value>Lưu về máy</value>
+  </data>
+  <data name="MediaItemMenuJumpToMessage" xml:space="preserve">
+    <value>Xem tin nhắn gốc</value>
+  </data>
+  <data name="MediaItemMenuDownload" xml:space="preserve">
+    <value>Tải xuống</value>
+  </data>
   <data name="DeliveryPillSentLabel" xml:space="preserve">
     <value>Đã gửi</value>
   </data>

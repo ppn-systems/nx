@@ -1414,15 +1414,28 @@
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
-                                                    <Button Command="{Binding OpenItemCommand}" AutomationProperties.Name="{Binding FileName}" Padding="0" Margin="0,0,6,6" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
-                                                        <Border Width="84" Height="84" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
-                                                            <Grid>
-                                                                <Image IsVisible="{Binding HasThumbnail}" Source="{Binding ThumbnailBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}" Stretch="UniformToFill" />
-                                                                <PathIcon IsVisible="{Binding ShowImagePlaceholder}" Data="{DynamicResource Nx.Icon.Image}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
-                                                                <PathIcon IsVisible="{Binding IsVideo}" Data="{DynamicResource Nx.Icon.Play}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
-                                                            </Grid>
-                                                        </Border>
-                                                    </Button>
+                                                    <Border x:Name="SharedMediaItemRow" Margin="0,0,6,6">
+                                                        <Border.ContextMenu>
+                                                            <ContextMenu>
+                                                                <MenuItem x:Name="MediaItemCopy" Header="{Binding L.MediaItemMenuCopy}" Command="{Binding CopyCommand}" IsVisible="{Binding CanCopy}" />
+                                                                <MenuItem x:Name="MediaItemForward" Header="{Binding L.MediaItemMenuForward}" Command="{Binding ForwardCommand}" IsVisible="{Binding CanForward}" />
+                                                                <MenuItem x:Name="MediaItemSaveToDevice" Header="{Binding L.MediaItemMenuSaveToDevice}" Command="{Binding SaveToDeviceCommand}" IsVisible="{Binding CanSaveToDevice}" />
+                                                                <MenuItem x:Name="MediaItemJumpToMessage" Header="{Binding L.MediaItemMenuJumpToMessage}" Command="{Binding JumpToMessageCommand}" IsVisible="{Binding CanJumpToMessage}" />
+                                                                <MenuItem x:Name="MediaItemDownload" Header="{Binding L.MediaItemMenuDownload}" Command="{Binding DownloadCommand}" IsVisible="{Binding CanDownloadAttachment}" />
+                                                                <Separator />
+                                                                <MenuItem x:Name="MediaItemDeleteForMe" Header="{Binding L.MessageActionDeleteForMe}" Command="{Binding DeleteForMeCommand}" IsVisible="{Binding CanDeleteForMe}" Foreground="{DynamicResource Nx.Danger}" />
+                                                            </ContextMenu>
+                                                        </Border.ContextMenu>
+                                                        <Button Command="{Binding OpenItemCommand}" AutomationProperties.Name="{Binding FileName}" Padding="0" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                                                            <Border Width="84" Height="84" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
+                                                                <Grid>
+                                                                    <Image IsVisible="{Binding HasThumbnail}" Source="{Binding ThumbnailBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}" Stretch="UniformToFill" />
+                                                                    <PathIcon IsVisible="{Binding ShowImagePlaceholder}" Data="{DynamicResource Nx.Icon.Image}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                    <PathIcon IsVisible="{Binding IsVideo}" Data="{DynamicResource Nx.Icon.Play}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                </Grid>
+                                                            </Border>
+                                                        </Button>
+                                                    </Border>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
@@ -1447,21 +1460,34 @@
                                         <ItemsControl ItemsSource="{Binding Items}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
-                                                    <Button Command="{Binding DownloadCommand}" IsEnabled="{Binding CanDownload}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
-                                                        <Grid ColumnDefinitions="Auto,10,*">
-                                                            <controls:FileTypeBadgeControl Grid.Column="0"
-                                                                                           BadgeKind="{Binding FileBadgeKind}"
-                                                                                           BadgeText="{Binding FileBadgeText}" />
-                                                            <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding FileName}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                                                <TextBlock FontSize="11" Foreground="{DynamicResource Nx.TextMuted}">
-                                                                    <Run Text="{Binding SizeLabel}" />
-                                                                    <Run Text=" · " />
-                                                                    <Run Text="{Binding TimestampText}" />
-                                                                </TextBlock>
-                                                            </StackPanel>
-                                                        </Grid>
-                                                    </Button>
+                                                    <Border x:Name="SharedMediaItemRow" Margin="0,3">
+                                                        <Border.ContextMenu>
+                                                            <ContextMenu>
+                                                                <MenuItem x:Name="MediaItemCopy" Header="{Binding L.MediaItemMenuCopy}" Command="{Binding CopyCommand}" IsVisible="{Binding CanCopy}" />
+                                                                <MenuItem x:Name="MediaItemForward" Header="{Binding L.MediaItemMenuForward}" Command="{Binding ForwardCommand}" IsVisible="{Binding CanForward}" />
+                                                                <MenuItem x:Name="MediaItemSaveToDevice" Header="{Binding L.MediaItemMenuSaveToDevice}" Command="{Binding SaveToDeviceCommand}" IsVisible="{Binding CanSaveToDevice}" />
+                                                                <MenuItem x:Name="MediaItemJumpToMessage" Header="{Binding L.MediaItemMenuJumpToMessage}" Command="{Binding JumpToMessageCommand}" IsVisible="{Binding CanJumpToMessage}" />
+                                                                <MenuItem x:Name="MediaItemDownload" Header="{Binding L.MediaItemMenuDownload}" Command="{Binding DownloadCommand}" IsVisible="{Binding CanDownloadAttachment}" />
+                                                                <Separator />
+                                                                <MenuItem x:Name="MediaItemDeleteForMe" Header="{Binding L.MessageActionDeleteForMe}" Command="{Binding DeleteForMeCommand}" IsVisible="{Binding CanDeleteForMe}" Foreground="{DynamicResource Nx.Danger}" />
+                                                            </ContextMenu>
+                                                        </Border.ContextMenu>
+                                                        <Button Command="{Binding DownloadCommand}" Opacity="{Binding FileRowOpacity}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                                                            <Grid ColumnDefinitions="Auto,10,*">
+                                                                <controls:FileTypeBadgeControl Grid.Column="0"
+                                                                                               BadgeKind="{Binding FileBadgeKind}"
+                                                                                               BadgeText="{Binding FileBadgeText}" />
+                                                                <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding FileName}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                                    <TextBlock FontSize="11" Foreground="{DynamicResource Nx.TextMuted}">
+                                                                        <Run Text="{Binding SizeLabel}" />
+                                                                        <Run Text=" · " />
+                                                                        <Run Text="{Binding TimestampText}" />
+                                                                    </TextBlock>
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Button>
+                                                    </Border>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
@@ -1486,7 +1512,18 @@
                                         <ItemsControl ItemsSource="{Binding Items}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
-                                                    <Border Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}" Padding="4,3">
+                                                    <Border x:Name="SharedMediaItemRow" Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}" Padding="4,3">
+                                                        <Border.ContextMenu>
+                                                            <ContextMenu>
+                                                                <MenuItem x:Name="MediaItemCopy" Header="{Binding L.MediaItemMenuCopy}" Command="{Binding CopyCommand}" IsVisible="{Binding CanCopy}" />
+                                                                <MenuItem x:Name="MediaItemForward" Header="{Binding L.MediaItemMenuForward}" Command="{Binding ForwardCommand}" IsVisible="{Binding CanForward}" />
+                                                                <MenuItem x:Name="MediaItemSaveToDevice" Header="{Binding L.MediaItemMenuSaveToDevice}" Command="{Binding SaveToDeviceCommand}" IsVisible="{Binding CanSaveToDevice}" />
+                                                                <MenuItem x:Name="MediaItemJumpToMessage" Header="{Binding L.MediaItemMenuJumpToMessage}" Command="{Binding JumpToMessageCommand}" IsVisible="{Binding CanJumpToMessage}" />
+                                                                <MenuItem x:Name="MediaItemDownload" Header="{Binding L.MediaItemMenuDownload}" Command="{Binding DownloadCommand}" IsVisible="{Binding CanDownloadAttachment}" />
+                                                                <Separator />
+                                                                <MenuItem x:Name="MediaItemDeleteForMe" Header="{Binding L.MessageActionDeleteForMe}" Command="{Binding DeleteForMeCommand}" IsVisible="{Binding CanDeleteForMe}" Foreground="{DynamicResource Nx.Danger}" />
+                                                            </ContextMenu>
+                                                        </Border.ContextMenu>
                                                         <Grid ColumnDefinitions="*,Auto">
                                                             <Button Grid.Column="0"
                                                                     Command="{Binding OpenExternalLinkCommand}"

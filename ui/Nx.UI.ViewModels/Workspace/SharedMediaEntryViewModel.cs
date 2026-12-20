@@ -5,6 +5,7 @@ using System;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -19,6 +20,7 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     private readonly Action<string>? _onOpenExternalLink;
     private readonly Func<Guid, string, Task> _onDownload;
     private readonly Func<bool>? _isSharingBlocked;
+    private readonly SharedMediaItemActions? _actions;
 
     /// <summary>Initializes a new <see cref="SharedMediaEntryViewModel"/>.</summary>
     public SharedMediaEntryViewModel(
@@ -39,7 +41,9 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
         bool isMine = false,
         DateTimeOffset createdAtUtc = default,
         SharedMediaKind kind = SharedMediaKind.Other,
-        int senderColorIndex = 0)
+        int senderColorIndex = 0,
+        SharedMediaItemActions? actions = null,
+        bool isLink = false)
     {
         this.MessageId = messageId;
         this.ObjectId = objectId;
@@ -62,13 +66,53 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
         this.CreatedAtUtc = createdAtUtc;
         this.Kind = kind;
         this.SenderColorIndex = senderColorIndex;
+        _actions = actions;
+        this.IsLink = isLink;
     }
 
-    /// <summary>False while the active room blocks sharing, hiding the download button (the download choke point refuses as well).</summary>
-    public bool CanDownload => !(_isSharingBlocked?.Invoke() ?? false);
+    private bool Blocked => _isSharingBlocked?.Invoke() ?? false;
 
-    /// <summary>Raises change notification for <see cref="CanDownload"/> after the room's sharing flag flipped.</summary>
-    public void NotifyCanDownloadChanged() => this.OnPropertyChanged(nameof(this.CanDownload));
+    /// <summary>False while the active room blocks sharing, hiding the download button (the download choke point refuses as well).</summary>
+    public bool CanDownload => !this.Blocked;
+
+    /// <summary>Row opacity: dimmed while the room blocks sharing (the row stays hittable so its context menu still opens).</summary>
+    public double FileRowOpacity => this.CanDownload ? 1.0 : 0.5;
+
+    /// <summary>True when the row is a link extracted from a message body.</summary>
+    public bool IsLink { get; }
+
+    /// <summary>Localization for the context-menu labels (null when no item actions are wired).</summary>
+    public LocalizationService? L => _actions?.Localization;
+
+    /// <summary>True when Copy is available (link URL or image) and the room does not block sharing.</summary>
+    public bool CanCopy => !this.Blocked
+        && (this.IsLink ? _actions?.CopyText is not null : this.Kind == SharedMediaKind.Image && _actions?.CopyImage is not null);
+
+    /// <summary>True when Forward is available and the room does not block sharing.</summary>
+    public bool CanForward => !this.Blocked && _actions?.Forward is not null;
+
+    /// <summary>True when Save to device is available (attachments only) and the room does not block sharing.</summary>
+    public bool CanSaveToDevice => !this.Blocked && !this.IsLink && _actions?.SaveToDevice is not null;
+
+    /// <summary>True when the attachment can be downloaded (attachments only) and the room does not block sharing.</summary>
+    public bool CanDownloadAttachment => !this.IsLink && this.CanDownload;
+
+    /// <summary>True when the source message can be jumped to (never gated by sharing).</summary>
+    public bool CanJumpToMessage => _onJumpToMessage is not null;
+
+    /// <summary>True when Delete for me is available (never gated by sharing).</summary>
+    public bool CanDeleteForMe => _actions?.DeleteForMe is not null;
+
+    /// <summary>Raises change notification for the sharing-gated flags after the room's sharing flag flipped.</summary>
+    public void NotifySharingBlockedChanged()
+    {
+        this.OnPropertyChanged(nameof(this.CanDownload));
+        this.OnPropertyChanged(nameof(this.FileRowOpacity));
+        this.OnPropertyChanged(nameof(this.CanCopy));
+        this.OnPropertyChanged(nameof(this.CanForward));
+        this.OnPropertyChanged(nameof(this.CanSaveToDevice));
+        this.OnPropertyChanged(nameof(this.CanDownloadAttachment));
+    }
 
     /// <summary>Source message identifier.</summary>
     public Guid MessageId { get; }
@@ -155,5 +199,48 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task DownloadAsync() => _onDownload(this.ObjectId, this.FileName);
+    private Task DownloadAsync() // Guarded in the body, not via CanExecute, so the row button stays enabled for its context menu.
+        => this.CanDownload ? _onDownload(this.ObjectId, this.FileName) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task CopyAsync()
+    {
+        if (!this.CanCopy || _actions is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        return this.IsLink
+            ? _actions.CopyText!(this.FileName)
+            : _actions.CopyImage!(this.MessageId);
+    }
+
+    [RelayCommand]
+    private void Forward()
+    {
+        if (this.CanForward)
+        {
+            _actions!.Forward!(this.MessageId);
+        }
+    }
+
+    [RelayCommand]
+    private Task SaveToDeviceAsync()
+    {
+        if (!this.CanSaveToDevice || _actions is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        return _actions.SaveToDevice!(this.MessageId, this.ObjectId, this.FileName, this.IsImage ? this.ThumbnailBytes : null);
+    }
+
+    [RelayCommand]
+    private void DeleteForMe()
+    {
+        if (this.CanDeleteForMe)
+        {
+            _actions!.DeleteForMe!(this.MessageId);
+        }
+    }
 }
