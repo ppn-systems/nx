@@ -97,8 +97,10 @@ public sealed class AttachmentForwardStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(1L, await _db.AdminScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{clone.Value}' AND status = 2;").ConfigureAwait(true));
     }
 
+    private static string Iso(DateTimeOffset value) => value.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss.ffffff+00", System.Globalization.CultureInfo.InvariantCulture);
+
     private Task QueueAsync(OrganizationId organization, Guid objectId)
-        => _db.ExecAdminAsync($"UPDATE storage_object SET status = 3, purge_attempts = 0, purge_requested_at = now(), purge_next_attempt_at = now() WHERE organization_id = '{organization.Value}' AND id = '{objectId}';");
+        => _db.ExecAdminAsync($"UPDATE storage_object SET status = 3, purge_attempts = 0, purge_requested_at = '{Iso(_db.Now)}', purge_next_attempt_at = '{Iso(_db.Now)}' WHERE organization_id = '{organization.Value}' AND id = '{objectId}';");
 
     private RetentionPurgeService Service()
         => new(
