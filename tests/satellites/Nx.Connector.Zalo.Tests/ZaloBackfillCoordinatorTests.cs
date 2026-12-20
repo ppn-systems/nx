@@ -1,0 +1,316 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Nx.Connector.Zalo.Inbound;
+using Nx.Connector.Zalo.Runtime;
+using Xunit;
+using Zalo.Net.Contracts;
+using Zalo.Net.Contracts.Exceptions;
+
+namespace Nx.Connector.Zalo.Tests;
+
+public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
+{
+    private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(15);
+    private static readonly DateTimeOffset s_start = new(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+
+    private readonly FakeTimeProvider _time = new(s_start);
+    private readonly ConcurrentQueue<string> _handled = new();
+    private readonly ZaloBackfillCoordinator _coordinator;
+    private int _fetches;
+    private int _depth;
+    private int _depthChecks;
+    private Func<int, Task<IReadOnlyList<ZaloHistoryMessage>>> _fetch;
+    private Func<ZaloMessageEvent, Task<InboundOutcome>> _handle = static _ => Task.FromResult(InboundOutcome.Enqueued);
+
+    public ZaloBackfillCoordinatorTests()
+    {
+        _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>(History(2));
+        _coordinator = new ZaloBackfillCoordinator(
+            Guid.CreateVersion7(),
+            ct => this.FetchAsync(),
+            async (e, ct) =>
+            {
+                _handled.Enqueue(e.MsgId);
+                return await _handle(e).ConfigureAwait(false);
+            },
+            () =>
+            {
+                _ = Interlocked.Increment(ref _depthChecks);
+                return Volatile.Read(ref _depth);
+            },
+            _time,
+            NullLogger.Instance);
+    }
+
+    public ValueTask DisposeAsync() => _coordinator.DisposeAsync();
+
+    [Fact]
+    public async Task Request_RunsOnePass_AndFeedsEveryEntryThroughHandle()
+    {
+        Assert.True(_coordinator.Request(ZaloBackfillTrigger.Login));
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        Assert.Equal(1, _fetches);
+        Assert.Equal(["m000", "m001"], [.. _handled]);
+    }
+
+    [Fact]
+    public async Task Request_WhilePassRunning_IsCoalesced_AndFetchesOnce()
+    {
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fetch = async _ =>
+        {
+            await gate.Task.ConfigureAwait(false);
+            return History(1);
+        };
+
+        Assert.True(_coordinator.Request(ZaloBackfillTrigger.Login));
+        await WaitForAsync(() => _fetches == 1).ConfigureAwait(true);
+        Assert.False(_coordinator.Request(ZaloBackfillTrigger.Reconnect));
+        Assert.False(_coordinator.Request(ZaloBackfillTrigger.Reconnect));
+        gate.SetResult();
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        Assert.Equal(1, _fetches);
+    }
+
+    [Fact]
+    public async Task Request_AfterPassCompleted_RunsAnotherPass()
+    {
+        Assert.True(_coordinator.Request(ZaloBackfillTrigger.Login));
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        Assert.True(_coordinator.Request(ZaloBackfillTrigger.Reconnect));
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        Assert.Equal(2, _fetches);
+    }
+
+    [Fact]
+    public async Task Pass_SkipsEntriesAtOrBeforeWatermark_SetByNoteStored()
+    {
+        _coordinator.NoteStored("thread-1", Ms(TimeSpan.FromHours(1)) + 1);
+        _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>(
+            [Entry("old", 0), Entry("edge", 1), Entry("new", 2)]);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        Assert.Equal(["new"], [.. _handled]);
+    }
+
+    [Fact]
+    public async Task Pass_AdvancesWatermark_OnEnqueuedDuplicateAndSkipped_NotOnException()
+    {
+        _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>(
+            [Entry("enq", 0), Entry("dup", 1), Entry("skip", 2), Entry("boom", 3, "thread-2")]);
+        _handle = e => e.MsgId switch
+        {
+            "enq" => Task.FromResult(InboundOutcome.Enqueued),
+            "dup" => Task.FromResult(InboundOutcome.Duplicate),
+            "skip" => Task.FromResult(InboundOutcome.SkippedHistory),
+            _ => throw new InvalidOperationException("write failed"),
+        };
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Login);
+        await this.PassEndsAsync().ConfigureAwait(true);
+        _handled.Clear();
+        _handle = static _ => Task.FromResult(InboundOutcome.Enqueued);
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        Assert.Equal(["boom"], [.. _handled]);
+    }
+
+    [Fact]
+    public async Task Pass_HandlesAtMost200Entries_WhenHistoryHas500()
+    {
+        _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>(History(500));
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Login);
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        Assert.Equal(200, _handled.Count);
+    }
+
+    [Fact]
+    public async Task Pass_DefersWhileLiveQueueIsDeep_ThenRunsWhenItDrains()
+    {
+        Volatile.Write(ref _depth, 600);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await WaitForAsync(() => _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        Assert.Equal(0, _fetches);
+
+        Volatile.Write(ref _depth, 10);
+        _time.Advance(TimeSpan.FromSeconds(60));
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        Assert.Equal(1, _fetches);
+    }
+
+    [Fact]
+    public async Task Pass_GivesUpAfterFiveDeferrals()
+    {
+        Volatile.Write(ref _depth, 600);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        for (int i = 0; i < 5; i++)
+        {
+            int checks = i + 1;
+            await WaitForAsync(() => Volatile.Read(ref _depthChecks) == checks && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+            _time.Advance(TimeSpan.FromSeconds(60));
+        }
+
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        Assert.Equal(0, _fetches);
+        Assert.True(_coordinator.Request(ZaloBackfillTrigger.Reconnect));
+    }
+
+    [Fact]
+    public async Task Transient_RetriesOnceAfter60Seconds_ThenStops()
+    {
+        _fetch = _ => throw new TimeoutException();
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        _time.Advance(TimeSpan.FromSeconds(60));
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        Assert.Equal(2, _fetches);
+    }
+
+    [Fact]
+    public async Task Transient_ThenSuccess_Completes()
+    {
+        _fetch = n => n == 1 ? throw new TimeoutException() : Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>(History(1));
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        _time.Advance(TimeSpan.FromSeconds(60));
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        Assert.Equal(2, _fetches);
+        Assert.Equal(["m000"], [.. _handled]);
+    }
+
+    [Fact]
+    public async Task Blocked_BacksOffExponentially_2_4_8_16_30_30Minutes()
+    {
+        _fetch = _ => throw new ZaloApiException("blocked", 114);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        int[] expected = [2, 4, 8, 16, 30, 30];
+        for (int i = 0; i < expected.Length; i++)
+        {
+            int attempt = i + 1;
+            TimeSpan delay = TimeSpan.FromMinutes(expected[i]);
+            await WaitForAsync(() => _fetches == attempt && _coordinator.PendingDelay == delay).ConfigureAwait(true);
+            _time.Advance(delay);
+        }
+
+        await WaitForAsync(() => _fetches == 7).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Blocked_Success_ResetsBackoffToTwoMinutes()
+    {
+        bool succeed = false;
+        _fetch = _ => succeed ? Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>(History(1)) : throw new ZaloApiException("blocked", null);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
+        _time.Advance(TimeSpan.FromMinutes(2));
+        await WaitForAsync(() => _fetches == 2 && _coordinator.PendingDelay == TimeSpan.FromMinutes(4)).ConfigureAwait(true);
+        succeed = true;
+        _time.Advance(TimeSpan.FromMinutes(4));
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        succeed = false;
+        Assert.True(_coordinator.Request(ZaloBackfillTrigger.Reconnect));
+        await WaitForAsync(() => _fetches == 4 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Request_DuringBackoff_IsCoalesced_AndDoesNotShortenTheWait()
+    {
+        _fetch = _ => throw new ZaloApiException("blocked", 114);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
+
+        Assert.False(_coordinator.Request(ZaloBackfillTrigger.Reconnect));
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await Task.Yield();
+
+        Assert.Equal(1, _fetches);
+        Assert.Equal(TimeSpan.FromMinutes(2), _coordinator.PendingDelay);
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await WaitForAsync(() => _fetches == 2).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Dispose_CancelsPendingWait_AndEndsThePass()
+    {
+        _fetch = _ => throw new ZaloApiException("blocked", 114);
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await WaitForAsync(() => _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
+
+        await _coordinator.DisposeAsync().AsTask().WaitAsync(s_wait).ConfigureAwait(true);
+
+        Assert.Null(_coordinator.Current);
+        Assert.Null(_coordinator.PendingDelay);
+        Assert.Equal(1, _fetches);
+    }
+
+    [Fact]
+    public async Task Request_AfterDispose_ReturnsFalse()
+    {
+        await _coordinator.DisposeAsync().ConfigureAwait(true);
+
+        Assert.False(_coordinator.Request(ZaloBackfillTrigger.Login));
+        Assert.Equal(0, _fetches);
+    }
+
+    private static long Ms(TimeSpan ago) => (s_start - ago).ToUnixTimeMilliseconds();
+
+    // Entries sit one hour back, one millisecond apart, so they are inside the 72 h lookback.
+    private static ZaloHistoryMessage Entry(string id, int offsetMs, string thread = "thread-1")
+        => ZaloBackfillPolicyTests.Entry(id, Ms(TimeSpan.FromHours(1)) + offsetMs, thread);
+
+    private static IReadOnlyList<ZaloHistoryMessage> History(int count)
+        => [.. Enumerable.Range(0, count).Select(static i => Entry("m" + i.ToString("D3", CultureInfo.InvariantCulture), i))];
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        async Task Loop()
+        {
+            while (!condition())
+            {
+                await Task.Yield();
+            }
+        }
+
+        await Loop().WaitAsync(s_wait).ConfigureAwait(false);
+    }
+
+    private Task<IReadOnlyList<ZaloHistoryMessage>> FetchAsync()
+    {
+        int n = Interlocked.Increment(ref _fetches);
+        return _fetch(n);
+    }
+
+    private Task PassEndsAsync()
+        => WaitForAsync(() => _coordinator.Current is not { IsCompleted: false });
+}

@@ -89,6 +89,8 @@ running: StatusChanged Reconnecting/Disconnected → degraded (auto-recovers)
 relogin: same QR flow; on success compare uid == stored uid (refuse silent account swap) → Backfill since last seen into `omni_inbound_event`
 ```
 
+- **Backfill passes (`ZaloBackfillCoordinator`).** History backfill runs once after a QR login (`backfill = true`) and again on every listener reconnect edge (`Disconnected`/`Reconnecting` followed by `Connected`; the initial `Connected` triggers nothing). Bounds live in `ZaloBackfillPolicy`: 72 h lookback, at most 200 events per pass (newest kept), a pass waits while more than 512 live messages are queued (re-checked every 60 s, at most 5 times), one transient retry after 60 s, and a block (`ZaloApiException`, HTTP 403/429) backs off 2, 4, 8, 16, 30, 30 ... minutes. One pass per account at a time: an edge during a pass is coalesced into it. A per-thread in-memory watermark (advanced by live and backfilled messages) skips what was already stored; after a process restart it is empty and the unique-key dedupe covers the overlap. 1-1 conversations only; every entry goes through `ZaloInboundMapper`, never straight to the store.
+
 - One live listener per Zalo uid **globally** in `satellites/Nx.Connector.Zalo`; refuse a second connection for the same uid (it would kick the first with `DuplicateConnection`).
 - Do not auto-loop re-login: QR needs a human with the phone. Notify organization admins; keep inbound history intact.
 - Proxy: `ZaloWebClient(IWebProxy? proxy)` supports per-account proxies. TBD whether Nx offers per-account egress IPs (may reduce correlated bans in SaaS where many accounts share a satellite egress IP).

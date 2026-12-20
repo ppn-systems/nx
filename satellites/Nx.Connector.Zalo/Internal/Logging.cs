@@ -97,4 +97,16 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5240, Level = LogLevel.Information, Message = "Unclassified Zalo content: msgType {MsgType}, action {Action}, content {ContentKind}, properties [{PropertyNames}].")]
     public static partial void ContentShapeObserved(this ILogger logger, string msgType, string action, string contentKind, string propertyNames);
+
+    [LoggerMessage(EventId = 5241, Level = LogLevel.Information, Message = "History backfill for account {ChannelAccountId} completed: {Enqueued} enqueued, {Duplicates} duplicates, {Skipped} skipped.")]
+    public static partial void BackfillCompleted(this ILogger logger, Guid channelAccountId, int enqueued, int duplicates, int skipped);
+
+    [LoggerMessage(EventId = 5242, Level = LogLevel.Information, Message = "History backfill for account {ChannelAccountId} deferred ({Depth} live messages queued, deferral {Deferrals}).")]
+    public static partial void BackfillDeferred(this ILogger logger, Guid channelAccountId, int depth, int deferrals);
+
+    [LoggerMessage(EventId = 5243, Level = LogLevel.Warning, Message = "History backfill for account {ChannelAccountId} was refused by the provider; backing off {DelaySeconds} s.")]
+    public static partial void BackfillBackedOff(this ILogger logger, Guid channelAccountId, int delaySeconds);
+
+    [LoggerMessage(EventId = 5244, Level = LogLevel.Warning, Message = "History backfill for account {ChannelAccountId} failed; it is retried on the next reconnect.")]
+    public static partial void BackfillFailed(this ILogger logger, Exception exception, Guid channelAccountId);
 }
