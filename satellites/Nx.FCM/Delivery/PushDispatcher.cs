@@ -84,7 +84,6 @@ internal sealed class PushDispatcher
             {
                 case PushOutcome.Accepted:
                     accepted = true;
-                    await _store.MarkDeviceSuccessAsync(organization, targets[i].Id, ct).ConfigureAwait(false);
                     break;
                 case PushOutcome.InvalidToken:
                     await _store.InvalidateDeviceAsync(organization, targets[i].Id, ct).ConfigureAwait(false);

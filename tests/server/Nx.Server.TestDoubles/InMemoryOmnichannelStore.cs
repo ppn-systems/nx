@@ -54,6 +54,7 @@ public sealed class InMemoryOmnichannelStore :
     private readonly Dictionary<Guid, OutboundPart> _jobParts = [];
     private readonly HashSet<Guid> _sendStarted = [];
     private readonly List<(InboundEventRecord Event, DateTimeOffset? ProcessedAt)> _inboundEvents = [];
+    private readonly Dictionary<Guid, DateTimeOffset> _inboundReceivedAt = [];
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new instance of the <see cref="InMemoryOmnichannelStore"/> class.</summary>
@@ -409,15 +410,16 @@ public sealed class InMemoryOmnichannelStore :
                 }
             }
 
+            Guid eventId = Guid.CreateVersion7();
+            _inboundReceivedAt[eventId] = _time.GetUtcNow();
             _inboundEvents.Add((
                 new InboundEventRecord
                 {
                     OrganizationId = organizationId,
-                    Id = Guid.CreateVersion7(),
+                    Id = eventId,
                     ChannelAccountId = channelAccountId,
                     ProviderEventKey = providerEventKey,
                     PayloadJson = payloadJson,
-                    ReceivedAt = _time.GetUtcNow(),
                 },
                 null));
             return Task.FromResult(true);
@@ -433,7 +435,7 @@ public sealed class InMemoryOmnichannelStore :
             [
                 .. _inboundEvents
                     .Where(e => e.ProcessedAt is null && e.Event.OrganizationId == organizationId
-                        && !(AwaitsMessengerMedia(e.Event.PayloadJson) && e.Event.ReceivedAt > _time.GetUtcNow() - IMessengerMediaEventStore.MessengerMediaHold))
+                        && !(AwaitsMessengerMedia(e.Event.PayloadJson) && _inboundReceivedAt[e.Event.Id] > _time.GetUtcNow() - IMessengerMediaEventStore.MessengerMediaHold))
                     .Select(e => _accounts.TryGetValue((organizationId, e.Event.ChannelAccountId), out ChannelAccountRecord? account)
                         ? e.Event with { ChannelKind = account.Kind, AccountState = account.State }
                         : e.Event)
@@ -461,7 +463,7 @@ public sealed class InMemoryOmnichannelStore :
                         && e.Event.OrganizationId == organizationId
                         && e.Event.ChannelAccountId == channelAccountId
                         && AwaitsMessengerMedia(e.Event.PayloadJson)
-                        && e.Event.ReceivedAt > _time.GetUtcNow() - IMessengerMediaEventStore.MessengerMediaHold)
+                        && _inboundReceivedAt[e.Event.Id] > _time.GetUtcNow() - IMessengerMediaEventStore.MessengerMediaHold)
                     .Select(e => e.Event)
                     .Take(limit),
             ];

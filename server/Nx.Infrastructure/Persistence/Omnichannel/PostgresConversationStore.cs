@@ -30,37 +30,6 @@ public sealed class PostgresConversationStore : IConversationStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ConversationRecord>> ListConversationsAsync(
-        OrganizationId organizationId,
-        int limit,
-        CancellationToken ct = default)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
-
-        OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
-            .ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ListConversations);
-            Add(first, organizationId.Value);
-            Add(first, limit);
-
-            List<ConversationRecord> rows = [];
-            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    rows.Add(await OmnichannelDataReaderMapper.ReadConversationAsync(reader, ct).ConfigureAwait(false));
-                }
-            }
-
-            return rows;
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<ConversationRecord?> GetConversationAsync(
         OrganizationId organizationId,
         Guid conversationId,

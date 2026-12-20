@@ -120,8 +120,6 @@ internal sealed class FakePushStore : IPushDeliveryStore
 
     public List<Guid> Invalidated { get; } = [];
 
-    public List<Guid> Succeeded { get; } = [];
-
     public Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<OrganizationId>>([Samples.Organization]);
 
@@ -188,12 +186,6 @@ internal sealed class FakePushStore : IPushDeliveryStore
     public Task FailPushJobAsync(OrganizationId organizationId, Guid outboxId, string failureCode, CancellationToken ct = default)
     {
         this.Failed.Add((outboxId, failureCode));
-        return Task.CompletedTask;
-    }
-
-    public Task MarkDeviceSuccessAsync(OrganizationId organizationId, Guid deviceId, CancellationToken ct = default)
-    {
-        this.Succeeded.Add(deviceId);
         return Task.CompletedTask;
     }
 

@@ -106,20 +106,21 @@ internal static class OmnichannelDataReaderMapper
         };
     }
 
-    public static async Task<InboundEventRecord> ReadInboundEventAsync(NpgsqlDataReader reader, CancellationToken ct)
+    public static Task<InboundEventRecord> ReadInboundEventAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
-        return new InboundEventRecord
+        // Ordinal 5 (received_at) is selected for the claim ordering but no longer mapped.
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(new InboundEventRecord
         {
             OrganizationId = new OrganizationId(reader.GetGuid(0)),
             Id = reader.GetGuid(1),
             ChannelAccountId = reader.GetGuid(2),
             ProviderEventKey = reader.GetString(3),
             PayloadJson = reader.GetString(4),
-            ReceivedAt = await reader.GetFieldValueAsync<DateTimeOffset>(5, ct).ConfigureAwait(false),
             Attempts = reader.GetInt16(6),
             ChannelKind = (ChannelKind)(byte)reader.GetInt16(7),
             AccountState = (ChannelAccountState)(byte)reader.GetInt16(8),
-        };
+        });
     }
 
     public static async Task<OutboundJobRecord> ReadOutboundJobAsync(NpgsqlDataReader reader, CancellationToken ct)

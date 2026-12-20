@@ -24,14 +24,4 @@ public interface IDirectMessagePolicyStore
         MemberId memberId,
         bool allowStrangerMessages,
         CancellationToken ct = default);
-
-    /// <summary>
-    /// Returns <see langword="true"/> when <paramref name="senderId"/> may send a 1-1 direct message to
-    /// <paramref name="recipientId"/> (either they are friends or the recipient allows stranger messages).
-    /// </summary>
-    Task<bool> CanSendDirectMessageAsync(
-        OrganizationId organizationId,
-        MemberId senderId,
-        MemberId recipientId,
-        CancellationToken ct = default);
 }

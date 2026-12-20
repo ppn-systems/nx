@@ -175,10 +175,6 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
         => this.ExecuteAsync(organizationId, PushSql.MarkPushJobTerminal, ct, outboxId, StateFailed, Truncate(failureCode));
 
     /// <inheritdoc />
-    public Task MarkDeviceSuccessAsync(OrganizationId organizationId, Guid deviceId, CancellationToken ct = default)
-        => this.ExecuteAsync(organizationId, PushSql.MarkDeviceSuccess, ct, deviceId, _timeProvider.GetUtcNow());
-
-    /// <inheritdoc />
     public Task InvalidateDeviceAsync(OrganizationId organizationId, Guid deviceId, CancellationToken ct = default)
         => this.ExecuteAsync(organizationId, PushSql.InvalidateDevice, ct, deviceId, _timeProvider.GetUtcNow());
 
@@ -268,8 +264,7 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
             Locale = reader.GetString(8),
             CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false),
             UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
-            LastSuccessAt = await reader.ReadNullableDateTimeOffsetAsync(11, ct).ConfigureAwait(false),
-            InvalidatedAt = await reader.ReadNullableDateTimeOffsetAsync(12, ct).ConfigureAwait(false),
+            InvalidatedAt = await reader.ReadNullableDateTimeOffsetAsync(11, ct).ConfigureAwait(false),
         };
 
     private static string Truncate(string? error)
