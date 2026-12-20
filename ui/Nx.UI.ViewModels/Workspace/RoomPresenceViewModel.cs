@@ -38,6 +38,7 @@ public sealed partial class RoomPresenceViewModel : ObservableObject, IDisposabl
     private ITimer? _expiryTimer;
     private Guid _loadedRoomId;
     private SeenByResult? _lastResult;
+    private long? _latestOwnRoomSeq;
     private bool _disposed;
 
     /// <summary>Creates the presence view model and subscribes to <paramref name="source"/>.</summary>
@@ -125,6 +126,11 @@ public sealed partial class RoomPresenceViewModel : ObservableObject, IDisposabl
         _lastResult = summary is null || room.RoomId != _loadedRoomId || IsPresenceExcluded(room)
             ? null
             : SeenByProjector.Project(messages, summary, this.NameOf);
+        if (room.RoomId == _loadedRoomId)
+        {
+            _latestOwnRoomSeq = SeenByProjector.FindLatestOwn(messages)?.RoomSeq ?? long.MaxValue;
+        }
+
         return SeenByProjector.ApplySeenState(messages, _lastResult);
     }
 
@@ -168,6 +174,7 @@ public sealed partial class RoomPresenceViewModel : ObservableObject, IDisposabl
         _load = null;
         _loadedRoomId = roomId;
         _lastResult = null;
+        _latestOwnRoomSeq = null;
         this.ReadSummary = null;
         this.RefreshTypingLabel();
         ConversationRoomItem? room = _active.ActiveRoom;
@@ -237,13 +244,27 @@ public sealed partial class RoomPresenceViewModel : ObservableObject, IDisposabl
                 return;
             }
 
+            bool known = summary.MemberReadSeqs.TryGetValue(memberId, out long previous);
+            long next = known ? Math.Max(previous, lastReadSeq) : lastReadSeq;
+            if (known && next == previous)
+            {
+                return;
+            }
+
             Dictionary<Guid, long> positions = new(summary.MemberReadSeqs)
             {
-                [memberId] = summary.MemberReadSeqs.TryGetValue(memberId, out long known) ? Math.Max(known, lastReadSeq) : lastReadSeq,
+                [memberId] = next,
             };
             this.ReadSummary = summary with { MemberReadSeqs = positions };
-            this.RebuildActiveTimeline();
+            if (CrossesLatestOwn(_latestOwnRoomSeq, known ? previous : null, next))
+            {
+                this.RebuildActiveTimeline();
+            }
         });
+
+    private static bool CrossesLatestOwn(long? latestOwnRoomSeq, long? previousPosition, long newPosition)
+        => latestOwnRoomSeq is not { } threshold
+            || ((previousPosition ?? long.MinValue) < threshold && newPosition >= threshold);
 
     private async Task LoadAsync(Guid roomId, CancellationToken ct)
     {

@@ -214,24 +214,20 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
         return matchingRooms;
     }
 
-    /// <summary>Resolves the primary label color index for <paramref name="roomId"/> when tagged.</summary>
-    public bool TryResolvePrimaryLabel(Guid roomId, out int colorIndex)
+    /// <summary>Builds a room-id to primary-label-colour map for one list refresh; the first label in <c>Items</c> order that lists a room wins.</summary>
+    public Dictionary<Guid, int> BuildPrimaryLabelColorIndex()
     {
+        Dictionary<Guid, int> index = [];
         for (int i = 0; i < this.Items.Count; i++)
         {
             ConversationLabelOptionViewModel option = this.Items[i];
             for (int r = 0; r < option.RoomIds.Count; r++)
             {
-                if (option.RoomIds[r] == roomId)
-                {
-                    colorIndex = option.ColorIndex;
-                    return true;
-                }
+                _ = index.TryAdd(option.RoomIds[r], option.ColorIndex);
             }
         }
 
-        colorIndex = 0;
-        return false;
+        return index;
     }
 
     /// <summary>Refreshes localized computed properties when the app locale changes.</summary>
