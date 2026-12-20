@@ -124,4 +124,7 @@ public enum AuditAction : byte
 
     /// <summary>An administrator turned typing indicators and read receipts off for the organization.</summary>
     ChatReceiptsDisabled = 43,
+
+    /// <summary>A group sender's identity was irreversibly anonymised; messages stay.</summary>
+    GroupSenderErased = 44,
 }

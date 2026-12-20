@@ -55,6 +55,20 @@ launch. Re-check for implementing circulars/amendments.
   messages are not scrubbed; audit rows keep ids only.
   **TBD (runbook, not built):** a backup restore can resurrect erased PII, so the restore runbook must re-run erasure for
   every `MemberErased` / `ContactErased` audit row dated after the backup.
+- Zalo group senders (prompt 317): a person who only wrote in a Zalo group is not a contact, but the provider user id and
+  display name are stored on every `omni_message` row they authored. The admin portal's data-requests page creates two more
+  kinds through the same queue and packet (`CreateDataSubjectRequest`, kinds 4 and 5): **export** every stored group message
+  of one sender on one channel account (`group-sender-export-<requestId>.zip`: manifest, messages, attachment metadata), and
+  **anonymise**, which replaces the sender's provider id with a random `erased-sender:<32 hex>` token (Nalix CSPRNG, one
+  token per erasure request, applied to every matched message of that run, nothing stored that links it to the original id)
+  and removes the stored display name. **Message text and attachments stay** (owner anonymise decision). The administrator
+  types the id the data subject states; export needs `compliance.export`, anonymisation `compliance.erase` plus the typed id
+  as confirmation, and is blocked by an organization legal hold. The raw provider id lives only on the queued request row
+  and in the export zip; the store nulls it on every terminal status, and audit rows carry ids only (the completion audit
+  targets the channel account, never the sender). **Residual data (counsel to confirm):** the sender's raw id can still sit in
+  `omni_inbound_event.payload` until the 24 hour redactor empties processed events, and a later message from the same person
+  is stored under the real id again (no suppression list yet; they can be erased again). A resumed anonymisation may use a
+  second token for the rows it still had to change.
 - Withdraw consent: disables dependent processing (e.g. omnichannel contact marked do-not-process).
 - Response deadlines: verify statutory days under Law 91 / Decree 356. The admin request queue (`data_subject_request`)
   ships with `due_at` = request time + `NX_DSR_DUE_DAYS` (default 15, bounded 1 to 90; **default needs counsel

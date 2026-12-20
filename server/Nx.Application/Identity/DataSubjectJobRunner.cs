@@ -106,7 +106,7 @@ public sealed class DataSubjectJobRunner
         DataSubjectRequest outcome;
         try
         {
-            outcome = claimed.Kind == DataSubjectRequestKind.Export
+            outcome = claimed.Kind is DataSubjectRequestKind.Export or DataSubjectRequestKind.GroupSenderExport
                 ? await this.RunExportAsync(claimed, ct).ConfigureAwait(false)
                 : await _erasureRunner.RunAsync(claimed, ct).ConfigureAwait(false);
         }
@@ -130,12 +130,27 @@ public sealed class DataSubjectJobRunner
     private async Task<DataSubjectRequest> RunExportAsync(DataSubjectRequest request, CancellationToken ct)
     {
         OrganizationId organization = request.OrganizationId;
-        MemberId subject = request.SubjectMemberId ?? throw new InvalidOperationException("An export needs a subject member.");
+        bool groupSender = request.Kind == DataSubjectRequestKind.GroupSenderExport;
+        MemberId subject = default;
+        if (groupSender)
+        {
+            if (request.SubjectChannelAccountId is null || string.IsNullOrEmpty(request.SubjectProviderUserId))
+            {
+                throw new InvalidOperationException("A group-sender export needs a channel account and a provider user id.");
+            }
+        }
+        else
+        {
+            subject = request.SubjectMemberId ?? throw new InvalidOperationException("An export needs a subject member.");
+        }
+
         StorageObjectId objectId = request.ResultObjectId ?? new StorageObjectId(request.Id);
-        string fileName = string.Create(CultureInfo.InvariantCulture, $"member-export-{request.Id:N}.zip");
+        string fileName = groupSender
+            ? string.Create(CultureInfo.InvariantCulture, $"group-sender-export-{request.Id:N}.zip")
+            : string.Create(CultureInfo.InvariantCulture, $"member-export-{request.Id:N}.zip");
 
         // An erased subject never gets a new export (the erasure also cancels exports already queued).
-        if (await _state.IsMemberErasedAsync(organization, subject, ct).ConfigureAwait(false))
+        if (!groupSender && await _state.IsMemberErasedAsync(organization, subject, ct).ConfigureAwait(false))
         {
             DataSubjectRequest cancelled = request with
             {
@@ -211,7 +226,7 @@ public sealed class DataSubjectJobRunner
                 request.RequestedBy,
                 AuditAction.DataSubjectExportGenerated,
                 now,
-                targetMemberId: subject,
+                targetMemberId: groupSender ? null : subject,
                 detailJson: AuditDetail.DataSubjectRequestId(request.Id),
                 targetKind: AuditTargetKind.DataSubjectRequest,
                 targetId: request.Id);

@@ -148,4 +148,25 @@ public sealed class SocketSessionIdentityTests
         SocketSession.PopulateAuthenticateSession(request, null, Guid.NewGuid());
         Assert.Equal(string.Empty, request.SessionToken);
     }
+
+    [Fact]
+    public void PopulateCreateGroupSenderRequest_SetsGroupFieldsAndClearsMemberAndContact()
+    {
+        Guid account = Guid.NewGuid();
+
+        using CreateDataSubjectRequest packet = new() { TargetMemberId = Guid.NewGuid(), TargetContactId = Guid.NewGuid() };
+        SocketSession.PopulateCreateGroupSenderRequest(packet, DataSubjectRequestKind.GroupSenderErasure, account, "  90123456789 ", " 90123456789 ");
+        using CreateDataSubjectRequest copy = CreateDataSubjectRequest.Deserialize(packet.Serialize());
+
+        Assert.Equal(DataSubjectRequestKind.GroupSenderErasure, copy.Kind);
+        Assert.Equal(account, copy.TargetChannelAccountId);
+        Assert.Equal("90123456789", copy.TargetProviderUserId);
+        Assert.Equal(" 90123456789 ", copy.Confirmation);
+        Assert.Equal(Guid.Empty, copy.TargetMemberId);
+        Assert.Equal(Guid.Empty, copy.TargetContactId);
+
+        SocketSession.PopulateCreateGroupSenderRequest(packet, DataSubjectRequestKind.GroupSenderExport, account, null, null);
+        Assert.Equal(string.Empty, packet.TargetProviderUserId);
+        Assert.Equal(string.Empty, packet.Confirmation);
+    }
 }

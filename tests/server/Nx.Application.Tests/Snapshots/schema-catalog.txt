@@ -38,8 +38,10 @@ column | data_subject_request.result_object_id uuid notnull=false gen= ident= de
 column | data_subject_request.result_size_bytes bigint notnull=true gen= ident= default=0 collation=-
 column | data_subject_request.started_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | data_subject_request.status smallint notnull=true gen= ident= default= collation=-
+column | data_subject_request.subject_channel_account_id uuid notnull=false gen= ident= default= collation=-
 column | data_subject_request.subject_contact_id uuid notnull=false gen= ident= default= collation=-
 column | data_subject_request.subject_member_id uuid notnull=false gen= ident= default= collation=-
+column | data_subject_request.subject_provider_user_id text notnull=false gen= ident= default= collation="default"
 column | device_session.absolute_expires_at timestamp with time zone notnull=true gen= ident= default= collation=-
 column | device_session.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | device_session.device_id uuid notnull=true gen= ident= default= collation=-
@@ -492,11 +494,12 @@ constraint | conversation_label conversation_label_sort_order_check CHECK ((sort
 constraint | conversation_room_label conversation_room_label_organization_id_member_id_label_id_fkey FOREIGN KEY (organization_id, member_id, label_id) REFERENCES conversation_label(organization_id, member_id, id) ON DELETE CASCADE deferrable=false validated=true
 constraint | conversation_room_label conversation_room_label_organization_id_room_id_member_id_fkey FOREIGN KEY (organization_id, room_id, member_id) REFERENCES room_member(organization_id, room_id, member_id) ON DELETE CASCADE deferrable=false validated=true
 constraint | conversation_room_label conversation_room_label_pkey PRIMARY KEY (organization_id, member_id, label_id, room_id) deferrable=false validated=true
-constraint | data_subject_request ck_dsr_subject CHECK ((((kind = ANY (ARRAY[1, 2])) AND (subject_member_id IS NOT NULL) AND (subject_contact_id IS NULL)) OR ((kind = 3) AND (subject_contact_id IS NOT NULL) AND (subject_member_id IS NULL)))) deferrable=false validated=true
+constraint | data_subject_request ck_dsr_subject CHECK ((((kind = ANY (ARRAY[1, 2])) AND (subject_member_id IS NOT NULL) AND (subject_contact_id IS NULL) AND (subject_channel_account_id IS NULL)) OR ((kind = 3) AND (subject_contact_id IS NOT NULL) AND (subject_member_id IS NULL) AND (subject_channel_account_id IS NULL)) OR ((kind = ANY (ARRAY[4, 5])) AND (subject_channel_account_id IS NOT NULL) AND (subject_member_id IS NULL) AND (subject_contact_id IS NULL)))) deferrable=false validated=true
 constraint | data_subject_request data_subject_request_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | data_subject_request data_subject_request_organization_id_subject_contact_id_fkey FOREIGN KEY (organization_id, subject_contact_id) REFERENCES omni_contact(organization_id, id) deferrable=false validated=true
 constraint | data_subject_request data_subject_request_organization_id_subject_member_id_fkey FOREIGN KEY (organization_id, subject_member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | data_subject_request data_subject_request_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | data_subject_request fk_dsr_channel_account FOREIGN KEY (organization_id, subject_channel_account_id) REFERENCES omni_channel_account(organization_id, id) deferrable=false validated=true
 constraint | device_session device_session_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | device_session device_session_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | device_session_token_lookup device_session_token_lookup_organization_id_session_id_fkey FOREIGN KEY (organization_id, session_id) REFERENCES device_session(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
@@ -1325,7 +1328,7 @@ index | CREATE UNIQUE INDEX schema_migrations_pkey ON public.schema_migrations U
 index | CREATE UNIQUE INDEX storage_object_pkey ON public.storage_object USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX ux_conversation_label_name ON public.conversation_label USING btree (organization_id, member_id, lower(name))
 index | CREATE UNIQUE INDEX ux_device_session_member_device ON public.device_session USING btree (organization_id, member_id, device_id) WHERE (revoked_at IS NULL)
-index | CREATE UNIQUE INDEX ux_dsr_active ON public.data_subject_request USING btree (organization_id, kind, COALESCE(subject_member_id, subject_contact_id)) WHERE (status = ANY (ARRAY[1, 2]))
+index | CREATE UNIQUE INDEX ux_dsr_active ON public.data_subject_request USING btree (organization_id, kind, COALESCE(subject_member_id, subject_contact_id, subject_channel_account_id), COALESCE(subject_provider_user_id, ''::text)) WHERE (status = ANY (ARRAY[1, 2]))
 index | CREATE UNIQUE INDEX ux_friend_request_pending_pair ON public.friend_request USING btree (organization_id, LEAST(sender_id, recipient_id), GREATEST(sender_id, recipient_id)) WHERE (status = 1)
 index | CREATE UNIQUE INDEX ux_member_organization_email ON public.member USING btree (organization_id, email_normalized) WHERE (email_normalized IS NOT NULL)
 index | CREATE UNIQUE INDEX ux_message_idem ON public.message USING btree (organization_id, sender_id, client_msg_id) WHERE (client_msg_id IS NOT NULL)

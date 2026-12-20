@@ -11,7 +11,7 @@ using Nx.Contracts.Common;
 namespace Nx.Contracts.Identity.C2S;
 
 /// <summary>
-/// Organization-admin request creating a member export, a member erasure or a customer-contact erasure.
+/// Organization-admin request creating a member export, a member erasure, a customer-contact erasure, or a Zalo group-sender export or anonymisation (kinds 4 and 5).
 /// </summary>
 [Packet]
 [GenerateFormatter]
@@ -20,6 +20,9 @@ public sealed partial class CreateDataSubjectRequest : PacketBase<CreateDataSubj
 {
     /// <summary>Wire-level bound for <see cref="Confirmation"/>; must equal <c>IdentityValidationPolicy.MaxEmailLength</c> (the typed confirmation equals the subject email or display name) plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
     public const int MaxConfirmation = 254 + WireBounds.TextSlack;
+
+    /// <summary>Wire-level bound for <see cref="TargetProviderUserId"/>; must equal <c>GroupSenderPolicy.MaxProviderUserIdLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxTargetProviderUserId = 128 + WireBounds.TextSlack;
 
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.CreateDataSubjectRequest;
@@ -40,12 +43,26 @@ public sealed partial class CreateDataSubjectRequest : PacketBase<CreateDataSubj
     [SerializeOrder(3)]
     public string Confirmation { get; set; } = string.Empty;
 
+    /// <summary>Channel account of a group sender (kinds 4 and 5), otherwise empty.</summary>
+    [SerializeOrder(4)]
+    public Guid TargetChannelAccountId { get; set; }
+
+    /// <summary>Provider user id of a group sender (kinds 4 and 5), otherwise empty; never logged.</summary>
+    [SerializeOrder(5)]
+    public string TargetProviderUserId { get; set; } = string.Empty;
+
     /// <inheritdoc />
     public bool Validate([NotNullWhen(false)] out string? failureReason)
     {
         if (!WireBounds.Within(this.Confirmation, MaxConfirmation))
         {
             failureReason = "Confirmation exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.Within(this.TargetProviderUserId, MaxTargetProviderUserId))
+        {
+            failureReason = "TargetProviderUserId exceeds the wire bound.";
             return false;
         }
 

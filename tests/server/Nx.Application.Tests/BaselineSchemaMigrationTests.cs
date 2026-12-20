@@ -76,7 +76,8 @@ public sealed class BaselineSchemaMigrationTests
             "Nx.Infrastructure.Migrations.Scripts.0019_retire_outbound_recall_job_kind.sql",
             "Nx.Infrastructure.Migrations.Scripts.0020_drop_push_device_last_success_at.sql",
             "Nx.Infrastructure.Migrations.Scripts.0021_room_sharing_blocked.sql", "Nx.Infrastructure.Migrations.Scripts.0022_message_hidden.sql", "Nx.Infrastructure.Migrations.Scripts.0023_storage_object_key_index.sql",
-            "Nx.Infrastructure.Migrations.Scripts.0024_conversation_kind_and_group_sender.sql"], sqlResources);
+            "Nx.Infrastructure.Migrations.Scripts.0024_conversation_kind_and_group_sender.sql",
+            "Nx.Infrastructure.Migrations.Scripts.0025_group_sender_data_subject_requests.sql"], sqlResources);
     }
 
     [Fact]

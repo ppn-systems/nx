@@ -96,7 +96,14 @@ internal static class SqlEnumValues
     public const string DataSubjectRequestStatusCompleted = "3";
     public const string DataSubjectRequestStatusFailed = "4";
     public const string DataSubjectRequestStatusExpired = "5";
+    public const string DataSubjectRequestStatusBlocked = "6";
     public const string DataSubjectRequestKindExport = "1";
+
+    /// <summary>Pinned to <see cref="Nx.Contracts.Identity.DataSubjectRequestKind.GroupSenderExport"/>.</summary>
+    public const string DataSubjectRequestKindGroupSenderExport = "4";
+
+    /// <summary>Pinned to <see cref="Nx.Contracts.Identity.DataSubjectRequestKind.GroupSenderErasure"/>.</summary>
+    public const string DataSubjectRequestKindGroupSenderErasure = "5";
     public const string StorageObjectPurposeDataExport = "6";
 
     public const string DataSubjectFailureCodeCancelled = "5";

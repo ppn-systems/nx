@@ -68,7 +68,8 @@ public sealed class SqlMigrationRunnerHistoryIntegrationTests : IAsyncLifetime
             "0019_retire_outbound_recall_job_kind.sql",
             "0020_drop_push_device_last_success_at.sql",
             "0021_room_sharing_blocked.sql", "0022_message_hidden.sql", "0023_storage_object_key_index.sql",
-            "0024_conversation_kind_and_group_sender.sql"], await this.VersionsAsync().ConfigureAwait(true));
+            "0024_conversation_kind_and_group_sender.sql",
+            "0025_group_sender_data_subject_requests.sql"], await this.VersionsAsync().ConfigureAwait(true));
     }
 
     [Fact]

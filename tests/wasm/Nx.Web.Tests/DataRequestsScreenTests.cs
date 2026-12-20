@@ -53,6 +53,28 @@ public sealed class DataRequestsScreenTests
     }
 
     [Fact]
+    public async Task Download_EnabledForCompletedGroupSenderExport()
+    {
+        DataSubjectRequestSnapshot ready = Item(DataSubjectRequestKind.GroupSenderExport, DataSubjectRequestStatus.Completed, TimeSpan.Zero, Ms(TimeSpan.FromDays(3)));
+        DataSubjectRequestSnapshot queued = Item(DataSubjectRequestKind.GroupSenderExport, DataSubjectRequestStatus.Queued, TimeSpan.Zero);
+        (_, DataRequestsScreen screen) = NewScreen(ready, queued);
+        await screen.LoadAsync();
+
+        Assert.True(screen.CanDownload(ready));
+        Assert.False(screen.CanDownload(queued));
+    }
+
+    [Fact]
+    public async Task Download_DisabledForGroupSenderErasure()
+    {
+        DataSubjectRequestSnapshot erased = Item(DataSubjectRequestKind.GroupSenderErasure, DataSubjectRequestStatus.Completed, TimeSpan.Zero, Ms(TimeSpan.FromDays(3)));
+        (_, DataRequestsScreen screen) = NewScreen(erased);
+        await screen.LoadAsync();
+
+        Assert.False(screen.CanDownload(erased));
+    }
+
+    [Fact]
     public async Task Download_OnlyEnabledForCompletedUnexpiredExports()
     {
         DataSubjectRequestSnapshot ready = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.Zero, Ms(TimeSpan.FromDays(3)));

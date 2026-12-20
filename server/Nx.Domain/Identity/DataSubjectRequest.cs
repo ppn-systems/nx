@@ -9,7 +9,8 @@ namespace Nx.Domain.Identity;
 
 /// <summary>
 /// One data-subject request row (export or erasure). Holds ids, enums, counters and timestamps only; never a name,
-/// e-mail, typed confirmation or error text.
+/// e-mail, typed confirmation or error text. The single exception is <see cref="SubjectProviderUserId"/> of the group-sender
+/// kinds, which is time-bounded: it is nulled on every terminal status.
 /// </summary>
 public sealed record DataSubjectRequest
 {
@@ -27,6 +28,15 @@ public sealed record DataSubjectRequest
 
     /// <summary>Gets the subject customer contact (kind 3).</summary>
     public Guid? SubjectContactId { get; init; }
+
+    /// <summary>Gets the channel account of a group sender (kinds 4 and 5).</summary>
+    public Guid? SubjectChannelAccountId { get; init; }
+
+    /// <summary>
+    /// Gets the raw provider user id of a group sender (kinds 4 and 5). Kept only while the request is queued or running;
+    /// the store nulls it on every terminal status.
+    /// </summary>
+    public string? SubjectProviderUserId { get; init; }
 
     /// <summary>Gets the lifecycle status.</summary>
     public required DataSubjectRequestStatus Status { get; init; }

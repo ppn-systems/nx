@@ -411,6 +411,18 @@ public sealed partial class SocketSession
             static reply => (reply.Status, reply.RequestId),
             ct);
 
+    /// <summary>Creates an export or anonymisation request for one Zalo group sender.</summary>
+    public Task<(OpStatus Status, Guid RequestId)> CreateGroupSenderRequestAsync(
+        DataSubjectRequestKind kind,
+        Guid channelAccountId,
+        string providerUserId,
+        string confirmation,
+        CancellationToken ct = default)
+        => this.RequestPooledAsync<CreateDataSubjectRequest, CreateDataSubjectRequestReply, (OpStatus, Guid)>(
+            packet => PopulateCreateGroupSenderRequest(packet, kind, channelAccountId, providerUserId, confirmation),
+            static reply => (reply.Status, reply.RequestId),
+            ct);
+
     /// <summary>Lists data-subject requests, newest first.</summary>
     public Task<(OpStatus Status, IReadOnlyList<DataSubjectRequestSnapshot> Items)> ListDataSubjectRequestsAsync(
         int limit,
@@ -437,6 +449,21 @@ public sealed partial class SocketSession
                     ? new DataSubjectExportDownloadSnapshot(reply.Url ?? string.Empty, reply.ExpiresAtUnixMs, reply.FileName ?? string.Empty)
                     : null),
             ct);
+
+    internal static void PopulateCreateGroupSenderRequest(
+        CreateDataSubjectRequest packet,
+        DataSubjectRequestKind kind,
+        Guid channelAccountId,
+        string? providerUserId,
+        string? confirmation)
+    {
+        packet.Kind = kind;
+        packet.TargetMemberId = Guid.Empty;
+        packet.TargetContactId = Guid.Empty;
+        packet.TargetChannelAccountId = channelAccountId;
+        packet.TargetProviderUserId = providerUserId?.Trim() ?? string.Empty;
+        packet.Confirmation = confirmation ?? string.Empty;
+    }
 
     internal static void PopulateCreateDataSubjectRequest(
         CreateDataSubjectRequest packet,

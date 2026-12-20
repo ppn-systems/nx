@@ -148,6 +148,18 @@ public interface IIdentitySocketClient
         string confirmation,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Creates an export (<paramref name="kind"/> 4) or anonymisation (5) request for one Zalo group sender of
+    /// <paramref name="channelAccountId"/>. <paramref name="providerUserId"/> and <paramref name="confirmation"/> are never stored
+    /// by the client.
+    /// </summary>
+    Task<(OpStatus Status, Guid RequestId)> CreateGroupSenderRequestAsync(
+        DataSubjectRequestKind kind,
+        Guid channelAccountId,
+        string providerUserId,
+        string confirmation,
+        CancellationToken ct = default);
+
     /// <summary>Lists data-subject requests, newest first; pass the last request id as <paramref name="beforeRequestId"/> for the next page.</summary>
     Task<(OpStatus Status, IReadOnlyList<DataSubjectRequestSnapshot> Items)> ListDataSubjectRequestsAsync(
         int limit,

@@ -20,6 +20,7 @@ Nx.Contracts.Identity.C2S.AuthenticateSession.SessionToken | chars | const=128
 Nx.Contracts.Identity.C2S.ChangeOwnPassword.CurrentPassword | chars | const=256
 Nx.Contracts.Identity.C2S.ChangeOwnPassword.NewPassword | chars | const=256
 Nx.Contracts.Identity.C2S.CreateDataSubjectRequest.Confirmation | chars | const=318
+Nx.Contracts.Identity.C2S.CreateDataSubjectRequest.TargetProviderUserId | chars | const=192
 Nx.Contracts.Identity.C2S.DeleteOrganizationRole.Slug | chars | const=112
 Nx.Contracts.Identity.C2S.ProvisionMember.DisplayName | chars | const=144
 Nx.Contracts.Identity.C2S.ProvisionMember.Email | chars | const=318

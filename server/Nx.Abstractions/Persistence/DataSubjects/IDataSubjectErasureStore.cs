@@ -35,4 +35,10 @@ public interface IDataSubjectErasureStore
 
     /// <summary>Phase 2: blanks up to <paramref name="limit"/> inbound (customer-authored) messages and queues their media objects; returns the number blanked.</summary>
     Task<int> BlankInboundMessagesBatchAsync(OrganizationId organizationId, Guid contactId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default);
+
+    /// <summary>
+    /// Anonymises up to <paramref name="limit"/> group messages of the provider user on the channel account: the provider id becomes
+    /// <paramref name="pseudonym"/> and the display name is removed; bodies and attachments are kept. Returns the rows changed.
+    /// </summary>
+    Task<int> AnonymiseGroupSenderBatchAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, string pseudonym, int limit, CancellationToken ct = default);
 }
