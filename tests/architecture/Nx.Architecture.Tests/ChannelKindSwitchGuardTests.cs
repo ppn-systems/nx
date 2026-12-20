@@ -179,6 +179,9 @@ public sealed class ChannelKindSwitchGuardTests
     [InlineData("ChannelKind k = flag ? other : ChannelKind.ZaloPersonal;")]
     [InlineData("switch (kind) { case ChannelKind.ZaloPersonal: break; }")]
     [InlineData("x = kind switch { ChannelKind.ZaloPersonal => 1, _ => 0 };")]
+    [InlineData("if (row is { Kind: ChannelKind.ZaloPersonal }) {}")]
+    [InlineData("if (row is { ExternalChannel: ChannelKind.FacebookPage }) {}")]
+    [InlineData("if (row is { Id: 1, Kind: ChannelKind.ZaloPersonal }) {}")]
     public void ChannelKindUsageScanner_DetectsEveryComparisonShape(string fixture)
     {
         ArgumentNullException.ThrowIfNull(fixture);

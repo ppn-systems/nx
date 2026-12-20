@@ -82,7 +82,7 @@ public sealed class ChannelAccountService : IChannelAccountService
         ChannelKind? qrKind = target?.Kind ?? QrLoginKind();
         if (qrKind is null)
         {
-            return new StartZaloQrLoginResult(OpStatus.NotFound, Guid.Empty);
+            return new StartZaloQrLoginResult(OpStatus.Invalid, Guid.Empty);
         }
 
         // The wire packet carries no acknowledgement field, so the server records "an admin started a login
@@ -107,16 +107,28 @@ public sealed class ChannelAccountService : IChannelAccountService
     }
 
     private static ChannelKind? QrLoginKind()
+        => SelectQrLoginKind(Enum.GetValues<ChannelKind>(), ChannelCapabilitiesTable.For);
+
+    /// <summary>Returns the one defined kind linked by QR login; zero or several candidates fail closed with <see langword="null"/>.</summary>
+    internal static ChannelKind? SelectQrLoginKind(IEnumerable<ChannelKind> candidates, Func<ChannelKind, ChannelCapabilities> lookup)
     {
-        foreach (ChannelCapabilities row in ChannelCapabilitiesTable.All)
+        ChannelKind? found = null;
+        foreach (ChannelKind candidate in candidates)
         {
-            if (row.Linking == AccountLinking.QrLogin)
+            if (!Enum.IsDefined(candidate) || lookup(candidate).Linking != AccountLinking.QrLogin)
             {
-                return row.Kind;
+                continue;
             }
+
+            if (found is not null)
+            {
+                return null;
+            }
+
+            found = candidate;
         }
 
-        return null;
+        return found;
     }
 
     /// <inheritdoc />

@@ -162,6 +162,26 @@ public sealed class OmnichannelServiceTests
     }
 
     [Fact]
+    public void SelectQrLoginKind_ExactlyOneMatch_ReturnsIt()
+    {
+        ChannelKind[] all = Enum.GetValues<ChannelKind>();
+        ChannelKind only = all[0];
+
+        Assert.Equal(only, ChannelAccountService.SelectQrLoginKind(all, k => Row(k, k == only)));
+    }
+
+    [Fact]
+    public void SelectQrLoginKind_NoMatch_FailsClosed()
+        => Assert.Null(ChannelAccountService.SelectQrLoginKind(Enum.GetValues<ChannelKind>(), static k => Row(k, false)));
+
+    [Fact]
+    public void SelectQrLoginKind_SeveralMatches_FailsClosed()
+        => Assert.Null(ChannelAccountService.SelectQrLoginKind(Enum.GetValues<ChannelKind>(), static k => Row(k, true)));
+
+    private static ChannelCapabilities Row(ChannelKind kind, bool qr)
+        => new(kind, null, null, [], qr ? AccountLinking.QrLogin : AccountLinking.None);
+
+    [Fact]
     public async Task CancelZaloQrLogin_CopiesTheKindOfTheStartCommand()
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);

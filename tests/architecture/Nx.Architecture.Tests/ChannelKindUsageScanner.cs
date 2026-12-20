@@ -104,10 +104,45 @@ internal static class ChannelKindUsageScanner
             return true;
         }
 
+        if (before.EndsWith(':') && IsPropertyPatternMember(before))
+        {
+            return true;
+        }
+
         if (before.EndsWith(':'))
         {
             int lineStart = text.LastIndexOf('\n', index) + 1;
             return text.AsSpan(lineStart, index - lineStart).Contains(" ? ".AsSpan(), StringComparison.Ordinal);
+        }
+
+        return false;
+    }
+
+    // "{ Kind: ChannelKind.X }" / "{ A: 1, Kind: ChannelKind.X }": the nearest unmatched opener is a brace,
+    // which separates a property pattern from a named argument "Foo(kind: ChannelKind.X)".
+    private static bool IsPropertyPatternMember(string before)
+    {
+        int depth = 0;
+        for (int i = before.Length - 2; i >= 0; i--)
+        {
+            char c = before[i];
+            if (c is ')' or ']' or '}')
+            {
+                depth++;
+            }
+            else if (c is '(' or '[' or '{')
+            {
+                if (depth == 0)
+                {
+                    return c == '{';
+                }
+
+                depth--;
+            }
+            else if (c == ';')
+            {
+                return false;
+            }
         }
 
         return false;
