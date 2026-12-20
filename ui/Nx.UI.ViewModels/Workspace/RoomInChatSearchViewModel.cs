@@ -172,7 +172,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
                     hit.MessageId,
                     hit.RoomSeq,
                     hit.SenderName,
-                    hit.Body,
+                    MessageBodyDisplay.Resolve(hit.Body, _room.ActiveRoom?.ExternalChannel, _loc),
                     RelativeTimeFormatter.FormatShort(hit.CreatedAtUtc, now, _loc),
                     this.OnJump)
                 {

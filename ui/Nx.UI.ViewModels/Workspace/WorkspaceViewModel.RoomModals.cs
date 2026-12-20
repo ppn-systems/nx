@@ -167,7 +167,7 @@ public sealed partial class WorkspaceViewModel
                 if (messages[i].MessageId == messageId)
                 {
                     messages[i] = messages[i] with { IsPinned = isPinned };
-                    pinnedBody = messages[i].Body;
+                    pinnedBody = MessageBodyDisplay.Resolve(messages[i].Body, room.ExternalChannel, _loc);
                     break;
                 }
             }

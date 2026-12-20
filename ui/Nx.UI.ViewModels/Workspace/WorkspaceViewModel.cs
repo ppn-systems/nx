@@ -218,7 +218,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             () => this.IsMobileToolsOpen = false,
             this.SendPlainMessageDirectAsync);
         this.Presence = new RoomPresenceViewModel(_session.Presence, this, () => _cache.ActiveMembers, _session.Account.MemberId, () => _prefs.SendTypingIndicator, _dispatcher, _time, _loc, this.RebuildTimeline);
-        this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? this.ActiveRoomTitle, this.Presence.SeenByDetailText);
+        this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? this.ActiveRoomTitle, this.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
         this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, this, new MessageJumpCoordinator(this, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync));
         this.MessageSearch = new SidebarMessageSearchViewModel(_session, _loc, _time, new MessageJumpCoordinator(this, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync), _cache.FindRoom, () => this.ActiveSection, () => { if (this.IsCompactLayout) { this.IsMobileConversationOpen = true; } });
         this.Management = new RoomManagementViewModel(
@@ -1095,7 +1095,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.IsOverseeReadOnly = room.IsOverseeReadOnly;
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.HasPinnedBanner = !string.IsNullOrWhiteSpace(room.PinnedMessagePreview);
-        this.PinnedBannerText = room.PinnedMessagePreview ?? string.Empty;
+        this.PinnedBannerText = MessageBodyDisplay.Resolve(room.PinnedMessagePreview, room.ExternalChannel, _loc);
         this.PinnedBannerMessageId = room.PinnedMessageId ?? Guid.Empty;
         this.ActiveRoomSubtitle = ConversationSidebarFilter.FormatRoomSubtitle(room, _loc);
 

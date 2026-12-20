@@ -2109,4 +2109,13 @@
   <data name="ChannelNameFacebookPage" xml:space="preserve">
     <value>Messenger</value>
   </data>
+  <data name="ChannelBodyCallMissed" xml:space="preserve">
+    <value>Cuộc gọi nhỡ</value>
+  </data>
+  <data name="ChannelBodyCallAnswered" xml:space="preserve">
+    <value>Cuộc gọi</value>
+  </data>
+  <data name="ChannelBodyUnsupported" xml:space="preserve">
+    <value>Tin nhắn chưa hỗ trợ — xem trên điện thoại</value>
+  </data>
 </root>

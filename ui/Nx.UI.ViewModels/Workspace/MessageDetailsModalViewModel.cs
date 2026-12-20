@@ -5,7 +5,9 @@ using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Localization;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -15,18 +17,21 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
     private readonly LocalizationService _loc;
     private readonly Func<Guid, string> _roomTitleOf;
     private readonly Func<ChatMessageItem, string>? _seenByTextOf;
+    private readonly Func<Guid, ChannelKind?>? _externalChannelOf;
 
     /// <summary>Creates the modal over the localization service, a room-title resolver and an optional seen-by resolver for large rooms.</summary>
     public MessageDetailsModalViewModel(
         LocalizationService localization,
         Func<Guid, string> roomTitleOf,
-        Func<ChatMessageItem, string>? seenByTextOf = null)
+        Func<ChatMessageItem, string>? seenByTextOf = null,
+        Func<Guid, ChannelKind?>? externalChannelOf = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(roomTitleOf);
         _loc = localization;
         _roomTitleOf = roomTitleOf;
         _seenByTextOf = seenByTextOf;
+        _externalChannelOf = externalChannelOf;
     }
 
     /// <summary>True when the modal overlay is visible.</summary>
@@ -68,9 +73,10 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
             ? _loc.MessageStatusSeen
             : _loc.MessageStatusDelivered;
         this.SeenByText = _seenByTextOf?.Invoke(message) ?? string.Empty;
+        string shownBody = MessageBodyDisplay.Resolve(message.Body, _externalChannelOf?.Invoke(message.RoomId), _loc);
         this.Body = message.IsRecalled
             ? _loc.Get("MessageRecalledTombstone")
-            : (!string.IsNullOrWhiteSpace(message.Body) ? message.Body : (message.Attachment?.FileName ?? string.Empty));
+            : (!string.IsNullOrWhiteSpace(shownBody) ? shownBody : (message.Attachment?.FileName ?? string.Empty));
         this.IsOpen = true;
     }
 
