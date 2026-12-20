@@ -31,6 +31,12 @@ internal static class StorageSql
         RETURNING id;
         """;
 
+    internal const string IsObjectReferencedByMessage = """
+        SELECT EXISTS (
+            SELECT 1 FROM message
+            WHERE organization_id = $1 AND attachment_object_id = $2);
+        """;
+
     internal const string GetObjectById = """
         SELECT organization_id, id, uploader_id, room_id, purpose, object_key,
                original_file_name, content_type, size_bytes, image_width, image_height,

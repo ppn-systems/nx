@@ -55,6 +55,15 @@ public interface IStorageObjectStore
         System.DateTimeOffset nowUtc,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Whether any chat message of <paramref name="organizationId"/> references <paramref name="objectId"/> as its attachment.
+    /// A referenced object that is sent again (even into its own room) must be cloned so every message owns its own row.
+    /// </summary>
+    Task<bool> IsObjectReferencedByMessageAsync(
+        OrganizationId organizationId,
+        StorageObjectId objectId,
+        CancellationToken ct = default);
+
     /// <summary>Lists every organization identifier (global registry read; used only by the pending-object sweep).</summary>
     Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default);
 

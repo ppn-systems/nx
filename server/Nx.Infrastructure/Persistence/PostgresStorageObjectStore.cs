@@ -160,6 +160,25 @@ public sealed class PostgresStorageObjectStore : IStorageObjectStore
     }
 
     /// <inheritdoc />
+    public async Task<bool> IsObjectReferencedByMessageAsync(
+        OrganizationId organizationId,
+        StorageObjectId objectId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.IsObjectReferencedByMessage);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(objectId.Value);
+
+            object? scalar = await db.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return scalar is true;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default)
     {
         NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);

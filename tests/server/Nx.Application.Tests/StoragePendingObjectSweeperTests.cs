@@ -160,6 +160,9 @@ public sealed class StoragePendingObjectSweeperTests
         public Task<bool> CloneCommittedObjectAsync(OrganizationId organizationId, StorageObjectId sourceObjectId, StorageObjectId cloneObjectId, RoomId destinationRoomId, MemberId uploaderId, DateTimeOffset nowUtc, CancellationToken ct = default)
             => inner.CloneCommittedObjectAsync(organizationId, sourceObjectId, cloneObjectId, destinationRoomId, uploaderId, nowUtc, ct);
 
+        public Task<bool> IsObjectReferencedByMessageAsync(OrganizationId organizationId, StorageObjectId objectId, CancellationToken ct = default)
+            => inner.IsObjectReferencedByMessageAsync(organizationId, objectId, ct);
+
         public Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default)
             => inner.ListOrganizationIdsAsync(ct);
 
@@ -186,6 +189,9 @@ public sealed class StoragePendingObjectSweeperTests
 
         public Task<bool> CloneCommittedObjectAsync(OrganizationId organizationId, StorageObjectId sourceObjectId, StorageObjectId cloneObjectId, RoomId destinationRoomId, MemberId uploaderId, DateTimeOffset nowUtc, CancellationToken ct = default)
             => inner.CloneCommittedObjectAsync(organizationId, sourceObjectId, cloneObjectId, destinationRoomId, uploaderId, nowUtc, ct);
+
+        public Task<bool> IsObjectReferencedByMessageAsync(OrganizationId organizationId, StorageObjectId objectId, CancellationToken ct = default)
+            => inner.IsObjectReferencedByMessageAsync(organizationId, objectId, ct);
 
         public Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default)
             => inner.ListOrganizationIdsAsync(ct);

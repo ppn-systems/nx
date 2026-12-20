@@ -199,7 +199,10 @@ public sealed class RoomMessagingService : IRoomMessagingService
                 .GetObjectAsync(context.OrganizationId, attachmentId, ct)
                 .ConfigureAwait(false);
 
-            if (referenced is { RoomId: { } sourceRoomId } && sourceRoomId != command.RoomId)
+            bool referencedByMessage = referenced is { RoomId: { } ownRoomId }
+                && ownRoomId == command.RoomId
+                && await _storageStore.IsObjectReferencedByMessageAsync(context.OrganizationId, referenced.Id, ct).ConfigureAwait(false);
+            if (referenced is { RoomId: { } sourceRoomId } && (sourceRoomId != command.RoomId || referencedByMessage))
             {
                 // A different room's object is a forward candidate: authorize against the source room before anything is written.
                 RoomRecord? sourceRoom = await _roomStore
@@ -217,7 +220,8 @@ public sealed class RoomMessagingService : IRoomMessagingService
                     command.RoomId,
                     sourceRoom is not null,
                     sourceMembership is not null,
-                    sourceRoom?.IsSharingBlocked ?? false));
+                    sourceRoom?.IsSharingBlocked ?? false,
+                    referencedByMessage));
                 OpStatus? refusal = decision switch
                 {
                     AttachmentForwardDecision.Allowed => null,

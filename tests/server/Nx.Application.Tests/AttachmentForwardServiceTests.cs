@@ -9,10 +9,13 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Storage;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Application.Storage;
 using Nx.Contracts.Storage;
+using Nx.Infrastructure.Storage;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -35,6 +38,7 @@ public sealed class AttachmentForwardServiceTests
     private readonly InMemoryChatStore _store;
     private readonly InMemoryStorageObjectStore _objects = new();
     private readonly ChatTestServices _chat;
+    private readonly HashSet<StorageObjectId> _referenced = [];
     private long _destinationSeqBefore;
 
     public AttachmentForwardServiceTests()
@@ -42,6 +46,7 @@ public sealed class AttachmentForwardServiceTests
         _store = new InMemoryChatStore(_time);
         this.Seed(_alice, "Alice", OrganizationRole.Owner);
         this.Seed(_bob, "Bob", OrganizationRole.Member);
+        _objects.ReferenceProbe = (_, id) => _referenced.Contains(id);
         _chat = ChatRoomServiceComposer.Create(_store, _identity, new MemberTargetValidationCharacterizationTests.RecordingRealtimePublisher(), _time, _objects);
     }
 
@@ -162,6 +167,75 @@ public sealed class AttachmentForwardServiceTests
         Assert.Equal(StorageObjectStatus.Committed, clone.Status);
         Assert.Equal(clone.Id, _store.GetStoredMessage(_organization, destination, forwarded.MessageId)!.AttachmentObjectId);
     }
+
+    [Fact]
+    public async Task SameRoomForward_OfReferencedObject_ClonesDistinctRowAndBothStayDownloadable()
+    {
+        (RoomId source, _, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+        SendMessageResult original = await this.SendOriginalAsync(source, sourceObject).ConfigureAwait(true);
+        Guid clientId = Guid.CreateVersion7();
+
+        SendMessageResult forwarded = await this.ForwardAsync(_alice, source, sourceObject.Id, clientId).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, forwarded.Status);
+        StorageObjectId cloneId = new(clientId);
+        StorageObjectRecord clone = (await _objects.GetObjectAsync(_organization, cloneId).ConfigureAwait(true))!;
+        Assert.NotEqual(sourceObject.Id, clone.Id);
+        Assert.Equal(source, clone.RoomId);
+        Assert.Equal(Key, clone.ObjectKey);
+        Assert.Equal(cloneId, _store.GetStoredMessage(_organization, source, forwarded.MessageId)!.AttachmentObjectId);
+        Assert.Equal(sourceObject.Id, _store.GetStoredMessage(_organization, source, original.MessageId)!.AttachmentObjectId);
+        Assert.Equal(OpStatus.Ok, (await this.DownloadAsync(sourceObject.Id).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await this.DownloadAsync(cloneId).ConfigureAwait(true)).Status);
+    }
+
+    [Fact]
+    public async Task SameRoomForward_RecallOfEitherMessage_LeavesTheOtherRowCommitted()
+    {
+        (RoomId source, _, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+        SendMessageResult original = await this.SendOriginalAsync(source, sourceObject).ConfigureAwait(true);
+        Guid clientId = Guid.CreateVersion7();
+        SendMessageResult forwarded = await this.ForwardAsync(_alice, source, sourceObject.Id, clientId).ConfigureAwait(true);
+
+        // Recalling the original retires only the source row (as the real store does).
+        Assert.Equal(OpStatus.Ok, await _chat.RecallMessageAsync(this.Ctx(_alice), source, original.MessageId).ConfigureAwait(true));
+        await _objects.CreatePendingObjectAsync(_organization, sourceObject with { Status = StorageObjectStatus.Recalled }).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, (await this.DownloadAsync(new StorageObjectId(clientId)).ConfigureAwait(true)).Status);
+        Assert.Equal(new StorageObjectId(clientId), _store.GetStoredMessage(_organization, source, forwarded.MessageId)!.AttachmentObjectId);
+
+        // And the other way around: recalling the forward retires only the clone row.
+        Assert.Equal(OpStatus.Ok, await _chat.RecallMessageAsync(this.Ctx(_alice), source, forwarded.MessageId).ConfigureAwait(true));
+        StorageObjectRecord clone = (await _objects.GetObjectAsync(_organization, new StorageObjectId(clientId)).ConfigureAwait(true))!;
+        await _objects.CreatePendingObjectAsync(_organization, clone with { Status = StorageObjectStatus.Recalled }).ConfigureAwait(true);
+        await _objects.CreatePendingObjectAsync(_organization, sourceObject).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, (await this.DownloadAsync(sourceObject.Id).ConfigureAwait(true)).Status);
+    }
+
+    [Fact]
+    public async Task SameRoomSend_OfUnreferencedObject_IsAnOrdinarySendWithoutClone()
+    {
+        (RoomId source, _, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+
+        SendMessageResult result = await this.ForwardAsync(_alice, source, sourceObject.Id, Guid.CreateVersion7()).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        Assert.Equal(1, _objects.CountObjects(_organization));
+        Assert.Equal(sourceObject.Id, _store.GetStoredMessage(_organization, source, result.MessageId)!.AttachmentObjectId);
+    }
+
+    private async Task<SendMessageResult> SendOriginalAsync(RoomId room, StorageObjectRecord obj)
+    {
+        SendMessageResult sent = await _chat.SendMessageAsync(
+            this.Ctx(_alice),
+            new SendMessageCommand { RoomId = room, ClientMessageId = Guid.CreateVersion7(), Body = "orig", AttachmentObjectId = obj.Id }).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, sent.Status);
+        _ = _referenced.Add(obj.Id);
+        return sent;
+    }
+
+    private Task<RequestObjectDownloadOutcome> DownloadAsync(StorageObjectId id)
+        => new StorageService(_objects, _store, _identity, new HmacKeccakStorageTicketSigner("forward-test-storage-secret-key-2026"), _time, "http://127.0.0.1:8080")
+            .RequestDownloadAsync(this.Ctx(_alice), id);
 
     private void AssertNothingWritten(RoomId destination)
     {

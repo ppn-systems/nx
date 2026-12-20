@@ -15,25 +15,27 @@ public sealed class AttachmentForwardPolicyTests
     private static readonly RoomId s_source = RoomId.NewVersion7();
     private static readonly RoomId s_destination = RoomId.NewVersion7();
 
-    public static TheoryData<AttachmentForwardDecision, string, bool, bool, bool> Table()
+    public static TheoryData<AttachmentForwardDecision, string, bool, bool, bool, bool> Table()
     {
-        TheoryData<AttachmentForwardDecision, string, bool, bool, bool> data = [];
-        data.Add(AttachmentForwardDecision.Allowed, "committed", true, true, false);
-        data.Add(AttachmentForwardDecision.NotAForward, "destination", false, false, true);
-        data.Add(AttachmentForwardDecision.ObjectUnavailable, "none", true, true, false);
-        data.Add(AttachmentForwardDecision.ObjectUnavailable, "pending", true, true, false);
-        data.Add(AttachmentForwardDecision.ObjectUnavailable, "recalled", true, true, false);
-        data.Add(AttachmentForwardDecision.ObjectUnavailable, "pendingdelete", true, true, false);
-        data.Add(AttachmentForwardDecision.ObjectUnavailable, "noroom", true, true, false);
-        data.Add(AttachmentForwardDecision.WrongPurpose, "omni", true, true, false);
-        data.Add(AttachmentForwardDecision.SourceRoomUnavailable, "committed", false, false, false);
-        data.Add(AttachmentForwardDecision.SourceNotMember, "committed", true, false, false);
-        data.Add(AttachmentForwardDecision.SourceSharingBlocked, "committed", true, true, true);
+        TheoryData<AttachmentForwardDecision, string, bool, bool, bool, bool> data = [];
+        data.Add(AttachmentForwardDecision.Allowed, "committed", true, true, false, false);
+        data.Add(AttachmentForwardDecision.NotAForward, "destination", false, false, true, false);
+        data.Add(AttachmentForwardDecision.Allowed, "destination", true, true, false, true);
+        data.Add(AttachmentForwardDecision.SourceSharingBlocked, "destination", true, true, true, true);
+        data.Add(AttachmentForwardDecision.ObjectUnavailable, "none", true, true, false, false);
+        data.Add(AttachmentForwardDecision.ObjectUnavailable, "pending", true, true, false, false);
+        data.Add(AttachmentForwardDecision.ObjectUnavailable, "recalled", true, true, false, false);
+        data.Add(AttachmentForwardDecision.ObjectUnavailable, "pendingdelete", true, true, false, false);
+        data.Add(AttachmentForwardDecision.ObjectUnavailable, "noroom", true, true, false, false);
+        data.Add(AttachmentForwardDecision.WrongPurpose, "omni", true, true, false, false);
+        data.Add(AttachmentForwardDecision.SourceRoomUnavailable, "committed", false, false, false, false);
+        data.Add(AttachmentForwardDecision.SourceNotMember, "committed", true, false, false, false);
+        data.Add(AttachmentForwardDecision.SourceSharingBlocked, "committed", true, true, true, false);
         // Precedence rows: the first failing rule wins.
-        data.Add(AttachmentForwardDecision.ObjectUnavailable, "recalled", true, true, true);
-        data.Add(AttachmentForwardDecision.SourceNotMember, "committed", true, false, true);
-        data.Add(AttachmentForwardDecision.WrongPurpose, "omni", true, false, true);
-        data.Add(AttachmentForwardDecision.SourceRoomUnavailable, "committed", false, false, true);
+        data.Add(AttachmentForwardDecision.ObjectUnavailable, "recalled", true, true, true, false);
+        data.Add(AttachmentForwardDecision.SourceNotMember, "committed", true, false, true, false);
+        data.Add(AttachmentForwardDecision.WrongPurpose, "omni", true, false, true, false);
+        data.Add(AttachmentForwardDecision.SourceRoomUnavailable, "committed", false, false, true, false);
         return data;
     }
 
@@ -44,8 +46,9 @@ public sealed class AttachmentForwardPolicyTests
         string objectKind,
         bool sourceFound,
         bool member,
-        bool blocked)
-        => Assert.Equal(expected, AttachmentForwardPolicy.Evaluate(new AttachmentForwardFacts(s_organization, FromKind(objectKind), s_destination, sourceFound, member, blocked)));
+        bool blocked,
+        bool referenced)
+        => Assert.Equal(expected, AttachmentForwardPolicy.Evaluate(new AttachmentForwardFacts(s_organization, FromKind(objectKind), s_destination, sourceFound, member, blocked, referenced)));
 
     [Fact]
     public void Evaluate_ObjectInOtherOrganization_IsObjectUnavailable()
@@ -54,14 +57,14 @@ public sealed class AttachmentForwardPolicyTests
 
         Assert.Equal(
             AttachmentForwardDecision.ObjectUnavailable,
-            AttachmentForwardPolicy.Evaluate(new AttachmentForwardFacts(s_organization, other, s_destination, true, true, false)));
+            AttachmentForwardPolicy.Evaluate(new AttachmentForwardFacts(s_organization, other, s_destination, true, true, false, false)));
     }
 
     [Fact]
     public void Evaluate_SameRoom_IsNotAForward()
         => Assert.Equal(
             AttachmentForwardDecision.NotAForward,
-            AttachmentForwardPolicy.Evaluate(new AttachmentForwardFacts(s_organization, Obj(room: s_destination), s_destination, false, false, true)));
+            AttachmentForwardPolicy.Evaluate(new AttachmentForwardFacts(s_organization, Obj(room: s_destination), s_destination, false, false, true, false)));
 
     private static StorageObjectRecord? FromKind(string kind) => kind switch
     {

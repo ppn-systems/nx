@@ -12,10 +12,12 @@ namespace Nx.Domain.Storage;
 /// <param name="SourceRoomFound">Whether the room the object belongs to exists in the caller organization.</param>
 /// <param name="CallerIsActiveSourceMember">Whether the caller is an active member of the source room.</param>
 /// <param name="SourceSharingBlocked">Whether the source room blocks sharing.</param>
+/// <param name="ObjectReferencedByMessage">Whether a message already references the object (a same-room resend of it is then a forward too).</param>
 public readonly record struct AttachmentForwardFacts(
     OrganizationId OrganizationId,
     StorageObjectRecord? StorageObject,
     RoomId DestinationRoomId,
     bool SourceRoomFound,
     bool CallerIsActiveSourceMember,
-    bool SourceSharingBlocked);
+    bool SourceSharingBlocked,
+    bool ObjectReferencedByMessage);

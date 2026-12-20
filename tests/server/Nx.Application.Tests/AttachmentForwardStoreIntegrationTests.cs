@@ -48,6 +48,18 @@ public sealed class AttachmentForwardStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task IsObjectReferencedByMessage_ReflectsMessageAttachmentColumn()
+    {
+        (OrganizationId organization, RoomId source, _, MemberId member, Guid sourceId) = await this.ArrangeAsync("refs", 2).ConfigureAwait(true);
+        Assert.False(await _store.IsObjectReferencedByMessageAsync(organization, new StorageObjectId(sourceId)).ConfigureAwait(true));
+
+        Nx.Abstractions.Persistence.Chat.ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(source, member, "with file")).ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE message SET attachment_object_id = '{sourceId}' WHERE organization_id = '{organization.Value}' AND id = '{sent.Message!.Id.Value}';").ConfigureAwait(true);
+
+        Assert.True(await _store.IsObjectReferencedByMessageAsync(organization, new StorageObjectId(sourceId)).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task Clone_RecalledSource_ReturnsFalse()
     {
         (OrganizationId organization, _, RoomId destination, MemberId member, Guid sourceId) = await this.ArrangeAsync("recalled", 2).ConfigureAwait(true);
