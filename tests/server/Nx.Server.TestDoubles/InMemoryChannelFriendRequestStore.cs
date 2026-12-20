@@ -131,7 +131,7 @@ public sealed class InMemoryChannelFriendRequestStore : IChannelFriendRequestSto
     }
 
     /// <inheritdoc />
-    public async Task<int> ExpireStaleAsync(OrganizationId organizationId, Guid channelAccountId, DateTimeOffset nowUtc, TimeSpan commandLifetime, TimeSpan grace, CancellationToken ct = default)
+    public async Task<int> ExpireStaleAsync(OrganizationId organizationId, Guid? channelAccountId, DateTimeOffset nowUtc, TimeSpan commandLifetime, TimeSpan grace, CancellationToken ct = default)
     {
         List<Guid> expired = [];
         lock (_gate)
@@ -140,7 +140,7 @@ public sealed class InMemoryChannelFriendRequestStore : IChannelFriendRequestSto
             {
                 ChannelFriendRequestRecord r = _rows[i];
                 if (r.OrganizationId == organizationId
-                    && r.ChannelAccountId == channelAccountId
+                    && (channelAccountId is null || r.ChannelAccountId == channelAccountId)
                     && r.Status == ChannelFriendRequestStatus.Pending
                     && r.CreatedAt <= nowUtc - commandLifetime - grace)
                 {

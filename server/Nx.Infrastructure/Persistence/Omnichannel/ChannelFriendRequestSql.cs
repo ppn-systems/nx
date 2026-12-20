@@ -56,14 +56,14 @@ internal static class ChannelFriendRequestSql
         WITH expired_command AS (
             UPDATE omni_connector_command
             SET state = $5::smallint, result = '{"status":"expired"}'::jsonb, updated_at = $8::timestamptz
-            WHERE organization_id = $1::uuid AND channel_account_id = $2::uuid
+            WHERE organization_id = $1::uuid AND ($2::uuid IS NULL OR channel_account_id = $2::uuid)
               AND kind IN ($3::smallint, $4::smallint)
               AND state IN ($6::smallint, $7::smallint)
               AND expires_at <= $9::timestamptz
             RETURNING id)
         UPDATE omni_channel_friend_request
         SET status = $10::smallint, error_code = $11::text, updated_at = $8::timestamptz
-        WHERE organization_id = $1::uuid AND channel_account_id = $2::uuid
+        WHERE organization_id = $1::uuid AND ($2::uuid IS NULL OR channel_account_id = $2::uuid)
           AND status = $12::smallint
           AND created_at <= $13::timestamptz;
         """;

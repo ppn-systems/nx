@@ -98,7 +98,8 @@ internal sealed class HostWorkers : IDisposable
             routing,
             TimeProvider.System,
             TimeSpan.FromSeconds(15),
-            loggerFactory.CreateLogger<OmnichannelRoutingWorker>());
+            loggerFactory.CreateLogger<OmnichannelRoutingWorker>(),
+            new Nx.Infrastructure.Persistence.Omnichannel.PostgresChannelFriendRequestStore(dataSource));
         OmnichannelEventRelay eventRelay = new(
             omnichannelStores.Accounts,
             omnichannelStores.Commands,

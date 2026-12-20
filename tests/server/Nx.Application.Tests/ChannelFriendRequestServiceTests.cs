@@ -595,7 +595,7 @@ public sealed class ChannelFriendRequestServiceTests
         public Task<ChannelFriendBlockStreak> GetBlockStreakAsync(OrganizationId organizationId, Guid channelAccountId, DateTimeOffset sinceUtc, System.Threading.CancellationToken ct = default)
             => Task.FromResult(new ChannelFriendBlockStreak(0, null));
 
-        public Task<int> ExpireStaleAsync(OrganizationId organizationId, Guid channelAccountId, DateTimeOffset nowUtc, TimeSpan commandLifetime, TimeSpan grace, System.Threading.CancellationToken ct = default)
+        public Task<int> ExpireStaleAsync(OrganizationId organizationId, Guid? channelAccountId, DateTimeOffset nowUtc, TimeSpan commandLifetime, TimeSpan grace, System.Threading.CancellationToken ct = default)
             => Task.FromResult(0);
 
         public Task<bool> SetOutcomeAsync(OrganizationId organizationId, Guid id, ChannelFriendRequestStatus status, string? providerUserId, string? errorCode, DateTimeOffset nowUtc, System.Threading.CancellationToken ct = default)

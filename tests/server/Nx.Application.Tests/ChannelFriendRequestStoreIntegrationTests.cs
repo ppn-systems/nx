@@ -186,6 +186,17 @@ public sealed class ChannelFriendRequestStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_connector_command WHERE organization_id = '{alpha.Value}' AND id = '{freshAlpha}' AND state = 1 AND result::text LIKE '%84912345678%';").ConfigureAwait(true));
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_connector_command WHERE organization_id = '{beta.Value}' AND id = '{staleBeta}' AND state = 1 AND result::text LIKE '%84912345678%';").ConfigureAwait(true));
 
+        // The organization-wide variant (no channel account filter, used by the Host sweep) expires the rest of that organization only.
+        Guid secondAccount = Guid.CreateVersion7();
+        await this.ExecAsync($"INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id) VALUES ('{alpha.Value}', '{secondAccount}', 1, 'Zalo two', 2, '{memberAlpha.Value}');").ConfigureAwait(true);
+        Guid otherAccountStale = await this.SeedPendingAsync(alpha, memberAlpha, secondAccount, s_now).ConfigureAwait(true);
+        int swept = await _store.ExpireStaleAsync(alpha, null, later.AddMinutes(5), ChannelFriendRequestPolicy.CommandLifetime, ChannelFriendRequestPolicy.ExpiryGrace).ConfigureAwait(true);
+        Assert.Equal(2, swept);
+        Assert.Equal(ChannelFriendRequestStatus.Failed, (await _store.GetAsync(alpha, otherAccountStale).ConfigureAwait(true))!.Status);
+        Assert.Equal(ChannelFriendRequestStatus.Failed, (await _store.GetAsync(alpha, freshAlpha).ConfigureAwait(true))!.Status);
+        Assert.Equal(ChannelFriendRequestStatus.Pending, await this.ReadAsAdminAsync(beta, staleBeta).ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_connector_command WHERE organization_id = '{alpha.Value}' AND result::text LIKE '%84912345678%';").ConfigureAwait(true));
+
         // The expired row still counts against the daily cap (fail-closed).
         Assert.Equal(ChannelFriendReservation.Reserved, await _store.TryReserveAsync(Row(alpha, memberAlpha, accountAlpha, ChannelFriendRequestKind.Lookup), 3, later).ConfigureAwait(true));
         Assert.Equal(ChannelFriendReservation.DailyCapReached, await _store.TryReserveAsync(Row(alpha, memberAlpha, accountAlpha, ChannelFriendRequestKind.Lookup), 3, later).ConfigureAwait(true));

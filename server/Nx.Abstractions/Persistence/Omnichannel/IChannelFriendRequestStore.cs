@@ -29,13 +29,13 @@ public interface IChannelFriendRequestStore
     Task<ChannelFriendBlockStreak> GetBlockStreakAsync(OrganizationId organizationId, Guid channelAccountId, DateTimeOffset sinceUtc, CancellationToken ct = default);
 
     /// <summary>
-    /// Host-side expiry that does not depend on the connector. For one channel account it moves every still pending row older than
+    /// Host-side expiry that does not depend on the connector. For one channel account (or, when <paramref name="channelAccountId"/> is <see langword="null"/>, every channel account of the organization, as the periodic Host sweep does) it moves every still pending row older than
     /// <paramref name="commandLifetime"/> plus <paramref name="grace"/> to <see cref="ChannelFriendRequestStatus.Failed"/> with error code
     /// <c>expired</c>, and in the same transaction expires its unfinished connector command and overwrites that command's request payload
     /// (which carries the phone number). The expired row still counts against the daily cap and the cooldown, fail-closed, because the
     /// command may have reached the provider. Returns the number of rows expired.
     /// </summary>
-    Task<int> ExpireStaleAsync(OrganizationId organizationId, Guid channelAccountId, DateTimeOffset nowUtc, TimeSpan commandLifetime, TimeSpan grace, CancellationToken ct = default);
+    Task<int> ExpireStaleAsync(OrganizationId organizationId, Guid? channelAccountId, DateTimeOffset nowUtc, TimeSpan commandLifetime, TimeSpan grace, CancellationToken ct = default);
 
     /// <summary>
     /// Moves a still pending row to a final status. Returns <see langword="false"/> when the row is absent in that

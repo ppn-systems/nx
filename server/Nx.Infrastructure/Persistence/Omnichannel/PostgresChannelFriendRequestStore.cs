@@ -208,7 +208,7 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
     }
 
     /// <inheritdoc />
-    public async Task<int> ExpireStaleAsync(OrganizationId organizationId, Guid channelAccountId, DateTimeOffset nowUtc, TimeSpan commandLifetime, TimeSpan grace, CancellationToken ct = default)
+    public async Task<int> ExpireStaleAsync(OrganizationId organizationId, Guid? channelAccountId, DateTimeOffset nowUtc, TimeSpan commandLifetime, TimeSpan grace, CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
             .OpenAsync(_dataSource, organizationId, ct)
