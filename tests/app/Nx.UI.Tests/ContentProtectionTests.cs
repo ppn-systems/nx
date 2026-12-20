@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Microsoft.Extensions.Time.Testing;
@@ -24,6 +25,7 @@ namespace Nx.UI.Tests;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Justification = "The fixture owns and disposes the shell and the showcase session.")]
+[Collection("Headless")]
 public sealed class ContentProtectionTests
 {
     private const nint Handle = 42;
@@ -134,17 +136,25 @@ public sealed class ContentProtectionTests
     }
 
     [Fact]
-    public void DesktopService_WindowHandleDescriptorNotHwndOrNsWindow_DoesNotCallExclusion()
+    public async Task DesktopService_WindowHandleDescriptorNotHwndOrNsWindow_DoesNotCallExclusion()
     {
-        FakeExclusion exclusion = new();
-        static Window? None() => null;
-        DesktopContentProtectionService noWindow = new(None, exclusion);
-        DesktopContentProtectionService x11 = new(static () => ("XID", Handle), exclusion, static a => a());
+        bool applied = await SharedHeadlessSession.Instance.Dispatch(
+            () =>
+            {
+                FakeExclusion exclusion = new();
+                static Window? None() => null;
+                DesktopContentProtectionService noWindow = new(None, exclusion);
+                DesktopContentProtectionService x11 = new(static () => ("XID", Handle), exclusion, static a => a());
 
-        noWindow.SetProtected(true, "cover");
-        x11.SetProtected(true, "cover");
+                noWindow.SetProtected(true, "cover");
+                x11.SetProtected(true, "cover");
 
-        Assert.Empty(exclusion.Calls);
+                Assert.Empty(exclusion.Calls);
+                return true;
+            },
+            CancellationToken.None);
+
+        Assert.True(applied);
     }
 
     [Fact]

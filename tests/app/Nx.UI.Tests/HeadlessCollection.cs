@@ -4,7 +4,10 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Xunit;
 
@@ -70,5 +73,42 @@ internal static class HeadlessWindows
                 Dispatcher.UIThread.RunJobs();
             },
             CancellationToken.None).GetAwaiter().GetResult();
+    }
+}
+
+/// <summary>Avalonia application used by the shared headless session.</summary>
+internal sealed class HeadlessTestApp : Application
+{
+    public override void Initialize() => this.Styles.Add(new FluentTheme());
+
+    public static AppBuilder BuildAvaloniaApp()
+        => AppBuilder.Configure<HeadlessTestApp>()
+            .UseSkia()
+            .WithInterFont()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions
+            {
+                UseHeadlessDrawing = false,
+            });
+}
+
+/// <summary>
+/// One headless Avalonia session shared by the tests in this file group. Avalonia caches styled objects
+/// (brushes, text decorations, compositor resources) on the thread of the first session that touches them,
+/// so a fresh session per test makes later renders throw "different thread owns it" depending on test order.
+/// </summary>
+internal static class SharedHeadlessSession
+{
+    private static readonly Lazy<HeadlessUnitTestSession> s_session =
+        new(() => HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp)), LazyThreadSafetyMode.ExecutionAndPublication);
+
+    public static HeadlessUnitTestSession Instance => s_session.Value;
+
+    /// <summary>Disposes the session only if a test created it; called once by <see cref="HeadlessSessionFixture"/>.</summary>
+    public static void DisposeIfCreated()
+    {
+        if (s_session.IsValueCreated)
+        {
+            s_session.Value.Dispose();
+        }
     }
 }
