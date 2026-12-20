@@ -182,7 +182,7 @@ public sealed class ZaloMediaKindTests
     {
         ScriptedHandler handler = Serving(MediaBytes.Png);
 
-        ZaloInboundAttachment result = await this.RehostAsync(this.Rehoster(handler), "chat.sticker").ConfigureAwait(true);
+        ZaloInboundAttachment result = await this.RehostAsync(this.Rehoster(handler), "chat.recommended").ConfigureAwait(true);
 
         AssertPlaceholder(result);
         Assert.Empty(handler.Requested);
@@ -251,12 +251,13 @@ public sealed class ZaloMediaKindTests
     [InlineData("chat.video.msg", "Video")]
     [InlineData("chat.voice", "Audio")]
     [InlineData("share.file", "Document")]
+    [InlineData("chat.sticker", "Image")]
     public void KindFor_MapsTheProviderTypes(string type, string expected)
         => Assert.Equal(expected, ZaloMediaRehoster.KindFor(type)?.ToString());
 
     [Fact]
     public void KindFor_UnknownType_IsNull()
-        => Assert.Null(ZaloMediaRehoster.KindFor("chat.sticker"));
+        => Assert.Null(ZaloMediaRehoster.KindFor("chat.recommended"));
 
     private sealed class CapturingLogger : ILogger
     {

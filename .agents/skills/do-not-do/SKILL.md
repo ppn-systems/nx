@@ -70,6 +70,9 @@ The full mechanics live in the owning skill. Where an owner reads "… domain sk
 | Send to a customer (Zalo/Facebook) automatically without a human agent action | Agent-triggered sends only. Auto-replies or bots require a designed, ADR-approved feature with opt-in and audit | `omnichannel` |
 | Process a Facebook webhook without verifying `X-Hub-Signature-256` over the raw body | Verify the HMAC first, reject on mismatch, then deserialize | `omnichannel` |
 | Support FB comments, Instagram, or Zalo OA in v1 | Messenger messages and Zalo personal accounts only (OA later) | `omnichannel` |
+| Do bulk or marketing sends, bots/auto-replies, contact-list scraping, bulk phone-lookup sweeps, or Zalo group administration | Allowed Zalo scope is the list in the `omnichannel` skill (groups receive/reply/members, manual capped friend requests and find-by-phone, pin/mute/labels sync default off); anything else needs an owner decision | `omnichannel` |
+| Branch on `ChannelKind` (or a provider name) in Domain, Application, Handlers, Host, clients or the shared connector runtime | Add a field to `ChannelCapabilitiesTable` and read the capability; a new platform is a table row plus a connector satellite | `omnichannel` |
+| Add an HTTP webhook for a new platform to `Nx.Sidecar` | Requires an explicit owner amendment of `AGENTS.md`; today the Sidecar serves Facebook only | `omnichannel` |
 | Store Zalo session credentials or FB page tokens in plaintext or in the repo | Encrypt them at rest in a secret store, scoped per organization | `omnichannel` |
 
 ## Repo & process

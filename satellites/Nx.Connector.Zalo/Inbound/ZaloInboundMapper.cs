@@ -23,6 +23,9 @@ internal enum InboundOutcome
     Enqueued,
     Duplicate,
     DroppedGroup,
+
+    /// <summary>A backfilled non-text history entry; skipped because its content is unparsed provider JSON.</summary>
+    SkippedHistory,
 }
 
 /// <summary>
@@ -35,13 +38,15 @@ internal sealed class ZaloInboundMapper
     private readonly ILogger _logger;
     private readonly ZaloMediaRehoster? _media;
     private readonly ZaloAvatarRefresher? _avatars;
+    private readonly ZaloContentShapeLog? _shapeLog;
     private long _droppedGroups;
 
     /// <param name="inboundEvents">Inbound event inbox store.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="media">Re-hosts attachments; when <see langword="null"/> attachments keep their type but no object (placeholder).</param>
     /// <param name="avatars">Keeps contact avatars re-hosted; optional.</param>
-    public ZaloInboundMapper(IInboundEventStore inboundEvents, ILogger logger, ZaloMediaRehoster? media = null, ZaloAvatarRefresher? avatars = null)
+    /// <param name="shapeLog">Names-only shape log of unclassified content; optional (default off).</param>
+    public ZaloInboundMapper(IInboundEventStore inboundEvents, ILogger logger, ZaloMediaRehoster? media = null, ZaloAvatarRefresher? avatars = null, ZaloContentShapeLog? shapeLog = null)
     {
         ArgumentNullException.ThrowIfNull(inboundEvents);
         ArgumentNullException.ThrowIfNull(logger);
@@ -49,6 +54,7 @@ internal sealed class ZaloInboundMapper
         _logger = logger;
         _media = media;
         _avatars = avatars;
+        _shapeLog = shapeLog;
     }
 
     public long DroppedGroups => Interlocked.Read(ref _droppedGroups);
@@ -61,7 +67,7 @@ internal sealed class ZaloInboundMapper
     }
 
     /// <summary>
-    /// Maps a message to its version 2 payload; <see langword="null"/> for group threads (not supported in v1). Never copies <c>RawJson</c>
+    /// Maps a message to its version 2 payload; <see langword="null"/> for group threads (not supported in v1) and for skipped history entries. Never copies <c>RawJson</c>
     /// and never carries a provider URL: <paramref name="rehosted"/> holds the already re-hosted attachments (empty ids when re-hosting
     /// was skipped or failed).
     /// </summary>
@@ -73,7 +79,13 @@ internal sealed class ZaloInboundMapper
             return null;
         }
 
-        IReadOnlyList<ZaloInboundAttachment> attachments = rehosted ?? PlaceholderAttachments(message);
+        ZaloClassifiedContent classified = ZaloContentClassifier.Classify(message);
+        if (classified.Kind == ZaloContentKind.SkippedHistory)
+        {
+            return null;
+        }
+
+        IReadOnlyList<ZaloInboundAttachment> attachments = rehosted ?? PlaceholderAttachments(classified.Attachments);
 
         _ = long.TryParse(message.TimestampMs, NumberStyles.None, CultureInfo.InvariantCulture, out long timestamp);
         return new ZaloInboundPayload(
@@ -83,22 +95,19 @@ internal sealed class ZaloInboundMapper
             message.DisplayName ?? string.Empty,
             message.MsgId ?? string.Empty,
             message.CliMsgId ?? string.Empty,
-            message.MsgType ?? string.Empty,
+            classified.MsgType,
             timestamp,
             message.IsSelf,
-            message.Content as string,
+            classified.Text,
             attachments);
     }
 
-    private static List<ZaloInboundAttachment> PlaceholderAttachments(ZaloMessageEvent message)
+    private static List<ZaloInboundAttachment> PlaceholderAttachments(IReadOnlyList<ZaloAttachment> provided)
     {
         List<ZaloInboundAttachment> attachments = [];
-        if (message.Attachments is { } provided)
+        foreach (ZaloAttachment attachment in provided)
         {
-            foreach (ZaloAttachment attachment in provided)
-            {
-                attachments.Add(new ZaloInboundAttachment(string.Empty, attachment.FileName ?? string.Empty, attachment.Type ?? string.Empty));
-            }
+            attachments.Add(new ZaloInboundAttachment(string.Empty, attachment.FileName ?? string.Empty, attachment.Type ?? string.Empty));
         }
 
         return attachments;
@@ -118,7 +127,7 @@ internal sealed class ZaloInboundMapper
             history.ThreadId,
             history.IsGroup ? ZaloThreadType.Group : ZaloThreadType.User,
             history.Timestamp.ToString(CultureInfo.InvariantCulture),
-            history.Content,
+            new ZaloHistoryContent(history.Content ?? string.Empty),
             [],
             history.IsSelf,
             null,
@@ -142,9 +151,16 @@ internal sealed class ZaloInboundMapper
             return InboundOutcome.DroppedGroup;
         }
 
+        ZaloClassifiedContent classified = ZaloContentClassifier.Classify(message);
+        _shapeLog?.Record(message, classified);
+        if (classified.Kind == ZaloContentKind.SkippedHistory)
+        {
+            return InboundOutcome.SkippedHistory;
+        }
+
         // Media work happens before the event insert; a duplicate insert may leave an orphan object, which is acceptable.
         IReadOnlyList<ZaloInboundAttachment>? rehosted = null;
-        if (_media is not null && message.Attachments is { Count: > 0 } provided)
+        if (_media is not null && classified.Attachments is { Count: > 0 } provided)
         {
             List<ZaloInboundAttachment> stored = new(provided.Count);
             foreach (ZaloAttachment attachment in provided)
