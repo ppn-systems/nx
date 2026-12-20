@@ -67,15 +67,7 @@ public sealed partial class SocketWorkspaceSession : ILocalCacheWorkspaceSession
         try
         {
             Guid roomId = stored.Message.RoomId;
-            await _store.UpsertMessagesAsync(roomId, [stored], CancellationToken.None).ConfigureAwait(false);
-
-            // The room event stream is gapless: only a contiguous mod_seq may advance the cursor,
-            // otherwise the next delta sync catches up from the old cursor.
-            long current = await _store.GetHighestModSeqAsync(roomId, CancellationToken.None).ConfigureAwait(false);
-            if (stored.ModSeq == current + 1)
-            {
-                await _store.SetHighestModSeqAsync(roomId, stored.ModSeq, CancellationToken.None).ConfigureAwait(false);
-            }
+            _ = await _store.UpsertPushedMessageAsync(roomId, stored, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

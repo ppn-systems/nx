@@ -128,6 +128,24 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
+    public Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        lock (_lock)
+        {
+            this.UpsertCore(roomId, [message]);
+            long current = _modSeq.TryGetValue(roomId, out long value) ? value : 0L;
+            if (message.ModSeq != current + 1)
+            {
+                return Task.FromResult(false);
+            }
+
+            _modSeq[roomId] = message.ModSeq;
+            return Task.FromResult(true);
+        }
+    }
+
+    /// <inheritdoc />
     public Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(messages);
