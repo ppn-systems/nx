@@ -54,7 +54,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         _openExternalLink = openExternalLink;
         _isSharingBlocked = isSharingBlocked ?? (static () => false);
         this.PhotosVideosTab = new SharedMediaTabViewModel(localization, time, supportsSearch: false);
-        this.FilesTab = new SharedMediaTabViewModel(localization, time, supportsSearch: true);
+        this.FilesTab = new SharedMediaTabViewModel(localization, time, supportsSearch: true, supportsTypeFilter: true);
         this.LinksTab = new SharedMediaTabViewModel(localization, time, supportsSearch: true);
     }
 
@@ -122,6 +122,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
                 string ts = RelativeTimeFormatter.FormatShort(m.CreatedAtUtc, now, _loc);
                 if (m.Attachment is { } att)
                 {
+                    SharedMediaKind kind = SharedMediaKindClassifier.Classify(att.ContentType, att.FileName, att.IsImage);
                     SharedMediaEntryViewModel entry = new(
                         m.MessageId,
                         att.ObjectId,
@@ -137,9 +138,11 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
                         isSharingBlocked: _isSharingBlocked,
                         senderId: m.SenderId,
                         isMine: m.IsMine,
-                        createdAtUtc: m.CreatedAtUtc);
+                        createdAtUtc: m.CreatedAtUtc,
+                        kind: kind,
+                        senderColorIndex: m.SenderColorIndex);
 
-                    if (att.IsImage)
+                    if (kind is SharedMediaKind.Image or SharedMediaKind.Video)
                     {
                         photos.Add(entry);
                     }
@@ -177,7 +180,8 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
                             onOpenExternalLink: _openExternalLink,
                             senderId: m.SenderId,
                             isMine: m.IsMine,
-                            createdAtUtc: m.CreatedAtUtc));
+                            createdAtUtc: m.CreatedAtUtc,
+                            senderColorIndex: m.SenderColorIndex));
                     }
                 }
             }

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
@@ -67,7 +68,7 @@ public sealed class RoomSharedMediaViewModelTests
             CreatedAtUtc = s_now.AddMinutes(-seq),
         };
 
-    private static ChatAttachmentPreview Att(string name, bool image)
+    private static ChatAttachmentPreview Att(string name, bool image, string contentType = "")
         => new()
         {
             ObjectId = Guid.NewGuid(),
@@ -76,6 +77,7 @@ public sealed class RoomSharedMediaViewModelTests
             PreviewTitle = name,
             PreviewSummary = string.Empty,
             IsImage = image,
+            ContentType = contentType,
         };
 
     [Fact]
@@ -230,5 +232,103 @@ public sealed class RoomSharedMediaViewModelTests
 
         Assert.False(entry.CanDownload);
         Assert.Contains(nameof(SharedMediaEntryViewModel.CanDownload), raised);
+    }
+
+    [Theory]
+    [InlineData("video/mp4", "a.bin")]
+    [InlineData("", "clip.MOV")]
+    [InlineData("video/webm", "x")]
+    public void Rebuild_VideoAttachments_LandInPhotosVideos_NotFiles(string contentType, string fileName)
+    {
+        Harness h = new() { Messages = [Msg(1, att: Att(fileName, false, contentType))] };
+
+        h.Vm.Rebuild(s_roomId);
+
+        SharedMediaEntryViewModel entry = Assert.Single(h.Vm.PhotosVideos);
+        Assert.Empty(h.Vm.Files);
+        Assert.True(h.Vm.HasPhotosVideos);
+        Assert.False(h.Vm.HasFiles);
+        Assert.Same(entry, h.Vm.PhotosVideosTab.Groups[0].Items[0]);
+        Assert.Equal(SharedMediaKind.Video, entry.Kind);
+        Assert.True(entry.IsVideo);
+        Assert.False(entry.ShowImagePlaceholder);
+    }
+
+    [Fact]
+    public void Rebuild_VideoEntry_OpenItem_DoesNotOpenTheImagePreview()
+    {
+        Harness h = new() { Messages = [Msg(1, att: Att("clip.mp4", false, "video/mp4"))] };
+        h.Vm.Rebuild(s_roomId);
+
+        h.Vm.PhotosVideos[0].OpenItemCommand.Execute(null);
+
+        Assert.Empty(h.Previews);
+    }
+
+    [Fact]
+    public void Rebuild_DocumentAttachments_StayInFiles_WithTheirKind()
+    {
+        Harness h = new()
+        {
+            Messages =
+            [
+                Msg(1, att: Att("a.pdf", false)), Msg(2, att: Att("b.docx", false)), Msg(3, att: Att("c.pptx", false)),
+                Msg(4, att: Att("d.xlsx", false)), Msg(5, att: Att("e.zip", false)),
+            ],
+        };
+
+        h.Vm.Rebuild(s_roomId);
+
+        Assert.Empty(h.Vm.PhotosVideos);
+        Assert.Equal(
+            [SharedMediaKind.Other, SharedMediaKind.Excel, SharedMediaKind.PowerPoint, SharedMediaKind.Word, SharedMediaKind.Pdf],
+            h.Vm.Files.Select(f => f.Kind).ToArray());
+    }
+
+    [Fact]
+    public void Rebuild_ImagesAndVideos_ShareOnePhotosVideosListNewestFirst()
+    {
+        Harness h = new() { Messages = [Msg(1, att: Att("old.png", true)), Msg(2, att: Att("mid.mp4", false, "video/mp4")), Msg(3, att: Att("new.png", true))] };
+
+        h.Vm.Rebuild(s_roomId);
+
+        Assert.Equal(["new.png", "mid.mp4", "old.png"], h.Vm.PhotosVideos.Select(p => p.FileName));
+        Assert.Equal(3, h.Vm.PhotosVideosPreview.Count);
+    }
+
+    [Fact]
+    public void FilesTab_TypeFilter_KeepsTheSameEntryInstances_SoSharingBlockedStillReachesThem()
+    {
+        Harness h = new() { Messages = [Msg(1, att: Att("a.pdf", false)), Msg(2, att: Att("b.docx", false))] };
+        h.Vm.Rebuild(s_roomId);
+        h.Vm.FilesTab.SelectedType = h.Vm.FilesTab.TypeOptions.Single(o => o.Kind == SharedMediaKind.Pdf);
+        SharedMediaEntryViewModel visible = Assert.Single(h.Vm.FilesTab.Groups.SelectMany(g => g.Items));
+        List<string?> raised = [];
+        visible.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        Assert.True(visible.CanDownload);
+
+        h.Blocked = true;
+        h.Vm.NotifySharingBlockedChanged();
+
+        Assert.False(visible.CanDownload);
+        Assert.Contains(nameof(SharedMediaEntryViewModel.CanDownload), raised);
+    }
+
+    [Fact]
+    public void Rebuild_OtherRoom_ResetsTypeCustomRangeAndSenderQuery()
+    {
+        Harness h = new() { Messages = [Msg(1, att: Att("a.pdf", false))] };
+        h.Vm.Rebuild(s_roomId);
+        h.Vm.FilesTab.SelectedType = h.Vm.FilesTab.TypeOptions[1];
+        h.Vm.FilesTab.SelectedTime = h.Vm.FilesTab.TimeOptions[^1];
+        h.Vm.FilesTab.CustomFrom = new DateTime(2026, 12, 1);
+        h.Vm.FilesTab.SenderQuery = "x";
+
+        h.Vm.Rebuild(Guid.NewGuid());
+
+        Assert.Same(h.Vm.FilesTab.TypeOptions[0], h.Vm.FilesTab.SelectedType);
+        Assert.Null(h.Vm.FilesTab.CustomFrom);
+        Assert.Equal(string.Empty, h.Vm.FilesTab.SenderQuery);
+        Assert.False(h.Vm.FilesTab.IsCustomRange);
     }
 }

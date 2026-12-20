@@ -19,17 +19,28 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
     private readonly TimeProvider _time;
     private readonly SharedMediaSenderOption _allSenders;
     private readonly SharedMediaTimeOption _allTime;
+    private readonly SharedMediaTypeOption _allTypes;
     private IReadOnlyList<SharedMediaEntryViewModel> _source = [];
     private readonly bool _initialized;
 
     /// <summary>Initializes a new <see cref="SharedMediaTabViewModel"/>.</summary>
-    public SharedMediaTabViewModel(LocalizationService localization, TimeProvider time, bool supportsSearch)
+    public SharedMediaTabViewModel(LocalizationService localization, TimeProvider time, bool supportsSearch, bool supportsTypeFilter = false)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
         _loc = localization;
         _time = time;
         this.SupportsSearch = supportsSearch;
+        this.SupportsTypeFilter = supportsTypeFilter;
+        _allTypes = new SharedMediaTypeOption(null, localization.MediaStorageTypeAllOption);
+        this.TypeOptions =
+        [
+            _allTypes,
+            new SharedMediaTypeOption(SharedMediaKind.Pdf, localization.MediaStorageTypePdfOption),
+            new SharedMediaTypeOption(SharedMediaKind.Word, localization.MediaStorageTypeWordOption),
+            new SharedMediaTypeOption(SharedMediaKind.PowerPoint, localization.MediaStorageTypePowerPointOption),
+            new SharedMediaTypeOption(SharedMediaKind.Excel, localization.MediaStorageTypeExcelOption),
+        ];
         _allSenders = new SharedMediaSenderOption(null, localization.MediaStorageSenderAllOption, false);
         _allTime = new SharedMediaTimeOption(SharedMediaTimeRange.All, localization.MediaStorageTimeAllOption);
         this.TimeOptions =
@@ -38,16 +49,66 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
             new SharedMediaTimeOption(SharedMediaTimeRange.Last7Days, localization.MediaStorageTimeLast7DaysOption),
             new SharedMediaTimeOption(SharedMediaTimeRange.Last30Days, localization.MediaStorageTimeLast30DaysOption),
             new SharedMediaTimeOption(SharedMediaTimeRange.Last3Months, localization.MediaStorageTimeLast3MonthsOption),
+            new SharedMediaTimeOption(SharedMediaTimeRange.Custom, localization.MediaStorageTimeCustomOption),
         ];
         this.SenderOptions.ReplaceAll([_allSenders]);
         this.SelectedSender = _allSenders;
         this.SelectedTime = _allTime;
+        this.SelectedType = _allTypes;
         _initialized = true;
+        this.ApplySenderSearch();
         this.Apply();
     }
 
     /// <summary>True when the tab shows a search box.</summary>
     public bool SupportsSearch { get; }
+
+    /// <summary>True when the tab shows the file Type filter.</summary>
+    public bool SupportsTypeFilter { get; }
+
+    /// <summary>Type filter choices (all, PDF, Word, PowerPoint, Excel).</summary>
+    public IReadOnlyList<SharedMediaTypeOption> TypeOptions { get; }
+
+    /// <summary>Selected type filter (never null; ignored when <see cref="SupportsTypeFilter"/> is false).</summary>
+    [ObservableProperty]
+    public partial SharedMediaTypeOption SelectedType { get; set; }
+
+    /// <summary>First local calendar day kept by the custom time range (null = open start).</summary>
+    [ObservableProperty]
+    public partial DateTime? CustomFrom { get; set; }
+
+    /// <summary>Last local calendar day kept by the custom time range (null = open end).</summary>
+    [ObservableProperty]
+    public partial DateTime? CustomTo { get; set; }
+
+    /// <summary>True when the custom date range option is selected.</summary>
+    public bool IsCustomRange => this.SelectedTime.Range == SharedMediaTimeRange.Custom;
+
+    /// <summary>Text typed into the Sender picker search box.</summary>
+    [ObservableProperty]
+    public partial string SenderQuery { get; set; } = string.Empty;
+
+    /// <summary>Sender options matching <see cref="SenderQuery"/> (all options when blank).</summary>
+    public ObservableRangeList<SharedMediaSenderOption> VisibleSenderOptions { get; } = [];
+
+    /// <summary>True when the Sender picker search matches nobody.</summary>
+    [ObservableProperty]
+    public partial bool HasNoVisibleSenders { get; set; }
+
+    /// <summary>Accessible name of the Type filter.</summary>
+    public string TypeFilterLabel => _loc.MediaStorageTypeFilterLabel;
+
+    /// <summary>Hint of the custom range start picker.</summary>
+    public string CustomFromPlaceholder => _loc.MediaStorageCustomFromPlaceholder;
+
+    /// <summary>Hint of the custom range end picker.</summary>
+    public string CustomToPlaceholder => _loc.MediaStorageCustomToPlaceholder;
+
+    /// <summary>Placeholder of the Sender picker search box.</summary>
+    public string SenderSearchPlaceholder => _loc.MediaStorageSenderSearchPlaceholder;
+
+    /// <summary>Text shown when the Sender picker search matches nobody.</summary>
+    public string SenderNoMatchesText => _loc.MediaStorageSenderNoMatchesText;
 
     /// <summary>Search text (file name, link URL or host).</summary>
     [ObservableProperty]
@@ -59,6 +120,7 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
 
     /// <summary>Selected time filter (never null).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustomRange))]
     public partial SharedMediaTimeOption SelectedTime { get; set; }
 
     /// <summary>Sender filter choices.</summary>
@@ -92,6 +154,14 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
 
     partial void OnSelectedTimeChanged(SharedMediaTimeOption value) => this.Apply();
 
+    partial void OnSelectedTypeChanged(SharedMediaTypeOption value) => this.Apply();
+
+    partial void OnCustomFromChanged(DateTime? value) => this.Apply();
+
+    partial void OnCustomToChanged(DateTime? value) => this.Apply();
+
+    partial void OnSenderQueryChanged(string value) => this.ApplySenderSearch();
+
     /// <summary>Replaces the newest-first source rows and re-applies the filters.</summary>
     public void SetSource(IReadOnlyList<SharedMediaEntryViewModel> entries)
     {
@@ -103,7 +173,12 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
         HashSet<Guid> seen = [];
         if (mine is not null)
         {
-            options.Add(new SharedMediaSenderOption(mine.SenderId, _loc.MediaStorageSenderYouOption, true));
+            options.Add(new SharedMediaSenderOption(
+                mine.SenderId,
+                _loc.MediaStorageSenderYouOption,
+                true,
+                VietnameseTextFolder.ExtractInitials(mine.SenderName),
+                mine.SenderColorIndex));
             _ = seen.Add(mine.SenderId);
         }
 
@@ -112,13 +187,19 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
         {
             if (!e.IsMine && seen.Add(e.SenderId))
             {
-                others.Add(new SharedMediaSenderOption(e.SenderId, e.SenderName, false));
+                others.Add(new SharedMediaSenderOption(
+                    e.SenderId,
+                    e.SenderName,
+                    false,
+                    VietnameseTextFolder.ExtractInitials(e.SenderName),
+                    e.SenderColorIndex));
             }
         }
 
         others.Sort(static (a, b) => StringComparer.CurrentCultureIgnoreCase.Compare(a.Label, b.Label));
         options.AddRange(others);
         this.SenderOptions.ReplaceAll(options);
+        this.ApplySenderSearch();
 
         Guid? selectedId = this.SelectedSender.SenderId;
         SharedMediaSenderOption? kept = selectedId is null
@@ -134,14 +215,50 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
         this.Apply();
     }
 
-    /// <summary>Resets the query, sender and time filters.</summary>
+    /// <summary>Selects a sender from the picker and clears the picker search.</summary>
+    [RelayCommand]
+    private void SelectSender(SharedMediaSenderOption? option)
+    {
+        if (option is null)
+        {
+            return;
+        }
+
+        this.SelectedSender = option;
+        this.SenderQuery = string.Empty;
+    }
+
+    /// <summary>Resets the query, sender, type and time filters.</summary>
     [RelayCommand]
     private void ClearFilters()
     {
         this.Query = string.Empty;
+        this.SenderQuery = string.Empty;
         this.SelectedSender = _allSenders;
+        this.SelectedType = _allTypes;
+        this.CustomFrom = null;
+        this.CustomTo = null;
         this.SelectedTime = _allTime;
     }
+
+    private void ApplySenderSearch()
+    {
+        string trimmed = this.SenderQuery.Trim();
+        if (trimmed.Length == 0)
+        {
+            this.VisibleSenderOptions.ReplaceAll([.. this.SenderOptions]);
+        }
+        else
+        {
+            string foldedQuery = VietnameseTextFolder.Fold(trimmed);
+            this.VisibleSenderOptions.ReplaceAll(
+                [.. this.SenderOptions.Where(o => VietnameseTextFolder.ContainsPrefolded(o.Label, foldedQuery))]);
+        }
+
+        this.HasNoVisibleSenders = this.VisibleSenderOptions.Count == 0;
+    }
+
+    private DateTime LocalDate(DateTimeOffset utc) => TimeZoneInfo.ConvertTime(utc, _time.LocalTimeZone).Date;
 
     private void Apply()
     {
@@ -157,8 +274,24 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
             SharedMediaTimeRange.Last30Days => now.AddDays(-30),
             SharedMediaTimeRange.Last3Months => now.AddMonths(-3),
             SharedMediaTimeRange.All => null,
+            SharedMediaTimeRange.Custom => null,
             _ => null,
         };
+
+        DateTime? from = null;
+        DateTime? to = null;
+        bool custom = this.SelectedTime.Range == SharedMediaTimeRange.Custom;
+        if (custom)
+        {
+            from = this.CustomFrom?.Date;
+            to = this.CustomTo?.Date;
+            if (from is not null && to is not null && from > to)
+            {
+                (from, to) = (to, from);
+            }
+        }
+
+        SharedMediaKind? wantedKind = this.SupportsTypeFilter ? this.SelectedType.Kind : null;
 
         Guid? senderId = this.SelectedSender.SenderId;
         string trimmed = this.Query.Trim();
@@ -180,6 +313,20 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
                 continue;
             }
 
+            if (wantedKind is { } wanted && e.Kind != wanted)
+            {
+                continue;
+            }
+
+            if (custom)
+            {
+                DateTime day = this.LocalDate(e.CreatedAtUtc);
+                if ((from is not null && day < from) || (to is not null && day > to))
+                {
+                    continue;
+                }
+            }
+
             if (searching
                 && !VietnameseTextFolder.ContainsPrefolded(e.FileName, folded)
                 && !VietnameseTextFolder.ContainsPrefolded(e.SizeLabel, folded))
@@ -187,7 +334,7 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
                 continue;
             }
 
-            DateTime date = e.CreatedAtUtc.ToLocalTime().Date;
+            DateTime date = this.LocalDate(e.CreatedAtUtc);
             if (current.Count > 0 && date != currentDate)
             {
                 groups.Add(Group(current, now));
@@ -207,7 +354,10 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
         this.HasItems = _source.Count > 0;
         this.HasMatches = groups.Count > 0;
         this.HasNoMatches = this.HasItems && !this.HasMatches;
-        this.IsFiltered = trimmed.Length > 0 || senderId is not null || this.SelectedTime.Range != SharedMediaTimeRange.All;
+        bool timeFiltered = custom
+            ? this.CustomFrom is not null || this.CustomTo is not null
+            : this.SelectedTime.Range != SharedMediaTimeRange.All;
+        this.IsFiltered = trimmed.Length > 0 || senderId is not null || wantedKind is not null || timeFiltered;
 
         SharedMediaDateGroupViewModel Group(List<SharedMediaEntryViewModel> items, DateTimeOffset nowUtc)
             => new(RelativeTimeFormatter.FormatDateHeader(items[0].CreatedAtUtc, nowUtc, _loc), items);

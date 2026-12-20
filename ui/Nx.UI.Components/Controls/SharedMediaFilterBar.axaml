@@ -14,18 +14,86 @@
                  MaxLength="{x:Static lim:ComposerLimits.SearchQuery}"
                  IsVisible="{Binding SupportsSearch}" />
         <Grid ColumnDefinitions="*,8,*">
-            <ComboBox x:Name="MediaStorageSenderFilter"
-                      Grid.Column="0"
-                      HorizontalAlignment="Stretch"
-                      ItemsSource="{Binding SenderOptions}"
-                      SelectedItem="{Binding SelectedSender, Mode=TwoWay}"
-                      AutomationProperties.Name="{Binding #Root.SenderLabel}">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:SharedMediaSenderOption">
-                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
+            <Button x:Name="MediaStorageSenderFilter"
+                    Grid.Column="0"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    AutomationProperties.Name="{Binding #Root.SenderLabel}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <controls:AvatarBadgeControl Grid.Column="0"
+                                                 Margin="0,0,6,0"
+                                                 Initials="{Binding SelectedSender.Initials}"
+                                                 ColorIndex="{Binding SelectedSender.ColorIndex}"
+                                                 AvatarSize="20"
+                                                 InitialsFontSize="9"
+                                                 IsVisible="{Binding SelectedSender.HasAvatar}" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding SelectedSender.Label}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <PathIcon Grid.Column="2"
+                              Data="{DynamicResource Nx.Icon.ChevronDown}"
+                              Width="11"
+                              Height="11"
+                              Margin="6,0,0,0"
+                              Foreground="{DynamicResource Nx.TextMuted}" />
+                </Grid>
+                <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedLeft"
+                            FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                        <Border Width="240"
+                                Margin="4"
+                                Background="{DynamicResource Nx.SidebarBg}"
+                                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="6">
+                            <StackPanel Spacing="6">
+                                <TextBox x:Name="MediaStorageSenderSearchBox"
+                                         Text="{Binding SenderQuery, Mode=TwoWay}"
+                                         PlaceholderText="{Binding SenderSearchPlaceholder}"
+                                         AutomationProperties.Name="{Binding SenderSearchPlaceholder}"
+                                         MaxLength="{x:Static lim:ComposerLimits.SearchQuery}" />
+                                <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl x:Name="MediaStorageSenderList" ItemsSource="{Binding VisibleSenderOptions}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:SharedMediaSenderOption">
+                                                <Button Click="OnSenderRowClick"
+                                                        Command="{Binding $parent[ItemsControl].((vm:SharedMediaTabViewModel)DataContext).SelectSenderCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        HorizontalAlignment="Stretch"
+                                                        HorizontalContentAlignment="Left"
+                                                        Padding="8,6"
+                                                        CornerRadius="6"
+                                                        Background="Transparent">
+                                                    <Grid ColumnDefinitions="Auto,*">
+                                                        <controls:AvatarBadgeControl Grid.Column="0"
+                                                                                     Margin="0,0,8,0"
+                                                                                     Initials="{Binding Initials}"
+                                                                                     ColorIndex="{Binding ColorIndex}"
+                                                                                     AvatarSize="28"
+                                                                                     InitialsFontSize="11"
+                                                                                     IsVisible="{Binding HasAvatar}" />
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{Binding Label}"
+                                                                   VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                    </Grid>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                                <TextBlock Text="{Binding SenderNoMatchesText}"
+                                           IsVisible="{Binding HasNoVisibleSenders}"
+                                           FontSize="12"
+                                           HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                            </StackPanel>
+                        </Border>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
             <ComboBox x:Name="MediaStorageTimeFilter"
                       Grid.Column="2"
                       HorizontalAlignment="Stretch"
@@ -38,6 +106,34 @@
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>
+        </Grid>
+        <ComboBox x:Name="MediaStorageTypeFilter"
+                  HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding TypeOptions}"
+                  SelectedItem="{Binding SelectedType, Mode=TwoWay}"
+                  IsVisible="{Binding SupportsTypeFilter}"
+                  AutomationProperties.Name="{Binding TypeFilterLabel}">
+            <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SharedMediaTypeOption">
+                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+        <Grid x:Name="MediaStorageCustomRange"
+              ColumnDefinitions="*,8,*"
+              IsVisible="{Binding IsCustomRange}">
+            <CalendarDatePicker x:Name="MediaStorageCustomFrom"
+                                Grid.Column="0"
+                                HorizontalAlignment="Stretch"
+                                SelectedDate="{Binding CustomFrom, Mode=TwoWay}"
+                                PlaceholderText="{Binding CustomFromPlaceholder}"
+                                AutomationProperties.Name="{Binding CustomFromPlaceholder}" />
+            <CalendarDatePicker x:Name="MediaStorageCustomTo"
+                                Grid.Column="2"
+                                HorizontalAlignment="Stretch"
+                                SelectedDate="{Binding CustomTo, Mode=TwoWay}"
+                                PlaceholderText="{Binding CustomToPlaceholder}"
+                                AutomationProperties.Name="{Binding CustomToPlaceholder}" />
         </Grid>
         <Button x:Name="MediaStorageClearFilters"
                 Command="{Binding ClearFiltersCommand}"

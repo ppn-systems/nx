@@ -53,7 +53,7 @@ public sealed class SharedMediaStorageStructureTests
     [Fact]
     public void MediaStorageViewModels_AreClientOnly()
     {
-        string[] names = ["SharedMediaTabViewModel.cs", "SharedMediaDateGroupViewModel.cs", "SharedMediaSenderOption.cs", "SharedMediaTimeOption.cs", "SharedMediaTimeRange.cs"];
+        string[] names = ["SharedMediaTabViewModel.cs", "SharedMediaDateGroupViewModel.cs", "SharedMediaSenderOption.cs", "SharedMediaTimeOption.cs", "SharedMediaTimeRange.cs", "SharedMediaTypeOption.cs"];
         foreach (string name in names)
         {
             string text = Read("ui", "Nx.UI.ViewModels", "Workspace", name);
@@ -101,5 +101,88 @@ public sealed class SharedMediaStorageStructureTests
         Assert.Contains("IsMediaStorage", drawer, StringComparison.Ordinal);
         Assert.DoesNotContain("SelectedTab", drawer, StringComparison.Ordinal);
         Assert.DoesNotContain("SelectedTab", Read("ui", "Nx.UI.ViewModels", "Workspace", "SharedMediaTabViewModel.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MediaKindClassification_HasASingleSource()
+    {
+        string room = Read("ui", "Nx.UI.ViewModels", "Workspace", "RoomSharedMediaViewModel.cs");
+        Assert.Contains("SharedMediaKindClassifier.Classify", room, StringComparison.Ordinal);
+        Assert.DoesNotContain("if (att.IsImage)", room, StringComparison.Ordinal);
+
+        foreach (string name in new[] { "SharedMediaTabViewModel.cs", "SharedMediaEntryViewModel.cs" })
+        {
+            string text = Read("ui", "Nx.UI.ViewModels", "Workspace", name);
+            foreach (string literal in new[] { ".pdf", ".docx", ".xlsx", ".pptx", "application/pdf" })
+            {
+                Assert.DoesNotContain(literal, text, StringComparison.Ordinal);
+            }
+        }
+
+        string classifier = Read("ui", "Nx.UI.Core", "Text", "SharedMediaKindClassifier.cs");
+        Assert.Contains("ChatAttachmentPreview.IsVideoAttachment", classifier, StringComparison.Ordinal);
+        Assert.DoesNotContain("\".mp4\"", classifier, StringComparison.Ordinal);
+        foreach (string text in new[] { classifier, Read("ui", "Nx.UI.Core", "Text", "SharedMediaKind.cs") })
+        {
+            foreach (string banned in new[] { "Nx.Contracts", "Nx.Socket", "Avalonia" })
+            {
+                Assert.DoesNotContain(banned, text, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public void FilterBar_HasSearchableSenderPickerTypeFilterAndDatePickers()
+    {
+        string bar = Read("ui", "Nx.UI.Components", "Controls", "SharedMediaFilterBar.axaml");
+        foreach (string needle in new[]
+        {
+            "MediaStorageSenderSearchBox", "MediaStorageSenderList", "AvatarBadgeControl", "MediaStorageTypeFilter",
+            "CalendarDatePicker", "MediaStorageCustomFrom", "MediaStorageCustomTo", "SelectSenderCommand",
+        })
+        {
+            Assert.Contains(needle, bar, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("<ComboBox x:Name=\"MediaStorageSenderFilter\"", bar, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SenderSearch_ReusesTheVietnameseFolder()
+    {
+        string tab = Read("ui", "Nx.UI.ViewModels", "Workspace", "SharedMediaTabViewModel.cs");
+        Assert.Contains("VietnameseTextFolder", tab, StringComparison.Ordinal);
+        foreach (string banned in new[] { "NormalizationForm", "ToLowerInvariant", "RemoveDiacritics" })
+        {
+            Assert.DoesNotContain(banned, tab, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void PhotoTile_ShowsAPlayGlyphForVideos()
+    {
+        string axaml = Read("ui", "Nx.UI.Components", "Views", "ConversationDetailsView.axaml");
+        Assert.Contains("Nx.Icon.Play", axaml, StringComparison.Ordinal);
+        Assert.Contains("ShowImagePlaceholder", axaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SharedMediaStrings_Part2_ExistInBothResxFiles()
+    {
+        string[] keys =
+        [
+            "MediaStorageTypeFilterLabel", "MediaStorageTypeAllOption", "MediaStorageTypePdfOption", "MediaStorageTypeWordOption",
+            "MediaStorageTypePowerPointOption", "MediaStorageTypeExcelOption", "MediaStorageTimeCustomOption",
+            "MediaStorageCustomFromPlaceholder", "MediaStorageCustomToPlaceholder", "MediaStorageSenderSearchPlaceholder",
+            "MediaStorageSenderNoMatchesText",
+        ];
+        foreach (string file in new[] { "Strings.resx", "Strings.en.resx" })
+        {
+            string text = Read("ui", "Nx.UI.Core", "Resources", file);
+            foreach (string key in keys)
+            {
+                Assert.Contains("<data name=\"" + key + "\"", text, StringComparison.Ordinal);
+            }
+        }
     }
 }

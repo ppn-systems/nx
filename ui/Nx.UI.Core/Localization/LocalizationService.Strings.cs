@@ -607,6 +607,39 @@ public sealed partial class LocalizationService
     /// <summary>Time filter option for the last 3 months.</summary>
     public string MediaStorageTimeLast3MonthsOption => this.Get(nameof(this.MediaStorageTimeLast3MonthsOption));
 
+    /// <summary>Accessible label of the media storage Type filter.</summary>
+    public string MediaStorageTypeFilterLabel => this.Get(nameof(this.MediaStorageTypeFilterLabel));
+
+    /// <summary>Type filter option that keeps every file type.</summary>
+    public string MediaStorageTypeAllOption => this.Get(nameof(this.MediaStorageTypeAllOption));
+
+    /// <summary>Type filter option for PDF files.</summary>
+    public string MediaStorageTypePdfOption => this.Get(nameof(this.MediaStorageTypePdfOption));
+
+    /// <summary>Type filter option for Word documents.</summary>
+    public string MediaStorageTypeWordOption => this.Get(nameof(this.MediaStorageTypeWordOption));
+
+    /// <summary>Type filter option for presentations.</summary>
+    public string MediaStorageTypePowerPointOption => this.Get(nameof(this.MediaStorageTypePowerPointOption));
+
+    /// <summary>Type filter option for spreadsheets.</summary>
+    public string MediaStorageTypeExcelOption => this.Get(nameof(this.MediaStorageTypeExcelOption));
+
+    /// <summary>Time filter option that reveals the custom from/to date pickers.</summary>
+    public string MediaStorageTimeCustomOption => this.Get(nameof(this.MediaStorageTimeCustomOption));
+
+    /// <summary>Hint of the custom range start date picker.</summary>
+    public string MediaStorageCustomFromPlaceholder => this.Get(nameof(this.MediaStorageCustomFromPlaceholder));
+
+    /// <summary>Hint of the custom range end date picker.</summary>
+    public string MediaStorageCustomToPlaceholder => this.Get(nameof(this.MediaStorageCustomToPlaceholder));
+
+    /// <summary>Placeholder of the Sender picker search box.</summary>
+    public string MediaStorageSenderSearchPlaceholder => this.Get(nameof(this.MediaStorageSenderSearchPlaceholder));
+
+    /// <summary>Empty state of the Sender picker when the search matches nobody.</summary>
+    public string MediaStorageSenderNoMatchesText => this.Get(nameof(this.MediaStorageSenderNoMatchesText));
+
     /// <summary>Empty state when filters match nothing.</summary>
     public string MediaStorageNoMatchesText => this.Get(nameof(this.MediaStorageNoMatchesText));
 
