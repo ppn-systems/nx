@@ -505,13 +505,11 @@ public sealed class IdentitySessionService : IIdentitySessionService
                 return OpStatus.NotFound;
             }
 
-            EffectivePermissionSet ownerPermissions = await _permissionResolver
-                .ResolveEffectivePermissionsAsync(owner, ct)
+            OpStatus authority = await MemberTargetAuthorityGuard.RequireAuthorityOverAsync(_permissionResolver, context.Permissions, owner, ct)
                 .ConfigureAwait(false);
-            if (!RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, ownerPermissions.MaxPriority)
-                || !RoleAuthorizationPolicy.CallerHoldsAllEffectivePermissions(context.Permissions, ownerPermissions))
+            if (authority != OpStatus.Ok)
             {
-                return OpStatus.Forbidden;
+                return authority;
             }
         }
 
