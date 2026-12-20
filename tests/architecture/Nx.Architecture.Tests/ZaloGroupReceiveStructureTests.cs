@@ -35,8 +35,7 @@ public sealed partial class ZaloGroupReceiveStructureTests
             Assert.Contains(required, sql, StringComparison.Ordinal);
         }
 
-        string highest = Directory.EnumerateFiles(folder, "*.sql").Select(static f => Path.GetFileName(f)).OrderBy(static n => n, StringComparer.Ordinal).Last();
-        Assert.StartsWith("0024_", highest, StringComparison.Ordinal);
+        Assert.Contains(Directory.EnumerateFiles(folder, "*.sql"), static f => Path.GetFileName(f).StartsWith("0024_conversation_kind", StringComparison.Ordinal));
     }
 
     [Fact]
