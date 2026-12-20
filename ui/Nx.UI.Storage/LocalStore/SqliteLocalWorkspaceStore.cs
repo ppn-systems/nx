@@ -538,14 +538,42 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
         {
             SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
-            using (SqliteCommand delete = this.Command("DELETE FROM members WHERE room_id = $room", tx))
+            HashSet<string> keep = new(StringComparer.Ordinal);
+            foreach (ConversationMemberItem item in members)
             {
-                _ = delete.Parameters.AddWithValue("$room", Id(roomId));
-                _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+                _ = keep.Add(Id(item.MemberId));
+            }
+
+            List<string> existing = [];
+            using (SqliteCommand list = this.Command("SELECT member_id FROM members WHERE room_id = $room", tx))
+            {
+                _ = list.Parameters.AddWithValue("$room", Id(roomId));
+                using SqliteDataReader reader = await list.ExecuteReaderAsync(workerCt).ConfigureAwait(false);
+                while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
+                {
+                    existing.Add(reader.GetString(0));
+                }
+            }
+
+            using (SqliteCommand delete = this.Command("DELETE FROM members WHERE room_id = $room AND member_id = $member", tx))
+            {
+                SqliteParameter deleteRoom = delete.Parameters.Add("$room", SqliteType.Text);
+                SqliteParameter deleteMember = delete.Parameters.Add("$member", SqliteType.Text);
+                deleteRoom.Value = Id(roomId);
+                foreach (string memberId in existing)
+                {
+                    if (!keep.Contains(memberId))
+                    {
+                        deleteMember.Value = memberId;
+                        _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+                    }
+                }
             }
 
             using SqliteCommand insert = this.Command(
-                "INSERT OR REPLACE INTO members(room_id, member_id, ordinal, payload) VALUES($room, $member, $ordinal, $payload)",
+                "INSERT INTO members(room_id, member_id, ordinal, payload) VALUES($room, $member, $ordinal, $payload) " +
+                "ON CONFLICT(room_id, member_id) DO UPDATE SET ordinal = excluded.ordinal, payload = excluded.payload " +
+                "WHERE members.ordinal <> excluded.ordinal OR members.payload <> excluded.payload",
                 tx);
             SqliteParameter room = insert.Parameters.Add("$room", SqliteType.Text);
             SqliteParameter member = insert.Parameters.Add("$member", SqliteType.Text);
@@ -594,13 +622,39 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
         {
             SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
-            using (SqliteCommand delete = this.Command("DELETE FROM labels", tx))
+            HashSet<string> keep = new(StringComparer.Ordinal);
+            foreach (ConversationLabelItem item in labels)
             {
-                _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+                _ = keep.Add(Id(item.LabelId));
+            }
+
+            List<string> existing = [];
+            using (SqliteCommand list = this.Command("SELECT label_id FROM labels", tx))
+            using (SqliteDataReader reader = await list.ExecuteReaderAsync(workerCt).ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
+                {
+                    existing.Add(reader.GetString(0));
+                }
+            }
+
+            using (SqliteCommand delete = this.Command("DELETE FROM labels WHERE label_id = $label", tx))
+            {
+                SqliteParameter deleteLabel = delete.Parameters.Add("$label", SqliteType.Text);
+                foreach (string labelId in existing)
+                {
+                    if (!keep.Contains(labelId))
+                    {
+                        deleteLabel.Value = labelId;
+                        _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+                    }
+                }
             }
 
             using SqliteCommand insert = this.Command(
-                "INSERT OR REPLACE INTO labels(label_id, ordinal, payload) VALUES($label, $ordinal, $payload)",
+                "INSERT INTO labels(label_id, ordinal, payload) VALUES($label, $ordinal, $payload) " +
+                "ON CONFLICT(label_id) DO UPDATE SET ordinal = excluded.ordinal, payload = excluded.payload " +
+                "WHERE labels.ordinal <> excluded.ordinal OR labels.payload <> excluded.payload",
                 tx);
             SqliteParameter label = insert.Parameters.Add("$label", SqliteType.Text);
             SqliteParameter ordinal = insert.Parameters.Add("$ordinal", SqliteType.Integer);
