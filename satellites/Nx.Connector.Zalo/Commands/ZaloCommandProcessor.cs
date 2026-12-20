@@ -145,8 +145,8 @@ internal sealed class ZaloCommandProcessor
     private Task HandleAsync(ConnectorCommandRecord command, CancellationToken ct)
         => command.Kind switch
         {
-            ConnectorCommandKind.StartQrLogin => this.StartQrLoginAsync(command, ct),
-            ConnectorCommandKind.CancelQrLogin => this.CancelQrLoginAsync(command),
+            ConnectorCommandKind.BeginLogin => this.StartQrLoginAsync(command, ct),
+            ConnectorCommandKind.CancelLogin => this.CancelQrLoginAsync(command),
             ConnectorCommandKind.DisconnectAccount => this.DisconnectAsync(command, ct),
             ConnectorCommandKind.ReconnectAccount => this.ReconnectAsync(command, ct),
             ConnectorCommandKind.Seen => this.SeenAsync(command, ct),

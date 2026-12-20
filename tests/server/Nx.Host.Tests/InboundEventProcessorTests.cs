@@ -411,10 +411,7 @@ public sealed class InboundEventProcessorTests
     private InboundEventProcessor CreateProcessorWithFanOut()
         => new(
             this._events,
-            this._inboundMessages,
-            this._media,
-            this._states,
-            TimeProvider.System,
+            InboundChannelHandlerRegistry.CreateDefault(this._inboundMessages, this._media, this._states, TimeProvider.System, this._logger),
             this._logger,
             new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this._logger, this._routing, this._inbox));
 
@@ -442,10 +439,7 @@ public sealed class InboundEventProcessorTests
     private InboundEventProcessor CreateProcessor()
         => new(
             this._events,
-            this._inboundMessages,
-            this._media,
-            this._states,
-            TimeProvider.System,
+            InboundChannelHandlerRegistry.CreateDefault(this._inboundMessages, this._media, this._states, TimeProvider.System, NullLogger.Instance),
             NullLogger.Instance,
             new InboundMessageFanOut(this._conversations, this._messages, this._realtime, NullLogger.Instance));
 }
@@ -567,5 +561,5 @@ public sealed class InboundEventProcessorIngestTests
         };
 
     private InboundEventProcessor CreateProcessor()
-        => new(this._events, this._inboundMessages, this._media, this._states, TimeProvider.System, NullLogger.Instance, this._fanOut);
+        => new(this._events, InboundChannelHandlerRegistry.CreateDefault(this._inboundMessages, this._media, this._states, TimeProvider.System, NullLogger.Instance), NullLogger.Instance, this._fanOut);
 }
