@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Controls.DeliveryTickIconControl"
+             x:DataType="controls:DeliveryTickIconControl"
+             x:Name="Root"
+             VerticalAlignment="Center">
+    <Grid>
+        <PathIcon x:Name="SentIcon"
+                  Data="{DynamicResource Nx.Icon.DeliverySent}"
+                  Width="{Binding TickSize, ElementName=Root}"
+                  Height="{Binding TickSize, ElementName=Root}"
+                  IsVisible="False" />
+        <PathIcon x:Name="DeliveredIcon"
+                  Data="{DynamicResource Nx.Icon.DeliveryDouble}"
+                  Width="{Binding TickSize, ElementName=Root}"
+                  Height="{Binding TickSize, ElementName=Root}"
+                  IsVisible="False" />
+        <PathIcon x:Name="AlertIcon"
+                  Data="{DynamicResource Nx.Icon.Info}"
+                  Width="{Binding TickSize, ElementName=Root}"
+                  Height="{Binding TickSize, ElementName=Root}"
+                  IsVisible="False" />
+    </Grid>
+</UserControl>

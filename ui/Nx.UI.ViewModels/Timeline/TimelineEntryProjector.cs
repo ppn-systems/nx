@@ -147,6 +147,7 @@ internal static class TimelineEntryProjector
 
             string clock = RelativeTimeFormatter.FormatClock(msg.CreatedAtUtc);
             string deliveryGlyph = FormatDeliveryGlyph(msg);
+            DeliveryTickKind deliveryTick = MapDeliveryTick(msg);
 
             List<ReactionChipViewModel> reactionVms = new(msg.Reactions.Count);
             for (int rIdx = 0; rIdx < msg.Reactions.Count; rIdx++)
@@ -319,11 +320,14 @@ internal static class TimelineEntryProjector
                 downloadObjectBytes,
                 videoPlayback,
                 loc.Get("AttachmentVideoOpening"),
-                loc.Get("AttachmentVideoFailed"))
+                loc.Get("AttachmentVideoFailed"),
+                deliveryTick,
+                hasBottomDeliveryPill ? deliveryTick : DeliveryTickKind.None)
             {
                 IsAttachmentCachedOnDevice = msg.Attachment is { ObjectId: Guid cachedObjectId }
                     && cachedObjectId != Guid.Empty
                     && isObjectCachedLocally?.Invoke(cachedObjectId) == true,
+                DeliveryTickAccessibleName = msg.IsMine ? FormatBottomDeliveryLabel(msg, loc) : string.Empty,
                 HasReactionPicker = hasReactionPicker,
                 IsReactionPickerEnabled = !room.IsExternalSendUnavailable,
                 ReactionPickerAccessibleName = loc.Get("ReactionPickerAccessibleName"),
@@ -346,21 +350,33 @@ internal static class TimelineEntryProjector
         => msg.IsMine
             ? msg.DeliveryState switch
             {
-                MessageDeliveryState.Sent => "✓",
-                MessageDeliveryState.Seen => "✓✓",
+                MessageDeliveryState.Sent => "\u2713",
+                MessageDeliveryState.Seen => "\u2713\u2713",
                 MessageDeliveryState.Failed => "!",
                 MessageDeliveryState.PartiallySent => "!",
-                _ => "✓",
+                _ => "\u2713",
             }
             : string.Empty;
+
+    private static DeliveryTickKind MapDeliveryTick(ChatMessageItem msg)
+        => msg.IsMine
+            ? msg.DeliveryState switch
+            {
+                MessageDeliveryState.Sent => DeliveryTickKind.Sent,
+                MessageDeliveryState.Seen => DeliveryTickKind.Delivered,
+                MessageDeliveryState.Failed => DeliveryTickKind.Alert,
+                MessageDeliveryState.PartiallySent => DeliveryTickKind.Alert,
+                _ => DeliveryTickKind.Sent,
+            }
+            : DeliveryTickKind.None;
 
     private static string FormatBottomDeliveryLabel(ChatMessageItem msg, LocalizationService loc)
         => msg.DeliveryState switch
         {
-            MessageDeliveryState.Seen => "✓✓ " + loc.DeliveryPillSeenLabel,
-            MessageDeliveryState.Sent => "✓ " + loc.DeliveryPillSentLabel,
-            MessageDeliveryState.Failed => "! " + loc.DeliveryPillSendingLabel,
-            MessageDeliveryState.PartiallySent => "! " + loc.DeliveryPillPartiallySentLabel,
-            _ => "✓ " + loc.DeliveryPillSentLabel,
+            MessageDeliveryState.Seen => loc.DeliveryPillSeenLabel,
+            MessageDeliveryState.Sent => loc.DeliveryPillSentLabel,
+            MessageDeliveryState.Failed => loc.DeliveryPillSendingLabel,
+            MessageDeliveryState.PartiallySent => loc.DeliveryPillPartiallySentLabel,
+            _ => loc.DeliveryPillSentLabel,
         };
 }

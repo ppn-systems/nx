@@ -296,7 +296,7 @@
                         Foreground="{DynamicResource Nx.TextMuted}">
                     <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="14" Height="14" />
                     <Button.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="4">
+                        <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
                             <Border Width="210"
                                     Background="{DynamicResource Nx.SidebarBg}"
                                     BorderBrush="{DynamicResource Nx.BorderStrong}"
