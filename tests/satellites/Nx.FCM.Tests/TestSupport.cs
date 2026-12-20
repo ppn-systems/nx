@@ -161,9 +161,6 @@ internal sealed class FakePushStore : IPushDeliveryStore
         return Task.FromResult<IReadOnlyList<PushJob>>([]);
     }
 
-    public Task<IReadOnlyList<PushDeviceRecord>> ListActiveDevicesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => Task.FromResult<IReadOnlyList<PushDeviceRecord>>([]);
-
     public Task MarkPushJobSentAsync(OrganizationId organizationId, Guid outboxId, CancellationToken ct = default)
     {
         this.Sent.Add(outboxId);

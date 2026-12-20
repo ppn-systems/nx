@@ -50,13 +50,6 @@ internal static class PushSql
         ORDER BY member_id, created_at, id;
         """;
 
-    internal const string ListActiveDevices = $"""
-        SELECT {DeviceColumns}
-        FROM push_device
-        WHERE organization_id = $1 AND member_id = $2 AND invalidated_at IS NULL
-        ORDER BY created_at, id;
-        """;
-
     internal const string MarkPushJobSent = $"""
         UPDATE notification_outbox
         SET state = {PushDeliveryStateSent}, sent_at = $3, last_error = ''

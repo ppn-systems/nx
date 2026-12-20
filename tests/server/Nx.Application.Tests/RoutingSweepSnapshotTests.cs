@@ -415,9 +415,6 @@ public sealed class RoutingSweepSnapshotTests
 
         public Task ResetCycleAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
             => _inner.ResetCycleAsync(organizationId, channelAccountId, ct);
-
-        public Task<IReadOnlyList<CycleSlot>> GetCycleAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
-            => _inner.GetCycleAsync(organizationId, channelAccountId, ct);
     }
 
     private sealed class CountingAvailability : IAgentAvailabilityStore

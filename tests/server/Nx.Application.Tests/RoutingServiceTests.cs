@@ -194,7 +194,7 @@ public sealed class RoutingServiceTests
         Assert.Equal(OpStatus.Ok, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_a1.Value, 1, 0), new RoutingAgent(s_a2.Value, 3, 1)], applyNow: true)).ConfigureAwait(true));
         Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await service.ResetCycleAsync(AdminCtx, s_account).ConfigureAwait(true));
-        Assert.Empty(await _routing.GetCycleAsync(s_organization, s_account).ConfigureAwait(true));
+        Assert.Empty(_routing.CycleOf(s_organization, s_account));
         Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
     }
 
