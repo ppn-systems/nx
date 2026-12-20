@@ -17,13 +17,16 @@ public sealed partial class ZaloGroupReplyStructureTests
     private const string Coordinator = "satellites/Nx.Connector.Zalo/Runtime/ZaloBackfillCoordinator.cs";
     private const string Sql = "server/Nx.Infrastructure/Persistence/Omnichannel/OmnichannelSql.cs";
 
-    private static readonly string[] s_threadAware = ["SendTextAsync", "SendImageAsync", "SendQuoteAsync", "AddReactionAsync"];
-    private static readonly string[] s_directOnly = ["UndoMessageAsync", "SendSeenAsync"];
+    private const string Processor = "satellites/Nx.Connector.Zalo/Commands/ZaloCommandProcessor.cs";
+    private const string Request = "server/Nx.Infrastructure/Omnichannel/ThreadActionRequest.cs";
+    private const string Actions = "server/Nx.Application/Omnichannel/Messaging/MessageActionService.cs";
+
+    private static readonly string[] s_threadAware = ["SendTextAsync", "SendImageAsync", "SendQuoteAsync", "AddReactionAsync", "UndoMessageAsync", "SendSeenAsync"];
 
     private static string Read(string relative) => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative));
 
     [Fact]
-    public void SessionApi_PassesTheThreadTypeThrough_AndKeepsRecallAndSeenDirect()
+    public void SessionApi_PassesTheThreadTypeThroughOnEveryCall()
     {
         string text = Read(Factory);
         string api = ClassBody(text, "internal sealed class ZaloSessionApi");
@@ -35,10 +38,22 @@ public sealed partial class ZaloGroupReplyStructureTests
             Assert.True(DeclaresThreadType(contract, name), name + " must declare a ZaloThreadType parameter in IZaloSessionApi.");
         }
 
-        foreach (string name in s_directOnly)
-        {
-            Assert.True(UsesDirect(MemberBody(api, name)), name + " stays direct-only until the thread kind travels in the command payload.");
-        }
+        Assert.DoesNotContain("ZaloThreadTypes.Direct", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CommandProcessor_MapsThePayloadKindThroughTheSingleMapper()
+    {
+        string processor = Read(Processor);
+
+        Assert.True(Regex.Count(processor, Regex.Escape("ZaloThreadTypes.ForKind(")) >= 2, "Recall and seen must both map the payload kind.");
+        Assert.True(Regex.Count(processor, Regex.Escape("ConversationOutboundPolicy.AcceptsAgentOutbound(")) >= 2, "Recall and seen must both ask the policy.");
+        Assert.Contains("AgentOutboundAction.Recall", processor, StringComparison.Ordinal);
+        Assert.Contains("AgentOutboundAction.Seen", processor, StringComparison.Ordinal);
+        Assert.Contains("group_not_supported", processor, StringComparison.Ordinal);
+        Assert.DoesNotContain("ZaloThreadTypes.Direct", processor, StringComparison.Ordinal);
+        Assert.Contains("ChannelConversationKind Kind = ChannelConversationKind.Direct", Read(Request), StringComparison.Ordinal);
+        Assert.True(WritesKind(MemberBody(Read(Actions), "BuildThreadPayload(string")), "BuildThreadPayload must always write the conversation kind.");
     }
 
     [Fact]
@@ -82,6 +97,8 @@ public sealed partial class ZaloGroupReplyStructureTests
     [Fact]
     public void Detectors_FlagKnownBadInput()
     {
+        Assert.True(WritesKind("writer.WriteNumber(\"kind\", (byte)kind);"));
+        Assert.False(WritesKind("writer.WriteString(\"threadId\", threadId);"));
         Assert.True(UsesDirect("=> Call(session, threadId, ZaloThreadTypes.Direct, text, ct);"));
         Assert.False(UsesDirect("=> Call(session, threadId, threadType, text, ct);"));
         Assert.False(DeclaresThreadType("Task<R> SendTextAsync(ZaloSession session, string threadId, string text, CancellationToken ct);", "SendTextAsync"));
@@ -92,6 +109,8 @@ public sealed partial class ZaloGroupReplyStructureTests
         Assert.True(ReadsSourceInLambda("_ = Task.Run(() => this.RunPassAsync(done, _cts.Token), CancellationToken.None);"));
         Assert.False(ReadsSourceInLambda("_ = Task.Run(() => this.RunPassAsync(done, token), CancellationToken.None);"));
     }
+
+    private static bool WritesKind(string body) => body.Contains("\"kind\"", StringComparison.Ordinal);
 
     private static bool UsesDirect(string body) => body.Contains("ZaloThreadTypes.Direct", StringComparison.Ordinal);
 
