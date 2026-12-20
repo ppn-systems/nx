@@ -41,6 +41,15 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
         conversations.Routing = this;
     }
 
+    /// <summary>Double-only inspector (not a port member): returns a copy of the persisted cycle.</summary>
+    public IReadOnlyList<CycleSlot> CycleOf(OrganizationId organizationId, Guid channelAccountId)
+    {
+        lock (_gate)
+        {
+            return _cycles.TryGetValue((organizationId, channelAccountId), out List<CycleSlot>? cycle) ? [.. cycle] : [];
+        }
+    }
+
     /// <summary>Returns the visibility mode of an inbox (used by the in-memory conversation store).</summary>
     public VisibilityMode VisibilityOf(OrganizationId organizationId, Guid channelAccountId)
     {
@@ -140,15 +149,6 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
         }
 
         return Task.CompletedTask;
-    }
-
-    public Task<IReadOnlyList<CycleSlot>> GetCycleAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
-    {
-        lock (_gate)
-        {
-            IReadOnlyList<CycleSlot> rows = _cycles.TryGetValue((organizationId, channelAccountId), out List<CycleSlot>? cycle) ? [.. cycle] : [];
-            return Task.FromResult(rows);
-        }
     }
 
     public Task<AgentAvailability> GetAvailabilityAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)

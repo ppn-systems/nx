@@ -1983,4 +1983,16 @@
   <data name="AgentAvailabilityUnknownMember" xml:space="preserve">
     <value>Thành viên không rõ tên</value>
   </data>
+  <data name="SidebarSearchRoomsHeader" xml:space="preserve">
+    <value>Hội thoại</value>
+  </data>
+  <data name="SidebarSearchMessagesHeader" xml:space="preserve">
+    <value>Tin nhắn</value>
+  </data>
+  <data name="SidebarSearchNoMessages" xml:space="preserve">
+    <value>Không tìm thấy tin nhắn nào</value>
+  </data>
+  <data name="SidebarSearchSearching" xml:space="preserve">
+    <value>Đang tìm tin nhắn…</value>
+  </data>
 </root>

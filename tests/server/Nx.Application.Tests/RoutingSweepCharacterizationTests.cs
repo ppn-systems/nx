@@ -85,7 +85,7 @@ public sealed class RoutingSweepCharacterizationTests
         Assert.Equal(6, await _service.DrainQueueAsync(s_organization).ConfigureAwait(true));
         Assert.Equal([s_a1.Value, s_a1.Value, s_a1.Value, s_a2.Value, s_a2.Value, s_a3.Value], await this.OwnersAsync(first).ConfigureAwait(true));
         Assert.Equal(first, this.PublishedConversationIds());
-        Assert.Equal([(s_a1.Value, 0, 0), (s_a2.Value, 1, 0), (s_a3.Value, 2, 0)], await this.CycleAsync(s_accountA).ConfigureAwait(true));
+        Assert.Equal([(s_a1.Value, 0, 0), (s_a2.Value, 1, 0), (s_a3.Value, 2, 0)], this.CycleAsync(s_accountA));
 
         List<Guid> second = this.SeedQueued(s_accountA, 6);
         Assert.Equal(6, await _service.DrainQueueAsync(s_organization).ConfigureAwait(true));
@@ -95,7 +95,7 @@ public sealed class RoutingSweepCharacterizationTests
         List<Guid> third = this.SeedQueued(s_accountA, 2);
         Assert.Equal(2, await _service.DrainQueueAsync(s_organization).ConfigureAwait(true));
         Assert.Equal([s_a1.Value, s_a1.Value], await this.OwnersAsync(third).ConfigureAwait(true));
-        Assert.Equal([(s_a1.Value, 0, 1), (s_a2.Value, 1, 2), (s_a3.Value, 2, 1)], await this.CycleAsync(s_accountA).ConfigureAwait(true));
+        Assert.Equal([(s_a1.Value, 0, 1), (s_a2.Value, 1, 2), (s_a3.Value, 2, 1)], this.CycleAsync(s_accountA));
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class RoutingSweepCharacterizationTests
         Assert.Equal([s_a3.Value, s_a4.Value, s_a3.Value, s_a4.Value], await this.OwnersAsync(queued).ConfigureAwait(true));
         Assert.Equal(
             [(s_a1.Value, 0, 1), (s_a2.Value, 1, 1), (s_disabled.Value, 2, 1), (s_a3.Value, 3, 0), (s_a4.Value, 4, 0)],
-            await this.CycleAsync(s_accountA).ConfigureAwait(true));
+            this.CycleAsync(s_accountA));
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public sealed class RoutingSweepCharacterizationTests
         // Loads 2/1/1 -> tie between a2 and a3 resolved by candidate order (a2); then a3 (1); then all at 2 with a1 never assigned
         // (earliest last-assigned) -> a1; then a2 and a3 tie on load and last-assigned -> candidate order (a2).
         Assert.Equal([s_a2.Value, s_a3.Value, s_a1.Value, s_a2.Value], await this.OwnersAsync(queued).ConfigureAwait(true));
-        Assert.Empty(await _routing.GetCycleAsync(s_organization, s_accountA).ConfigureAwait(true));
+        Assert.Empty(_routing.CycleOf(s_organization, s_accountA));
     }
 
     [Fact]
@@ -236,7 +236,7 @@ public sealed class RoutingSweepCharacterizationTests
         Assert.Equal(2, await _service.DrainQueueAsync(s_organization).ConfigureAwait(true));
 
         Assert.Equal([s_a1.Value, null, s_a2.Value], await this.OwnersAsync([returning, stranger, returningToSecond]).ConfigureAwait(true));
-        Assert.Empty(await _routing.GetCycleAsync(s_organization, s_accountA).ConfigureAwait(true));
+        Assert.Empty(_routing.CycleOf(s_organization, s_accountA));
     }
 
     [Fact]
@@ -253,7 +253,7 @@ public sealed class RoutingSweepCharacterizationTests
         Assert.Equal([s_a2.Value, s_a3.Value, s_a2.Value], await this.OwnersAsync([lockedPrevious, disabledPrevious, nonPoolPrevious]).ConfigureAwait(true));
         Assert.Equal(
             [(s_a1.Value, 0, 1), (s_disabled.Value, 1, 1), (s_a2.Value, 2, 0), (s_a3.Value, 3, 1)],
-            await this.CycleAsync(s_accountA).ConfigureAwait(true));
+            this.CycleAsync(s_accountA));
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public sealed class RoutingSweepCharacterizationTests
 
         Assert.Equal([null, null, s_a2.Value], await this.OwnersAsync([emptyPool, manual, assigned]).ConfigureAwait(true));
         Assert.Empty(_realtime.Conversations);
-        Assert.Empty(await _routing.GetCycleAsync(s_organization, s_accountC).ConfigureAwait(true));
+        Assert.Empty(_routing.CycleOf(s_organization, s_accountC));
     }
 
     [Fact]
@@ -302,8 +302,8 @@ public sealed class RoutingSweepCharacterizationTests
 
         Assert.Equal([s_a1.Value, s_a2.Value, s_a1.Value], await this.OwnersAsync(onA).ConfigureAwait(true));
         Assert.Equal([s_a3.Value, s_a4.Value, s_a3.Value], await this.OwnersAsync(onB).ConfigureAwait(true));
-        Assert.Equal([(s_a1.Value, 0, 0), (s_a2.Value, 1, 1)], await this.CycleAsync(s_accountA).ConfigureAwait(true));
-        Assert.Equal([(s_a3.Value, 0, 0), (s_a4.Value, 1, 1)], await this.CycleAsync(s_accountB).ConfigureAwait(true));
+        Assert.Equal([(s_a1.Value, 0, 0), (s_a2.Value, 1, 1)], this.CycleAsync(s_accountA));
+        Assert.Equal([(s_a3.Value, 0, 0), (s_a4.Value, 1, 1)], this.CycleAsync(s_accountB));
         Assert.Equal([.. onA, .. onB], this.PublishedConversationIds());
     }
 
@@ -486,9 +486,9 @@ public sealed class RoutingSweepCharacterizationTests
     private async Task<IReadOnlyList<Guid>> AssigneesAsync(Guid conversation)
         => (await _store.GetConversationAsync(s_organization, conversation).ConfigureAwait(false))!.AssigneeMemberIds;
 
-    private async Task<List<(Guid Member, int Position, int Remaining)>> CycleAsync(Guid account)
+    private List<(Guid Member, int Position, int Remaining)> CycleAsync(Guid account)
     {
-        IReadOnlyList<CycleSlot> cycle = await _routing.GetCycleAsync(s_organization, account).ConfigureAwait(false);
+        IReadOnlyList<CycleSlot> cycle = _routing.CycleOf(s_organization, account);
         return [.. cycle.Select(static s => (s.MemberId, s.Position, s.Remaining))];
     }
 
