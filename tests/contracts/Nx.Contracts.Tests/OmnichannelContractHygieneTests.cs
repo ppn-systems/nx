@@ -2,8 +2,10 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
 using Xunit;
 
@@ -45,7 +47,27 @@ public sealed class OmnichannelContractHygieneTests
             .Select(static t => t.Name)
             .Order(StringComparer.Ordinal)];
 
-        // ChannelAttachmentCapabilities is the single named exception: a data table with one pure lookup and no I/O.
-        Assert.Equal([nameof(ChannelAttachmentCapabilities), nameof(OmnichannelOpCode)], staticClasses);
+        // ChannelAttachmentCapabilities and ChannelCapabilitiesTable are pure data tables with lookups and no I/O.
+        Assert.Equal([nameof(ChannelAttachmentCapabilities), nameof(ChannelCapabilitiesTable), nameof(OmnichannelOpCode)], staticClasses);
+    }
+
+    [Fact]
+    public void CapabilityTypes_ReferenceNoTaskTypes()
+    {
+        Type[] types = [typeof(ChannelCapabilitiesTable), typeof(ChannelCapabilities), typeof(RecallCapability), typeof(ChannelAttachmentCapabilities)];
+        const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        foreach (Type type in types)
+        {
+            foreach (MethodBase member in type.GetMembers(All).OfType<MethodBase>())
+            {
+                List<Type> used = [.. member.GetParameters().Select(static p => p.ParameterType)];
+                if (member is MethodInfo method)
+                {
+                    used.Add(method.ReturnType);
+                }
+
+                Assert.DoesNotContain(used, static t => t == typeof(Task) || t == typeof(ValueTask) || (t.IsGenericType && (t.GetGenericTypeDefinition() == typeof(Task<>) || t.GetGenericTypeDefinition() == typeof(ValueTask<>))));
+            }
+        }
     }
 }

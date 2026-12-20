@@ -55,7 +55,8 @@ internal static class TimelineEntryProjector
         Action<ChatMessageItem>? beginEditMessage = null,
         Action<Guid>? beginRecallMessage = null,
         Func<Guid, string?>? seenByLabelOf = null,
-        Func<Guid, Guid, string, byte[]?, string?, Task<string?>>? openAttachmentAsync = null)
+        Func<Guid, Guid, string, byte[]?, string?, Task<string?>>? openAttachmentAsync = null,
+        bool canRecallChannelMessages = false)
     {
         Dictionary<Guid, ChatMessageItem> byId = new(messages.Count);
         DateTime[] localDates = new DateTime[messages.Count];
@@ -216,7 +217,7 @@ internal static class TimelineEntryProjector
             }
 
             bool canEdit = beginEditMessage is not null && MessageActionPolicy.CanEdit(room, msg);
-            bool canRecall = beginRecallMessage is not null && MessageActionPolicy.CanRecall(room, msg, nowUtc);
+            bool canRecall = beginRecallMessage is not null && MessageActionPolicy.CanRecall(room, msg, nowUtc, canRecallChannelMessages);
 
             MessageEntryViewModel? createdEntry = null;
             IRelayCommand? downloadCmd = msg.Attachment is null

@@ -81,4 +81,16 @@ public sealed class ChannelAttachmentCapabilitiesTests
         Assert.Null(ChannelAttachmentCapabilities.Find(ChannelKind.ZaloPersonal, null));
         Assert.Null(ChannelAttachmentCapabilities.Find(ChannelKind.FacebookPage, string.Empty));
     }
+
+    [Fact]
+    public void Find_DelegatesToTheTable_ForEveryKindAndContentType()
+    {
+        foreach (ChannelCapabilities row in ChannelCapabilitiesTable.All)
+        {
+            foreach (ChannelAttachmentRule rule in row.Attachments)
+            {
+                Assert.Equal(rule, ChannelAttachmentCapabilities.Find(row.Kind, rule.ContentType));
+            }
+        }
+    }
 }

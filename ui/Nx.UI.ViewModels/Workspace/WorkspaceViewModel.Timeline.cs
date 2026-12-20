@@ -75,7 +75,7 @@ public sealed partial class WorkspaceViewModel
             this.MessageDetails.Show, this.DeleteMessageForMeCore, this.OpenPhotoViewer, room.AvatarBytes ?? this.ActiveRoomAvatarBytes,
             () => this.AddMembersModal.OpenCommand.Execute(null), this.DownloadMessageAttachmentAsync, this.OpenAttachmentFolderAsync,
             msgId => _cache.TryGetSavedAttachmentPath(msgId, out string? saved) ? saved : null,
-            _session.IsObjectCachedLocally, id => _session.DownloadObjectBytesAsync(id), _videoPlayback, this.MessageActions.BeginEdit, this.MessageActions.BeginRecall, this.Presence.SeenByLabel, this.OpenAttachmentAsync);
+            _session.IsObjectCachedLocally, id => _session.DownloadObjectBytesAsync(id), _videoPlayback, this.MessageActions.BeginEdit, this.MessageActions.BeginRecall, this.Presence.SeenByLabel, this.OpenAttachmentAsync, this.CanHandleOmnichannel);
 
         this.TimelineEntries.ReplaceAll(entries);
 

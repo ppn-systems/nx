@@ -154,13 +154,13 @@ public sealed class MessageActionService : IMessageActionService
         DateTimeOffset now = _time.GetUtcNow();
         RecallDecision decision = OutboundRecallPolicy.Decide(
             new RecallSubject(
-                account.Kind,
                 message.Direction,
                 message.SenderMemberId,
                 message.DeliveryState,
                 OutboundMessageRules.HasProviderIds(message),
                 message.CreatedAt,
                 message.RecalledAt),
+            ChannelCapabilitiesTable.For(account.Kind),
             context.MemberId.Value,
             CallerAccessGuard.HasAssign(context),
             now);

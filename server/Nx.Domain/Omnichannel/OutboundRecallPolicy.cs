@@ -32,7 +32,6 @@ public enum RecallDecision
 }
 
 /// <summary>Facts about a stored message that decide whether an agent may recall it.</summary>
-/// <param name="Channel">Channel kind of the conversation account.</param>
 /// <param name="Direction">Message direction.</param>
 /// <param name="SenderMemberId">Agent that sent it through Nx; <see langword="null"/> when not sent through Nx.</param>
 /// <param name="DeliveryState">Provider delivery state.</param>
@@ -40,7 +39,6 @@ public enum RecallDecision
 /// <param name="CreatedAt">Creation time.</param>
 /// <param name="RecalledAt">Recall time, when already recalled.</param>
 public readonly record struct RecallSubject(
-    ChannelKind Channel,
     MessageDirection Direction,
     Guid? SenderMemberId,
     DeliveryState DeliveryState,
@@ -51,21 +49,18 @@ public readonly record struct RecallSubject(
 /// <summary>Pure rules deciding whether an agent may recall an outbound message for both sides.</summary>
 public static class OutboundRecallPolicy
 {
-    /// <summary>
-    /// Conservative Nx pre-check window for Zalo recall. Zalo's server stays the authority; a refusal ends the command as
-    /// <c>provider_error</c>.
-    /// </summary>
-    public static readonly TimeSpan ZaloRecallWindow = TimeSpan.FromHours(24);
-
     /// <summary>Decides whether the caller may recall the message; the first matching rule wins.</summary>
     /// <param name="subject">Facts about the stored message.</param>
+    /// <param name="capabilities">What the conversation's channel can do; its recall capability decides support and window.</param>
     /// <param name="callerMemberId">The calling member.</param>
     /// <param name="callerCanAssign">Whether the caller holds the supervisor-style assign permission.</param>
     /// <param name="nowUtc">Current time.</param>
     /// <returns>The decision.</returns>
-    public static RecallDecision Decide(RecallSubject subject, Guid callerMemberId, bool callerCanAssign, DateTimeOffset nowUtc)
+    public static RecallDecision Decide(RecallSubject subject, ChannelCapabilities capabilities, Guid callerMemberId, bool callerCanAssign, DateTimeOffset nowUtc)
     {
-        if (subject.Channel != ChannelKind.ZaloPersonal)
+        ArgumentNullException.ThrowIfNull(capabilities);
+
+        if (capabilities.Recall is not RecallCapability recall)
         {
             return RecallDecision.ChannelUnsupported;
         }
@@ -90,6 +85,6 @@ public static class OutboundRecallPolicy
             return RecallDecision.NotDelivered;
         }
 
-        return nowUtc - subject.CreatedAt > ZaloRecallWindow ? RecallDecision.WindowExpired : RecallDecision.Allowed;
+        return nowUtc - subject.CreatedAt > recall.Window ? RecallDecision.WindowExpired : RecallDecision.Allowed;
     }
 }

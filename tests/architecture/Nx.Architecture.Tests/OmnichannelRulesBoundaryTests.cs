@@ -36,14 +36,37 @@ public sealed partial class OmnichannelRulesBoundaryTests
         Assert.NotNull(type);
         Assert.True(type.IsAbstract && type.IsSealed, "OutboundRecallPolicy must be a static class.");
         Assert.NotNull(type.GetMethod("Decide", BindingFlags.Public | BindingFlags.Static));
-        Assert.NotNull(type.GetField("ZaloRecallWindow", BindingFlags.Public | BindingFlags.Static));
+
+        // The window now lives in the capability table; the old provider-named constant must not return.
+        string removedWindow = string.Concat("Zalo", "RecallWindow");
+        Assert.Null(type.GetField(removedWindow, BindingFlags.Public | BindingFlags.Static));
+        MethodInfo decide = type.GetMethod("Decide", BindingFlags.Public | BindingFlags.Static)!;
+        Assert.Contains(decide.GetParameters(), static p => p.ParameterType.Name == "ChannelCapabilities");
+        Type subject = domain.GetType("Nx.Domain.Omnichannel.RecallSubject")!;
+        Assert.DoesNotContain(subject.GetProperties(), static p => p.PropertyType.Name == "ChannelKind");
 
         string service = ActionServiceText();
         Assert.DoesNotContain("FromHours(", service, StringComparison.Ordinal);
-        Assert.DoesNotContain("ZaloRecallWindow", service, StringComparison.Ordinal);
+        Assert.DoesNotContain(removedWindow, service, StringComparison.Ordinal);
         Assert.DoesNotContain("MessageDirection.Outbound", service, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"CreatedAt\s*(>|<=|<|>=)", service);
         Assert.Contains("OutboundRecallPolicy.Decide(", service, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OutboundContentPolicy_IsPureStaticDomainPolicy_AndOutboundMessageServiceDelegatesToIt()
+    {
+        Assembly domain = RepositoryLayout.Assemblies.Single(pair => pair.Project.AssemblyName == "Nx.Domain").Assembly;
+        Type? type = domain.GetType("Nx.Domain.Omnichannel.OutboundContentPolicy");
+        Assert.NotNull(type);
+        Assert.True(type.IsAbstract && type.IsSealed, "OutboundContentPolicy must be a static class.");
+        Assert.NotNull(type.GetMethod("Evaluate", BindingFlags.Public | BindingFlags.Static));
+
+        string service = App("Messaging", "OutboundMessageService.cs");
+        Assert.Contains("OutboundContentPolicy.Evaluate(", service, StringComparison.Ordinal);
+        Assert.DoesNotContain("MessengerMaxTextChars", service, StringComparison.Ordinal);
+        Assert.DoesNotContain("AllowsCaption", service, StringComparison.Ordinal);
+        Assert.DoesNotContain("ChannelKind.FacebookPage", service, StringComparison.Ordinal);
     }
 
     [Fact]

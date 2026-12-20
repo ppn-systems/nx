@@ -2414,5 +2414,22 @@
                 </StackPanel>
             </Border>
         </Border>
+        <Border Grid.RowSpan="5"
+                ZIndex="40"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Margin="16"
+                MaxWidth="480"
+                Padding="12"
+                CornerRadius="10"
+                Background="{DynamicResource Nx.Surface}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                IsVisible="{Binding MessageActions.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="{Binding MessageActions.Notice}" TextWrapping="Wrap" MaxWidth="340" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                <Button Content="{Binding L.CloseButton}" Command="{Binding MessageActions.DismissNoticeCommand}" />
+            </StackPanel>
+        </Border>
     </Grid>
 </UserControl>

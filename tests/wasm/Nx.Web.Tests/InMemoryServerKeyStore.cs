@@ -25,7 +25,7 @@ internal sealed class InMemoryServerKeyStore : IServerKeyStore
     public IReadOnlyDictionary<string, string> Keys => _keys;
 
     public static ServerTrust ConfiguredTrust(ServerOptions options)
-        => new(options, new InMemoryServerKeyStore(), Substitute.For<IServerKeyProbe>(), new FakeTimeProvider());
+        => new(options, ServerSelectionFixture.Create(options), new InMemoryServerKeyStore(), Substitute.For<IServerKeyProbe>(), new FakeTimeProvider());
 
     public ValueTask<string?> GetAsync(string serverKey)
     {

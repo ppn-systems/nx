@@ -1,0 +1,89 @@
+@using Nx.Web.ViewModels.Configuration
+@implements IDisposable
+@inject AdminSession Session
+@inject IStringLocalizer<Strings> L
+<main class="auth">
+    <form class="card" @onsubmit="SubmitAsync" @onsubmit:preventDefault autocomplete="off">
+        <div class="auth__brand">
+            <BrandMark Size="lg" />
+            <p class="auth__product">@L["App_Title"]</p>
+        </div>
+        <h1>@L["Server_Choose_Title"]</h1>
+        <p class="muted">@L["Server_Choose_Hint"]</p>
+        <p class="muted">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Server_Current_Format"].Value, Session.Selection.DisplayHost)</p>
+        <div class="field">
+            <label class="field__label" for="server-input">@L["Server_Input_Label"]</label>
+            <input id="server-input" name="server" type="text" maxlength="256" autocomplete="off" @bind="_input" @bind:event="oninput" />
+        </div>
+        @if (_error is not null)
+        {
+            <p id="server-error" class="error" role="alert">@L[_error]</p>
+        }
+        <button id="server-submit" class="@("btn btn--primary btn--block" + (_busy ? " is-loading" : string.Empty))" type="submit" disabled="@_busy">@L["Server_Submit"]</button>
+        <button id="server-cancel" type="button" class="btn btn--secondary btn--block" disabled="@_busy" @onclick="Cancel">@L["Server_Cancel"]</button>
+        @if (!Session.Selection.IsConfiguredServer)
+        {
+            <button id="server-reset" type="button" class="btn btn--link btn--block" disabled="@_busy" @onclick="UseConfiguredAsync">@L["Server_UseConfigured"]</button>
+        }
+    </form>
+</main>
+
+@code {
+    private string _input = string.Empty;
+    private string? _error;
+    private bool _busy;
+
+    protected override void OnInitialized()
+    {
+        _input = Session.Selection.InputText;
+        Session.Changed += OnChanged;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            ServerChoiceResult result = await Session.ChooseServerAsync(_input);
+            _error = result switch
+            {
+                ServerChoiceResult.Invalid => "Server_Error_Invalid",
+                ServerChoiceResult.InsecureTransport => "Server_Error_Insecure",
+                _ => null,
+            };
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task UseConfiguredAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await Session.UseConfiguredServerAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Cancel() => Session.CancelChooseServer();
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Session.Changed -= OnChanged;
+}
