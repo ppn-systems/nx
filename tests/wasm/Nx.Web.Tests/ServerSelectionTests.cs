@@ -163,4 +163,24 @@ public sealed class ServerSelectionTests
 
         Assert.Equal(expected, selection.IsConfiguredServer);
     }
+
+    [Fact]
+    public void NoConfiguredServer_HasNoServerAndEmptyInput()
+    {
+        ServerSelection selection = ServerSelectionFixture.Create(new ServerOptions());
+
+        Assert.False(selection.HasServer);
+        Assert.False(selection.HasConfiguredServer);
+        Assert.Equal(string.Empty, selection.InputText);
+    }
+
+    [Fact]
+    public void NoConfiguredServer_StoredChoice_BecomesSelection()
+    {
+        ServerSelection selection = ServerSelectionFixture.Create(new ServerOptions(), stored: "wss://chat.example.com/ws/");
+
+        Assert.True(selection.HasServer);
+        Assert.Equal("chat.example.com:443", selection.HostKey);
+        Assert.False(selection.IsConfiguredServer);
+    }
 }

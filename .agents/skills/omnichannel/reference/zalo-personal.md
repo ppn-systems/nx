@@ -31,14 +31,14 @@ Depend on `IZaloClient` in the adapter so it can be faked in tests.
 | Typing / seen | instance `SendTypingAsync(session, threadId, type, ct)`, `SendSeenV2Async(session, threadId, type, lastMsgId, ct)` | `PrivacyOptions` (`ZaloPrivacyOptions(BlockTyping, BlockDelivered, BlockSeen)`) exists; default Nx: send seen only when an agent actually opens the conversation. |
 | Profile | `static GetUserInfoAsync(session, userId, ct)` → `ZaloUserProfile(Uid, DisplayName, AvatarUrl)`; instance `GetMiniProfilesAsync(session, string[] userIds, ct)` | Avatar URL → re-host. |
 | Backfill | instance `GetLastMessagesAsync(session, string[]? threadIds, ct)`, `GetCloudMessagesAsync(session, convId, globalMsgId, isOld, count, ct)` → `ZaloHistoryMessage` | Use after re-login / node restart; feed through the same dedupe pipeline. |
-| Avoid | `LoginByPasswordAsync`, friend/group admin APIs, `UpdateProfileAsync`, labels/quick-message APIs | Nx keeps tags/quick replies in its own DB; mutating the customer-facing Zalo account from Nx is out of scope. |
+| Avoid | `LoginByPasswordAsync`, `UpdateProfileAsync`, group administration APIs, bulk phone-lookup and contact-list enumeration APIs | Friend request / find-by-phone and conversation pin/mute/label sync are policy-allowed per [Scope policy](#scope-policy-owner-decision-2026-12-20) but **not yet implemented**; label sync is default OFF. Nx keeps tags and quick replies in its own DB (Zalo labels are never the source of truth). |
 
 ## Inbound mapping (`ZaloMessageEvent`)
 
 Fields: `MsgId, CliMsgId, MsgType, UidFrom, IdTo, DisplayName, ThreadId, ThreadType, TimestampMs, object? Content, IReadOnlyList<ZaloAttachment>? Attachments, bool IsSelf, string? RawJson, MentionedUids, IsMentionAll`.
 
 - Dedupe key: `MsgId` scoped to channel account. Keep `CliMsgId` too (needed for quote/recall).
-- `ThreadType == Group` → drop in v1 (log counter only).
+- `ThreadType == Group` → currently dropped by `ZaloInboundMapper` (log counter only), although policy now allows group chat; see [Scope policy](#scope-policy-owner-decision-2026-12-20).
 - `IsSelf == true` → `OutboundEcho` (sent by a human on the phone or by Nx). Match `CliMsgId` against our pending outbound first.
 - Attachments: `ZaloAttachment(Url, FileName, Type)` where `Type` is the msgType (`chat.photo`, `chat.gif`, `chat.video.msg`, `share.file`, `chat.voice`). Re-hosted by the connector (see **Media re-hosting** below); the provider URL never leaves the connector.
 - `Content` is `object?` (CLR string, `JsonElement`, or `JsonNode` live; a plain string in history). One classifier (`Inbound/ZaloContentClassifier.cs`) decides the body; the mapper only asks it:
@@ -104,6 +104,20 @@ relogin: same QR flow; on success compare uid == stored uid (refuse silent accou
 - A reply leaves only through the Zalo account of its conversation (`channel_account_id` of the locked conversation row), never through another account's session.
 - Agents get no reason: `ChannelAccountWire.StateReason` and `LastConnectedAtUnixMs` are redacted unless the caller holds `omnichannel.channel_account.manage`, in `ListChannelAccountsReply` and in `ChannelAccountStatusChangedEvent` (managers receive a second, full event through the `omni-acct-mgr:` group). The app shows a neutral "cannot send" line to agents and the re-login notice to managers only.
 
+## Scope policy (owner decision 2026-12-20)
+
+**Allowed** (each as its own later prompt, always agent-initiated and rate-limited per channel account):
+
+- Zalo group chat: receive and reply in groups the connected account already belongs to, and show the members and participants. No group administration.
+- Friend requests and find-by-phone: manual and agent-initiated only, one at a time, with a per-channel-account daily cap and a per-contact cooldown (values are left to the implementing prompt). The phone number is never logged.
+- Conversation pin, mute and label sync: **default OFF**, enabled per channel account only after it is verified on a real account.
+
+**Still forbidden:** bulk or marketing messaging, bots or auto-replies, contact-list scraping, bulk phone-lookup sweeps, and group administration (create, rename, add or remove members, change roles, disband).
+
+**Risk:** each allowed capability raises the chance that Zalo restricts or locks the personal account (unofficial client, see the ToS section below) and handles personal data of third parties (Vietnam PDP Law 91/2025 + Decree 356/2025). The caps, cooldowns and default-OFF sync flags are therefore mandatory, not tuning. Phone numbers, member names and message text never appear in logs, push payloads or audit payloads; list views mask them by default; PDP export/erase must cover them.
+
+**Implementation status: allowed by policy, not yet implemented.** Groups are blocked today by `ZaloInboundMapper.cs:77-80` (`ToPayload` returns `null` for `ZaloThreadType.Group`) and `:147-152` (live path counts and drops groups), and no outbound call can address a group because `ZaloClientFactory.cs:56-92` hard-codes `ZaloThreadType.User`.
+
 ## ToS risk — mandatory UI and policy
 
 Zalo.Net's own disclaimer: it is independent, not affiliated with or authorized by VNG/Zalo; operators are responsible for complying with Zalo's Terms. Using a personal account through an unofficial client can lead to the account being locked.
@@ -111,5 +125,5 @@ Zalo.Net's own disclaimer: it is independent, not affiliated with or authorized 
 - Connect dialog: explicit warning text (Vietnamese + English), checkbox acknowledgement by an organization admin; persist `{admin_user_id, acknowledged_at, warning_version}`. Re-acknowledge when the warning text version changes.
 - Inbox header badge on every Zalo personal inbox: "Unofficial connection — account may be restricted by Zalo".
 - Recommend Zalo OA (when available) for high-volume use.
-- Product limits: no broadcast, no auto-friend, no scraping contact lists, outbound only in reply to existing threads (TBD: allow agent-initiated first message to a known contact?), conservative send rate, no bots in v1.
+- Product limits: no broadcast or marketing messaging, no bots or auto-replies, no scraping or bulk phone lookup, no group administration; outbound is a reply to an existing thread, plus the manual, agent-initiated friend request / find-by-phone under a per-channel-account daily cap and a per-contact cooldown (requests are never automatic); conservative send rate.
 - Self-host and SaaS have identical warnings; SaaS ToS must make the organization responsible for the accounts it connects.

@@ -85,11 +85,40 @@ public sealed class ServerOptionsTests
     }
 
     [Fact]
-    public void Validate_MissingUrl_IsInvalid()
+    public void Validate_MissingUrl_IsNoDefaultServer()
     {
         ServerOptions options = new() { PublicKeyHex = s_key };
 
-        Assert.Equal(ServerConfigStatus.InvalidUrl, options.Validate("localhost"));
+        Assert.Equal(ServerConfigStatus.NoDefaultServer, options.Validate("localhost"));
+    }
+
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("   ", "")]
+    [InlineData("", "   ")]
+    public void Validate_EmptyOrWhitespaceUrl_IsNoDefaultServer(string url, string key)
+    {
+        ServerOptions options = new() { WebSocketUrl = url, PublicKeyHex = key };
+
+        Assert.Equal(ServerConfigStatus.NoDefaultServer, options.Validate("admin.example.com"));
+    }
+
+    [Fact]
+    public void Validate_EmptyUrlWithMalformedKey_IsInvalidPublicKey()
+    {
+        ServerOptions options = new() { WebSocketUrl = string.Empty, PublicKeyHex = "zz" };
+
+        Assert.Equal(ServerConfigStatus.InvalidPublicKey, options.Validate("admin.example.com"));
+    }
+
+    [Theory]
+    [InlineData("ws://nx.example.com/ws/")]
+    [InlineData("ftp://nx.example.com/ws/")]
+    public void Validate_MalformedNonEmptyUrl_StillInvalidUrl(string url)
+    {
+        ServerOptions options = new() { WebSocketUrl = url };
+
+        Assert.Equal(ServerConfigStatus.InvalidUrl, options.Validate("admin.example.com"));
     }
 
     [Fact]

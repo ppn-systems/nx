@@ -87,7 +87,7 @@ public sealed class ChannelAccountService : IChannelAccountService
                 Id = Guid.CreateVersion7(),
                 ChannelKind = ChannelKind.ZaloPersonal,
                 ChannelAccountId = channelAccountId == Guid.Empty ? null : channelAccountId,
-                Kind = ConnectorCommandKind.StartQrLogin,
+                Kind = ConnectorCommandKind.BeginLogin,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
                 ResultJson = string.Concat("{\"tosWarningVersion\":", ZaloTosWarningVersion.ToString(System.Globalization.CultureInfo.InvariantCulture), "}"),
@@ -112,7 +112,7 @@ public sealed class ChannelAccountService : IChannelAccountService
             ? null
             : await _commands.GetConnectorCommandAsync(context.OrganizationId, loginId, ct).ConfigureAwait(false);
         if (login is null
-            || login.Kind != ConnectorCommandKind.StartQrLogin
+            || login.Kind != ConnectorCommandKind.BeginLogin
             || login.RequestedByMemberId != context.MemberId)
         {
             return OpStatus.NotFound;
@@ -124,7 +124,7 @@ public sealed class ChannelAccountService : IChannelAccountService
                 OrganizationId = context.OrganizationId,
                 Id = Guid.CreateVersion7(),
                 ChannelKind = ChannelKind.ZaloPersonal,
-                Kind = ConnectorCommandKind.CancelQrLogin,
+                Kind = ConnectorCommandKind.CancelLogin,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
                 ExpiresAt = _time.GetUtcNow().Add(s_qrLoginLifetime),

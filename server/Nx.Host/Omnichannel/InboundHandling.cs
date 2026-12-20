@@ -3,6 +3,7 @@
 
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
@@ -42,6 +43,9 @@ internal readonly record struct InboundHandling
 /// <summary>Handles the claimed events of one channel kind; handlers may throw and the processor owns the retry policy.</summary>
 internal abstract class InboundChannelHandler
 {
+    /// <summary>The channel kind whose events this handler applies; the registry keys handlers by it.</summary>
+    public abstract ChannelKind Kind { get; }
+
     /// <summary>Parses and applies one claimed event.</summary>
     public abstract Task<InboundHandling> HandleAsync(OrganizationId organizationId, InboundEventRecord inbound, CancellationToken ct);
 }

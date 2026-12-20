@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
@@ -28,8 +27,7 @@ internal enum InboundEventOutcome
 internal sealed class InboundEventProcessor
 {
     private readonly IInboundEventStore _inboundEvents;
-    private readonly InboundChannelHandler _zalo;
-    private readonly InboundChannelHandler _messenger;
+    private readonly InboundChannelHandlerRegistry _handlers;
     private readonly ILogger _logger;
     private readonly IInboundMessageFanOut _fanOut;
     private readonly InboundRetryPolicy _policy;
@@ -40,25 +38,18 @@ internal sealed class InboundEventProcessor
     /// <summary>Initializes a new <see cref="InboundEventProcessor"/>.</summary>
     public InboundEventProcessor(
         IInboundEventStore inboundEvents,
-        IInboundMessageStore inboundMessages,
-        IMediaObjectStore media,
-        IMessageStateStore messageStates,
-        TimeProvider time,
+        InboundChannelHandlerRegistry handlers,
         ILogger logger,
         IInboundMessageFanOut fanOut,
         InboundRetryPolicy? policy = null)
     {
         ArgumentNullException.ThrowIfNull(inboundEvents);
-        ArgumentNullException.ThrowIfNull(inboundMessages);
-        ArgumentNullException.ThrowIfNull(media);
-        ArgumentNullException.ThrowIfNull(messageStates);
-        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(handlers);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(fanOut);
 
         _inboundEvents = inboundEvents;
-        _zalo = new ZaloInboundHandler(inboundMessages, media, messageStates, time);
-        _messenger = new MessengerInboundHandler(inboundMessages, media, time, logger);
+        _handlers = handlers;
         _logger = logger;
         _fanOut = fanOut;
         _policy = policy ?? InboundRetryPolicy.Default;
@@ -77,13 +68,7 @@ internal sealed class InboundEventProcessor
             return InboundEventOutcome.DeadLettered;
         }
 
-        InboundChannelHandler? handler = inbound.ChannelKind switch
-        {
-            ChannelKind.ZaloPersonal => _zalo,
-            ChannelKind.FacebookPage => _messenger,
-            _ => null,
-        };
-        if (handler is null)
+        if (!_handlers.TryGet(inbound.ChannelKind, out InboundChannelHandler? handler))
         {
             await this.DeadLetterAsync(organizationId, inbound, UnsupportedChannelKindError, ct).ConfigureAwait(false);
             return InboundEventOutcome.DeadLettered;

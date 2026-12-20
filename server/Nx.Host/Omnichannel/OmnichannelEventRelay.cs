@@ -19,7 +19,7 @@ using Nx.Infrastructure.Omnichannel;
 namespace Nx.Host.Omnichannel;
 
 /// <summary>
-/// Relays connector-driven changes to agents: QR login progress (to the requesting administrator only),
+/// Relays connector-driven changes to agents: login progress (to the requesting administrator only),
 /// channel account status changes, and outbound delivery-state changes. Driven purely by notifications;
 /// all state is re-read from the tables, and clients converge through the sync operations.
 /// </summary>
@@ -148,8 +148,8 @@ internal sealed class OmnichannelEventRelay
     {
         ConnectorCommandRecord? command = await _commands.GetConnectorCommandAsync(organizationId, commandId, ct).ConfigureAwait(false);
         if (command is null
-            || command.Kind != ConnectorCommandKind.StartQrLogin
-            || command.ChannelKind != ChannelKind.ZaloPersonal)
+            || command.Kind != ConnectorCommandKind.BeginLogin
+            || ChannelCapabilitiesTable.For(command.ChannelKind).Linking != AccountLinking.QrLogin)
         {
             return;
         }

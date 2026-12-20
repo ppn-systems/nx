@@ -5,6 +5,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Nx.Contracts.Omnichannel;
+using Nx.Domain.Omnichannel;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
@@ -72,6 +73,64 @@ public sealed class ChannelKindSwitchGuardTests
             ChannelCapabilities row = ChannelCapabilitiesTable.For(kind);
             bool isEmpty = row.Recall is null && row.MaxTextChars is null && row.Attachments.Count == 0 && row.Linking == AccountLinking.None;
             Assert.False(isEmpty, $"{kind} has no capability table row.");
+        }
+    }
+
+    [Fact]
+    public void HostAndHandlers_DoNotBranchOnChannelKind()
+    {
+        string[] offenders = [.. ScanFiles("server/Nx.Host", "server/Nx.Handlers")
+            .Where(static f => HasBranch(File.ReadAllText(f)))
+            .Select(Relative)];
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void HostNamesPlatformKinds_OnlyInThePerPlatformHandlerClasses()
+    {
+        string[] actual = [.. ScanFiles("server/Nx.Host")
+            .Where(static f => File.ReadAllText(f).Contains("ChannelKind.ZaloPersonal", StringComparison.Ordinal)
+                || File.ReadAllText(f).Contains("ChannelKind.FacebookPage", StringComparison.Ordinal))
+            .Select(Relative)
+            .Order(StringComparer.Ordinal)];
+
+        Assert.Equal(
+            [
+                "server/Nx.Host/Omnichannel/MessengerInboundHandler.cs",
+                "server/Nx.Host/Omnichannel/ZaloInboundHandler.cs",
+            ],
+            actual);
+    }
+
+    [Fact]
+    public void InboundEventProcessorAndRelay_NamePlatformsNowhere()
+    {
+        foreach (string name in new[] { "InboundEventProcessor.cs", "OmnichannelEventRelay.cs" })
+        {
+            string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Host", "Omnichannel", name));
+            foreach (string word in new[] { "ZaloInboundHandler", "MessengerInboundHandler", "ChannelKind.ZaloPersonal", "ChannelKind.FacebookPage" })
+            {
+                Assert.DoesNotContain(word, text, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public void ConnectorCommandKind_KeepsNumbers_AndHasNoPlatformNames()
+    {
+        Assert.Equal(1, (short)ConnectorCommandKind.BeginLogin);
+        Assert.Equal(2, (short)ConnectorCommandKind.CancelLogin);
+        Assert.Equal(3, (short)ConnectorCommandKind.DisconnectAccount);
+        Assert.Equal(4, (short)ConnectorCommandKind.ReconnectAccount);
+        Assert.Equal(11, (short)ConnectorCommandKind.Seen);
+        Assert.Equal(12, (short)ConnectorCommandKind.Recall);
+        foreach (string name in Enum.GetNames<ConnectorCommandKind>())
+        {
+            foreach (string platform in new[] { "Qr", "Zalo", "Facebook", "Messenger" })
+            {
+                Assert.DoesNotContain(platform, name, StringComparison.Ordinal);
+            }
         }
     }
 

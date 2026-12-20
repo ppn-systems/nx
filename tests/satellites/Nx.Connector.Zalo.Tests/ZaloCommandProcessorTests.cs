@@ -74,7 +74,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         OrganizationId organization = await _db.SeedOrganizationAsync().ConfigureAwait(true);
         this.FakeSuccessfulScan("uid-new");
 
-        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
+        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, null).ConfigureAwait(true);
 
         Assert.Equal(ConnectorCommandState.Succeeded, command.State);
         using (JsonDocument result = JsonDocument.Parse(command.ResultJson))
@@ -105,7 +105,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         (OrganizationId organization, ChannelAccountRecord account, Guid conversationId) = await this.SeedLoggedOutAccountWithConversationAsync("uid-same", ChannelAccountState.NeedsRelogin).ConfigureAwait(true);
         this.FakeSuccessfulScan("uid-same");
 
-        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.StartQrLogin, account.Id).ConfigureAwait(true);
+        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, account.Id).ConfigureAwait(true);
 
         await this.AssertAccountRestoredAsync(organization, account.Id, conversationId, "uid-same", command).ConfigureAwait(true);
     }
@@ -116,7 +116,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         (OrganizationId organization, ChannelAccountRecord account, Guid conversationId) = await this.SeedLoggedOutAccountWithConversationAsync("uid-scan", ChannelAccountState.NeedsRelogin).ConfigureAwait(true);
         this.FakeSuccessfulScan("uid-scan");
 
-        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
+        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, null).ConfigureAwait(true);
 
         Assert.DoesNotContain("internal_error", command.ResultJson, StringComparison.Ordinal);
         await this.AssertAccountRestoredAsync(organization, account.Id, conversationId, "uid-scan", command).ConfigureAwait(true);
@@ -127,13 +127,13 @@ public sealed class ZaloCommandProcessorTests : IDisposable
     {
         OrganizationId organization = await _db.SeedOrganizationAsync().ConfigureAwait(true);
         this.FakeSuccessfulScan("uid-original");
-        _ = await this.RunCommandAsync(organization, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
+        _ = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, null).ConfigureAwait(true);
         ChannelAccountRecord account = Assert.Single(await _db.Accounts.ListChannelAccountsAsync(organization).ConfigureAwait(true));
         byte[] before = (await _db.Accounts.GetSessionMaterialAsync(organization, account.Id).ConfigureAwait(true))!;
         _runtimes.ClearReceivedCalls();
 
         this.FakeSuccessfulScan("uid-someone-else");
-        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.StartQrLogin, account.Id).ConfigureAwait(true);
+        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, account.Id).ConfigureAwait(true);
 
         Assert.Equal(ConnectorCommandState.Failed, command.State);
         using (JsonDocument result = JsonDocument.Parse(command.ResultJson))
@@ -160,7 +160,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         _ = await _db.Accounts.UpsertChannelAccountAsync(TestData.Account(organizationA, accountA, ChannelAccountState.NeedsRelogin, "uid-shared")).ConfigureAwait(true);
         this.FakeSuccessfulScan("uid-shared");
 
-        _ = await this.RunCommandAsync(organizationB, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
+        _ = await this.RunCommandAsync(organizationB, ConnectorCommandKind.BeginLogin, null).ConfigureAwait(true);
 
         ChannelAccountRecord created = Assert.Single(await _db.Accounts.ListChannelAccountsAsync(organizationB).ConfigureAwait(true));
         Assert.NotEqual(accountA, created.Id);
@@ -176,7 +176,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         (OrganizationId organization, ChannelAccountRecord account, _) = await this.SeedLoggedOutAccountWithConversationAsync("uid-off", ChannelAccountState.Disabled).ConfigureAwait(true);
         this.FakeSuccessfulScan("uid-off");
 
-        _ = await this.RunCommandAsync(organization, ConnectorCommandKind.StartQrLogin, account.Id).ConfigureAwait(true);
+        _ = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, account.Id).ConfigureAwait(true);
 
         ChannelAccountRecord restored = Assert.Single(await _db.Accounts.ListChannelAccountsAsync(organization).ConfigureAwait(true));
         Assert.Equal(ChannelAccountState.Connecting, restored.State);
@@ -192,7 +192,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         _ = _client.PollQrStatusAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloLoginState(Guid.NewGuid(), ZaloLoginStatus.Expired, null, null, null));
 
-        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
+        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, null).ConfigureAwait(true);
 
         Assert.Equal(ConnectorCommandState.Expired, command.State);
         Assert.DoesNotContain("qrImageBase64", command.ResultJson, StringComparison.Ordinal);
@@ -223,7 +223,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         this.FakeSuccessfulScan("uid-leased-elsewhere");
         _ = _runtimes.StartAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(false);
 
-        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
+        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, null).ConfigureAwait(true);
 
         Assert.Equal(ConnectorCommandState.Failed, command.State);
         Assert.Contains("listener_unavailable", command.ResultJson, StringComparison.Ordinal);
@@ -253,7 +253,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         OrganizationId organization = await _db.SeedOrganizationAsync().ConfigureAwait(true);
         this.FakeSuccessfulScan("uid-audit-new");
 
-        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
+        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, null).ConfigureAwait(true);
 
         ChannelAccountRecord account = Assert.Single(await _db.Accounts.ListChannelAccountsAsync(organization).ConfigureAwait(true));
         RecordedEvent audit = Assert.Single(_audit.Events);
@@ -271,7 +271,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         (OrganizationId organization, ChannelAccountRecord account, _) = await this.SeedLoggedOutAccountWithConversationAsync("uid-audit-re", ChannelAccountState.NeedsRelogin).ConfigureAwait(true);
         this.FakeSuccessfulScan("uid-audit-re");
 
-        _ = await this.RunCommandAsync(organization, ConnectorCommandKind.StartQrLogin, targeted ? account.Id : null).ConfigureAwait(true);
+        _ = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, targeted ? account.Id : null).ConfigureAwait(true);
 
         RecordedEvent audit = Assert.Single(_audit.Events);
         Assert.Equal(AuditAction.ChannelAccountRelogin, audit.Action);
@@ -284,13 +284,13 @@ public sealed class ZaloCommandProcessorTests : IDisposable
     {
         OrganizationId organization = await _db.SeedOrganizationAsync().ConfigureAwait(true);
         this.FakeSuccessfulScan("uid-audit-orig");
-        _ = await this.RunCommandAsync(organization, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
+        _ = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, null).ConfigureAwait(true);
         ChannelAccountRecord account = Assert.Single(await _db.Accounts.ListChannelAccountsAsync(organization).ConfigureAwait(true));
         _audit.Events.Clear();
 
         this.FakeSuccessfulScan("uid-audit-other");
-        _ = await this.RunCommandAsync(organization, ConnectorCommandKind.StartQrLogin, account.Id).ConfigureAwait(true);
-        _ = await this.RunCommandAsync(organization, ConnectorCommandKind.StartQrLogin, Guid.CreateVersion7()).ConfigureAwait(true);
+        _ = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, account.Id).ConfigureAwait(true);
+        _ = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, Guid.CreateVersion7()).ConfigureAwait(true);
         _ = await this.RunCommandAsync(organization, ConnectorCommandKind.DisconnectAccount, Guid.CreateVersion7()).ConfigureAwait(true);
 
         Assert.Empty(_audit.Events);
@@ -303,7 +303,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         this.FakeSuccessfulScan("uid-audit-throw");
         _audit.Throw = true;
 
-        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
+        ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, null).ConfigureAwait(true);
 
         Assert.Equal(ConnectorCommandState.Succeeded, command.State);
         _ = Assert.Single(await _db.Accounts.ListChannelAccountsAsync(organization).ConfigureAwait(true));
