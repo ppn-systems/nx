@@ -949,9 +949,6 @@ public sealed class InMemoryOmnichannelStore :
         CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
-    public Task<int> ExpireStaleConnectorCommandsAsync(OrganizationId organizationId, ChannelKind kind, TimeSpan grace, CancellationToken ct = default)
-        => throw new NotSupportedException("Connector-only operation.");
-
     public Task<IReadOnlyList<ConversationRecord>> ListConversationsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
     {
         _ = ct;
@@ -1120,10 +1117,11 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    public Task<IReadOnlyList<ConnectorCommandRecord>> ClaimConnectorCommandsAsync(
+    public Task<ConnectorCommandClaim> ClaimConnectorCommandsAsync(
         OrganizationId organizationId,
         ChannelKind kind,
         int limit,
+        TimeSpan expireGrace,
         CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 

@@ -244,10 +244,10 @@ public sealed class ZaloOutboundTimeoutTests
     {
         ZaloConnectorOptions options = ZaloConnectorOptions.Load(ZaloConnectorOptionsTests.Env());
 
-        TimeSpan batch = (options.CallTimeout + options.SendMinInterval) * ZaloOutboundSender.ClaimLimit;
+        TimeSpan batch = (options.CallTimeout + options.SendMinInterval) * OutboundDeliveryPolicy.ClaimLimit;
 
         Assert.Equal(TimeSpan.FromSeconds(630), batch);
-        Assert.True(batch < ZaloOutboundSender.ClaimLease);
+        Assert.True(batch < OutboundDeliveryPolicy.ClaimLease);
     }
 
     private static async Task HangVoidAsync(TaskCompletionSource began, CancellationToken ct)

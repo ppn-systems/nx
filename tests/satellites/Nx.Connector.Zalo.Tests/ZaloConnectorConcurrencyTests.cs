@@ -125,7 +125,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         this.Build(TimeSpan.Zero, [(_accountA, "uid-1")]);
         Gate gate = this.GateSends();
         _ = this.ClaimOnce(_accountA, 1);
-        _ = _commandStore.ClaimConnectorCommandsAsync(_organization, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<ConnectorCommandRecord>());
+        _ = _commandStore.ClaimConnectorCommandsAsync(_organization, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns(new ConnectorCommandClaim([], 0));
         Task run = this.StartListener();
         await this.StartRuntimesAsync().ConfigureAwait(true);
         await _onNotification!(ZaloConnectorSupervisor.OutboundChannel, $"{_organization.Value}:{Guid.NewGuid()}:{_accountA}", CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
@@ -134,7 +134,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         await _onNotification(ZaloConnectorSupervisor.CommandChannel, $"{_organization.Value}:{Guid.NewGuid()}", CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
 
         Assert.False(gate.Release.Task.IsCompleted);
-        _ = _commandStore.Received().ClaimConnectorCommandsAsync(_organization, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _commandStore.Received().ClaimConnectorCommandsAsync(_organization, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
         _ = gate.Release.TrySetResult();
         await _supervisor!.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
         await this.StopListenerAsync(run).ConfigureAwait(true);
@@ -314,13 +314,13 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
             .Returns(new List<(OrganizationId, Guid)> { (_organization, loggedOut) });
         _ = _accounts.GetChannelAccountAsync(_organization, loggedOut, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, loggedOut, ChannelAccountState.NeedsRelogin));
         _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>()).Returns([TestData.Account(_organization, loggedOut, ChannelAccountState.NeedsRelogin)]);
-        _ = _commandStore.ExpireStaleConnectorCommandsAsync(organizationA, ChannelKind.ZaloPersonal, Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("boom"));
-        _ = _commandStore.ClaimConnectorCommandsAsync(organizationB, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<ConnectorCommandRecord>());
+        _ = _commandStore.ClaimConnectorCommandsAsync(organizationA, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("boom"));
+        _ = _commandStore.ClaimConnectorCommandsAsync(organizationB, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns(new ConnectorCommandClaim([], 0));
         _ = _jobs.ClaimOutboundJobsAsync(_organization, loggedOut, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _supervisor!.SweepAsync(CancellationToken.None).ConfigureAwait(true);
 
-        _ = _commandStore.Received().ClaimConnectorCommandsAsync(organizationB, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _commandStore.Received().ClaimConnectorCommandsAsync(organizationB, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
         _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, loggedOut, Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 

@@ -140,6 +140,36 @@ public static class StorageDomainPolicy
         return true;
     }
 
+    /// <summary>
+    /// Builds the committed, organization-scoped storage record of a rehosted omnichannel media file (no member uploader,
+    /// created and committed at the same instant).
+    /// </summary>
+    public static StorageObjectRecord NewCommittedOmniMedia(
+        OrganizationId organizationId,
+        StorageObjectId objectId,
+        string originalFileName,
+        string contentType,
+        long sizeBytes,
+        int imageWidth,
+        int imageHeight,
+        DateTimeOffset now)
+        => new()
+        {
+            OrganizationId = organizationId,
+            Id = objectId,
+            UploaderId = default,
+            Purpose = StorageObjectPurpose.OmniMedia,
+            ObjectKey = BuildObjectKey(organizationId, StorageObjectPurpose.OmniMedia, objectId),
+            OriginalFileName = originalFileName,
+            ContentType = contentType,
+            SizeBytes = sizeBytes,
+            ImageWidth = imageWidth,
+            ImageHeight = imageHeight,
+            Status = StorageObjectStatus.Committed,
+            CreatedAt = now,
+            CommittedAt = now,
+        };
+
     /// <summary>Builds a deterministic, tenant-isolated server-side object key (never using user-supplied paths).</summary>
     public static string BuildObjectKey(
         OrganizationId organizationId,

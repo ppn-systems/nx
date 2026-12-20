@@ -30,14 +30,8 @@ namespace Nx.Connector.Messenger.Outbound;
 /// </summary>
 internal sealed class MessengerOutboundSender
 {
-    internal const int ClaimLimit = 20;
     internal const int MaxTextLength = ChannelAttachmentCapabilities.MessengerMaxTextChars;
-    private const int MaxAttempts = 4;
     private const int MaxRecipientLength = 64;
-
-    private static readonly TimeSpan s_claimLease = TimeSpan.FromMinutes(15);
-    private static readonly TimeSpan s_sendLease = TimeSpan.FromMinutes(10);
-    private static readonly TimeSpan[] s_retryDelays = [TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(10)];
 
     private readonly IOutboundJobStore _jobs;
     private readonly IChannelAccountStore _accounts;
@@ -86,7 +80,7 @@ internal sealed class MessengerOutboundSender
         try
         {
             OutboundReclaimResult reclaimed = await _jobs
-                .ReclaimStaleOutboundJobsAsync(organizationId, channelAccountId, s_claimLease, s_sendLease, MaxAttempts, ct)
+                .ReclaimStaleOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLease, OutboundDeliveryPolicy.SendLease, OutboundDeliveryPolicy.MaxAttempts, ct)
                 .ConfigureAwait(false);
             if (reclaimed.Requeued > 0 || reclaimed.Failed > 0)
             {
@@ -94,7 +88,7 @@ internal sealed class MessengerOutboundSender
             }
 
             IReadOnlyList<OutboundJobRecord> jobs = await _jobs
-                .ClaimOutboundJobsAsync(organizationId, channelAccountId, ClaimLimit, ct)
+                .ClaimOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLimit, ct)
                 .ConfigureAwait(false);
             if (jobs.Count == 0)
             {
@@ -137,7 +131,7 @@ internal sealed class MessengerOutboundSender
         try
         {
             IReadOnlyList<OutboundJobRecord> jobs = await _jobs
-                .ClaimOutboundJobsAsync(organizationId, channelAccountId, ClaimLimit, ct)
+                .ClaimOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLimit, ct)
                 .ConfigureAwait(false);
             if (jobs.Count == 0)
             {
@@ -240,7 +234,7 @@ internal sealed class MessengerOutboundSender
         // Everything that can fail on the attachment happens before the token is read and before the send fence.
         OutboundDispatch verified = dispatch!;
         PreparedAttachment? file = null;
-        if (SendsAttachment(verified))
+        if (OutboundDeliveryPolicy.SendsAttachment(verified.Part, verified.AttachmentObjectId))
         {
             file = await this.PrepareAttachmentAsync(organizationId, job, ct).ConfigureAwait(false);
             if (file is null)
@@ -299,17 +293,6 @@ internal sealed class MessengerOutboundSender
         }
     }
 
-    // The part decides what one job sends: the file of an attachment part, the text of a text part, and for a whole message
-    // whatever it carries. A text part never touches the blob store even though its message holds an attachment.
-    private static bool SendsAttachment(OutboundDispatch dispatch)
-        => dispatch.Part switch
-        {
-            OutboundPart.Attachment => true,
-            OutboundPart.Text => false,
-            OutboundPart.Whole => dispatch.AttachmentObjectId is not null,
-            _ => dispatch.AttachmentObjectId is not null,
-        };
-
     private static string? Validate(OutboundDispatch? dispatch)
     {
         if (dispatch is null)
@@ -329,12 +312,12 @@ internal sealed class MessengerOutboundSender
             return "attachment_not_found";
         }
 
-        if (!SendsAttachment(dispatch) && string.IsNullOrWhiteSpace(dispatch.Body))
+        if (!OutboundDeliveryPolicy.SendsAttachment(dispatch.Part, dispatch.AttachmentObjectId) && string.IsNullOrWhiteSpace(dispatch.Body))
         {
             return "empty_body";
         }
 
-        if (!SendsAttachment(dispatch) && dispatch.Body.Length > MaxTextLength)
+        if (!OutboundDeliveryPolicy.SendsAttachment(dispatch.Part, dispatch.AttachmentObjectId) && dispatch.Body.Length > MaxTextLength)
         {
             return "text_too_long";
         }
@@ -433,11 +416,7 @@ internal sealed class MessengerOutboundSender
 
     private async Task FailAsync(OrganizationId organizationId, OutboundJobRecord job, string reason, bool retryable, CancellationToken ct)
     {
-        DateTimeOffset? retryAt = null;
-        if (retryable && job.Attempts < MaxAttempts)
-        {
-            retryAt = _time.GetUtcNow() + s_retryDelays[Math.Clamp(job.Attempts - 1, 0, s_retryDelays.Length - 1)];
-        }
+        DateTimeOffset? retryAt = OutboundDeliveryPolicy.NextAttemptAt(_time.GetUtcNow(), job.Attempts, retryable);
 
         await _jobs.FailOutboundJobAsync(organizationId, job.Id, reason, retryAt, ct).ConfigureAwait(false);
         _logger.OutboundFinished(job.Id, retryAt is null ? "failed:" + reason : "retry:" + reason);

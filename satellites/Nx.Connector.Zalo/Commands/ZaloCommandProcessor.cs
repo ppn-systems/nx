@@ -31,6 +31,7 @@ internal sealed class ZaloCommandProcessor
 {
     private const int ClaimLimit = 10;
 
+    private static readonly TimeSpan s_expireGrace = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan s_pollInterval = TimeSpan.FromSeconds(2);
 
     private readonly IChannelAccountStore _accounts;
@@ -81,18 +82,15 @@ internal sealed class ZaloCommandProcessor
     /// <summary>Claims pending commands of one organization and starts handling them (QR polls continue in the background).</summary>
     public async Task ProcessOrganizationAsync(OrganizationId organizationId, CancellationToken ct)
     {
-        int expired = await _commands
-            .ExpireStaleConnectorCommandsAsync(organizationId, ChannelKind.ZaloPersonal, TimeSpan.FromSeconds(60), ct)
+        ConnectorCommandClaim claim = await _commands
+            .ClaimConnectorCommandsAsync(organizationId, ChannelKind.ZaloPersonal, ClaimLimit, s_expireGrace, ct)
             .ConfigureAwait(false);
-        if (expired > 0)
+        if (claim.Expired > 0)
         {
-            _logger.CommandsExpired(expired);
+            _logger.CommandsExpired(claim.Expired);
         }
 
-        IReadOnlyList<ConnectorCommandRecord> commands = await _commands
-            .ClaimConnectorCommandsAsync(organizationId, ChannelKind.ZaloPersonal, ClaimLimit, ct)
-            .ConfigureAwait(false);
-        foreach (ConnectorCommandRecord command in commands)
+        foreach (ConnectorCommandRecord command in claim.Commands)
         {
             Task handling = this.HandleSafelyAsync(command, ct);
             _running[command.Id] = handling;
