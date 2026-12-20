@@ -88,7 +88,7 @@ public static class ConversationMarkerPolicy
         => Doubling(BlockBackoffStart, BlockBackoffMax, consecutiveBlocks);
 
     /// <summary>Returns whether an intent is too old to send.</summary>
-    /// <param name="createdAt">When the first intent of the row was recorded.</param>
+    /// <param name="createdAt">When the latest intent of the row was recorded (a newer intent resets it).</param>
     /// <param name="now">Current UTC time.</param>
     /// <returns><see langword="true"/> when older than <see cref="MaxIntentAge"/>.</returns>
     public static bool IsExpired(DateTimeOffset createdAt, DateTimeOffset now) => now - createdAt > MaxIntentAge;

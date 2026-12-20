@@ -35,7 +35,7 @@ internal sealed class ZaloConversationMarkerFlusher
     private const string InvalidIntent = "invalid_intent";
     private const string AccountSuperseded = "account_superseded";
 
-    private static readonly string s_throttleStatus = ((int)System.Net.HttpStatusCode.TooManyRequests).ToString(CultureInfo.InvariantCulture);
+    private static readonly string s_throttleText = "HTTP " + ((int)System.Net.HttpStatusCode.TooManyRequests).ToString(CultureInfo.InvariantCulture);
     private static readonly TimeSpan s_notReadyDelay = TimeSpan.FromMinutes(1);
 
     private readonly IConversationMarkerPushStore _pushes;
@@ -140,9 +140,10 @@ internal sealed class ZaloConversationMarkerFlusher
             return true;
         }
 
-        // Zalo.Net reports a throttled call as "HTTP <status> ..." text; the status is built from the framework enum, not a literal.
+        // Zalo.Net reports a throttled call as "HTTP <status> ..." text; anchoring on "HTTP " keeps an unrelated number from
+        // being read as a throttle (which would release the row without consuming an attempt). The status comes from the framework enum.
         string message = exception.Message;
-        return message.Contains(s_throttleStatus, StringComparison.Ordinal)
+        return message.Contains(s_throttleText, StringComparison.Ordinal)
             || message.Contains("too many requests", StringComparison.OrdinalIgnoreCase);
     }
 

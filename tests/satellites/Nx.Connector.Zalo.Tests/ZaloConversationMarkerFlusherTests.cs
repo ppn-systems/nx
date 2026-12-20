@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Linq;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -254,6 +255,23 @@ public sealed class ZaloConversationMarkerFlusherTests
     }
 
     [Fact]
+    public async Task HttpTextWithStatus_IsBlock_ButABare429InTheMessageIsNot()
+    {
+        _ = _api.SetPinnedAsync(default!, default!, default, default, default).ReturnsForAnyArgs(Task.FromException(new ZaloApiException("HTTP 429 Too Many Requests", null)));
+        this.Claim(this.Row(ConversationMarkerKind.Pin, true));
+        await this.RunAsync();
+        await _pushes.ReceivedWithAnyArgs(1).ReleaseMarkerPushAsync(default, default, default, default, default, default);
+
+        _time.Advance(TimeSpan.FromHours(1));
+        _pushes.ClearReceivedCalls();
+        _ = _api.SetPinnedAsync(default!, default!, default, default, default).ReturnsForAnyArgs(Task.FromException(new ZaloApiException("job 14290 failed", null)));
+        this.Claim(this.Row(ConversationMarkerKind.Pin, true));
+        await this.RunAsync();
+        await _pushes.ReceivedWithAnyArgs(1).FailMarkerPushAsync(default, default, default, default, "api_error", default, default);
+        await _pushes.DidNotReceiveWithAnyArgs().ReleaseMarkerPushAsync(default, default, default, default, default, default);
+    }
+
+    [Fact]
     public async Task OneFailingRow_DoesNotStopTheRest()
     {
         _ = _api.SetPinnedAsync(default!, default!, default, default, default).ReturnsForAnyArgs(Task.FromException(new ZaloApiException("nope", 7)));
@@ -297,14 +315,100 @@ public sealed class ZaloConversationMarkerFlusherTests
     }
 
     [Fact]
-    public async Task CallerCancellation_Propagates_RowStaysClaimed()
+    public async Task CallerCancellation_DuringCall_Propagates_RowStaysClaimed()
     {
-        _ = _api.SetPinnedAsync(default!, default!, default, default, default).ReturnsForAnyArgs(Task.FromException(new OperationCanceledException()));
-        this.Claim(this.Row(ConversationMarkerKind.Pin, true));
         using CancellationTokenSource cts = new();
-        await cts.CancelAsync();
+        _ = _api.SetPinnedAsync(default!, default!, default, default, default).ReturnsForAnyArgs(async _ =>
+        {
+            await cts.CancelAsync().ConfigureAwait(false);
+            throw new OperationCanceledException(cts.Token);
+        });
+        this.Claim(this.Row(ConversationMarkerKind.Pin, true));
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _flusher.ProcessAccountAsync(_organization, _account, cts.Token));
+        await _api.ReceivedWithAnyArgs(1).SetPinnedAsync(default!, default!, default, default, default);
+        await _pushes.DidNotReceiveWithAnyArgs().CompleteMarkerPushAsync(default, default, default, default, default);
         await _pushes.DidNotReceiveWithAnyArgs().FailMarkerPushAsync(default, default, default, default, default!, default, default);
+        await _pushes.DidNotReceiveWithAnyArgs().ReleaseMarkerPushAsync(default, default, default, default, default, default);
+        await _pushes.DidNotReceiveWithAnyArgs().RevertMarkerPushAsync(default, default, default, default, default!, default);
+    }
+
+    [Fact]
+    public async Task Flush_SecondConsecutiveBlock_PausesForFourMinutes_CappedAtThirty()
+    {
+        _ = _api.SetPinnedAsync(default!, default!, default, default, default).ReturnsForAnyArgs(Task.FromException(new ZaloApiException("too many requests", 429)));
+        foreach (int minutes in new[] { 2, 4, 8, 16, 30, 30 })
+        {
+            ConversationMarkerPush row = this.Row(ConversationMarkerKind.Pin, true);
+            this.Claim(row);
+            await _flusher.ProcessAccountAsync(_organization, _account, CancellationToken.None);
+            await _pushes.Received(1).ReleaseMarkerPushAsync(_organization, row.ConversationId, ConversationMarkerKind.Pin, row.IntentVersion, _time.GetUtcNow().AddMinutes(minutes), Arg.Any<CancellationToken>());
+            _pushes.ClearReceivedCalls();
+            _time.Advance(TimeSpan.FromMinutes(minutes) + TimeSpan.FromSeconds(1));
+        }
+    }
+
+    [Fact]
+    public async Task Flush_AfterSuccess_ResetsBlockCounter()
+    {
+        _ = _api.SetPinnedAsync(default!, default!, default, default, default).ReturnsForAnyArgs(
+            Task.FromException(new ZaloApiException("too many requests", 429)),
+            Task.FromException(new ZaloApiException("too many requests", 429)),
+            Task.CompletedTask,
+            Task.FromException(new ZaloApiException("too many requests", 429)));
+
+        // Two blocks: 2 min, then 4 min.
+        await this.BlockOnceAsync(2);
+        await this.BlockOnceAsync(4);
+
+        // A success clears the counter.
+        ConversationMarkerPush ok = this.Row(ConversationMarkerKind.Pin, true);
+        this.Claim(ok);
+        await _flusher.ProcessAccountAsync(_organization, _account, CancellationToken.None);
+        await _pushes.Received(1).CompleteMarkerPushAsync(_organization, ok.ConversationId, ConversationMarkerKind.Pin, ok.IntentVersion, Arg.Any<CancellationToken>());
+        _pushes.ClearReceivedCalls();
+
+        // The next block is back to 2 minutes.
+        await this.BlockOnceAsync(2);
+    }
+
+    [Fact]
+    public async Task Flush_CompleteIsGuardedByTheClaimedIntentVersion()
+    {
+        ConversationMarkerPush row = this.Row(ConversationMarkerKind.Pin, true) with { IntentVersion = 3 };
+        this.Claim(row);
+        await this.RunAsync();
+        await _pushes.Received(1).CompleteMarkerPushAsync(_organization, row.ConversationId, ConversationMarkerKind.Pin, 3, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProviderMessage_NeverReachesTheStoreArguments()
+    {
+        _ = _api.SetPinnedAsync(default!, default!, default, default, default).ReturnsForAnyArgs(Task.FromException(new ZaloApiException("fail " + Thread + " " + Uid, 5)));
+        this.Claim(this.Row(ConversationMarkerKind.Pin, true));
+        await this.RunAsync();
+        string[] closedSet = ["api_error", "transport", "timeout", "intent_expired", "invalid_intent", "group_not_supported", "account_superseded"];
+        int strings = 0;
+        foreach (NSubstitute.Core.ICall call in _pushes.ReceivedCalls())
+        {
+            foreach (string text in call.GetArguments().OfType<string>())
+            {
+                strings++;
+                Assert.Contains(text, closedSet);
+            }
+        }
+
+        Assert.True(strings > 0);
+    }
+
+    // One claimed row hits a throttle; the account is released until now + minutes, then the window is let to pass.
+    private async Task BlockOnceAsync(int minutes)
+    {
+        ConversationMarkerPush row = this.Row(ConversationMarkerKind.Pin, true);
+        this.Claim(row);
+        await _flusher.ProcessAccountAsync(_organization, _account, CancellationToken.None).ConfigureAwait(false);
+        await _pushes.Received(1).ReleaseMarkerPushAsync(_organization, row.ConversationId, ConversationMarkerKind.Pin, row.IntentVersion, _time.GetUtcNow().AddMinutes(minutes), Arg.Any<CancellationToken>()).ConfigureAwait(false);
+        _pushes.ClearReceivedCalls();
+        _time.Advance(TimeSpan.FromMinutes(minutes) + TimeSpan.FromSeconds(1));
     }
 
     private ConversationMarkerPush Row(
