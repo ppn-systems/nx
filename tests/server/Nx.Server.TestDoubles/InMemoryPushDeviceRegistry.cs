@@ -83,6 +83,19 @@ public sealed class InMemoryPushDeviceRegistry : IPushDeviceRegistry
         => Task.FromResult(this.Invalidate(r => r.OrganizationId == organizationId && r.DeviceSessionId == deviceSessionId));
 
     /// <inheritdoc />
+    public Task<int> InvalidateDevicesForSessionsAsync(OrganizationId organizationId, IReadOnlyCollection<DeviceSessionId> deviceSessionIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(deviceSessionIds);
+        if (deviceSessionIds.Count == 0)
+        {
+            return Task.FromResult(0);
+        }
+
+        HashSet<Guid> ids = [.. deviceSessionIds.Select(static d => d.Value)];
+        return Task.FromResult(this.Invalidate(r => r.OrganizationId == organizationId && r.DeviceSessionId is { } sessionId && ids.Contains(sessionId)));
+    }
+
+    /// <inheritdoc />
     public Task<int> InvalidateDevicesForMemberAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
         => Task.FromResult(this.Invalidate(r => r.OrganizationId == organizationId && r.MemberId == memberId));
 
