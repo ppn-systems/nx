@@ -275,6 +275,26 @@ public sealed class ChatManagementHandlers
             static (rc, state, ct) => state._preferences.ClearRoomHistoryAsync(rc, state.roomId, state.upToSeq, ct));
     }
 
+    /// <summary>Opcode <c>0x205C</c>. Hides one message for the caller only.</summary>
+    [PacketOpcode(ChatOpCode.HideMessageForMe)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(30, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.SessionManageOwn)]
+    public ValueTask HandleHideMessageForMeAsync(IPacketContext<HideMessageForMe> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        RoomId roomId = new(context.Packet.RoomId);
+        MessageId messageId = new(context.Packet.MessageId);
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_preferences, roomId, messageId),
+            static (rc, state, ct) => state._preferences.HideMessageForMeAsync(rc, state.roomId, state.messageId, ct));
+    }
+
     /// <summary>Opcode <c>0x2050</c>. Pins or unpins a message in a room.</summary>
     [PacketOpcode(ChatOpCode.SetMessagePinned)]
     [PacketPermission(PermissionLevel.GUEST)]

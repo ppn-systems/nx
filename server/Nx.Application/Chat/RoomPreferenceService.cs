@@ -139,6 +139,25 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
     }
 
     /// <inheritdoc />
+    public async Task<OpStatus> HideMessageForMeAsync(
+        RequestContext context,
+        RoomId roomId,
+        MessageId messageId,
+        CancellationToken ct = default)
+    {
+        if (roomId.IsEmpty || messageId.IsEmpty)
+        {
+            return OpStatus.Invalid;
+        }
+
+        bool hidden = await _preferenceStore
+            .HideMessageForMemberAsync(context.OrganizationId, roomId, context.MemberId, messageId, _time.GetUtcNow(), ct)
+            .ConfigureAwait(false);
+
+        return hidden ? OpStatus.Ok : OpStatus.NotFound;
+    }
+
+    /// <inheritdoc />
     public async Task<OpStatus> ClearRoomHistoryAsync(
         RequestContext context,
         RoomId roomId,

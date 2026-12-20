@@ -167,6 +167,19 @@ public sealed partial class SocketSession
             },
             ct);
 
+    /// <summary>Hides one message for the caller only.</summary>
+    public Task<OpStatus> HideMessageForMeAsync(
+        Guid roomId,
+        Guid messageId,
+        CancellationToken ct = default)
+        => this.SendMutationAsync<HideMessageForMe>(
+            packet =>
+            {
+                packet.RoomId = roomId;
+                packet.MessageId = messageId;
+            },
+            ct);
+
     /// <summary>Pins or unpins a message in a room.</summary>
     public Task<OpStatus> SetMessagePinnedAsync(
         Guid roomId,

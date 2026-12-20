@@ -132,6 +132,10 @@ public sealed partial class SocketWorkspaceSession
         => _roomManagement.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct);
 
     /// <inheritdoc />
+    public Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+        => _roomManagement.HideMessageForMeAsync(roomId, messageId, ct);
+
+    /// <inheritdoc />
     public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
         => _roomManagement.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
 

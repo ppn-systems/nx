@@ -110,6 +110,33 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
     }
 
     /// <inheritdoc />
+    public async Task<bool> HideMessageForMemberAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        MessageId messageId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.HideMessageForMember);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(roomId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
+            _ = first.Parameters.AddWithValue(messageId.Value);
+            _ = first.Parameters.AddWithValue(nowUtc);
+
+            object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return scalar is not null;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<int> ClearRoomHistoryForMembersAsync(
         OrganizationId organizationId,
         RoomId roomId,

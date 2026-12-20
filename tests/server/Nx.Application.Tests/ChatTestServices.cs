@@ -287,6 +287,14 @@ internal sealed class ChatTestServices :
         => _preferences.ClearRoomHistoryAsync(context, roomId, upToRoomSeq, ct);
 
     /// <inheritdoc />
+    public Task<OpStatus> HideMessageForMeAsync(
+        RequestContext context,
+        RoomId roomId,
+        MessageId messageId,
+        CancellationToken ct = default)
+        => _preferences.HideMessageForMeAsync(context, roomId, messageId, ct);
+
+    /// <inheritdoc />
     public Task<OpStatus> SetMessagePinnedAsync(
         RequestContext context,
         RoomId roomId,

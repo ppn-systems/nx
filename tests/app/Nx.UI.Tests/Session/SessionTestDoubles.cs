@@ -316,6 +316,8 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default) => _inner.RemoveRoomAsync(roomId, ct);
 
+    public Task DeleteMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default) => _inner.DeleteMessageAsync(roomId, messageId, ct);
+
     public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default) => _inner.LoadMessagesAsync(roomId, limit, ct);
 
     public Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default) => _inner.UpsertMessagesAsync(roomId, messages, ct);

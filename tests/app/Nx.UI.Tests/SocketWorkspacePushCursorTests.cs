@@ -258,6 +258,8 @@ public sealed class SocketWorkspacePushCursorTests
 
         public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default) => this.Inner.RemoveRoomAsync(roomId, ct);
 
+        public Task DeleteMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default) => this.Inner.DeleteMessageAsync(roomId, messageId, ct);
+
         public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default) => this.Inner.LoadMessagesAsync(roomId, limit, ct);
 
         public Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)

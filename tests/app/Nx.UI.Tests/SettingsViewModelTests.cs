@@ -754,6 +754,9 @@ public sealed class SettingsViewModelTests
         public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
             => _inner.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
 
+        public Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+            => _inner.HideMessageForMeAsync(roomId, messageId, ct);
+
         public Task<OpStatus> EditMessageAsync(Guid roomId, Guid messageId, string body, CancellationToken ct = default)
             => _inner.EditMessageAsync(roomId, messageId, body, ct);
 
