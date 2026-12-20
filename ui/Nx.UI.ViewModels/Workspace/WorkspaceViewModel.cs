@@ -1095,7 +1095,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.IsOverseeReadOnly = room.IsOverseeReadOnly;
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.HasPinnedBanner = !string.IsNullOrWhiteSpace(room.PinnedMessagePreview);
-        this.PinnedBannerText = room.PinnedMessagePreview ?? string.Empty;
+        this.PinnedBannerText = MessageBodyDisplay.Resolve(room.PinnedMessagePreview, room.ExternalChannel, _loc);
         this.PinnedBannerMessageId = room.PinnedMessageId ?? Guid.Empty;
         this.ActiveRoomSubtitle = ConversationSidebarFilter.FormatRoomSubtitle(room, _loc);
 

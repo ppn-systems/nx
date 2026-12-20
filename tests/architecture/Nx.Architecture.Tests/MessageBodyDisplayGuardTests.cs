@@ -44,6 +44,16 @@ public sealed partial class MessageBodyDisplayGuardTests
     [GeneratedRegex(@"void OnWorkspaceIncomingMessage\(([^)]*)\)")]
     private static partial Regex IncomingSignature();
 
+    private static readonly (string File, string Substring, string Reason)[] s_pinnedAllowList =
+    [
+        ("ui/Nx.UI.ViewModels/Workspace/WorkspaceViewModel.RoomModals.cs", "PinnedMessagePreview = pinnedBody", "value already mapped where pinnedBody is read"),
+        ("ui/Nx.UI.ViewModels/Workspace/WorkspaceViewModel.RoomModals.cs", "PinnedMessagePreview = null", "clears the preview"),
+        ("ui/Nx.UI.ViewModels/Workspace/WorkspaceViewModel.cs", "IsNullOrWhiteSpace(room.PinnedMessagePreview)", "presence check only, no text is displayed"),
+        ("ui/Nx.UI.Showcase/ShowcaseWorkspaceSession.Management.cs", "PinnedMessagePreview = isPinned ? list[i].Body : null", "design-time twin, seed data never holds tokens"),
+        ("ui/Nx.UI.Showcase/ShowcaseSeedCatalog.cs", "PinnedMessagePreview = \"", "design-time seed literal"),
+        ("app/Nx.Shell/Services/WorkspaceModelMapper.cs", "PinnedMessagePreview = string.IsNullOrEmpty(s.PinnedMessagePreview)", "wire-to-model mapping keeps the raw snapshot value"),
+    ];
+
     [GeneratedRegex(@"\.Body\b")]
     private static partial Regex BodyRead();
 
@@ -63,6 +73,41 @@ public sealed partial class MessageBodyDisplayGuardTests
         }
 
         Assert.True(offenders.Count == 0, "Unmapped `.Body` reads (use MessageBodyDisplay.Resolve or allow-list):\n" + string.Join("\n", offenders));
+    }
+
+    [Fact]
+    public void EveryPinnedPreviewRead_GoesThroughTheMapper_OrIsAllowListed()
+    {
+        List<string> offenders = [];
+        foreach ((string rel, string[] lines) in SourceFiles())
+        {
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (IsUnmappedPinnedRead(rel, lines[i]))
+                {
+                    offenders.Add($"{rel}:{i + 1}: {lines[i].Trim()}");
+                }
+            }
+        }
+
+        Assert.True(offenders.Count == 0, "Unmapped `PinnedMessagePreview` reads:\n" + string.Join("\n", offenders));
+    }
+
+    [Fact]
+    public void PinnedScanner_FlagsARawPreviewAssignment()
+    {
+        Assert.True(IsUnmappedPinnedRead("ui/Nx.UI.ViewModels/Synthetic.cs", "this.PinnedBannerText = room.PinnedMessagePreview ?? string.Empty;"));
+        Assert.False(IsUnmappedPinnedRead("ui/Nx.UI.ViewModels/Synthetic.cs", "this.PinnedBannerText = MessageBodyDisplay.Resolve(room.PinnedMessagePreview, k, loc);"));
+    }
+
+    [Fact]
+    public void PinnedAllowList_EntriesAreLive()
+    {
+        foreach ((string file, string substring, string reason) in s_pinnedAllowList)
+        {
+            string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, file));
+            Assert.True(text.Contains(substring, StringComparison.Ordinal), $"Stale pinned allow-list entry in {file}: '{substring}' ({reason})");
+        }
     }
 
     [Fact]
@@ -134,6 +179,11 @@ public sealed partial class MessageBodyDisplayGuardTests
         string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, file));
         Assert.Contains("MessageBodyDisplay.Resolve(", text, StringComparison.Ordinal);
     }
+
+    private static bool IsUnmappedPinnedRead(string rel, string line)
+        => line.Contains("PinnedMessagePreview", StringComparison.Ordinal)
+            && !line.Contains("MessageBodyDisplay.", StringComparison.Ordinal)
+            && !s_pinnedAllowList.Any(e => e.File == rel && line.Contains(e.Substring, StringComparison.Ordinal));
 
     private static bool IsUnmappedBodyRead(string rel, string[] lines, int index)
     {
