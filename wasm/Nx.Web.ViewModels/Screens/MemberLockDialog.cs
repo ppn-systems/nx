@@ -4,9 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
-using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -54,35 +52,23 @@ public sealed class MemberLockDialog
             return false;
         }
 
-        IIdentitySocketClient? client = _gate.TryBegin();
-        if (client is null)
-        {
-            return false;
-        }
-
         bool disable = target.Status != MemberStatus.Disabled;
-        this.ErrorKey = null;
-        try
+        MemberDialogOutcome outcome = await _gate
+            .SendAsync(c => c.SetMemberDisabledAsync(target.MemberId, disable, ct), "MemberAdmin_Error_LastOwner", ct)
+            .ConfigureAwait(false);
+        if (!outcome.Sent)
         {
-            OpStatus status = await client.SetMemberDisabledAsync(target.MemberId, disable, ct).ConfigureAwait(false);
-            if (status != OpStatus.Ok)
-            {
-                this.ErrorKey = status == OpStatus.Conflict ? "MemberAdmin_Error_LastOwner" : ScreenErrors.ForStatus(status);
-                return false;
-            }
-
-            _replaceRow(target, target with { Status = disable ? MemberStatus.Disabled : MemberStatus.Active, ActiveSessionCount = disable ? 0 : target.ActiveSessionCount });
-            this.Target = null;
-            return true;
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            this.ErrorKey = ScreenErrors.Network;
             return false;
         }
-        finally
+
+        this.ErrorKey = outcome.ErrorKey;
+        if (!outcome.Succeeded)
         {
-            _gate.End();
+            return false;
         }
+
+        _replaceRow(target, target with { Status = disable ? MemberStatus.Disabled : MemberStatus.Active, ActiveSessionCount = disable ? 0 : target.ActiveSessionCount });
+        this.Target = null;
+        return true;
     }
 }

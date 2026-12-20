@@ -4,8 +4,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -61,36 +59,24 @@ public sealed class MemberEditDialog
             return false;
         }
 
-        IIdentitySocketClient? client = _gate.TryBegin();
-        if (client is null)
-        {
-            return false;
-        }
-
-        this.ErrorKey = null;
         string name = this.Draft.DisplayName.Trim();
         string email = this.Draft.Email.Trim();
-        try
+        MemberDialogOutcome outcome = await _gate
+            .SendAsync(c => c.UpdateMemberByAdminAsync(target.MemberId, name, email, ct), "MemberAdmin_Error_EmailInUse", ct)
+            .ConfigureAwait(false);
+        if (!outcome.Sent)
         {
-            OpStatus status = await client.UpdateMemberByAdminAsync(target.MemberId, name, email, ct).ConfigureAwait(false);
-            if (status != OpStatus.Ok)
-            {
-                this.ErrorKey = status == OpStatus.Conflict ? "MemberAdmin_Error_EmailInUse" : ScreenErrors.ForStatus(status);
-                return false;
-            }
-
-            _replaceRow(target, target with { DisplayName = name, Email = email });
-            this.Close();
-            return true;
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            this.ErrorKey = ScreenErrors.Network;
             return false;
         }
-        finally
+
+        this.ErrorKey = outcome.ErrorKey;
+        if (!outcome.Succeeded)
         {
-            _gate.End();
+            return false;
         }
+
+        _replaceRow(target, target with { DisplayName = name, Email = email });
+        this.Close();
+        return true;
     }
 }

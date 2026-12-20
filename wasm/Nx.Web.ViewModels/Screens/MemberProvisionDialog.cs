@@ -5,9 +5,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
-using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -53,43 +51,34 @@ public sealed class MemberProvisionDialog
     /// <summary>Submits the provisioning dialog; on failure the dialog stays open with an error.</summary>
     public async Task<bool> SubmitAsync(CancellationToken ct = default)
     {
-        IIdentitySocketClient? client = _gate.TryBegin();
-        if (client is null)
-        {
-            return false;
-        }
-
-        this.ErrorKey = null;
+        string email = this.Draft.Email.Trim();
+        string displayName = this.Draft.DisplayName.Trim();
+        bool mustChange = this.Draft.MustChangePassword;
         string password = this.Draft.InitialPassword;
         this.Draft.InitialPassword = string.Empty;
-        try
+        MemberDialogOutcome outcome = await _gate
+            .SendAsync(
+                async c => (await c.ProvisionMemberAsync(
+                    email,
+                    displayName,
+                    password,
+                    mustChange,
+                    [.. this.Draft.RoleSlugs.Select(RoleGrantWire.Permanent)],
+                    ct).ConfigureAwait(false)).Status,
+                ct: ct)
+            .ConfigureAwait(false);
+        if (!outcome.Sent)
         {
-            (OpStatus status, _) = await client.ProvisionMemberAsync(
-                this.Draft.Email.Trim(),
-                this.Draft.DisplayName.Trim(),
-                password,
-                this.Draft.MustChangePassword,
-                [.. this.Draft.RoleSlugs.Select(RoleGrantWire.Permanent)],
-                ct).ConfigureAwait(false);
-
-            if (status != OpStatus.Ok)
-            {
-                this.ErrorKey = ScreenErrors.ForStatus(status);
-                return false;
-            }
-
-            this.Close();
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            this.ErrorKey = ScreenErrors.Network;
             return false;
         }
-        finally
+
+        this.ErrorKey = outcome.ErrorKey;
+        if (!outcome.Succeeded)
         {
-            _gate.End();
+            return false;
         }
 
+        this.Close();
         await _reload(ct).ConfigureAwait(false);
         return true;
     }
