@@ -107,6 +107,23 @@ public sealed class SqlTenantIsolationGuardTests
     }
 
     [Fact]
+    public void ContactMergeChain_RecursiveStepIsOrganizationScoped_InResolveContactAndGetContactProfile()
+    {
+        const string RecursiveJoin = "JOIN chain ON n.organization_id = $1 AND n.id = chain.merged_into_id";
+        const string RecursiveSeed = "WHERE c.organization_id = $1 AND c.id = $2";
+
+        foreach ((string name, string sql) in new[]
+        {
+            (nameof(InboxQuerySql.ResolveContact), InboxQuerySql.ResolveContact),
+            (nameof(InboxQuerySql.GetContactProfile), InboxQuerySql.GetContactProfile),
+        })
+        {
+            Assert.True(sql.Contains(RecursiveJoin, StringComparison.Ordinal), $"{name} recursive step must join on n.organization_id = $1.");
+            Assert.True(sql.Contains(RecursiveSeed, StringComparison.Ordinal), $"{name} chain seed must be scoped by organization_id = $1.");
+        }
+    }
+
+    [Fact]
     public void OmniInboxQueryStatements_AreScopedByOrganization_AndNotAllowlisted()
     {
         (Type Owner, string Name)[] inboxStatements =
