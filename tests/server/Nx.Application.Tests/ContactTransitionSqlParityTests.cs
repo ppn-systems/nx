@@ -1,0 +1,46 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Domain.Chat;
+using Nx.Infrastructure.Persistence.Chat;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary>Locks the SQL guards to the Domain transition policies.</summary>
+public sealed class ContactTransitionSqlParityTests
+{
+    [Fact]
+    public void AcceptFriendRequest_SqlMatchesPolicy()
+        => AssertUpdate(ChatSql.AcceptFriendRequestById, FriendRequestAction.Accept, "recipient_id = $3");
+
+    [Fact]
+    public void RejectFriendRequest_SqlMatchesPolicy()
+        => AssertUpdate(ChatSql.RejectFriendRequestById, FriendRequestAction.Reject, "recipient_id = $3");
+
+    [Fact]
+    public void CancelFriendRequest_SqlMatchesPolicy()
+        => AssertUpdate(ChatSql.CancelFriendRequestById, FriendRequestAction.Cancel, "sender_id = $3");
+
+    [Fact]
+    public void RespondRoomInvitation_SqlKeepsInviteeAndPendingGuard()
+    {
+        Assert.Contains("invitee_id = $3", ChatSql.RespondRoomInvitation, StringComparison.Ordinal);
+        Assert.Contains($"status = {(short)RoomInvitationStatus.Pending}", ChatSql.RespondRoomInvitation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Inserts_StartAsPending()
+    {
+        Assert.Contains($"{(short)FriendRequestStatus.Pending}, $7", ChatSql.InsertFriendRequest, StringComparison.Ordinal);
+        Assert.Contains($"{(short)RoomInvitationStatus.Pending}, $6", ChatSql.InsertRoomInvitation, StringComparison.Ordinal);
+    }
+
+    private static void AssertUpdate(string sql, FriendRequestAction action, string actorGuard)
+    {
+        Assert.Contains($"SET status = {(short)FriendRequestTransitions.TargetStatus(action)}", sql, StringComparison.Ordinal);
+        Assert.Contains($"status = {(short)FriendRequestStatus.Pending}", sql, StringComparison.Ordinal);
+        Assert.Contains(actorGuard, sql, StringComparison.Ordinal);
+    }
+}
