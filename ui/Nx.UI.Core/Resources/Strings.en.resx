@@ -2037,6 +2037,39 @@
   <data name="MediaStorageTimeLast3MonthsOption" xml:space="preserve">
     <value>Last 3 months</value>
   </data>
+  <data name="MediaStorageTypeFilterLabel" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="MediaStorageTypeAllOption" xml:space="preserve">
+    <value>All types</value>
+  </data>
+  <data name="MediaStorageTypePdfOption" xml:space="preserve">
+    <value>PDF</value>
+  </data>
+  <data name="MediaStorageTypeWordOption" xml:space="preserve">
+    <value>Word</value>
+  </data>
+  <data name="MediaStorageTypePowerPointOption" xml:space="preserve">
+    <value>PowerPoint</value>
+  </data>
+  <data name="MediaStorageTypeExcelOption" xml:space="preserve">
+    <value>Excel</value>
+  </data>
+  <data name="MediaStorageTimeCustomOption" xml:space="preserve">
+    <value>Choose a date range</value>
+  </data>
+  <data name="MediaStorageCustomFromPlaceholder" xml:space="preserve">
+    <value>From date</value>
+  </data>
+  <data name="MediaStorageCustomToPlaceholder" xml:space="preserve">
+    <value>To date</value>
+  </data>
+  <data name="MediaStorageSenderSearchPlaceholder" xml:space="preserve">
+    <value>Search people</value>
+  </data>
+  <data name="MediaStorageSenderNoMatchesText" xml:space="preserve">
+    <value>No people found</value>
+  </data>
   <data name="MediaStorageNoMatchesText" xml:space="preserve">
     <value>No matching items</value>
   </data>

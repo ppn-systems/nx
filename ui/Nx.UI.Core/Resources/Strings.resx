@@ -2037,6 +2037,39 @@
   <data name="MediaStorageTimeLast3MonthsOption" xml:space="preserve">
     <value>3 tháng qua</value>
   </data>
+  <data name="MediaStorageTypeFilterLabel" xml:space="preserve">
+    <value>Loại</value>
+  </data>
+  <data name="MediaStorageTypeAllOption" xml:space="preserve">
+    <value>Tất cả loại</value>
+  </data>
+  <data name="MediaStorageTypePdfOption" xml:space="preserve">
+    <value>PDF</value>
+  </data>
+  <data name="MediaStorageTypeWordOption" xml:space="preserve">
+    <value>Word</value>
+  </data>
+  <data name="MediaStorageTypePowerPointOption" xml:space="preserve">
+    <value>PowerPoint</value>
+  </data>
+  <data name="MediaStorageTypeExcelOption" xml:space="preserve">
+    <value>Excel</value>
+  </data>
+  <data name="MediaStorageTimeCustomOption" xml:space="preserve">
+    <value>Chọn khoảng thời gian</value>
+  </data>
+  <data name="MediaStorageCustomFromPlaceholder" xml:space="preserve">
+    <value>Từ ngày</value>
+  </data>
+  <data name="MediaStorageCustomToPlaceholder" xml:space="preserve">
+    <value>Đến ngày</value>
+  </data>
+  <data name="MediaStorageSenderSearchPlaceholder" xml:space="preserve">
+    <value>Tìm thành viên</value>
+  </data>
+  <data name="MediaStorageSenderNoMatchesText" xml:space="preserve">
+    <value>Không tìm thấy thành viên</value>
+  </data>
   <data name="MediaStorageNoMatchesText" xml:space="preserve">
     <value>Không có kết quả phù hợp</value>
   </data>

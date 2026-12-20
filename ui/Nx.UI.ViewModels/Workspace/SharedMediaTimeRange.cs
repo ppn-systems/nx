@@ -17,4 +17,7 @@ public enum SharedMediaTimeRange
 
     /// <summary>Items from the last 3 months.</summary>
     Last3Months = 3,
+
+    /// <summary>Items whose local send date lies within the picked from/to dates, both inclusive.</summary>
+    Custom = 4,
 }

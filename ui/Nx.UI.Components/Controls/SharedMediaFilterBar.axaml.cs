@@ -6,7 +6,7 @@ using Avalonia.Controls;
 
 namespace Nx.UI.Components.Controls;
 
-/// <summary>Search box plus Sender and Time filters of one media storage tab.</summary>
+/// <summary>Search box plus searchable Sender picker, Type, Time and custom date range filters of one media storage tab.</summary>
 public sealed partial class SharedMediaFilterBar : UserControl
 {
     /// <summary>Identifies the <see cref="Placeholder"/> styled property.</summary>
@@ -27,6 +27,13 @@ public sealed partial class SharedMediaFilterBar : UserControl
 
     /// <summary>Initializes a new <see cref="SharedMediaFilterBar"/>.</summary>
     public SharedMediaFilterBar() => this.InitializeComponent();
+
+    private void OnSenderRowClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        _ = sender;
+        _ = e;
+        this.MediaStorageSenderFilter.Flyout?.Hide();
+    }
 
     /// <summary>Localized search box placeholder (also its accessible name).</summary>
     public string Placeholder

@@ -40,7 +40,8 @@ public sealed class SharedMediaStorageHeadlessTests
             _ = Named<Button>(view, "MediaStorageTabFiles");
             _ = Named<Button>(view, "MediaStorageTabLinks");
             Assert.True(Named<TextBox>(view, "MediaStorageSearchBox", visibleOnly: true).IsEffectivelyVisible);
-            _ = Named<ComboBox>(view, "MediaStorageSenderFilter", visibleOnly: true);
+            _ = Named<Button>(view, "MediaStorageSenderFilter", visibleOnly: true);
+            _ = Named<ComboBox>(view, "MediaStorageTypeFilter", visibleOnly: true);
             _ = Named<ComboBox>(view, "MediaStorageTimeFilter", visibleOnly: true);
 
             string header = RelativeTimeFormatter.FormatDateHeader(vm.SharedMedia.Files[0].CreatedAtUtc, time.GetUtcNow(), vm.L);
@@ -97,6 +98,80 @@ public sealed class SharedMediaStorageHeadlessTests
 
             Assert.True(vm.IsActiveRoomSharingBlocked);
             Assert.False(FileRow().IsEnabled);
+        });
+
+    [Fact]
+    public async Task PhotosAndLinksTabs_HaveNoTypeFilter()
+        => await RunAsync((vm, view, time) =>
+        {
+            vm.DetailsDrawer.OpenPhotosVideosCommand.Execute(null);
+            Pump();
+            Assert.DoesNotContain(view.GetVisualDescendants().OfType<ComboBox>(), c => c.Name == "MediaStorageTypeFilter" && c.IsEffectivelyVisible);
+
+            vm.DetailsDrawer.OpenLinksCommand.Execute(null);
+            Pump();
+            Assert.DoesNotContain(view.GetVisualDescendants().OfType<ComboBox>(), c => c.Name == "MediaStorageTypeFilter" && c.IsEffectivelyVisible);
+        });
+
+    [Fact]
+    public async Task FilesTab_TypeFilter_PdfKeepsTheSeededPdf_WordShowsTheNoMatchesText()
+        => await RunAsync((vm, view, time) =>
+        {
+            vm.DetailsDrawer.OpenFilesCommand.Execute(null);
+            Pump();
+            SharedMediaTabViewModel tab = vm.SharedMedia.FilesTab;
+
+            tab.SelectedType = tab.TypeOptions.Single(o => o.Kind == SharedMediaKind.Pdf);
+            Pump();
+            Assert.Contains(Texts(view), t => t == PdfName);
+
+            tab.SelectedType = tab.TypeOptions.Single(o => o.Kind == SharedMediaKind.Word);
+            Pump();
+            Assert.DoesNotContain(Texts(view), t => t == PdfName);
+            Assert.Contains(Texts(view), t => t == vm.L.MediaStorageNoMatchesText);
+        });
+
+    [Fact]
+    public async Task FilesTab_CustomRange_ShowsTwoDatePickers_AndFiltersByLocalDay()
+        => await RunAsync((vm, view, time) =>
+        {
+            vm.DetailsDrawer.OpenFilesCommand.Execute(null);
+            Pump();
+            SharedMediaTabViewModel tab = vm.SharedMedia.FilesTab;
+            Assert.False(Named<Grid>(view, "MediaStorageCustomRange").IsEffectivelyVisible || tab.IsCustomRange);
+
+            tab.SelectedTime = tab.TimeOptions.Single(o => o.Range == SharedMediaTimeRange.Custom);
+            Pump();
+            Assert.True(Named<Grid>(view, "MediaStorageCustomRange").IsEffectivelyVisible);
+            CalendarDatePicker from = Named<CalendarDatePicker>(view, "MediaStorageCustomFrom", visibleOnly: true);
+            _ = Named<CalendarDatePicker>(view, "MediaStorageCustomTo", visibleOnly: true);
+
+            DateTime pdfDay = TimeZoneInfo.ConvertTime(vm.SharedMedia.Files[0].CreatedAtUtc, time.LocalTimeZone).Date;
+            tab.CustomFrom = pdfDay.AddDays(1);
+            Pump();
+            Assert.Contains(Texts(view), t => t == vm.L.MediaStorageNoMatchesText);
+            Assert.DoesNotContain(Texts(view), t => t == PdfName);
+
+            from.SelectedDate = pdfDay;
+            Pump();
+            Assert.Equal(pdfDay, tab.CustomFrom);
+            Assert.Contains(Texts(view), t => t == PdfName);
+        });
+
+    [Fact]
+    public async Task SenderFilterButton_ShowsTheSelectedSenderLabel()
+        => await RunAsync((vm, view, time) =>
+        {
+            vm.DetailsDrawer.OpenFilesCommand.Execute(null);
+            Pump();
+            SharedMediaTabViewModel tab = vm.SharedMedia.FilesTab;
+            SharedMediaSenderOption sender = tab.SenderOptions.First(o => o.SenderId is not null);
+
+            tab.SelectedSender = sender;
+            Pump();
+
+            Button button = Named<Button>(view, "MediaStorageSenderFilter", visibleOnly: true);
+            Assert.Contains(button.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == sender.Label);
         });
 
     private static T Named<T>(Control root, string name, bool visibleOnly = false)

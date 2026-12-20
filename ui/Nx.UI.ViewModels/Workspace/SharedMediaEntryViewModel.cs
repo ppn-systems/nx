@@ -37,7 +37,9 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
         Func<bool>? isSharingBlocked = null,
         Guid senderId = default,
         bool isMine = false,
-        DateTimeOffset createdAtUtc = default)
+        DateTimeOffset createdAtUtc = default,
+        SharedMediaKind kind = SharedMediaKind.Other,
+        int senderColorIndex = 0)
     {
         this.MessageId = messageId;
         this.ObjectId = objectId;
@@ -58,6 +60,8 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
         this.SenderId = senderId;
         this.IsMine = isMine;
         this.CreatedAtUtc = createdAtUtc;
+        this.Kind = kind;
+        this.SenderColorIndex = senderColorIndex;
     }
 
     /// <summary>False while the active room blocks sharing, hiding the download button (the download choke point refuses as well).</summary>
@@ -90,6 +94,18 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     /// <summary>UTC creation time of the source message (default when unknown).</summary>
     public DateTimeOffset CreatedAtUtc { get; }
 
+    /// <summary>Classified attachment kind (<see cref="SharedMediaKind.Other"/> for links).</summary>
+    public SharedMediaKind Kind { get; }
+
+    /// <summary>Avatar palette index of the sender.</summary>
+    public int SenderColorIndex { get; }
+
+    /// <summary>True when the attachment is a video.</summary>
+    public bool IsVideo => this.Kind == SharedMediaKind.Video;
+
+    /// <summary>True when the tile shows the generic image placeholder (no thumbnail yet and not a video).</summary>
+    public bool ShowImagePlaceholder => !this.HasThumbnail && !this.IsVideo;
+
     /// <summary>Formatted timestamp.</summary>
     public string TimestampText { get; }
 
@@ -108,6 +124,7 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     /// <summary>Decoded image thumbnail bytes when loaded.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasThumbnail))]
+    [NotifyPropertyChangedFor(nameof(ShowImagePlaceholder))]
     public partial byte[]? ThumbnailBytes { get; set; }
 
     [RelayCommand]

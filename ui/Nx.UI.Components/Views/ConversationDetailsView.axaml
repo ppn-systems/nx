@@ -919,7 +919,8 @@
                                                             <Border Width="58" Height="58" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
                                                                 <Grid>
                                                                     <Image IsVisible="{Binding HasThumbnail}" Source="{Binding ThumbnailBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}" Stretch="UniformToFill" />
-                                                                    <PathIcon IsVisible="{Binding !HasThumbnail}" Data="{DynamicResource Nx.Icon.Image}" Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                    <PathIcon IsVisible="{Binding ShowImagePlaceholder}" Data="{DynamicResource Nx.Icon.Image}" Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                    <PathIcon IsVisible="{Binding IsVideo}" Data="{DynamicResource Nx.Icon.Play}" Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                                                                 </Grid>
                                                             </Border>
                                                         </Button>
@@ -1413,11 +1414,12 @@
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
-                                                    <Button Command="{Binding OpenItemCommand}" Padding="0" Margin="0,0,6,6" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                                                    <Button Command="{Binding OpenItemCommand}" AutomationProperties.Name="{Binding FileName}" Padding="0" Margin="0,0,6,6" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
                                                         <Border Width="84" Height="84" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
                                                             <Grid>
                                                                 <Image IsVisible="{Binding HasThumbnail}" Source="{Binding ThumbnailBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}" Stretch="UniformToFill" />
-                                                                <PathIcon IsVisible="{Binding !HasThumbnail}" Data="{DynamicResource Nx.Icon.Image}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                <PathIcon IsVisible="{Binding ShowImagePlaceholder}" Data="{DynamicResource Nx.Icon.Image}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                <PathIcon IsVisible="{Binding IsVideo}" Data="{DynamicResource Nx.Icon.Play}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                                                             </Grid>
                                                         </Border>
                                                     </Button>
