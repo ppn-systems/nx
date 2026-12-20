@@ -1,0 +1,232 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Zalo.Net.Contracts;
+
+namespace Nx.Connector.Zalo.Inbound;
+
+/// <summary>What a delivered provider message turned out to be.</summary>
+internal enum ZaloContentKind
+{
+    Text,
+    Attachment,
+    Sticker,
+    LinkCard,
+    Call,
+    Unsupported,
+    SkippedHistory,
+}
+
+/// <summary>
+/// The decision for one message. <see cref="MsgType"/> and <see cref="Action"/> have already passed
+/// <see cref="ZaloContentClassifier.SafeToken(string?)"/>.
+/// </summary>
+internal sealed record ZaloClassifiedContent(
+    ZaloContentKind Kind,
+    string? Text,
+    IReadOnlyList<ZaloAttachment> Attachments,
+    string MsgType,
+    string Action);
+
+/// <summary>Marks content that came from the history backfill, where every non-text message carries serialised provider JSON.</summary>
+internal sealed record ZaloHistoryContent(string Raw);
+
+/// <summary>
+/// Decides how a provider message is shown: text, download attachment, sticker image, link card, neutral call line, or a fixed
+/// placeholder. Pure: provider content is never copied into the result except text, link-card title and link-card href.
+/// </summary>
+internal static class ZaloContentClassifier
+{
+    public const string CallMissed = "[call.missed]";
+    public const string CallAnswered = "[call.answered]";
+    public const string Sticker = "[sticker]";
+    public const string Link = "[link]";
+    public const string Unsupported = "[unsupported]";
+
+    private const int MaxTokenLength = 48;
+    private const int MaxTitleLength = 300;
+    private const int MaxHrefLength = 1000;
+
+    private static readonly ZaloAttachment[] s_noAttachments = [];
+
+    /// <summary>Classifies one message; the group-thread decision is the caller's.</summary>
+    public static ZaloClassifiedContent Classify(ZaloMessageEvent message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        string msgType = message.MsgType ?? string.Empty;
+        string safeType = SafeToken(msgType);
+        object? content = message.Content;
+
+        if (content is ZaloHistoryContent history)
+        {
+            return IsTextType(msgType)
+                ? new ZaloClassifiedContent(ZaloContentKind.Text, history.Raw, s_noAttachments, safeType, string.Empty)
+                : new ZaloClassifiedContent(ZaloContentKind.SkippedHistory, null, s_noAttachments, safeType, string.Empty);
+        }
+
+        if (IsTextType(msgType))
+        {
+            return TryReadString(content, out string? text)
+                ? new ZaloClassifiedContent(ZaloContentKind.Text, text, message.Attachments ?? s_noAttachments, safeType, string.Empty)
+                : MakeUnsupported(safeType, string.Empty);
+        }
+
+        return msgType switch
+        {
+            "chat.photo" or "chat.gif" or "chat.video.msg" or "share.file" or "chat.voice" => new ZaloClassifiedContent(
+                ZaloContentKind.Attachment,
+                TryReadString(content, out string? caption) ? caption : null,
+                message.Attachments ?? s_noAttachments,
+                safeType,
+                string.Empty),
+            "chat.sticker" => ClassifySticker(content, safeType),
+            "chat.recommended" => ClassifyRecommended(content, safeType),
+            _ => MakeUnsupported(safeType, string.Empty),
+        };
+    }
+
+    /// <summary>Returns <paramref name="value"/> when it is 1-48 characters of letters, digits, '.', '_' or '-'; otherwise "unknown".</summary>
+    public static string SafeToken(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length > MaxTokenLength)
+        {
+            return "unknown";
+        }
+
+        foreach (char c in value)
+        {
+            bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
+            if (!ok)
+            {
+                return "unknown";
+            }
+        }
+
+        return value;
+    }
+
+    private static ZaloClassifiedContent MakeUnsupported(string msgType, string action)
+        => new(ZaloContentKind.Unsupported, Unsupported, s_noAttachments, msgType, action);
+
+    private static bool IsTextType(string msgType)
+        => msgType is "" or "webchat" or "chat.text" or "text";
+
+    private static ZaloClassifiedContent ClassifySticker(object? content, string msgType)
+    {
+        string? url = ReadHttpsUrl(ReadProperty(content, "thumb")) ?? ReadHttpsUrl(ReadProperty(content, "href"));
+        return url is null
+            ? new ZaloClassifiedContent(ZaloContentKind.Sticker, Sticker, s_noAttachments, msgType, string.Empty)
+            : new ZaloClassifiedContent(ZaloContentKind.Sticker, null, [new ZaloAttachment(url, "sticker", "chat.sticker")], msgType, string.Empty);
+    }
+
+    private static ZaloClassifiedContent ClassifyRecommended(object? content, string msgType)
+    {
+        string? action = ReadProperty(content, "action");
+        string safeAction = SafeToken(string.IsNullOrEmpty(action) ? null : action);
+        if (string.IsNullOrEmpty(action))
+        {
+            return new ZaloClassifiedContent(ZaloContentKind.LinkCard, BuildLinkText(content), s_noAttachments, msgType, string.Empty);
+        }
+
+        if (action is "recommened.misscall" or "recommended.misscall")
+        {
+            return new ZaloClassifiedContent(ZaloContentKind.Call, CallMissed, s_noAttachments, msgType, safeAction);
+        }
+
+        if (action is "recommened.calltime" or "recommended.calltime")
+        {
+            return new ZaloClassifiedContent(ZaloContentKind.Call, CallAnswered, s_noAttachments, msgType, safeAction);
+        }
+
+        return MakeUnsupported(msgType, safeAction);
+    }
+
+    private static string BuildLinkText(object? content)
+    {
+        string title = CleanTitle(ReadProperty(content, "title"));
+        string? href = ReadHref(ReadProperty(content, "href"));
+        if (title.Length > 0 && href is not null)
+        {
+            return title + "\n" + href;
+        }
+
+        if (title.Length > 0)
+        {
+            return title;
+        }
+
+        return href ?? Link;
+    }
+
+    private static string CleanTitle(string? title)
+    {
+        if (string.IsNullOrEmpty(title))
+        {
+            return string.Empty;
+        }
+
+        StringBuilder builder = new(title.Length);
+        foreach (char c in title)
+        {
+            _ = builder.Append(char.IsControl(c) ? ' ' : c);
+        }
+
+        string cleaned = builder.ToString().Trim();
+        return cleaned.Length > MaxTitleLength ? cleaned[..MaxTitleLength] : cleaned;
+    }
+
+    private static string? ReadHref(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length > MaxHrefLength)
+        {
+            return null;
+        }
+
+        return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+            ? value
+            : null;
+    }
+
+    private static string? ReadHttpsUrl(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length > MaxHrefLength)
+        {
+            return null;
+        }
+
+        return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps ? value : null;
+    }
+
+    private static bool TryReadString(object? content, out string? value)
+    {
+        switch (content)
+        {
+            case string s:
+                value = s;
+                return true;
+            case JsonElement { ValueKind: JsonValueKind.String } element:
+                value = element.GetString();
+                return value is not null;
+            case JsonValue node when node.TryGetValue(out string? text):
+                value = text;
+                return true;
+            default:
+                value = null;
+                return false;
+        }
+    }
+
+    private static string? ReadProperty(object? content, string name)
+        => content switch
+        {
+            JsonElement { ValueKind: JsonValueKind.Object } element
+                when element.TryGetProperty(name, out JsonElement property) && property.ValueKind == JsonValueKind.String => property.GetString(),
+            JsonObject obj when obj.TryGetPropertyValue(name, out JsonNode? node) && node is JsonValue value && value.TryGetValue(out string? text) => text,
+            _ => null,
+        };
+}

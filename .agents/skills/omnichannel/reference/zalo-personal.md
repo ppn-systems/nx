@@ -41,7 +41,14 @@ Fields: `MsgId, CliMsgId, MsgType, UidFrom, IdTo, DisplayName, ThreadId, ThreadT
 - `ThreadType == Group` → drop in v1 (log counter only).
 - `IsSelf == true` → `OutboundEcho` (sent by a human on the phone or by Nx). Match `CliMsgId` against our pending outbound first.
 - Attachments: `ZaloAttachment(Url, FileName, Type)` where `Type` is the msgType (`chat.photo`, `chat.gif`, `chat.video.msg`, `share.file`, `chat.voice`). Re-hosted by the connector (see **Media re-hosting** below); the provider URL never leaves the connector.
-- `Content` is `object?` (string for text, JSON node for rich types) — normalize defensively; unknown types become `UnsupportedContent` placeholders with `RawJson` kept (encrypted, short retention) for later parser upgrades.
+- `Content` is `object?` (CLR string, `JsonElement`, or `JsonNode` live; a plain string in history). One classifier (`Inbound/ZaloContentClassifier.cs`) decides the body; the mapper only asks it:
+  - text types (`webchat`, `chat.text`, `text`, empty) → the text string (also when the live listener delivers a `JsonValue`); non-string content → `[unsupported]`;
+  - the five download types → attachments re-hosted as before;
+  - `chat.sticker` → image attachment from `Content.thumb` else `href` (https only), re-hosted like a photo; no usable URL → `[sticker]`;
+  - `chat.recommended` with no action → link card `title\nhref` (title capped at 300 chars, href only when absolute http/https); action `recommened.misscall`/`recommened.calltime` (Zalo's own spelling; the corrected spelling is also accepted) → `[call.missed]` / `[call.answered]`, never any provider value; any other action → `[unsupported]`;
+  - every other type → `[unsupported]`. `RawJson` and provider JSON are never stored or logged.
+  - History backfill keeps text only; every non-text history entry is skipped (`InboundOutcome.SkippedHistory`) because its content is unparsed JSON.
+  - Set `NX_ZALO_LOG_CONTENT_SHAPES=1` (default off) to log only the message type, action and JSON property names of unclassified content, to learn real shapes from a live account.
 - The listener periodically re-requests recent messages (`HistorySyncInterval`, default 30 s) and after reconnect, so **duplicates are normal**.
 
 ## Media re-hosting (prompt 18)
