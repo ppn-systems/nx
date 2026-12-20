@@ -22,7 +22,11 @@ public interface IOmnichannelWorkspaceSession
     /// <summary>Raised when the quick-reply catalog changed on the server and was re-listed.</summary>
     event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged;
 
-    /// <summary>Raised when the granted omnichannel permissions changed.</summary>
+    /// <summary>
+    /// Raised after the granted omnichannel permissions changed (permission push or re-authentication with a different set).
+    /// It is not raised when a reconnect re-confirms the same grants and never carries an initial value:
+    /// read <see cref="OmnichannelPermissions"/> after subscribing.
+    /// </summary>
     event Action<OmnichannelPermissionSet>? OmnichannelPermissionsChanged;
 
     /// <summary>Gets the permissions granted to the signed-in member. Empty grants nothing (fail closed).</summary>

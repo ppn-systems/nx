@@ -20,7 +20,12 @@ public sealed partial class SocketWorkspaceSession
     private void OnMemberPermissionsPush(string[] nodes)
     {
         OmnichannelPermissionSet next = OmnichannelPermissionSet.Create(nodes);
-        Volatile.Write(ref _channelPermissions, next);
+        OmnichannelPermissionSet previous = Interlocked.Exchange(ref _channelPermissions, next);
+        if (previous.HasSameGrantsAs(next))
+        {
+            return;
+        }
+
         this.OmnichannelPermissionsChanged?.Invoke(next);
     }
 }

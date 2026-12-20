@@ -426,6 +426,95 @@ public sealed class SocketWorkspaceOmnichannelTests
     }
 
     [Fact]
+    public async Task PermissionsPush_SameGrants_RaisesNothingAndKeepsTheSet()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        Action<string[]>? permissionsPush = null;
+        _ = socket.SubscribeMemberPermissionsChanged(Arg.Do<Action<string[]>>(cb => permissionsPush = cb)).Returns(Substitute.For<IDisposable>());
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            List<OmnichannelPermissionSet> raised = [];
+            session.OmnichannelPermissionsChanged += raised.Add;
+
+            permissionsPush!([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]);
+            _ = Assert.Single(raised);
+
+            permissionsPush!([OmnichannelPermissions.Handle, OmnichannelPermissions.Read]);
+
+            _ = Assert.Single(raised);
+            Assert.True(session.OmnichannelPermissions.CanRead);
+            Assert.True(session.OmnichannelPermissions.CanHandle);
+        }
+    }
+
+    [Fact]
+    public async Task PermissionsPush_ChangedGrants_RaisesExactlyOncePerChange()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        Action<string[]>? permissionsPush = null;
+        _ = socket.SubscribeMemberPermissionsChanged(Arg.Do<Action<string[]>>(cb => permissionsPush = cb)).Returns(Substitute.For<IDisposable>());
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            List<OmnichannelPermissionSet> raised = [];
+            session.OmnichannelPermissionsChanged += raised.Add;
+
+            permissionsPush!([OmnichannelPermissions.Read]);
+            permissionsPush!([OmnichannelPermissions.Read]);
+            permissionsPush!([OmnichannelPermissions.Read, OmnichannelPermissions.Assign]);
+            permissionsPush!([]);
+
+            Assert.Equal(3, raised.Count);
+            Assert.Equal([(true, false), (true, true), (false, false)], raised.Select(set => (set.CanRead, set.CanAssign)));
+        }
+    }
+
+    [Fact]
+    public async Task PermissionsPush_EmptyOverFailClosedStart_RaisesNothing()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        Action<string[]>? permissionsPush = null;
+        _ = socket.SubscribeMemberPermissionsChanged(Arg.Do<Action<string[]>>(cb => permissionsPush = cb)).Returns(Substitute.For<IDisposable>());
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            List<OmnichannelPermissionSet> raised = [];
+            session.OmnichannelPermissionsChanged += raised.Add;
+
+            permissionsPush!([]);
+
+            Assert.Empty(raised);
+            Assert.False(session.OmnichannelPermissions.CanRead);
+        }
+    }
+
+    [Fact]
+    public async Task NewSessionForAnotherAccount_StartsWithItsOwnGrantsWithoutAnEvent()
+    {
+        ChannelSessionFixture first = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
+        await using (first.ConfigureAwait(true))
+        {
+            ChannelSessionFixture second = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Assign);
+            await using (second.ConfigureAwait(true))
+            {
+                int raised = 0;
+                first.Session.OmnichannelPermissionsChanged += _ => raised++;
+                second.Session.OmnichannelPermissionsChanged += _ => raised++;
+
+                Assert.True(first.Session.OmnichannelPermissions.CanRead);
+                Assert.False(first.Session.OmnichannelPermissions.CanAssign);
+                Assert.True(second.Session.OmnichannelPermissions.CanRead);
+                Assert.True(second.Session.OmnichannelPermissions.CanAssign);
+                Assert.Equal(0, raised);
+            }
+        }
+    }
+
+    [Fact]
     public async Task ConversationChangedWithTagIds_MakesLoadLabelsReturnTagWithRoomId()
     {
         Guid tag = Guid.Parse("01930000-0000-7000-8000-00000000d777");
