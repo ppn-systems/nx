@@ -73,7 +73,18 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
 
     /// <summary>Sets the server-computed organization Admin/Owner flag on the showcase account.</summary>
     public void SetOrganizationAdmin(bool isOrganizationAdmin)
-        => this.Account = this.Account with { IsOrganizationAdmin = isOrganizationAdmin };
+    {
+        if (this.Account.IsOrganizationAdmin == isOrganizationAdmin)
+        {
+            return;
+        }
+
+        this.Account = this.Account with { IsOrganizationAdmin = isOrganizationAdmin };
+        this.OrganizationAdminChanged?.Invoke(isOrganizationAdmin);
+    }
+
+    /// <inheritdoc />
+    public event Action<bool>? OrganizationAdminChanged;
 
     /// <summary>Recorded typing indicator calls for verification in tests.</summary>
     public IReadOnlyList<(Guid RoomId, bool IsTyping)> TypingHistory => _typingHistory;
