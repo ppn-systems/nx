@@ -108,7 +108,7 @@ public sealed class OmnichannelServiceTests
         Assert.Equal(OpStatus.Ok, result.Status);
         ConnectorCommandRecord command = Assert.Single(_store.Commands);
         Assert.Equal(result.LoginId, command.Id);
-        Assert.Equal(ConnectorCommandKind.StartQrLogin, command.Kind);
+        Assert.Equal(ConnectorCommandKind.BeginLogin, command.Kind);
         Assert.Equal(ConnectorCommandState.Pending, command.State);
         Assert.Equal(ChannelKind.ZaloPersonal, command.ChannelKind);
         Assert.Equal(s_admin, command.RequestedByMemberId);
@@ -132,7 +132,7 @@ public sealed class OmnichannelServiceTests
         Assert.Equal(OpStatus.Ok, await service.CancelZaloQrLoginAsync(admin, started.LoginId).ConfigureAwait(true));
 
         Assert.Equal(2, _store.Commands.Count);
-        Assert.Contains(_store.Commands, static c => c.Kind == ConnectorCommandKind.CancelQrLogin && c.RequestedByMemberId == s_admin);
+        Assert.Contains(_store.Commands, static c => c.Kind == ConnectorCommandKind.CancelLogin && c.RequestedByMemberId == s_admin);
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class OmnichannelServiceTests
         Assert.Equal(OpStatus.Ok, result.Status);
         ConnectorCommandRecord command = Assert.Single(_store.Commands);
         Assert.Equal(s_accountId, command.ChannelAccountId);
-        Assert.Equal(ConnectorCommandKind.StartQrLogin, command.Kind);
+        Assert.Equal(ConnectorCommandKind.BeginLogin, command.Kind);
     }
 
     [Fact]

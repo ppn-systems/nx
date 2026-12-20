@@ -6,11 +6,11 @@ namespace Nx.Domain.Omnichannel;
 /// <summary>Command kind sent from Nx.Host to a connector process.</summary>
 public enum ConnectorCommandKind : short
 {
-    /// <summary>Start a QR-code login.</summary>
-    StartQrLogin = 1,
+    /// <summary>Begin the platform's account login (QR scan, device approval, ...).</summary>
+    BeginLogin = 1,
 
-    /// <summary>Cancel a pending QR-code login.</summary>
-    CancelQrLogin = 2,
+    /// <summary>Cancel a pending login.</summary>
+    CancelLogin = 2,
 
     /// <summary>Disconnect a channel account.</summary>
     DisconnectAccount = 3,
