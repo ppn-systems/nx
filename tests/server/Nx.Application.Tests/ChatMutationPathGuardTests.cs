@@ -118,6 +118,28 @@ public sealed class ChatMutationPathGuardTests
         Assert.Equal(OpStatus.NotFound, await this.RunAsync(operation, this.Context(outsider), room).ConfigureAwait(true));
     }
 
+    public static TheoryData<OrganizationRole, int> OrganizationAdminOperations { get; } = new()
+    {
+        { OrganizationRole.Admin, 1 },
+        { OrganizationRole.Admin, 3 },
+        { OrganizationRole.Owner, 1 },
+        { OrganizationRole.Owner, 3 },
+    };
+
+    [Theory]
+    [MemberData(nameof(OrganizationAdminOperations))]
+    public async Task Mutation_OrganizationAdminNotInPublicRoom_Succeeds(OrganizationRole role, int operation)
+    {
+        (RoomId room, MemberId _, MemberId _) = this.SeedRoom(RoomKind.PublicChannel);
+        MemberId admin = this.SeedMember("Admin");
+        RequestContext context = this.Context(_organization, admin, role);
+
+        Assert.Equal(OpStatus.Ok, await this.RunAsync(operation, context, room).ConfigureAwait(true));
+
+        _ = await _rooms.Received(1).GetRoomAsync(_organization, room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _rooms.Received(1).GetRoomMemberAsync(_organization, room, admin, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
     [Fact]
     public async Task Leave_PublicRoomNonMember_ReturnsForbidden()
     {
@@ -271,7 +293,7 @@ public sealed class ChatMutationPathGuardTests
     private RequestContext Context(MemberId memberId, OrganizationId? organization = null)
         => this.Context(organization ?? _organization, memberId);
 
-    private RequestContext Context(OrganizationId organization, MemberId memberId)
+    private RequestContext Context(OrganizationId organization, MemberId memberId, OrganizationRole role = OrganizationRole.Member)
     {
         IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organization, _time.GetUtcNow());
         OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
@@ -280,7 +302,7 @@ public sealed class ChatMutationPathGuardTests
             memberId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
-            OrganizationRole.Member,
+            role,
             OrganizationCapabilities.None,
             EffectivePermissionSet.FromDefinitions(assigned),
             1,
