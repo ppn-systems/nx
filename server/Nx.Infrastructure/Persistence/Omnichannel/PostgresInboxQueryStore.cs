@@ -260,23 +260,29 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
 
             Guid[] sourceRoots = [.. roots.Order()];
 
-            List<Guid> movedConversations = [];
-            foreach (Guid sourceRoot in sourceRoots)
+            Guid[] logIds = new Guid[sourceRoots.Length];
+            for (int i = 0; i < logIds.Length; i++)
             {
-                List<Guid> identities = await MoveAsync(session, InboxQuerySql.MoveIdentitiesToSurvivor, organizationId, sourceRoot, survivorId, ct).ConfigureAwait(false);
-                List<Guid> conversations = await MoveAsync(session, InboxQuerySql.MoveConversationsToSurvivor, organizationId, sourceRoot, survivorId, ct).ConfigureAwait(false);
-                movedConversations.AddRange(conversations);
+                logIds[i] = Guid.CreateVersion7();
+            }
 
-                using NpgsqlCommand log = new(InboxQuerySql.InsertMergeLog, session.Connection, session.Transaction);
-                Add(log, organizationId.Value);
-                Add(log, Guid.CreateVersion7());
-                Add(log, survivorId);
-                Add(log, sourceRoot);
-                Add(log, actorMemberId.Value);
-                Add(log, identities.ToArray());
-                Add(log, conversations.ToArray());
-                Add(log, now);
-                _ = await log.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            List<Guid> movedConversations = [];
+            using (NpgsqlCommand move = new(InboxQuerySql.MoveSourcesToSurvivor, session.Connection, session.Transaction))
+            {
+                Add(move, organizationId.Value);
+                Add(move, sourceRoots);
+                Add(move, survivorId);
+                Add(move, actorMemberId.Value);
+                Add(move, now);
+                Add(move, logIds);
+                NpgsqlDataReader moved = await move.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (moved.ConfigureAwait(false))
+                {
+                    while (await moved.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        movedConversations.Add(moved.GetGuid(0));
+                    }
+                }
             }
 
             using (NpgsqlCommand phone = new(InboxQuerySql.FillSurvivorPhone, session.Connection, session.Transaction))
@@ -342,31 +348,6 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         return count;
     }
 
-    private static async Task<List<Guid>> MoveAsync(
-        OrganizationDbSession session,
-        string sql,
-        OrganizationId organizationId,
-        Guid sourceRoot,
-        Guid survivorId,
-        CancellationToken ct)
-    {
-        List<Guid> moved = [];
-        using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, sourceRoot);
-        Add(cmd, survivorId);
-        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        await using (reader.ConfigureAwait(false))
-        {
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
-            {
-                moved.Add(reader.GetGuid(0));
-            }
-        }
-
-        return moved;
-    }
-
     private static async Task<List<ConversationSummary>> ReadRowsAsync(OrganizationDbSession session, CancellationToken ct)
     {
         List<ConversationSummary> rows = [];
@@ -419,65 +400,29 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         Guid contactId,
         CancellationToken ct)
     {
-        Guid? survivor = await ResolveAsync(session, organizationId, contactId, ct).ConfigureAwait(false);
-        if (survivor is not { } id)
+        using NpgsqlCommand cmd = new(InboxQuerySql.GetContactProfile, session.Connection, session.Transaction);
+        Add(cmd, organizationId.Value);
+        Add(cmd, contactId);
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
         {
-            return null;
-        }
-
-        string displayName;
-        string providerName;
-        string phone;
-        short phoneSource;
-        Guid? avatar;
-        DateTimeOffset updatedAt;
-        using (NpgsqlCommand cmd = new(InboxQuerySql.GetContact, session.Connection, session.Transaction))
-        {
-            Add(cmd, organizationId.Value);
-            Add(cmd, id);
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
+            if (!await reader.ReadAsync(ct).ConfigureAwait(false))
             {
-                if (!await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    return null;
-                }
-
-                displayName = reader.GetString(1);
-                providerName = reader.GetString(2);
-                phone = reader.GetString(3);
-                phoneSource = reader.GetInt16(4);
-                avatar = await reader.ReadNullableGuidAsync(5, ct).ConfigureAwait(false);
-                updatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false);
+                return null;
             }
-        }
 
-        List<Guid> conversations = [];
-        using (NpgsqlCommand cmd = new(InboxQuerySql.ListContactConversationIds, session.Connection, session.Transaction))
-        {
-            Add(cmd, organizationId.Value);
-            Add(cmd, id);
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
+            return new ContactProfile
             {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    conversations.Add(reader.GetGuid(0));
-                }
-            }
+                Id = reader.GetGuid(0),
+                DisplayName = reader.GetString(1),
+                ProviderDisplayName = reader.GetString(2),
+                Phone = reader.GetString(3),
+                PhoneSource = reader.GetInt16(4),
+                AvatarObjectId = await reader.ReadNullableGuidAsync(5, ct).ConfigureAwait(false),
+                UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false),
+                ConversationIds = await reader.GetFieldValueAsync<Guid[]>(7, ct).ConfigureAwait(false),
+            };
         }
-
-        return new ContactProfile
-        {
-            Id = id,
-            DisplayName = displayName,
-            ProviderDisplayName = providerName,
-            Phone = phone,
-            PhoneSource = phoneSource,
-            AvatarObjectId = avatar,
-            ConversationIds = conversations,
-            UpdatedAt = updatedAt,
-        };
     }
 
     private static void Add(NpgsqlCommand cmd, object? value)

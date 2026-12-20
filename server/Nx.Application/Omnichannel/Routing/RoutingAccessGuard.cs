@@ -6,9 +6,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
-using Nx.Application.Chat;
+using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
-using Nx.Domain.Identity;
 
 namespace Nx.Application.Omnichannel.Routing;
 
@@ -25,16 +24,6 @@ public sealed class RoutingAccessGuard
     }
 
     /// <summary>Returns <see cref="OpStatus.Unauthorized"/> for an inactive caller, <see cref="OpStatus.Forbidden"/> without the permission, otherwise <see cref="OpStatus.Ok"/>.</summary>
-    public async Task<OpStatus> GateAsync(RequestContext context, string permission, CancellationToken ct)
-    {
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_members, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
-        {
-            return OpStatus.Unauthorized;
-        }
-
-        return context.Permissions.HasPermission(permission) ? OpStatus.Ok : OpStatus.Forbidden;
-    }
+    public Task<OpStatus> GateAsync(RequestContext context, string permission, CancellationToken ct)
+        => ConversationAccess.GateAsync(_members, context, permission, ct);
 }

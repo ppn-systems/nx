@@ -124,19 +124,6 @@ internal static class InboxQuerySql
         JOIN omni_contact AS ct ON ct.organization_id = $1 AND ct.id = root.id;
         """;
 
-    internal const string GetContact = """
-        SELECT id, display_name, provider_display_name, COALESCE(phone, ''), phone_source, avatar_object_id, updated_at
-        FROM omni_contact
-        WHERE organization_id = $1 AND id = $2;
-        """;
-
-    internal const string ListContactConversationIds = """
-        SELECT id
-        FROM omni_conversation
-        WHERE organization_id = $1 AND contact_id = $2
-        ORDER BY id;
-        """;
-
     // $3 override (NULL clears), $4 phone (NULL clears), $5 now. The effective name falls back to the provider name.
     internal const string UpdateContact = $"""
         UPDATE omni_contact
@@ -157,19 +144,34 @@ internal static class InboxQuerySql
         FOR UPDATE;
         """;
 
-    // $2 source root, $3 survivor.
-    internal const string MoveIdentitiesToSurvivor = """
-        UPDATE omni_channel_identity
-        SET contact_id = $3
-        WHERE organization_id = $1 AND contact_id = $2
-        RETURNING id;
-        """;
-
-    internal const string MoveConversationsToSurvivor = """
-        UPDATE omni_conversation
-        SET contact_id = $3
-        WHERE organization_id = $1 AND contact_id = $2
-        RETURNING id;
+    // $1 organization, $2 source roots, $3 survivor, $4 actor, $5 now, $6 one merge-log id per source root (positionally parallel to $2).
+    // Re-points identities and conversations of every source and writes one merge-log row per source in one statement.
+    internal const string MoveSourcesToSurvivor = """
+        WITH src AS (
+            SELECT s.root_id, s.log_id
+            FROM unnest($2::uuid[], $6::uuid[]) AS s(root_id, log_id)),
+        moved_identity AS (
+            UPDATE omni_channel_identity AS i
+            SET contact_id = $3::uuid
+            FROM src
+            WHERE i.organization_id = $1 AND i.contact_id = src.root_id
+            RETURNING i.id, src.root_id),
+        moved_conversation AS (
+            UPDATE omni_conversation AS c
+            SET contact_id = $3::uuid
+            FROM src
+            WHERE c.organization_id = $1 AND c.contact_id = src.root_id
+            RETURNING c.id, src.root_id),
+        logged AS (
+            INSERT INTO omni_contact_merge_log
+                (organization_id, id, survivor_id, merged_id, actor_member_id, identity_ids, conversation_ids, created_at)
+            SELECT $1::uuid, src.log_id, $3::uuid, src.root_id, $4::uuid,
+                   COALESCE((SELECT array_agg(mi.id ORDER BY mi.id) FROM moved_identity AS mi WHERE mi.root_id = src.root_id), ARRAY[]::uuid[]),
+                   COALESCE((SELECT array_agg(mc.id ORDER BY mc.id) FROM moved_conversation AS mc WHERE mc.root_id = src.root_id), ARRAY[]::uuid[]),
+                   $5::timestamptz
+            FROM src
+            RETURNING 1)
+        SELECT mc.id FROM moved_conversation AS mc ORDER BY mc.id;
         """;
 
     // $2 source roots, $3 survivor, $4 now. Re-points every contact that pointed at a source so chains stay depth 1.
@@ -192,11 +194,5 @@ internal static class InboxQuerySql
             ORDER BY phone_source DESC, id
             LIMIT 1) AS s
         WHERE t.organization_id = $1 AND t.id = $3 AND (t.phone IS NULL OR t.phone = '');
-        """;
-
-    internal const string InsertMergeLog = """
-        INSERT INTO omni_contact_merge_log
-            (organization_id, id, survivor_id, merged_id, actor_member_id, identity_ids, conversation_ids, created_at)
-        VALUES ($1, $2, $3, $4, $5, $6::uuid[], $7::uuid[], $8);
         """;
 }
