@@ -31,7 +31,7 @@ internal static class LocalObjectStorageEndpoints
         {
             if (!signer.TryVerify(ticket, timeProvider.GetUtcNow(), out StoragePresignTicket? verified)
                 || verified is null
-                || !string.Equals(verified.Method, "PUT", StringComparison.Ordinal)
+                || !string.Equals(verified.Method, StoragePresignMethod.Put, StringComparison.Ordinal)
                 || verified.OrganizationId.Value != organizationId
                 || verified.ObjectId.Value != objectId)
             {
@@ -61,7 +61,7 @@ internal static class LocalObjectStorageEndpoints
         {
             if (!signer.TryVerify(ticket, timeProvider.GetUtcNow(), out StoragePresignTicket? verified)
                 || verified is null
-                || !string.Equals(verified.Method, "GET", StringComparison.Ordinal)
+                || !string.Equals(verified.Method, StoragePresignMethod.Get, StringComparison.Ordinal)
                 || verified.OrganizationId.Value != organizationId
                 || verified.ObjectId.Value != objectId)
             {

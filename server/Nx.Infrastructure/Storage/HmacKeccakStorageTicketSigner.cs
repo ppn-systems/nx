@@ -36,7 +36,7 @@ public sealed class HmacKeccakStorageTicketSigner : IStorageTicketSigner
 
         string payload = BuildPayloadString(ticket);
         byte[] payloadBytes = Encoding.UTF8.GetBytes(payload);
-        byte[] tag = new byte[32];
+        Span<byte> tag = stackalloc byte[32];
         HmacKeccak256.Compute(_secretKey, payloadBytes, tag);
         return $"{Base64Url.EncodeToString(payloadBytes)}.{Base64Url.EncodeToString(tag)}";
     }
@@ -63,7 +63,7 @@ public sealed class HmacKeccakStorageTicketSigner : IStorageTicketSigner
             return false;
         }
 
-        byte[] providedTag = new byte[32];
+        Span<byte> providedTag = stackalloc byte[32];
         if (!TryDecodeParts(payloadPart, tagPart, providedTag, out byte[] payloadBuffer, out int payloadLength))
         {
             return false;
@@ -77,23 +77,23 @@ public sealed class HmacKeccakStorageTicketSigner : IStorageTicketSigner
             return false;
         }
 
-        string payload = Encoding.UTF8.GetString(payloadSpan);
-        string[] parts = payload.Split('|');
-        if (parts.Length != 7)
+        // The MAC has passed; split the authenticated payload without allocating a string per field.
+        Span<Range> fields = stackalloc Range[7];
+        if (!TrySplitFields(payloadSpan, fields))
         {
             return false;
         }
 
-        string method = parts[0];
-        if (method is not ("PUT" or "GET" or "HEAD" or "DELETE"))
+        string? method = MatchMethod(payloadSpan[fields[0]]);
+        if (method is null)
         {
             return false;
         }
 
-        if (!Guid.TryParse(parts[1], out Guid organizationId)
-            || !Guid.TryParse(parts[2], out Guid objectId)
-            || !long.TryParse(parts[5], NumberStyles.Integer, CultureInfo.InvariantCulture, out long sizeBytes)
-            || !long.TryParse(parts[6], NumberStyles.Integer, CultureInfo.InvariantCulture, out long expiresAtUnixMs))
+        if (!TryParseGuid(payloadSpan[fields[1]], out Guid organizationId)
+            || !TryParseGuid(payloadSpan[fields[2]], out Guid objectId)
+            || !TryParseInt64(payloadSpan[fields[5]], out long sizeBytes)
+            || !TryParseInt64(payloadSpan[fields[6]], out long expiresAtUnixMs))
         {
             return false;
         }
@@ -108,15 +108,77 @@ public sealed class HmacKeccakStorageTicketSigner : IStorageTicketSigner
             Method = method,
             OrganizationId = new OrganizationId(organizationId),
             ObjectId = new StorageObjectId(objectId),
-            ObjectKey = parts[3],
-            ContentType = parts[4],
+            ObjectKey = Encoding.UTF8.GetString(payloadSpan[fields[3]]),
+            ContentType = Encoding.UTF8.GetString(payloadSpan[fields[4]]),
             SizeBytes = sizeBytes,
             ExpiresAtUnixMs = expiresAtUnixMs,
         };
         return true;
     }
 
-    private static bool TryDecodeParts(string payloadPart, string tagPart, byte[] tag, out byte[] payload, out int payloadLength)
+    /// <summary>Splits on <c>|</c> into exactly <c>fields.Length</c> ranges; any other field count fails.</summary>
+    private static bool TrySplitFields(ReadOnlySpan<byte> payload, Span<Range> fields)
+    {
+        int start = 0;
+        for (int i = 0; i < fields.Length - 1; i++)
+        {
+            int idx = payload[start..].IndexOf((byte)'|');
+            if (idx < 0)
+            {
+                return false;
+            }
+
+            fields[i] = new Range(start, start + idx);
+            start += idx + 1;
+        }
+
+        if (payload[start..].IndexOf((byte)'|') >= 0)
+        {
+            return false;
+        }
+
+        fields[^1] = new Range(start, payload.Length);
+        return true;
+    }
+
+    private static string? MatchMethod(ReadOnlySpan<byte> field)
+    {
+        // Ordinal, case-sensitive match against the shared vocabulary; no string is created for the method.
+        if (Ascii.Equals(field, StoragePresignMethod.Put))
+        {
+            return StoragePresignMethod.Put;
+        }
+
+        if (Ascii.Equals(field, StoragePresignMethod.Get))
+        {
+            return StoragePresignMethod.Get;
+        }
+
+        if (Ascii.Equals(field, StoragePresignMethod.Head))
+        {
+            return StoragePresignMethod.Head;
+        }
+
+        return Ascii.Equals(field, StoragePresignMethod.Delete) ? StoragePresignMethod.Delete : null;
+    }
+
+    private static bool TryParseGuid(ReadOnlySpan<byte> field, out Guid value)
+    {
+        value = default;
+        if (field.Length is 0 or > 64)
+        {
+            return false;
+        }
+
+        Span<char> chars = stackalloc char[64];
+        int written = Encoding.UTF8.GetChars(field, chars);
+        return Guid.TryParse(chars[..written], out value);
+    }
+
+    private static bool TryParseInt64(ReadOnlySpan<byte> field, out long value)
+        => long.TryParse(field, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+
+    private static bool TryDecodeParts(string payloadPart, string tagPart, Span<byte> tag, out byte[] payload, out int payloadLength)
     {
         payload = [];
         payloadLength = 0;

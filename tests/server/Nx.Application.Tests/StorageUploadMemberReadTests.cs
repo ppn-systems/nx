@@ -1,0 +1,292 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Storage;
+using Nx.Application.Storage;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Contracts.Storage;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Infrastructure.Storage;
+using Nx.Server.TestDoubles;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary>Pins the member read count and the status ordering of <c>StorageService.RequestUploadAsync</c>.</summary>
+public sealed class StorageUploadMemberReadTests
+{
+    private readonly InMemoryIdentityStore _identityStore = new();
+    private readonly InMemoryChatStore _chatStore;
+    private readonly InMemoryStorageObjectStore _storageStore = new();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero));
+    private readonly HmacKeccakStorageTicketSigner _ticketSigner = new("unit-test-storage-secret-key-2026");
+    private readonly CountingMemberDirectory _directory;
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
+    private readonly MemberId _alice = MemberId.NewVersion7();
+    private readonly StorageService _storage;
+
+    public StorageUploadMemberReadTests()
+    {
+        _chatStore = new InMemoryChatStore(_time);
+        _directory = new CountingMemberDirectory(_identityStore);
+        _storage = new StorageService(_storageStore, _chatStore, _chatStore, _directory, _ticketSigner, _time, "http://127.0.0.1:8080");
+        this.SeedMember(_organization, _alice, "Alice", OrganizationRole.Owner, MemberStatus.Active);
+    }
+
+    [Fact]
+    public async Task RequestUpload_RoomAvatar_ReadsTheMemberOnce()
+    {
+        RoomId room = this.SeedRoom(_organization, RoomKind.PrivateChannel, _alice);
+
+        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), Command(StorageObjectPurpose.RoomAvatar, room)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, outcome.Status);
+        Assert.Equal(1, _directory.GetMemberCalls);
+    }
+
+    [Fact]
+    public async Task RequestUpload_ChatAttachment_ReadsTheMemberOnce()
+    {
+        RoomId room = this.SeedRoom(_organization, RoomKind.PrivateChannel, _alice);
+
+        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), Command(StorageObjectPurpose.ChatAttachment, room)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, outcome.Status);
+        Assert.Equal(1, _directory.GetMemberCalls);
+    }
+
+    [Fact]
+    public async Task RequestUpload_RoomlessAvatarOrProfile_ReadsTheMemberOnce()
+    {
+        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), Command(StorageObjectPurpose.UserAvatar, null)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, outcome.Status);
+        Assert.Equal(1, _directory.GetMemberCalls);
+    }
+
+    [Theory]
+    [InlineData(StorageObjectPurpose.RoomAvatar)]
+    [InlineData(StorageObjectPurpose.ChatAttachment)]
+    public async Task RequestUpload_InactiveCaller_RoomScoped_ReturnsForbidden(StorageObjectPurpose purpose)
+    {
+        MemberId bob = MemberId.NewVersion7();
+        this.SeedMember(_organization, bob, "Bob", OrganizationRole.Member, MemberStatus.Disabled);
+        RoomId room = this.SeedRoom(_organization, RoomKind.PrivateChannel, _alice, bob);
+
+        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, bob), Command(purpose, room)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, outcome.Status);
+    }
+
+    [Theory]
+    [InlineData(StorageObjectPurpose.RoomAvatar)]
+    [InlineData(StorageObjectPurpose.ChatAttachment)]
+    public async Task RequestUpload_InactiveCaller_EmptyRoomId_ReturnsForbidden(StorageObjectPurpose purpose)
+    {
+        MemberId bob = MemberId.NewVersion7();
+        this.SeedMember(_organization, bob, "Bob", OrganizationRole.Member, MemberStatus.Disabled);
+
+        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, bob), Command(purpose, default(RoomId))).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, outcome.Status);
+    }
+
+    [Theory]
+    [InlineData(StorageObjectPurpose.RoomAvatar)]
+    [InlineData(StorageObjectPurpose.ChatAttachment)]
+    public async Task RequestUpload_ActiveCaller_EmptyRoomId_ReturnsInvalid(StorageObjectPurpose purpose)
+    {
+        // A plain member lacks the omnichannel permission, so a ChatAttachment without a room is not "roomless".
+        MemberId bob = MemberId.NewVersion7();
+        this.SeedMember(_organization, bob, "Bob", OrganizationRole.Member, MemberStatus.Active);
+
+        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, bob, OrganizationRole.Member), Command(purpose, default(RoomId))).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, outcome.Status);
+        Assert.Equal(1, _directory.GetMemberCalls);
+    }
+
+    [Theory]
+    [InlineData(StorageObjectPurpose.RoomAvatar)]
+    [InlineData(StorageObjectPurpose.ChatAttachment)]
+    public async Task RequestUpload_CallerOfAnotherOrganization_ReturnsForbidden(StorageObjectPurpose purpose)
+    {
+        RoomId room = this.SeedRoom(_organization, RoomKind.PrivateChannel, _alice);
+        OrganizationId other = OrganizationId.NewVersion7();
+        MemberId mallory = MemberId.NewVersion7();
+        this.SeedMember(other, mallory, "Mallory", OrganizationRole.Owner, MemberStatus.Active);
+
+        // Mallory is active in her own organization, but her session is bound to the other organization's id space:
+        // the room belongs to _organization, so she cannot reach it through her own context.
+        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, mallory), Command(purpose, room)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, outcome.Status);
+    }
+
+    [Fact]
+    public async Task RequestUpload_UnknownRoom_ReturnsNotFound()
+    {
+        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), Command(StorageObjectPurpose.ChatAttachment, RoomId.NewVersion7())).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, outcome.Status);
+    }
+
+    [Fact]
+    public async Task RequestUpload_NonMemberOfPrivateRoom_ReturnsResolvedNonMemberStatus()
+    {
+        MemberId bob = MemberId.NewVersion7();
+        this.SeedMember(_organization, bob, "Bob", OrganizationRole.Member, MemberStatus.Active);
+        RoomId room = this.SeedRoom(_organization, RoomKind.PrivateChannel, _alice);
+
+        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, bob), Command(StorageObjectPurpose.ChatAttachment, room)).ConfigureAwait(true);
+
+        Assert.Equal(ChatDomainPolicy.ResolveNonMemberStatus(RoomKind.PrivateChannel), outcome.Status);
+        Assert.Equal(OpStatus.NotFound, outcome.Status);
+    }
+
+    [Fact]
+    public async Task RequestUpload_EmptyOrganization_ReturnsUnauthorizedWithoutReads()
+    {
+        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(default, _alice), Command(StorageObjectPurpose.ChatAttachment, RoomId.NewVersion7())).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Unauthorized, outcome.Status);
+        Assert.Equal(0, _directory.GetMemberCalls);
+    }
+
+    private static RequestObjectUploadCommand Command(StorageObjectPurpose purpose, RoomId? room) => new()
+    {
+        Purpose = purpose,
+        OriginalFileName = purpose == StorageObjectPurpose.ChatAttachment ? "note.txt" : "pic.png",
+        ContentType = purpose == StorageObjectPurpose.ChatAttachment ? "text/plain" : "image/png",
+        SizeBytes = 1024,
+        RoomId = room,
+    };
+
+    private RoomId SeedRoom(OrganizationId organization, RoomKind kind, params MemberId[] members)
+    {
+        RoomId room = RoomId.NewVersion7();
+        DateTimeOffset now = _time.GetUtcNow();
+        _chatStore.SeedRoom(
+            new RoomRecord
+            {
+                OrganizationId = organization,
+                Id = room,
+                Kind = kind,
+                Name = "room",
+                CreatedBy = members[0],
+                CreatedAt = now,
+                MemberCount = members.Length,
+            },
+            [.. members.Select((m, i) => new RoomMemberRecord
+            {
+                OrganizationId = organization,
+                RoomId = room,
+                MemberId = m,
+                Role = i == 0 ? RoomMemberRole.Owner : RoomMemberRole.Member,
+                JoinedAt = now,
+            })]);
+        return room;
+    }
+
+    private void SeedMember(OrganizationId organizationId, MemberId memberId, string displayName, OrganizationRole role, MemberStatus status)
+    {
+        DateTimeOffset now = _time.GetUtcNow();
+        _identityStore.UpsertOrganizationAsync(new OrganizationRecord
+        {
+            Id = organizationId,
+            Slug = organizationId.Value.ToString("N")[..8],
+            Name = "Organization",
+            Status = OrganizationStatus.Active,
+            CreatedAt = now,
+        }).GetAwaiter().GetResult();
+
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, now);
+        _identityStore.EnsureSystemRolesSeededAsync(organizationId, systemRoles).GetAwaiter().GetResult();
+
+        string slug = role == OrganizationRole.Owner ? SystemRoleCatalog.OwnerSlug : SystemRoleCatalog.MemberSlug;
+        RoleId roleId = systemRoles.First(r => string.Equals(r.Slug, slug, StringComparison.Ordinal)).Id;
+        _identityStore.CreateProvisionedMemberAsync(
+            organizationId,
+            new MemberRecord
+            {
+                OrganizationId = organizationId,
+                Id = memberId,
+                DisplayName = displayName,
+                EmailNormalized = $"{displayName.ToLowerInvariant()}@example.com",
+                Role = role,
+                Status = status,
+                PasswordHash = "test-hash",
+                CreatedAt = now,
+            },
+            [new MemberRoleAssignment(roleId, null)],
+            new AuditLogEntry
+            {
+                OrganizationId = organizationId,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = memberId,
+                TargetMemberId = memberId,
+                Action = AuditAction.MemberProvisioned,
+                CreatedAt = now,
+            }).GetAwaiter().GetResult();
+    }
+
+    private static RequestContext Context(OrganizationId organizationId, MemberId memberId, OrganizationRole role = OrganizationRole.Owner)
+    {
+        string targetSlug = role == OrganizationRole.Owner ? SystemRoleCatalog.OwnerSlug : SystemRoleCatalog.MemberSlug;
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, DateTimeOffset.UtcNow);
+        OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(r => string.Equals(r.Slug, targetSlug, StringComparison.Ordinal))];
+        EffectivePermissionSet permissions = EffectivePermissionSet.FromDefinitions(assigned);
+
+        return new RequestContext(
+            organizationId,
+            memberId,
+            DeviceSessionId.NewVersion7(),
+            Guid.NewGuid(),
+            role,
+            OrganizationCapabilities.None,
+            permissions,
+            1,
+            101,
+            CancellationToken.None);
+    }
+
+    private sealed class CountingMemberDirectory : IMemberDirectoryReader
+    {
+        private readonly IMemberDirectoryReader _inner;
+        private int _getMemberCalls;
+
+        public CountingMemberDirectory(IMemberDirectoryReader inner) => _inner = inner;
+
+        public int GetMemberCalls => Volatile.Read(ref _getMemberCalls);
+
+        public Task<MemberRecord?> FindMemberByEmailAsync(OrganizationId organizationId, string normalizedEmail, CancellationToken ct = default)
+            => _inner.FindMemberByEmailAsync(organizationId, normalizedEmail, ct);
+
+        public Task<MemberRecord?> GetMemberAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        {
+            _ = Interlocked.Increment(ref _getMemberCalls);
+            return _inner.GetMemberAsync(organizationId, memberId, ct);
+        }
+
+        public Task<IReadOnlyDictionary<MemberId, MemberStatus>> GetMemberStatusesAsync(OrganizationId organizationId, IReadOnlyList<MemberId> memberIds, CancellationToken ct = default)
+            => _inner.GetMemberStatusesAsync(organizationId, memberIds, ct);
+
+        public Task<IReadOnlyList<AdminMemberRow>> ListMembersForAdminAsync(OrganizationId organizationId, DateTimeOffset nowUtc, CancellationToken ct = default)
+            => _inner.ListMembersForAdminAsync(organizationId, nowUtc, ct);
+
+        public Task<IReadOnlyList<MemberRecord>> ListActiveMembersAsync(OrganizationId organizationId, int limit = 200, CancellationToken ct = default)
+            => _inner.ListActiveMembersAsync(organizationId, limit, ct);
+    }
+}
