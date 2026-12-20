@@ -99,7 +99,7 @@ internal static partial class DataSubjectSql
         SET status = $3, phase = $4, attempts = $5, next_attempt_at = $6, locked_until = $7, completed_at = $8,
             expires_at = $9, result_object_id = $10, result_size_bytes = $11, failure_code = $12, message_count = $13,
             subject_provider_user_id = CASE
-                WHEN $3 IN ({DataSubjectRequestStatusCompleted}, {DataSubjectRequestStatusFailed}, {DataSubjectRequestStatusExpired}, {DataSubjectRequestStatusBlocked})
+                WHEN $3::smallint IN ({DataSubjectRequestStatusCompleted}, {DataSubjectRequestStatusFailed}, {DataSubjectRequestStatusExpired}, {DataSubjectRequestStatusBlocked})
                 THEN NULL ELSE subject_provider_user_id END
         WHERE organization_id = $1 AND id = $2;
         """;

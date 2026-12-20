@@ -114,7 +114,7 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
     public async Task Insert_MemberRequestWithAccountId_ViolatesCheck()
     {
         Seed seed = await this.SeedAsync("gs-check").ConfigureAwait(true);
-        DataSubjectRequest invalid = seed.Request(DataSubjectRequestKind.Export, null) with { SubjectMemberId = seed.Member };
+        DataSubjectRequest invalid = seed.Request(DataSubjectRequestKind.Export, null) with { SubjectMemberId = seed.Member, SubjectChannelAccountId = seed.Account };
 
         _ = await Assert.ThrowsAsync<PostgresException>(() => seed.Stores.DataSubjects.Requests.InsertAsync(invalid, null)).ConfigureAwait(true);
     }
