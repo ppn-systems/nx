@@ -63,14 +63,21 @@ public sealed class ConnectorRunLoopTests
         FakeTimeProvider time = new();
         using CancellationTokenSource cts = new();
         TaskCompletionSource idle = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        ConnectorRunLoop loop = this.Loop(time, () => idle.Task);
+        TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ConnectorRunLoop loop = this.Loop(
+            time,
+            () =>
+            {
+                waiting.SetResult();
+                return idle.Task;
+            });
         await cts.CancelAsync().ConfigureAwait(true);
 
         Task run = loop.RunAsync(cts.Token);
-        await Task.Delay(50).ConfigureAwait(true);
+        await waiting.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        time.Advance(s_budget - TimeSpan.FromSeconds(1));
         Assert.False(run.IsCompleted);
 
-        time.Advance(TimeSpan.FromSeconds(5));
         idle.SetResult();
         await run.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
     }
@@ -80,15 +87,27 @@ public sealed class ConnectorRunLoopTests
     {
         FakeTimeProvider time = new();
         using CancellationTokenSource cts = new();
-        ConnectorRunLoop loop = this.Loop(time, () => new TaskCompletionSource().Task);
+        TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ConnectorRunLoop loop = this.Loop(
+            time,
+            () =>
+            {
+                waiting.SetResult();
+                return new TaskCompletionSource().Task;
+            });
         await cts.CancelAsync().ConfigureAwait(true);
 
         Task run = loop.RunAsync(cts.Token);
-        await Task.Delay(50).ConfigureAwait(true);
-        Assert.False(run.IsCompleted);
+        await waiting.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
-        time.Advance(s_budget);
-        await run.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        // The budget timer is registered right after whenIdle returns; advance the fake clock until it fires (no real sleeping).
+        while (!run.IsCompleted)
+        {
+            time.Advance(s_budget);
+            await Task.Yield();
+        }
+
+        await run.ConfigureAwait(true);
     }
 
     [Fact]

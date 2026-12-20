@@ -76,7 +76,7 @@ public sealed class ConnectorRunLoop
         {
             try
             {
-                await _whenIdle().WaitAsync(_shutdownBudget, CancellationToken.None).ConfigureAwait(false);
+                await _whenIdle().WaitAsync(_shutdownBudget, _time, CancellationToken.None).ConfigureAwait(false);
             }
             catch (TimeoutException)
             {
