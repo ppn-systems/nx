@@ -96,9 +96,10 @@ internal static class RoutingSql
         ORDER BY position, member_id;
         """;
 
-    internal const string InsertCycleSlot = """
+    internal const string InsertCycleSlots = """
         INSERT INTO omni_routing_cycle (organization_id, channel_account_id, member_id, position, remaining)
-        VALUES ($1, $2, $3, $4, $5);
+        SELECT $1::uuid, $2::uuid, s.member_id, s.position, s.remaining
+        FROM unnest($3::uuid[], $4::int[], $5::int[]) AS s(member_id, position, remaining);
         """;
 
     internal const string ConsumeCycleSlot = """
@@ -203,7 +204,7 @@ internal static class RoutingSql
         """;
 
     internal const string ListEscalationCandidates = $"""
-        SELECT c.id, c.channel_account_id, c.escalation_count::int
+        SELECT c.id, c.channel_account_id, c.escalation_count::int, c.assignee_member_ids
         FROM omni_conversation AS c
         JOIN omni_routing_settings AS s
           ON s.organization_id = c.organization_id AND s.channel_account_id = c.channel_account_id

@@ -206,17 +206,19 @@ public sealed class PostgresAutoAssignStore : IAutoAssignStore
             IReadOnlyList<RoutingAgent> pool = await RoutingSessionQueries.ReadAgentsAsync(session, organizationId, channelAccountId, ct).ConfigureAwait(false);
             IReadOnlyList<CycleSlot> refill = WeightedCycle.Refill(pool, request.ShuffleEachCycle);
             await RoutingSessionQueries.ExecuteAsync(session, RoutingSql.DeleteCycle, ct, organizationId.Value, channelAccountId).ConfigureAwait(false);
-            for (int i = 0; i < refill.Count; i++)
+            if (refill.Count > 0)
             {
-                await RoutingSessionQueries.ExecuteAsync(
-                    session,
-                    RoutingSql.InsertCycleSlot,
-                    ct,
-                    organizationId.Value,
-                    channelAccountId,
-                    refill[i].MemberId,
-                    refill[i].Position,
-                    refill[i].Remaining).ConfigureAwait(false);
+                Guid[] members = new Guid[refill.Count];
+                int[] positions = new int[refill.Count];
+                int[] remainings = new int[refill.Count];
+                for (int i = 0; i < refill.Count; i++)
+                {
+                    members[i] = refill[i].MemberId;
+                    positions[i] = refill[i].Position;
+                    remainings[i] = refill[i].Remaining;
+                }
+
+                await RoutingSessionQueries.ExecuteAsync(session, RoutingSql.InsertCycleSlots, ct, organizationId.Value, channelAccountId, members, positions, remainings).ConfigureAwait(false);
             }
 
             pick = WeightedCycle.Pick(refill, eligible);

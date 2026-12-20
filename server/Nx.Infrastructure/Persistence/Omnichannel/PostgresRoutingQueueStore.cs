@@ -107,7 +107,8 @@ public sealed class PostgresRoutingQueueStore : IRoutingQueueStore
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    rows.Add(new EscalationCandidate(reader.GetGuid(0), reader.GetGuid(1), reader.GetInt32(2)));
+                    Guid[] assignees = await reader.GetFieldValueAsync<Guid[]>(3, ct).ConfigureAwait(false);
+                    rows.Add(new EscalationCandidate(reader.GetGuid(0), reader.GetGuid(1), reader.GetInt32(2), assignees));
                 }
             }
 

@@ -255,7 +255,7 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
             bool read = c.AssigneeMemberIds.Any(a => reads.TryGetValue((organizationId, c.Id, new MemberId(a)), out long seq) && seq >= c.LastInboundSeq());
             if (!read)
             {
-                rows.Add(new EscalationCandidate(c.Id, c.ChannelAccountId, c.EscalationCount));
+                rows.Add(new EscalationCandidate(c.Id, c.ChannelAccountId, c.EscalationCount, c.AssigneeMemberIds));
             }
         }
 

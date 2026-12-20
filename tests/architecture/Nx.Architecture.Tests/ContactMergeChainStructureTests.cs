@@ -59,7 +59,7 @@ public sealed partial class ContactMergeChainStructureTests
         object cap = PolicyType.GetField("MaxHops")!.GetRawConstantValue()!;
         string expected = "chain.depth < " + cap;
 
-        foreach (string name in new[] { "ResolveContact", "GetContactProfile" })
+        foreach (string name in new[] { "ResolveContact", "GetContactProfile", "ResolveContacts" })
         {
             string text = (string)sql.GetField(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(null)!;
             Assert.Contains(expected, text, StringComparison.Ordinal);
@@ -67,7 +67,7 @@ public sealed partial class ContactMergeChainStructureTests
 
         string source = File.ReadAllText(SqlSourcePath);
         Assert.False(NumericDepthCap().IsMatch(source), "InboxQuerySql.cs must not hard-code a numeric depth cap.");
-        Assert.Equal(1, RecursiveStatement().Count(source));
+        Assert.Equal(2, RecursiveStatement().Count(source));
     }
 
     [Fact]

@@ -121,7 +121,8 @@ public readonly record struct QueuedConversation(Guid ConversationId, Guid Chann
 /// <param name="ConversationId">Conversation.</param>
 /// <param name="ChannelAccountId">Owning channel account.</param>
 /// <param name="EscalationCount">Extra agents already added.</param>
-public readonly record struct EscalationCandidate(Guid ConversationId, Guid ChannelAccountId, int EscalationCount);
+/// <param name="AssigneeMemberIds">Assignees at read time; the write re-checks them under the conversation lock.</param>
+public readonly record struct EscalationCandidate(Guid ConversationId, Guid ChannelAccountId, int EscalationCount, IReadOnlyList<Guid> AssigneeMemberIds);
 
 /// <summary>Who may see a conversation at publish time (used for per-connection realtime filtering).</summary>
 /// <param name="Visibility">Inbox visibility mode.</param>
