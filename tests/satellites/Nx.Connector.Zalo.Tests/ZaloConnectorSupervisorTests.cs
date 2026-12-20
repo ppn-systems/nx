@@ -25,8 +25,10 @@ using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Tests;
 
-public sealed class ZaloConnectorSupervisorTests : IDisposable
+public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
 {
+    private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(15);
+
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
@@ -44,6 +46,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
     private readonly FakeTimeProvider _time = new();
     private readonly ZaloRuntimeRegistry _registry;
     private readonly ZaloConnectorSupervisor _supervisor;
+    private readonly TaskCompletionSource _listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public ZaloConnectorSupervisorTests()
     {
@@ -81,8 +84,16 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
         _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
             .Returns(TestData.Session(TestData.Material()));
         _ = _client.RunWithReconnectAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
-            .Returns(call => Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>()));
+            .Returns(call =>
+            {
+                _ = _listening.TrySetResult();
+                return Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>());
+            });
     }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await _registry.StopAllAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
 
     public void Dispose()
     {
@@ -123,12 +134,12 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await this.WaitUntilSettledAsync().ConfigureAwait(true);
 
         Assert.True(_registry.IsManaged(_account));
+        _ = _jobs.Received().ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
         _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobsAsync(default, default!, default!, default);
-
-        await _registry.StopAllAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -141,14 +152,14 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
         Assert.True(_registry.IsManaged(_account));
+        await this.WaitUntilSettledAsync().ConfigureAwait(true);
         _accounts.ClearReceivedCalls();
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
 
         _ = _accounts.DidNotReceiveWithAnyArgs().ListChannelAccountsAsync(default, default);
         _ = _accounts.DidNotReceiveWithAnyArgs().GetChannelAccountAsync(default, default, default);
-
-        await _registry.StopAllAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -169,6 +180,14 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
         {
             _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, id, Arg.Any<int>(), Arg.Any<CancellationToken>());
         }
+    }
+
+    // The first await proves the background runtime finished its account-store reads (it reached the listener);
+    // the second proves the signalled pump pass has finished.
+    private async Task WaitUntilSettledAsync()
+    {
+        await _listening.Task.WaitAsync(s_wait).ConfigureAwait(true);
+        await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
     }
 
     private static OutboundJobRecord NewJob(OrganizationId organization, Guid account)
