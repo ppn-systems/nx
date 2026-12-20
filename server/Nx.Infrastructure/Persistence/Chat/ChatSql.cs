@@ -270,6 +270,7 @@ internal static partial class ChatSql
           AND mod_seq > GREATEST($3::bigint, (SELECT cleared_before_seq FROM me))
           AND seq > (SELECT cleared_before_seq FROM me)
           AND (expires_at IS NULL OR expires_at > now())
+          AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = message.organization_id AND mh.member_id = $5::uuid AND mh.message_id = message.id)
         ORDER BY mod_seq ASC
         LIMIT $4::bigint;
         """;
@@ -285,6 +286,7 @@ internal static partial class ChatSql
         WHERE organization_id = $1 AND room_id = $2
           AND seq > (SELECT cleared_before_seq FROM me)
           AND (expires_at IS NULL OR expires_at > now())
+          AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = message.organization_id AND mh.member_id = $4::uuid AND mh.message_id = message.id)
         ORDER BY seq DESC
         LIMIT $3::bigint;
         """;
@@ -301,6 +303,7 @@ internal static partial class ChatSql
           AND seq < $3::bigint
           AND seq > (SELECT cleared_before_seq FROM me)
           AND (expires_at IS NULL OR expires_at > now())
+          AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = message.organization_id AND mh.member_id = $5::uuid AND mh.message_id = message.id)
         ORDER BY seq DESC
         LIMIT $4::bigint;
         """;
@@ -454,6 +457,22 @@ internal static partial class ChatSql
         WHERE organization_id = $1::uuid AND room_id = $2::uuid AND member_id = ANY($3::uuid[]);
         """;
 
+    internal const string HideMessageForMember = """
+        WITH target AS (
+            SELECT m.organization_id, m.room_id, m.id
+            FROM message m
+            INNER JOIN room_member rm
+                ON rm.organization_id = m.organization_id AND rm.room_id = m.room_id AND rm.member_id = $3::uuid
+            WHERE m.organization_id = $1::uuid AND m.room_id = $2::uuid AND m.id = $4::uuid
+        ),
+        ins AS (
+            INSERT INTO message_hidden (organization_id, room_id, message_id, member_id, hidden_at)
+            SELECT organization_id, room_id, id, $3::uuid, $5::timestamptz FROM target
+            ON CONFLICT DO NOTHING
+        )
+        SELECT 1 FROM target LIMIT 1;
+        """;
+
     internal const string SetMessagePinned = $"""
         UPDATE message
         SET pinned_at = $4,
@@ -481,6 +500,7 @@ internal static partial class ChatSql
           AND m.kind = {MessageKindUser}
           AND m.seq > rm.cleared_before_seq
           AND (m.expires_at IS NULL OR m.expires_at > now())
+          AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = m.organization_id AND mh.member_id = $3 AND mh.message_id = m.id)
           AND ($4 = ''
                OR m.search_tsv @@ (SELECT to_tsquery('nx_vi', string_agg(t.tok || ':*', ' & '))
                                    FROM (SELECT regexp_replace(raw.part, '[^0-9A-Za-z\u0300-\u036F\u00C0-\u024F\u1E00-\u1EFF]', '', 'g') AS tok
@@ -509,6 +529,7 @@ internal static partial class ChatSql
           AND m.kind = {MessageKindUser}
           AND m.seq > rm.cleared_before_seq
           AND (m.expires_at IS NULL OR m.expires_at > now())
+          AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = m.organization_id AND mh.member_id = $2 AND mh.message_id = m.id)
           AND $3 <> ''
           AND m.search_tsv @@ (SELECT to_tsquery('nx_vi', string_agg(t.tok || ':*', ' & '))
                                FROM (SELECT regexp_replace(raw.part, '[^0-9A-Za-z\u0300-\u036F\u00C0-\u024F\u1E00-\u1EFF]', '', 'g') AS tok

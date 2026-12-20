@@ -132,6 +132,11 @@ column | message.room_id uuid notnull=true gen= ident= default= collation=-
 column | message.search_tsv tsvector notnull=false gen=s ident= default=to_tsvector('nx_vi'::regconfig, COALESCE(body, ''::text)) collation=-
 column | message.sender_id uuid notnull=true gen= ident= default= collation=-
 column | message.seq bigint notnull=true gen= ident= default= collation=-
+column | message_hidden.hidden_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | message_hidden.member_id uuid notnull=true gen= ident= default= collation=-
+column | message_hidden.message_id uuid notnull=true gen= ident= default= collation=-
+column | message_hidden.organization_id uuid notnull=true gen= ident= default= collation=-
+column | message_hidden.room_id uuid notnull=true gen= ident= default= collation=-
 column | message_mention.created_at timestamp with time zone notnull=true gen= ident= default= collation=-
 column | message_mention.member_id uuid notnull=true gen= ident= default= collation=-
 column | message_mention.organization_id uuid notnull=true gen= ident= default= collation=-
@@ -515,6 +520,9 @@ constraint | message message_organization_id_room_id_reply_to_message_id_fkey FO
 constraint | message message_organization_id_room_id_seq_key UNIQUE (organization_id, room_id, seq) deferrable=false validated=true
 constraint | message message_organization_id_sender_id_fkey FOREIGN KEY (organization_id, sender_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | message message_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | message_hidden message_hidden_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | message_hidden message_hidden_organization_id_room_id_message_id_fkey FOREIGN KEY (organization_id, room_id, message_id) REFERENCES message(organization_id, room_id, id) ON DELETE CASCADE deferrable=false validated=true
+constraint | message_hidden message_hidden_pkey PRIMARY KEY (organization_id, member_id, message_id) deferrable=false validated=true
 constraint | message_mention message_mention_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | message_mention message_mention_organization_id_room_id_seq_fkey FOREIGN KEY (organization_id, room_id, seq) REFERENCES message(organization_id, room_id, seq) ON DELETE CASCADE deferrable=false validated=true
 constraint | message_mention message_mention_pkey PRIMARY KEY (organization_id, room_id, seq, member_id) deferrable=false validated=true
@@ -815,6 +823,18 @@ grant-table | message nx_app DELETE grantable=false
 grant-table | message nx_app INSERT grantable=false
 grant-table | message nx_app SELECT grantable=false
 grant-table | message nx_app UPDATE grantable=false
+grant-table | message_hidden <owner> DELETE grantable=false
+grant-table | message_hidden <owner> INSERT grantable=false
+grant-table | message_hidden <owner> MAINTAIN grantable=false
+grant-table | message_hidden <owner> REFERENCES grantable=false
+grant-table | message_hidden <owner> SELECT grantable=false
+grant-table | message_hidden <owner> TRIGGER grantable=false
+grant-table | message_hidden <owner> TRUNCATE grantable=false
+grant-table | message_hidden <owner> UPDATE grantable=false
+grant-table | message_hidden nx_app DELETE grantable=false
+grant-table | message_hidden nx_app INSERT grantable=false
+grant-table | message_hidden nx_app SELECT grantable=false
+grant-table | message_hidden nx_app UPDATE grantable=false
 grant-table | message_mention <owner> DELETE grantable=false
 grant-table | message_mention <owner> INSERT grantable=false
 grant-table | message_mention <owner> MAINTAIN grantable=false
@@ -1258,6 +1278,7 @@ index | CREATE UNIQUE INDEX friendship_pkey ON public.friendship USING btree (or
 index | CREATE UNIQUE INDEX member_pkey ON public.member USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX member_privacy_ack_pkey ON public.member_privacy_ack USING btree (organization_id, member_id, notice_version)
 index | CREATE UNIQUE INDEX member_role_pkey ON public.member_role USING btree (organization_id, member_id, role_id)
+index | CREATE UNIQUE INDEX message_hidden_pkey ON public.message_hidden USING btree (organization_id, member_id, message_id)
 index | CREATE UNIQUE INDEX message_mention_pkey ON public.message_mention USING btree (organization_id, room_id, seq, member_id)
 index | CREATE UNIQUE INDEX message_organization_id_room_id_id_key ON public.message USING btree (organization_id, room_id, id)
 index | CREATE UNIQUE INDEX message_organization_id_room_id_seq_key ON public.message USING btree (organization_id, room_id, seq)
@@ -1329,6 +1350,7 @@ policy | member nx_member_organization_isolation permissive=PERMISSIVE roles={pu
 policy | member_privacy_ack nx_member_privacy_ack_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
 policy | member_role nx_member_role_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | message nx_message_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | message_hidden nx_message_hidden_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
 policy | message_mention nx_message_mention_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | message_reaction nx_message_reaction_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
 policy | notification_outbox nx_notification_outbox_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -1371,6 +1393,7 @@ table | member kind=r rls=true force=true opts= owner=<owner>
 table | member_privacy_ack kind=r rls=true force=true opts= owner=<owner>
 table | member_role kind=r rls=true force=true opts= owner=<owner>
 table | message kind=r rls=true force=true opts= owner=<owner>
+table | message_hidden kind=r rls=true force=true opts= owner=<owner>
 table | message_mention kind=r rls=true force=true opts= owner=<owner>
 table | message_reaction kind=r rls=true force=true opts= owner=<owner>
 table | notification_outbox kind=r rls=true force=true opts= owner=<owner>

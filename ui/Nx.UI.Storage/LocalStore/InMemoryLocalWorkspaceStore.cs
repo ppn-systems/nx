@@ -83,6 +83,20 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
+    public Task DeleteMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            if (_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows) && rows.Remove(messageId))
+            {
+                _ = _savedPaths.Remove(messageId);
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
     public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default)
     {
         lock (_lock)

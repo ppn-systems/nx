@@ -96,6 +96,7 @@
 0x2058 Nx.Contracts.Chat.C2S.UpsertRoomBoardItem | 0:ItemId:Guid | 1:RoomId:Guid | 2:Kind:RoomBoardItemKind | 3:Title:String | 4:Content:String | 5:DueAtUnixMs:Int64 | 6:IsPinned:Boolean
 0x2059 Nx.Contracts.Chat.S2C.UpsertRoomBoardItemReply | 0:Status:OpStatus | 1:Item:RoomBoardItemWire
 0x205A Nx.Contracts.Chat.C2S.DeleteRoomBoardItem | 0:RoomId:Guid | 1:ItemId:Guid
+0x205C Nx.Contracts.Chat.C2S.HideMessageForMe | 0:RoomId:Guid | 1:MessageId:Guid
 0x2060 Nx.Contracts.Chat.C2S.SyncContacts | 
 0x2061 Nx.Contracts.Chat.S2C.SyncContactsReply | 0:Status:OpStatus | 1:AllowStrangerMessages:Boolean | 2:Friends:FriendContactWire[] | 3:IncomingRequests:FriendRequestWire[] | 4:OutgoingRequests:FriendRequestWire[] | 5:RoomInvitations:RoomInvitationWire[]
 0x2062 Nx.Contracts.Chat.C2S.SendFriendRequest | 0:TargetMemberId:Guid | 1:Greeting:String | 2:Source:FriendRequestSource

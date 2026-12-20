@@ -64,6 +64,11 @@ public interface IRoomManagementWorkspaceSession :
     /// <summary>Deletes/archives a group or channel.</summary>
     Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Hides one message for the caller only (server-side), then drops it from the local store; omnichannel rooms stay local-only.
+    /// </summary>
+    Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default);
+
     /// <summary>Pins or unpins a message in a room.</summary>
     Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default);
 

@@ -92,7 +92,7 @@ public sealed class OrganizationRenameMigrationIntegrationTests : IAsyncLifetime
         Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname ~ '(^|_)org(_|$)'").ConfigureAwait(true));
         Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public' AND c.conname ~ '(^|_)org(_|$)'").ConfigureAwait(true));
         Assert.Equal(
-            40L,
+            41L,
             await this.ScalarAsync("SELECT count(*) FROM pg_policies WHERE policyname LIKE 'nx\\_%\\_organization\\_isolation'").ConfigureAwait(true));
         Assert.Equal(
             2L,

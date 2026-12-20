@@ -42,6 +42,13 @@ public interface IRoomPreferenceService
         long upToRoomSeq,
         CancellationToken ct = default);
 
+    /// <summary>Hides one message for the caller only.</summary>
+    Task<OpStatus> HideMessageForMeAsync(
+        RequestContext context,
+        RoomId roomId,
+        MessageId messageId,
+        CancellationToken ct = default);
+
     /// <summary>Pins or unpins a message in a room.</summary>
     Task<OpStatus> SetMessagePinnedAsync(
         RequestContext context,
