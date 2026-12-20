@@ -28,24 +28,6 @@ public sealed class ConnectorSharedRulesStructureTests
         }
     }
 
-    [Theory]
-    [InlineData("satellites/Nx.Connector.Zalo/Outbound/ZaloOutboundSender.cs")]
-    public void ConnectorSenders_DoNotReinlineTheOutboundDeliveryRules(string file)
-    {
-        ArgumentNullException.ThrowIfNull(file);
-        string text = ReadRepositoryFile(file);
-
-        foreach (string forbidden in new[] { "s_retryDelays", "s_claimLease", "s_sendLease", "MaxAttempts =", "ClaimLimit =", "private static bool SendsAttachment", "Math.Clamp(job.Attempts" })
-        {
-            Assert.False(text.Contains(forbidden, StringComparison.Ordinal), $"{file}: must not contain '{forbidden}'.");
-        }
-
-        foreach (string required in new[] { "OutboundDeliveryPolicy.NextAttemptAt(", "OutboundDeliveryPolicy.SendsAttachment(" })
-        {
-            Assert.True(text.Contains(required, StringComparison.Ordinal), $"{file}: must contain '{required}'.");
-        }
-    }
-
     [Fact]
     public void RuntimeLedger_OwnsTheRetryRule()
     {
@@ -58,6 +40,20 @@ public sealed class ConnectorSharedRulesStructureTests
     public void MessengerMessageSender_UsesTheDomainAttachmentRule()
     {
         const string file = "satellites/Nx.Connector.Messenger/Outbound/MessengerMessageSender.cs";
+        string text = ReadRepositoryFile(file);
+
+        foreach (string forbidden in new[] { "s_retryDelays", "s_claimLease", "s_sendLease", "MaxAttempts =", "ClaimLimit =", "private static bool SendsAttachment", "Math.Clamp(job.Attempts" })
+        {
+            Assert.False(text.Contains(forbidden, StringComparison.Ordinal), $"{file}: must not contain '{forbidden}'.");
+        }
+
+        Assert.Contains("OutboundDeliveryPolicy.SendsAttachment(", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ZaloMessageSender_UsesTheDomainAttachmentRule()
+    {
+        const string file = "satellites/Nx.Connector.Zalo/Outbound/ZaloMessageSender.cs";
         string text = ReadRepositoryFile(file);
 
         foreach (string forbidden in new[] { "s_retryDelays", "s_claimLease", "s_sendLease", "MaxAttempts =", "ClaimLimit =", "private static bool SendsAttachment", "Math.Clamp(job.Attempts" })

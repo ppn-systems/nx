@@ -101,7 +101,7 @@ public static class Program
                 ZaloAvatarRefresher? avatars = rehoster is not null
                     ? new ZaloAvatarRefresher(contactAvatars, sessionApi, rehoster, TimeProvider.System, logger)
                     : null;
-                ZaloInboundMapper inbound = new(inboundEvents, logger, rehoster, avatars);
+                ZaloInboundMapper inbound = new(inboundEvents, logger, rehoster, avatars, new ZaloContentShapeLog(logger, options.LogContentShapes));
                 ZaloRuntimeServices services = new(accounts, protector, new ZaloClientFactory(), sessionApi, inbound, TimeProvider.System, logger);
                 using ZaloRuntimeRegistry registry = new(services, leases, options.MaxAccounts);
                 ZaloCommandProcessor commands = new(accounts, connectorCommands, messageStates, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, registry, accountAudit);
