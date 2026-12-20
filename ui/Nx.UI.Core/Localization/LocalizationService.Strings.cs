@@ -1366,12 +1366,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized string <c>ReactionPickerAccessibleName</c>.</summary>
     public string ReactionPickerAccessibleName => this.Get(nameof(this.ReactionPickerAccessibleName));
 
-    /// <summary>Localized string <c>SearchScopeThisChat</c>.</summary>
-    public string SearchScopeThisChat => this.Get(nameof(this.SearchScopeThisChat));
-
-    /// <summary>Localized string <c>SearchScopeAllChats</c>.</summary>
-    public string SearchScopeAllChats => this.Get(nameof(this.SearchScopeAllChats));
-
     /// <summary>Localized string <c>SearchNoResults</c>.</summary>
     public string SearchNoResults => this.Get(nameof(this.SearchNoResults));
 
@@ -1492,8 +1486,11 @@ public sealed partial class LocalizationService
     /// <summary>Localized seen-by count label for large rooms.</summary>
     public string SeenByCount => this.Get(nameof(this.SeenByCount));
 
-    /// <summary>Localized QuickActionNotifyLabel text.</summary>
-    public string QuickActionNotifyLabel => this.Get(nameof(this.QuickActionNotifyLabel));
+    /// <summary>Localized DisappearingModalTitle text.</summary>
+    public string DisappearingModalTitle => this.Get(nameof(this.DisappearingModalTitle));
+
+    /// <summary>Localized NotifyLevelRowTitle text.</summary>
+    public string NotifyLevelRowTitle => this.Get(nameof(this.NotifyLevelRowTitle));
 
     /// <summary>Localized NotifyLevelModalTitle text.</summary>
     public string NotifyLevelModalTitle => this.Get(nameof(this.NotifyLevelModalTitle));

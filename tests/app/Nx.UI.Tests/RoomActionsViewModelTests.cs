@@ -89,39 +89,20 @@ public sealed class RoomActionsViewModelTests
     };
 
     [Fact]
-    public async Task SetDisappearing_Ok_AppliesRoomAndRaisesDisappearingText()
+    public async Task DisappearingConfirm_Ok_AppliesRoomAndRaisesDisappearingText()
     {
         Harness h = new();
         List<string?> raised = [];
         h.Vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
-        await h.Vm.SetDisappearingCommand.ExecuteAsync(86400).ConfigureAwait(true);
+        h.Vm.Disappearing.OpenCommand.Execute(null);
+        h.Vm.Disappearing.SelectCommand.Execute(86400);
+        await h.Vm.Disappearing.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.Equal(86400, h.Vm.DisappearingSeconds);
         Assert.Equal(h.Loc.Disappearing1DayOption, h.Vm.DisappearingText);
         Assert.Contains(nameof(RoomActionsViewModel.DisappearingText), raised);
         Assert.Equal(86400, Assert.Single(h.Applied).DisappearingSeconds);
-    }
-
-    [Fact]
-    public async Task SetDisappearing_NegativeSeconds_DoesNothing()
-    {
-        Harness h = new();
-
-        await h.Vm.SetDisappearingCommand.ExecuteAsync(-1).ConfigureAwait(true);
-
-        _ = await h.Session.DidNotReceiveWithAnyArgs().UpdateRoomManagementAsync(default, default, default, default, default, default).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task SetDisappearing_WhenSessionRejects_KeepsTheValue()
-    {
-        Harness h = new(OpStatus.Forbidden);
-
-        await h.Vm.SetDisappearingCommand.ExecuteAsync(604800).ConfigureAwait(true);
-
-        Assert.Equal(0, h.Vm.DisappearingSeconds);
-        Assert.Empty(h.Applied);
     }
 
     [Fact]

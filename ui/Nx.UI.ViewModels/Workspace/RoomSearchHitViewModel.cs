@@ -18,7 +18,6 @@ public sealed partial class RoomSearchHitViewModel
         Guid roomId,
         Guid messageId,
         long roomSeq,
-        string roomTitle,
         string senderName,
         string snippet,
         string timestampText,
@@ -29,7 +28,6 @@ public sealed partial class RoomSearchHitViewModel
         this.RoomId = roomId;
         this.MessageId = messageId;
         this.RoomSeq = roomSeq;
-        this.RoomTitle = roomTitle ?? string.Empty;
         this.SenderName = senderName;
         this.Snippet = snippet;
         this.TimestampText = timestampText;
@@ -44,9 +42,6 @@ public sealed partial class RoomSearchHitViewModel
 
     /// <summary>Per-room monotonic sequence of the matched message.</summary>
     public long RoomSeq { get; }
-
-    /// <summary>Title of the room the hit belongs to; shown for all-chats results.</summary>
-    public string RoomTitle { get; }
 
     /// <summary>Sender display name.</summary>
     public string SenderName { get; }

@@ -58,10 +58,14 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         _historyCleared = historyCleared;
         _removeFromList = removeFromList;
         this.NotifyLevel = new RoomNotifyLevelViewModel(session, localization, room, applyRoom, refreshConversationList);
+        this.Disappearing = new RoomDisappearingViewModel(localization, room, this.CommitDisappearingAsync);
     }
 
     /// <summary>Per-room notification level modal.</summary>
     public RoomNotifyLevelViewModel NotifyLevel { get; }
+
+    /// <summary>Disappearing-message timer modal.</summary>
+    public RoomDisappearingViewModel Disappearing { get; }
 
     /// <summary>True when the active room is pinned in the sidebar.</summary>
     [ObservableProperty]
@@ -85,13 +89,12 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         _ => _loc.DisappearingNeverOption,
     };
 
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task SetDisappearingAsync(int seconds)
+    private async Task<bool> CommitDisappearingAsync(int seconds)
     {
         ConversationRoomItem? room = _room.ActiveRoom;
         if (room is null || seconds < 0)
         {
-            return;
+            return false;
         }
 
         OpStatus status = await _session.UpdateRoomManagementAsync(
@@ -106,6 +109,8 @@ public sealed partial class RoomActionsViewModel : ObservableObject
             _applyRoom(room with { DisappearingSeconds = seconds });
             this.DisappearingSeconds = seconds;
         }
+
+        return status == OpStatus.Ok;
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]

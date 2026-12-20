@@ -142,4 +142,27 @@ public sealed class RoomNotifyLevelViewModelTests
         Assert.Empty(h.Applied);
         Assert.False(h.Vm.IsOpen);
     }
+
+    [Fact]
+    public void CurrentLevelText_ResolvesDefaultByRoomKind()
+    {
+        LocalizationService loc = new();
+        Assert.Equal(loc.NotifyLevelOptionMentions, new Harness(kind: ConversationKind.PublicChannel, stored: NotifyLevel.Default).Vm.CurrentLevelText);
+        Assert.Equal(loc.NotifyLevelOptionAll, new Harness(kind: ConversationKind.Direct, stored: NotifyLevel.Default).Vm.CurrentLevelText);
+        Assert.Equal(loc.NotifyLevelOptionNone, new Harness(stored: NotifyLevel.None).Vm.CurrentLevelText);
+    }
+
+    [Fact]
+    public async Task Confirm_RefreshesCurrentLevelText()
+    {
+        Harness h = new();
+        List<string?> raised = [];
+        h.Vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        h.Vm.OpenCommand.Execute(null);
+        h.Vm.SelectLevelCommand.Execute(NotifyLevel.None);
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Contains(nameof(RoomNotifyLevelViewModel.CurrentLevelText), raised);
+    }
 }

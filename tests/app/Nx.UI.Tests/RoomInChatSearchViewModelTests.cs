@@ -60,8 +60,7 @@ public sealed class RoomInChatSearchViewModelTests
                     this.Jumped.Add((this.Context.ActiveRoomId, id, 0));
                     return this.HighlightResult;
                 },
-                (_, _) => Task.FromResult(false),
-                id => id == s_roomId ? "Team" : "Other");
+                (_, _) => Task.FromResult(false));
             this.Vm = new RoomInChatSearchViewModel(this.Session, new LocalizationService(), new FakeTimeProvider(s_now), this.Context, jump);
         }
     }
@@ -111,7 +110,6 @@ public sealed class RoomInChatSearchViewModelTests
         Assert.Equal("An", row.SenderName);
         Assert.Equal("xin chào", row.Snippet);
         Assert.False(string.IsNullOrEmpty(row.TimestampText));
-        Assert.Equal(string.Empty, row.RoomTitle);
     }
 
     [Fact]
@@ -140,24 +138,29 @@ public sealed class RoomInChatSearchViewModelTests
     }
 
     [Fact]
-    public async Task ScopeSwitch_ClearsResults_AndAllChatsSearchesWithEmptyRoomId()
+    public async Task Execute_AlwaysSearchesTheActiveRoom_NeverTheEmptyRoomId()
     {
         Harness h = new();
         Returns(h, s_roomId, "xx", Hit("xx"));
         h.Vm.Query = "xx";
+
         await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-        _ = Assert.Single(h.Vm.Results);
 
-        h.Vm.Scope = SearchScope.AllChats;
+        _ = await h.Session.Received(1).SearchRoomMessagesAsync(s_roomId, "xx", null, null, null, RoomInChatSearchViewModel.PageSize, null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.DidNotReceive().SearchRoomMessagesAsync(Guid.Empty, Arg.Any<string>(), null, null, null, Arg.Any<int>(), null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Equal(s_roomId, Assert.Single(h.Vm.Results).RoomId);
+    }
 
+    [Fact]
+    public async Task Execute_WithNoActiveRoom_DoesNotSearch()
+    {
+        Harness h = new(withRoom: false);
+        h.Vm.Query = "xx";
+
+        await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = await h.Session.DidNotReceiveWithAnyArgs().SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default).ConfigureAwait(true);
         Assert.Empty(h.Vm.Results);
-        Assert.False(h.Vm.HasNoResults);
-        Guid other = Guid.CreateVersion7();
-        Returns(h, Guid.Empty, "xx", Hit("xx tất cả", roomId: other));
-        await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-        RoomSearchHitViewModel row = Assert.Single(h.Vm.Results);
-        Assert.Equal(other, row.RoomId);
-        Assert.Equal("Other", row.RoomTitle);
     }
 
     [Fact]
@@ -244,6 +247,5 @@ public sealed class RoomInChatSearchViewModelTests
 
         Assert.Empty(h.Vm.Results);
         Assert.Equal(string.Empty, h.Vm.Query);
-        Assert.Equal(SearchScope.ThisChat, h.Vm.Scope);
     }
 }

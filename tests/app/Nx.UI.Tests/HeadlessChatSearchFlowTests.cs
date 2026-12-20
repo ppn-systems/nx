@@ -62,31 +62,27 @@ public sealed class HeadlessChatSearchFlowTests
     }
 
     [Fact]
-    public async Task SearchPane_AllChatsScope_ShowsRoomTitle_AndClickSelectsThatRoom()
+    public async Task SearchPane_HasNoScopeSelector_AndOnlyReturnsActiveRoomHits()
     {
         await RunAsync(async (vm, view, showcase, time) =>
         {
             IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
             ConversationRoomItem other = rooms.First(r => r.RoomId != vm.ActiveRoomId);
             _ = showcase.SimulateIncomingMessage(other.RoomId, "Bình", "Lịch họp phòng Đào tạo ngày mai");
+            _ = showcase.SimulateIncomingMessage(vm.ActiveRoomId, "An", "Nhắc lịch đào tạo nội bộ");
             time.Advance(TimeSpan.FromSeconds(1));
             Pump();
 
-            vm.InChatSearch.IsAllChatsScope = true;
+            Assert.Empty(view.GetVisualDescendants().OfType<RadioButton>());
+
             vm.InChatSearch.Query = "dao tao";
             await vm.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
 
-            List<Button> hits = HitButtons(view);
-            RoomSearchHitViewModel hit = Assert.IsType<RoomSearchHitViewModel>(
-                hits.Select(h => h.DataContext).OfType<RoomSearchHitViewModel>().First(h => h.RoomId == other.RoomId));
-            Assert.Equal(other.Title, hit.RoomTitle);
-
-            Button button = hits.First(h => ReferenceEquals(h.DataContext, hit));
-            button.Command!.Execute(null);
-            Pump();
-
-            Assert.Equal(other.RoomId, vm.ActiveRoomId);
+            List<RoomSearchHitViewModel> shown = [.. HitButtons(view).Select(b => b.DataContext).OfType<RoomSearchHitViewModel>()];
+            Assert.NotEmpty(shown);
+            Assert.All(shown, h => Assert.Equal(vm.ActiveRoomId, h.RoomId));
+            Assert.DoesNotContain(shown, h => h.RoomId == other.RoomId);
         }).ConfigureAwait(true);
     }
 

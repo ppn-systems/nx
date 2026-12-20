@@ -10,6 +10,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Services;
 using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -62,6 +63,31 @@ public sealed partial class RoomNotifyLevelViewModel : ObservableObject
     /// <summary>False for a direct room, where a mentions-only level would not be honoured.</summary>
     public bool IsMentionsOptionVisible => _room.ActiveRoom?.Kind != ConversationKind.Direct;
 
+    /// <summary>Localized effective level of the active room, shown as the subtitle of the notification-level row.</summary>
+    public string CurrentLevelText
+    {
+        get
+        {
+            ConversationRoomItem? room = _room.ActiveRoom;
+            if (room is null)
+            {
+                return string.Empty;
+            }
+
+            return RoomNotifyLevelDefaults.Resolve(room.Kind, room.NotifyLevel) switch
+            {
+                NotifyLevel.All => _loc.NotifyLevelOptionAll,
+                NotifyLevel.Mentions => _loc.NotifyLevelOptionMentions,
+                NotifyLevel.None => _loc.NotifyLevelOptionNone,
+                NotifyLevel.Default => string.Empty,
+                _ => string.Empty,
+            };
+        }
+    }
+
+    /// <summary>Raises change notification for <see cref="CurrentLevelText"/> after the active room changed.</summary>
+    public void Refresh() => this.OnPropertyChanged(nameof(this.CurrentLevelText));
+
     [RelayCommand]
     private void Open()
     {
@@ -101,6 +127,7 @@ public sealed partial class RoomNotifyLevelViewModel : ObservableObject
         {
             _applyRoom(room with { NotifyLevel = level });
             _refreshConversationList();
+            this.Refresh();
         }
     }
 }
