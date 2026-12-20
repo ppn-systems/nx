@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Domain.Chat;
 
 /// <summary>
 /// Outcome of an edit or recall write against a stored message.

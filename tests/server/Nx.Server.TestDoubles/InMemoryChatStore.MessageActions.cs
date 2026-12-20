@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat;
-using Nx.Contracts.Chat;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -70,22 +69,10 @@ public sealed partial class InMemoryChatStore
             }
 
             MessageRecord current = msgs![idx];
-            if (current.SenderId != actorId)
+            MessageMutationDecision decision = MessageMutationPolicy.DecideEdit(ToSubject(current), actorId, newBody, nowUtc);
+            if (decision.Status != MessageMutationStatus.Updated)
             {
-                return Task.FromResult(new MessageMutationResult(MessageMutationStatus.NotAuthor, null));
-            }
-
-            if (current.Kind != MessageKind.User
-                || current.RecalledAt is not null
-                || current.AttachmentObjectId is not null
-                || (current.ExpiresAt is { } expires && expires <= nowUtc))
-            {
-                return Task.FromResult(new MessageMutationResult(MessageMutationStatus.NotEditable, null));
-            }
-
-            if (string.Equals(current.Body, newBody, StringComparison.Ordinal))
-            {
-                return Task.FromResult(new MessageMutationResult(MessageMutationStatus.NoOp, null));
+                return Task.FromResult(new MessageMutationResult(decision.Status, null));
             }
 
             long modSeq = room!.LastSeq + 1;
@@ -117,29 +104,10 @@ public sealed partial class InMemoryChatStore
             }
 
             MessageRecord current = msgs![idx];
-            if (current.Kind != MessageKind.User)
+            MessageMutationDecision decision = MessageMutationPolicy.DecideRecall(ToSubject(current), actorId, canRecallOwn, canRemoveOthers, authorWindow, nowUtc);
+            if (decision.Status != MessageMutationStatus.Updated)
             {
-                return Task.FromResult(new MessageMutationResult(MessageMutationStatus.NotEditable, null));
-            }
-
-            if (current.RecalledAt is not null)
-            {
-                return Task.FromResult(new MessageMutationResult(MessageMutationStatus.NoOp, null));
-            }
-
-            if (current.SenderId == actorId)
-            {
-                bool withinWindow = nowUtc - current.CreatedAt <= authorWindow;
-                if (!(canRecallOwn && withinWindow) && !canRemoveOthers)
-                {
-                    return Task.FromResult(new MessageMutationResult(
-                        canRecallOwn ? MessageMutationStatus.WindowExpired : MessageMutationStatus.NotAuthor,
-                        null));
-                }
-            }
-            else if (!canRemoveOthers)
-            {
-                return Task.FromResult(new MessageMutationResult(MessageMutationStatus.NotAuthor, null));
+                return Task.FromResult(new MessageMutationResult(decision.Status, null));
             }
 
             long modSeq = room!.LastSeq + 1;
@@ -161,6 +129,16 @@ public sealed partial class InMemoryChatStore
             return Task.FromResult(new MessageMutationResult(MessageMutationStatus.Updated, updated));
         }
     }
+
+    private static MessageMutationSubject ToSubject(MessageRecord record)
+        => new(
+            record.SenderId,
+            record.Kind,
+            record.CreatedAt,
+            record.RecalledAt,
+            record.ExpiresAt,
+            record.AttachmentObjectId is not null,
+            record.Body);
 
     private bool TryFindForMutation(
         OrganizationId organizationId,
