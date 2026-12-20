@@ -101,10 +101,33 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
     /// <inheritdoc />
     public async Task<ContactProfile?> GetContactAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            return await ReadProfileAsync(session, organizationId, contactId, ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(InboxQuerySql.GetContactProfile);
+            Add(first, organizationId.Value);
+            Add(first, contactId);
+
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    return null;
+                }
+
+                return new ContactProfile
+                {
+                    Id = reader.GetGuid(0),
+                    DisplayName = reader.GetString(1),
+                    ProviderDisplayName = reader.GetString(2),
+                    Phone = reader.GetString(3),
+                    PhoneSource = reader.GetInt16(4),
+                    AvatarObjectId = await reader.ReadNullableGuidAsync(5, ct).ConfigureAwait(false),
+                    UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false),
+                    ConversationIds = await reader.GetFieldValueAsync<Guid[]>(7, ct).ConfigureAwait(false),
+                };
+            }
         }
     }
 

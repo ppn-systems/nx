@@ -132,6 +132,17 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     }
 
     [Fact]
+    public async Task GetContact_DeferredStore_CostsSameTurnsAsAnySingleDeferredRead()
+    {
+        Guid contact = (await _stores.Conversations.GetConversationAsync(_organizationA, _conversation).ConfigureAwait(true))!.ContactId;
+
+        int contactTurns = await this.MeasureTurnsAsync(async () => _ = await _inbox.GetContactAsync(_organizationA, contact).ConfigureAwait(false)).ConfigureAwait(true);
+        int singleTurns = await this.MeasureTurnsAsync(async () => _ = await _stores.Conversations.GetConversationAsync(_organizationA, _conversation).ConfigureAwait(false)).ConfigureAwait(true);
+
+        Assert.True(contactTurns == singleTurns, $"contact={contactTurns} single={singleTurns}");
+    }
+
+    [Fact]
     public async Task GetConversation_DeferredStore_SavesOneRoundTripVersusOpenAsync()
     {
         void Bind(NpgsqlParameterCollection p)
