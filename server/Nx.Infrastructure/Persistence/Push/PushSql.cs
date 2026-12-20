@@ -117,6 +117,12 @@ internal static class PushSql
         WHERE organization_id = $1 AND device_session_id = $2 AND invalidated_at IS NULL;
         """;
 
+    internal const string InvalidateDevicesForSessions = """
+        UPDATE push_device
+        SET invalidated_at = $3, updated_at = $3
+        WHERE organization_id = $1 AND device_session_id = ANY($2::uuid[]) AND invalidated_at IS NULL;
+        """;
+
     internal const string InvalidateDevicesForMember = """
         UPDATE push_device
         SET invalidated_at = $3, updated_at = $3
