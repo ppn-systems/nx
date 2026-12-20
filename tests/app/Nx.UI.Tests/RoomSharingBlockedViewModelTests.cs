@@ -1,0 +1,107 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
+using System.Threading.Tasks;
+using NSubstitute;
+using Nx.Contracts.Common;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests;
+
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "NSubstitute doubles hold no unmanaged resources.")]
+public sealed class RoomSharingBlockedViewModelTests
+{
+    private static readonly Guid s_roomId = Guid.Parse("01930000-0000-7000-8000-00000000e2a1");
+
+    private sealed class Harness
+    {
+        public IRoomManagementWorkspaceSession Session { get; } = Substitute.For<IRoomManagementWorkspaceSession>();
+
+        public FakeActiveRoomContext Context { get; } = new();
+
+        public bool CanManage { get; set; } = true;
+
+        public List<ConversationRoomItem> Applied { get; } = [];
+
+        public RoomSharingBlockedViewModel Vm { get; }
+
+        public Harness(OpStatus status = OpStatus.Ok, bool omnichannel = false)
+        {
+            this.Context.ActiveRoomId = s_roomId;
+            this.Context.IsOmnichannelRoom = omnichannel;
+            this.Context.ActiveRoom = new ConversationRoomItem
+            {
+                RoomId = s_roomId,
+                Section = WorkspaceSection.InternalChat,
+                Kind = ConversationKind.PublicChannel,
+                Title = "Team",
+            };
+            _ = this.Session.SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(status);
+            this.Vm = new RoomSharingBlockedViewModel(this.Session, new LocalizationService(), this.Context, () => this.CanManage, this.Applied.Add);
+        }
+    }
+
+    [Fact]
+    public async Task Toggle_Manager_CallsSessionWithNegatedValueAndAppliesRoom()
+    {
+        Harness h = new();
+
+        await h.Vm.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = h.Session.Received(1).SetRoomSharingBlockedAsync(s_roomId, true, Arg.Any<CancellationToken>());
+        Assert.True(Assert.Single(h.Applied).IsSharingBlocked);
+        Assert.True(h.Vm.IsBlocked);
+    }
+
+    [Fact]
+    public async Task Toggle_NonManager_DoesNotCallSession()
+    {
+        Harness h = new() { CanManage = false };
+
+        await h.Vm.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = h.Session.DidNotReceive().SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        Assert.False(h.Vm.CanToggle);
+        Assert.Empty(h.Applied);
+    }
+
+    [Fact]
+    public async Task Toggle_OmnichannelRoom_DoesNotCallSession()
+    {
+        Harness h = new(omnichannel: true);
+
+        await h.Vm.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = h.Session.DidNotReceive().SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        Assert.Empty(h.Applied);
+    }
+
+    [Fact]
+    public async Task Toggle_SessionReturnsForbidden_LeavesStateUnchanged()
+    {
+        Harness h = new(OpStatus.Forbidden);
+
+        await h.Vm.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.False(h.Vm.IsBlocked);
+        Assert.Empty(h.Applied);
+    }
+
+    [Fact]
+    public void IsApplicable_OmnichannelRoom_IsFalse()
+    {
+        Assert.False(new Harness(omnichannel: true).Vm.IsApplicable);
+        Assert.True(new Harness().Vm.IsApplicable);
+    }
+}

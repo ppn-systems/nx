@@ -156,6 +156,16 @@ public sealed partial class SocketSession
         packet.Level = level;
     }
 
+    /// <summary>Turns the room's "block sharing" deterrence flag on or off.</summary>
+    public Task<OpStatus> SetRoomSharingBlockedAsync(Guid roomId, bool isBlocked, CancellationToken ct = default)
+        => this.SendMutationAsync<SetRoomBlockSharing>(
+            packet =>
+            {
+                packet.RoomId = roomId;
+                packet.IsBlocked = isBlocked;
+            },
+            ct);
+
     /// <summary>Clears the caller's own visible history up to <paramref name="upToRoomSeq"/>.</summary>
     public Task<OpStatus> ClearRoomHistoryAsync(
         Guid roomId,

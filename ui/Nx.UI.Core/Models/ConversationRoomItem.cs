@@ -150,4 +150,7 @@ public sealed record ConversationRoomItem
 
     /// <summary>Stored per-member notification level.</summary>
     public NotifyLevel NotifyLevel { get; init; } = NotifyLevel.Default;
+
+    /// <summary>Whether the room's "block sharing" deterrence flag is on (honest-client enforcement only).</summary>
+    public bool IsSharingBlocked { get; init; }
 }

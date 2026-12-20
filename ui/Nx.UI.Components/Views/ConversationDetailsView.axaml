@@ -1207,6 +1207,24 @@
                                                       Command="{Binding RoomActions.ToggleHideCommand}"
                                                       IsChecked="{Binding RoomActions.IsHidden, Mode=OneWay}" />
                                         </Grid>
+
+                                        <!-- Block sharing (internal rooms only) -->
+                                        <Grid ColumnDefinitions="Auto,*,Auto"
+                                              ColumnSpacing="10"
+                                              IsVisible="{Binding RoomActions.SharingBlocked.IsApplicable}"
+                                              ToolTip.Tip="{Binding L.SharingBlockedHelp}">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.Lock}" Width="16" Height="16" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding L.SharingBlockedLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                <TextBlock Text="{Binding L.SharingBlockedSubtitle}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                                            </StackPanel>
+                                            <ToggleSwitch Grid.Column="2"
+                                                          OnContent="" OffContent=""
+                                                          VerticalAlignment="Center"
+                                                          IsChecked="{Binding RoomActions.SharingBlocked.IsBlocked, Mode=OneWay}"
+                                                          Command="{Binding RoomActions.SharingBlocked.ToggleCommand}"
+                                                          IsEnabled="{Binding RoomActions.SharingBlocked.CanToggle}" />
+                                        </Grid>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>

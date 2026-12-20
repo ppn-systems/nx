@@ -170,6 +170,26 @@ public sealed class ChatManagementHandlers
                 ct));
     }
 
+    /// <summary>Opcode <c>0x2092</c>. Turns the per-room "block sharing" deterrence flag on or off.</summary>
+    [PacketOpcode(ChatOpCode.SetRoomBlockSharing)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(15, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.SessionManageOwn)]
+    public ValueTask HandleSetRoomBlockSharingAsync(IPacketContext<SetRoomBlockSharing> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        RoomId roomId = new(context.Packet.RoomId);
+        bool isBlocked = context.Packet.IsBlocked;
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_moderation, roomId, isBlocked),
+            static (rc, state, ct) => state._moderation.SetRoomSharingBlockedAsync(rc, state.roomId, state.isBlocked, ct));
+    }
+
     /// <summary>Opcode <c>0x204A</c>. Deletes/archives a group or channel.</summary>
     [PacketOpcode(ChatOpCode.DeleteRoom)]
     [PacketPermission(PermissionLevel.GUEST)]

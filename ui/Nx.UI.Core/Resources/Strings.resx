@@ -1983,4 +1983,13 @@
   <data name="AgentAvailabilityUnknownMember" xml:space="preserve">
     <value>Thành viên không rõ tên</value>
   </data>
+  <data name="SharingBlockedLabel" xml:space="preserve">
+    <value>Chặn chia sẻ</value>
+  </data>
+  <data name="SharingBlockedSubtitle" xml:space="preserve">
+    <value>Bảo vệ cuộc trò chuyện</value>
+  </data>
+  <data name="SharingBlockedHelp" xml:space="preserve">
+    <value>Chặn chụp và quay màn hình, chuyển tiếp tin nhắn, sao chép tin nhắn và lưu ảnh, video, tệp về thiết bị. Chỉ có tác dụng ngăn chặn: vẫn có thể dùng máy ảnh khác để chụp.</value>
+  </data>
 </root>

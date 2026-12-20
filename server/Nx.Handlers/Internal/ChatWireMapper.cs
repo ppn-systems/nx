@@ -133,6 +133,7 @@ internal static class ChatWireMapper
                 PinnedMessagePreview = r.PinnedMessagePreview,
                 ManagedUnitKind = r.ManagedUnitKind,
                 NotifyLevel = r.NotifyLevel,
+                IsSharingBlocked = r.IsSharingBlocked,
             };
         }
 

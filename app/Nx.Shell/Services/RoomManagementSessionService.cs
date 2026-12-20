@@ -113,6 +113,9 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         CancellationToken ct = default)
         => _socket.SetRoomPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, isHidden, ct);
 
+    public Task<OpStatus> SetRoomSharingBlockedAsync(Guid roomId, bool isBlocked, CancellationToken ct = default)
+        => _socket.SetRoomSharingBlockedAsync(roomId, isBlocked, ct);
+
     public Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
         => _socket.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct);
 

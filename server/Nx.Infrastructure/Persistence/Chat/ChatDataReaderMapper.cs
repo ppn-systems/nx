@@ -46,6 +46,7 @@ internal static class ChatDataReaderMapper
             HighlightAdminMessages = reader.GetBoolean(17),
             AllowNewMemberHistory = reader.GetBoolean(18),
             DisappearingSeconds = reader.GetInt32(19),
+            IsSharingBlocked = reader.GetBoolean(20),
         };
     }
 
@@ -150,6 +151,7 @@ internal static class ChatDataReaderMapper
             PinnedMessagePreview = reader.GetString(22),
             ManagedUnitKind = OrganizationUnitRules.KindFromManagedSource(reader.GetString(23)),
             NotifyLevel = (NotifyLevel)reader.GetInt16(24),
+            IsSharingBlocked = reader.GetBoolean(25),
         };
     }
 
@@ -179,6 +181,7 @@ internal static class ChatDataReaderMapper
             AllowNewMemberHistory = reader.GetBoolean(16),
             DisappearingSeconds = reader.GetInt32(17),
             NotifyLevel = (NotifyLevel)reader.GetInt16(18),
+            IsSharingBlocked = reader.GetBoolean(19),
         };
     }
 

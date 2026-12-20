@@ -59,10 +59,14 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         _removeFromList = removeFromList;
         this.NotifyLevel = new RoomNotifyLevelViewModel(session, localization, room, applyRoom, refreshConversationList);
         this.Disappearing = new RoomDisappearingViewModel(localization, room, this.CommitDisappearingAsync);
+        this.SharingBlocked = new RoomSharingBlockedViewModel(session, localization, room, canManage, applyRoom);
     }
 
     /// <summary>Per-room notification level modal.</summary>
     public RoomNotifyLevelViewModel NotifyLevel { get; }
+
+    /// <summary>"Block sharing" privacy toggle row.</summary>
+    public RoomSharingBlockedViewModel SharingBlocked { get; }
 
     /// <summary>Disappearing-message timer modal.</summary>
     public RoomDisappearingViewModel Disappearing { get; }

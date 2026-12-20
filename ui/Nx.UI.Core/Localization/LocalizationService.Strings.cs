@@ -1581,4 +1581,13 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>AgentAvailabilityUnknownMember</c>.</summary>
     public string AgentAvailabilityUnknownMember => this.Get(nameof(this.AgentAvailabilityUnknownMember));
+
+    /// <summary>Localized string <c>SharingBlockedLabel</c>.</summary>
+    public string SharingBlockedLabel => this.Get(nameof(this.SharingBlockedLabel));
+
+    /// <summary>Localized string <c>SharingBlockedSubtitle</c>.</summary>
+    public string SharingBlockedSubtitle => this.Get(nameof(this.SharingBlockedSubtitle));
+
+    /// <summary>Localized string <c>SharingBlockedHelp</c>.</summary>
+    public string SharingBlockedHelp => this.Get(nameof(this.SharingBlockedHelp));
 }

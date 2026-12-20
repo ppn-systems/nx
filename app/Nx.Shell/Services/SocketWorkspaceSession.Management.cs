@@ -124,6 +124,10 @@ public sealed partial class SocketWorkspaceSession
         => _roomManagement.SetRoomNotifyLevelAsync(roomId, level, ct);
 
     /// <inheritdoc />
+    public Task<OpStatus> SetRoomSharingBlockedAsync(Guid roomId, bool isBlocked, CancellationToken ct = default)
+        => _roomManagement.SetRoomSharingBlockedAsync(roomId, isBlocked, ct);
+
+    /// <inheritdoc />
     public Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
         => _roomManagement.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct);
 
