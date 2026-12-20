@@ -215,6 +215,18 @@ public sealed partial class PortalViewModelStructureTests
     }
 
     [Fact]
+    public void DeployWorkflowValidatesPortalVariablesOnlyWhenSet()
+    {
+        string workflow = File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".github", "workflows", "deploy-admin.yml"));
+
+        Assert.Contains("if [ -n \"${ADMIN_WEBSOCKET_URL:-}\" ]", workflow, StringComparison.Ordinal);
+        Assert.Contains("if [ -n \"${ADMIN_SERVER_PUBLIC_KEY:-}\" ]", workflow, StringComparison.Ordinal);
+        Assert.Contains("^[0-9a-fA-F]{64}$", workflow, StringComparison.Ordinal);
+        Assert.Contains("^wss://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^[:space:]*]*)?$", workflow, StringComparison.Ordinal);
+        Assert.Contains(".Server.WebSocketUrl | (. == \"\"", workflow, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NewPortalTypes_HaveNoNxOrCorePrefix()
     {
         foreach (string path in NewPortalFiles())

@@ -11,7 +11,7 @@ public enum ServerConfigStatus
     /// <summary>The configuration can be used to connect.</summary>
     Valid = 0,
 
-    /// <summary>The WebSocket URL is missing or not an absolute <c>ws://</c> or <c>wss://</c> URL.</summary>
+    /// <summary>The WebSocket URL is non-empty but not an absolute <c>ws://</c> or <c>wss://</c> URL.</summary>
     InvalidUrl = 1,
 
     /// <summary>The pinned server public key is empty or is not 64 hexadecimal characters.</summary>
@@ -22,4 +22,7 @@ public enum ServerConfigStatus
 
     /// <summary>The configuration file could not be downloaded (offline); the portal waits and retries.</summary>
     Unavailable = 4,
+
+    /// <summary>No default server is configured (empty URL); the portal asks the user to choose one.</summary>
+    NoDefaultServer = 5,
 }
