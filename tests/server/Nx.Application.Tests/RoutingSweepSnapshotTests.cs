@@ -175,7 +175,7 @@ public sealed class RoutingSweepSnapshotTests
     public async Task Escalate_AssigneeAlreadyOnCandidate_IsNeverChosenAgain()
     {
         Env env = await Env.CreateAsync(
-            2,
+            3,
             settings => settings with { EscalateUnreadAfterMinutes = 10, EscalationMaxExtraAgents = 1 }).ConfigureAwait(true);
         Guid conversation = env.SeedConversation([], assignee: env.Agents[0], waitingSince: env.Time.GetUtcNow().AddMinutes(-30));
 
@@ -183,7 +183,67 @@ public sealed class RoutingSweepSnapshotTests
 
         ConversationRecord? updated = await env.Store.GetConversationAsync(s_organization, conversation).ConfigureAwait(true);
         Assert.NotNull(updated);
-        Assert.Equal([env.Agents[0].Value, env.Agents[1].Value], updated.AssigneeMemberIds);
+        Assert.Equal(2, updated.AssigneeMemberIds.Count);
+        Assert.Equal(env.Agents[0].Value, updated.AssigneeMemberIds[0]);
+        Assert.Contains(updated.AssigneeMemberIds[1], new[] { env.Agents[1].Value, env.Agents[2].Value });
+
+        (Guid callConversation, Guid[] callCandidates) = Assert.Single(env.AutoAssign.EscalateCalls);
+        Assert.Equal(conversation, callConversation);
+        Assert.DoesNotContain(env.Agents[0].Value, callCandidates);
+        Assert.Equal(Sorted(env.Agents[1].Value, env.Agents[2].Value), (Guid[])[.. callCandidates.OrderBy(static g => g)]);
+    }
+
+    [Fact]
+    public async Task Escalate_TwoAssigneesOnCandidate_BothExcludedFromCandidates()
+    {
+        Env env = await Env.CreateAsync(
+            3,
+            settings => settings with { EscalateUnreadAfterMinutes = 10, EscalationMaxExtraAgents = 1 }).ConfigureAwait(true);
+        Guid conversation = env.SeedConversation(
+            [],
+            waitingSince: env.Time.GetUtcNow().AddMinutes(-30),
+            assignees: [env.Agents[0].Value, env.Agents[1].Value]);
+
+        Assert.Equal(1, await env.Engine.EscalateAsync(s_organization).ConfigureAwait(true));
+
+        (Guid callConversation, Guid[] callCandidates) = Assert.Single(env.AutoAssign.EscalateCalls);
+        Assert.Equal(conversation, callConversation);
+        Assert.Equal((Guid[])[env.Agents[2].Value], callCandidates);
+        ConversationRecord? updated = await env.Store.GetConversationAsync(s_organization, conversation).ConfigureAwait(true);
+        Assert.NotNull(updated);
+        Assert.Equal([env.Agents[0].Value, env.Agents[1].Value, env.Agents[2].Value], updated.AssigneeMemberIds);
+    }
+
+    [Fact]
+    public async Task Escalate_OnlyEligibleAgentIsTheAssignee_NeverCallsTheStore()
+    {
+        Env env = await Env.CreateAsync(
+            1,
+            settings => settings with { EscalateUnreadAfterMinutes = 10, EscalationMaxExtraAgents = 1 }).ConfigureAwait(true);
+        Guid conversation = env.SeedConversation([], assignee: env.Agents[0], waitingSince: env.Time.GetUtcNow().AddMinutes(-30));
+
+        Assert.Equal(0, await env.Engine.EscalateAsync(s_organization).ConfigureAwait(true));
+
+        Assert.Empty(env.AutoAssign.EscalateCalls);
+        ConversationRecord? updated = await env.Store.GetConversationAsync(s_organization, conversation).ConfigureAwait(true);
+        Assert.NotNull(updated);
+        Assert.Equal([env.Agents[0].Value], updated.AssigneeMemberIds);
+    }
+
+    [Fact]
+    public async Task Escalate_AssigneeIsExcludedBeforeTheLoadCapIsRead()
+    {
+        Env env = await Env.CreateAsync(
+            3,
+            settings => settings with { EscalateUnreadAfterMinutes = 10, EscalationMaxExtraAgents = 1, MaxUnrepliedPerAgent = 2 }).ConfigureAwait(true);
+        _ = env.SeedConversation([], assignee: env.Agents[0], waitingSince: env.Time.GetUtcNow().AddMinutes(-30));
+
+        _ = await env.Engine.EscalateAsync(s_organization).ConfigureAwait(true);
+
+        Assert.Equal(1, env.Availability.GetLoadsCalls);
+        Assert.Equal(Sorted(env.Agents[1].Value, env.Agents[2].Value), (Guid[])[.. env.Availability.LastLoadMemberIds.OrderBy(static g => g)]);
+        (Guid callConversation, Guid[] callCandidates) = Assert.Single(env.AutoAssign.EscalateCalls);
+        Assert.Equal(Sorted(env.Agents[1].Value, env.Agents[2].Value), (Guid[])[.. callCandidates.OrderBy(static g => g)]);
     }
 
     [Fact]
@@ -235,6 +295,8 @@ public sealed class RoutingSweepSnapshotTests
         Assert.Equal([new AgentAvailabilityRow(s_admin.Value, AgentAvailability.Available, false, 0)], none.Agents);
     }
 
+    private static Guid[] Sorted(params Guid[] ids) => [.. ids.OrderBy(static g => g)];
+
     private sealed class Env
     {
         private readonly InMemoryIdentityStore _identity = new();
@@ -253,7 +315,8 @@ public sealed class RoutingSweepSnapshotTests
             RecordingOmnichannelRealtimeNotifier realtime = new();
             RoutingEventPublisher events = new(this.Store, realtime, logger);
             this.Conversations = new CountingConversations(this.Store);
-            this.Engine = new RoutingEngine(this.Conversations, this.Settings, this.Availability, this.Routing, this.Routing, this.Members, this.Presence, events, this.Time, logger);
+            this.AutoAssign = new RecordingAutoAssign(this.Routing);
+            this.Engine = new RoutingEngine(this.Conversations, this.Settings, this.Availability, this.AutoAssign, this.Routing, this.Members, this.Presence, events, this.Time, logger);
             this.Service = new AgentAvailabilityService(this.Store, this.Settings, this.Availability, this.Members, this.Presence, this.Engine, new RoutingAccessGuard(this.Members), events);
         }
 
@@ -296,6 +359,8 @@ public sealed class RoutingSweepSnapshotTests
         public CountingMemberDirectory Members { get; }
 
         public FakePresence Presence { get; }
+
+        public RecordingAutoAssign AutoAssign { get; }
 
         public RoutingEngine Engine { get; }
 
@@ -345,7 +410,7 @@ public sealed class RoutingSweepSnapshotTests
             }
         }
 
-        public Guid SeedConversation(IReadOnlyList<Guid> previous, MemberId? assignee = null, DateTimeOffset? waitingSince = null)
+        public Guid SeedConversation(IReadOnlyList<Guid> previous, MemberId? assignee = null, DateTimeOffset? waitingSince = null, IReadOnlyList<Guid>? assignees = null)
         {
             Guid id = Guid.CreateVersion7();
             _tick++;
@@ -359,7 +424,7 @@ public sealed class RoutingSweepSnapshotTests
                     ContactId = Guid.CreateVersion7(),
                     ProviderThreadId = "thread-" + id.ToString("N"),
                     State = ConversationState.Open,
-                    AssigneeMemberIds = assignee is { } a ? [a.Value] : [],
+                    AssigneeMemberIds = assignees ?? (assignee is { } a ? [a.Value] : []),
                     PreviousAssigneeMemberIds = previous,
                     WaitingSince = waiting,
                     CreatedAt = this.Time.GetUtcNow(),
@@ -489,6 +554,8 @@ public sealed class RoutingSweepSnapshotTests
 
         public int GetLoadsCalls { get; private set; }
 
+        public Guid[] LastLoadMemberIds { get; private set; } = [];
+
         public Task<AgentAvailability> GetAvailabilityAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
             => _inner.GetAvailabilityAsync(organizationId, memberId, ct);
 
@@ -504,7 +571,26 @@ public sealed class RoutingSweepSnapshotTests
         public Task<IReadOnlyList<AgentLoad>> GetLoadsAsync(OrganizationId organizationId, IReadOnlyList<Guid> memberIds, CancellationToken ct = default)
         {
             this.GetLoadsCalls++;
+            this.LastLoadMemberIds = [.. memberIds];
             return _inner.GetLoadsAsync(organizationId, memberIds, ct);
+        }
+    }
+
+    private sealed class RecordingAutoAssign : IAutoAssignStore
+    {
+        private readonly InMemoryRoutingStore _inner;
+
+        public RecordingAutoAssign(InMemoryRoutingStore inner) => _inner = inner;
+
+        public List<(Guid ConversationId, Guid[] Candidates)> EscalateCalls { get; } = [];
+
+        public Task<AutoAssignResult> TryAutoAssignAsync(OrganizationId organizationId, Guid conversationId, AutoAssignRequest request, CancellationToken ct = default)
+            => _inner.TryAutoAssignAsync(organizationId, conversationId, request, ct);
+
+        public Task<AutoAssignResult> TryEscalateAsync(OrganizationId organizationId, Guid conversationId, AutoAssignRequest request, CancellationToken ct = default)
+        {
+            this.EscalateCalls.Add((conversationId, [.. request.Candidates]));
+            return _inner.TryEscalateAsync(organizationId, conversationId, request, ct);
         }
     }
 
