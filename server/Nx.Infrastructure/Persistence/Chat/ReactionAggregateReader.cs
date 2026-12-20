@@ -45,7 +45,11 @@ internal static class ReactionAggregateReader
         _ = cmd.Parameters.AddWithValue(roomId.Value);
         _ = cmd.Parameters.AddWithValue(ids);
         _ = cmd.Parameters.AddWithValue(viewer?.Value ?? Guid.Empty);
-        return await ReadAggregatesAsync(cmd, ct).ConfigureAwait(false);
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            return await ReadAggregatesAsync(reader, ct).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -77,14 +81,17 @@ internal static class ReactionAggregateReader
         _ = cmd.Parameters.AddWithValue(organizationId.Value);
         _ = cmd.Parameters.AddWithValue(ids);
         _ = cmd.Parameters.AddWithValue(viewer?.Value ?? Guid.Empty);
-        return await ReadAggregatesAsync(cmd, ct).ConfigureAwait(false);
-    }
-
-    private static async Task<Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>>> ReadAggregatesAsync(NpgsqlCommand cmd, CancellationToken ct)
-    {
-        Dictionary<MessageId, List<MessageReactionSummary>> grouped = [];
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
+        {
+            return await ReadAggregatesAsync(reader, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Reads an aggregate result (<c>message_id, emoji, count, viewer flag, reactors</c>) from an already open reader.</summary>
+    internal static async Task<Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>>> ReadAggregatesAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        Dictionary<MessageId, List<MessageReactionSummary>> grouped = [];
         {
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
@@ -132,36 +139,11 @@ internal static class ReactionAggregateReader
         return map.TryGetValue(message.Id, out IReadOnlyList<MessageReactionSummary>? chips) ? message with { Reactions = chips } : message;
     }
 
-    /// <summary>Attaches viewer-aware aggregates to every non-recalled row of a page; recalled rows keep none.</summary>
-    internal static async Task<IReadOnlyList<MessageRecord>> AttachAsync(
-        OrganizationDbSession session,
-        OrganizationId organizationId,
-        RoomId roomId,
+    /// <summary>Rebuilds <paramref name="page"/> with <see cref="MessageRecord.Reactions"/> set where a chip list exists; returns it untouched when <paramref name="map"/> is empty.</summary>
+    internal static IReadOnlyList<MessageRecord> ApplyAggregates(
         IReadOnlyList<MessageRecord> page,
-        MemberId viewer,
-        CancellationToken ct)
+        Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>> map)
     {
-        List<MessageId> live = [];
-        foreach (MessageRecord row in page)
-        {
-            if (row.RecalledAt is null)
-            {
-                live.Add(row.Id);
-            }
-        }
-
-        if (live.Count == 0)
-        {
-            return page;
-        }
-
-        Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>> map = await LoadAsync(
-            session,
-            organizationId,
-            roomId,
-            live,
-            viewer,
-            ct).ConfigureAwait(false);
         if (map.Count == 0)
         {
             return page;
@@ -208,18 +190,6 @@ internal static class ReactionAggregateReader
             live,
             viewer,
             ct).ConfigureAwait(false);
-        if (map.Count == 0)
-        {
-            return page;
-        }
-
-        MessageRecord[] result = new MessageRecord[page.Count];
-        for (int i = 0; i < result.Length; i++)
-        {
-            MessageRecord row = page[i];
-            result[i] = map.TryGetValue(row.Id, out IReadOnlyList<MessageReactionSummary>? chips) ? row with { Reactions = chips } : row;
-        }
-
-        return result;
+        return ApplyAggregates(page, map);
     }
 }
