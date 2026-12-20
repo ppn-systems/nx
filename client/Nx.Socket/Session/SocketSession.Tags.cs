@@ -50,9 +50,8 @@ public sealed partial class SocketSession
         ArgumentNullException.ThrowIfNull(conversationIds);
         ArgumentNullException.ThrowIfNull(addTagIds);
         ArgumentNullException.ThrowIfNull(removeTagIds);
-        return this.RequestPooledAsync<BulkTagConversations, BulkTagConversationsReply, OpStatus>(
+        return this.SendMutationAsync<BulkTagConversations>(
             req => PopulateBulkTagConversations(req, conversationIds, addTagIds, removeTagIds),
-            static reply => reply.Status,
             ct);
     }
 

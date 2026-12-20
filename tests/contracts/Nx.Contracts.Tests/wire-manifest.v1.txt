@@ -155,7 +155,6 @@
 0x4034 Nx.Contracts.Omnichannel.C2S.ArchiveTag | 0:TagId:Guid | 1:Archived:Boolean
 0x4036 Nx.Contracts.Omnichannel.C2S.SetConversationTags | 0:ConversationId:Guid | 1:TagIds:Guid[]
 0x4038 Nx.Contracts.Omnichannel.C2S.BulkTagConversations | 0:ConversationIds:Guid[] | 1:AddTagIds:Guid[] | 2:RemoveTagIds:Guid[]
-0x4039 Nx.Contracts.Omnichannel.S2C.BulkTagConversationsReply | 0:Status:OpStatus | 1:Updated:Int32
 0x4040 Nx.Contracts.Omnichannel.C2S.ListQuickReplies | 
 0x4041 Nx.Contracts.Omnichannel.S2C.ListQuickRepliesReply | 0:Status:OpStatus | 1:QuickReplies:QuickReplyWire[]
 0x4042 Nx.Contracts.Omnichannel.C2S.UpsertQuickReplyTemplate | 0:QuickReply:QuickReplyWire

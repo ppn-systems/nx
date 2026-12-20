@@ -104,11 +104,8 @@ public static class OmnichannelOpCode
     /// <summary>Client request replacing conversation tags. Replies with <c>MutationResult</c>.</summary>
     public const ushort SetConversationTags = 0x4036;
 
-    /// <summary>Client request tagging many conversations.</summary>
+    /// <summary>Client request tagging many conversations. Replies with <c>MutationResult</c>.</summary>
     public const ushort BulkTagConversations = 0x4038;
-
-    /// <summary>Reply to <c>BulkTagConversations</c>.</summary>
-    public const ushort BulkTagConversationsReply = 0x4039;
 
     /// <summary>Client request listing quick replies.</summary>
     public const ushort ListQuickReplies = 0x4040;

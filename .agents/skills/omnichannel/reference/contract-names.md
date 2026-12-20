@@ -13,7 +13,7 @@ Namespaces are unchanged (`Nx.Contracts.Omnichannel`, `.C2S`, `.S2C`); folders (
 | `BulkMarkOmniConversationsRead` | `— (removed)` | retired in 186; opcode stays unused |
 | `BulkMarkOmniConversationsReadReply` | `— (removed)` | retired in 186; opcode stays unused |
 | `BulkTagOmniConversations` | `BulkTagConversations` |  |
-| `BulkTagOmniConversationsReply` | `BulkTagConversationsReply` |  |
+| `BulkTagOmniConversationsReply` | `— (removed)` | retired in 242; replies with MutationResult; opcode 0x4039 stays unused |
 | `DeleteOmniQuickReply` | `DeleteQuickReplyTemplate` | renamed in prompt 127; opcode unchanged |
 | `DeleteOmniQuickReplyTopic` | `— (removed)` | retired in 186; opcode stays unused |
 | `GetOmniContact` | `GetContact` |  |

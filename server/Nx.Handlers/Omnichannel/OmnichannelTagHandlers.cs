@@ -124,7 +124,7 @@ public sealed class OmnichannelTagHandlers
             static (rc, state, ct) => state._service.SetConversationTagsAsync(rc, state.conversationId, state.tagIds, ct));
     }
 
-    /// <summary>Opcode <c>0x4038</c>. Adds and removes tags on many conversations, all-or-nothing.</summary>
+    /// <summary>Opcode <c>0x4038</c>. Adds and removes tags on many conversations, all-or-nothing. Replies with <c>MutationResult</c>.</summary>
     [PacketOpcode(OmnichannelOpCode.BulkTagConversations)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
@@ -138,16 +138,10 @@ public sealed class OmnichannelTagHandlers
         Guid[] conversationIds = packet.ConversationIds ?? [];
         Guid[] addTagIds = packet.AddTagIds ?? [];
         Guid[] removeTagIds = packet.RemoveTagIds ?? [];
-        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
             (_service, conversationIds, addTagIds, removeTagIds),
-            static (rc, state, ct) => state._service.BulkTagAsync(rc, state.conversationIds, state.addTagIds, state.removeTagIds, ct),
-            static (BulkTagConversationsReply reply, BulkTagOutcome state) =>
-            {
-                reply.Status = state.Status;
-                reply.Updated = state.Updated;
-            },
-            static (reply, _) => reply.Status = OpStatus.Unauthorized);
+            static async (rc, state, ct) => (await state._service.BulkTagAsync(rc, state.conversationIds, state.addTagIds, state.removeTagIds, ct).ConfigureAwait(false)).Status);
     }
 }
