@@ -88,7 +88,7 @@ public static class Program
                 errorObserver: ex => logger.ListenerError(ex.GetType().Name));
 
             using SemaphoreSlim sendGate = new(MaxParallelSends, MaxParallelSends);
-            PushDispatcher dispatcher = new(store, senders, sendGate, TimeProvider.System, logger);
+            PushDispatcher dispatcher = new(senders, sendGate, TimeProvider.System, logger);
             PushWorker worker = new(store, listener, dispatcher, TimeProvider.System, logger);
 
             logger.Started();

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -19,9 +20,6 @@ namespace Nx.Infrastructure.Persistence.Push;
 /// </summary>
 public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceRegistry
 {
-    private const short StateFailed = (short)PushDeliveryState.Failed;
-    private const short StateNoDevice = (short)PushDeliveryState.NoDevice;
-
     private readonly NpgsqlDataSource _dataSource;
     private readonly TimeProvider _timeProvider;
 
@@ -135,24 +133,85 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
     }
 
     /// <inheritdoc />
-    public Task MarkPushJobSentAsync(OrganizationId organizationId, Guid outboxId, CancellationToken ct = default)
-        => this.ExecuteAsync(organizationId, PushSql.MarkPushJobSent, ct, outboxId, _timeProvider.GetUtcNow());
+    public async Task RecordPushOutcomesAsync(OrganizationId organizationId, IReadOnlyList<PushJobOutcome> outcomes, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(outcomes);
+        if (outcomes.Count == 0)
+        {
+            return;
+        }
 
-    /// <inheritdoc />
-    public Task MarkPushJobNoDeviceAsync(OrganizationId organizationId, Guid outboxId, string failureCode, CancellationToken ct = default)
-        => this.ExecuteAsync(organizationId, PushSql.MarkPushJobTerminal, ct, outboxId, StateNoDevice, Truncate(failureCode));
+        List<Guid> sent = [];
+        List<Guid> terminalIds = [];
+        List<short> terminalStates = [];
+        List<string> terminalCodes = [];
+        List<Guid> retryIds = [];
+        List<DateTimeOffset> retryDue = [];
+        List<string> retryCodes = [];
+        HashSet<Guid> invalidated = [];
 
-    /// <inheritdoc />
-    public Task RetryPushJobAsync(OrganizationId organizationId, Guid outboxId, string failureCode, DateTimeOffset dueAt, CancellationToken ct = default)
-        => this.ExecuteAsync(organizationId, PushSql.RetryPushJob, ct, outboxId, dueAt.ToUniversalTime(), Truncate(failureCode));
+        foreach (PushJobOutcome outcome in outcomes)
+        {
+            switch (outcome.State)
+            {
+                case PushDeliveryState.Sent:
+                    sent.Add(outcome.OutboxId);
+                    break;
+                case PushDeliveryState.Pending:
+                    if (outcome.DueAt is not { } due)
+                    {
+                        throw new ArgumentException("A Pending (retry) outcome requires DueAt.", nameof(outcomes));
+                    }
 
-    /// <inheritdoc />
-    public Task FailPushJobAsync(OrganizationId organizationId, Guid outboxId, string failureCode, CancellationToken ct = default)
-        => this.ExecuteAsync(organizationId, PushSql.MarkPushJobTerminal, ct, outboxId, StateFailed, Truncate(failureCode));
+                    retryIds.Add(outcome.OutboxId);
+                    retryDue.Add(due.ToUniversalTime());
+                    retryCodes.Add(Truncate(outcome.FailureCode));
+                    break;
+                case PushDeliveryState.Failed:
+                case PushDeliveryState.NoDevice:
+                    terminalIds.Add(outcome.OutboxId);
+                    terminalStates.Add((short)outcome.State);
+                    terminalCodes.Add(Truncate(outcome.FailureCode));
+                    break;
+                case PushDeliveryState.Sending:
+                default:
+                    throw new ArgumentException("Outcome state must be Sent, Pending, Failed or NoDevice.", nameof(outcomes));
+            }
 
-    /// <inheritdoc />
-    public Task InvalidateDeviceAsync(OrganizationId organizationId, Guid deviceId, CancellationToken ct = default)
-        => this.ExecuteAsync(organizationId, PushSql.InvalidateDevice, ct, deviceId, _timeProvider.GetUtcNow());
+            foreach (Guid deviceId in outcome.InvalidatedDeviceIds)
+            {
+                _ = invalidated.Add(deviceId);
+            }
+        }
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            bool first = true;
+            if (sent.Count > 0)
+            {
+                first = await RunBatchStatementAsync(session, first, PushSql.MarkPushJobsSent, ct, organizationId.Value, sent.ToArray(), now).ConfigureAwait(false);
+            }
+
+            if (terminalIds.Count > 0)
+            {
+                first = await RunBatchStatementAsync(session, first, PushSql.MarkPushJobsTerminal, ct, organizationId.Value, terminalIds.ToArray(), terminalStates.ToArray(), terminalCodes.ToArray()).ConfigureAwait(false);
+            }
+
+            if (retryIds.Count > 0)
+            {
+                first = await RunBatchStatementAsync(session, first, PushSql.RetryPushJobs, ct, organizationId.Value, retryIds.ToArray(), retryDue.ToArray(), retryCodes.ToArray()).ConfigureAwait(false);
+            }
+
+            if (invalidated.Count > 0)
+            {
+                _ = await RunBatchStatementAsync(session, first, PushSql.InvalidateDevices, ct, organizationId.Value, Enumerable.ToArray(invalidated), now).ConfigureAwait(false);
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
 
     /// <inheritdoc />
     public async Task<int> ReleaseStaleClaimsAsync(OrganizationId organizationId, TimeSpan olderThan, CancellationToken ct = default)
@@ -252,22 +311,31 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
     private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 
-    /// <summary>Runs a tenant statement whose parameters are $1 = organization id, then <paramref name="args"/> from $2.</summary>
-    private async Task ExecuteAsync(OrganizationId organizationId, string sql, CancellationToken ct, params object[] args)
+    /// <summary>Runs one outcome statement; the first statement of the session carries the tenant pin, later ones reuse the pinned transaction. Returns <see langword="false"/> (the next "first" flag).</summary>
+    private static async Task<bool> RunBatchStatementAsync(OrganizationDbSession session, bool first, string sql, CancellationToken ct, params object[] args)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
+        if (first)
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(sql);
-            Add(first, organizationId.Value);
+            NpgsqlBatchCommand command = session.CreateFirstCommand(sql);
             foreach (object arg in args)
             {
-                Add(first, arg);
+                Add(command, arg);
             }
 
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
-            await session.CommitAsync(ct).ConfigureAwait(false);
         }
+        else
+        {
+            using NpgsqlCommand command = new(sql, session.Connection, session.Transaction);
+            foreach (object arg in args)
+            {
+                Add(command, arg);
+            }
+
+            _ = await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        return false;
     }
 
     /// <inheritdoc />

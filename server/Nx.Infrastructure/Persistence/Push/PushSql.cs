@@ -50,22 +50,24 @@ internal static class PushSql
         ORDER BY member_id, created_at, id;
         """;
 
-    internal const string MarkPushJobSent = $"""
+    internal const string MarkPushJobsSent = $"""
         UPDATE notification_outbox
         SET state = {PushDeliveryStateSent}, sent_at = $3, last_error = ''
-        WHERE organization_id = $1 AND id = $2 AND state = {PushDeliveryStateSending};
+        WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND state = {PushDeliveryStateSending};
         """;
 
-    internal const string MarkPushJobTerminal = $"""
-        UPDATE notification_outbox
-        SET state = $3, last_error = $4
-        WHERE organization_id = $1 AND id = $2 AND state = {PushDeliveryStateSending};
+    internal const string MarkPushJobsTerminal = $"""
+        UPDATE notification_outbox o
+        SET state = t.state, last_error = t.last_error
+        FROM unnest($2::uuid[], $3::smallint[], $4::text[]) AS t(id, state, last_error)
+        WHERE o.organization_id = $1 AND o.id = t.id AND o.state = {PushDeliveryStateSending};
         """;
 
-    internal const string RetryPushJob = $"""
-        UPDATE notification_outbox
-        SET state = {PushDeliveryStatePending}, claimed_at = NULL, due_at = $3, last_error = $4
-        WHERE organization_id = $1 AND id = $2 AND state = {PushDeliveryStateSending};
+    internal const string RetryPushJobs = $"""
+        UPDATE notification_outbox o
+        SET state = {PushDeliveryStatePending}, claimed_at = NULL, due_at = t.due_at, last_error = t.last_error
+        FROM unnest($2::uuid[], $3::timestamptz[], $4::text[]) AS t(id, due_at, last_error)
+        WHERE o.organization_id = $1 AND o.id = t.id AND o.state = {PushDeliveryStateSending};
         """;
 
     // Rows that already used the 5-attempt budget fail instead of being re-queued forever.
@@ -87,10 +89,10 @@ internal static class PushSql
 
     // ---- Devices ----
 
-    internal const string InvalidateDevice = """
+    internal const string InvalidateDevices = """
         UPDATE push_device
         SET invalidated_at = $3, updated_at = $3
-        WHERE organization_id = $1 AND id = $2 AND invalidated_at IS NULL;
+        WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND invalidated_at IS NULL;
         """;
 
     internal const string UpsertDevice = $"""

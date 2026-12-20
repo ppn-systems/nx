@@ -112,7 +112,7 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
         Guid retried = await this.InsertOutboxAsync(a, memberA, roomA, 1, "1 second", 1).ConfigureAwait(true);
         IReadOnlyList<PushJob> first = await _store!.ClaimPushJobsAsync(a, 1).ConfigureAwait(true);
         Assert.Equal(retried, Assert.Single(first).Entry.Id);
-        await _store.RetryPushJobAsync(a, retried, "timeout", DateTimeOffset.UtcNow.AddHours(1)).ConfigureAwait(true);
+        await _store.RecordPushOutcomesAsync(a, [new PushJobOutcome { OutboxId = retried, State = PushDeliveryState.Pending, FailureCode = "timeout", DueAt = DateTimeOffset.UtcNow.AddHours(1) }]).ConfigureAwait(true);
 
         await this.ExecAsync(
             $"INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, due_at) SELECT '{a.Value}', gen_random_uuid(), '{memberA.Value}', '{roomA.Value}', g + 100, 1, now() - interval '1 second' FROM generate_series(1, 150) g;").ConfigureAwait(true);
@@ -135,10 +135,10 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
         PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(a, memberA, PushProvider.Fcm, PushPlatform.Android, "tok")).ConfigureAwait(true);
         _ = await this.InsertOutboxAsync(a, memberA, roomA, 1, "1 second", 1).ConfigureAwait(true);
 
-        await _store.InvalidateDeviceAsync(b, device.Id).ConfigureAwait(true);
+        await _store.RecordPushOutcomesAsync(b, [InvalidateOnly(device.Id)]).ConfigureAwait(true);
         Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{device.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
 
-        await _store.InvalidateDeviceAsync(a, device.Id).ConfigureAwait(true);
+        await _store.RecordPushOutcomesAsync(a, [InvalidateOnly(device.Id)]).ConfigureAwait(true);
         IReadOnlyList<PushJob> claimed = await _store.ClaimPushJobsAsync(a, 100).ConfigureAwait(true);
 
         Assert.Empty(Assert.Single(claimed).Devices);
@@ -201,4 +201,8 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
             return (T)value!;
         }
     }
+
+    /// <summary>An outcome for no real outbox row that only invalidates <paramref name="deviceId"/> (the batch port has no device-only call).</summary>
+    private static PushJobOutcome InvalidateOnly(Guid deviceId)
+        => new() { OutboxId = Guid.NewGuid(), State = PushDeliveryState.Failed, FailureCode = "test", InvalidatedDeviceIds = [deviceId] };
 }

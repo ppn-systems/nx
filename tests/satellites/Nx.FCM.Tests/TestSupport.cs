@@ -161,34 +161,45 @@ internal sealed class FakePushStore : IPushDeliveryStore
         return Task.FromResult<IReadOnlyList<PushJob>>([]);
     }
 
-    public Task MarkPushJobSentAsync(OrganizationId organizationId, Guid outboxId, CancellationToken ct = default)
-    {
-        this.Sent.Add(outboxId);
-        return Task.CompletedTask;
-    }
+    /// <summary>Number of <see cref="RecordPushOutcomesAsync"/> calls.</summary>
+    public int RecordCalls { get; private set; }
 
-    public Task MarkPushJobNoDeviceAsync(OrganizationId organizationId, Guid outboxId, string failureCode, CancellationToken ct = default)
+    /// <summary>Every outcome list passed to <see cref="RecordPushOutcomesAsync"/>, one entry per call.</summary>
+    public List<IReadOnlyList<PushJobOutcome>> RecordedBatches { get; } = [];
+
+    public Task RecordPushOutcomesAsync(OrganizationId organizationId, IReadOnlyList<PushJobOutcome> outcomes, CancellationToken ct = default)
     {
-        this.NoDevice.Add((outboxId, failureCode));
+        lock (this.ClaimedOrganizations)
+        {
+            this.Calls.Add("record");
+            this.RecordCalls++;
+            this.RecordedBatches.Add(outcomes);
+            foreach (PushJobOutcome outcome in outcomes)
+            {
+                switch (outcome.State)
+                {
+                    case PushDeliveryState.Sent:
+                        this.Sent.Add(outcome.OutboxId);
+                        break;
+                    case PushDeliveryState.Pending:
+                        this.Retried.Add((outcome.OutboxId, outcome.DueAt!.Value));
+                        break;
+                    case PushDeliveryState.Failed:
+                        this.Failed.Add((outcome.OutboxId, outcome.FailureCode));
+                        break;
+                    case PushDeliveryState.NoDevice:
+                        this.NoDevice.Add((outcome.OutboxId, outcome.FailureCode));
+                        break;
+                    case PushDeliveryState.Sending:
+                    default:
+                        break;
+                }
+
+                this.Invalidated.AddRange(outcome.InvalidatedDeviceIds);
+            }
+        }
+
         this.OnChanged?.Invoke();
-        return Task.CompletedTask;
-    }
-
-    public Task RetryPushJobAsync(OrganizationId organizationId, Guid outboxId, string failureCode, DateTimeOffset dueAt, CancellationToken ct = default)
-    {
-        this.Retried.Add((outboxId, dueAt));
-        return Task.CompletedTask;
-    }
-
-    public Task FailPushJobAsync(OrganizationId organizationId, Guid outboxId, string failureCode, CancellationToken ct = default)
-    {
-        this.Failed.Add((outboxId, failureCode));
-        return Task.CompletedTask;
-    }
-
-    public Task InvalidateDeviceAsync(OrganizationId organizationId, Guid deviceId, CancellationToken ct = default)
-    {
-        this.Invalidated.Add(deviceId);
         return Task.CompletedTask;
     }
 
