@@ -17,6 +17,7 @@ using Nx.Host.DataSubjects;
 using Nx.Host.Omnichannel;
 using Nx.Host.Retention;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Persistence.Retention;
 
 namespace Nx.Host.Composition;
@@ -98,7 +99,8 @@ internal sealed class HostWorkers : IDisposable
             routing,
             TimeProvider.System,
             TimeSpan.FromSeconds(15),
-            loggerFactory.CreateLogger<OmnichannelRoutingWorker>());
+            loggerFactory.CreateLogger<OmnichannelRoutingWorker>(),
+            new PostgresChannelFriendRequestStore(dataSource));
         OmnichannelEventRelay eventRelay = new(
             omnichannelStores.Accounts,
             omnichannelStores.Commands,

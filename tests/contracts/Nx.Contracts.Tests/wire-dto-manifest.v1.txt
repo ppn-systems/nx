@@ -61,6 +61,8 @@ enum Nx.Contracts.Omnichannel.AccountLinking : Int32 | None=0 | QrLogin=1 | Acce
 enum Nx.Contracts.Omnichannel.AgentAvailability : Byte | Available=1 | Away=2 | Locked=3
 enum Nx.Contracts.Omnichannel.ChannelAccountState : Byte | Connecting=1 | Active=2 | Degraded=3 | NeedsRelogin=4 | Disabled=5
 enum Nx.Contracts.Omnichannel.ChannelConversationKind : Byte | Direct=0 | Group=1
+enum Nx.Contracts.Omnichannel.ChannelFriendRequestRefusal : Byte | None=0 | KillSwitchOff=1 | CapabilityUnsupported=2 | AccountNotActive=3 | AccountPaused=4 | DailyCapReached=5 | CooldownActive=6 | LookupMissing=7 | InvalidPhone=8 | InvalidGreeting=9
+enum Nx.Contracts.Omnichannel.ChannelFriendRequestStatus : Byte | Pending=1 | Found=2 | NotFound=3 | Sent=4 | Failed=5 | Blocked=6
 enum Nx.Contracts.Omnichannel.ChannelKind : Byte | ZaloPersonal=1 | FacebookPage=2
 enum Nx.Contracts.Omnichannel.ConversationState : Byte | Open=1 | Pending=2 | Resolved=3
 enum Nx.Contracts.Omnichannel.DeliveryState : Byte | None=0 | Pending=1 | Sent=2 | Failed=3 | PartiallySent=4

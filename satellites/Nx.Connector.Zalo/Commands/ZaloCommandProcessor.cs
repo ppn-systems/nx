@@ -43,6 +43,7 @@ internal sealed class ZaloCommandProcessor
     private readonly IZaloRuntimeController _runtimes;
     private readonly IZaloSessionProvider? _sessions;
     private readonly IChannelAccountAuditStore? _audit;
+    private readonly ZaloFriendCommandHandler? _friend;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<(OrganizationId Organization, MemberId Member), CancellationTokenSource> _inFlight = new();
@@ -59,7 +60,8 @@ internal sealed class ZaloCommandProcessor
         TimeProvider time,
         ILogger logger,
         IZaloSessionProvider? sessions = null,
-        IChannelAccountAuditStore? audit = null)
+        IChannelAccountAuditStore? audit = null,
+        IChannelFriendRequestStore? friends = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
@@ -79,6 +81,7 @@ internal sealed class ZaloCommandProcessor
         _runtimes = runtimes;
         _sessions = sessions;
         _audit = audit;
+        _friend = friends is null ? null : new ZaloFriendCommandHandler(friends, commands, api, sessions, time, logger);
         _time = time;
         _logger = logger;
     }
@@ -151,8 +154,13 @@ internal sealed class ZaloCommandProcessor
             ConnectorCommandKind.ReconnectAccount => this.ReconnectAsync(command, ct),
             ConnectorCommandKind.Seen => this.SeenAsync(command, ct),
             ConnectorCommandKind.Recall => this.RecallAsync(command, ct),
-            _ => this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "unsupported_command")),
+            ConnectorCommandKind.FindUserByPhone => _friend is null ? this.UnsupportedAsync(command) : _friend.FindAsync(command, ct),
+            ConnectorCommandKind.SendFriendRequest => _friend is null ? this.UnsupportedAsync(command) : _friend.SendAsync(command, ct),
+            _ => this.UnsupportedAsync(command),
         };
+
+    private Task UnsupportedAsync(ConnectorCommandRecord command)
+        => this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "unsupported_command"));
 
     // Seen is best-effort: an expired command makes no provider call and a failure is never retried.
     private async Task SeenAsync(ConnectorCommandRecord command, CancellationToken ct)

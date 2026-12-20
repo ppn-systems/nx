@@ -1,0 +1,79 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Infrastructure.Persistence.Omnichannel;
+
+/// <summary>Hand-written SQL of the friend request store; every statement filters by <c>organization_id = $1</c>.</summary>
+internal static class ChannelFriendRequestSql
+{
+    internal const string AccountLock = """
+        SELECT pg_advisory_xact_lock(hashtextextended($1::text || $2::text, 0))
+        FROM omni_channel_account
+        WHERE organization_id = $1::uuid AND id = $2::uuid;
+        """;
+
+    internal const string AccountExists = """
+        SELECT 1
+        FROM omni_channel_account
+        WHERE organization_id = $1 AND id = $2
+        FOR SHARE;
+        """;
+
+    internal const string CountInWindow = """
+        SELECT count(*)
+        FROM omni_channel_friend_request
+        WHERE organization_id = $1 AND channel_account_id = $2 AND kind = $3 AND created_at > $4;
+        """;
+
+    internal const string CooldownActive = """
+        SELECT 1
+        FROM omni_channel_friend_request
+        WHERE organization_id = $1 AND channel_account_id = $2 AND kind = $5 AND provider_user_id = $3 AND created_at > $4
+        LIMIT 1;
+        """;
+
+    internal const string Insert = """
+        INSERT INTO omni_channel_friend_request
+            (organization_id, id, channel_account_id, kind, status, provider_user_id, related_request_id, requested_by_member_id, error_code, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+        """;
+
+    internal const string Get = """
+        SELECT organization_id, id, channel_account_id, kind, status, provider_user_id, related_request_id, requested_by_member_id, error_code, created_at, updated_at
+        FROM omni_channel_friend_request
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string BlockStreak = """
+        SELECT count(*), max(updated_at)
+        FROM omni_channel_friend_request
+        WHERE organization_id = $1 AND channel_account_id = $2 AND status = $4 AND created_at > $3;
+        """;
+
+    // Same expiry pattern as OmnichannelSql.ExpireStaleConnectorCommands (state Expired, result overwritten), run by the Host without a connector.
+    // The command result column holds the request payload including the phone digits, so it is overwritten in the same statement.
+    internal const string ExpireStale = """
+        WITH expired_command AS (
+            UPDATE omni_connector_command
+            SET state = $5::smallint, result = '{"status":"expired"}'::jsonb, updated_at = $8::timestamptz
+            WHERE organization_id = $1::uuid AND ($2::uuid IS NULL OR channel_account_id = $2::uuid)
+              AND kind IN ($3::smallint, $4::smallint)
+              AND state IN ($6::smallint, $7::smallint)
+              AND expires_at <= $9::timestamptz
+            RETURNING id)
+        UPDATE omni_channel_friend_request
+        SET status = $10::smallint, error_code = $11::text, updated_at = $8::timestamptz
+        WHERE organization_id = $1::uuid AND ($2::uuid IS NULL OR channel_account_id = $2::uuid)
+          AND status = $12::smallint
+          AND created_at <= $13::timestamptz;
+        """;
+
+    internal const string SetOutcome = """
+        UPDATE omni_channel_friend_request
+        SET status = $3,
+            provider_user_id = COALESCE($4, provider_user_id),
+            error_code = $5,
+            updated_at = $6
+        WHERE organization_id = $1 AND id = $2 AND status = $7;
+        """;
+}

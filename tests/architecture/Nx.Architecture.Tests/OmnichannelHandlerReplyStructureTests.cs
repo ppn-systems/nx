@@ -17,6 +17,7 @@ public sealed class OmnichannelHandlerReplyStructureTests
 {
     private static readonly string[] s_replyHandlerFiles =
     [
+        "OmnichannelFriendRequestHandlers.cs",
         "OmnichannelHandlers.cs",
         "OmnichannelInboxHandlers.cs",
         "OmnichannelQuickReplyHandlers.cs",

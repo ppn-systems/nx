@@ -8,9 +8,11 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Storage;
+using Nx.Domain.Omnichannel;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Accounts;
 using Nx.Application.Omnichannel.Conversations;
+using Nx.Application.Omnichannel.Friends;
 using Nx.Application.Omnichannel.Inbox;
 using Nx.Application.Omnichannel.Messaging;
 using Nx.Application.Omnichannel.QuickReplies;
@@ -232,6 +234,32 @@ internal static class OmnichannelComposition
             realtime,
             time,
             loggerFactory.CreateLogger<InboxService>());
+    }
+
+    /// <summary>Creates the manual friend lookup and friend request service.</summary>
+    internal static ChannelFriendRequestService CreateFriendRequestService(
+        OmnichannelStores stores,
+        IChannelFriendRequestStore friends,
+        IMemberDirectoryReader members,
+        RoutingStores routing,
+        ChannelFriendRequestSettings settings,
+        TimeProvider time,
+        ILoggerFactory loggerFactory)
+    {
+        ArgumentNullException.ThrowIfNull(stores);
+        ArgumentNullException.ThrowIfNull(friends);
+        ArgumentNullException.ThrowIfNull(routing);
+        ArgumentNullException.ThrowIfNull(loggerFactory);
+
+        CallerAccessGuard guard = new(members, stores.Conversations, routing.Settings);
+        return new ChannelFriendRequestService(
+            stores.Accounts,
+            friends,
+            stores.Commands,
+            guard,
+            settings,
+            time,
+            loggerFactory.CreateLogger<ChannelFriendRequestService>());
     }
 
     /// <summary>Creates the realtime audience resolver.</summary>
