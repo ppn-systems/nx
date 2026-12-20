@@ -159,6 +159,66 @@ public sealed class OmnichannelOutboundFailGuardStoreIntegrationTests : IAsyncLi
         Assert.Equal(2, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{jobA.Id}';").ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task FailOutboundJobs_OnTwoClaimedJobs_FailsBothJobsAndMessages()
+    {
+        Seeded s = await this.SeedConversationAsync("batch").ConfigureAwait(true);
+        (AppendOutboundResult firstReply, OutboundJobRecord first) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
+        (AppendOutboundResult secondReply, OutboundJobRecord second) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
+
+        await _stores!.OutboundJobs.FailOutboundJobsAsync(s.Organization, [first.Id, second.Id], "account_not_active").ConfigureAwait(true);
+
+        foreach (Guid id in new[] { first.Id, second.Id })
+        {
+            Assert.Equal(4, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{id}';").ConfigureAwait(true));
+            Assert.Equal("account_not_active", await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{id}';").ConfigureAwait(true));
+            Assert.True(await this.ScalarAsync<bool>($"SELECT claimed_at IS NULL FROM omni_outbound_job WHERE id = '{id}';").ConfigureAwait(true));
+        }
+
+        Assert.Equal(DeliveryState.Failed, (await _stores.Messages.GetMessageAsync(s.Organization, firstReply.MessageId).ConfigureAwait(true))!.DeliveryState);
+        Assert.Equal(DeliveryState.Failed, (await _stores.Messages.GetMessageAsync(s.Organization, secondReply.MessageId).ConfigureAwait(true))!.DeliveryState);
+    }
+
+    [Fact]
+    public async Task FailOutboundJobs_SkipsJobsThatAreNotClaimed()
+    {
+        Seeded s = await this.SeedConversationAsync("batch-skip").ConfigureAwait(true);
+        (AppendOutboundResult claimedReply, OutboundJobRecord claimed) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
+        (AppendOutboundResult sentReply, OutboundJobRecord sent) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
+        await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Organization, sent.Id, "prov-1", "cli-1").ConfigureAwait(true);
+
+        await _stores.OutboundJobs.FailOutboundJobsAsync(s.Organization, [claimed.Id, sent.Id], "account_not_active").ConfigureAwait(true);
+
+        Assert.Equal(4, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{claimed.Id}';").ConfigureAwait(true));
+        Assert.Equal(DeliveryState.Failed, (await _stores.Messages.GetMessageAsync(s.Organization, claimedReply.MessageId).ConfigureAwait(true))!.DeliveryState);
+        Assert.Equal(3, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{sent.Id}';").ConfigureAwait(true));
+        Assert.Equal(string.Empty, await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{sent.Id}';").ConfigureAwait(true));
+        Assert.Equal(DeliveryState.Sent, (await _stores.Messages.GetMessageAsync(s.Organization, sentReply.MessageId).ConfigureAwait(true))!.DeliveryState);
+    }
+
+    [Fact]
+    public async Task FailOutboundJobs_AsOtherOrganization_IsNoOp()
+    {
+        Seeded a = await this.SeedConversationAsync("batch-iso-a").ConfigureAwait(true);
+        Seeded b = await this.SeedConversationAsync("batch-iso-b").ConfigureAwait(true);
+        (_, OutboundJobRecord jobA) = await this.ReplyAndClaimAsync(a).ConfigureAwait(true);
+
+        await _stores!.OutboundJobs.FailOutboundJobsAsync(b.Organization, [jobA.Id], "account_not_active").ConfigureAwait(true);
+
+        Assert.Equal(2, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{jobA.Id}';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task FailOutboundJobs_WithEmptyIds_IsNoOp()
+    {
+        Seeded s = await this.SeedConversationAsync("batch-empty").ConfigureAwait(true);
+        (_, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
+
+        await _stores!.OutboundJobs.FailOutboundJobsAsync(s.Organization, [], "account_not_active").ConfigureAwait(true);
+
+        Assert.Equal(2, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+    }
+
     private static InboundMessageInput Inbound(Guid account, string providerId, string cliId, string body)
         => new()
         {

@@ -254,6 +254,53 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
     }
 
     /// <inheritdoc />
+    public async Task FailOutboundJobsAsync(
+        OrganizationId organizationId,
+        IReadOnlyCollection<Guid> jobIds,
+        string errorMessage,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(jobIds);
+        ArgumentNullException.ThrowIfNull(errorMessage);
+        if (jobIds.Count == 0)
+        {
+            return;
+        }
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            List<Guid> failedSendMessages = [];
+            List<Guid> failedAttachmentMessages = [];
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.FailOutboundJobs);
+            Add(first, organizationId.Value);
+            Add(first, jobIds.ToArray());
+            Add(first, errorMessage);
+
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    if ((OutboundJobKind)reader.GetInt16(1) == OutboundJobKind.Send)
+                    {
+                        failedSendMessages.Add(reader.GetGuid(0));
+                        if ((OutboundPart)reader.GetInt16(2) == OutboundPart.Attachment)
+                        {
+                            failedAttachmentMessages.Add(reader.GetGuid(0));
+                        }
+                    }
+                }
+            }
+
+            await MarkFailedMessagesAsync(session, organizationId, failedSendMessages, failedAttachmentMessages, ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<bool> MarkOutboundSendStartedAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
@@ -348,21 +395,32 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
                 }
             }
 
-            if (failedSendMessages.Count > 0)
-            {
-                using NpgsqlCommand messages = new(OmnichannelSql.MarkMessagesFailed, session.Connection, session.Transaction);
-                Add(messages, organizationId.Value);
-                Add(messages, failedSendMessages.ToArray());
-                _ = await messages.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
-            if (failedAttachmentMessages.Count > 0)
-            {
-                await FailDependentTextPartsAsync(session, organizationId, failedAttachmentMessages, ct).ConfigureAwait(false);
-            }
+            await MarkFailedMessagesAsync(session, organizationId, failedSendMessages, failedAttachmentMessages, ct).ConfigureAwait(false);
 
             await session.CommitAsync(ct).ConfigureAwait(false);
             return new OutboundReclaimResult(requeued, failed);
+        }
+    }
+
+    // Marks the messages of permanently failed send jobs as failed and fails the text parts that depended on a failed attachment part.
+    private static async Task MarkFailedMessagesAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        List<Guid> failedSendMessages,
+        List<Guid> failedAttachmentMessages,
+        CancellationToken ct)
+    {
+        if (failedSendMessages.Count > 0)
+        {
+            using NpgsqlCommand messages = new(OmnichannelSql.MarkMessagesFailed, session.Connection, session.Transaction);
+            Add(messages, organizationId.Value);
+            Add(messages, failedSendMessages.ToArray());
+            _ = await messages.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        if (failedAttachmentMessages.Count > 0)
+        {
+            await FailDependentTextPartsAsync(session, organizationId, failedAttachmentMessages, ct).ConfigureAwait(false);
         }
     }
 
