@@ -38,13 +38,7 @@ public static class SeenByProjector
             return null;
         }
 
-        ChatMessageItem? latest = null;
-        for (int i = messages.Count - 1; i >= 0 && latest is null; i--)
-        {
-            ChatMessageItem candidate = messages[i];
-            latest = !candidate.IsSystem && candidate.IsMine && !candidate.IsInternalNote ? candidate : null;
-        }
-
+        ChatMessageItem? latest = FindLatestOwn(messages);
         if (latest is null)
         {
             return null;
@@ -73,6 +67,22 @@ public static class SeenByProjector
 
         names.Sort(StringComparer.Ordinal);
         return new SeenByResult(latest.MessageId, seen, names, false);
+    }
+
+    /// <summary>Returns the caller's latest own message (not system, not an internal note), or <see langword="null"/> when there is none.</summary>
+    public static ChatMessageItem? FindLatestOwn(IReadOnlyList<ChatMessageItem> messages)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        for (int i = messages.Count - 1; i >= 0; i--)
+        {
+            ChatMessageItem candidate = messages[i];
+            if (!candidate.IsSystem && candidate.IsMine && !candidate.IsInternalNote)
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Returns <paramref name="messages"/> with the latest own message marked <see cref="MessageDeliveryState.Seen"/> when anyone saw it.</summary>

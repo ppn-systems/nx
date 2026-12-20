@@ -188,14 +188,16 @@ public sealed partial class WorkspaceViewModel
             existing[this.Conversations[i].RoomId] = this.Conversations[i];
         }
 
+        Dictionary<Guid, int>? internalLabelColors = null;
+        Dictionary<Guid, int>? omnichannelLabelColors = null;
         List<ConversationListItemViewModel> items = new(visibleRooms.Count);
         for (int i = 0; i < visibleRooms.Count; i++)
         {
             (ConversationRoomItem r, string timestampText, string draftSnippet) = visibleRooms[i];
-            ConversationLabelManagerViewModel manager = r.Section == WorkspaceSection.Omnichannel
-                ? this.OmnichannelLabels
-                : this.Labels;
-            bool hasLabel = manager.TryResolvePrimaryLabel(r.RoomId, out int labelColor);
+            Dictionary<Guid, int> labelColors = r.Section == WorkspaceSection.Omnichannel
+                ? omnichannelLabelColors ??= this.OmnichannelLabels.BuildPrimaryLabelColorIndex()
+                : internalLabelColors ??= this.Labels.BuildPrimaryLabelColorIndex();
+            bool hasLabel = labelColors.TryGetValue(r.RoomId, out int labelColor);
             string unitBadge = UnitBadgeFormatter.Format(r.ManagedUnitKind, _loc);
             if (existing.TryGetValue(r.RoomId, out ConversationListItemViewModel? reused)
                 && reused.HasSameImmutableShape(r, unitBadge))

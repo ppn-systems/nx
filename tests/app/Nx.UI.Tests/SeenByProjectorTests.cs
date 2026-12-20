@@ -109,6 +109,29 @@ public sealed class SeenByProjectorTests
 
     private string? NameOf(Guid id) => _names.GetValueOrDefault(id);
 
+    [Fact]
+    public void FindLatestOwn_SkipsSystemInternalNoteAndOthersMessages()
+    {
+        ChatMessageItem own = this.Message(2, mine: true);
+        List<ChatMessageItem> messages =
+        [
+            this.Message(1, mine: false),
+            own,
+            this.Message(3, mine: true) with { IsInternalNote = true },
+            this.Message(4, mine: true) with { IsSystem = true },
+            this.Message(5, mine: false),
+        ];
+
+        Assert.Same(own, SeenByProjector.FindLatestOwn(messages));
+    }
+
+    [Fact]
+    public void FindLatestOwn_NoOwnMessage_ReturnsNull()
+    {
+        Assert.Null(SeenByProjector.FindLatestOwn([this.Message(1, mine: false), this.Message(2, mine: false)]));
+        Assert.Null(SeenByProjector.FindLatestOwn([]));
+    }
+
     private RoomReadReceiptSummary Summary(params (Guid Member, long Seq)[] readers)
         => new(true, false, readers.ToDictionary(static r => r.Member, static r => r.Seq), []);
 

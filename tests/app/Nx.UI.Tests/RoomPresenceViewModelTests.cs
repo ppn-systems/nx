@@ -127,6 +127,144 @@ public sealed class RoomPresenceViewModelTests : IDisposable
         Assert.Empty(_rebuilds);
     }
 
+    [Fact]
+    public void DuplicateReceipt_DoesNotRebuildOrReplaceSummary()
+    {
+        using RoomPresenceViewModel vm = this.Create();
+        Guid other = this.Member("An");
+        _source.Summary = new RoomReadReceiptSummary(true, false, new Dictionary<Guid, long> { [other] = 4 }, []);
+        Guid room = this.Open(ConversationKind.PrivateChannel);
+        _ = vm.ApplySeen(_active.ActiveRoom!, [this.Message(room, 4)]);
+        _rebuilds.Clear();
+        RoomReadReceiptSummary? before = vm.ReadSummary;
+
+        _source.RaiseRead(room, other, 4);
+        _source.RaiseRead(room, other, 2);
+
+        Assert.Empty(_rebuilds);
+        Assert.Same(before, vm.ReadSummary);
+    }
+
+    [Fact]
+    public void ReceiptBelowLatestOwn_UpdatesSummaryWithoutRebuild()
+    {
+        using RoomPresenceViewModel vm = this.Create();
+        Guid other = this.Member("An");
+        _source.Summary = new RoomReadReceiptSummary(true, false, new Dictionary<Guid, long> { [other] = 0 }, []);
+        Guid room = this.Open(ConversationKind.PrivateChannel);
+        ChatMessageItem mine = this.Message(room, 5);
+        _ = vm.ApplySeen(_active.ActiveRoom!, [mine]);
+        _rebuilds.Clear();
+
+        _source.RaiseRead(room, other, 3);
+
+        Assert.Empty(_rebuilds);
+        Assert.Equal(3, vm.ReadSummary!.MemberReadSeqs[other]);
+
+        _source.RaiseRead(room, other, 5);
+
+        Assert.Equal([room], _rebuilds);
+        Assert.Equal(MessageDeliveryState.Seen, vm.ApplySeen(_active.ActiveRoom!, [mine])[0].DeliveryState);
+    }
+
+    [Fact]
+    public void ReceiptAlreadyAboveLatestOwn_UpdatesSummaryWithoutRebuild()
+    {
+        using RoomPresenceViewModel vm = this.Create();
+        Guid other = this.Member("An");
+        _source.Summary = new RoomReadReceiptSummary(true, false, new Dictionary<Guid, long> { [other] = 4 }, []);
+        Guid room = this.Open(ConversationKind.PrivateChannel);
+        _ = vm.ApplySeen(_active.ActiveRoom!, [this.Message(room, 4)]);
+        _rebuilds.Clear();
+
+        _source.RaiseRead(room, other, 9);
+
+        Assert.Empty(_rebuilds);
+        Assert.Equal(9, vm.ReadSummary!.MemberReadSeqs[other]);
+    }
+
+    [Fact]
+    public void ReceiptFromUnknownReaderBelowLatestOwn_DoesNotRebuild()
+    {
+        using RoomPresenceViewModel vm = this.Create();
+        Guid stranger = this.Member("Binh");
+        _source.Summary = new RoomReadReceiptSummary(true, false, new Dictionary<Guid, long>(), []);
+        Guid room = this.Open(ConversationKind.PrivateChannel);
+        _ = vm.ApplySeen(_active.ActiveRoom!, [this.Message(room, 5)]);
+        _rebuilds.Clear();
+
+        _source.RaiseRead(room, stranger, 3);
+
+        Assert.Empty(_rebuilds);
+        Assert.Equal(3, vm.ReadSummary!.MemberReadSeqs[stranger]);
+    }
+
+    [Fact]
+    public void ReceiptFromUnknownReaderReachingLatestOwn_Rebuilds()
+    {
+        using RoomPresenceViewModel vm = this.Create();
+        Guid stranger = this.Member("Binh");
+        _source.Summary = new RoomReadReceiptSummary(true, false, new Dictionary<Guid, long>(), []);
+        Guid room = this.Open(ConversationKind.PrivateChannel);
+        _ = vm.ApplySeen(_active.ActiveRoom!, [this.Message(room, 5)]);
+        _rebuilds.Clear();
+
+        _source.RaiseRead(room, stranger, 5);
+
+        Assert.Equal([room], _rebuilds);
+    }
+
+    [Fact]
+    public void ReceiptBeforeFirstProjection_RebuildsToBeSafe()
+    {
+        using RoomPresenceViewModel vm = this.Create();
+        Guid other = this.Member("An");
+        _source.Summary = new RoomReadReceiptSummary(true, false, new Dictionary<Guid, long> { [other] = 0 }, []);
+        Guid room = this.Open(ConversationKind.PrivateChannel);
+        _rebuilds.Clear();
+
+        _source.RaiseRead(room, other, 1);
+
+        Assert.Equal([room], _rebuilds);
+    }
+
+    [Fact]
+    public void NoOwnMessage_ReceiptDoesNotRebuild()
+    {
+        using RoomPresenceViewModel vm = this.Create();
+        Guid other = this.Member("An");
+        _source.Summary = new RoomReadReceiptSummary(true, false, new Dictionary<Guid, long> { [other] = 0 }, []);
+        Guid room = this.Open(ConversationKind.PrivateChannel);
+        ChatMessageItem theirs = this.Message(room, 3) with { IsMine = false };
+        _ = vm.ApplySeen(_active.ActiveRoom!, [theirs]);
+        _rebuilds.Clear();
+
+        _source.RaiseRead(room, other, 3);
+
+        Assert.Empty(_rebuilds);
+        Assert.Equal(3, vm.ReadSummary!.MemberReadSeqs[other]);
+    }
+
+    [Fact]
+    public void NewOwnMessageRaisesThreshold()
+    {
+        using RoomPresenceViewModel vm = this.Create();
+        Guid other = this.Member("An");
+        _source.Summary = new RoomReadReceiptSummary(true, false, new Dictionary<Guid, long> { [other] = 0 }, []);
+        Guid room = this.Open(ConversationKind.PrivateChannel);
+        _ = vm.ApplySeen(_active.ActiveRoom!, [this.Message(room, 4)]);
+        _rebuilds.Clear();
+        _source.RaiseRead(room, other, 2);
+        Assert.Empty(_rebuilds);
+
+        _ = vm.ApplySeen(_active.ActiveRoom!, [this.Message(room, 4), this.Message(room, 8)]);
+        _source.RaiseRead(room, other, 6);
+        Assert.Empty(_rebuilds);
+
+        _source.RaiseRead(room, other, 8);
+        Assert.Equal([room], _rebuilds);
+    }
+
     private RoomPresenceViewModel Create()
         => new(
             _source,
