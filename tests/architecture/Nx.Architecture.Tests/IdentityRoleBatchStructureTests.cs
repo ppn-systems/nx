@@ -71,7 +71,7 @@ public sealed class IdentityRoleBatchStructureTests
         string roleStore = Identity("PostgresOrganizationRoleStore.cs");
 
         Assert.Contains("JoinNewlineDelimited", roleStore, StringComparison.Ordinal);
-        Assert.Contains("must not contain line breaks", roleStore, StringComparison.Ordinal);
+        Assert.Contains("must not be empty or contain line breaks", roleStore, StringComparison.Ordinal);
     }
 
     [Fact]

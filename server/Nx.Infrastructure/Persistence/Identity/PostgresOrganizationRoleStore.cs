@@ -42,31 +42,31 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
             return;
         }
 
+        int count = systemRoles.Count;
+        Guid[] ids = new Guid[count];
+        string[] slugs = new string[count];
+        string[] displayNames = new string[count];
+        short[] priorities = new short[count];
+        short[] tiers = new short[count];
+        string[] permissions = new string[count];
+        string[] inherits = new string[count];
+        DateTimeOffset[] createdAts = new DateTimeOffset[count];
+        for (int i = 0; i < count; i++)
+        {
+            OrganizationRoleDefinition role = systemRoles[i];
+            ids[i] = role.Id.Value;
+            slugs[i] = role.Slug;
+            displayNames[i] = role.DisplayName;
+            priorities[i] = role.Priority;
+            tiers[i] = (short)role.AuthorityTier;
+            permissions[i] = JoinNewlineDelimited(role.Permissions);
+            inherits[i] = JoinNewlineDelimited(role.Inherits);
+            createdAts[i] = role.CreatedAt;
+        }
+
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            int count = systemRoles.Count;
-            Guid[] ids = new Guid[count];
-            string[] slugs = new string[count];
-            string[] displayNames = new string[count];
-            short[] priorities = new short[count];
-            short[] tiers = new short[count];
-            string[] permissions = new string[count];
-            string[] inherits = new string[count];
-            DateTimeOffset[] createdAts = new DateTimeOffset[count];
-            for (int i = 0; i < count; i++)
-            {
-                OrganizationRoleDefinition role = systemRoles[i];
-                ids[i] = role.Id.Value;
-                slugs[i] = role.Slug;
-                displayNames[i] = role.DisplayName;
-                priorities[i] = role.Priority;
-                tiers[i] = (short)role.AuthorityTier;
-                permissions[i] = JoinNewlineDelimited(role.Permissions);
-                inherits[i] = JoinNewlineDelimited(role.Inherits);
-                createdAts[i] = role.CreatedAt;
-            }
-
             List<Guid> changedRoleIds = [];
             using (NpgsqlCommand cmd = new(IdentitySql.EnsureSystemRoles, db.Connection, db.Transaction))
             {
@@ -106,16 +106,19 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
     }
 
     /// <summary>
-    /// Joins permission nodes or slugs with a newline for the set-based seed; fails closed when a node itself contains a newline
-    /// (which would silently split into extra grants server-side).
+    /// Joins permission nodes or slugs with a newline for the set-based seed; fails closed when a node is empty or contains a line break
+    /// (a break would split into extra grants and a lone empty node would not round-trip through <c>string_to_array</c>).
     /// </summary>
-    private static string JoinNewlineDelimited(IReadOnlyList<string> items)
+    internal static string JoinNewlineDelimited(IReadOnlyList<string> items)
     {
         for (int i = 0; i < items.Count; i++)
         {
-            if (items[i].Contains('\n', StringComparison.Ordinal) || items[i].Contains('\r', StringComparison.Ordinal))
+            string item = items[i];
+            if (string.IsNullOrWhiteSpace(item)
+                || item.Contains('\n', StringComparison.Ordinal)
+                || item.Contains('\r', StringComparison.Ordinal))
             {
-                throw new InvalidOperationException("System role permission or inherit entries must not contain line breaks.");
+                throw new InvalidOperationException("System role permission or inherit entries must not be empty or contain line breaks.");
             }
         }
 
