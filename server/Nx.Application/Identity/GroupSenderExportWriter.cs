@@ -1,0 +1,288 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.DataSubjects;
+using Nx.Domain.Identity;
+
+namespace Nx.Application.Identity;
+
+/// <summary>
+/// Writes <c>group-sender-export-&lt;requestId&gt;.zip</c>: <c>manifest.json</c>, <c>messages-NNNN.json</c> and
+/// <c>attachments.json</c> for the group messages one provider user authored on one channel account. Never writes file bytes.
+/// </summary>
+internal sealed class GroupSenderExportWriter
+{
+    private const int ReadBatch = 2000;
+
+    private readonly IDataSubjectExportReader _reader;
+    private readonly TimeProvider _timeProvider;
+
+    internal GroupSenderExportWriter(IDataSubjectExportReader reader, TimeProvider timeProvider)
+    {
+        _reader = reader;
+        _timeProvider = timeProvider;
+    }
+
+    internal async Task<DataSubjectExportResult> WriteAsync(DataSubjectRequest request, Stream destination, long maxBytes, CancellationToken ct)
+    {
+        if (request.SubjectChannelAccountId is not { } accountId || string.IsNullOrEmpty(request.SubjectProviderUserId))
+        {
+            throw new ArgumentException("A group-sender export needs a channel account and a provider user id.", nameof(request));
+        }
+
+        string providerId = request.SubjectProviderUserId;
+        Nx.Domain.Identifiers.OrganizationId organization = request.OrganizationId;
+        long messageCount = 0;
+        int messageFiles = 0;
+        long attachmentCount = 0;
+
+        ZipArchive zip = new(destination, ZipArchiveMode.Create, leaveOpen: true);
+        await using (zip.ConfigureAwait(false))
+        {
+            // Pass 1: messages, files of at most MessagesPerFile objects (keyset paging).
+            DateTimeOffset afterCreatedAt = DateTimeOffset.MinValue;
+            Guid afterId = Guid.Empty;
+            Stream? entryStream = null;
+            Utf8JsonWriter? writer = null;
+            int inFile = 0;
+            try
+            {
+                while (true)
+                {
+                    IReadOnlyList<DataSubjectExportGroupMessage> batch = await _reader
+                        .ListGroupSenderMessagesAsync(organization, accountId, providerId, afterCreatedAt, afterId, ReadBatch, ct)
+                        .ConfigureAwait(false);
+                    for (int i = 0; i < batch.Count; i++)
+                    {
+                        if (writer is null)
+                        {
+                            messageFiles++;
+                            ZipArchiveEntry entry = zip.CreateEntry(string.Create(CultureInfo.InvariantCulture, $"messages-{messageFiles:D4}.json"), CompressionLevel.Optimal);
+                            entryStream = await entry.OpenAsync(ct).ConfigureAwait(false);
+#pragma warning disable CA2000 // Disposed by CloseArrayAsync, or by the finally block when the loop faults.
+                            writer = new Utf8JsonWriter(entryStream);
+#pragma warning restore CA2000
+                            writer.WriteStartArray();
+                            inFile = 0;
+                        }
+
+                        WriteMessage(writer, batch[i]);
+                        inFile++;
+                        messageCount++;
+                        if (inFile >= DataSubjectExportBuilder.MessagesPerFile)
+                        {
+                            await CloseArrayAsync(writer, entryStream!).ConfigureAwait(false);
+                            writer = null;
+                            entryStream = null;
+                            CheckSize(destination, maxBytes);
+                        }
+                    }
+
+                    if (batch.Count < ReadBatch)
+                    {
+                        break;
+                    }
+
+                    afterCreatedAt = batch[^1].CreatedAt;
+                    afterId = batch[^1].MessageId;
+                    ct.ThrowIfCancellationRequested();
+                }
+
+                if (writer is not null)
+                {
+                    await CloseArrayAsync(writer, entryStream!).ConfigureAwait(false);
+                    writer = null;
+                    entryStream = null;
+                    CheckSize(destination, maxBytes);
+                }
+            }
+            finally
+            {
+                if (writer is not null)
+                {
+                    await writer.DisposeAsync().ConfigureAwait(false);
+                }
+
+                if (entryStream is not null)
+                {
+                    await entryStream.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+
+            if (messageFiles == 0)
+            {
+                messageFiles = 1;
+                await WriteEntryAsync(zip, "messages-0001.json", static w => { w.WriteStartArray(); w.WriteEndArray(); }, ct).ConfigureAwait(false);
+            }
+
+            // Pass 2: attachment metadata, one row per message that has one. A zip allows one open entry at a time, so the
+            // messages are paged again instead of being held in memory.
+            ZipArchiveEntry attachmentsEntry = zip.CreateEntry("attachments.json", CompressionLevel.Optimal);
+            Stream attachmentsStream = await attachmentsEntry.OpenAsync(ct).ConfigureAwait(false);
+            await using (attachmentsStream.ConfigureAwait(false))
+            {
+                Utf8JsonWriter attachments = new(attachmentsStream);
+                await using (attachments.ConfigureAwait(false))
+                {
+                    attachments.WriteStartArray();
+                    afterCreatedAt = DateTimeOffset.MinValue;
+                    afterId = Guid.Empty;
+                    while (true)
+                    {
+                        IReadOnlyList<DataSubjectExportGroupMessage> batch = await _reader
+                            .ListGroupSenderMessagesAsync(organization, accountId, providerId, afterCreatedAt, afterId, ReadBatch, ct)
+                            .ConfigureAwait(false);
+                        for (int i = 0; i < batch.Count; i++)
+                        {
+                            if (batch[i].AttachmentObjectId is not null)
+                            {
+                                attachmentCount++;
+                                attachments.WriteStartObject();
+                                attachments.WriteString("messageId", batch[i].MessageId);
+                                WriteAttachmentFields(attachments, batch[i]);
+                                attachments.WriteEndObject();
+                            }
+                        }
+
+                        if (batch.Count < ReadBatch)
+                        {
+                            break;
+                        }
+
+                        afterCreatedAt = batch[^1].CreatedAt;
+                        afterId = batch[^1].MessageId;
+                        ct.ThrowIfCancellationRequested();
+                    }
+
+                    attachments.WriteEndArray();
+                    await attachments.FlushAsync(ct).ConfigureAwait(false);
+                }
+            }
+
+            CheckSize(destination, maxBytes);
+
+            DateTimeOffset generatedAt = _timeProvider.GetUtcNow();
+            int fileCount = messageFiles;
+            long totalMessages = messageCount;
+            long totalAttachments = attachmentCount;
+            await WriteEntryAsync(
+                zip,
+                "manifest.json",
+                w =>
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("schemaVersion", 1);
+                    w.WriteString("requestId", request.Id.ToString("N", CultureInfo.InvariantCulture));
+                    w.WriteString("channelAccountId", accountId.ToString("N", CultureInfo.InvariantCulture));
+                    w.WriteString("providerUserId", providerId);
+                    w.WriteString("generatedAt", Iso(generatedAt));
+                    w.WriteStartObject("sections");
+                    w.WriteStartObject("messages");
+                    w.WriteNumber("count", totalMessages);
+                    w.WriteNumber("files", fileCount);
+                    w.WriteBoolean("complete", true);
+                    w.WriteEndObject();
+                    w.WriteStartObject("attachments");
+                    w.WriteNumber("count", totalAttachments);
+                    w.WriteBoolean("complete", true);
+                    w.WriteEndObject();
+                    w.WriteEndObject();
+                    w.WriteEndObject();
+                },
+                ct).ConfigureAwait(false);
+        }
+
+        CheckSize(destination, maxBytes);
+        return new DataSubjectExportResult(messageCount, destination.Length);
+    }
+
+    private static string Iso(DateTimeOffset value)
+        => value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", CultureInfo.InvariantCulture);
+
+    private static void CheckSize(Stream destination, long maxBytes)
+    {
+        if (destination.CanSeek && destination.Length > maxBytes)
+        {
+            throw new DataSubjectExportTooLargeException();
+        }
+    }
+
+    private static async Task CloseArrayAsync(Utf8JsonWriter writer, Stream entryStream)
+    {
+        writer.WriteEndArray();
+        await writer.FlushAsync().ConfigureAwait(false);
+        await writer.DisposeAsync().ConfigureAwait(false);
+        await entryStream.DisposeAsync().ConfigureAwait(false);
+    }
+
+    private static async Task WriteEntryAsync(ZipArchive zip, string name, Action<Utf8JsonWriter> write, CancellationToken ct)
+    {
+        ZipArchiveEntry entry = zip.CreateEntry(name, CompressionLevel.Optimal);
+        Stream stream = await entry.OpenAsync(ct).ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
+        {
+            Utf8JsonWriter writer = new(stream);
+            await using (writer.ConfigureAwait(false))
+            {
+                write(writer);
+                await writer.FlushAsync(ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static void WriteAttachmentFields(Utf8JsonWriter w, DataSubjectExportGroupMessage m)
+    {
+        w.WriteString("objectId", m.AttachmentObjectId!.Value);
+        w.WriteString("fileName", m.AttachmentFileName);
+        w.WriteString("contentType", m.AttachmentContentType);
+        w.WriteNumber("sizeBytes", m.AttachmentSizeBytes);
+    }
+
+    private static void WriteMessage(Utf8JsonWriter w, DataSubjectExportGroupMessage m)
+    {
+        w.WriteStartObject();
+        w.WriteString("messageId", m.MessageId);
+        w.WriteString("conversationId", m.ConversationId);
+        w.WriteNumber("seq", m.Seq);
+        w.WriteString("createdAt", Iso(m.CreatedAt));
+        if (m.RecalledAt is { } recalled)
+        {
+            w.WriteString("recalledAt", Iso(recalled));
+        }
+        else
+        {
+            w.WriteNull("recalledAt");
+        }
+
+        if (m.SenderDisplayName is { } name)
+        {
+            w.WriteString("senderDisplayName", name);
+        }
+        else
+        {
+            w.WriteNull("senderDisplayName");
+        }
+
+        w.WriteString("body", m.Body);
+        if (m.AttachmentObjectId is null)
+        {
+            w.WriteNull("attachment");
+        }
+        else
+        {
+            w.WriteStartObject("attachment");
+            WriteAttachmentFields(w, m);
+            w.WriteEndObject();
+        }
+
+        w.WriteEndObject();
+    }
+}

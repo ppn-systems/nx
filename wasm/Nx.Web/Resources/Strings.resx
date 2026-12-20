@@ -456,6 +456,17 @@
   <data name="Audit_Name_43" xml:space="preserve"><value>Đã tắt trạng thái đang nhập và đã xem</value></data>
   <data name="Audit_Sentence_42" xml:space="preserve"><value>đã bật hiển thị trạng thái đang nhập và đã xem cho tổ chức</value></data>
   <data name="Audit_Sentence_43" xml:space="preserve"><value>đã tắt hiển thị trạng thái đang nhập và đã xem cho tổ chức</value></data>
+  <data name="Audit_Name_44" xml:space="preserve"><value>Đã ẩn danh người gửi trong nhóm</value></data>
+  <data name="Audit_Sentence_44" xml:space="preserve"><value>đã ẩn danh danh tính của một người gửi trong nhóm</value></data>
+  <data name="Dsr_Kind_GroupSenderExport" xml:space="preserve"><value>Xuất dữ liệu người gửi trong nhóm</value></data>
+  <data name="Dsr_Kind_GroupSenderErasure" xml:space="preserve"><value>Ẩn danh người gửi trong nhóm</value></data>
+  <data name="Dsr_Subject_GroupSender" xml:space="preserve"><value>Người gửi trong nhóm Zalo</value></data>
+  <data name="Dsr_GroupSender_Title" xml:space="preserve"><value>Yêu cầu dữ liệu của người gửi trong nhóm</value></data>
+  <data name="Dsr_GroupSender_Account" xml:space="preserve"><value>Tài khoản kênh</value></data>
+  <data name="Dsr_GroupSender_ProviderId" xml:space="preserve"><value>Mã người dùng Zalo của người gửi</value></data>
+  <data name="Dsr_GroupSender_Hint" xml:space="preserve"><value>Nhập mã người dùng mà chủ thể dữ liệu cung cấp. Chỉ tìm thấy người gửi đã nhắn trong nhóm của tài khoản đã chọn.</value></data>
+  <data name="Dsr_GroupSender_Effect" xml:space="preserve"><value>Ẩn danh: tên và mã người dùng của người này bị gỡ khỏi các tin nhắn trong nhóm. Nội dung tin nhắn và tệp đính kèm được giữ nguyên. Thao tác này không thể hoàn tác.</value></data>
+  <data name="Dsr_GroupSender_Open" xml:space="preserve"><value>Yêu cầu về người gửi trong nhóm</value></data>
   <data name="Trust_Title" xml:space="preserve"><value>Xác nhận máy chủ</value></data>
   <data name="Trust_NoPinnedKeyWarning" xml:space="preserve"><value>Cấu hình chưa ghim khóa công khai của máy chủ (Server:PublicKeyHex). Hãy đối chiếu mã bên dưới với quản trị viên trước khi tin cậy.</value></data>
   <data name="Trust_Description" xml:space="preserve"><value>Đây là lần đầu trình duyệt này kết nối đến máy chủ '{0}'. Vui lòng kiểm tra đúng tên máy chủ của tổ chức trước khi tiếp tục.</value></data>

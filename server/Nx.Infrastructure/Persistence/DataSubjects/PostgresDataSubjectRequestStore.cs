@@ -48,6 +48,8 @@ public sealed class PostgresDataSubjectRequestStore : IDataSubjectRequestStore
                 _ = cmd.Parameters.AddWithValue(request.RequestedAt);
                 _ = cmd.Parameters.AddWithValue(request.DueAt);
                 _ = cmd.Parameters.AddWithValue(request.NextAttemptAt);
+                _ = cmd.Parameters.Add(UuidParameter(request.SubjectChannelAccountId));
+                _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)request.SubjectProviderUserId ?? DBNull.Value });
                 object? inserted = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
                 if (inserted is Guid id)
                 {
@@ -64,7 +66,8 @@ public sealed class PostgresDataSubjectRequestStore : IDataSubjectRequestStore
             using NpgsqlCommand existing = new(DataSubjectSql.GetActiveRequestId, db.Connection, db.Transaction);
             _ = existing.Parameters.AddWithValue(request.OrganizationId.Value);
             _ = existing.Parameters.AddWithValue((short)request.Kind);
-            _ = existing.Parameters.AddWithValue(request.SubjectMemberId?.Value ?? request.SubjectContactId ?? Guid.Empty);
+            _ = existing.Parameters.AddWithValue(request.SubjectMemberId?.Value ?? request.SubjectContactId ?? request.SubjectChannelAccountId ?? Guid.Empty);
+            _ = existing.Parameters.AddWithValue(request.SubjectProviderUserId ?? string.Empty);
             object? existingId = await existing.ExecuteScalarAsync(ct).ConfigureAwait(false);
             return existingId is Guid found ? (found, false) : (Guid.Empty, false);
         }
@@ -323,5 +326,7 @@ public sealed class PostgresDataSubjectRequestStore : IDataSubjectRequestStore
             ResultSizeBytes = r.GetInt64(17),
             FailureCode = r.IsDBNull(18) ? null : (byte)r.GetInt16(18),
             MessageCount = r.GetInt64(19),
+            SubjectChannelAccountId = r.IsDBNull(20) ? null : r.GetGuid(20),
+            SubjectProviderUserId = r.IsDBNull(21) ? null : r.GetString(21),
         };
 }

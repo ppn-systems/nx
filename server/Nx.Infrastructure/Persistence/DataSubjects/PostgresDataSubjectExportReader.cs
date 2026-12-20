@@ -93,6 +93,46 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
             ct);
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportGroupMessage>> ListGroupSenderMessagesAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerUserId,
+        DateTimeOffset afterCreatedAt,
+        Guid afterMessageId,
+        int limit,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(providerUserId);
+
+        return DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.GroupSenderListMessages,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(channelAccountId);
+                _ = cmd.Parameters.AddWithValue(providerUserId);
+                _ = cmd.Parameters.AddWithValue(afterCreatedAt);
+                _ = cmd.Parameters.AddWithValue(afterMessageId);
+                _ = cmd.Parameters.AddWithValue(limit);
+            },
+            static r => new DataSubjectExportGroupMessage(
+                r.GetGuid(0),
+                r.GetGuid(1),
+                r.GetInt64(2),
+                r.GetFieldValue<DateTimeOffset>(3),
+                r.IsDBNull(4) ? null : r.GetFieldValue<DateTimeOffset>(4),
+                r.GetString(5),
+                r.IsDBNull(6) ? null : r.GetString(6),
+                r.IsDBNull(7) ? null : r.GetGuid(7),
+                r.GetString(8),
+                r.GetString(9),
+                r.GetInt64(10)),
+            ct);
+    }
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportAttachment>> ListExportAttachmentsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
         => DataSubjectRows.ReadRowsAsync(
             _dataSource,

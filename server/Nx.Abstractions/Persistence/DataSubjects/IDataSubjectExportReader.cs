@@ -38,4 +38,14 @@ public interface IDataSubjectExportReader
 
     /// <summary>Lists the member's device sessions (no token hashes).</summary>
     Task<IReadOnlyList<DataSubjectExportSession>> ListExportSessionsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Keyset page of the group messages one provider user authored on one channel account, ordered by <c>(created_at, id)</c> (recalled rows included).</summary>
+    Task<IReadOnlyList<DataSubjectExportGroupMessage>> ListGroupSenderMessagesAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerUserId,
+        DateTimeOffset afterCreatedAt,
+        Guid afterMessageId,
+        int limit,
+        CancellationToken ct = default);
 }

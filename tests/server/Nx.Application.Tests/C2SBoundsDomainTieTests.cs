@@ -87,6 +87,7 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("UpsertRoomBoardItem.Title", UpsertRoomBoardItem.MaxTitle, ChatDomainPolicy.MaxBoardTitleLength, true);
         rows.Add("UpsertRoomBoardItem.Content", UpsertRoomBoardItem.MaxContent, ChatDomainPolicy.MaxBoardContentLength, true);
         rows.Add("CreateDataSubjectRequest.Confirmation", CreateDataSubjectRequest.MaxConfirmation, IdentityValidationPolicy.MaxEmailLength, true);
+        rows.Add("CreateDataSubjectRequest.TargetProviderUserId", CreateDataSubjectRequest.MaxTargetProviderUserId, GroupSenderPolicy.MaxProviderUserIdLength, true);
         rows.Add("DeleteOrganizationRole.Slug", DeleteOrganizationRole.MaxSlug, IdentityValidationPolicy.MaxSlugLength, true);
         rows.Add("RoleGrantWire.Slug", RoleGrantWire.MaxSlug, IdentityValidationPolicy.MaxSlugLength, true);
         rows.Add("ProvisionMember.Email", ProvisionMember.MaxEmail, IdentityValidationPolicy.MaxEmailLength, true);

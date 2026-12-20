@@ -14,4 +14,10 @@ public enum DataSubjectRequestKind : byte
 
     /// <summary>Irreversible erasure of one customer contact's personal data.</summary>
     ContactErasure = 3,
+
+    /// <summary>Export of every group message authored by one Zalo group sender, as a zip of JSON files.</summary>
+    GroupSenderExport = 4,
+
+    /// <summary>Irreversible anonymisation of one group sender: provider id replaced by a pseudonymous token, display name removed, message bodies kept.</summary>
+    GroupSenderErasure = 5,
 }

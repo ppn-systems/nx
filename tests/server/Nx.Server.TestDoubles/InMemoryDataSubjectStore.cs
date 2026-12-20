@@ -39,6 +39,24 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     private readonly Dictionary<(OrganizationId Organization, Guid Contact), int> _inbound = [];
     private readonly List<InMemoryStoredObject> _objects = [];
     private readonly Dictionary<string, Exception> _faults = [];
+    private readonly Dictionary<string, int> _faultSkips = [];
+    private readonly List<GroupMessageRow> _groupMessages = [];
+    private readonly Dictionary<(OrganizationId Organization, Guid Account, bool IsGroup), Guid> _groupConversations = [];
+    private readonly Dictionary<Guid, long> _groupConversationSeq = [];
+
+    private sealed record GroupMessageRow(
+        OrganizationId Organization,
+        Guid Account,
+        bool IsGroup,
+        Guid ConversationId,
+        long Seq,
+        Guid MessageId,
+        string ProviderUserId,
+        string? DisplayName,
+        string Body,
+        Guid? AttachmentObjectId,
+        DateTimeOffset CreatedAt,
+        DateTimeOffset? RecalledAt);
 
     /// <summary>Initializes the store; <paramref name="identity"/> (optional) supplies member existence.</summary>
     public InMemoryDataSubjectStore(InMemoryIdentityStore? identity = null)
@@ -152,11 +170,13 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
         ArgumentNullException.ThrowIfNull(request);
         lock (_gate)
         {
-            Guid subject = request.SubjectMemberId?.Value ?? request.SubjectContactId ?? Guid.Empty;
+            Guid subject = request.SubjectMemberId?.Value ?? request.SubjectContactId ?? request.SubjectChannelAccountId ?? Guid.Empty;
+            string providerId = request.SubjectProviderUserId ?? string.Empty;
             DataSubjectRequest? active = _requests.FirstOrDefault(r =>
                 r.OrganizationId == request.OrganizationId
                 && r.Kind == request.Kind
-                && (r.SubjectMemberId?.Value ?? r.SubjectContactId ?? Guid.Empty) == subject
+                && (r.SubjectMemberId?.Value ?? r.SubjectContactId ?? r.SubjectChannelAccountId ?? Guid.Empty) == subject
+                && (r.SubjectProviderUserId ?? string.Empty) == providerId
                 && r.Status is DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running);
             if (request.Status is DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running && active is not null)
             {
@@ -256,6 +276,13 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
             }
 
             request = request with { Phase = Math.Max(_requests[index].Phase, request.Phase) };
+
+            // Same as the SQL: the raw group-sender provider id never survives a terminal status.
+            if (request.Status is not (DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running))
+            {
+                request = request with { SubjectProviderUserId = null };
+            }
+
             bool changed = previous != request.Status;
             _requests[index] = request;
             if (changed && audit is not null)
@@ -374,13 +401,14 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
         }
     }
 
-    /// <summary>Makes the next call of <paramref name="operation"/> throw <paramref name="fault"/> once (operations: scrub, relations, objects, contact-scrub, contact-blank, complete-export).</summary>
-    public void FailNext(string operation, Exception fault)
+    /// <summary>Makes the call of <paramref name="operation"/> after <paramref name="skipCalls"/> successful ones throw <paramref name="fault"/> once (operations: scrub, relations, objects, contact-scrub, contact-blank, complete-export, group-anonymise).</summary>
+    public void FailNext(string operation, Exception fault, int skipCalls = 0)
     {
         ArgumentNullException.ThrowIfNull(fault);
         lock (_gate)
         {
             _faults[operation] = fault;
+            _faultSkips[operation] = skipCalls;
         }
     }
 
@@ -649,6 +677,127 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
         }
     }
 
+    /// <inheritdoc />
+    public Task<DataSubjectSubjectState> GetGroupSenderStateAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            bool exists = _groupMessages.Any(m => m.Organization == organizationId
+                && m.Account == channelAccountId
+                && m.IsGroup
+                && string.Equals(m.ProviderUserId, providerUserId, StringComparison.Ordinal));
+            return Task.FromResult(new DataSubjectSubjectState(exists, false, false));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportGroupMessage>> ListGroupSenderMessagesAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerUserId,
+        DateTimeOffset afterCreatedAt,
+        Guid afterMessageId,
+        int limit,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            IReadOnlyList<DataSubjectExportGroupMessage> page = [.. _groupMessages
+                .Where(m => m.Organization == organizationId
+                    && m.Account == channelAccountId
+                    && m.IsGroup
+                    && string.Equals(m.ProviderUserId, providerUserId, StringComparison.Ordinal)
+                    && (m.CreatedAt > afterCreatedAt || (m.CreatedAt == afterCreatedAt && m.MessageId.CompareTo(afterMessageId) > 0)))
+                .OrderBy(static m => m.CreatedAt)
+                .ThenBy(static m => m.MessageId)
+                .Take(limit)
+                .Select(static m => new DataSubjectExportGroupMessage(
+                    m.MessageId,
+                    m.ConversationId,
+                    m.Seq,
+                    m.CreatedAt,
+                    m.RecalledAt,
+                    m.Body,
+                    m.DisplayName,
+                    m.AttachmentObjectId,
+                    m.AttachmentObjectId is null ? string.Empty : "attachment.bin",
+                    m.AttachmentObjectId is null ? string.Empty : "application/octet-stream",
+                    m.AttachmentObjectId is null ? 0 : 10))];
+            return Task.FromResult(page);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<int> AnonymiseGroupSenderBatchAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, string pseudonym, int limit, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            this.ThrowIfFaulted("group-anonymise");
+            List<int> victims = [];
+            for (int i = 0; i < _groupMessages.Count && victims.Count < limit; i++)
+            {
+                GroupMessageRow m = _groupMessages[i];
+                if (m.Organization == organizationId
+                    && m.Account == channelAccountId
+                    && m.IsGroup
+                    && string.Equals(m.ProviderUserId, providerUserId, StringComparison.Ordinal))
+                {
+                    victims.Add(i);
+                }
+            }
+
+            // Identity only: body and attachment are never part of the update.
+            foreach (int index in victims)
+            {
+                _groupMessages[index] = _groupMessages[index] with { ProviderUserId = pseudonym, DisplayName = null };
+            }
+
+            return Task.FromResult(victims.Count);
+        }
+    }
+
+    /// <summary>
+    /// Seeds one omnichannel message. Without <paramref name="conversationId"/> the message joins the single conversation of its
+    /// (organization, account, group-or-direct) combination. Returns the message id.
+    /// </summary>
+    public Guid SeedGroupMessage(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        bool isGroup,
+        string providerUserId,
+        string displayName,
+        string body,
+        DateTimeOffset createdAt,
+        Guid? attachmentObjectId = null,
+        Guid? conversationId = null,
+        DateTimeOffset? recalledAt = null)
+    {
+        lock (_gate)
+        {
+            Guid conversation = conversationId ?? (_groupConversations.TryGetValue((organizationId, channelAccountId, isGroup), out Guid known)
+                ? known
+                : _groupConversations[(organizationId, channelAccountId, isGroup)] = Guid.CreateVersion7());
+            long seq = _groupConversationSeq.TryGetValue(conversation, out long last) ? last + 1 : 1;
+            _groupConversationSeq[conversation] = seq;
+            Guid id = Guid.CreateVersion7();
+            _groupMessages.Add(new GroupMessageRow(organizationId, channelAccountId, isGroup, conversation, seq, id, providerUserId, displayName, body, attachmentObjectId, createdAt, recalledAt));
+            return id;
+        }
+    }
+
+    /// <summary>Gets the stored omnichannel messages of one organization (for assertions on rows that must stay untouched).</summary>
+    public IReadOnlyList<(string ProviderUserId, string? DisplayName, string Body, Guid? AttachmentObjectId, Guid ConversationId, long Seq)> GroupMessages(OrganizationId organizationId)
+    {
+        lock (_gate)
+        {
+            return [.. _groupMessages
+                .Where(m => m.Organization == organizationId)
+                .OrderBy(static m => m.ConversationId)
+                .ThenBy(static m => m.Seq)
+                .Select(static m => (m.ProviderUserId, m.DisplayName, m.Body, m.AttachmentObjectId, m.ConversationId, m.Seq))];
+        }
+    }
+
     private List<T> Section<T>(Dictionary<(OrganizationId Organization, Guid Member), List<T>> source, OrganizationId organizationId, MemberId memberId)
     {
         lock (_gate)
@@ -659,8 +808,15 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
 
     private void ThrowIfFaulted(string operation)
     {
+        if (_faultSkips.TryGetValue(operation, out int skip) && skip > 0)
+        {
+            _faultSkips[operation] = skip - 1;
+            return;
+        }
+
         if (_faults.Remove(operation, out Exception? fault))
         {
+            _ = _faultSkips.Remove(operation);
             throw fault;
         }
     }

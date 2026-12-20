@@ -24,6 +24,15 @@ public interface IDataSubjectService
         string confirmation,
         CancellationToken ct = default);
 
+    /// <summary>Creates (or returns the existing active) export or anonymisation request of a Zalo group sender (kinds 4 and 5).</summary>
+    Task<(OpStatus Status, Guid RequestId)> CreateGroupSenderAsync(
+        RequestContext context,
+        DataSubjectRequestKind kind,
+        Guid channelAccountId,
+        string providerUserId,
+        string confirmation,
+        CancellationToken ct = default);
+
     /// <summary>Lists requests, newest first.</summary>
     Task<(OpStatus Status, IReadOnlyList<DataSubjectRequestView> Items)> ListAsync(
         RequestContext context,

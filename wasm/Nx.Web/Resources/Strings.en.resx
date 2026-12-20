@@ -456,6 +456,17 @@
   <data name="Audit_Name_43" xml:space="preserve"><value>Typing and read receipts turned off</value></data>
   <data name="Audit_Sentence_42" xml:space="preserve"><value>turned on typing indicators and read receipts for the organization</value></data>
   <data name="Audit_Sentence_43" xml:space="preserve"><value>turned off typing indicators and read receipts for the organization</value></data>
+  <data name="Audit_Name_44" xml:space="preserve"><value>Group sender anonymised</value></data>
+  <data name="Audit_Sentence_44" xml:space="preserve"><value>anonymised the identity of a group sender</value></data>
+  <data name="Dsr_Kind_GroupSenderExport" xml:space="preserve"><value>Group sender data export</value></data>
+  <data name="Dsr_Kind_GroupSenderErasure" xml:space="preserve"><value>Group sender anonymisation</value></data>
+  <data name="Dsr_Subject_GroupSender" xml:space="preserve"><value>Zalo group sender</value></data>
+  <data name="Dsr_GroupSender_Title" xml:space="preserve"><value>Group sender data request</value></data>
+  <data name="Dsr_GroupSender_Account" xml:space="preserve"><value>Channel account</value></data>
+  <data name="Dsr_GroupSender_ProviderId" xml:space="preserve"><value>Sender's Zalo user id</value></data>
+  <data name="Dsr_GroupSender_Hint" xml:space="preserve"><value>Enter the user id the data subject provides. Only a sender who wrote in a group of the chosen account is found.</value></data>
+  <data name="Dsr_GroupSender_Effect" xml:space="preserve"><value>Anonymise: the person's name and user id are removed from the group messages. Message text and attachments stay. This cannot be undone.</value></data>
+  <data name="Dsr_GroupSender_Open" xml:space="preserve"><value>Group sender request</value></data>
   <data name="Trust_Title" xml:space="preserve"><value>Confirm server</value></data>
   <data name="Trust_NoPinnedKeyWarning" xml:space="preserve"><value>The configuration does not pin the server public key (Server:PublicKeyHex). Compare the code below with your administrator before trusting it.</value></data>
   <data name="Trust_Description" xml:space="preserve"><value>This browser connects to '{0}' for the first time. Make sure it is your organization's server before continuing.</value></data>

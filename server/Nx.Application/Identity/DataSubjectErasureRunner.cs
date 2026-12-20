@@ -14,7 +14,7 @@ using Nx.Domain.Identity;
 namespace Nx.Application.Identity;
 
 /// <summary>
-/// Resumable, idempotent erasure of one member's or one customer contact's personal data. Authored chat messages are anonymised,
+/// Resumable, idempotent erasure of one member's or one customer contact's personal data, or anonymisation of one Zalo group sender. Authored chat messages are anonymised,
 /// never deleted or rewritten: the member row stays (foreign keys) and carries <c>erased_at</c>. The <c>phase</c> column is the
 /// only resume state (last completed phase); the audit row is written exactly once, when the request moves to Completed.
 /// </summary>
@@ -57,7 +57,8 @@ public sealed class DataSubjectErasureRunner
         {
             DataSubjectRequestKind.MemberErasure => this.RunMemberAsync(request, ct),
             DataSubjectRequestKind.ContactErasure => this.RunContactAsync(request, ct),
-            DataSubjectRequestKind.Export => throw new ArgumentException("An export is not an erasure.", nameof(request)),
+            DataSubjectRequestKind.GroupSenderErasure => this.RunGroupSenderAsync(request, ct),
+            DataSubjectRequestKind.Export or DataSubjectRequestKind.GroupSenderExport => throw new ArgumentException("An export is not an erasure.", nameof(request)),
             _ => throw new ArgumentException("Unknown request kind.", nameof(request)),
         };
     }
@@ -185,6 +186,48 @@ public sealed class DataSubjectErasureRunner
             detailJson: AuditDetail.DataSubjectRequestId(request.Id),
             targetKind: AuditTargetKind.OmniContact,
             targetId: contactId);
+        return await this.CompleteAsync(current, audit, now, ct).ConfigureAwait(false);
+    }
+
+    private async Task<DataSubjectRequest> RunGroupSenderAsync(DataSubjectRequest request, CancellationToken ct)
+    {
+        if (request.SubjectChannelAccountId is not { } accountId || string.IsNullOrEmpty(request.SubjectProviderUserId))
+        {
+            throw new ArgumentException("A group-sender erasure needs a channel account and a provider user id.", nameof(request));
+        }
+
+        string providerId = request.SubjectProviderUserId;
+        OrganizationId organization = request.OrganizationId;
+        DataSubjectRequest current = request;
+
+        if (current.Phase < 1)
+        {
+            if (await _state.IsOrganizationOnLegalHoldAsync(organization, ct).ConfigureAwait(false))
+            {
+                return await this.BlockAsync(current, ct).ConfigureAwait(false);
+            }
+
+            // One random token per request, applied to every matched message of this run; kept nowhere else.
+            string pseudonym = GroupSenderPseudonym.Create();
+            int changed;
+            do
+            {
+                changed = await _erasure.AnonymiseGroupSenderBatchAsync(organization, accountId, providerId, pseudonym, BatchSize, ct).ConfigureAwait(false);
+            }
+            while (changed >= BatchSize);
+
+            current = await this.AdvanceAsync(current, 1, ct).ConfigureAwait(false);
+        }
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        AuditLogEntry audit = AuditLogEntry.Create(
+            organization,
+            request.RequestedBy,
+            AuditAction.GroupSenderErased,
+            now,
+            detailJson: AuditDetail.DataSubjectRequestId(request.Id),
+            targetKind: AuditTargetKind.ChannelAccount,
+            targetId: accountId);
         return await this.CompleteAsync(current, audit, now, ct).ConfigureAwait(false);
     }
 

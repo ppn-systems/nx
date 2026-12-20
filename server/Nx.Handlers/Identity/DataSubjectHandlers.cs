@@ -36,7 +36,7 @@ public sealed class DataSubjectHandlers
         _registry = registry;
     }
 
-    /// <summary>Opcode <c>0x104A</c>. Creates a member export, member erasure or contact erasure request.</summary>
+    /// <summary>Opcode <c>0x104A</c>. Creates a member export, member erasure, contact erasure or Zalo group-sender export or anonymisation request.</summary>
     [PacketOpcode(IdentityOpCode.CreateDataSubjectRequest)]
     [PacketPermission(PermissionLevel.TENANT_ADMINISTRATOR)]
     [PacketEncryption(true)]
@@ -50,15 +50,21 @@ public sealed class DataSubjectHandlers
         // The typed confirmation is never kept: capture it and drop the packet's reference immediately.
         string confirmation = context.Packet.Confirmation;
         context.Packet.Confirmation = string.Empty;
+        // The group sender's provider id is personal data: capture it and drop the packet's reference too.
+        string providerUserId = context.Packet.TargetProviderUserId;
+        context.Packet.TargetProviderUserId = string.Empty;
+        Guid targetChannelAccountId = context.Packet.TargetChannelAccountId;
 
         DataSubjectRequestKind kind = context.Packet.Kind;
         Guid targetMemberId = context.Packet.TargetMemberId;
         Guid targetContactId = context.Packet.TargetContactId;
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<CreateDataSubjectRequest, CreateDataSubjectRequestReply, (IDataSubjectService Service, DataSubjectRequestKind Kind, Guid TargetMemberId, Guid TargetContactId, string Confirmation), (OpStatus Status, Guid RequestId)>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<CreateDataSubjectRequest, CreateDataSubjectRequestReply, (IDataSubjectService Service, DataSubjectRequestKind Kind, Guid TargetMemberId, Guid TargetContactId, string Confirmation, Guid TargetChannelAccountId, string ProviderUserId), (OpStatus Status, Guid RequestId)>(
             context,
             this._registry,
-            (this._service, kind, targetMemberId, targetContactId, confirmation),
-            static (rc, state, ct) => state.Service.CreateAsync(rc, state.Kind, state.TargetMemberId, state.TargetContactId, state.Confirmation, ct),
+            (this._service, kind, targetMemberId, targetContactId, confirmation, targetChannelAccountId, providerUserId),
+            static (rc, state, ct) => state.Kind is DataSubjectRequestKind.GroupSenderExport or DataSubjectRequestKind.GroupSenderErasure
+                ? state.Service.CreateGroupSenderAsync(rc, state.Kind, state.TargetChannelAccountId, state.ProviderUserId, state.Confirmation, ct)
+                : state.Service.CreateAsync(rc, state.Kind, state.TargetMemberId, state.TargetContactId, state.Confirmation, ct),
             static (reply, res) =>
             {
                 reply.Status = res.Status;

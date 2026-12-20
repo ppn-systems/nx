@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.DataSubjects;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identity;
 
 namespace Nx.Application.Identity;
@@ -56,6 +57,11 @@ public sealed class DataSubjectExportBuilder
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(destination);
+        if (request.Kind == DataSubjectRequestKind.GroupSenderExport)
+        {
+            return await new GroupSenderExportWriter(_reader, _timeProvider).WriteAsync(request, destination, maxBytes, ct).ConfigureAwait(false);
+        }
+
         if (request.SubjectMemberId is not { } member)
         {
             throw new ArgumentException("An export request needs a subject member.", nameof(request));

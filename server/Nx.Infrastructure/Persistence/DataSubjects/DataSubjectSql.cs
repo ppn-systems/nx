@@ -11,7 +11,7 @@ internal static partial class DataSubjectSql
     private const string Columns =
         "organization_id, id, kind, subject_member_id, subject_contact_id, status, phase, requested_by, requested_at, due_at, "
         + "attempts, next_attempt_at, locked_until, started_at, completed_at, expires_at, result_object_id, result_size_bytes, "
-        + "failure_code, message_count";
+        + "failure_code, message_count, subject_channel_account_id, subject_provider_user_id";
 
     // The organization table is global (no organization_id column); only the hold flag of the caller's own organization is read.
     internal const string GetOrganizationLegalHold = """
@@ -33,9 +33,9 @@ internal static partial class DataSubjectSql
     internal const string InsertRequest = $"""
         INSERT INTO data_subject_request (
             organization_id, id, kind, subject_member_id, subject_contact_id, status, phase, requested_by,
-            requested_at, due_at, attempts, next_attempt_at)
-        VALUES ($1, $2, $3, $4, $5, $6, 0, $7, $8, $9, 0, $10)
-        ON CONFLICT (organization_id, kind, (COALESCE(subject_member_id, subject_contact_id)))
+            requested_at, due_at, attempts, next_attempt_at, subject_channel_account_id, subject_provider_user_id)
+        VALUES ($1, $2, $3, $4, $5, $6, 0, $7, $8, $9, 0, $10, $11, $12)
+        ON CONFLICT (organization_id, kind, (COALESCE(subject_member_id, subject_contact_id, subject_channel_account_id)), (COALESCE(subject_provider_user_id, '')))
             WHERE status IN ({DataSubjectRequestStatusQueued}, {DataSubjectRequestStatusRunning})
         DO NOTHING
         RETURNING id;
@@ -44,7 +44,9 @@ internal static partial class DataSubjectSql
     internal const string GetActiveRequestId = $"""
         SELECT id
         FROM data_subject_request
-        WHERE organization_id = $1 AND kind = $2 AND COALESCE(subject_member_id, subject_contact_id) = $3
+        WHERE organization_id = $1 AND kind = $2
+          AND COALESCE(subject_member_id, subject_contact_id, subject_channel_account_id) = $3
+          AND COALESCE(subject_provider_user_id, '') = $4
           AND status IN ({DataSubjectRequestStatusQueued}, {DataSubjectRequestStatusRunning})
         LIMIT 1;
         """;
@@ -91,10 +93,14 @@ internal static partial class DataSubjectSql
         FOR UPDATE;
         """;
 
-    internal const string SaveRequest = """
+    // The raw group-sender provider id is kept only while the request can still run; every terminal status nulls it.
+    internal const string SaveRequest = $"""
         UPDATE data_subject_request
         SET status = $3, phase = $4, attempts = $5, next_attempt_at = $6, locked_until = $7, completed_at = $8,
-            expires_at = $9, result_object_id = $10, result_size_bytes = $11, failure_code = $12, message_count = $13
+            expires_at = $9, result_object_id = $10, result_size_bytes = $11, failure_code = $12, message_count = $13,
+            subject_provider_user_id = CASE
+                WHEN $3 IN ({DataSubjectRequestStatusCompleted}, {DataSubjectRequestStatusFailed}, {DataSubjectRequestStatusExpired}, {DataSubjectRequestStatusBlocked})
+                THEN NULL ELSE subject_provider_user_id END
         WHERE organization_id = $1 AND id = $2;
         """;
 
@@ -120,7 +126,7 @@ internal static partial class DataSubjectSql
         SELECT {Columns}
         FROM data_subject_request
         WHERE organization_id = $1
-          AND kind = {DataSubjectRequestKindExport}
+          AND kind IN ({DataSubjectRequestKindExport}, {DataSubjectRequestKindGroupSenderExport})
           AND status = {DataSubjectRequestStatusCompleted}
           AND expires_at <= $2
         ORDER BY expires_at, id

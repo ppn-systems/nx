@@ -59,6 +59,7 @@ public sealed class AuditLogScreenTests
             AuditAction.ContactErased,
             AuditAction.DataSubjectRequestBlocked,
             AuditAction.DataSubjectErasureRequested,
+            AuditAction.GroupSenderErased,
         ];
         foreach (AuditAction action in actions)
         {
