@@ -21,14 +21,6 @@ namespace Nx.Application.Omnichannel.Routing;
 /// <summary>Routing settings administration: reads and replaces the per-account settings and pool, and restarts the weighted cycle.</summary>
 public sealed class RoutingSettingsService : IRoutingSettingsService
 {
-    private const int MaxAgents = 200;
-
-    /// <summary>Maximum working-day windows (seven days with up to four windows each); a default the owner may change.</summary>
-    private const int MaxWorkingDays = 28;
-    private const int MaxWeight = 100;
-    private const int MaxEscalationMinutes = 7 * 24 * 60;
-    private const int MaxEscalationAgents = 10;
-
     private readonly IChannelAccountStore _accounts;
     private readonly IRoutingSettingsStore _settings;
     private readonly IMemberDirectoryReader _members;
@@ -89,10 +81,9 @@ public sealed class RoutingSettingsService : IRoutingSettingsService
             return gate;
         }
 
-        OpStatus validation = Validate(command);
-        if (validation != OpStatus.Ok)
+        if (!RoutingSettingsRules.IsValid(command.Settings, command.Agents))
         {
-            return validation;
+            return OpStatus.Invalid;
         }
 
         List<MemberId> candidates = new(command.Agents.Count);
@@ -140,46 +131,6 @@ public sealed class RoutingSettingsService : IRoutingSettingsService
 
         await _settings.ResetCycleAsync(context.OrganizationId, channelAccountId, ct).ConfigureAwait(false);
         await _events.PublishSettingsChangedAsync(context.OrganizationId, channelAccountId, ct).ConfigureAwait(false);
-        return OpStatus.Ok;
-    }
-
-    private static OpStatus Validate(SetRoutingSettingsCommand command)
-    {
-        RoutingSettings s = command.Settings;
-        if (s.ChannelAccountId == Guid.Empty
-            || !Enum.IsDefined(s.Mode)
-            || !Enum.IsDefined(s.OnlinePolicy)
-            || !Enum.IsDefined(s.Visibility)
-            || !Enum.IsDefined(s.OffHoursPolicy)
-            || s.MaxUnrepliedPerAgent is < 0 or > 10_000
-            || s.EscalateUnreadAfterMinutes is < 0 or > MaxEscalationMinutes
-            || s.EscalationMaxExtraAgents is < 0 or > MaxEscalationAgents
-            || s.UtcOffsetMinutes is < -720 or > 840
-            || s.WorkingDays.Count > MaxWorkingDays
-            || command.Agents.Count > MaxAgents)
-        {
-            return OpStatus.Invalid;
-        }
-
-        for (int i = 0; i < s.WorkingDays.Count; i++)
-        {
-            WorkingDay day = s.WorkingDays[i];
-            if (day.DayOfWeek > 6 || day.StartMinute is < 0 or > 1440 || day.EndMinute is < 0 or > 1440)
-            {
-                return OpStatus.Invalid;
-            }
-        }
-
-        HashSet<Guid> seen = [];
-        for (int i = 0; i < command.Agents.Count; i++)
-        {
-            RoutingAgent agent = command.Agents[i];
-            if (agent.MemberId == Guid.Empty || agent.Weight is < 1 or > MaxWeight || !seen.Add(agent.MemberId))
-            {
-                return OpStatus.Invalid;
-            }
-        }
-
         return OpStatus.Ok;
     }
 }
