@@ -2,11 +2,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
@@ -45,27 +43,15 @@ public sealed class OmnichannelQuickReplyHandlers
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleListQuickRepliesAsync(IPacketContext<ListQuickReplies> context)
+    public ValueTask HandleListQuickRepliesAsync(IPacketContext<ListQuickReplies> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.ReplyAsync<ListQuickRepliesReply, OpStatus>(
-                sender,
-                OpStatus.Unauthorized,
-                static (reply, status) => reply.Status = status,
-                ct).ConfigureAwait(false);
-            return;
-        }
-
-        QuickReplyListResult result = await _service.ListAsync(rc, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<ListQuickRepliesReply, QuickReplyListResult>(
-            sender,
-            result,
-            static (reply, state) =>
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            _service,
+            static (rc, state, ct) => state.ListAsync(rc, ct),
+            static (ListQuickRepliesReply reply, QuickReplyListResult state) =>
             {
                 reply.Status = state.Status;
                 if (state.Status == OpStatus.Ok)
@@ -73,7 +59,7 @@ public sealed class OmnichannelQuickReplyHandlers
                     reply.QuickReplies = OmnichannelWireMapper.ToWire(state.QuickReplies);
                 }
             },
-            ct).ConfigureAwait(false);
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 
     /// <summary>Opcode <c>0x4042</c>. Creates or updates a quick reply template.</summary>
@@ -83,33 +69,21 @@ public sealed class OmnichannelQuickReplyHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleUpsertQuickReplyTemplateAsync(IPacketContext<UpsertQuickReplyTemplate> context)
+    public ValueTask HandleUpsertQuickReplyTemplateAsync(IPacketContext<UpsertQuickReplyTemplate> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.ReplyAsync<UpsertQuickReplyTemplateReply, OpStatus>(
-                sender,
-                OpStatus.Unauthorized,
-                static (reply, status) => reply.Status = status,
-                ct).ConfigureAwait(false);
-            return;
-        }
-
         UpsertQuickReplyTemplateCommand command = OmnichannelWireMapper.ToCommand(context.Packet.QuickReply);
-        QuickReplyUpsertOutcome outcome = await _service.UpsertAsync(rc, command, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<UpsertQuickReplyTemplateReply, QuickReplyUpsertOutcome>(
-            sender,
-            outcome,
-            static (reply, state) =>
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            (_service, command),
+            static (rc, state, ct) => state._service.UpsertAsync(rc, state.command, ct),
+            static (UpsertQuickReplyTemplateReply reply, QuickReplyUpsertOutcome state) =>
             {
                 reply.Status = state.Status;
                 reply.QuickReplyId = state.QuickReplyId;
             },
-            ct).ConfigureAwait(false);
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 
     /// <summary>Opcode <c>0x4044</c>. Deletes a quick reply template.</summary>
