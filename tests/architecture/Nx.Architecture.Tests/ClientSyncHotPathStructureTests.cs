@@ -60,5 +60,5 @@ public sealed class ClientSyncHotPathStructureTests
     }
 
     private static string Read(string relative)
-        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative.Replace('/', Path.DirectorySeparatorChar)));
+        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative.Replace('/', Path.DirectorySeparatorChar))).ReplaceLineEndings("\n");
 }
