@@ -40,7 +40,7 @@ internal sealed class PushDispatcher
 
         if (job.Devices.Count == 0)
         {
-            return NoDevice(entry.Id, "no_device", []);
+            return NoDevice(entry.Id, PushDeliveryFailureCodes.NoDevice, []);
         }
 
         List<PushDeviceRecord> targets = [];
@@ -54,7 +54,7 @@ internal sealed class PushDispatcher
 
         if (targets.Count == 0)
         {
-            return NoDevice(entry.Id, "provider_disabled", []);
+            return NoDevice(entry.Id, PushDeliveryFailureCodes.ProviderDisabled, []);
         }
 
         Task<PushSendResult>[] sends = new Task<PushSendResult>[targets.Count];
@@ -65,67 +65,30 @@ internal sealed class PushDispatcher
 
         PushSendResult[] results = await Task.WhenAll(sends).ConfigureAwait(false);
 
-        bool accepted = false;
-        bool retry = false;
-        bool rejected = false;
-        TimeSpan? retryAfter = null;
+        PushDeviceResult[] mapped = new PushDeviceResult[results.Length];
         List<Guid> invalidated = [];
         for (int i = 0; i < results.Length; i++)
         {
-            PushSendResult result = results[i];
-            switch (result.Outcome)
+            mapped[i] = new PushDeviceResult(results[i].Outcome, results[i].RetryAfter);
+            if (results[i].Outcome == PushDeviceOutcome.InvalidToken)
             {
-                case PushOutcome.Accepted:
-                    accepted = true;
-                    break;
-                case PushOutcome.InvalidToken:
-                    invalidated.Add(targets[i].Id);
-                    break;
-                case PushOutcome.Rejected:
-                    rejected = true;
-                    break;
-                case PushOutcome.Retry:
-                    retry = true;
-                    if (result.RetryAfter is { } hinted && (retryAfter is null || hinted > retryAfter))
-                    {
-                        retryAfter = hinted;
-                    }
-
-                    break;
-                default:
-                    break;
+                invalidated.Add(targets[i].Id);
             }
         }
 
-        if (accepted)
+        PushDeliveryVerdict verdict = PushDeliveryPolicy.Decide(mapped, entry.Attempts);
+        return new PushJobOutcome
         {
-            return new PushJobOutcome { OutboxId = entry.Id, State = PushDeliveryState.Sent, FailureCode = string.Empty, InvalidatedDeviceIds = invalidated };
-        }
-
-        if (retry)
-        {
-            return PushRetryPolicy.NextDelay(entry.Attempts, retryAfter) is { } delay
-                ? new PushJobOutcome
-                {
-                    OutboxId = entry.Id,
-                    State = PushDeliveryState.Pending,
-                    FailureCode = "retry",
-                    DueAt = _timeProvider.GetUtcNow() + delay,
-                    InvalidatedDeviceIds = invalidated,
-                }
-                : Failed(entry.Id, "retries_exhausted", invalidated);
-        }
-
-        return rejected
-            ? Failed(entry.Id, "rejected", invalidated)
-            : NoDevice(entry.Id, "all_tokens_invalid", invalidated);
+            OutboxId = entry.Id,
+            State = verdict.State,
+            FailureCode = verdict.FailureCode,
+            DueAt = verdict.RetryDelay is { } delay ? _timeProvider.GetUtcNow() + delay : null,
+            InvalidatedDeviceIds = invalidated,
+        };
     }
 
     private static PushJobOutcome NoDevice(Guid outboxId, string code, IReadOnlyList<Guid> invalidated)
         => new() { OutboxId = outboxId, State = PushDeliveryState.NoDevice, FailureCode = code, InvalidatedDeviceIds = invalidated };
-
-    private static PushJobOutcome Failed(Guid outboxId, string code, IReadOnlyList<Guid> invalidated)
-        => new() { OutboxId = outboxId, State = PushDeliveryState.Failed, FailureCode = code, InvalidatedDeviceIds = invalidated };
 
     private static string Fingerprint(PushDeviceRecord device) => ProviderHttp.Fingerprint(device.Token);
 
@@ -144,13 +107,13 @@ internal sealed class PushDispatcher
         {
             // HttpClient reports its own timeout as a cancellation while the caller's token is live: retry, never fault.
             _logger.PushTransportFailure(entry.Id, device.Provider, device.Id, "Timeout");
-            return new PushSendResult(PushOutcome.Retry, 0, "timeout");
+            return new PushSendResult(PushDeviceOutcome.Retry, 0, "timeout");
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
             // Transient transport failure: never log ex.Message (it may echo request URLs containing tokens).
             _logger.PushTransportFailure(entry.Id, device.Provider, device.Id, ex.GetType().Name);
-            return new PushSendResult(PushOutcome.Retry, 0, "transport_error");
+            return new PushSendResult(PushDeviceOutcome.Retry, 0, "transport_error");
         }
         finally
         {

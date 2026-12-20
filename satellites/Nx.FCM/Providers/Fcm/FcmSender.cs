@@ -51,7 +51,7 @@ internal sealed class FcmSender : IPushSender
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             _tokens.Invalidate();
-            return new PushSendResult(PushOutcome.Retry, status, "auth_expired");
+            return new PushSendResult(PushDeviceOutcome.Retry, status, "auth_expired");
         }
 
         if (ProviderHttp.TransientOrNull(response) is { } transient)
@@ -61,8 +61,8 @@ internal sealed class FcmSender : IPushSender
 
         string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         return IsDeadToken(body)
-            ? new PushSendResult(PushOutcome.InvalidToken, status, "unregistered")
-            : new PushSendResult(PushOutcome.Rejected, status, $"http_{status}");
+            ? new PushSendResult(PushDeviceOutcome.InvalidToken, status, "unregistered")
+            : new PushSendResult(PushDeviceOutcome.Rejected, status, $"http_{status}");
     }
 
     internal static byte[] BuildBody(PushMessage message, PushDeviceRecord device)

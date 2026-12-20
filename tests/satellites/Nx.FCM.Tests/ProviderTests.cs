@@ -41,7 +41,7 @@ public sealed class ProviderTests
 
         PushSendResult result = await sender.SendAsync(Message(device), device, CancellationToken.None);
 
-        Assert.Equal(PushOutcome.Accepted, result.Outcome);
+        Assert.Equal(PushDeviceOutcome.Accepted, result.Outcome);
         CapturedRequest request = handler.Requests.Single();
         Assert.Equal(HttpMethod.Post, request.Method);
         Assert.Equal("https://fcm.googleapis.com/v1/projects/nx-proj/messages:send", request.Uri.ToString());
@@ -89,7 +89,7 @@ public sealed class ProviderTests
         PushDeviceRecord device = Samples.Device(PushProvider.Fcm, PushPlatform.Android, "dead-token");
 
         PushSendResult result = await sender.SendAsync(Message(device), device, CancellationToken.None);
-        Assert.Equal(PushOutcome.InvalidToken, result.Outcome);
+        Assert.Equal(PushDeviceOutcome.InvalidToken, result.Outcome);
 
         FakePushStore store = new();
         PushDispatcherHarness harness = new(store, sender);
@@ -108,7 +108,7 @@ public sealed class ProviderTests
 
         PushSendResult result = await sender.SendAsync(Message(device), device, CancellationToken.None);
 
-        Assert.Equal(PushOutcome.Rejected, result.Outcome);
+        Assert.Equal(PushDeviceOutcome.Rejected, result.Outcome);
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public sealed class ProviderTests
 
         PushSendResult result = await sender.SendAsync(Message(device), device, CancellationToken.None);
 
-        Assert.Equal(PushOutcome.Retry, result.Outcome);
+        Assert.Equal(PushDeviceOutcome.Retry, result.Outcome);
         Assert.Equal(TimeSpan.FromMinutes(2), result.RetryAfter);
     }
 
@@ -171,7 +171,7 @@ public sealed class ProviderTests
 
         PushSendResult result = await sender.SendAsync(Message(device), device, CancellationToken.None);
 
-        Assert.Equal(PushOutcome.Accepted, result.Outcome);
+        Assert.Equal(PushDeviceOutcome.Accepted, result.Outcome);
         CapturedRequest request = handler.Requests.Single();
         Assert.Equal("api.sandbox.push.apple.com", request.Uri.Host);
         Assert.Equal("/3/device/aabbccddeeff00112233445566778899", request.Uri.AbsolutePath);
@@ -210,7 +210,7 @@ public sealed class ProviderTests
         PushDeviceRecord device = Samples.Device(PushProvider.Apns, PushPlatform.MacOs, "aabbccddeeff00112233445566778899");
 
         PushSendResult result = await sender.SendAsync(Message(device), device, CancellationToken.None);
-        Assert.Equal(PushOutcome.InvalidToken, result.Outcome);
+        Assert.Equal(PushDeviceOutcome.InvalidToken, result.Outcome);
 
         FakePushStore store = new();
         await new PushDispatcherHarness(store, sender).DispatchAsync(Samples.Entry(), device);
@@ -228,7 +228,7 @@ public sealed class ProviderTests
 
         PushSendResult result = await sender.SendAsync(Message(device), device, CancellationToken.None);
 
-        Assert.Equal(PushOutcome.InvalidToken, result.Outcome);
+        Assert.Equal(PushDeviceOutcome.InvalidToken, result.Outcome);
     }
 
     [Theory]
@@ -246,7 +246,7 @@ public sealed class ProviderTests
 
         PushSendResult result = await sender.SendAsync(Message(device), device, CancellationToken.None);
 
-        Assert.Equal(PushOutcome.InvalidToken, result.Outcome);
+        Assert.Equal(PushDeviceOutcome.InvalidToken, result.Outcome);
         Assert.Empty(handler.Requests);
         Assert.False(WnsChannelUri.IsValid(channel));
     }
@@ -263,8 +263,8 @@ public sealed class ProviderTests
         PushSendResult first = await sender.SendAsync(Message(device), device, CancellationToken.None);
         PushSendResult second = await sender.SendAsync(Message(device), device, CancellationToken.None);
 
-        Assert.Equal(PushOutcome.Accepted, first.Outcome);
-        Assert.Equal(PushOutcome.InvalidToken, second.Outcome);
+        Assert.Equal(PushDeviceOutcome.Accepted, first.Outcome);
+        Assert.Equal(PushDeviceOutcome.InvalidToken, second.Outcome);
         CapturedRequest request = handler.Requests.First();
         Assert.Equal("wns/toast", request.Headers["X-WNS-Type"]);
         Assert.Equal("Bearer test-bearer", request.Headers["Authorization"]);
@@ -318,16 +318,5 @@ public sealed class ProviderTests
                 Assert.Equal(((int)reason).ToString(System.Globalization.CultureInfo.InvariantCulture), data["reason"]);
             }
         }
-    }
-
-    [Fact]
-    public void PushRetryPolicy_UsesTenSecondOneFiveThirtyMinuteSchedule()
-    {
-        Assert.Equal(TimeSpan.FromSeconds(10), Nx.FCM.Delivery.PushRetryPolicy.NextDelay(1, null));
-        Assert.Equal(TimeSpan.FromMinutes(1), Nx.FCM.Delivery.PushRetryPolicy.NextDelay(2, null));
-        Assert.Equal(TimeSpan.FromMinutes(5), Nx.FCM.Delivery.PushRetryPolicy.NextDelay(3, null));
-        Assert.Equal(TimeSpan.FromMinutes(30), Nx.FCM.Delivery.PushRetryPolicy.NextDelay(4, null));
-        Assert.Null(Nx.FCM.Delivery.PushRetryPolicy.NextDelay(5, null));
-        Assert.Equal(TimeSpan.FromMinutes(10), Nx.FCM.Delivery.PushRetryPolicy.NextDelay(1, TimeSpan.FromMinutes(10)));
     }
 }

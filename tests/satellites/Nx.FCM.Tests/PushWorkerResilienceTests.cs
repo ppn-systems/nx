@@ -122,7 +122,7 @@ public sealed class PushWorkerResilienceTests
     }
 
     [Fact]
-    public async Task ProcessOrganization_ReleasesThenExpiresThenClaims_OncePerCall()
+    public async Task ProcessOrganization_RecoversThenClaims_OncePerCall()
     {
         FakePushStore store = new();
         store.ClaimScript[s_organizationA.Value] = new Queue<IReadOnlyList<PushJob>>([Job(s_organizationA, PushWorker.ClaimBatchSize), Job(s_organizationA, 2)]);
@@ -131,13 +131,24 @@ public sealed class PushWorkerResilienceTests
         bool full = await worker.ProcessOrganizationAsync(s_organizationA, CancellationToken.None);
 
         Assert.True(full);
-        Assert.Equal(["release", "expire", "claim", "record"], store.Calls);
-        (_, TimeSpan maxAge) = Assert.Single(store.Expired);
-        Assert.Equal(TimeSpan.FromHours(1), maxAge);
-        Assert.Equal(PushWorker.MaxJobAge, maxAge);
+        Assert.Equal(["recover", "claim", "record"], store.Calls);
+        Assert.Equal((PushWorker.StaleClaimAge, PushWorker.MaxJobAge), Assert.Single(store.Recovered));
+        Assert.Equal(TimeSpan.FromHours(1), PushWorker.MaxJobAge);
 
         bool partial = await worker.ProcessOrganizationAsync(s_organizationA, CancellationToken.None);
         Assert.False(partial);
+    }
+
+    [Fact]
+    public async Task ProcessOrganization_IdleOrganization_UsesExactlyTwoStoreCalls()
+    {
+        FakePushStore store = new();
+        PushWorker worker = NewWorker(store, new BlockingListener());
+
+        bool full = await worker.ProcessOrganizationAsync(s_organizationA, CancellationToken.None);
+
+        Assert.False(full);
+        Assert.Equal(["recover", "claim"], store.Calls);
     }
 
     [Fact]

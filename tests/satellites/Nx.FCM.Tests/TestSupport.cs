@@ -206,28 +206,18 @@ internal sealed class FakePushStore : IPushDeliveryStore
     public Task<PushDeviceRecord> UpsertDeviceAsync(PushDeviceRecord device, CancellationToken ct = default)
         => Task.FromResult(device);
 
-    public Task<int> ReleaseStaleClaimsAsync(OrganizationId organizationId, TimeSpan olderThan, CancellationToken ct = default)
+    public Task<PushRecoveryResult> RecoverPushJobsAsync(OrganizationId organizationId, TimeSpan staleClaimAge, TimeSpan maxJobAge, CancellationToken ct = default)
     {
         lock (this.ClaimedOrganizations)
         {
-            this.Calls.Add("release");
+            this.Calls.Add("recover");
+            this.Recovered.Add((staleClaimAge, maxJobAge));
         }
 
-        return Task.FromResult(0);
+        return Task.FromResult(new PushRecoveryResult(0, this.ExpireResult));
     }
 
-    public Task<int> ExpireStalePushJobsAsync(OrganizationId organizationId, TimeSpan maxAge, CancellationToken ct = default)
-    {
-        lock (this.ClaimedOrganizations)
-        {
-            this.Calls.Add("expire");
-            this.Expired.Add(("expire", maxAge));
-        }
-
-        return Task.FromResult(this.ExpireResult);
-    }
-
-    public List<(string Op, TimeSpan MaxAge)> Expired { get; } = [];
+    public List<(TimeSpan StaleClaimAge, TimeSpan MaxJobAge)> Recovered { get; } = [];
 }
 
 /// <summary>Scripted <see cref="IPushSender"/>.</summary>

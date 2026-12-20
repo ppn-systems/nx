@@ -51,7 +51,7 @@ public sealed class DispatcherTests
     [Fact]
     public async Task Retry_AfterFiveAttempts_MarksFailed()
     {
-        ScriptedSender sender = new(PushProvider.Fcm, static _ => new PushSendResult(PushOutcome.Retry, 503, "http_503"));
+        ScriptedSender sender = new(PushProvider.Fcm, static _ => new PushSendResult(PushDeviceOutcome.Retry, 503, "http_503"));
         FakePushStore store = new();
         PushDeviceRecord device = Samples.Device(PushProvider.Fcm, PushPlatform.Android, "token");
 
@@ -70,7 +70,7 @@ public sealed class DispatcherTests
     [InlineData(4, 1800)]
     public async Task Retry_BeforeBudgetEnds_SchedulesBackoff(short attempts, int seconds)
     {
-        ScriptedSender sender = new(PushProvider.Fcm, static _ => new PushSendResult(PushOutcome.Retry, 503, "http_503"));
+        ScriptedSender sender = new(PushProvider.Fcm, static _ => new PushSendResult(PushDeviceOutcome.Retry, 503, "http_503"));
         FakePushStore store = new();
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
         PushDeviceRecord device = Samples.Device(PushProvider.Fcm, PushPlatform.Android, "token");
@@ -128,12 +128,43 @@ public sealed class DispatcherTests
         PushDeviceRecord dead = Samples.Device(PushProvider.Fcm, PushPlatform.Ios, "dead");
         ScriptedSender sender = new(
             PushProvider.Fcm,
-            d => d.Token == "good" ? PushSendResult.Accepted(200) : new PushSendResult(PushOutcome.InvalidToken, 404, "unregistered"));
+            d => d.Token == "good" ? PushSendResult.Accepted(200) : new PushSendResult(PushDeviceOutcome.InvalidToken, 404, "unregistered"));
         FakePushStore store = new();
 
         await new PushDispatcherHarness(store, sender).DispatchAsync(Samples.Entry(), good, dead);
 
         Assert.Equal([Samples.Entry().Id], store.Sent);
         Assert.Equal([dead.Id], store.Invalidated);
+    }
+
+    [Fact]
+    public async Task MixedRetryAndInvalid_SchedulesRetry_AndStillInvalidatesTheDeadDevice()
+    {
+        PushDeviceRecord flaky = Samples.Device(PushProvider.Fcm, PushPlatform.Android, "flaky");
+        PushDeviceRecord dead = Samples.Device(PushProvider.Fcm, PushPlatform.Ios, "dead");
+        ScriptedSender sender = new(
+            PushProvider.Fcm,
+            d => d.Token == "flaky"
+                ? new PushSendResult(PushDeviceOutcome.Retry, 503, "http_503")
+                : new PushSendResult(PushDeviceOutcome.InvalidToken, 404, "unregistered"));
+        FakePushStore store = new();
+
+        await new PushDispatcherHarness(store, sender).DispatchAsync(Samples.Entry(), flaky, dead);
+
+        _ = Assert.Single(store.Retried);
+        Assert.Equal([dead.Id], store.Invalidated);
+    }
+
+    [Fact]
+    public async Task RetryAfterHintLongerThanBackoff_IsUsedAsDueAt()
+    {
+        ScriptedSender sender = new(PushProvider.Fcm, static _ => new PushSendResult(PushDeviceOutcome.Retry, 429, "http_429", TimeSpan.FromMinutes(10)));
+        FakePushStore store = new();
+        PushDeviceRecord device = Samples.Device(PushProvider.Fcm, PushPlatform.Android, "token");
+
+        await new PushDispatcherHarness(store, sender).DispatchAsync(Samples.Entry(attempts: 1), device);
+
+        (_, DateTimeOffset dueAt) = Assert.Single(store.Retried);
+        Assert.Equal(DateTimeOffset.UnixEpoch.AddSeconds(600), dueAt);
     }
 }

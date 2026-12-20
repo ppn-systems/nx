@@ -78,9 +78,10 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
         Guid sending = await this.InsertOutboxAsync(a, memberA, roomA, 3, "2 hours", 2).ConfigureAwait(true);
         Guid otherOrganization = await this.InsertOutboxAsync(b, memberB, roomB, 1, "2 hours", 1).ConfigureAwait(true);
 
-        int touched = await _store!.ExpireStalePushJobsAsync(a, TimeSpan.FromHours(1)).ConfigureAwait(true);
+        PushRecoveryResult result = await _store!.RecoverPushJobsAsync(a, TimeSpan.FromMinutes(5), TimeSpan.FromHours(1)).ConfigureAwait(true);
 
-        Assert.Equal(1, touched);
+        Assert.Equal(1, result.Expired);
+        Assert.Equal(0, result.Released);
         Assert.Equal(4, await this.StateAsync(a, old).ConfigureAwait(true));
         Assert.Equal(
             "expired",
@@ -91,13 +92,40 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RecoverPushJobs_ReleasesStaleThenExpiresOld_InOneCall()
+    {
+        (OrganizationId a, MemberId memberA, RoomId roomA) = await this.SeedOrganizationAsync("expd").ConfigureAwait(true);
+        (OrganizationId b, MemberId memberB, RoomId roomB) = await this.SeedOrganizationAsync("expe").ConfigureAwait(true);
+        Guid oldPending = await this.InsertOutboxAsync(a, memberA, roomA, 1, "2 hours", 1).ConfigureAwait(true);
+        Guid released = await this.InsertOutboxAsync(a, memberA, roomA, 2, "1 minute", 2).ConfigureAwait(true);
+        Guid exhausted = await this.InsertOutboxAsync(a, memberA, roomA, 3, "1 minute", 2).ConfigureAwait(true);
+        Guid otherOrganization = await this.InsertOutboxAsync(b, memberB, roomB, 1, "2 hours", 1).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE notification_outbox SET attempts = 1, claimed_at = now() - interval '1 hour' WHERE organization_id = '{a.Value}' AND id = '{released}';").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE notification_outbox SET attempts = 5, claimed_at = now() - interval '1 hour' WHERE organization_id = '{a.Value}' AND id = '{exhausted}';").ConfigureAwait(true);
+
+        PushRecoveryResult result = await _store!.RecoverPushJobsAsync(a, TimeSpan.FromMinutes(5), TimeSpan.FromHours(1)).ConfigureAwait(true);
+
+        Assert.Equal(new PushRecoveryResult(2, 1), result);
+        Assert.Equal(4, await this.StateAsync(a, oldPending).ConfigureAwait(true));
+        Assert.Equal(
+            "expired",
+            await this.ScalarAsync<string>($"SELECT last_error FROM notification_outbox WHERE organization_id = '{a.Value}' AND id = '{oldPending}';").ConfigureAwait(true));
+        Assert.Equal(1, await this.StateAsync(a, released).ConfigureAwait(true));
+        Assert.Equal(4, await this.StateAsync(a, exhausted).ConfigureAwait(true));
+        Assert.Equal(
+            "retries_exhausted",
+            await this.ScalarAsync<string>($"SELECT last_error FROM notification_outbox WHERE organization_id = '{a.Value}' AND id = '{exhausted}';").ConfigureAwait(true));
+        Assert.Equal(1, await this.StateAsync(b, otherOrganization).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task ExpireStalePushJobs_ThenClaim_ReturnsOnlyFreshRows()
     {
         (OrganizationId a, MemberId member, RoomId room) = await this.SeedOrganizationAsync("expc").ConfigureAwait(true);
         _ = await this.InsertOutboxAsync(a, member, room, 1, "2 hours", 1).ConfigureAwait(true);
         Guid fresh = await this.InsertOutboxAsync(a, member, room, 2, "10 minutes", 1).ConfigureAwait(true);
 
-        _ = await _store!.ExpireStalePushJobsAsync(a, TimeSpan.FromHours(1)).ConfigureAwait(true);
+        _ = await _store!.RecoverPushJobsAsync(a, TimeSpan.FromMinutes(5), TimeSpan.FromHours(1)).ConfigureAwait(true);
         IReadOnlyList<PushJob> claimed = await _store.ClaimPushJobsAsync(a, 100).ConfigureAwait(true);
 
         Assert.Equal(fresh, Assert.Single(claimed).Entry.Id);
