@@ -98,7 +98,6 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
         PostgresIdentityStores identityStore = new(_runtimeDataSource!);
         PostgresRoomStore roomStore = new(_runtimeDataSource!);
         PostgresRoomTimelineStore timelineStore = new(_runtimeDataSource!);
-        PostgresNotificationOutboxStore outboxStore = new(_runtimeDataSource!);
         DateTimeOffset now = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
 
         OrganizationId organizationA = OrganizationId.NewVersion7();
@@ -179,7 +178,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
             .SyncRoomDeltaAsync(organizationB, dmRoomId, malloryB, 0, 50)
             .ConfigureAwait(true);
         Assert.Empty(organizationBDelta);
-        Assert.Empty(await outboxStore.ListNotificationOutboxAsync(organizationB, 50).ConfigureAwait(true));
+        Assert.Empty(await this.OutboxRowsAsync(organizationB).ConfigureAwait(true));
 
         // Vietnamese FTS on message.search_tsv matches unaccented query under Organization A context.
         OrganizationDbSession session = await OrganizationDbSession
@@ -198,11 +197,16 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
         }
 
         // Notification outbox is populated and strictly contains no message text column.
-        IReadOnlyList<NotificationOutboxEntry> outbox = await outboxStore
-            .ListNotificationOutboxAsync(organizationA, 50)
-            .ConfigureAwait(true);
-        Assert.NotEmpty(outbox);
+        Assert.NotEmpty(await this.OutboxRowsAsync(organizationA).ConfigureAwait(true));
     }
+
+    // No WHERE organization_id on purpose: the assertions prove Row Level Security, not a predicate.
+    private Task<IReadOnlyList<(Guid Id, MemberId Member, RoomId Room)>> OutboxRowsAsync(OrganizationId organization)
+        => TenantScopedReader.QueryAsync(
+            _runtimeDataSource!,
+            organization,
+            "SELECT id, member_id, room_id FROM notification_outbox;",
+            static r => (r.GetGuid(0), new MemberId(r.GetGuid(1)), new RoomId(r.GetGuid(2))));
 
     private static async Task SeedActiveMemberAsync(
         PostgresIdentityStores identityStore,

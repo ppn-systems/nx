@@ -18,11 +18,14 @@ public sealed partial class StoreInterfaceCallerGuardTests
 {
     private static readonly string[] s_skippedDirectories = ["bin", "obj", ".git", "node_modules", "TestResults"];
 
-    // Key = Interface.Method, value = mandatory reason.
-    private static readonly Dictionary<string, string> s_allowList = new(StringComparer.Ordinal)
-    {
-        ["INotificationOutboxStore.ListNotificationOutboxAsync"] = "test observation seam; production reads this state through the push claim path (PostgresPushDeliveryStore.ClaimPushJobsAsync) and the notification_outbox SQL, never through this port; deleted by the follow-up prompt once ChatSql.cs and InMemoryChatStore.cs are free.",
-    };
+    // Key = Interface.Method, value = mandatory reason. Must stay empty: dead ports are deleted, not excused.
+    private static readonly Dictionary<string, string> s_allowList = new(StringComparer.Ordinal);
+
+    [Fact]
+    public void StoreInterfaceCallerAllowList_IsEmpty()
+        => Assert.True(
+            s_allowList.Count == 0,
+            "delete the dead method, its SQL and its double member instead of allow-listing it: " + string.Join(", ", s_allowList.Keys));
 
     [Fact]
     public void PushDevice_HasNoLastSuccessTracking()
@@ -60,6 +63,9 @@ public sealed partial class StoreInterfaceCallerGuardTests
     {
         Assert.Null(typeof(Nx.Abstractions.Persistence.Push.IPushDeliveryStore).GetMethod("ListActiveDevicesAsync"));
         Assert.Null(typeof(Nx.Abstractions.Persistence.Omnichannel.IRoutingSettingsStore).GetMethod("GetCycleAsync"));
+        Assert.Null(typeof(Nx.Abstractions.Persistence.Push.IPushDeliveryStore).Assembly.GetType("Nx.Abstractions.Persistence.INotificationOutboxStore"));
+        Assert.False(File.Exists(Path.Combine(RepositoryLayout.Root, "server/Nx.Abstractions/Persistence/INotificationOutboxStore.cs")));
+        Assert.False(File.Exists(Path.Combine(RepositoryLayout.Root, "server/Nx.Infrastructure/Persistence/Chat/PostgresNotificationOutboxStore.cs")));
 
         List<string> hits = [];
         foreach (string layer in new[] { "server", "satellites", "tests" })
@@ -74,6 +80,9 @@ public sealed partial class StoreInterfaceCallerGuardTests
                 string text = File.ReadAllText(file);
                 if (text.Contains("ListActiveDevicesAsync", StringComparison.Ordinal)
                     || text.Contains("GetCycleAsync", StringComparison.Ordinal)
+                    || text.Contains("INotificationOutboxStore", StringComparison.Ordinal)
+                    || text.Contains("PostgresNotificationOutboxStore", StringComparison.Ordinal)
+                    || text.Contains("ListNotificationOutbox", StringComparison.Ordinal)
                     || ListActiveDevicesConstant().IsMatch(text))
                 {
                     hits.Add(RepositoryLayout.Relative(file));
@@ -87,6 +96,11 @@ public sealed partial class StoreInterfaceCallerGuardTests
             RepositoryLayout.Root,
             "server/Nx.Infrastructure/Persistence/Omnichannel/PostgresAutoAssignStore.cs"));
         Assert.Contains("RoutingSessionQueries.ReadCycleAsync", autoAssign, StringComparison.Ordinal);
+
+        string pushStore = File.ReadAllText(Path.Combine(
+            RepositoryLayout.Root,
+            "server/Nx.Infrastructure/Persistence/Push/PostgresPushDeliveryStore.cs"));
+        Assert.Contains("NotificationOutboxEntry", pushStore, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -109,7 +123,7 @@ public sealed partial class StoreInterfaceCallerGuardTests
 
         Assert.True(
             result.Uncalled.Count == 0,
-            "Persistence-port methods without a production caller; delete the method, its SQL and its double member, or add an allow-list entry with a reason:\n"
+            "Persistence-port methods without a production caller; delete the method, its SQL and its double member, (the allow-list must stay empty):\n"
             + string.Join('\n', result.Uncalled));
         Assert.True(
             result.StaleAllowList.Count == 0,
