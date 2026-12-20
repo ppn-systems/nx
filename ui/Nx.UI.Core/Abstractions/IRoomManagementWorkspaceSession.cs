@@ -103,4 +103,15 @@ public interface IRoomManagementWorkspaceSession :
         string captionBody,
         QuoteReplyPreview? quoteReply,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Forwards an already stored attachment into <paramref name="roomId"/> without uploading: the server clones the stored object into
+    /// the destination room and the clone id equals <paramref name="clientMessageId"/>.
+    /// </summary>
+    Task<ChatMessageItem> ForwardAttachmentMessageAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        ChatAttachmentPreview attachment,
+        string captionBody,
+        CancellationToken ct = default);
 }

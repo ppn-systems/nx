@@ -15,6 +15,34 @@ internal static class StorageSql
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13);
         """;
 
+    internal const string CloneCommittedObject = $"""
+        INSERT INTO storage_object (
+            organization_id, id, uploader_id, room_id, purpose, object_key,
+            original_file_name, content_type, size_bytes, image_width, image_height,
+            status, created_at, committed_at)
+        SELECT $1, $3, $5, $4, purpose, object_key,
+               original_file_name, content_type, size_bytes, image_width, image_height,
+               {StorageObjectStatusCommitted}, $6, $6
+        FROM storage_object
+        WHERE organization_id = $1 AND id = $2
+          AND purpose = {StorageObjectPurposeChatAttachment}
+          AND status = {StorageObjectStatusCommitted}
+        ON CONFLICT (organization_id, id) DO NOTHING
+        RETURNING id;
+        """;
+
+    internal const string IsObjectReferencedByMessage = """
+        SELECT EXISTS (
+            SELECT 1 FROM message
+            WHERE organization_id = $1 AND attachment_object_id = $2);
+        """;
+
+    internal const string IsClientMessageAlreadySent = """
+        SELECT EXISTS (
+            SELECT 1 FROM message
+            WHERE organization_id = $1 AND sender_id = $2 AND client_msg_id = $3);
+        """;
+
     internal const string GetObjectById = """
         SELECT organization_id, id, uploader_id, room_id, purpose, object_key,
                original_file_name, content_type, size_bytes, image_width, image_height,
@@ -49,7 +77,12 @@ internal static class StorageSql
         """;
 
     internal const string ListObjectsPendingDeletion = $"""
-        SELECT s.id, s.object_key, s.purge_attempts
+        SELECT s.id, s.object_key, s.purge_attempts,
+               EXISTS (SELECT 1 FROM storage_object o
+                       WHERE o.organization_id = s.organization_id
+                         AND o.object_key = s.object_key
+                         AND o.id <> s.id
+                         AND o.status <> {StorageObjectStatusPendingDelete}) AS blob_shared
         FROM storage_object s
         WHERE s.organization_id = $1::uuid
           AND s.status = {StorageObjectStatusPendingDelete}

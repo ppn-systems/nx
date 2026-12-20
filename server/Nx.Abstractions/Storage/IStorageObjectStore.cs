@@ -13,7 +13,8 @@ namespace Nx.Abstractions.Storage;
 /// <param name="Id">Storage object id.</param>
 /// <param name="ObjectKey">Server-generated object key (never logged).</param>
 /// <param name="Attempts">Failed deletion attempts so far.</param>
-public sealed record PendingObjectDeletion(StorageObjectId Id, string ObjectKey, int Attempts);
+/// <param name="BlobShared">Whether another row that is not queued for deletion references the same object key (the blob must then be kept).</param>
+public sealed record PendingObjectDeletion(StorageObjectId Id, string ObjectKey, int Attempts, bool BlobShared);
 
 /// <summary>
 /// Organization-isolated persistence port for tracked S3 storage object metadata.
@@ -38,6 +39,39 @@ public interface IStorageObjectStore
         StorageObjectId objectId,
         MemberId uploaderId,
         System.DateTimeOffset committedAtUtc,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Clones a committed chat attachment row into <paramref name="destinationRoomId"/> under <paramref name="cloneObjectId"/>
+    /// (same object key and metadata, uploader <paramref name="uploaderId"/>, status committed). Returns <see langword="false"/> when the source is
+    /// missing, in another organization, not committed or not a chat attachment, or when <paramref name="cloneObjectId"/> already exists.
+    /// </summary>
+    Task<bool> CloneCommittedObjectAsync(
+        OrganizationId organizationId,
+        StorageObjectId sourceObjectId,
+        StorageObjectId cloneObjectId,
+        RoomId destinationRoomId,
+        MemberId uploaderId,
+        System.DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Whether any chat message of <paramref name="organizationId"/> references <paramref name="objectId"/> as its attachment.
+    /// A referenced object that is sent again (even into its own room) must be cloned so every message owns its own row.
+    /// </summary>
+    Task<bool> IsObjectReferencedByMessageAsync(
+        OrganizationId organizationId,
+        StorageObjectId objectId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Whether <paramref name="senderId"/> already has a message with <paramref name="clientMessageId"/> in <paramref name="organizationId"/>
+    /// (the append dedupe key). A retry of such a send must not clone or otherwise write anything.
+    /// </summary>
+    Task<bool> IsClientMessageAlreadySentAsync(
+        OrganizationId organizationId,
+        MemberId senderId,
+        System.Guid clientMessageId,
         CancellationToken ct = default);
 
     /// <summary>Lists every organization identifier (global registry read; used only by the pending-object sweep).</summary>

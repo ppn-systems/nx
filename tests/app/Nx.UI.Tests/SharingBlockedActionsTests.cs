@@ -95,6 +95,52 @@ public sealed class SharingBlockedActionsTests
     }
 
     [Fact]
+    public async Task ForwardMessageToRooms_FileMessageSourceRoomBlocked_SendsNothing()
+    {
+        Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.Vm.ShareModal.Open(h.Message(2), [.. h.Rooms], []);
+            h.Vm.ShareModal.FilteredTargets.First(t => t.RoomId == s_roomB).IsSelected = true;
+
+            await h.Vm.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = h.Session.DidNotReceive().SendMessageAsync(
+                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>());
+            _ = h.Session.DidNotReceive().ForwardAttachmentMessageAsync(
+                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<ChatAttachmentPreview>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Fact]
+    public async Task OpenShareModal_FileMessage_ActiveRoomBlocked_DoesNotOpen()
+    {
+        Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.Entry(2).ShareCommand!.Execute(null);
+
+            Assert.False(h.Vm.ShareModal.IsOpen);
+        }
+    }
+
+    [Fact]
+    public async Task SharedMediaEntry_CanForward_FollowsSharingBlocked()
+    {
+        Harness blocked = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
+        await using (blocked.Vm.ConfigureAwait(true))
+        {
+            Assert.False(blocked.Vm.SharedMedia.Files.First().CanForward);
+        }
+
+        Harness open = await Harness.CreateAsync(blocked: false).ConfigureAwait(true);
+        await using (open.Vm.ConfigureAwait(true))
+        {
+            Assert.True(open.Vm.SharedMedia.Files.First().CanForward);
+        }
+    }
+
+    [Fact]
     public async Task OpenShareModal_ActiveRoomBlocked_DoesNotOpen()
     {
         Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
@@ -439,6 +485,8 @@ public sealed class SharingBlockedActionsTests
             _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>([9, 9, 9]));
             _ = session.SendMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>())
                 .Returns(call => Task.FromResult(Msg(99, call.ArgAt<Guid>(0), call.ArgAt<string>(2))));
+            _ = session.ForwardAttachmentMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<ChatAttachmentPreview>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .Returns(call => Task.FromResult(Msg(98, call.ArgAt<Guid>(0), call.ArgAt<string>(3), call.ArgAt<ChatAttachmentPreview>(2))));
             IFilePickerService filePicker = Substitute.For<IFilePickerService>();
             _ = filePicker.SaveFileAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>()).Returns(true);
             _ = filePicker.SaveFileWithPathAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>()).Returns("/tmp/x");

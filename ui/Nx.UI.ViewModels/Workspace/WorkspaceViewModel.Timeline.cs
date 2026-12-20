@@ -214,23 +214,40 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        string forwardedBody = !string.IsNullOrWhiteSpace(sourceMessage.Body)
-            ? sourceMessage.Body
-            : (sourceMessage.Attachment?.FileName ?? string.Empty);
+        ChatAttachmentPreview? attachment = sourceMessage.Attachment is { ObjectId: var objectId } && objectId != Guid.Empty
+            ? sourceMessage.Attachment
+            : null;
+        bool sourceIsInternal = _cache.FindRoom(sourceMessage.RoomId) is { ExternalChannel: ExternalChannelKind.None };
+        string caption = sourceMessage.Body ?? string.Empty;
 
         for (int i = 0; i < targetRoomIds.Count; i++)
         {
             Guid targetRoomId = targetRoomIds[i];
-            if (!string.IsNullOrWhiteSpace(forwardedBody))
+            bool targetIsInternal = _cache.FindRoom(targetRoomId) is { ExternalChannel: ExternalChannelKind.None };
+            if (attachment is not null && sourceIsInternal && targetIsInternal)
             {
-                ChatMessageItem sent = await _session.SendMessageAsync(
+                ChatMessageItem forwarded = await _session.ForwardAttachmentMessageAsync(
                     targetRoomId,
                     Guid.CreateVersion7(),
-                    forwardedBody,
-                    quoteReply: null,
-                    isInternalNote: false,
-                    mentionIds: []).ConfigureAwait(true);
-                this.AppendOrReplaceMessage(targetRoomId, sent);
+                    attachment,
+                    caption).ConfigureAwait(true);
+                this.AppendOrReplaceMessage(targetRoomId, forwarded);
+            }
+            else
+            {
+                // Omnichannel objects are not forwardable files (the server rejects them): keep the text-only fallback.
+                string forwardedBody = !string.IsNullOrWhiteSpace(caption) ? caption : (attachment?.FileName ?? string.Empty);
+                if (!string.IsNullOrWhiteSpace(forwardedBody))
+                {
+                    ChatMessageItem sent = await _session.SendMessageAsync(
+                        targetRoomId,
+                        Guid.CreateVersion7(),
+                        forwardedBody,
+                        quoteReply: null,
+                        isInternalNote: false,
+                        mentionIds: []).ConfigureAwait(true);
+                    this.AppendOrReplaceMessage(targetRoomId, sent);
+                }
             }
 
             if (!string.IsNullOrWhiteSpace(descriptionText))

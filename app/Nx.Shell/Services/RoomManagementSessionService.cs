@@ -231,6 +231,14 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         CancellationToken ct = default)
         => _attachments.SendAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
 
+    public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        ChatAttachmentPreview attachment,
+        string captionBody,
+        CancellationToken ct = default)
+        => _attachments.ForwardAsync(roomId, clientMessageId, attachment, captionBody, ct);
+
     public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
         => _objectTransfer.DownloadBytesAsync(objectId, ct);
 

@@ -184,6 +184,15 @@ public sealed partial class SocketWorkspaceSession
         => _roomManagement.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
 
     /// <inheritdoc />
+    public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        ChatAttachmentPreview attachment,
+        string captionBody,
+        CancellationToken ct = default)
+        => _roomManagement.ForwardAttachmentMessageAsync(roomId, clientMessageId, attachment, captionBody, ct);
+
+    /// <inheritdoc />
     public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
         => _roomManagement.DownloadObjectBytesAsync(objectId, ct);
 

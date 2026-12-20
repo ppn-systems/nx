@@ -195,16 +195,102 @@ public sealed class RoomMessagingService : IRoomMessagingService
                 return new SendMessageResult { Status = OpStatus.Invalid };
             }
 
-            attachmentObj = await _storageStore
+            StorageObjectRecord? referenced = await _storageStore
                 .GetObjectAsync(context.OrganizationId, attachmentId, ct)
                 .ConfigureAwait(false);
-            if (attachmentObj?.Purpose == StorageObjectPurpose.OmniMedia
-                || !StorageDomainPolicy.IsValidCommittedObject(
-                    attachmentObj,
-                    StorageObjectPurpose.ChatAttachment,
-                    command.RoomId))
+
+            // A retry of a send that already committed is resolved by the append dedupe; it must never clone or authorize anything again.
+            bool alreadySent = referenced is not null
+                && await _storageStore
+                    .IsClientMessageAlreadySentAsync(context.OrganizationId, context.MemberId, command.ClientMessageId, ct)
+                    .ConfigureAwait(false);
+            bool referencedByMessage = !alreadySent
+                && referenced is { RoomId: { } ownRoomId }
+                && ownRoomId == command.RoomId
+                && await _storageStore.IsObjectReferencedByMessageAsync(context.OrganizationId, referenced.Id, ct).ConfigureAwait(false);
+            if (!alreadySent && referenced is { RoomId: { } sourceRoomId } && (sourceRoomId != command.RoomId || referencedByMessage))
             {
-                return new SendMessageResult { Status = OpStatus.Invalid };
+                // A different room's object is a forward candidate: authorize against the source room before anything is written.
+                RoomRecord? sourceRoom = await _roomStore
+                    .GetRoomAsync(context.OrganizationId, sourceRoomId, ct)
+                    .ConfigureAwait(false);
+                RoomMemberRecord? sourceMembership = sourceRoom is null
+                    ? null
+                    : await _roomStore
+                        .GetRoomMemberAsync(context.OrganizationId, sourceRoomId, context.MemberId, ct)
+                        .ConfigureAwait(false);
+
+                AttachmentForwardDecision decision = AttachmentForwardPolicy.Evaluate(new AttachmentForwardFacts(
+                    context.OrganizationId,
+                    referenced,
+                    command.RoomId,
+                    sourceRoom is not null,
+                    sourceMembership is not null,
+                    sourceRoom?.IsSharingBlocked ?? false,
+                    referencedByMessage));
+                OpStatus? refusal = decision switch
+                {
+                    AttachmentForwardDecision.Allowed => null,
+                    AttachmentForwardDecision.ObjectUnavailable
+                        or AttachmentForwardDecision.SourceRoomUnavailable
+                        or AttachmentForwardDecision.SourceNotMember => OpStatus.NotFound,
+                    AttachmentForwardDecision.SourceSharingBlocked => OpStatus.Forbidden,
+                    AttachmentForwardDecision.NotAForward => OpStatus.Invalid,
+                    AttachmentForwardDecision.WrongPurpose => OpStatus.Invalid,
+                    _ => OpStatus.Invalid,
+                };
+                if (refusal is { } refusedStatus)
+                {
+                    return new SendMessageResult { Status = refusedStatus };
+                }
+
+                // The clone id is the client message id, so an idempotent retry reuses the same clone row.
+                StorageObjectId cloneId = new(command.ClientMessageId);
+                _ = await _storageStore
+                    .CloneCommittedObjectAsync(
+                        context.OrganizationId,
+                        referenced.Id,
+                        cloneId,
+                        command.RoomId,
+                        context.MemberId,
+                        _time.GetUtcNow(),
+                        ct)
+                    .ConfigureAwait(false);
+                StorageObjectRecord? clone = await _storageStore
+                    .GetObjectAsync(context.OrganizationId, cloneId, ct)
+                    .ConfigureAwait(false);
+                if (clone is null
+                    || clone.RoomId != command.RoomId
+                    || clone.Status != StorageObjectStatus.Committed
+                    || clone.Purpose != StorageObjectPurpose.ChatAttachment
+                    || !string.Equals(clone.ObjectKey, referenced.ObjectKey, StringComparison.Ordinal))
+                {
+                    return new SendMessageResult { Status = OpStatus.Invalid };
+                }
+
+                attachmentObj = clone;
+            }
+            else if (alreadySent)
+            {
+                attachmentObj = referenced;
+            }
+            else if (referenced is null)
+            {
+                // A missing row and another organization's row are indistinguishable here (organization-scoped lookup) and never confirm existence.
+                return new SendMessageResult { Status = OpStatus.NotFound };
+            }
+            else
+            {
+                if (referenced.Purpose == StorageObjectPurpose.OmniMedia
+                    || !StorageDomainPolicy.IsValidCommittedObject(
+                        referenced,
+                        StorageObjectPurpose.ChatAttachment,
+                        command.RoomId))
+                {
+                    return new SendMessageResult { Status = OpStatus.Invalid };
+                }
+
+                attachmentObj = referenced;
             }
         }
 
