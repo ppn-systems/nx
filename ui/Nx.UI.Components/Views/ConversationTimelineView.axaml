@@ -120,7 +120,7 @@
                                       Height="12"
                                       Foreground="{DynamicResource Nx.TextMuted}" />
                             <Button.Flyout>
-                                <Flyout Placement="BottomEdgeAlignedLeft" VerticalOffset="4">
+                                <Flyout Placement="BottomEdgeAlignedLeft" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
                                     <Border Width="210"
                                             Background="{DynamicResource Nx.SidebarBg}"
                                             BorderBrush="{DynamicResource Nx.BorderStrong}"

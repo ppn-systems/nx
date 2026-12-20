@@ -35,6 +35,32 @@ public sealed class MessageAreaVisualStructureTests
         Assert.Equal(1, CountOf(icons, "x:Key=\"Nx.Icon.DeliveryDouble\""));
     }
 
+    [Fact]
+    public void MessageAreaFlyouts_UseFlushPresenterTheme()
+    {
+        string[] files =
+        [
+            Path.Combine(Components, "Views", "ConversationListView.axaml"),
+            Path.Combine(Components, "Views", "ConversationTimelineView.axaml"),
+            Path.Combine(Components, "Controls", "ReactionPickerControl.axaml"),
+        ];
+        foreach (string file in files)
+        {
+            string text = File.ReadAllText(file);
+            int index = text.IndexOf("<Flyout ", StringComparison.Ordinal);
+            Assert.True(index >= 0, file + " must declare a Flyout.");
+            while (index >= 0)
+            {
+                int end = text.IndexOf('>', index);
+                string tag = text[index..end];
+                Assert.True(
+                    tag.Contains("FlyoutPresenterTheme=\"{DynamicResource Nx.FlyoutPresenter.Flush}\"", StringComparison.Ordinal),
+                    Path.GetFileName(file) + ": " + tag);
+                index = text.IndexOf("<Flyout ", end, StringComparison.Ordinal);
+            }
+        }
+    }
+
     private static int CountOf(string text, string needle)
     {
         int count = 0;
