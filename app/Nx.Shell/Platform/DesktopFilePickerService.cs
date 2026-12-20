@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -15,6 +16,19 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
 namespace Nx.Shell.Platform;
+
+/// <summary>Platform families the file-manager and default-app launches are built for.</summary>
+internal enum FileManagerPlatform
+{
+    /// <summary>Windows (Explorer).</summary>
+    Windows,
+
+    /// <summary>macOS (Finder).</summary>
+    MacOS,
+
+    /// <summary>Linux (xdg-open).</summary>
+    Linux,
+}
 
 /// <summary>
 /// Avalonia <see cref="IStorageProvider"/> implementation of <see cref="IFilePickerService"/>.
@@ -30,17 +44,34 @@ public sealed class DesktopFilePickerService : IFilePickerService
     private readonly Func<TopLevel?> _topLevelProvider;
     private readonly Action<string>? _onFileRejected;
     private readonly Func<string> _tooLargeMessage;
+    private readonly Func<ProcessStartInfo, bool> _startProcess;
+    private int _revealInFlight;
 
     /// <summary>Initializes a new <see cref="DesktopFilePickerService"/>.</summary>
     /// <param name="topLevelProvider">Resolves the window that hosts the storage provider.</param>
     /// <param name="onFileRejected">Receives the localized "file too large" message when a pick is rejected before it is read.</param>
     /// <param name="tooLargeMessage">Supplies the localized <c>AttachmentTooLarge</c> text.</param>
     public DesktopFilePickerService(Func<TopLevel?> topLevelProvider, Action<string>? onFileRejected = null, Func<string>? tooLargeMessage = null)
+        : this(topLevelProvider, onFileRejected, tooLargeMessage, startProcess: null)
+    {
+    }
+
+    /// <summary>Initializes a new <see cref="DesktopFilePickerService"/> with an observable process-launch seam.</summary>
+    /// <param name="topLevelProvider">Resolves the window that hosts the storage provider.</param>
+    /// <param name="onFileRejected">Receives the localized "file too large" message when a pick is rejected before it is read.</param>
+    /// <param name="tooLargeMessage">Supplies the localized <c>AttachmentTooLarge</c> text.</param>
+    /// <param name="startProcess">Launches a process and returns whether it started; <see langword="null"/> starts a real OS process.</param>
+    internal DesktopFilePickerService(
+        Func<TopLevel?> topLevelProvider,
+        Action<string>? onFileRejected,
+        Func<string>? tooLargeMessage,
+        Func<ProcessStartInfo, bool>? startProcess)
     {
         ArgumentNullException.ThrowIfNull(topLevelProvider);
         _topLevelProvider = topLevelProvider;
         _onFileRejected = onFileRejected;
         _tooLargeMessage = tooLargeMessage ?? (() => string.Empty);
+        _startProcess = startProcess ?? StartProcessDefault;
     }
 
     /// <inheritdoc />
@@ -268,6 +299,22 @@ public sealed class DesktopFilePickerService : IFilePickerService
         string? existingLocalPath = null,
         CancellationToken ct = default)
     {
+        string? targetPath = await this.SaveToDownloadsAsync(suggestedFileName, data, existingLocalPath, ct).ConfigureAwait(true);
+        if (targetPath is not null)
+        {
+            this.RevealInFileManager(targetPath);
+        }
+
+        return targetPath;
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> SaveToDownloadsAsync(
+        string suggestedFileName,
+        byte[] data,
+        string? existingLocalPath = null,
+        CancellationToken ct = default)
+    {
         ArgumentNullException.ThrowIfNull(suggestedFileName);
         ArgumentNullException.ThrowIfNull(data);
 
@@ -296,8 +343,20 @@ public sealed class DesktopFilePickerService : IFilePickerService
             await File.WriteAllBytesAsync(targetPath, data, ct).ConfigureAwait(true);
         }
 
-        RevealInFileManager(targetPath);
         return targetPath;
+    }
+
+    /// <inheritdoc />
+    public Task<bool> OpenInDefaultAppAsync(string localPath, CancellationToken ct = default)
+    {
+        _ = ct;
+        if (string.IsNullOrWhiteSpace(localPath) || !File.Exists(localPath))
+        {
+            return Task.FromResult(false);
+        }
+
+        ProcessStartInfo? info = BuildOpenStartInfo(localPath, CurrentPlatform());
+        return Task.FromResult(info is not null && this.TryStart(info));
     }
 
     private static string BuildUniqueFilePath(string directory, string fileName)
@@ -322,45 +381,101 @@ public sealed class DesktopFilePickerService : IFilePickerService
         return Path.Combine(directory, $"{stem}-{Guid.NewGuid():N}{ext}");
     }
 
-    private static void RevealInFileManager(string filePath)
+    /// <summary>Builds the "show this file in the file manager" launch; Windows uses CreateProcess (never ShellExecute) so Explorer opens one window.</summary>
+    internal static ProcessStartInfo? BuildRevealStartInfo(string filePath, FileManagerPlatform platform)
+    {
+        string? folder = Path.GetDirectoryName(filePath);
+        return platform switch
+        {
+            FileManagerPlatform.Windows => new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"/select,\"{filePath}\"",
+                UseShellExecute = false,
+            },
+            FileManagerPlatform.MacOS => new ProcessStartInfo
+            {
+                FileName = "open",
+                Arguments = $"-R \"{filePath}\"",
+                UseShellExecute = false,
+            },
+            FileManagerPlatform.Linux when !string.IsNullOrWhiteSpace(folder) => new ProcessStartInfo
+            {
+                FileName = "xdg-open",
+                Arguments = $"\"{folder}\"",
+                UseShellExecute = false,
+            },
+            _ => null,
+        };
+    }
+
+    /// <summary>Builds the "open with the default application" launch.</summary>
+    internal static ProcessStartInfo? BuildOpenStartInfo(string filePath, FileManagerPlatform platform)
+        => platform switch
+        {
+            FileManagerPlatform.Windows => new ProcessStartInfo
+            {
+                FileName = filePath,
+                UseShellExecute = true,
+            },
+            FileManagerPlatform.MacOS => new ProcessStartInfo
+            {
+                FileName = "open",
+                Arguments = $"\"{filePath}\"",
+                UseShellExecute = false,
+            },
+            FileManagerPlatform.Linux => new ProcessStartInfo
+            {
+                FileName = "xdg-open",
+                Arguments = $"\"{filePath}\"",
+                UseShellExecute = false,
+            },
+            _ => null,
+        };
+
+    private static FileManagerPlatform CurrentPlatform()
+        => OperatingSystem.IsWindows()
+            ? FileManagerPlatform.Windows
+            : OperatingSystem.IsMacOS() ? FileManagerPlatform.MacOS : FileManagerPlatform.Linux;
+
+    private static bool StartProcessDefault(ProcessStartInfo info)
+    {
+        using Process? process = Process.Start(info);
+        return process is not null;
+    }
+
+    private bool TryStart(ProcessStartInfo info)
     {
         try
         {
-            if (OperatingSystem.IsWindows())
+            return _startProcess(info);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or Win32Exception)
+        {
+            // Ignore OS launch failures on headless or restricted environments.
+            return false;
+        }
+    }
+
+    private void RevealInFileManager(string filePath)
+    {
+        // A reveal requested while another is still launching is dropped, never queued.
+        if (Interlocked.CompareExchange(ref _revealInFlight, 1, 0) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            ProcessStartInfo? info = BuildRevealStartInfo(filePath, CurrentPlatform());
+            if (info is not null)
             {
-                using Process? process = Process.Start(new ProcessStartInfo
-                {
-                    FileName = "explorer.exe",
-                    Arguments = $"/select,\"{filePath}\"",
-                    UseShellExecute = true,
-                });
-            }
-            else if (OperatingSystem.IsMacOS())
-            {
-                using Process? process = Process.Start(new ProcessStartInfo
-                {
-                    FileName = "open",
-                    Arguments = $"-R \"{filePath}\"",
-                    UseShellExecute = false,
-                });
-            }
-            else if (OperatingSystem.IsLinux())
-            {
-                string? folder = Path.GetDirectoryName(filePath);
-                if (!string.IsNullOrWhiteSpace(folder))
-                {
-                    using Process? process = Process.Start(new ProcessStartInfo
-                    {
-                        FileName = "xdg-open",
-                        Arguments = $"\"{folder}\"",
-                        UseShellExecute = false,
-                    });
-                }
+                _ = this.TryStart(info);
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
+        finally
         {
-            // Ignore OS file manager launch failures on headless or restricted environments.
+            _ = Interlocked.Exchange(ref _revealInFlight, 0);
         }
     }
 
