@@ -228,6 +228,53 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetContact_ChainOfTwoMerges_ResolvesToRootWithOnlyTheRootsConversationsOrderedById()
+    {
+        Fixture f = await this.SeedFixtureAsync("mergechain").ConfigureAwait(true);
+        Guid contactA = (await _stores!.Conversations.GetConversationAsync(f.Organization, f.C1).ConfigureAwait(true))!.ContactId;
+        Guid contactB = (await _stores.Conversations.GetConversationAsync(f.Organization, f.C2).ConfigureAwait(true))!.ContactId;
+        Guid contactC = (await _stores.Conversations.GetConversationAsync(f.Organization, f.C3).ConfigureAwait(true))!.ContactId;
+
+        // Give the root a second conversation, then chain A -> B -> C.
+        await this.ExecAsync($"UPDATE omni_conversation SET contact_id = '{contactC}' WHERE organization_id = '{f.Organization.Value}' AND id = '{f.C4}';").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_contact SET merged_into_id = '{contactB}' WHERE organization_id = '{f.Organization.Value}' AND id = '{contactA}';").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_contact SET merged_into_id = '{contactC}' WHERE organization_id = '{f.Organization.Value}' AND id = '{contactB}';").ConfigureAwait(true);
+
+        ContactProfile root = (await _query!.GetContactAsync(f.Organization, contactC).ConfigureAwait(true))!;
+        Guid[] expected = [.. new[] { f.C3, f.C4 }.OrderBy(id => id)];
+        Assert.Equal(expected, root.ConversationIds);
+
+        foreach (Guid start in new[] { contactA, contactB })
+        {
+            ContactProfile viaChain = (await _query.GetContactAsync(f.Organization, start).ConfigureAwait(true))!;
+            Assert.Equal(contactC, viaChain.Id);
+            Assert.Equal(expected, viaChain.ConversationIds);
+            Assert.Equal(root.DisplayName, viaChain.DisplayName);
+            Assert.Equal(root.Phone, viaChain.Phone);
+            Assert.Equal(root.PhoneSource, viaChain.PhoneSource);
+            Assert.Equal(root.AvatarObjectId, viaChain.AvatarObjectId);
+            Assert.Equal(root.UpdatedAt, viaChain.UpdatedAt);
+        }
+    }
+
+    [Fact]
+    public async Task GetContact_ContactWithoutConversations_ReturnsEmptyConversationIds()
+    {
+        Fixture f = await this.SeedFixtureAsync("noconv").ConfigureAwait(true);
+        Guid emptied = (await _stores!.Conversations.GetConversationAsync(f.Organization, f.C5).ConfigureAwait(true))!.ContactId;
+        Guid other = (await _stores.Conversations.GetConversationAsync(f.Organization, f.C1).ConfigureAwait(true))!.ContactId;
+        await this.ExecAsync($"UPDATE omni_conversation SET contact_id = '{other}' WHERE organization_id = '{f.Organization.Value}' AND id = '{f.C5}';").ConfigureAwait(true);
+
+        ContactProfile profile = (await _query!.GetContactAsync(f.Organization, emptied).ConfigureAwait(true))!;
+        Assert.Equal(emptied, profile.Id);
+        Assert.NotNull(profile.ConversationIds);
+        Assert.Empty(profile.ConversationIds);
+
+        OrganizationId foreign = await this.SeedOrganizationAsync("noconv-other").ConfigureAwait(true);
+        Assert.Null(await _query.GetContactAsync(foreign, emptied).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task GetRows_EqualsGetConversationSummary_ForEveryField_WithAndWithoutRoutingSettings()
     {
         Fixture f = await this.SeedFixtureAsync("rowsparity").ConfigureAwait(true);
