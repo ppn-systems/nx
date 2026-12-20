@@ -1,0 +1,157 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime.Ports;
+using Nx.Satellites.Runtime.Internal;
+
+namespace Nx.Satellites.Runtime.Outbound;
+
+/// <summary>
+/// Claim, lease and release mechanics of the outbound queue, shared by every connector. It never inspects provider data,
+/// account state, channel kind or job kind: that is the <see cref="IMessageSender"/> adapter's business.
+/// </summary>
+public sealed class OutboundDeliveryLoop
+{
+    private readonly IOutboundJobStore _jobs;
+    private readonly IMessageSender _sender;
+    private readonly OutboundJobLedger _ledger;
+    private readonly ILogger _logger;
+    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _accountGates = new();
+
+    /// <summary>Creates the loop.</summary>
+    public OutboundDeliveryLoop(IOutboundJobStore jobs, IMessageSender sender, OutboundJobLedger ledger, ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(jobs);
+        ArgumentNullException.ThrowIfNull(sender);
+        ArgumentNullException.ThrowIfNull(ledger);
+        ArgumentNullException.ThrowIfNull(logger);
+        _jobs = jobs;
+        _sender = sender;
+        _ledger = ledger;
+        _logger = logger;
+    }
+
+    /// <summary>Claims and delivers due jobs of one account.</summary>
+    public async Task ProcessAccountAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
+    {
+        SemaphoreSlim gate = _accountGates.GetOrAdd(channelAccountId, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            OutboundReclaimResult reclaimed = await _jobs
+                .ReclaimStaleOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLease, OutboundDeliveryPolicy.SendLease, OutboundDeliveryPolicy.MaxAttempts, ct)
+                .ConfigureAwait(false);
+            if (reclaimed.Requeued > 0 || reclaimed.Failed > 0)
+            {
+                _logger.OutboundJobsReclaimed(channelAccountId, reclaimed.Requeued, reclaimed.Failed);
+            }
+
+            IReadOnlyList<OutboundJobRecord> jobs = await _jobs
+                .ClaimOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLimit, ct)
+                .ConfigureAwait(false);
+            if (jobs.Count == 0)
+            {
+                return;
+            }
+
+            List<OutboundJobRecord> unfinished = [.. jobs];
+            try
+            {
+                IMessageSendBatch batch = await _sender.BeginBatchAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
+                foreach (OutboundJobRecord job in jobs)
+                {
+                    await this.DeliverGuardedAsync(organizationId, batch, job, ct).ConfigureAwait(false);
+                    _ = unfinished.Remove(job);
+                }
+            }
+            finally
+            {
+                if (unfinished.Count > 0)
+                {
+                    await this.ReleaseUnfinishedAsync(organizationId, channelAccountId, unfinished).ConfigureAwait(false);
+                }
+            }
+        }
+        finally
+        {
+            _ = gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Fails every pending job of an account that is logged out. Never reads a token and never calls the provider.
+    /// Only for accounts that are not active.
+    /// </summary>
+    public async Task FailPendingAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
+    {
+        SemaphoreSlim gate = _accountGates.GetOrAdd(channelAccountId, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            IReadOnlyList<OutboundJobRecord> jobs = await _jobs
+                .ClaimOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLimit, ct)
+                .ConfigureAwait(false);
+            if (jobs.Count == 0)
+            {
+                return;
+            }
+
+            await _jobs
+                .FailOutboundJobsAsync(organizationId, [.. jobs.Select(static j => j.Id)], "account_not_active", ct)
+                .ConfigureAwait(false);
+            _logger.PendingJobsFailed(channelAccountId, jobs.Count);
+        }
+        finally
+        {
+            _ = gate.Release();
+        }
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: the release must never mask the original outcome.")]
+    private async Task ReleaseUnfinishedAsync(OrganizationId organizationId, Guid channelAccountId, List<OutboundJobRecord> unfinished)
+    {
+        try
+        {
+            Guid[] ids = [.. unfinished.Select(static j => j.Id)];
+            await _jobs.ReleaseUnstartedOutboundJobsAsync(organizationId, ids, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.OutboundReleaseFailed(channelAccountId, ex.GetType().Name);
+        }
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Per-job fault barrier: one faulting job must not strand the rest of the batch.")]
+    private async Task DeliverGuardedAsync(OrganizationId organizationId, IMessageSendBatch batch, OutboundJobRecord job, CancellationToken ct)
+    {
+        OutboundAttempt attempt = new(job);
+        try
+        {
+            await batch.DeliverAsync(job, attempt, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _logger.JobFaulted(job.Id, ex.GetType().Name);
+            try
+            {
+                // After the provider call started the outcome is unknown: never retried automatically (at-most-once).
+                await _ledger.FailAsync(organizationId, job, "internal_error", !attempt.SendStarted, ct).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                _logger.FailRecordingFailed(job.Id, failure.GetType().Name);
+            }
+        }
+    }
+}

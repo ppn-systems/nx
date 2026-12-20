@@ -1,0 +1,197 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime.Outbound;
+using Nx.Satellites.Runtime.Ports;
+using Nx.Satellites.TestDoubles;
+using Xunit;
+
+namespace Nx.Satellites.Runtime.Tests;
+
+public sealed class OutboundDeliveryLoopTests
+{
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
+    private readonly Guid _account = Guid.CreateVersion7();
+    private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
+    private readonly CapturingLogger _logger = new();
+    private readonly ScriptedSender _sender = new();
+
+    [Fact]
+    public async Task Reclaim_IsLoggedOnlyWhenSomethingWasRecovered()
+    {
+        _ = this.Claim();
+        OutboundDeliveryLoop loop = this.Create();
+
+        await loop.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+        Assert.DoesNotContain(_logger.Lines, static l => l.Contains("Recovered stale", StringComparison.Ordinal));
+
+        _ = _jobs.ReclaimStaleOutboundJobsAsync(_organization, _account, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new OutboundReclaimResult(2, 1));
+        await loop.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+        Assert.Contains(_logger.Lines, static l => l.Contains("2 requeued, 1 failed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task CancelledMidBatch_ReleasesUnstartedJobsWithANonCancelledToken()
+    {
+        OutboundJobRecord first = this.Claim(2)[0];
+        using CancellationTokenSource cts = new();
+        _sender.OnDeliver = async (job, _, ct) =>
+        {
+            await cts.CancelAsync().ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+        };
+        CancellationToken released = default;
+        _ = _jobs.ReleaseUnstartedOutboundJobsAsync(_organization, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Do<CancellationToken>(t => released = t)).Returns(Task.CompletedTask);
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.Create().ProcessAccountAsync(_organization, _account, cts.Token)).ConfigureAwait(true);
+
+        _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(_organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Any(i => i == first.Id)), Arg.Any<CancellationToken>());
+        Assert.False(released.CanBeCanceled && released.IsCancellationRequested);
+        Assert.Equal(CancellationToken.None, released);
+    }
+
+    [Fact]
+    public async Task FaultingJob_DoesNotStrandTheRestAndIsFailedRetryableBeforeSendStarted()
+    {
+        IReadOnlyList<OutboundJobRecord> claimed = this.Claim(2);
+        List<Guid> delivered = [];
+        _sender.OnDeliver = (job, _, _) =>
+        {
+            delivered.Add(job.Id);
+            return job.Id == claimed[0].Id ? throw new InvalidOperationException("boom") : Task.CompletedTask;
+        };
+
+        await this.Create().ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        Assert.Equal([claimed[0].Id, claimed[1].Id], delivered);
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, claimed[0].Id, "internal_error", Arg.Is<DateTimeOffset?>(d => d != null), Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceive().ReleaseUnstartedOutboundJobsAsync(Arg.Any<OrganizationId>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task FaultingJobAfterSendStarted_IsFailedNonRetryable()
+    {
+        OutboundJobRecord job = this.Claim()[0];
+        _ = _jobs.MarkOutboundSendStartedAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(true);
+        _sender.OnDeliver = async (j, attempt, ct) =>
+        {
+            Assert.True(await new OutboundJobLedger(_jobs, _time, _logger).TryStartSendAsync(_organization, attempt, ct).ConfigureAwait(false));
+            throw new InvalidOperationException("boom");
+        };
+
+        await this.Create().ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "internal_error", null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SameAccount_PassesNeverOverlap()
+    {
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult<IReadOnlyList<OutboundJobRecord>>([TestJob()]));
+        int running = 0;
+        int maxRunning = 0;
+        _sender.OnDeliver = async (_, _, _) =>
+        {
+            int now = Interlocked.Increment(ref running);
+            int seen;
+            while ((seen = Volatile.Read(ref maxRunning)) < now && Interlocked.CompareExchange(ref maxRunning, now, seen) != seen)
+            {
+            }
+
+            await Task.Delay(30, CancellationToken.None).ConfigureAwait(false);
+            _ = Interlocked.Decrement(ref running);
+        };
+        OutboundDeliveryLoop loop = this.Create();
+
+        await Task.WhenAll(loop.ProcessAccountAsync(_organization, _account, default), loop.ProcessAccountAsync(_organization, _account, default), loop.ProcessAccountAsync(_organization, _account, default)).ConfigureAwait(true);
+
+        Assert.Equal(1, maxRunning);
+    }
+
+    [Fact]
+    public async Task FailPending_ClaimsThenFailsOnceInOneCall()
+    {
+        IReadOnlyList<OutboundJobRecord> claimed = this.Claim(3);
+
+        await this.Create().FailPendingAsync(_organization, _account, default).ConfigureAwait(true);
+
+        _ = _jobs.Received(1).FailOutboundJobsAsync(_organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 3 && ids.Any(i => i == claimed[2].Id)), "account_not_active", Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceive().FailOutboundJobAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>());
+        Assert.Equal(0, _sender.BatchCount);
+    }
+
+    [Fact]
+    public async Task BeginBatchThrows_StillReleasesClaimedJobs()
+    {
+        IReadOnlyList<OutboundJobRecord> claimed = this.Claim(2);
+        _sender.BeginThrows = true;
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => this.Create().ProcessAccountAsync(_organization, _account, default)).ConfigureAwait(true);
+
+        _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(_organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Any(i => i == claimed[0].Id)), Arg.Any<CancellationToken>());
+    }
+
+    private static OutboundJobRecord TestJob(Guid? account = null)
+        => new()
+        {
+            OrganizationId = OrganizationId.NewVersion7(),
+            Id = Guid.CreateVersion7(),
+            ChannelAccountId = account ?? Guid.CreateVersion7(),
+            ConversationId = Guid.CreateVersion7(),
+            MessageId = Guid.CreateVersion7(),
+            State = OutboundJobState.Sending,
+            Attempts = 1,
+            Kind = OutboundJobKind.Send,
+        };
+
+    private OutboundDeliveryLoop Create()
+        => new(_jobs, _sender, new OutboundJobLedger(_jobs, _time, _logger), _logger);
+
+    private IReadOnlyList<OutboundJobRecord> Claim(int count = 1)
+    {
+        List<OutboundJobRecord> list = [];
+        for (int i = 0; i < count; i++)
+        {
+            list.Add(TestJob(_account));
+        }
+
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(list);
+        return list;
+    }
+
+    private sealed class ScriptedSender : IMessageSender
+    {
+        public Func<OutboundJobRecord, OutboundAttempt, CancellationToken, Task> OnDeliver { get; set; } = static (_, _, _) => Task.CompletedTask;
+
+        public bool BeginThrows { get; set; }
+
+        public int BatchCount { get; private set; }
+
+        public ChannelKind Kind => ChannelKind.FacebookPage;
+
+        public Task<IMessageSendBatch> BeginBatchAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
+        {
+            this.BatchCount++;
+            return this.BeginThrows ? throw new InvalidOperationException("begin") : Task.FromResult<IMessageSendBatch>(new Batch(this));
+        }
+
+        private sealed class Batch(ScriptedSender owner) : IMessageSendBatch
+        {
+            public Task DeliverAsync(OutboundJobRecord job, OutboundAttempt attempt, CancellationToken ct) => owner.OnDeliver(job, attempt, ct);
+        }
+    }
+}
