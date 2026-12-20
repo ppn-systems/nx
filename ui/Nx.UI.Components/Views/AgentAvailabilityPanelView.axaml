@@ -19,7 +19,9 @@
                            TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource Nx.Accent}" />
+                    <Ellipse IsVisible="{Binding AgentStatus.IsOwnAvailable}" Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource Nx.Success}" />
+                    <Ellipse IsVisible="{Binding AgentStatus.IsOwnAway}" Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource Nx.Warning}" />
+                    <Ellipse IsVisible="{Binding AgentStatus.IsOwnLocked}" Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource Nx.Danger}" />
                     <TextBlock x:Name="OwnAvailableText"
                                IsVisible="{Binding AgentStatus.IsOwnAvailable}"
                                Text="{Binding L.AgentAvailabilityAvailable}"
@@ -39,7 +41,8 @@
             </Grid>
 
             <Grid ColumnDefinitions="*,6,*">
-                <ToggleButton x:Name="AvailableChoice"
+                <RadioButton x:Name="AvailableChoice"
+                              GroupName="AgentAvailabilityChoice"
                               Grid.Column="0"
                               HorizontalAlignment="Stretch"
                               HorizontalContentAlignment="Center"
@@ -48,7 +51,8 @@
                               IsChecked="{Binding AgentStatus.IsOwnAvailable, Mode=OneWay}"
                               Command="{Binding AgentStatus.SetAvailableCommand}"
                               IsEnabled="{Binding AgentStatus.CanChangeOwn}" />
-                <ToggleButton x:Name="AwayChoice"
+                <RadioButton x:Name="AwayChoice"
+                              GroupName="AgentAvailabilityChoice"
                               Grid.Column="2"
                               HorizontalAlignment="Stretch"
                               HorizontalContentAlignment="Center"

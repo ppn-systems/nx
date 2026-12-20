@@ -7,11 +7,12 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
-using Avalonia.Threading;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
@@ -94,8 +95,8 @@ public sealed class AgentAvailabilityPanelViewTests
             Assert.True(Border(view).IsVisible);
             Assert.True(Named<TextBlock>(view, "OwnAvailableText").IsVisible);
             Assert.Equal(vm.L.AgentAvailabilityAvailable, Named<TextBlock>(view, "OwnAvailableText").Text);
-            ToggleButton available = Named<ToggleButton>(view, "AvailableChoice");
-            ToggleButton away = Named<ToggleButton>(view, "AwayChoice");
+            RadioButton available = Named<RadioButton>(view, "AvailableChoice");
+            RadioButton away = Named<RadioButton>(view, "AwayChoice");
             Assert.True(available.IsChecked);
             Assert.False(away.IsChecked);
             Assert.True(available.IsEnabled);
@@ -107,8 +108,8 @@ public sealed class AgentAvailabilityPanelViewTests
     public Task Panel_Locked_DisablesChoicesAndShowsLockedText()
         => RunAsync(true, [OmnichannelPermissions.Read], [Row(SessionHarness.Me, AgentAvailability.Locked)], (vm, view, _) =>
         {
-            Assert.False(Named<ToggleButton>(view, "AvailableChoice").IsEnabled);
-            Assert.False(Named<ToggleButton>(view, "AwayChoice").IsEnabled);
+            Assert.False(Named<RadioButton>(view, "AvailableChoice").IsEnabled);
+            Assert.False(Named<RadioButton>(view, "AwayChoice").IsEnabled);
             TextBlock locked = Named<TextBlock>(view, "LockedByManagerText");
             Assert.True(locked.IsVisible);
             Assert.Equal("Quản lý đã khóa nhận khách. Liên hệ quản lý để mở lại.", locked.Text);
@@ -121,14 +122,116 @@ public sealed class AgentAvailabilityPanelViewTests
     public Task Panel_ClickAway_CallsClientOnceWithAway()
         => RunAsync(true, [OmnichannelPermissions.Read], [Row(SessionHarness.Me, AgentAvailability.Available)], async (vm, view, client) =>
         {
-            ToggleButton away = Named<ToggleButton>(view, "AwayChoice");
-            Assert.True(away.Command!.CanExecute(null));
-            away.Command.Execute(null);
+            RadioButton away = Named<RadioButton>(view, "AwayChoice");
+            Click(away);
             await Task.Yield();
             Pump();
             Assert.Equal([AgentAvailability.Away], client.SetCalls);
             Assert.True(vm.AgentStatus.IsOwnAway);
+            Assert.True(away.IsChecked);
+            Assert.False(Named<RadioButton>(view, "AvailableChoice").IsChecked);
         });
+
+    [Fact]
+    public Task Panel_ClickSelectedChoice_StaysCheckedAndDoesNotCallClient()
+        => RunAsync(true, [OmnichannelPermissions.Read], [Row(SessionHarness.Me, AgentAvailability.Available)], async (vm, view, client) =>
+        {
+            RadioButton available = Named<RadioButton>(view, "AvailableChoice");
+            Click(available);
+            Click(available);
+            await Task.Yield();
+            Pump();
+            Assert.True(available.IsChecked);
+            Assert.False(Named<RadioButton>(view, "AwayChoice").IsChecked);
+            Assert.True(vm.AgentStatus.IsOwnAvailable);
+            Assert.Empty(client.SetCalls);
+        });
+
+    [Fact]
+    public Task Panel_FailureLines_ShowOnlyTheMatchingText()
+        => RunAsync(true, [OmnichannelPermissions.Read], [Row(SessionHarness.Me, AgentAvailability.Available)], (vm, view, _) =>
+        {
+            TextBlock forbidden = Named<TextBlock>(view, "ForbiddenText");
+            TextBlock failed = Named<TextBlock>(view, "FailedText");
+            Assert.False(forbidden.IsVisible);
+            Assert.False(failed.IsVisible);
+
+            vm.AgentStatus.LastFailure = AgentAvailabilityFailure.Forbidden;
+            Pump();
+            Assert.True(forbidden.IsVisible);
+            Assert.False(failed.IsVisible);
+            Assert.Equal(vm.L.AgentAvailabilityForbidden, forbidden.Text);
+
+            vm.AgentStatus.LastFailure = AgentAvailabilityFailure.Failed;
+            Pump();
+            Assert.False(forbidden.IsVisible);
+            Assert.True(failed.IsVisible);
+            Assert.Equal(vm.L.AgentAvailabilityFailed, failed.Text);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task Panel_OfflineRow_ShowsOfflineTextAndHasNoOfflineControl()
+        => RunAsync(
+            true,
+            [OmnichannelPermissions.Read, OmnichannelPermissions.Assign],
+            [Row(SessionHarness.Me, AgentAvailability.Available), Row(s_lan, AgentAvailability.Away, online: false)],
+            (vm, view, _) =>
+            {
+                ItemsControl list = Named<ItemsControl>(view, "TeamList");
+                List<TextBlock> offline = [.. list.GetLogicalDescendants().OfType<TextBlock>().Where(t => t.Text == vm.L.AgentAvailabilityOffline && t.IsEffectivelyVisible)];
+                TextBlock offlineText = Assert.Single(offline);
+                Assert.True(offlineText.IsEffectivelyVisible);
+                List<RadioButton> choices = [.. view.GetLogicalDescendants().OfType<RadioButton>()];
+                Assert.Equal(2, choices.Count);
+                Assert.DoesNotContain(choices, c => Equals(c.Content, vm.L.AgentAvailabilityOffline));
+                Assert.DoesNotContain(view.GetLogicalDescendants().OfType<Button>(), b => b is not RadioButton);
+                return Task.CompletedTask;
+            });
+
+    [Fact]
+    public Task ConversationList_HostsPanelOnlyInOmnichannel_AndKeepsRowOrder()
+        => RunAsync(
+            true,
+            [OmnichannelPermissions.Read],
+            [Row(SessionHarness.Me, AgentAvailability.Available)],
+            (vm, view, _) =>
+            {
+                ConversationListView list = new() { DataContext = vm };
+                Window window = HeadlessWindows.Track(new Window { Width = 360, Height = 700, Content = list });
+                window.Show();
+                try
+                {
+                    vm.ActiveSection = WorkspaceSection.InternalChat;
+                    Pump();
+                    AgentAvailabilityPanelView panel = list.GetLogicalDescendants().OfType<AgentAvailabilityPanelView>().Single();
+                    Assert.False(panel.IsVisible);
+
+                    vm.ActiveSection = WorkspaceSection.Omnichannel;
+                    Pump();
+                    Assert.True(panel.IsVisible);
+
+                    Grid grid = Assert.IsType<Grid>(panel.GetLogicalParent());
+                    Border notice = grid.Children.OfType<Border>().Single();
+                    Button strangers = grid.Children.OfType<Button>().Single(b => b.Name == "StrangersSummaryRow");
+                    ListBox conversations = grid.Children.OfType<ListBox>().Single(b => b.Name == "ConversationsListBox");
+                    Assert.Equal(4, grid.RowDefinitions.Count);
+                    Assert.Equal(0, Grid.GetRow(panel));
+                    Assert.Equal(1, Grid.GetRow(notice));
+                    Assert.Equal(2, Grid.GetRow(strangers));
+                    Assert.Equal(3, Grid.GetRow(conversations));
+
+                    vm.ActiveSection = WorkspaceSection.InternalChat;
+                    Pump();
+                    Assert.False(panel.IsVisible);
+                }
+                finally
+                {
+                    window.Close();
+                }
+
+                return Task.CompletedTask;
+            });
 
     [Fact]
     public Task Panel_TeamHidden_WithoutAssignPermission()
@@ -195,6 +298,15 @@ public sealed class AgentAvailabilityPanelViewTests
     private static T Named<T>(AgentAvailabilityPanelView view, string name)
         where T : Control
         => view.GetLogicalDescendants().OfType<T>().First(c => c.Name == name);
+
+    private static void Click(Control control)
+    {
+        Window window = Assert.IsType<Window>(TopLevel.GetTopLevel(control));
+        Point center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(center, MouseButton.Left);
+        window.MouseUp(center, MouseButton.Left);
+        Pump();
+    }
 
     private static void Pump()
     {
