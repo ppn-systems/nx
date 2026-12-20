@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Internal;
-using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Omnichannel;
@@ -156,30 +155,16 @@ internal sealed class ZaloMediaRehoster : IDisposable
     private async Task<RehostedMedia?> StoreAsync(OrganizationId organizationId, MediaDownloadResult download, string fileName, string kindName, CancellationToken ct)
     {
         StorageObjectId objectId = StorageObjectId.NewVersion7();
-        string key = StorageDomainPolicy.BuildObjectKey(organizationId, StorageObjectPurpose.OmniMedia, objectId);
         (int width, int height) = MediaSniffer.TryGetDimensions(download.Bytes, download.ContentType);
         string safeName = SafeFileName(fileName, download.ContentType);
+        StorageObjectRecord record = StorageDomainPolicy.NewCommittedOmniMedia(
+            organizationId, objectId, safeName, download.ContentType, download.Bytes.Length, width, height, _time.GetUtcNow());
         try
         {
-            await _blobs.PutAsync(key, download.Bytes, download.ContentType, ct).ConfigureAwait(false);
+            await _blobs.PutAsync(record.ObjectKey, download.Bytes, download.ContentType, ct).ConfigureAwait(false);
             await _media.InsertOmniMediaObjectAsync(
                 organizationId,
-                new StorageObjectRecord
-                {
-                    OrganizationId = organizationId,
-                    Id = objectId,
-                    UploaderId = default,
-                    Purpose = StorageObjectPurpose.OmniMedia,
-                    ObjectKey = key,
-                    OriginalFileName = safeName,
-                    ContentType = download.ContentType,
-                    SizeBytes = download.Bytes.Length,
-                    ImageWidth = width,
-                    ImageHeight = height,
-                    Status = StorageObjectStatus.Committed,
-                    CreatedAt = _time.GetUtcNow(),
-                    CommittedAt = _time.GetUtcNow(),
-                },
+                record,
                 ct).ConfigureAwait(false);
         }
         catch (MediaStorageException)

@@ -62,70 +62,57 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ConnectorCommandRecord>> ClaimConnectorCommandsAsync(
+    public async Task<ConnectorCommandClaim> ClaimConnectorCommandsAsync(
         OrganizationId organizationId,
         ChannelKind kind,
         int limit,
+        TimeSpan expireGrace,
         CancellationToken ct = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        ArgumentOutOfRangeException.ThrowIfLessThan(expireGrace, TimeSpan.Zero);
 
         OrganizationDbSession session = await OrganizationDbSession
             .OpenAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.ClaimConnectorCommands, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, (short)kind);
-            Add(cmd, limit);
+            int expired = 0;
+            using (NpgsqlCommand expire = new(OmnichannelSql.ExpireStaleConnectorCommands, session.Connection, session.Transaction))
+            {
+                Add(expire, organizationId.Value);
+                Add(expire, (short)kind);
+                Add(expire, expireGrace.TotalSeconds);
+
+                NpgsqlDataReader expiredReader = await expire.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (expiredReader.ConfigureAwait(false))
+                {
+                    while (await expiredReader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        expired++;
+                    }
+                }
+            }
 
             List<ConnectorCommandRecord> rows = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
+            using (NpgsqlCommand claim = new(OmnichannelSql.ClaimConnectorCommands, session.Connection, session.Transaction))
             {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                Add(claim, organizationId.Value);
+                Add(claim, (short)kind);
+                Add(claim, limit);
+
+                NpgsqlDataReader reader = await claim.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
                 {
-                    rows.Add(await OmnichannelDataReaderMapper.ReadCommandAsync(reader, ct).ConfigureAwait(false));
+                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        rows.Add(await OmnichannelDataReaderMapper.ReadCommandAsync(reader, ct).ConfigureAwait(false));
+                    }
                 }
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return rows;
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task<int> ExpireStaleConnectorCommandsAsync(
-        OrganizationId organizationId,
-        ChannelKind kind,
-        TimeSpan grace,
-        CancellationToken ct = default)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(grace, TimeSpan.Zero);
-
-        OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
-            .ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ExpireStaleConnectorCommands);
-            Add(first, organizationId.Value);
-            Add(first, (short)kind);
-            Add(first, grace.TotalSeconds);
-
-            int expired = 0;
-            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    expired++;
-                }
-            }
-
-            await session.CommitAsync(ct).ConfigureAwait(false);
-            return expired;
+            return new ConnectorCommandClaim(rows, expired);
         }
     }
 

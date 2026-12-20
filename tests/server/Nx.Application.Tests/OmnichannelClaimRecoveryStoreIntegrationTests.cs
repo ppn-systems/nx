@@ -201,7 +201,7 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
     }
 
     [Fact]
-    public async Task ExpireStaleConnectorCommands_ExpiresRunningAndOverduePending_OnlyForOwnOrganization()
+    public async Task ClaimConnectorCommands_ExpiresRunningAndOverduePending_OnlyForOwnOrganization()
     {
         Seeded a = await this.SeedConversationAsync("cmd-a").ConfigureAwait(true);
         Seeded b = await this.SeedConversationAsync("cmd-b").ConfigureAwait(true);
@@ -211,9 +211,10 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
         Guid fresh = await this.InsertCommandAsync(a.Organization, 2, "now() + interval '5 minutes'").ConfigureAwait(true);
         Guid otherOrganization = await this.InsertCommandAsync(b.Organization, 2, "now() - interval '5 minutes'").ConfigureAwait(true);
 
-        int expired = await _stores!.Commands.ExpireStaleConnectorCommandsAsync(a.Organization, ChannelKind.ZaloPersonal, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        ConnectorCommandClaim claim = await _stores!.Commands.ClaimConnectorCommandsAsync(a.Organization, ChannelKind.ZaloPersonal, 10, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
 
-        Assert.Equal(2, expired);
+        Assert.Equal(2, claim.Expired);
+        Assert.Empty(claim.Commands);
         foreach (Guid id in new[] { runningOverdue, pendingOverdue })
         {
             Assert.Equal(5, await this.ScalarAsync<short>($"SELECT state FROM omni_connector_command WHERE id = '{id}';").ConfigureAwait(true));
@@ -224,6 +225,25 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
         {
             Assert.Equal(2, await this.ScalarAsync<short>($"SELECT state FROM omni_connector_command WHERE id = '{id}';").ConfigureAwait(true));
         }
+    }
+
+    [Fact]
+    public async Task ClaimConnectorCommands_ExpiresStaleAndClaimsFreshPending_InOneCall()
+    {
+        Seeded a = await this.SeedConversationAsync("cmd-one-a").ConfigureAwait(true);
+        Seeded b = await this.SeedConversationAsync("cmd-one-b").ConfigureAwait(true);
+        Guid overdue = await this.InsertCommandAsync(a.Organization, 1, "now() - interval '5 minutes'").ConfigureAwait(true);
+        Guid freshPending = await this.InsertCommandAsync(a.Organization, 1, "now() + interval '5 minutes'").ConfigureAwait(true);
+        Guid otherOrganization = await this.InsertCommandAsync(b.Organization, 1, "now() + interval '5 minutes'").ConfigureAwait(true);
+
+        ConnectorCommandClaim claim = await _stores!.Commands.ClaimConnectorCommandsAsync(a.Organization, ChannelKind.ZaloPersonal, 10, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+
+        Assert.Equal(1, claim.Expired);
+        ConnectorCommandRecord claimed = Assert.Single(claim.Commands);
+        Assert.Equal(freshPending, claimed.Id);
+        Assert.Equal(5, await this.ScalarAsync<short>($"SELECT state FROM omni_connector_command WHERE id = '{overdue}';").ConfigureAwait(true));
+        Assert.Equal(2, await this.ScalarAsync<short>($"SELECT state FROM omni_connector_command WHERE id = '{freshPending}';").ConfigureAwait(true));
+        Assert.Equal(1, await this.ScalarAsync<short>($"SELECT state FROM omni_connector_command WHERE id = '{otherOrganization}';").ConfigureAwait(true));
     }
 
     private async Task<Guid> InsertCommandAsync(OrganizationId organization, int state, string expiresAtSql)

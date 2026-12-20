@@ -31,16 +31,8 @@ namespace Nx.Connector.Zalo.Outbound;
 /// </summary>
 internal sealed class ZaloOutboundSender
 {
-    internal const int ClaimLimit = 20;
-    private const int MaxAttempts = 4;
-
     /// <summary>Default deadline of one provider call; below Zalo.Net's 100 s HttpClient default so its host failover cannot re-send.</summary>
     internal static readonly TimeSpan DefaultCallTimeout = TimeSpan.FromSeconds(30);
-
-    private static readonly TimeSpan s_claimLease = TimeSpan.FromMinutes(15);
-    private static readonly TimeSpan s_sendLease = TimeSpan.FromMinutes(10);
-
-    private static readonly TimeSpan[] s_retryDelays = [TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(10)];
 
     private readonly IOutboundJobStore _jobs;
     private readonly IMessageActionStore _actions;
@@ -97,9 +89,6 @@ internal sealed class ZaloOutboundSender
         _callTimeout = callTimeout ?? DefaultCallTimeout;
     }
 
-    /// <summary>The claim lease after which never-started jobs of a still-held batch would be requeued.</summary>
-    internal static TimeSpan ClaimLease => s_claimLease;
-
     /// <summary>Claims and delivers due jobs of one account.</summary>
     public async Task ProcessAccountAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
     {
@@ -108,7 +97,7 @@ internal sealed class ZaloOutboundSender
         try
         {
             OutboundReclaimResult reclaimed = await _jobs
-                .ReclaimStaleOutboundJobsAsync(organizationId, channelAccountId, s_claimLease, s_sendLease, MaxAttempts, ct)
+                .ReclaimStaleOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLease, OutboundDeliveryPolicy.SendLease, OutboundDeliveryPolicy.MaxAttempts, ct)
                 .ConfigureAwait(false);
             if (reclaimed.Requeued > 0 || reclaimed.Failed > 0)
             {
@@ -116,7 +105,7 @@ internal sealed class ZaloOutboundSender
             }
 
             IReadOnlyList<OutboundJobRecord> jobs = await _jobs
-                .ClaimOutboundJobsAsync(organizationId, channelAccountId, ClaimLimit, ct)
+                .ClaimOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLimit, ct)
                 .ConfigureAwait(false);
             if (jobs.Count == 0)
             {
@@ -158,7 +147,7 @@ internal sealed class ZaloOutboundSender
         try
         {
             IReadOnlyList<OutboundJobRecord> jobs = await _jobs
-                .ClaimOutboundJobsAsync(organizationId, channelAccountId, ClaimLimit, ct)
+                .ClaimOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLimit, ct)
                 .ConfigureAwait(false);
             if (jobs.Count == 0)
             {
@@ -260,13 +249,7 @@ internal sealed class ZaloOutboundSender
 
         // The part decides what this job sends: a text part never touches the attachment its message holds, and an attachment
         // part sends the file alone (its text is a separate job). Only a whole message carries a caption in the same call.
-        bool sendsAttachment = dispatch.Part switch
-        {
-            OutboundPart.Attachment => true,
-            OutboundPart.Text => false,
-            OutboundPart.Whole => dispatch.AttachmentObjectId is not null,
-            _ => dispatch.AttachmentObjectId is not null,
-        };
+        bool sendsAttachment = OutboundDeliveryPolicy.SendsAttachment(dispatch.Part, dispatch.AttachmentObjectId);
         string? caption = dispatch.Part == OutboundPart.Whole && !string.IsNullOrWhiteSpace(dispatch.Body) ? dispatch.Body : null;
 
         OutboundAttachment? attachment = null;
@@ -499,11 +482,7 @@ internal sealed class ZaloOutboundSender
 
     private async Task FailAsync(OrganizationId organizationId, OutboundJobRecord job, string reason, bool retryable, CancellationToken ct)
     {
-        DateTimeOffset? retryAt = null;
-        if (retryable && job.Attempts < MaxAttempts)
-        {
-            retryAt = _time.GetUtcNow() + s_retryDelays[Math.Clamp(job.Attempts - 1, 0, s_retryDelays.Length - 1)];
-        }
+        DateTimeOffset? retryAt = OutboundDeliveryPolicy.NextAttemptAt(_time.GetUtcNow(), job.Attempts, retryable);
 
         await _jobs.FailOutboundJobAsync(organizationId, job.Id, reason, retryAt, ct).ConfigureAwait(false);
         _logger.OutboundFinished(job.Id, retryAt is null ? "failed:" + reason : "retry:" + reason);

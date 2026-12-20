@@ -198,7 +198,7 @@ public sealed class ZaloMessageActionTests : IDisposable
 
     private ZaloCommandProcessor Processor(params ConnectorCommandRecord[] commands)
     {
-        _ = _commands.ClaimConnectorCommandsAsync(_organization, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(commands);
+        _ = _commands.ClaimConnectorCommandsAsync(_organization, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns(new ConnectorCommandClaim(commands, 0));
         return new ZaloCommandProcessor(
             _accounts,
             _commands,

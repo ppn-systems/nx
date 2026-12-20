@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Internal;
-using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Omnichannel;
@@ -87,31 +86,16 @@ internal sealed class MessengerMediaRehoster
         }
 
         StorageObjectId objectId = StorageObjectId.NewVersion7();
-        string key = StorageDomainPolicy.BuildObjectKey(organizationId, StorageObjectPurpose.OmniMedia, objectId);
         string fileName = MediaFileName.DefaultFor(contentType);
         (int width, int height) = MediaSniffer.TryGetDimensions(download.Bytes, contentType);
+        StorageObjectRecord record = StorageDomainPolicy.NewCommittedOmniMedia(
+            organizationId, objectId, fileName, contentType, download.Bytes.Length, width, height, _time.GetUtcNow());
         try
         {
-            await _blobs.PutAsync(key, download.Bytes, contentType, ct).ConfigureAwait(false);
-            DateTimeOffset now = _time.GetUtcNow();
+            await _blobs.PutAsync(record.ObjectKey, download.Bytes, contentType, ct).ConfigureAwait(false);
             await _media.InsertOmniMediaObjectAsync(
                 organizationId,
-                new StorageObjectRecord
-                {
-                    OrganizationId = organizationId,
-                    Id = objectId,
-                    UploaderId = default,
-                    Purpose = StorageObjectPurpose.OmniMedia,
-                    ObjectKey = key,
-                    OriginalFileName = fileName,
-                    ContentType = contentType,
-                    SizeBytes = download.Bytes.Length,
-                    ImageWidth = width,
-                    ImageHeight = height,
-                    Status = StorageObjectStatus.Committed,
-                    CreatedAt = now,
-                    CommittedAt = now,
-                },
+                record,
                 ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is MediaStorageException or DbException)

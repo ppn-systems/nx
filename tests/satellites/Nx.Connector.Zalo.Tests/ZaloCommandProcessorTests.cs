@@ -53,6 +53,22 @@ public sealed class ZaloCommandProcessorTests : IDisposable
     }
 
     [Fact]
+    public async Task ProcessOrganization_ClaimsAndExpiresThroughOneStoreCall()
+    {
+        OrganizationId organization = OrganizationId.NewVersion7();
+        IConnectorCommandStore store = Substitute.For<IConnectorCommandStore>();
+        _ = store.ClaimConnectorCommandsAsync(organization, ChannelKind.ZaloPersonal, 10, TimeSpan.FromSeconds(60), Arg.Any<CancellationToken>())
+            .Returns(new ConnectorCommandClaim([], 2));
+        ZaloCommandProcessor processor = new(
+            _db.Accounts, store, Substitute.For<IZaloClientFactory>(), _api, _protector, _runtimes, new FakeTimeProvider(), NullLogger.Instance, audit: _audit);
+
+        await processor.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
+
+        _ = store.Received(1).ClaimConnectorCommandsAsync(organization, ChannelKind.ZaloPersonal, 10, TimeSpan.FromSeconds(60), Arg.Any<CancellationToken>());
+        _ = Assert.Single(store.ReceivedCalls());
+    }
+
+    [Fact]
     public async Task QrLogin_CreatesEncryptedAccount_AndTerminalResultHasNoQrImage()
     {
         OrganizationId organization = await _db.SeedOrganizationAsync().ConfigureAwait(true);
