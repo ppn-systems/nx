@@ -48,7 +48,8 @@ internal static class ChatComposition
         ILogger logger,
         IStorageObjectStore? storageStore = null,
         IOrganizationStore? organizations = null,
-        IRoomPresenceNotifier? presence = null)
+        IRoomPresenceNotifier? presence = null,
+        ChatReceiptsSettingCache? receiptsCache = null)
     {
         ArgumentNullException.ThrowIfNull(stores);
 
@@ -66,7 +67,7 @@ internal static class ChatComposition
         RoomInvitationService invitations = new(stores.Invitations, stores.Rooms, memberDirectory, realtime, realtime, time, stores.Preferences);
         ContactRelationshipService contacts = new(stores.Friendships, stores.DirectMessagePolicy, stores.Invitations, memberDirectory, realtime, invitations, time);
         RoomOverseeService oversee = new(stores.Oversee, memberDirectory, time);
-        RoomPresenceService roomPresence = new(stores.Rooms, memberDirectory, organizationStore, presenceNotifier);
+        RoomPresenceService roomPresence = new(stores.Rooms, memberDirectory, organizationStore, presenceNotifier, receiptsCache);
         RoomMessageActionService messageActions = new(stores.Rooms, stores.Mutations, memberDirectory, realtime, time, logger);
         RoomReactionService reactions = new(stores.Rooms, stores.Reactions, memberDirectory, realtime, time, logger);
         return new ChatServices

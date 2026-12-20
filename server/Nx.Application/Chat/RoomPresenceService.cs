@@ -28,13 +28,15 @@ public sealed class RoomPresenceService : IRoomPresenceService
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IOrganizationStore? _organizations;
     private readonly IRoomPresenceNotifier? _notifier;
+    private readonly ChatReceiptsSettingCache? _receiptsCache;
 
     /// <summary>Initializes a new <see cref="RoomPresenceService"/>.</summary>
     public RoomPresenceService(
         IRoomStore roomStore,
         IMemberDirectoryReader memberDirectory,
         IOrganizationStore? organizations,
-        IRoomPresenceNotifier? notifier)
+        IRoomPresenceNotifier? notifier,
+        ChatReceiptsSettingCache? receiptsCache = null)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
@@ -43,6 +45,7 @@ public sealed class RoomPresenceService : IRoomPresenceService
         _memberDirectory = memberDirectory;
         _organizations = organizations;
         _notifier = notifier;
+        _receiptsCache = receiptsCache;
     }
 
     /// <inheritdoc />
@@ -127,6 +130,11 @@ public sealed class RoomPresenceService : IRoomPresenceService
 
     private async Task<bool> ReceiptsEnabledAsync(OrganizationId organizationId, CancellationToken ct)
     {
+        if (_receiptsCache is not null)
+        {
+            return await _receiptsCache.IsEnabledAsync(organizationId, ct).ConfigureAwait(false);
+        }
+
         if (_organizations is null)
         {
             return false;
