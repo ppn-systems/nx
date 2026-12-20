@@ -18,6 +18,9 @@ namespace Nx.Server.TestDoubles;
 public sealed class InMemoryStorageObjectStore : IStorageObjectStore
 {
     private readonly Lock _gate = new();
+    private int _claimStatements;
+    private int _completeStatements;
+    private int _failureStatements;
     private readonly Dictionary<(OrganizationId OrganizationId, StorageObjectId ObjectId), StorageObjectRecord> _objects = [];
     private readonly Dictionary<(OrganizationId OrganizationId, StorageObjectId ObjectId), (int Attempts, DateTimeOffset NextAttemptAt)> _deletionQueue = [];
 
@@ -162,25 +165,46 @@ public sealed class InMemoryStorageObjectStore : IStorageObjectStore
         }
     }
 
+    /// <summary>Statements a real store would run to claim expired pending rows (asserted by the round-trip tests).</summary>
+    public int ClaimStatementCount => Volatile.Read(ref _claimStatements);
+
+    /// <summary>Statements a real store would run to complete confirmed deletions (asserted by the round-trip tests).</summary>
+    public int CompleteStatementCount => Volatile.Read(ref _completeStatements);
+
+    /// <summary>Statements a real store would run to record failed deletions (asserted by the round-trip tests).</summary>
+    public int FailureStatementCount => Volatile.Read(ref _failureStatements);
+
     /// <inheritdoc />
-    public Task<bool> DeleteExpiredPendingObjectAsync(
+    public Task<IReadOnlyList<StorageObjectId>> DeleteExpiredPendingObjectsAsync(
         OrganizationId organizationId,
-        StorageObjectId objectId,
+        IReadOnlyList<StorageObjectId> objectIds,
         DateTimeOffset createdBeforeUtc,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(objectIds);
         _ = ct;
+        List<StorageObjectId> removed = [];
+        if (objectIds.Count == 0)
+        {
+            return Task.FromResult<IReadOnlyList<StorageObjectId>>(removed);
+        }
+
+        _ = Interlocked.Increment(ref _claimStatements);
         lock (_gate)
         {
-            if (_objects.TryGetValue((organizationId, objectId), out StorageObjectRecord? record)
-                && record.Status == StorageObjectStatus.Pending
-                && record.CreatedAt < createdBeforeUtc)
+            foreach (StorageObjectId id in objectIds)
             {
-                return Task.FromResult(_objects.Remove((organizationId, objectId)));
+                if (_objects.TryGetValue((organizationId, id), out StorageObjectRecord? record)
+                    && record.Status == StorageObjectStatus.Pending
+                    && record.CreatedAt < createdBeforeUtc
+                    && _objects.Remove((organizationId, id)))
+                {
+                    removed.Add(id);
+                }
             }
-
-            return Task.FromResult(false);
         }
+
+        return Task.FromResult<IReadOnlyList<StorageObjectId>>(removed);
     }
 
     /// <summary>Test helper: number of object rows of <paramref name="organizationId"/>.</summary>
@@ -240,38 +264,58 @@ public sealed class InMemoryStorageObjectStore : IStorageObjectStore
     }
 
     /// <inheritdoc />
-    public Task<bool> CompleteObjectDeletionAsync(OrganizationId organizationId, StorageObjectId objectId, CancellationToken ct = default)
+    public Task<int> CompleteObjectDeletionsAsync(OrganizationId organizationId, IReadOnlyList<StorageObjectId> objectIds, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(objectIds);
         _ = ct;
+        if (objectIds.Count == 0)
+        {
+            return Task.FromResult(0);
+        }
+
+        _ = Interlocked.Increment(ref _completeStatements);
+        int removed = 0;
         lock (_gate)
         {
-            if (_objects.TryGetValue((organizationId, objectId), out StorageObjectRecord? record)
-                && record.Status == StorageObjectStatus.PendingDelete)
+            foreach (StorageObjectId id in objectIds)
             {
-                _ = _deletionQueue.Remove((organizationId, objectId));
-                return Task.FromResult(_objects.Remove((organizationId, objectId)));
+                if (_objects.TryGetValue((organizationId, id), out StorageObjectRecord? record)
+                    && record.Status == StorageObjectStatus.PendingDelete)
+                {
+                    _ = _deletionQueue.Remove((organizationId, id));
+                    if (_objects.Remove((organizationId, id)))
+                    {
+                        removed++;
+                    }
+                }
             }
-
-            return Task.FromResult(false);
         }
+
+        return Task.FromResult(removed);
     }
 
     /// <inheritdoc />
-    public Task RecordObjectDeletionFailureAsync(
-        OrganizationId organizationId,
-        StorageObjectId objectId,
-        DateTimeOffset nextAttemptUtc,
-        CancellationToken ct = default)
+    public Task RecordObjectDeletionFailuresAsync(OrganizationId organizationId, IReadOnlyList<ObjectDeletionRetry> retries, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(retries);
         _ = ct;
-        lock (_gate)
+        if (retries.Count == 0)
         {
-            if (_deletionQueue.TryGetValue((organizationId, objectId), out (int Attempts, DateTimeOffset NextAttemptAt) state))
-            {
-                _deletionQueue[(organizationId, objectId)] = (state.Attempts + 1, nextAttemptUtc);
-            }
-
             return Task.CompletedTask;
         }
+
+        _ = Interlocked.Increment(ref _failureStatements);
+        lock (_gate)
+        {
+            foreach (ObjectDeletionRetry retry in retries)
+            {
+                if (_deletionQueue.TryGetValue((organizationId, retry.Id), out (int Attempts, DateTimeOffset NextAttemptAt) state))
+                {
+                    _deletionQueue[(organizationId, retry.Id)] = (state.Attempts + 1, retry.NextAttemptUtc);
+                }
+            }
+        }
+
+        return Task.CompletedTask;
     }
 }
