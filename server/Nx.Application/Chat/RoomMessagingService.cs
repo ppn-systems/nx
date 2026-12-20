@@ -38,6 +38,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
     private readonly IRoomSendPrecheckStore _sendPrecheckStore;
     private readonly IOrganizationStore? _organizations;
     private readonly IRoomPresenceNotifier? _presence;
+    private readonly ChatReceiptsSettingCache? _receiptsCache;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
@@ -52,7 +53,8 @@ public sealed class RoomMessagingService : IRoomMessagingService
         IStorageObjectStore? storageStore,
         IRoomSendPrecheckStore sendPrecheckStore,
         IOrganizationStore? organizations = null,
-        IRoomPresenceNotifier? presence = null)
+        IRoomPresenceNotifier? presence = null,
+        ChatReceiptsSettingCache? receiptsCache = null)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(timelineStore);
@@ -72,6 +74,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
         _sendPrecheckStore = sendPrecheckStore;
         _organizations = organizations;
         _presence = presence;
+        _receiptsCache = receiptsCache;
     }
 
     /// <inheritdoc />
@@ -346,19 +349,34 @@ public sealed class RoomMessagingService : IRoomMessagingService
 
     private async Task PublishReadReceiptAsync(RequestContext context, RoomRecord room, long lastReadSeq, CancellationToken ct)
     {
-        if (!this.CanPublishReadReceipt(room) || _presence is null || _organizations is null)
+        if (!this.CanPublishReadReceipt(room) || _presence is null)
         {
             return;
         }
 
-        OrganizationRecord? organization = await _organizations
-            .GetOrganizationAsync(context.OrganizationId, ct)
-            .ConfigureAwait(false);
-        if (organization is { ChatReceiptsEnabled: true })
+        if (await this.ReceiptsEnabledAsync(context.OrganizationId, ct).ConfigureAwait(false))
         {
             await _presence
                 .PublishReadReceiptAsync(context.OrganizationId, room.Id, context.MemberId, lastReadSeq, ct)
                 .ConfigureAwait(false);
         }
+    }
+
+    private async Task<bool> ReceiptsEnabledAsync(OrganizationId organizationId, CancellationToken ct)
+    {
+        if (_receiptsCache is not null)
+        {
+            return await _receiptsCache.IsEnabledAsync(organizationId, ct).ConfigureAwait(false);
+        }
+
+        if (_organizations is null)
+        {
+            return false;
+        }
+
+        OrganizationRecord? organization = await _organizations
+            .GetOrganizationAsync(organizationId, ct)
+            .ConfigureAwait(false);
+        return organization is { ChatReceiptsEnabled: true };
     }
 }
