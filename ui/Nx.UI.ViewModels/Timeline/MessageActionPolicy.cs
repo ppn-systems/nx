@@ -40,7 +40,7 @@ internal static class MessageActionPolicy
             return recall is not null
                 && authority.CanHandle
                 && !room.IsOverseeReadOnly
-                && GroupConversationPolicy.AllowsOutbound(room)
+                && GroupConversationPolicy.AllowsRecall(room)
                 && !msg.IsRecalled
                 && !msg.IsInternalNote
                 && !msg.IsSystem

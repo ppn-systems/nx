@@ -141,7 +141,7 @@ internal sealed class AttachmentSessionService
         // Refused before any upload (the server would return Invalid, leaving an orphan object); a caption the channel cannot carry is split server-side unless the platform text could never be delivered.
         if (quoteReply is not null
             || room.IsExternalSendUnavailable
-            || !GroupConversationPolicy.AllowsOutbound(room)
+            || !GroupConversationPolicy.AllowsSend(room)
             || ChannelContentGate.Evaluate(room.ExternalChannel, file.ContentType, file.Data.LongLength, caption.Length) != ChannelContentVerdict.Accepted)
         {
             return this.Build(room.RoomId, clientMessageId, caption, quoteReply, Guid.Empty, null, false, Guid.Empty, 0, 0, isChannel: true);

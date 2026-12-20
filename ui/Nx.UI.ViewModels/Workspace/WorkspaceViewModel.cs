@@ -542,13 +542,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [NotifyPropertyChangedFor(nameof(CanSendMessage))]
     public partial bool IsExternalSendUnavailable { get; set; }
 
-    /// <summary>True when the active room is a group conversation (data, set on room select); composer and per-message outbound actions are off.</summary>
+    /// <summary>True when the policy does not allow sending to the active room: a group on a channel without the groups capability; set on room select.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
     [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
     [NotifyPropertyChangedFor(nameof(CanSendMessage))]
-    [NotifyPropertyChangedFor(nameof(SendUnavailableText))]
-    public partial bool ActiveRoomIsGroup { get; set; }
+    public partial bool ActiveRoomRefusesSend { get; set; }
 
     /// <summary>Channel badge code (<c>Z</c> or <c>M</c>) for the active omnichannel conversation.</summary>
     [ObservableProperty]
@@ -809,13 +808,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public bool HasMessengerWindowStatus => !string.IsNullOrWhiteSpace(this.DetailsMessengerWindow);
 
     /// <summary>True when a public reply cannot be sent; internal notes stay possible.</summary>
-    public bool IsSendBlocked => (this.IsOmnichannelRoom && this.IsExternalSendUnavailable && !this.IsInternalNoteMode) || this.ActiveRoomIsGroup;
+    public bool IsSendBlocked => (this.IsOmnichannelRoom && this.IsExternalSendUnavailable && !this.IsInternalNoteMode) || this.ActiveRoomRefusesSend;
 
     /// <summary>True when the composer text input accepts typing.</summary>
     public bool IsComposerInputEnabled => !this.IsSendBlocked;
 
     /// <summary>Neutral line shown above a disabled reply input. Never names a state or a reason.</summary>
-    public string SendUnavailableText => _loc.Get(this.ActiveRoomIsGroup ? "GroupReplyUnavailableText" : "OmnichannelSendUnavailableText");
+    public string SendUnavailableText => _loc.Get("OmnichannelSendUnavailableText");
 
     /// <summary>True when at least one Zalo account needs to be signed in again (managers only).</summary>
     public bool HasChannelAccountNotice => _channelAccountNotices.Count > 0;
@@ -1102,7 +1101,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             || room.LinkedChannelsSummary.Contains("Messenger", StringComparison.OrdinalIgnoreCase);
         this.IsOverseeReadOnly = room.IsOverseeReadOnly;
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
-        this.ActiveRoomIsGroup = room.IsGroup;
+        this.ActiveRoomRefusesSend = !GroupConversationPolicy.AllowsSend(room);
         this.HasPinnedBanner = !string.IsNullOrWhiteSpace(room.PinnedMessagePreview);
         this.PinnedBannerText = MessageBodyDisplay.Resolve(room.PinnedMessagePreview, room.ExternalChannel, _loc);
         this.PinnedBannerMessageId = room.PinnedMessageId ?? Guid.Empty;
