@@ -133,16 +133,11 @@ public sealed class IdentitySessionService : IIdentitySessionService
         }
 
         // The password is proven: only now may the account state be revealed.
-        if (organization.Status == OrganizationStatus.Suspended)
+        IdentityAuthFailure signInGate = AccountAccessPolicy.EvaluateSignIn(organization.Status, member.Status);
+        if (signInGate != IdentityAuthFailure.None)
         {
-            await this.AppendSignInFailureAsync(organization.Id, member.Id, IdentityAuthFailure.OrganizationSuspended, TimeSpan.Zero, now, ct).ConfigureAwait(false);
-            return new SignInWithPasswordOutcome { Succeeded = false, Failure = IdentityAuthFailure.OrganizationSuspended };
-        }
-
-        if (member.Status != MemberStatus.Active && member.Status != MemberStatus.Invited)
-        {
-            await this.AppendSignInFailureAsync(organization.Id, member.Id, IdentityAuthFailure.AccountDisabled, TimeSpan.Zero, now, ct).ConfigureAwait(false);
-            return new SignInWithPasswordOutcome { Succeeded = false, Failure = IdentityAuthFailure.AccountDisabled };
+            await this.AppendSignInFailureAsync(organization.Id, member.Id, signInGate, TimeSpan.Zero, now, ct).ConfigureAwait(false);
+            return new SignInWithPasswordOutcome { Succeeded = false, Failure = signInGate };
         }
 
         _authThrottle.ClearConnection(command.ConnectionKey);
@@ -164,7 +159,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
             targetMemberId: member.Id,
             targetSessionId: newSession.Id);
 
-        bool activateMember = member.Status == MemberStatus.Invited;
+        bool activateMember = AccountAccessPolicy.RequiresActivationOnSignIn(member.Status);
         DeviceSessionRecord persisted = await _sessionStore
             .CompletePasswordSignInAsync(organization.Id, member.Id, activateMember, newSession, audit, ct)
             .ConfigureAwait(false);
@@ -339,14 +334,10 @@ public sealed class IdentitySessionService : IIdentitySessionService
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.NotProvisioned };
         }
 
-        if (organization.Status == OrganizationStatus.Suspended)
+        IdentityAuthFailure resumeGate = AccountAccessPolicy.EvaluateSessionResume(organization.Status, member.Status);
+        if (resumeGate != IdentityAuthFailure.None)
         {
-            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.OrganizationSuspended };
-        }
-
-        if (member.Status != MemberStatus.Active)
-        {
-            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.AccountDisabled };
+            return new AuthenticateSessionOutcome { Succeeded = false, Failure = resumeGate };
         }
 
         EffectivePermissionSet permissions = MemberPermissionResolver.ComposeEffectivePermissions(member, snapshot.Permissions, _timeProvider.GetUtcNow());

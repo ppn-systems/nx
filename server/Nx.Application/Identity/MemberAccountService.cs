@@ -170,7 +170,7 @@ public sealed class MemberAccountService : IMemberAccountService
         MemberRecord? member = await _memberDirectory
             .GetMemberAsync(context.OrganizationId, context.MemberId, ct)
             .ConfigureAwait(false);
-        if (member is null || member.Status != MemberStatus.Active)
+        if (member is null || !AccountAccessPolicy.CanActAsSelf(member.Status))
         {
             return OpStatus.NotFound;
         }
@@ -303,7 +303,7 @@ public sealed class MemberAccountService : IMemberAccountService
         MemberRecord? current = await _memberDirectory
             .GetMemberAsync(context.OrganizationId, context.MemberId, ct)
             .ConfigureAwait(false);
-        if (current is null || current.Status != MemberStatus.Active)
+        if (current is null || !AccountAccessPolicy.CanActAsSelf(current.Status))
         {
             return new MemberProfileOutcome { Status = OpStatus.Forbidden };
         }
