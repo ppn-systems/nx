@@ -637,6 +637,7 @@ public sealed partial class InMemoryChatStore :
                     PinnedMessagePreview = latestPinned?.Body ?? string.Empty,
                     ManagedUnitKind = OrganizationUnitRules.KindFromManagedSource(room.ManagedSource),
                     NotifyLevel = membership.NotifyLevel,
+                    IsSharingBlocked = room.IsSharingBlocked,
                 });
             }
 

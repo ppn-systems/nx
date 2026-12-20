@@ -9,7 +9,7 @@ internal static partial class ChatSql
 {
     private const string RoomColumns = """
         organization_id, id, kind, name, topic, dm_low, dm_high, last_seq, meta_ver, member_count, post_policy, managed_source, created_by, created_at, archived_at,
-               avatar_object_id, member_permissions, highlight_admin_messages, allow_new_member_history, disappearing_seconds
+               avatar_object_id, member_permissions, highlight_admin_messages, allow_new_member_history, disappearing_seconds, sharing_blocked
         """;
 
     private const string RoomMemberColumns = """
@@ -250,7 +250,8 @@ internal static partial class ChatSql
                    LIMIT 1
                ), '') AS pinned_message_preview,
                coalesce(r.managed_source, '') AS managed_source,
-               rm.notify_level
+               rm.notify_level,
+               r.sharing_blocked
         FROM room_member rm
         JOIN room r ON r.organization_id = rm.organization_id AND r.id = rm.room_id
         WHERE rm.organization_id = $1 AND rm.member_id = $2 AND r.archived_at IS NULL
@@ -416,6 +417,14 @@ internal static partial class ChatSql
         RETURNING {RoomColumns};
         """;
 
+    internal const string SetRoomSharingBlocked = $"""
+        UPDATE room
+        SET sharing_blocked = $3,
+            meta_ver = meta_ver + 1
+        WHERE organization_id = $1 AND id = $2 AND archived_at IS NULL
+        RETURNING {RoomColumns};
+        """;
+
     internal const string ArchiveRoom = """
         UPDATE room
         SET archived_at = $3, meta_ver = meta_ver + 1
@@ -540,7 +549,8 @@ internal static partial class ChatSql
                r.highlight_admin_messages,
                r.allow_new_member_history,
                r.disappearing_seconds,
-               rm_self.notify_level
+               rm_self.notify_level,
+               r.sharing_blocked
         FROM room r
         INNER JOIN room_member rm_self
             ON rm_self.organization_id = r.organization_id AND rm_self.room_id = r.id AND rm_self.member_id = $2

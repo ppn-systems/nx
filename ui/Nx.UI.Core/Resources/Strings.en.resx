@@ -1983,6 +1983,15 @@
   <data name="AgentAvailabilityUnknownMember" xml:space="preserve">
     <value>Unnamed member</value>
   </data>
+  <data name="SharingBlockedLabel" xml:space="preserve">
+    <value>Block sharing</value>
+  </data>
+  <data name="SharingBlockedSubtitle" xml:space="preserve">
+    <value>Protect your conversation</value>
+  </data>
+  <data name="SharingBlockedHelp" xml:space="preserve">
+    <value>Blocks screenshots and screen recording, forwarding and copying messages, and saving photos, videos and files to the device. Deterrence only: another camera can still capture the screen.</value>
+  </data>
   <data name="SidebarSearchRoomsHeader" xml:space="preserve">
     <value>Conversations</value>
   </data>

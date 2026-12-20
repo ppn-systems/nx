@@ -57,6 +57,13 @@ public interface IRoomModerationService
         int disappearingSeconds,
         CancellationToken ct = default);
 
+    /// <summary>Turns the room's "block sharing" deterrence flag on or off (same gate as room settings).</summary>
+    Task<OpStatus> SetRoomSharingBlockedAsync(
+        RequestContext context,
+        RoomId roomId,
+        bool isBlocked,
+        CancellationToken ct = default);
+
     /// <summary>Deletes/archives a room (owner or organization admin only).</summary>
     Task<OpStatus> DeleteRoomAsync(
         RequestContext context,

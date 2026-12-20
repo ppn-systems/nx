@@ -58,6 +58,9 @@ public interface IRoomManagementWorkspaceSession :
         int disappearingSeconds,
         CancellationToken ct = default);
 
+    /// <summary>Turns the room's "block sharing" deterrence flag on or off.</summary>
+    Task<OpStatus> SetRoomSharingBlockedAsync(Guid roomId, bool isBlocked, CancellationToken ct = default);
+
     /// <summary>Deletes/archives a group or channel.</summary>
     Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default);
 

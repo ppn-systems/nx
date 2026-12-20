@@ -62,6 +62,9 @@ public interface IRoomManagementSocketClient
     /// <summary>Updates the caller's personal notification level for a conversation.</summary>
     Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default);
 
+    /// <summary>Turns the room's "block sharing" deterrence flag on or off.</summary>
+    Task<OpStatus> SetRoomSharingBlockedAsync(Guid roomId, bool isBlocked, CancellationToken ct = default);
+
     /// <summary>Clears the caller's own visible history up to <paramref name="upToRoomSeq"/>.</summary>
     Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default);
 

@@ -1,0 +1,323 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Nalix.Codec.Pooling;
+using Nalix.Codec.Security.Hashing;
+using Nx.Application.Identity;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.C2S;
+using Nx.Contracts.Chat.S2C;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Host.Composition;
+using Nx.Host.Configuration;
+using Nx.Server.TestDoubles;
+using Nx.Socket.Chat;
+using Nx.Socket.Identity;
+using Nx.Socket.Session;
+using Xunit;
+
+namespace Nx.Host.Tests;
+
+[Collection("NxHostWebSocket")]
+public sealed class ChatSharingBlockedWebSocketIntegrationTests : IAsyncLifetime
+{
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
+    private readonly InMemoryIdentityStore _identityStore = new();
+    private readonly InMemoryChatStore _chatStore;
+    private readonly InMemoryStorageObjectStore _storageStore = new();
+    private string _tempDir = string.Empty;
+    private HostRuntime? _runtime;
+    private Uri _wsUri = new("ws://127.0.0.1:57330/ws/");
+    private string _serverPublicKeyHex = string.Empty;
+
+    private OrganizationId _organizationA;
+    private OrganizationId _organizationB;
+    private MemberId _aliceId;
+    private MemberId _bobId;
+    private MemberId _guestAId;
+    private MemberId _malloryBId;
+
+    public ChatSharingBlockedWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time);
+
+    public async Task InitializeAsync()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), "nx-host-chat-tests-" + Guid.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(_tempDir);
+
+        ushort port = AllocateFreeTcpPort();
+        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
+
+        _organizationA = OrganizationId.NewVersion7();
+        _organizationB = OrganizationId.NewVersion7();
+        _aliceId = MemberId.NewVersion7();
+        _bobId = MemberId.NewVersion7();
+        _guestAId = MemberId.NewVersion7();
+        _malloryBId = MemberId.NewVersion7();
+        DateTimeOffset now = _time.GetUtcNow();
+
+        await _identityStore.UpsertOrganizationAsync(new OrganizationRecord
+        {
+            Id = _organizationA,
+            Slug = "chat-a",
+            Name = "Chat Organization A",
+            Status = OrganizationStatus.Active,
+            CreatedAt = now,
+        }).ConfigureAwait(false);
+
+        await _identityStore.UpsertOrganizationAsync(new OrganizationRecord
+        {
+            Id = _organizationB,
+            Slug = "chat-b",
+            Name = "Chat Organization B",
+            Status = OrganizationStatus.Active,
+            CreatedAt = now,
+        }).ConfigureAwait(false);
+
+        await _identityStore.EnsureSystemRolesSeededAsync(_organizationA, SystemRoleCatalog.CreateSystemRoles(_organizationA, now)).ConfigureAwait(false);
+        await _identityStore.EnsureSystemRolesSeededAsync(_organizationB, SystemRoleCatalog.CreateSystemRoles(_organizationB, now)).ConfigureAwait(false);
+
+        await this.SeedMemberAsync(_organizationA, _aliceId, "alice@chata.vn", "Alice", OrganizationRole.Member, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, _bobId, "bob@chata.vn", "Bob", OrganizationRole.Member, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, _guestAId, "guest@chata.vn", "Guest A", OrganizationRole.Guest, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationB, _malloryBId, "mallory@chatb.vn", "Mallory", OrganizationRole.Owner, now).ConfigureAwait(false);
+
+        ConnectionAuthThrottle authThrottle = new();
+
+        HostOptions options = new()
+        {
+            EnvironmentName = "Development",
+            WebSocketHost = "127.0.0.1",
+            WebSocketPort = port,
+            WebSocketPath = "/ws/",
+            CertificatePath = Path.Combine(_tempDir, "host.cert"),
+            MaxConnections = 128,
+        };
+
+        _runtime = Startup.BuildHost(
+            options,
+            NullLogger.Instance,
+            realtime =>
+            {
+                TestPbkdf2Config.EnsureFastIterations();
+                MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime, _time);
+                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time);
+                OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime, _time);
+                IdentitySessionService service = new(
+                    _identityStore,
+                    _identityStore,
+                    _identityStore,
+                    authThrottle,
+                    permissionResolver,
+                    realtime,
+                    _time,
+                    NullLogger<IdentitySessionService>.Instance);
+                return new IdentityServices
+                {
+                    Sessions = service,
+                    Members = members,
+                    Rbac = rbac,
+                    PermissionResolver = permissionResolver,
+                    OnConnectionRemoved = authThrottle.ClearConnection,
+                };
+            },
+            chatFactory: realtime => ChatComposition.CreateChatServices(
+                new ChatStores
+                {
+                    Rooms = _chatStore,
+                    Timeline = _chatStore,
+                    Labels = _chatStore,
+                    Moderation = _chatStore,
+                    Preferences = _chatStore,
+                    Pins = _chatStore,
+                    Reactions = _chatStore,
+                    Search = _chatStore,
+                    Board = _chatStore,
+                    DirectMessagePolicy = _chatStore,
+                    SendPrecheck = new InMemorySendPrecheckStore(_chatStore, _chatStore, _identityStore),
+                    Friendships = _chatStore,
+                    Invitations = _chatStore,
+                    Oversee = _chatStore,
+                    Mutations = _chatStore,
+                },
+                _identityStore,
+                realtime,
+                _time,
+                NullLogger.Instance),
+            storageService: new Nx.Application.Storage.StorageService(
+                _storageStore,
+                _chatStore,
+                _identityStore,
+                new Nx.Infrastructure.Storage.HmacKeccakStorageTicketSigner("ws-test-storage-secret-2026"),
+                _time,
+                "http://127.0.0.1:8080"));
+
+        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
+        _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_runtime is not null)
+        {
+            await _runtime.Application.DeactivateAsync(CancellationToken.None).ConfigureAwait(false);
+            await _runtime.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir))
+        {
+            try
+            {
+                Directory.Delete(_tempDir, recursive: true);
+            }
+            catch (IOException)
+            {
+                // Ignore temp cleanup races on Windows.
+            }
+        }
+    }
+
+    [Fact]
+    public async Task SetRoomBlockSharing_OwnerOverWebSocket_ReturnsOkAndMemberSyncRoomsCarriesTheFlag()
+    {
+        await using SocketSession alice = this.CreateClient();
+        _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+        OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PublicChannel, "block-sharing").ConfigureAwait(true);
+        Assert.True(room.IsOk);
+        Assert.Equal(OpStatus.Ok, await alice.AddRoomMembersAsync(room.RoomId, [_bobId.Value]).ConfigureAwait(true));
+
+        await using SocketSession bob = this.CreateClient();
+        _ = await this.SignInAsync(bob, "sub-bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
+
+        OpStatus status = await alice.SetRoomSharingBlockedAsync(room.RoomId, true).ConfigureAwait(true);
+
+        // Read the raw wire reply: the client snapshot type is intentionally not part of this change.
+        using PacketScope<SyncRooms> lease = PacketFactory<SyncRooms>.Acquire();
+        using SyncRoomsReply reply = await bob.RequestAsync<SyncRoomsReply>(lease.Value, timeoutMs: 5_000).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.Equal(OpStatus.Ok, reply.Status);
+        Assert.True(reply.Rooms.Single(r => r.RoomId == room.RoomId).IsSharingBlocked);
+    }
+
+    [Fact]
+    public async Task SetRoomBlockSharing_PlainChannelMember_ReturnsForbidden()
+    {
+        await using SocketSession alice = this.CreateClient();
+        _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+        OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PublicChannel, "block-sharing-forbidden").ConfigureAwait(true);
+        Assert.True(room.IsOk);
+        Assert.Equal(OpStatus.Ok, await alice.AddRoomMembersAsync(room.RoomId, [_bobId.Value]).ConfigureAwait(true));
+
+        await using SocketSession bob = this.CreateClient();
+        _ = await this.SignInAsync(bob, "sub-bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, await bob.SetRoomSharingBlockedAsync(room.RoomId, true).ConfigureAwait(true));
+    }
+
+    private async Task<string> SignInAsync(
+        SocketSession session,
+        string subject,
+        string email,
+        string displayName,
+        string organizationSlug,
+        Guid? deviceId = null)
+    {
+        _ = subject;
+        _ = displayName;
+        WireHelloOutcome hello = await session.ConnectAndNegotiateAsync().ConfigureAwait(false);
+        Assert.True(hello.IsOk);
+
+        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
+            organizationSlug,
+            email,
+            "Test-Password-123!",
+            deviceId ?? Guid.NewGuid(),
+            "TestDevice").ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, complete.Status);
+        return complete.SessionToken;
+    }
+
+    private SocketSession CreateClient()
+        => new(new SocketSessionOptions
+        {
+            WebSocketUri = _wsUri,
+            ServerPublicKeyHex = _serverPublicKeyHex,
+            Platform = ClientPlatform.Windows,
+            Build = "test-chat",
+        });
+
+    private async Task SeedMemberAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        string email,
+        string displayName,
+        OrganizationRole role,
+        DateTimeOffset now)
+    {
+        string roleSlug = role switch
+        {
+            OrganizationRole.Owner => SystemRoleCatalog.OwnerSlug,
+            OrganizationRole.Admin => SystemRoleCatalog.AdminSlug,
+            OrganizationRole.Member => SystemRoleCatalog.MemberSlug,
+            OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
+            _ => SystemRoleCatalog.GuestSlug,
+        };
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _identityStore.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
+        RoleId roleId = default;
+        for (int i = 0; i < roles.Count; i++)
+        {
+            if (string.Equals(roles[i].Slug, roleSlug, StringComparison.Ordinal))
+            {
+                roleId = roles[i].Id;
+                break;
+            }
+        }
+
+        string passwordHash = Pbkdf2.Encoded.Hash("Test-Password-123!");
+        await _identityStore.CreateProvisionedMemberAsync(
+            organizationId,
+            new MemberRecord
+            {
+                OrganizationId = organizationId,
+                Id = memberId,
+                DisplayName = displayName,
+                EmailNormalized = email,
+                Role = role,
+                Status = MemberStatus.Active,
+                PasswordHash = passwordHash,
+                CreatedAt = now,
+            },
+            [new MemberRoleAssignment(roleId, null)],
+            new AuditLogEntry
+            {
+                OrganizationId = organizationId,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = memberId,
+                TargetMemberId = memberId,
+                Action = AuditAction.MemberProvisioned,
+                CreatedAt = now,
+            }).ConfigureAwait(false);
+    }
+
+    private static ushort AllocateFreeTcpPort()
+    {
+        using TcpListener listener = new(IPAddress.Loopback, 0);
+        listener.Start();
+        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
+}

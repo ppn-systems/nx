@@ -736,6 +736,9 @@ public sealed class SettingsViewModelTests
             CancellationToken ct = default)
             => _inner.UpdateRoomManagementAsync(roomId, memberPermissions, highlightAdminMessages, allowNewMemberHistory, disappearingSeconds, ct);
 
+        public Task<OpStatus> SetRoomSharingBlockedAsync(Guid roomId, bool isBlocked, CancellationToken ct = default)
+            => _inner.SetRoomSharingBlockedAsync(roomId, isBlocked, ct);
+
         public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
             => _inner.LeaveRoomAsync(roomId, ct);
 

@@ -2,11 +2,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
@@ -45,32 +43,21 @@ public sealed class OmnichannelTagHandlers
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleListTagsAsync(IPacketContext<ListTags> context)
+    public ValueTask HandleListTagsAsync(IPacketContext<ListTags> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.ReplyAsync<ListTagsReply, OpStatus>(
-                sender,
-                OpStatus.Unauthorized,
-                static (reply, status) => reply.Status = status,
-                ct).ConfigureAwait(false);
-            return;
-        }
-
-        TagListResult result = await _service.ListAsync(rc, context.Packet.IncludeArchived, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<ListTagsReply, TagListResult>(
-            sender,
-            result,
-            static (reply, state) =>
+        bool includeArchived = context.Packet.IncludeArchived;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            (_service, includeArchived),
+            static (rc, state, ct) => state._service.ListAsync(rc, state.includeArchived, ct),
+            static (ListTagsReply reply, TagListResult state) =>
             {
                 reply.Status = state.Status;
                 reply.Tags = state.Status == OpStatus.Ok ? OmnichannelWireMapper.ToWire(state.Tags) : [];
             },
-            ct).ConfigureAwait(false);
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 
     /// <summary>Opcode <c>0x4032</c>. Creates or updates a tag.</summary>
@@ -80,34 +67,23 @@ public sealed class OmnichannelTagHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationAssign)]
-    public async ValueTask HandleUpsertTagAsync(IPacketContext<UpsertTag> context)
+    public ValueTask HandleUpsertTagAsync(IPacketContext<UpsertTag> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.ReplyAsync<UpsertTagReply, OpStatus>(
-                sender,
-                OpStatus.Unauthorized,
-                static (reply, status) => reply.Status = status,
-                ct).ConfigureAwait(false);
-            return;
-        }
-
-        TagUpsertOutcome outcome = await _service
-            .UpsertAsync(rc, context.Packet.TagId, context.Packet.Name, context.Packet.ColorArgb, ct)
-            .ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<UpsertTagReply, TagUpsertOutcome>(
-            sender,
-            outcome,
-            static (reply, state) =>
+        Guid tagId = context.Packet.TagId;
+        string name = context.Packet.Name;
+        uint colorArgb = context.Packet.ColorArgb;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            (_service, tagId, name, colorArgb),
+            static (rc, state, ct) => state._service.UpsertAsync(rc, state.tagId, state.name, state.colorArgb, ct),
+            static (UpsertTagReply reply, TagUpsertOutcome state) =>
             {
                 reply.Status = state.Status;
                 reply.TagId = state.TagId;
             },
-            ct).ConfigureAwait(false);
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 
     /// <summary>Opcode <c>0x4034</c>. Archives or restores a tag.</summary>
@@ -155,34 +131,23 @@ public sealed class OmnichannelTagHandlers
     [PacketRateLimit(10, 10)]
     [PacketTimeout(10_000)]
     [RequirePermission(Permissions.OmnichannelConversationHandle)]
-    public async ValueTask HandleBulkTagConversationsAsync(IPacketContext<BulkTagConversations> context)
+    public ValueTask HandleBulkTagConversationsAsync(IPacketContext<BulkTagConversations> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.ReplyAsync<BulkTagConversationsReply, OpStatus>(
-                sender,
-                OpStatus.Unauthorized,
-                static (reply, status) => reply.Status = status,
-                ct).ConfigureAwait(false);
-            return;
-        }
-
         BulkTagConversations packet = context.Packet;
-        BulkTagOutcome outcome = await _service
-            .BulkTagAsync(rc, packet.ConversationIds ?? [], packet.AddTagIds ?? [], packet.RemoveTagIds ?? [], ct)
-            .ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<BulkTagConversationsReply, BulkTagOutcome>(
-            sender,
-            outcome,
-            static (reply, state) =>
+        Guid[] conversationIds = packet.ConversationIds ?? [];
+        Guid[] addTagIds = packet.AddTagIds ?? [];
+        Guid[] removeTagIds = packet.RemoveTagIds ?? [];
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            (_service, conversationIds, addTagIds, removeTagIds),
+            static (rc, state, ct) => state._service.BulkTagAsync(rc, state.conversationIds, state.addTagIds, state.removeTagIds, ct),
+            static (BulkTagConversationsReply reply, BulkTagOutcome state) =>
             {
                 reply.Status = state.Status;
                 reply.Updated = state.Updated;
             },
-            ct).ConfigureAwait(false);
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 }

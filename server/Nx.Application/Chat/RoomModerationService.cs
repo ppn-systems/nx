@@ -294,6 +294,50 @@ public sealed class RoomModerationService : IRoomModerationService
     }
 
     /// <inheritdoc />
+    public async Task<OpStatus> SetRoomSharingBlockedAsync(
+        RequestContext context,
+        RoomId roomId,
+        bool isBlocked,
+        CancellationToken ct = default)
+    {
+        if (roomId.IsEmpty)
+        {
+            return OpStatus.Invalid;
+        }
+
+        RoomAccessCheck access = await this.ResolveActorAsync(context, roomId, ct).ConfigureAwait(false);
+        if (!access.IsOk)
+        {
+            return access.Status;
+        }
+
+        RoomRecord room = access.Room!;
+        RoomMemberRecord? callerMembership = access.Membership;
+
+        if (!RoomAuthorizer.CanManageRoomSettings(context.Role, room, callerMembership))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        if (room.IsSharingBlocked == isBlocked)
+        {
+            return OpStatus.Ok;
+        }
+
+        RoomRecord? updated = await _moderationStore
+            .SetRoomSharingBlockedAsync(context.OrganizationId, roomId, isBlocked, ct)
+            .ConfigureAwait(false);
+
+        if (updated is null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId, updated.MetadataVersion, ct).ConfigureAwait(false);
+        return OpStatus.Ok;
+    }
+
+    /// <inheritdoc />
     public async Task<OpStatus> DeleteRoomAsync(
         RequestContext context,
         RoomId roomId,

@@ -36,6 +36,27 @@ internal static class PacketReplies
         await SendMutationAsync(context.Sender, status, TRequest.StaticOpCode, ct).ConfigureAwait(false);
     }
 
+    internal static async ValueTask ExecuteAuthenticatedReplyAsync<TRequest, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TReply, TState, TResult>(
+        IPacketContext<TRequest> context,
+        ConnectionRegistry registry,
+        TState state,
+        Func<RequestContext, TState, CancellationToken, Task<TResult>> action,
+        Action<TReply, TResult> fillReply,
+        Action<TReply, TState> fillUnauthorized)
+        where TRequest : IPacket
+        where TReply : PacketBase<TReply>, IPacketStaticOpcode, new()
+    {
+        CancellationToken ct = context.CancellationToken;
+        if (!registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
+        {
+            await ReplyAsync<TReply, TState>(context.Sender, state, fillUnauthorized, ct).ConfigureAwait(false);
+            return;
+        }
+
+        TResult result = await action(rc, state, ct).ConfigureAwait(false);
+        await ReplyAsync<TReply, TResult>(context.Sender, result, fillReply, ct).ConfigureAwait(false);
+    }
+
     internal static ValueTask SendMutationAsync(
         IPacketSender sender,
         OpStatus status,

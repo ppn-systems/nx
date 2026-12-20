@@ -175,6 +175,38 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
     }
 
     /// <inheritdoc />
+    public async Task<RoomRecord?> SetRoomSharingBlockedAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        bool isBlocked,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.SetRoomSharingBlocked);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(roomId.Value);
+            _ = first.Parameters.AddWithValue(isBlocked);
+
+            RoomRecord? updated = null;
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                if (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    updated = await ChatDataReaderMapper.ReadRoomAsync(reader, ct).ConfigureAwait(false);
+                }
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return updated;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<MemberId>> DeleteRoomAsync(
         OrganizationId organizationId,
         RoomId roomId,
