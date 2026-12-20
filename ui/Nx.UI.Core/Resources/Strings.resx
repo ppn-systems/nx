@@ -2124,7 +2124,4 @@
   <data name="GroupSenderFallbackName" xml:space="preserve">
     <value>Thành viên</value>
   </data>
-  <data name="GroupReplyUnavailableText" xml:space="preserve">
-    <value>Hội thoại nhóm hiện chỉ có thể xem, chưa thể trả lời.</value>
-  </data>
 </root>

@@ -1,20 +1,45 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Models;
 
 namespace Nx.UI.Core.Channels;
 
 /// <summary>
-/// The single client switch for outbound actions (send, attach, react, recall, forward-target) on a group conversation.
-/// A later reply prompt changes this one method (to a capability- and permission-driven rule); nothing else needs to learn about groups.
+/// Client mirror of <c>ConversationOutboundPolicy</c> (server). There is deliberately no seen method:
+/// a group read receipt is never offered or sent; the client only moves its own read cursor.
 /// </summary>
 public static class GroupConversationPolicy
 {
-    /// <summary>Returns <see langword="true"/> when the client may send, react to or recall in <paramref name="room"/>.</summary>
-    public static bool AllowsOutbound(ConversationRoomItem room)
+    /// <summary>Mirrors the server <c>Send</c> action: text, attachment, quote-reply and forward target.</summary>
+    public static bool AllowsSend(ConversationRoomItem room)
     {
         System.ArgumentNullException.ThrowIfNull(room);
-        return !room.IsGroup;
+        return Allows(room);
+    }
+
+    /// <summary>Mirrors the server <c>Reaction</c> action.</summary>
+    public static bool AllowsReaction(ConversationRoomItem room)
+    {
+        System.ArgumentNullException.ThrowIfNull(room);
+        return Allows(room);
+    }
+
+    /// <summary>Mirrors the server <c>Recall</c> action.</summary>
+    public static bool AllowsRecall(ConversationRoomItem room)
+    {
+        System.ArgumentNullException.ThrowIfNull(room);
+        return Allows(room);
+    }
+
+    private static bool Allows(ConversationRoomItem room)
+    {
+        if (!room.IsGroup)
+        {
+            return true;
+        }
+
+        return room.ExternalChannel is ChannelKind kind && ChannelCapabilitiesTable.For(kind).Groups;
     }
 }

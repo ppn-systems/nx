@@ -31,7 +31,7 @@ internal static class ReactionBarBuilder
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(msg);
 
-        if (msg.IsInternalNote || msg.IsRecalled || room.IsOverseeReadOnly || !GroupConversationPolicy.AllowsOutbound(room))
+        if (msg.IsInternalNote || msg.IsRecalled || room.IsOverseeReadOnly || !GroupConversationPolicy.AllowsReaction(room))
         {
             return false;
         }

@@ -43,7 +43,7 @@ internal sealed class ChannelRecallSessionService
             || room.ExternalChannel is not ChannelKind kind
             || ChannelCapabilitiesTable.For(kind).Recall is null
             || room.IsOverseeReadOnly
-            || !GroupConversationPolicy.AllowsOutbound(room))
+            || !GroupConversationPolicy.AllowsRecall(room))
         {
             return new ChannelRecallResult(OpStatus.Invalid, Task.FromResult(false));
         }
