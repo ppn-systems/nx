@@ -19,7 +19,6 @@ public sealed class RoomAccessSingleLookupStructureTests
         "RoomMembershipService.cs",
         "RoomInvitationService.cs",
         "RoomModerationService.cs",
-        "RoomPreferenceService.cs",
     ];
 
     [Fact]
@@ -118,6 +117,33 @@ public sealed class RoomAccessSingleLookupStructureTests
             Assert.False(text.Contains("GetRoomAsync(", StringComparison.Ordinal), $"{file} calls GetRoomAsync inline");
             Assert.False(text.Contains("GetRoomMemberAsync(", StringComparison.Ordinal), $"{file} calls GetRoomMemberAsync inline");
         }
+    }
+
+    [Fact]
+    public void RoomPreferenceService_HasNoRoomStoreAndNoInlineAccessLookups()
+    {
+        Type type = typeof(Nx.Application.Chat.RoomPreferenceService);
+        foreach (ConstructorInfo constructor in type.GetConstructors())
+        {
+            Assert.DoesNotContain(constructor.GetParameters(), p => p.ParameterType == typeof(IRoomStore));
+        }
+
+        string source = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Chat", "RoomPreferenceService.cs"));
+        Assert.Contains("RequireRoomActorAsync", source, StringComparison.Ordinal);
+        foreach (string forbidden in new[] { "GetRoomAsync(", "GetRoomMemberAsync(", "IRoomStore" })
+        {
+            Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void AllowListedServices_OnlyCallTheirLegitimateInlineLookup()
+    {
+        string root = Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Chat");
+
+        Assert.DoesNotContain("GetRoomMemberAsync(", File.ReadAllText(Path.Combine(root, "RoomMembershipService.cs")), StringComparison.Ordinal);
+        Assert.DoesNotContain("GetRoomAsync(", File.ReadAllText(Path.Combine(root, "RoomInvitationService.cs")), StringComparison.Ordinal);
+        Assert.DoesNotContain("GetRoomAsync(", File.ReadAllText(Path.Combine(root, "RoomModerationService.cs")), StringComparison.Ordinal);
     }
 
     private static string Constant(string source, string name)
