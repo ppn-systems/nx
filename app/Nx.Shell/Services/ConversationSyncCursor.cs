@@ -2,8 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Generic;
-using Nx.UI.Core.Models;
 
 namespace Nx.Shell.Services;
 
@@ -11,23 +9,11 @@ namespace Nx.Shell.Services;
 internal static class ConversationSyncCursor
 {
     /// <summary>Returns the highest cached sequence, or the tail window start of the room when nothing is cached.</summary>
-    internal static long Start(IReadOnlyList<ChatMessageItem> cached, long roomLastSeq, int pageLimit)
+    internal static long Start(long? highestCachedSeq, long roomLastSeq, int pageLimit)
     {
-        if (cached.Count == 0)
-        {
-            return Math.Max(0, roomLastSeq - pageLimit);
-        }
-
-        long maxSeq = 0;
-        for (int i = 0; i < cached.Count; i++)
-        {
-            if (cached[i].RoomSeq > maxSeq)
-            {
-                maxSeq = cached[i].RoomSeq;
-            }
-        }
-
-        return maxSeq;
+        return highestCachedSeq is null
+            ? Math.Max(0, roomLastSeq - pageLimit)
+            : Math.Max(0, highestCachedSeq.Value);
     }
 
     /// <summary>Returns the larger of the cursor and the sequence; the cursor never moves backwards.</summary>

@@ -108,6 +108,35 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
+    public Task<long?> GetHighestRoomSeqAsync(Guid roomId, CancellationToken ct = default)
+    {
+        long now = _time.GetUtcNow().ToUnixTimeMilliseconds();
+        lock (_lock)
+        {
+            if (!_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows))
+            {
+                return Task.FromResult<long?>(null);
+            }
+
+            long? highest = null;
+            foreach (StoredMessage m in rows.Values)
+            {
+                if (m.ExpiresAtUnixMs > 0 && m.ExpiresAtUnixMs <= now)
+                {
+                    continue;
+                }
+
+                if (highest is null || m.Message.RoomSeq > highest.Value)
+                {
+                    highest = m.Message.RoomSeq;
+                }
+            }
+
+            return Task.FromResult(highest);
+        }
+    }
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(limit);

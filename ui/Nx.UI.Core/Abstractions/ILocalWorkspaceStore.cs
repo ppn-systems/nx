@@ -33,6 +33,9 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// <summary>Loads the newest <paramref name="limit"/> non-expired messages in ascending <c>room_seq</c>.</summary>
     Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default);
 
+    /// <summary>Gets the highest <c>room_seq</c> among the non-expired cached messages of a room (same expiry rule as <see cref="LoadMessagesAsync"/>), or <see langword="null"/> when the room has none.</summary>
+    Task<long?> GetHighestRoomSeqAsync(Guid roomId, CancellationToken ct = default);
+
     /// <summary>Removes one message and its saved-attachment path; a missing id is a no-op; never touches the room cursor.</summary>
     Task DeleteMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default);
 
