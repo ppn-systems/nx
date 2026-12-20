@@ -75,14 +75,16 @@ public sealed partial class RoomSharingBlockedViewModel : ObservableObject
     }
 
     private bool MayManageActiveRoom()
-        => _room.ActiveRoom is { } room
-            && RoomSettingsAccess.CanManage(
-                isDirectRoom: room.Kind == ConversationKind.Direct,
+    {
+        if (_room.ActiveRoom is not { } room)
+        {
+            return false;
+        }
 
-                // The active room is one the caller lists, so they are a member; canManage is the room Owner/Moderator flag.
-                isRoomMember: true,
-                isRoomModeratorOrOwner: _canManage(),
-                isOrganizationAdminOrOwner: _callerIsOrganizationAdmin());
+        // The active room is one the caller lists, so they are a member; canManage is the room Owner/Moderator flag.
+        bool isDirectRoom = room.Kind == ConversationKind.Direct;
+        return RoomSettingsAccess.CanManage(isDirectRoom, true, _canManage(), _callerIsOrganizationAdmin());
+    }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ToggleAsync()
