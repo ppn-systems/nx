@@ -69,22 +69,15 @@ public sealed class RoomInvitationService : IRoomInvitationService
             return OpStatus.Invalid;
         }
 
-        if (!await this.IsActiveCallerAsync(context, ct).ConfigureAwait(false))
-        {
-            return OpStatus.Forbidden;
-        }
-
-        RoomRecord? room = await this._roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-        if (room is null)
-        {
-            return OpStatus.NotFound;
-        }
-
-        RoomMemberRecord? callerMembership = await this._roomStore
-            .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
+        RoomAccessCheck actor = await CallerRoomAccessGuard
+            .RequireRoomActorAsync(this._memberDirectory, this._roomStore, context, roomId, ct)
             .ConfigureAwait(false);
+        if (!actor.IsOk)
+        {
+            return actor.Status;
+        }
 
-        OpStatus access = RoomAuthorizer.ResolveAddMembersAccess(context.Permissions, context.Role, room, callerMembership);
+        OpStatus access = RoomAuthorizer.ResolveAddMembersAccess(context.Permissions, context.Role, actor.Room!, actor.Membership);
         if (access != OpStatus.Ok)
         {
             return access;
@@ -150,9 +143,12 @@ public sealed class RoomInvitationService : IRoomInvitationService
             return OpStatus.Invalid;
         }
 
-        if (!await this.IsActiveCallerAsync(context, ct).ConfigureAwait(false))
+        (OpStatus callerStatus, _) = await CallerRoomAccessGuard
+            .RequireActiveCallerAsync(this._memberDirectory, context, ct)
+            .ConfigureAwait(false);
+        if (callerStatus != OpStatus.Ok)
         {
-            return OpStatus.Forbidden;
+            return callerStatus;
         }
 
         DateTimeOffset nowUtc = this._time.GetUtcNow();
@@ -219,13 +215,5 @@ public sealed class RoomInvitationService : IRoomInvitationService
         }
 
         return OpStatus.Ok;
-    }
-
-    private async Task<bool> IsActiveCallerAsync(RequestContext context, CancellationToken ct)
-    {
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(this._memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        return caller is not null;
     }
 }
