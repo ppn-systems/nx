@@ -34,8 +34,8 @@ public sealed class PushOutcomeBatchingTests
             d => d.Token switch
             {
                 "good" => PushSendResult.Accepted(200),
-                "dead" => new PushSendResult(PushOutcome.InvalidToken, 404, "unregistered"),
-                _ => new PushSendResult(PushOutcome.Retry, 503, "http_503"),
+                "dead" => new PushSendResult(PushDeviceOutcome.InvalidToken, 404, "unregistered"),
+                _ => new PushSendResult(PushDeviceOutcome.Retry, 503, "http_503"),
             });
 
         List<PushJob> jobs = [];

@@ -4,7 +4,6 @@
 using System;
 using Microsoft.Extensions.Logging;
 using Nx.Domain.Push;
-using Nx.FCM.Providers;
 
 namespace Nx.FCM.Internal;
 
@@ -12,7 +11,7 @@ namespace Nx.FCM.Internal;
 internal static partial class Logging
 {
     [LoggerMessage(EventId = 5300, Level = LogLevel.Information, Message = "push job {JobId} provider {Provider} device {DeviceId} token {Fingerprint} -> {Outcome} http {Status} ({Code})")]
-    public static partial void PushDeliveryAttempted(this ILogger logger, Guid jobId, PushProvider provider, Guid deviceId, string fingerprint, PushOutcome outcome, int status, string code);
+    public static partial void PushDeliveryAttempted(this ILogger logger, Guid jobId, PushProvider provider, Guid deviceId, string fingerprint, PushDeviceOutcome outcome, int status, string code);
 
     [LoggerMessage(EventId = 5301, Level = LogLevel.Warning, Message = "push job {JobId} provider {Provider} device {DeviceId} transport failure {ExceptionType}")]
     public static partial void PushTransportFailure(this ILogger logger, Guid jobId, PushProvider provider, Guid deviceId, string exceptionType);

@@ -37,7 +37,7 @@ internal sealed class ApnsSender : IPushSender
     {
         if (!IsHexToken(device.Token))
         {
-            return new PushSendResult(PushOutcome.InvalidToken, 0, "malformed_token");
+            return new PushSendResult(PushDeviceOutcome.InvalidToken, 0, "malformed_token");
         }
 
         using HttpRequestMessage request = new(HttpMethod.Post, new Uri($"https://{_host}/3/device/{device.Token}"))
@@ -61,19 +61,19 @@ internal sealed class ApnsSender : IPushSender
 
         if (response.StatusCode == HttpStatusCode.Gone)
         {
-            return new PushSendResult(PushOutcome.InvalidToken, status, "unregistered");
+            return new PushSendResult(PushDeviceOutcome.InvalidToken, status, "unregistered");
         }
 
         string reason = await ReadReasonAsync(response, ct).ConfigureAwait(false);
         if (status == 400 && reason == "BadDeviceToken")
         {
-            return new PushSendResult(PushOutcome.InvalidToken, status, "bad_device_token");
+            return new PushSendResult(PushDeviceOutcome.InvalidToken, status, "bad_device_token");
         }
 
         if (status == 403 && reason is "ExpiredProviderToken" or "InvalidProviderToken")
         {
             _jwt.Invalidate();
-            return new PushSendResult(PushOutcome.Retry, status, "auth_expired");
+            return new PushSendResult(PushDeviceOutcome.Retry, status, "auth_expired");
         }
 
         if (ProviderHttp.TransientOrNull(response) is { } transient)
@@ -81,7 +81,7 @@ internal sealed class ApnsSender : IPushSender
             return transient;
         }
 
-        return new PushSendResult(PushOutcome.Rejected, status, $"http_{status}");
+        return new PushSendResult(PushDeviceOutcome.Rejected, status, $"http_{status}");
     }
 
     internal static byte[] BuildBody(PushMessage message)

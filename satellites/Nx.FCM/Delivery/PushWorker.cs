@@ -124,11 +124,10 @@ internal sealed class PushWorker
     /// <summary>Processes one batch for the organization; returns <see langword="true"/> when the batch was full (more may be pending).</summary>
     internal async Task<bool> ProcessOrganizationAsync(OrganizationId organization, CancellationToken ct)
     {
-        _ = await _store.ReleaseStaleClaimsAsync(organization, StaleClaimAge, ct).ConfigureAwait(false);
-        int expired = await _store.ExpireStalePushJobsAsync(organization, MaxJobAge, ct).ConfigureAwait(false);
-        if (expired > 0)
+        PushRecoveryResult recovery = await _store.RecoverPushJobsAsync(organization, StaleClaimAge, MaxJobAge, ct).ConfigureAwait(false);
+        if (recovery.Expired > 0)
         {
-            _logger.PushJobsExpired(organization.Value, expired);
+            _logger.PushJobsExpired(organization.Value, recovery.Expired);
         }
 
         IReadOnlyList<PushJob> jobs = await _store.ClaimPushJobsAsync(organization, ClaimBatchSize, ct).ConfigureAwait(false);

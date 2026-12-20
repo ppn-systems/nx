@@ -214,21 +214,6 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
     }
 
     /// <inheritdoc />
-    public async Task<int> ReleaseStaleClaimsAsync(OrganizationId organizationId, TimeSpan olderThan, CancellationToken ct = default)
-    {
-        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(PushSql.ReleaseStaleClaims);
-            Add(first, organizationId.Value);
-            Add(first, (_timeProvider.GetUtcNow() - olderThan).ToUniversalTime());
-            int rows = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
-            await session.CommitAsync(ct).ConfigureAwait(false);
-            return rows;
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<PushDeviceRecord> UpsertDeviceAsync(PushDeviceRecord device, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(device);
@@ -353,10 +338,29 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
     }
 
     /// <inheritdoc />
-    public Task<int> ExpireStalePushJobsAsync(OrganizationId organizationId, TimeSpan maxAge, CancellationToken ct = default)
+    public async Task<PushRecoveryResult> RecoverPushJobsAsync(OrganizationId organizationId, TimeSpan staleClaimAge, TimeSpan maxJobAge, CancellationToken ct = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxAge.TotalSeconds);
-        return this.ExecuteCountAsync(organizationId, PushSql.ExpireStalePushJobs, ct, maxAge.TotalSeconds);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxJobAge.TotalSeconds);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(PushSql.ReleaseStaleClaims);
+            Add(first, organizationId.Value);
+            Add(first, (_timeProvider.GetUtcNow() - staleClaimAge).ToUniversalTime());
+            Add(first, PushDeliveryPolicy.MaxAttempts);
+            int released = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+
+            int expired;
+            using (NpgsqlCommand expire = new(PushSql.ExpireStalePushJobs, session.Connection, session.Transaction))
+            {
+                Add(expire, organizationId.Value);
+                Add(expire, maxJobAge.TotalSeconds);
+                expired = await expire.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return new PushRecoveryResult(released, expired);
+        }
     }
 
     private async Task<int> ExecuteCountAsync(OrganizationId organizationId, string sql, CancellationToken ct, params object[] args)

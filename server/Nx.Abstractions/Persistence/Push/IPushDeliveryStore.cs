@@ -39,11 +39,9 @@ public interface IPushDeliveryStore
     Task<PushDeviceRecord> UpsertDeviceAsync(PushDeviceRecord device, CancellationToken ct = default);
 
     /// <summary>
-    /// Returns jobs stuck in <see cref="PushDeliveryState.Sending"/> longer than <paramref name="olderThan"/> to pending
-    /// (worker crash recovery) and returns the number of rows touched.
+    /// Runs both maintenance statements in one tenant transaction, release first, then expire: jobs stuck in
+    /// <see cref="PushDeliveryState.Sending"/> longer than <paramref name="staleClaimAge"/> return to pending (or fail when the retry budget is used up),
+    /// then pending rows due for longer than <paramref name="maxJobAge"/> fail with code "expired". Returns the two row counts.
     /// </summary>
-    Task<int> ReleaseStaleClaimsAsync(OrganizationId organizationId, TimeSpan olderThan, CancellationToken ct = default);
-
-    /// <summary>Fails pending rows that have been due for longer than <paramref name="maxAge"/> (state <see cref="PushDeliveryState.Failed"/>, code "expired") and returns the number of rows touched.</summary>
-    Task<int> ExpireStalePushJobsAsync(OrganizationId organizationId, TimeSpan maxAge, CancellationToken ct = default);
+    Task<PushRecoveryResult> RecoverPushJobsAsync(OrganizationId organizationId, TimeSpan staleClaimAge, TimeSpan maxJobAge, CancellationToken ct = default);
 }

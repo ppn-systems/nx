@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
+using Nx.Domain.Push;
 
 namespace Nx.FCM.Providers;
 
@@ -45,7 +46,7 @@ internal static class ProviderHttp
             return null;
         }
 
-        return new PushSendResult(PushOutcome.Retry, status, $"http_{status}", RetryAfter(response.Headers.RetryAfter));
+        return new PushSendResult(PushDeviceOutcome.Retry, status, $"http_{status}", RetryAfter(response.Headers.RetryAfter));
     }
 
     private static TimeSpan? RetryAfter(RetryConditionHeaderValue? header)

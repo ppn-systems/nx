@@ -264,12 +264,12 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         Guid d = await this.InsertOutboxAsync(organization, member, room, seq: 4).ConfigureAwait(true);
         _ = await _store.ClaimPushJobsAsync(organization, 100).ConfigureAwait(true);
         await this.ExecAsync($"UPDATE notification_outbox SET claimed_at = now() - interval '1 hour' WHERE organization_id = '{organization.Value}' AND id = '{d}';").ConfigureAwait(true);
-        Assert.Equal(1, await _store.ReleaseStaleClaimsAsync(organization, TimeSpan.FromMinutes(5)).ConfigureAwait(true));
+        Assert.Equal(1, (await _store.RecoverPushJobsAsync(organization, TimeSpan.FromMinutes(5), TimeSpan.FromHours(1)).ConfigureAwait(true)).Released);
         Assert.Equal(1, await this.StateAsync(organization, d).ConfigureAwait(true));
 
         Guid e = await this.InsertOutboxAsync(organization, member, room, seq: 5).ConfigureAwait(true);
         await this.ExecAsync($"UPDATE notification_outbox SET state = 2, attempts = 5, claimed_at = now() - interval '1 hour' WHERE organization_id = '{organization.Value}' AND id = '{e}';").ConfigureAwait(true);
-        _ = await _store.ReleaseStaleClaimsAsync(organization, TimeSpan.FromMinutes(5)).ConfigureAwait(true);
+        _ = await _store.RecoverPushJobsAsync(organization, TimeSpan.FromMinutes(5), TimeSpan.FromHours(1)).ConfigureAwait(true);
         Assert.Equal(4, await this.StateAsync(organization, e).ConfigureAwait(true));
     }
 

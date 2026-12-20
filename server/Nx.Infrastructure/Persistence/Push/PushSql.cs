@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using Nx.Domain.Push;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
 namespace Nx.Infrastructure.Persistence.Push;
@@ -70,19 +71,19 @@ internal static class PushSql
         WHERE o.organization_id = $1 AND o.id = t.id AND o.state = {PushDeliveryStateSending};
         """;
 
-    // Rows that already used the 5-attempt budget fail instead of being re-queued forever.
+    // Rows that already used the attempt budget ($3) fail instead of being re-queued forever.
     internal const string ReleaseStaleClaims = $"""
         UPDATE notification_outbox
-        SET state = CASE WHEN attempts >= 5 THEN {PushDeliveryStateFailed} ELSE {PushDeliveryStatePending} END,
+        SET state = CASE WHEN attempts >= $3::int THEN {PushDeliveryStateFailed} ELSE {PushDeliveryStatePending} END,
             claimed_at = NULL,
-            last_error = CASE WHEN attempts >= 5 THEN 'retries_exhausted' ELSE 'stale_claim' END
+            last_error = CASE WHEN attempts >= $3::int THEN '{PushDeliveryFailureCodes.RetriesExhausted}' ELSE '{PushDeliveryFailureCodes.StaleClaim}' END
         WHERE organization_id = $1 AND state = {PushDeliveryStateSending} AND claimed_at < $2;
         """;
 
     // Pending rows that have been due for longer than the max age are failed instead of sent as a stale notification.
     internal const string ExpireStalePushJobs = $"""
         UPDATE notification_outbox
-        SET state = {PushDeliveryStateFailed}, last_error = 'expired'
+        SET state = {PushDeliveryStateFailed}, last_error = '{PushDeliveryFailureCodes.Expired}'
         WHERE organization_id = $1 AND state = {PushDeliveryStatePending}
           AND due_at < now() - make_interval(secs => $2::double precision);
         """;

@@ -32,7 +32,7 @@ internal sealed class WnsSender : IPushSender
         // SSRF guard: the channel URI is client supplied; never contact anything but *.notify.windows.com over https.
         if (!WnsChannelUri.IsValid(device.Token))
         {
-            return new PushSendResult(PushOutcome.InvalidToken, 0, "invalid_channel_uri");
+            return new PushSendResult(PushDeviceOutcome.InvalidToken, 0, "invalid_channel_uri");
         }
 
         string bearer = await _tokens.GetTokenAsync(ct).ConfigureAwait(false);
@@ -52,21 +52,21 @@ internal sealed class WnsSender : IPushSender
 
         if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
         {
-            return new PushSendResult(PushOutcome.InvalidToken, status, "channel_expired");
+            return new PushSendResult(PushDeviceOutcome.InvalidToken, status, "channel_expired");
         }
 
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             _tokens.Invalidate();
-            return new PushSendResult(PushOutcome.Retry, status, "auth_expired");
+            return new PushSendResult(PushDeviceOutcome.Retry, status, "auth_expired");
         }
 
         if (status == 406)
         {
-            return new PushSendResult(PushOutcome.Retry, status, "throttled");
+            return new PushSendResult(PushDeviceOutcome.Retry, status, "throttled");
         }
 
-        return ProviderHttp.TransientOrNull(response) ?? new PushSendResult(PushOutcome.Rejected, status, $"http_{status}");
+        return ProviderHttp.TransientOrNull(response) ?? new PushSendResult(PushDeviceOutcome.Rejected, status, $"http_{status}");
     }
 
     internal static string BuildToastXml(PushMessage message)
