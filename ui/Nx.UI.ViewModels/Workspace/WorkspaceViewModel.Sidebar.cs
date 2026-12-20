@@ -168,29 +168,25 @@ public sealed partial class WorkspaceViewModel
             && unread.StrangerRoomCount > 0;
         this.Contacts.RebuildViews();
 
-        bool sameSequence = this.Conversations.Count == visibleRooms.Count;
-        if (sameSequence)
+        Dictionary<Guid, ConversationListItemViewModel> existing = new(this.Conversations.Count);
+        for (int i = 0; i < this.Conversations.Count; i++)
         {
-            for (int i = 0; i < visibleRooms.Count; i++)
-            {
-                if (this.Conversations[i].RoomId != visibleRooms[i].Room.RoomId)
-                {
-                    sameSequence = false;
-                    break;
-                }
-            }
+            existing[this.Conversations[i].RoomId] = this.Conversations[i];
         }
 
-        if (sameSequence)
+        List<ConversationListItemViewModel> items = new(visibleRooms.Count);
+        for (int i = 0; i < visibleRooms.Count; i++)
         {
-            for (int i = 0; i < visibleRooms.Count; i++)
+            (ConversationRoomItem r, string timestampText, string draftSnippet) = visibleRooms[i];
+            ConversationLabelManagerViewModel manager = r.Section == WorkspaceSection.Omnichannel
+                ? this.OmnichannelLabels
+                : this.Labels;
+            bool hasLabel = manager.TryResolvePrimaryLabel(r.RoomId, out int labelColor);
+            string unitBadge = UnitBadgeFormatter.Format(r.ManagedUnitKind, _loc);
+            if (existing.TryGetValue(r.RoomId, out ConversationListItemViewModel? reused)
+                && reused.HasSameImmutableShape(r, unitBadge))
             {
-                (ConversationRoomItem r, string timestampText, string draftSnippet) = visibleRooms[i];
-                ConversationLabelManagerViewModel manager = r.Section == WorkspaceSection.Omnichannel
-                    ? this.OmnichannelLabels
-                    : this.Labels;
-                bool hasLabel = manager.TryResolvePrimaryLabel(r.RoomId, out int labelColor);
-                this.Conversations[i].UpdateInPlace(
+                reused.UpdateInPlace(
                     timestampText,
                     r.LastMessageSenderPrefix,
                     r.LastMessagePreview,
@@ -200,62 +196,58 @@ public sealed partial class WorkspaceViewModel
                     r.RoomId == this.ActiveRoomId,
                     hasLabel,
                     labelColor);
-            }
-        }
-        else
-        {
-            List<ConversationListItemViewModel> items = new(visibleRooms.Count);
-            for (int i = 0; i < visibleRooms.Count; i++)
-            {
-                (ConversationRoomItem r, string timestampText, string draftSnippet) = visibleRooms[i];
-                ConversationLabelManagerViewModel manager = r.Section == WorkspaceSection.Omnichannel
-                    ? this.OmnichannelLabels
-                    : this.Labels;
-                bool hasLabel = manager.TryResolvePrimaryLabel(r.RoomId, out int labelColor);
-                ConversationListItemViewModel item = new(
-                    r.RoomId,
-                    r.Kind,
-                    r.ExternalChannel,
-                    r.Title,
-                    VietnameseTextFolder.ExtractInitials(r.Title),
-                    r.AvatarColorIndex,
-                    r.IsOnline,
-                    r.IsPinned,
-                    r.IsOverseeReadOnly,
-                    timestampText,
-                    r.LastMessageSenderPrefix,
-                    r.LastMessagePreview,
-                    draftSnippet,
-                    r.UnreadCount,
-                    r.MentionCount)
-                {
-                    IsSelected = r.RoomId == this.ActiveRoomId,
-                    HasPrimaryLabel = hasLabel,
-                    PrimaryLabelColorIndex = labelColor,
-                    AvatarObjectId = r.AvatarObjectId,
-                    UnitBadgeText = UnitBadgeFormatter.Format(r.ManagedUnitKind, _loc),
-                };
-                if (r.AvatarObjectId != Guid.Empty)
-                {
-                    item.AvatarBytes = this.TryGetAvatar(r.AvatarObjectId);
-                    if (item.AvatarBytes is null)
-                    {
-                        this.RequestAvatar(r.AvatarObjectId, bytes => item.AvatarBytes = bytes);
-                    }
-                }
-                items.Add(item);
+                items.Add(reused);
+                continue;
             }
 
-            _suppressSelectionCallback = true;
-            try
+            ConversationListItemViewModel item = new(
+                r.RoomId,
+                r.Kind,
+                r.ExternalChannel,
+                r.Title,
+                VietnameseTextFolder.ExtractInitials(r.Title),
+                r.AvatarColorIndex,
+                r.IsOnline,
+                r.IsPinned,
+                r.IsOverseeReadOnly,
+                timestampText,
+                r.LastMessageSenderPrefix,
+                r.LastMessagePreview,
+                draftSnippet,
+                r.UnreadCount,
+                r.MentionCount)
             {
-                this.Conversations.ReplaceAll(items);
-                this.SelectedConversation = this.FindConversationItem(this.ActiveRoomId);
-            }
-            finally
+                IsSelected = r.RoomId == this.ActiveRoomId,
+                HasPrimaryLabel = hasLabel,
+                PrimaryLabelColorIndex = labelColor,
+                AvatarObjectId = r.AvatarObjectId,
+                UnitBadgeText = unitBadge,
+            };
+            if (r.AvatarObjectId != Guid.Empty)
             {
-                _suppressSelectionCallback = false;
+                item.AvatarBytes = this.TryGetAvatar(r.AvatarObjectId);
+                if (item.AvatarBytes is null)
+                {
+                    this.RequestAvatar(r.AvatarObjectId, bytes => item.AvatarBytes = bytes);
+                }
             }
+
+            items.Add(item);
+        }
+
+        _suppressSelectionCallback = true;
+        try
+        {
+            this.Conversations.SynchronizeTo(items);
+            ConversationListItemViewModel? active = this.FindConversationItem(this.ActiveRoomId);
+            if (!ReferenceEquals(this.SelectedConversation, active))
+            {
+                this.SelectedConversation = active;
+            }
+        }
+        finally
+        {
+            _suppressSelectionCallback = false;
         }
 
         _onBadgeCountsChanged?.Invoke();
