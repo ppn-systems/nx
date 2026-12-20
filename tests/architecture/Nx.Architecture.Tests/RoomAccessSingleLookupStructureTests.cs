@@ -16,7 +16,6 @@ public sealed class RoomAccessSingleLookupStructureTests
 {
     private static readonly string[] s_inlineLookupAllowList =
     [
-        "RoomMessagingService.cs",
         "RoomMembershipService.cs",
         "RoomInvitationService.cs",
         "RoomModerationService.cs",
@@ -32,6 +31,18 @@ public sealed class RoomAccessSingleLookupStructureTests
         Assert.Equal("GetRoomWithMembershipAsync", method.Name);
         Assert.Equal(typeof(Task<RoomWithMembership?>), method.ReturnType);
         Assert.Null(typeof(IRoomStore).GetMethod("GetRoomWithMembershipAsync"));
+    }
+
+    [Fact]
+    public void RoomMessagingService_UsesOnlyTheNarrowAccessPort()
+    {
+        string source = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Chat", "RoomMessagingService.cs"));
+
+        Assert.Contains("IRoomAccessStore roomAccessStore", source, StringComparison.Ordinal);
+        foreach (string forbidden in new[] { "IRoomStore", "GetRoomAsync(", "GetRoomMemberAsync(", "ChatStoreAppendStatus.Appended => OpStatus.Ok", "ChatStoreAppendStatus.Duplicate => OpStatus.Ok" })
+        {
+            Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

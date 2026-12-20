@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -61,22 +62,16 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
         CancellationToken ct)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            long modSeq;
-            using (NpgsqlCommand seqCmd = new(ChatSql.AllocateNextRoomSeq, session.Connection, session.Transaction))
+            long? allocated = await ChatSessionQueries
+                .AllocateNextRoomSeqFirstAsync(session, organizationId, roomId, ct)
+                .ConfigureAwait(false);
+            if (allocated is not { } modSeq)
             {
-                _ = seqCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = seqCmd.Parameters.AddWithValue(roomId.Value);
-                object? scalar = await seqCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-                if (scalar is not long allocated)
-                {
-                    return new MessageReactionResult(MessageReactionStatus.NotFound, null);
-                }
-
-                modSeq = allocated;
+                return new MessageReactionResult(MessageReactionStatus.NotFound, null);
             }
 
             short kind;
@@ -84,13 +79,29 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
             DateTimeOffset? expiresAt;
             long seq;
             long clearedBeforeSeq;
-            using (NpgsqlCommand lockCmd = new(ChatSql.LockMessageForReaction, session.Connection, session.Transaction))
+            string? current;
+
+            // Batch A: lock the message, then read the caller's own emoji. Each statement takes its own READ COMMITTED snapshot,
+            // so the own-emoji read sees a reaction the same member committed from another device while the lock was awaited.
+            using (NpgsqlBatch lockBatch = new(session.Connection, session.Transaction))
             {
+                NpgsqlBatchCommand lockCmd = lockBatch.CreateBatchCommand();
+                lockCmd.CommandText = ChatSql.LockMessageForReaction;
                 _ = lockCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = lockCmd.Parameters.AddWithValue(roomId.Value);
                 _ = lockCmd.Parameters.AddWithValue(messageId.Value);
                 _ = lockCmd.Parameters.AddWithValue(actorId.Value);
-                NpgsqlDataReader reader = await lockCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                lockBatch.BatchCommands.Add(lockCmd);
+
+                NpgsqlBatchCommand currentCmd = lockBatch.CreateBatchCommand();
+                currentCmd.CommandText = ChatSql.GetOwnReactionEmoji;
+                _ = currentCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = currentCmd.Parameters.AddWithValue(roomId.Value);
+                _ = currentCmd.Parameters.AddWithValue(messageId.Value);
+                _ = currentCmd.Parameters.AddWithValue(actorId.Value);
+                lockBatch.BatchCommands.Add(currentCmd);
+
+                NpgsqlDataReader reader = await lockBatch.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
                     if (!await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -103,6 +114,9 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
                     recalledAt = await reader.ReadNullableDateTimeOffsetAsync(2, ct).ConfigureAwait(false);
                     expiresAt = await reader.ReadNullableDateTimeOffsetAsync(3, ct).ConfigureAwait(false);
                     clearedBeforeSeq = reader.GetInt64(4);
+
+                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                    current = await reader.ReadAsync(ct).ConfigureAwait(false) ? reader.GetString(0) : null;
                 }
             }
 
@@ -115,70 +129,68 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
                 return new MessageReactionResult(MessageReactionStatus.NotReactable, null);
             }
 
-            string? current;
-            using (NpgsqlCommand currentCmd = new(ChatSql.GetOwnReactionEmoji, session.Connection, session.Transaction))
-            {
-                _ = currentCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = currentCmd.Parameters.AddWithValue(roomId.Value);
-                _ = currentCmd.Parameters.AddWithValue(messageId.Value);
-                _ = currentCmd.Parameters.AddWithValue(actorId.Value);
-                current = await currentCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
-            }
-
             if (emoji is null ? current is null : string.Equals(current, emoji, StringComparison.Ordinal))
             {
                 return new MessageReactionResult(MessageReactionStatus.NoOp, null);
             }
 
-            if (emoji is not null)
+            // Batch B: write the reaction, bump mod_seq (RETURNING the message row) and read the viewer-neutral chips.
+            MessageRecord? updated;
+            using (NpgsqlBatch writeBatch = new(session.Connection, session.Transaction))
             {
-                using NpgsqlCommand upsert = new(ChatSql.UpsertReaction, session.Connection, session.Transaction);
-                _ = upsert.Parameters.AddWithValue(organizationId.Value);
-                _ = upsert.Parameters.AddWithValue(roomId.Value);
-                _ = upsert.Parameters.AddWithValue(messageId.Value);
-                _ = upsert.Parameters.AddWithValue(actorId.Value);
-                _ = upsert.Parameters.AddWithValue(emoji);
-                _ = upsert.Parameters.AddWithValue(nowUtc);
-                _ = await upsert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-            else
-            {
-                using NpgsqlCommand delete = new(ChatSql.DeleteOwnReaction, session.Connection, session.Transaction);
-                _ = delete.Parameters.AddWithValue(organizationId.Value);
-                _ = delete.Parameters.AddWithValue(roomId.Value);
-                _ = delete.Parameters.AddWithValue(messageId.Value);
-                _ = delete.Parameters.AddWithValue(actorId.Value);
-                _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
+                if (emoji is not null)
+                {
+                    NpgsqlBatchCommand upsert = writeBatch.CreateBatchCommand();
+                    upsert.CommandText = ChatSql.UpsertReaction;
+                    _ = upsert.Parameters.AddWithValue(organizationId.Value);
+                    _ = upsert.Parameters.AddWithValue(roomId.Value);
+                    _ = upsert.Parameters.AddWithValue(messageId.Value);
+                    _ = upsert.Parameters.AddWithValue(actorId.Value);
+                    _ = upsert.Parameters.AddWithValue(emoji);
+                    _ = upsert.Parameters.AddWithValue(nowUtc);
+                    writeBatch.BatchCommands.Add(upsert);
+                }
+                else
+                {
+                    NpgsqlBatchCommand delete = writeBatch.CreateBatchCommand();
+                    delete.CommandText = ChatSql.DeleteOwnReaction;
+                    _ = delete.Parameters.AddWithValue(organizationId.Value);
+                    _ = delete.Parameters.AddWithValue(roomId.Value);
+                    _ = delete.Parameters.AddWithValue(messageId.Value);
+                    _ = delete.Parameters.AddWithValue(actorId.Value);
+                    writeBatch.BatchCommands.Add(delete);
+                }
 
-            MessageRecord? updated = null;
-            using (NpgsqlCommand bump = new(ChatSql.BumpMessageModSeq, session.Connection, session.Transaction))
-            {
+                NpgsqlBatchCommand bump = writeBatch.CreateBatchCommand();
+                bump.CommandText = ChatSql.BumpMessageModSeq;
                 _ = bump.Parameters.AddWithValue(organizationId.Value);
                 _ = bump.Parameters.AddWithValue(roomId.Value);
                 _ = bump.Parameters.AddWithValue(messageId.Value);
                 _ = bump.Parameters.AddWithValue(modSeq);
-                NpgsqlDataReader reader = await bump.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                writeBatch.BatchCommands.Add(bump);
+
+                _ = ReactionAggregateReader.AddNeutralAggregateCommand(writeBatch, organizationId, roomId, messageId);
+
+                NpgsqlDataReader reader = await writeBatch.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
-                    if (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    if (!await ChatSessionQueries.AdvanceToRowSetAsync(reader, ct).ConfigureAwait(false)
+                        || !await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        updated = await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false);
+                        return new MessageReactionResult(MessageReactionStatus.NotFound, null);
                     }
+
+                    updated = await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false);
+                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                    Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>> map = await ReactionAggregateReader
+                        .ReadAggregatesAsync(reader, ct)
+                        .ConfigureAwait(false);
+                    updated = ReactionAggregateReader.ApplyNeutral(updated, map);
                 }
             }
 
-            if (updated is null)
-            {
-                return new MessageReactionResult(MessageReactionStatus.NotFound, null);
-            }
-
-            MessageRecord withChips = await ReactionAggregateReader
-                .AttachNeutralAsync(session, organizationId, updated, ct)
-                .ConfigureAwait(false);
-
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new MessageReactionResult(MessageReactionStatus.Updated, withChips);
+            return new MessageReactionResult(MessageReactionStatus.Updated, updated);
         }
     }
 }
