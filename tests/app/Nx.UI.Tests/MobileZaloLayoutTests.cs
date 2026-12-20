@@ -3,7 +3,6 @@
 
 using System;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -345,27 +344,5 @@ public sealed class MobileZaloLayoutTests
                 return true;
             },
             default);
-    }
-}
-
-/// <summary>
-/// One headless Avalonia session shared by the tests in this file group. Avalonia caches styled objects
-/// (brushes, text decorations, compositor resources) on the thread of the first session that touches them,
-/// so a fresh session per test makes later renders throw "different thread owns it" depending on test order.
-/// </summary>
-internal static class SharedHeadlessSession
-{
-    private static readonly Lazy<HeadlessUnitTestSession> s_session =
-        new(() => HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp)), LazyThreadSafetyMode.ExecutionAndPublication);
-
-    public static HeadlessUnitTestSession Instance => s_session.Value;
-
-    /// <summary>Disposes the session only if a test created it; called once by <see cref="HeadlessSessionFixture"/>.</summary>
-    public static void DisposeIfCreated()
-    {
-        if (s_session.IsValueCreated)
-        {
-            s_session.Value.Dispose();
-        }
     }
 }

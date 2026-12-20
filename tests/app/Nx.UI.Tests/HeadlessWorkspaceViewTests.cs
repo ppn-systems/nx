@@ -5,14 +5,12 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
-using Avalonia.Themes.Fluent;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Behaviors;
@@ -473,18 +471,4 @@ public sealed class HeadlessWorkspaceViewTests
         _ = Directory.CreateDirectory(dir);
         frame.Save(Path.Combine(dir, fileName), new PngBitmapEncoderOptions());
     }
-}
-
-internal sealed class HeadlessTestApp : Application
-{
-    public override void Initialize() => this.Styles.Add(new FluentTheme());
-
-    public static AppBuilder BuildAvaloniaApp()
-        => AppBuilder.Configure<HeadlessTestApp>()
-            .UseSkia()
-            .WithInterFont()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions
-            {
-                UseHeadlessDrawing = false,
-            });
 }
