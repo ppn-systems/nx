@@ -39,7 +39,7 @@ public sealed class ConversationDetailsActionRowHeadlessTests
     {
         List<Button> quick = [.. view.GetVisualDescendants().OfType<Button>()
             .Where(b => b.IsEffectivelyVisible && b.Width == 52 && b.GetVisualAncestors().OfType<WrapPanel>().Any())];
-        Assert.InRange(quick.Count, 3, 5);
+        Assert.Equal(5, quick.Count);
 
         Assert.DoesNotContain(quick, b => IsBoundTo(b, vm.RoomActions.NotifyLevel.OpenCommand));
         // Icon resources are not loaded in the headless host, so the bell is identified by its command; the AXAML
@@ -79,9 +79,21 @@ public sealed class ConversationDetailsActionRowHeadlessTests
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);
                         IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
-                        ConversationRoomItem room = rooms.First(r => r.Section == WorkspaceSection.InternalChat
-                            && isDirect == (r.Kind == ConversationKind.Direct));
-                        await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
+                        if (isDirect)
+                        {
+                            ConversationRoomItem room = rooms.First(r => r.Section == WorkspaceSection.InternalChat && r.Kind == ConversationKind.Direct);
+                            await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
+                        }
+                        else
+                        {
+                            // A group the caller created: they are its Owner, i.e. the worst case with Manage visible.
+                            await vm.CreateGroupModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+                            vm.CreateGroupModal.Candidates[0].IsSelected = true;
+                            vm.CreateGroupModal.Name = "Nhóm kiểm thử";
+                            await vm.CreateGroupModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+                        }
+
+                        Assert.True(isDirect || vm.CanManageActiveRoom, "Showcase must offer a group room the caller manages.");
                         ConversationDetailsView view = new() { DataContext = vm, Width = PaneWidth };
                         Window window = HeadlessWindows.Track(new Window { Width = PaneWidth, Height = 900, Content = view });
                         window.Show();
