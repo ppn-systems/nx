@@ -5,6 +5,7 @@ using System;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Connector.Zalo.Internal;
 using Nx.Domain.Omnichannel;
 using Zalo.Net;
 using Zalo.Net.Contracts;
@@ -53,10 +54,10 @@ internal sealed class ZaloSessionApi : IZaloSessionApi
         => ZaloWebClient.LoginWithSessionAsync(material, ct, proxy);
 
     public Task<ZaloSendResult> SendTextAsync(ZaloSession session, string threadId, string text, CancellationToken ct)
-        => ZaloWebClient.SendTextAsync(session, threadId, ZaloThreadType.User, text, ct);
+        => ZaloWebClient.SendTextAsync(session, threadId, ZaloThreadTypes.Direct, text, ct);
 
     public Task<ZaloSendResult> SendImageAsync(ZaloSession session, string threadId, byte[] bytes, string fileName, string? caption, CancellationToken ct)
-        => ZaloWebClient.SendAttachmentAsync(session, threadId, ZaloThreadType.User, bytes, fileName, caption, ct);
+        => ZaloWebClient.SendAttachmentAsync(session, threadId, ZaloThreadTypes.Direct, bytes, fileName, caption, ct);
 
     public Task<ZaloUserProfile> GetUserProfileAsync(ZaloSession session, string userId, CancellationToken ct)
         => ZaloWebClient.GetUserInfoAsync(session, userId, ct);
@@ -68,7 +69,7 @@ internal sealed class ZaloSessionApi : IZaloSessionApi
         string msgId = await ZaloWebClient.SendQuoteMessageAsync(
             session,
             threadId,
-            ZaloThreadType.User,
+            ZaloThreadTypes.Direct,
             text,
             quote.QuotedProviderMessageId,
             quote.QuotedProviderCliMessageId,
@@ -80,15 +81,15 @@ internal sealed class ZaloSessionApi : IZaloSessionApi
     }
 
     public Task AddReactionAsync(ZaloSession session, string threadId, string msgId, string cliMsgId, ZaloReactionType reaction, CancellationToken ct)
-        => ZaloWebClient.AddReactionAsync(session, threadId, msgId, cliMsgId, ZaloThreadType.User, reaction, ct);
+        => ZaloWebClient.AddReactionAsync(session, threadId, msgId, cliMsgId, ZaloThreadTypes.Direct, reaction, ct);
 
     public Task UndoMessageAsync(ZaloSession session, string threadId, string msgId, string cliMsgId, CancellationToken ct)
-        => ZaloWebClient.UndoMessageAsync(session, threadId, msgId, cliMsgId, ZaloThreadType.User, ct);
+        => ZaloWebClient.UndoMessageAsync(session, threadId, msgId, cliMsgId, ZaloThreadTypes.Direct, ct);
 
     // Seen is an instance call; the session carries the cookies, so a short-lived direct client suffices.
     public async Task SendSeenAsync(ZaloSession session, string threadId, string lastMsgId, CancellationToken ct)
     {
         using ZaloWebClient client = new(null);
-        await client.SendSeenV2Async(session, threadId, ZaloThreadType.User, lastMsgId, ct).ConfigureAwait(false);
+        await client.SendSeenV2Async(session, threadId, ZaloThreadTypes.Direct, lastMsgId, ct).ConfigureAwait(false);
     }
 }
