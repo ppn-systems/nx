@@ -219,7 +219,7 @@ public sealed class OmnichannelFriendRequestHandlerTests
         IPacket? captured = null;
 #pragma warning disable CA2012 // NSubstitute configuration, the ValueTask is never consumed.
         sender.When(x => x.ReplyAsync(Arg.Any<IPacket>(), Arg.Any<CancellationToken>()))
-            .Do(ci => captured = ci.Arg<IPacket>());
+            .Do(ci => captured = Snapshot(ci.Arg<IPacket>()));
         _ = sender.ReplyAsync(Arg.Any<IPacket>(), Arg.Any<CancellationToken>()).ReturnsForAnyArgs(ValueTask.CompletedTask);
 #pragma warning restore CA2012
 
@@ -230,6 +230,14 @@ public sealed class OmnichannelFriendRequestHandlerTests
         _ = context.Packet.Returns(packet);
         return (context, () => captured);
     }
+
+    // Replies are pooled and reset after the send, so keep a copy taken at send time.
+    private static IPacket Snapshot(IPacket reply) => reply switch
+    {
+        ChannelFriendRequestStartedReply r => new ChannelFriendRequestStartedReply { Status = r.Status, Refusal = r.Refusal, RequestId = r.RequestId },
+        GetChannelFriendRequestReply r => new GetChannelFriendRequestReply { Status = r.Status, RequestStatus = r.RequestStatus, DisplayName = r.DisplayName, ErrorCode = r.ErrorCode },
+        _ => reply,
+    };
 
     private static async Task<TReply> RunAsync<TPacket, TReply>(TestConnection connection, TPacket packet, Func<IPacketContext<TPacket>, ValueTask> handle)
         where TPacket : class, IPacket
