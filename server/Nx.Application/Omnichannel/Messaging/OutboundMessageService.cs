@@ -13,7 +13,6 @@ using Nx.Application.Storage;
 using Nx.Contracts.Common;
 using Nx.Domain.Identity;
 using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Storage;
@@ -23,8 +22,6 @@ namespace Nx.Application.Omnichannel.Messaging;
 /// <summary>Omnichannel outbound message service: agent replies and internal notes. Permissions are re-checked for every operation.</summary>
 public sealed class OutboundMessageService : IOutboundMessageService
 {
-    private const int MaxBodyLength = 4000;
-
     private readonly IConversationStore _conversations;
     private readonly IMessageStore _messages;
     private readonly IOutboundMessageStore _outbound;
@@ -88,11 +85,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
 
         string body = command.Body?.Trim() ?? string.Empty;
         bool hasAttachment = command.AttachmentObjectId != Guid.Empty;
-        if (command.ConversationId == Guid.Empty
-            || command.ClientMessageId == Guid.Empty
-            || body.Length > MaxBodyLength
-            || (body.Length == 0 && !hasAttachment)
-            || (hasAttachment && command.QuotedMessageId != Guid.Empty))
+        if (!OutboundMessageRules.IsValidSend(command.ConversationId, command.ClientMessageId, body, hasAttachment, command.QuotedMessageId != Guid.Empty))
         {
             return Failed(OpStatus.Invalid);
         }
@@ -124,7 +117,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
             ChannelMessageRecord? quoted = await _messages
                 .GetMessageAsync(context.OrganizationId, command.QuotedMessageId, ct)
                 .ConfigureAwait(false);
-            if (quoted is null || !MessageActionService.IsQuotable(quoted, conversation.Id))
+            if (quoted is null || !OutboundMessageRules.IsQuotable(quoted, conversation.Id))
             {
                 return Failed(OpStatus.Invalid);
             }
@@ -226,7 +219,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         }
 
         string trimmed = body?.Trim() ?? string.Empty;
-        if (conversationId == Guid.Empty || clientMessageId == Guid.Empty || trimmed.Length is 0 or > MaxBodyLength)
+        if (!OutboundMessageRules.IsValidNote(conversationId, clientMessageId, trimmed))
         {
             return Failed(OpStatus.Invalid);
         }
@@ -245,14 +238,10 @@ public sealed class OutboundMessageService : IOutboundMessageService
     private async Task<ChannelAttachment?> ResolveOutboundAttachmentAsync(RequestContext context, Guid objectId, CancellationToken ct)
     {
         StorageObjectRecord? stored = await _media.GetMediaObjectAsync(context.OrganizationId, objectId, ct).ConfigureAwait(false);
-        bool usable = stored is { Status: StorageObjectStatus.Committed }
-            && (stored.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(stored.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase))
-            && (stored.Purpose == StorageObjectPurpose.OmniMedia
-                || (stored.Purpose == StorageObjectPurpose.ChatAttachment && stored.RoomId is null && stored.UploaderId == context.MemberId));
+        bool usable = stored is not null && OutboundMessageRules.IsSendableStoredAttachment(stored, context.MemberId);
         // An omni-media object is sendable only by a caller who may read it (a visible conversation references it); denial stays
         // Invalid so it is indistinguishable from an unknown id.
-        if (usable && stored!.Purpose == StorageObjectPurpose.OmniMedia
+        if (usable && OutboundMessageRules.RequiresMediaReadCheck(stored!)
             && !await _mediaAccess.CanReadAsync(context, new StorageObjectId(objectId), ct).ConfigureAwait(false))
         {
             usable = false;

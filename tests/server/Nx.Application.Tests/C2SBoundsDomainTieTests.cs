@@ -6,7 +6,6 @@ using System.Reflection;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel.Conversations;
 using Nx.Application.Omnichannel.Inbox;
-using Nx.Application.Omnichannel.Messaging;
 using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Application.Push;
@@ -101,8 +100,8 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("UpsertOrganizationUnit.Name", UpsertOrganizationUnit.MaxName, ChatDomainPolicy.MaxRoomNameLength, true);
         rows.Add("UpsertOrganizationRole.Slug", UpsertOrganizationRole.MaxSlug, IdentityValidationPolicy.MaxSlugLength, true);
         rows.Add("UpsertOrganizationRole.DisplayName", UpsertOrganizationRole.MaxDisplayName, IdentityValidationPolicy.MaxDisplayNameLength, true);
-        rows.Add("AddInternalNote.Body", AddInternalNote.MaxBody, Private(typeof(OutboundMessageService), "MaxBodyLength"), true);
-        rows.Add("SendChannelMessage.Body", SendChannelMessage.MaxBody, Private(typeof(OutboundMessageService), "MaxBodyLength"), true);
+        rows.Add("AddInternalNote.Body", AddInternalNote.MaxBody, OutboundMessageRules.MaxBodyLength, true);
+        rows.Add("SendChannelMessage.Body", SendChannelMessage.MaxBody, OutboundMessageRules.MaxBodyLength, true);
         rows.Add("ConnectFacebookPage.DisplayName", ConnectFacebookPage.MaxDisplayName, FacebookPageCredentials.MaxDisplayNameLength, true);
         rows.Add("UpdateContact.DisplayName", UpdateContact.MaxDisplayName, InboxService.MaxDisplayNameLength, true);
         rows.Add("UpdateContact.Phone", UpdateContact.MaxPhone, IdentityValidationPolicy.MaxPhoneNumberLength, true);

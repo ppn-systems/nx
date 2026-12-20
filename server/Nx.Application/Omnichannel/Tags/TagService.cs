@@ -27,6 +27,8 @@ namespace Nx.Application.Omnichannel.Tags;
 /// </summary>
 public sealed class TagService : ITagService
 {
+    private static readonly HashSet<Guid> s_emptyAttached = [];
+
     /// <summary>Maximum active tags per organization.</summary>
     public const int MaxActiveTags = 200;
 
@@ -161,19 +163,16 @@ public sealed class TagService : ITagService
             .GetConversationTagIdsAsync(context.OrganizationId, [conversationId], ct)
             .ConfigureAwait(false);
         HashSet<Guid> attached = current.TryGetValue(conversationId, out IReadOnlyList<Guid>? existing) ? [.. existing] : [];
-        for (int i = 0; i < tagIds.Count; i++)
+        TagApplyCheck check = TagRules.CheckApply(catalog, tagIds, attached);
+        if (check == TagApplyCheck.UnknownTag)
         {
-            TagRecord? tag = catalog.FirstOrDefault(t => t.Id == tagIds[i]);
-            if (tag is null)
-            {
-                return OpStatus.NotFound;
-            }
+            return OpStatus.NotFound;
+        }
 
-            // An archived tag may stay attached but cannot be newly applied.
-            if (tag.Archived && !attached.Contains(tag.Id))
-            {
-                return OpStatus.Invalid;
-            }
+        // An archived tag may stay attached but cannot be newly applied.
+        if (check == TagApplyCheck.ArchivedNotAttached)
+        {
+            return OpStatus.Invalid;
         }
 
         if (!await _tags.SetConversationTagsAsync(context.OrganizationId, conversationId, tagIds, context.MemberId, _time.GetUtcNow(), ct).ConfigureAwait(false))
@@ -227,18 +226,15 @@ public sealed class TagService : ITagService
         }
 
         IReadOnlyList<TagRecord> catalog = await _tags.ListAsync(context.OrganizationId, true, ct).ConfigureAwait(false);
-        for (int i = 0; i < add.Length; i++)
+        TagApplyCheck check = TagRules.CheckApply(catalog, add, s_emptyAttached);
+        if (check == TagApplyCheck.UnknownTag)
         {
-            TagRecord? tag = catalog.FirstOrDefault(t => t.Id == add[i]);
-            if (tag is null)
-            {
-                return new BulkTagOutcome(OpStatus.NotFound, 0);
-            }
+            return new BulkTagOutcome(OpStatus.NotFound, 0);
+        }
 
-            if (tag.Archived)
-            {
-                return new BulkTagOutcome(OpStatus.Invalid, 0);
-            }
+        if (check == TagApplyCheck.ArchivedNotAttached)
+        {
+            return new BulkTagOutcome(OpStatus.Invalid, 0);
         }
 
         IReadOnlyList<Guid>? changed = await _tags

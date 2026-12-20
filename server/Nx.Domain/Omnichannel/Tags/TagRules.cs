@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 
 namespace Nx.Domain.Omnichannel.Tags;
 
@@ -22,5 +23,42 @@ public static class TagRules
         ArgumentNullException.ThrowIfNull(trimmedName);
 
         return trimmedName.Length is >= NameMinLength and <= NameMaxLength;
+    }
+
+    /// <summary>
+    /// Checks that every requested tag exists and is not archived unless already attached. The first failure wins;
+    /// an empty request is <see cref="TagApplyCheck.Ok"/>.
+    /// </summary>
+    /// <param name="catalog">The organization tag catalog (including archived tags).</param>
+    /// <param name="requested">Requested tag ids, in order.</param>
+    /// <param name="attached">Tag ids already attached to the conversation.</param>
+    /// <returns>The check outcome.</returns>
+    public static TagApplyCheck CheckApply(IReadOnlyList<TagRecord> catalog, IReadOnlyList<Guid> requested, IReadOnlySet<Guid> attached)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(requested);
+        ArgumentNullException.ThrowIfNull(attached);
+
+        Dictionary<Guid, TagRecord> byId = new(catalog.Count);
+        for (int i = 0; i < catalog.Count; i++)
+        {
+            // First occurrence wins, matching a linear first-match scan.
+            _ = byId.TryAdd(catalog[i].Id, catalog[i]);
+        }
+
+        for (int i = 0; i < requested.Count; i++)
+        {
+            if (!byId.TryGetValue(requested[i], out TagRecord? tag))
+            {
+                return TagApplyCheck.UnknownTag;
+            }
+
+            if (tag.Archived && !attached.Contains(tag.Id))
+            {
+                return TagApplyCheck.ArchivedNotAttached;
+            }
+        }
+
+        return TagApplyCheck.Ok;
     }
 }
