@@ -252,23 +252,38 @@ public sealed class PostgresStorageObjectStore : IStorageObjectStore
     }
 
     /// <inheritdoc />
-    public async Task<bool> DeleteExpiredPendingObjectAsync(
+    public async Task<IReadOnlyList<StorageObjectId>> DeleteExpiredPendingObjectsAsync(
         OrganizationId organizationId,
-        StorageObjectId objectId,
+        IReadOnlyList<StorageObjectId> objectIds,
         DateTimeOffset createdBeforeUtc,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(objectIds);
+        if (objectIds.Count == 0)
+        {
+            return [];
+        }
+
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.DeleteExpiredPendingObject);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.DeleteExpiredPendingObjects);
             _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.AddWithValue(objectId.Value);
-            _ = first.Parameters.AddWithValue(createdBeforeUtc);
+            _ = first.Parameters.AddWithValue(ToGuids(objectIds));
+            _ = first.Parameters.AddWithValue(createdBeforeUtc.ToUniversalTime());
 
-            object? scalar = await db.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
+            List<StorageObjectId> removed = [];
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    removed.Add(new StorageObjectId(reader.GetGuid(0)));
+                }
+            }
+
             await db.CommitAsync(ct).ConfigureAwait(false);
-            return scalar is not null;
+            return removed;
         }
     }
 
@@ -304,41 +319,80 @@ public sealed class PostgresStorageObjectStore : IStorageObjectStore
     }
 
     /// <inheritdoc />
-    public async Task<bool> CompleteObjectDeletionAsync(
+    public async Task<int> CompleteObjectDeletionsAsync(
         OrganizationId organizationId,
-        StorageObjectId objectId,
+        IReadOnlyList<StorageObjectId> objectIds,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(objectIds);
+        if (objectIds.Count == 0)
+        {
+            return 0;
+        }
+
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.CompleteObjectDeletion);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.CompleteObjectDeletions);
             _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.AddWithValue(objectId.Value);
+            _ = first.Parameters.AddWithValue(ToGuids(objectIds));
 
-            object? scalar = await db.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
+            int removed = 0;
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    removed++;
+                }
+            }
+
             await db.CommitAsync(ct).ConfigureAwait(false);
-            return scalar is not null;
+            return removed;
         }
     }
 
     /// <inheritdoc />
-    public async Task RecordObjectDeletionFailureAsync(
+    public async Task RecordObjectDeletionFailuresAsync(
         OrganizationId organizationId,
-        StorageObjectId objectId,
-        DateTimeOffset nextAttemptUtc,
+        IReadOnlyList<ObjectDeletionRetry> retries,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(retries);
+        if (retries.Count == 0)
+        {
+            return;
+        }
+
+        Guid[] ids = new Guid[retries.Count];
+        DateTimeOffset[] nextAttempts = new DateTimeOffset[retries.Count];
+        for (int i = 0; i < retries.Count; i++)
+        {
+            ids[i] = retries[i].Id.Value;
+            nextAttempts[i] = retries[i].NextAttemptUtc.ToUniversalTime();
+        }
+
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.RecordObjectDeletionFailure);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.RecordObjectDeletionFailures);
             _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.AddWithValue(objectId.Value);
-            _ = first.Parameters.AddWithValue(nextAttemptUtc.ToUniversalTime());
+            _ = first.Parameters.AddWithValue(ids);
+            _ = first.Parameters.AddWithValue(nextAttempts);
 
             _ = await db.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await db.CommitAsync(ct).ConfigureAwait(false);
         }
+    }
+
+    private static Guid[] ToGuids(IReadOnlyList<StorageObjectId> objectIds)
+    {
+        Guid[] ids = new Guid[objectIds.Count];
+        for (int i = 0; i < objectIds.Count; i++)
+        {
+            ids[i] = objectIds[i].Value;
+        }
+
+        return ids;
     }
 }

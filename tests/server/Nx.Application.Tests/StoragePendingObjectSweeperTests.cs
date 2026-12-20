@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Nx.Abstractions.Storage;
 using Nx.Application.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
@@ -137,7 +138,7 @@ public sealed class StoragePendingObjectSweeperTests
 
         IReadOnlyList<PendingObjectRef> listedForA = await _store.ListExpiredPendingObjectsAsync(organizationA, _time.GetUtcNow() - s_retention, 100).ConfigureAwait(true);
         Assert.Equal(a.Id, Assert.Single(listedForA).Id);
-        Assert.False(await _store.DeleteExpiredPendingObjectAsync(organizationA, b.Id, _time.GetUtcNow()).ConfigureAwait(true));
+        Assert.Empty(await _store.DeleteExpiredPendingObjectsAsync(organizationA, [b.Id], _time.GetUtcNow()).ConfigureAwait(true));
 
         await this.Create().SweepAsync(CancellationToken.None).ConfigureAwait(true);
 
@@ -174,8 +175,17 @@ public sealed class StoragePendingObjectSweeperTests
                 ? throw new InvalidOperationException("simulated organization failure")
                 : inner.ListExpiredPendingObjectsAsync(organizationId, createdBeforeUtc, limit, ct);
 
-        public Task<bool> DeleteExpiredPendingObjectAsync(OrganizationId organizationId, StorageObjectId objectId, DateTimeOffset createdBeforeUtc, CancellationToken ct = default)
-            => inner.DeleteExpiredPendingObjectAsync(organizationId, objectId, createdBeforeUtc, ct);
+        public Task<IReadOnlyList<StorageObjectId>> DeleteExpiredPendingObjectsAsync(OrganizationId organizationId, IReadOnlyList<StorageObjectId> objectIds, DateTimeOffset createdBeforeUtc, CancellationToken ct = default)
+            => inner.DeleteExpiredPendingObjectsAsync(organizationId, objectIds, createdBeforeUtc, ct);
+
+        public Task<IReadOnlyList<PendingObjectDeletion>> ListObjectsPendingDeletionAsync(OrganizationId organizationId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default)
+            => inner.ListObjectsPendingDeletionAsync(organizationId, nowUtc, limit, ct);
+
+        public Task<int> CompleteObjectDeletionsAsync(OrganizationId organizationId, IReadOnlyList<StorageObjectId> objectIds, CancellationToken ct = default)
+            => inner.CompleteObjectDeletionsAsync(organizationId, objectIds, ct);
+
+        public Task RecordObjectDeletionFailuresAsync(OrganizationId organizationId, IReadOnlyList<ObjectDeletionRetry> retries, CancellationToken ct = default)
+            => inner.RecordObjectDeletionFailuresAsync(organizationId, retries, ct);
     }
 
     private sealed class CommitBeforeDeleteStore(Nx.Abstractions.Storage.IStorageObjectStore inner, StorageObjectRecord item)
@@ -205,11 +215,20 @@ public sealed class StoragePendingObjectSweeperTests
         public Task<IReadOnlyList<PendingObjectRef>> ListExpiredPendingObjectsAsync(OrganizationId organizationId, DateTimeOffset createdBeforeUtc, int limit, CancellationToken ct = default)
             => inner.ListExpiredPendingObjectsAsync(organizationId, createdBeforeUtc, limit, ct);
 
-        public async Task<bool> DeleteExpiredPendingObjectAsync(OrganizationId organizationId, StorageObjectId objectId, DateTimeOffset createdBeforeUtc, CancellationToken ct = default)
+        public async Task<IReadOnlyList<StorageObjectId>> DeleteExpiredPendingObjectsAsync(OrganizationId organizationId, IReadOnlyList<StorageObjectId> objectIds, DateTimeOffset createdBeforeUtc, CancellationToken ct = default)
         {
             // The uploader completes between the sweeper's list and its guarded delete.
-            _ = await inner.CommitObjectAsync(organizationId, objectId, item.UploaderId, DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
-            return await inner.DeleteExpiredPendingObjectAsync(organizationId, objectId, createdBeforeUtc, ct).ConfigureAwait(false);
+            _ = await inner.CommitObjectAsync(organizationId, item.Id, item.UploaderId, DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
+            return await inner.DeleteExpiredPendingObjectsAsync(organizationId, objectIds, createdBeforeUtc, ct).ConfigureAwait(false);
         }
+
+        public Task<IReadOnlyList<PendingObjectDeletion>> ListObjectsPendingDeletionAsync(OrganizationId organizationId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default)
+            => inner.ListObjectsPendingDeletionAsync(organizationId, nowUtc, limit, ct);
+
+        public Task<int> CompleteObjectDeletionsAsync(OrganizationId organizationId, IReadOnlyList<StorageObjectId> objectIds, CancellationToken ct = default)
+            => inner.CompleteObjectDeletionsAsync(organizationId, objectIds, ct);
+
+        public Task RecordObjectDeletionFailuresAsync(OrganizationId organizationId, IReadOnlyList<ObjectDeletionRetry> retries, CancellationToken ct = default)
+            => inner.RecordObjectDeletionFailuresAsync(organizationId, retries, ct);
     }
 }

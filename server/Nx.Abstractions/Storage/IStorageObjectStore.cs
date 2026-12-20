@@ -16,6 +16,11 @@ namespace Nx.Abstractions.Storage;
 /// <param name="BlobShared">Whether another row that is not queued for deletion references the same object key (the blob must then be kept).</param>
 public sealed record PendingObjectDeletion(StorageObjectId Id, string ObjectKey, int Attempts, bool BlobShared);
 
+/// <summary>A queued object and when its next deletion attempt is due.</summary>
+/// <param name="Id">Id of a queued object.</param>
+/// <param name="NextAttemptUtc">When the next deletion attempt of that object is due.</param>
+public readonly record struct ObjectDeletionRetry(StorageObjectId Id, System.DateTimeOffset NextAttemptUtc);
+
 /// <summary>
 /// Organization-isolated persistence port for tracked S3 storage object metadata.
 /// </summary>
@@ -85,12 +90,12 @@ public interface IStorageObjectStore
         CancellationToken ct = default);
 
     /// <summary>
-    /// Deletes the object row only while it is still pending and older than <paramref name="createdBeforeUtc"/>; committed or younger rows
-    /// are never deleted. The sweeper claims the row first and deletes the stored object only for rows this call removed.
+    /// Deletes only the listed rows that are still pending and older than <paramref name="createdBeforeUtc"/>; committed or younger rows
+    /// are never deleted. Returns the ids this call actually removed; the sweeper deletes the stored object only for those.
     /// </summary>
-    Task<bool> DeleteExpiredPendingObjectAsync(
+    Task<IReadOnlyList<StorageObjectId>> DeleteExpiredPendingObjectsAsync(
         OrganizationId organizationId,
-        StorageObjectId objectId,
+        IReadOnlyList<StorageObjectId> objectIds,
         System.DateTimeOffset createdBeforeUtc,
         CancellationToken ct = default);
 
@@ -99,21 +104,20 @@ public interface IStorageObjectStore
         OrganizationId organizationId,
         System.DateTimeOffset nowUtc,
         int limit,
-        CancellationToken ct = default)
-        => throw new System.NotSupportedException("This store does not implement the retention delete queue.");
+        CancellationToken ct = default);
 
-    /// <summary>Removes the row of a queued object; call only after the stored object was confirmed deleted. Returns whether a row was removed.</summary>
-    Task<bool> CompleteObjectDeletionAsync(
+    /// <summary>
+    /// Removes the rows of queued objects whose stored object was confirmed deleted; returns the number of rows removed.
+    /// Ids not queued or in another organization are ignored.
+    /// </summary>
+    Task<int> CompleteObjectDeletionsAsync(
         OrganizationId organizationId,
-        StorageObjectId objectId,
-        CancellationToken ct = default)
-        => throw new System.NotSupportedException("This store does not implement the retention delete queue.");
+        IReadOnlyList<StorageObjectId> objectIds,
+        CancellationToken ct = default);
 
-    /// <summary>Records a failed deletion attempt and schedules the next one at <paramref name="nextAttemptUtc"/>.</summary>
-    Task RecordObjectDeletionFailureAsync(
+    /// <summary>Records one failed attempt per queued object and schedules each next attempt at its own time.</summary>
+    Task RecordObjectDeletionFailuresAsync(
         OrganizationId organizationId,
-        StorageObjectId objectId,
-        System.DateTimeOffset nextAttemptUtc,
-        CancellationToken ct = default)
-        => throw new System.NotSupportedException("This store does not implement the retention delete queue.");
+        IReadOnlyList<ObjectDeletionRetry> retries,
+        CancellationToken ct = default);
 }

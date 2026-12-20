@@ -112,23 +112,39 @@ public sealed class StoragePendingObjectSweeper
             .ListExpiredPendingObjectsAsync(organizationId, cutoff, _batchSize, ct)
             .ConfigureAwait(false);
 
-        int removed = 0;
-        int orphaned = 0;
+        if (expired.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<Guid, string> keys = new(expired.Count);
+        List<StorageObjectId> ids = new(expired.Count);
         for (int i = 0; i < expired.Count; i++)
         {
-            ct.ThrowIfCancellationRequested();
-            PendingObjectRef item = expired[i];
+            keys[expired[i].Id.Value] = expired[i].ObjectKey;
+            ids.Add(expired[i].Id);
+        }
 
-            // Claim the row first with a guard (still pending and older than the cutoff). A concurrent commit wins or loses atomically:
-            // when it wins the row is not removed and the object is kept; the object is deleted only for rows this pass removed, so a
-            // committed row can never point at a deleted object.
-            if (!await _store.DeleteExpiredPendingObjectAsync(organizationId, item.Id, cutoff, ct).ConfigureAwait(false))
+        // Claim every listed row with one guarded statement (still pending and older than the cutoff). A concurrent commit wins or loses
+        // atomically: when it wins the row is not returned and the object is kept; the object is deleted only for rows this pass removed,
+        // so a committed row can never point at a deleted object.
+        IReadOnlyList<StorageObjectId> claimed = await _store
+            .DeleteExpiredPendingObjectsAsync(organizationId, ids, cutoff, ct)
+            .ConfigureAwait(false);
+
+        int removed = 0;
+        int orphaned = 0;
+        for (int i = 0; i < claimed.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            StorageObjectId id = claimed[i];
+            if (!keys.TryGetValue(id.Value, out string? key))
             {
                 continue;
             }
 
             removed++;
-            if (!await _inspector.DeleteAsync(organizationId, item.Id, item.ObjectKey, ct).ConfigureAwait(false))
+            if (!await _inspector.DeleteAsync(organizationId, id, key, ct).ConfigureAwait(false))
             {
                 // The row is already gone; an orphaned object is harmless (a bucket lifecycle rule reclaims it) and is never logged by key.
                 orphaned++;

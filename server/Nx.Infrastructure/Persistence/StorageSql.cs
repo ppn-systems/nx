@@ -66,9 +66,9 @@ internal static class StorageSql
         LIMIT $3::integer;
         """;
 
-    internal const string DeleteExpiredPendingObject = $"""
+    internal const string DeleteExpiredPendingObjects = $"""
         DELETE FROM storage_object
-        WHERE organization_id = $1::uuid AND id = $2::uuid AND status = {StorageObjectStatusPending} AND created_at < $3::timestamptz
+        WHERE organization_id = $1::uuid AND id = ANY($2::uuid[]) AND status = {StorageObjectStatusPending} AND created_at < $3::timestamptz
         RETURNING id;
         """;
 
@@ -92,15 +92,16 @@ internal static class StorageSql
         LIMIT $3::integer;
         """;
 
-    internal const string CompleteObjectDeletion = $"""
+    internal const string CompleteObjectDeletions = $"""
         DELETE FROM storage_object
-        WHERE organization_id = $1::uuid AND id = $2::uuid AND status = {StorageObjectStatusPendingDelete}
+        WHERE organization_id = $1::uuid AND id = ANY($2::uuid[]) AND status = {StorageObjectStatusPendingDelete}
         RETURNING id;
         """;
 
-    internal const string RecordObjectDeletionFailure = $"""
-        UPDATE storage_object
-        SET purge_attempts = purge_attempts + 1, purge_next_attempt_at = $3::timestamptz
-        WHERE organization_id = $1::uuid AND id = $2::uuid AND status = {StorageObjectStatusPendingDelete};
+    internal const string RecordObjectDeletionFailures = $"""
+        UPDATE storage_object AS s
+        SET purge_attempts = s.purge_attempts + 1, purge_next_attempt_at = r.next_attempt_at
+        FROM unnest($2::uuid[], $3::timestamptz[]) AS r(id, next_attempt_at)
+        WHERE s.organization_id = $1::uuid AND s.id = r.id AND s.status = {StorageObjectStatusPendingDelete};
         """;
 }

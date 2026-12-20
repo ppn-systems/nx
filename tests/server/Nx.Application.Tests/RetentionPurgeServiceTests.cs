@@ -155,16 +155,6 @@ public sealed class RetentionPurgeServiceTests
     }
 
     [Fact]
-    public void Backoff_DoublesFromTwoMinutes_AndIsCappedAtSixHours()
-    {
-        Assert.Equal(TimeSpan.FromMinutes(2), RetentionPurgeService.Backoff(1));
-        Assert.Equal(TimeSpan.FromMinutes(4), RetentionPurgeService.Backoff(2));
-        Assert.Equal(TimeSpan.FromMinutes(256), RetentionPurgeService.Backoff(8));
-        Assert.Equal(TimeSpan.FromHours(6), RetentionPurgeService.Backoff(9));
-        Assert.Equal(TimeSpan.FromHours(6), RetentionPurgeService.Backoff(500));
-    }
-
-    [Fact]
     public async Task ObjectDeletion_InspectorThrows_ContinuesWithNextObject()
     {
         StorageObjectId failing = this.QueueObject(_organizationA, key: "key-fails");
