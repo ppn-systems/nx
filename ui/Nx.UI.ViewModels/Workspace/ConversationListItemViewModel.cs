@@ -146,6 +146,9 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     [ObservableProperty]
     public partial int PrimaryLabelColorIndex { get; set; }
 
+    /// <summary>True for a group conversation; the row shows a neutral group icon.</summary>
+    public bool IsGroup { get; init; }
+
     internal bool HasSameImmutableShape(ConversationRoomItem room, string unitBadgeText)
     {
         return this.Kind == room.Kind
@@ -154,6 +157,7 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
             && this.IsOnline == room.IsOnline
             && this.IsPinned == room.IsPinned
             && this.IsOverseeReadOnly == room.IsOverseeReadOnly
+            && this.IsGroup == room.IsGroup
             && this.AvatarObjectId == room.AvatarObjectId
             && string.Equals(this.UnitBadgeText, unitBadgeText, StringComparison.Ordinal)
             && string.Equals(this.ChannelBadgeText, ChannelBadge(room.ExternalChannel), StringComparison.Ordinal);

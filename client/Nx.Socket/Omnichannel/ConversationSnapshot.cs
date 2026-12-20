@@ -10,6 +10,21 @@ namespace Nx.Socket.Omnichannel;
 /// <summary>
 /// Immutable client-side snapshot of an omnichannel conversation copied out of pooled wire packets.
 /// </summary>
+/// <param name="ConversationId">Wire field of the same name.</param>
+/// <param name="ChannelAccountId">Wire field of the same name.</param>
+/// <param name="Channel">Wire field of the same name.</param>
+/// <param name="ContactId">Wire field of the same name.</param>
+/// <param name="ContactDisplayName">Wire field of the same name.</param>
+/// <param name="ContactAvatarObjectId">Wire field of the same name.</param>
+/// <param name="LastSeq">Wire field of the same name.</param>
+/// <param name="LastReadSeq">Wire field of the same name.</param>
+/// <param name="UnreadCount">Wire field of the same name.</param>
+/// <param name="LastMessageAtUnixMs">Wire field of the same name.</param>
+/// <param name="LastMessagePreview">Wire field of the same name.</param>
+/// <param name="AssigneeMemberIds">Wire field of the same name.</param>
+/// <param name="TagIds">Wire field of the same name.</param>
+/// <param name="Kind">Whether the conversation is a direct thread or a multi-party group.</param>
+/// <param name="GroupMemberCount">Participant count for a group; 0 when unknown or for direct conversations.</param>
 public sealed record ConversationSnapshot(
     Guid ConversationId,
     Guid ChannelAccountId,
@@ -23,4 +38,6 @@ public sealed record ConversationSnapshot(
     long LastMessageAtUnixMs,
     string LastMessagePreview,
     IReadOnlyList<Guid> AssigneeMemberIds,
-    IReadOnlyList<Guid> TagIds);
+    IReadOnlyList<Guid> TagIds,
+    ChannelConversationKind Kind = ChannelConversationKind.Direct,
+    int GroupMemberCount = 0);

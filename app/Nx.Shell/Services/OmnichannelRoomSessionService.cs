@@ -115,7 +115,7 @@ internal sealed class OmnichannelRoomSessionService(
                     for (int i = 0; i < outcome.Messages.Count; i++)
                     {
                         ChatMessageItem item = OmnichannelModelMapper.MapMessage(
-                            outcome.Messages[i], room, state.Account.MemberId, state.Account.DisplayName, names);
+                            outcome.Messages[i], room, state.Account.MemberId, state.Account.DisplayName, names, loc);
                         stored.Add(new StoredMessage(item, 0, 0));
                         afterSeq = ConversationSyncCursor.Advance(afterSeq, item.RoomSeq);
                     }

@@ -37,9 +37,6 @@ public sealed class ContractUsageStructureTests
     {
         ["MemberPermissionsChangedEvent.PermissionEpoch"] = "server epoch fencing value; client applies EffectivePermissions only; asserted by StandaloneAuthWebSocketIntegrationTests",
         ["MutationResult.RequestOpCode"] = "echoes the request opcode for correlation; asserted by Host integration tests; not consumed by the client yet",
-        ["ChannelMessageWire.SenderProviderUserId"] = "group sender id; filled by the Host in prompt 313, read by the client-display prompt",
-        ["ChannelMessageWire.SenderDisplayName"] = "group sender name; filled by the Host in prompt 313, read by the client-display prompt",
-        ["ConversationWire.GroupMemberCount"] = "group member count; filled by the Host in prompt 313, read by the client-display prompt",
         ["ChannelFriendRequestStartedReply.Refusal"] = "refusal reason; filled by the Host in prompt 321, read by the client prompt that follows it",
         ["GetChannelFriendRequestReply.RequestStatus"] = "request status; filled by the Host in prompt 321, read by the client prompt that follows it",
         ["GetChannelFriendRequestReply.ErrorCode"] = "failure code; filled by the Host in prompt 321, read by the client prompt that follows it",

@@ -148,6 +148,11 @@ internal static class ConversationSidebarFilter
             return loc.Get("OverseeRoomSubtitle");
         }
 
+        if (room.IsGroup)
+        {
+            return room.GroupMemberCount > 0 ? loc.FormatMemberCount(room.GroupMemberCount) : loc.Get("GroupConversationFallbackTitle");
+        }
+
         if (room.Kind == ConversationKind.Direct)
         {
             return room.IsOnline ? loc.Get("PresenceOnline") : loc.Get("PresenceOffline");
