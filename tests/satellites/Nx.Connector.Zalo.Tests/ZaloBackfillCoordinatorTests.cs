@@ -283,6 +283,58 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         Assert.Equal(0, _fetches);
     }
 
+    [Fact]
+    public async Task Request_RacingDispose_NeverThrowsAndReleasesTheSlot()
+    {
+        int unobserved = 0;
+        void OnUnobserved(object? sender, UnobservedTaskExceptionEventArgs e) => _ = Interlocked.Increment(ref unobserved);
+        TaskScheduler.UnobservedTaskException += OnUnobserved;
+        try
+        {
+            for (int i = 0; i < 200; i++)
+            {
+#pragma warning disable CA2000 // Disposed by the racing dispose task below; that disposal is the subject of the test.
+                ZaloBackfillCoordinator racer = new(
+                    Guid.CreateVersion7(),
+                    _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]),
+                    static (_, _) => Task.FromResult(InboundOutcome.Enqueued),
+                    static () => 0,
+                    new FakeTimeProvider(s_start),
+                    NullLogger.Instance);
+#pragma warning restore CA2000
+                using ManualResetEventSlim gate = new(false);
+                Task request = Task.Run(() =>
+                {
+                    gate.Wait();
+                    _ = racer.Request(ZaloBackfillTrigger.Login);
+                });
+                Task dispose = Task.Run(async () =>
+                {
+                    gate.Wait();
+                    await racer.DisposeAsync().ConfigureAwait(false);
+                });
+                gate.Set();
+                await Task.WhenAll(request, dispose).WaitAsync(s_wait).ConfigureAwait(true);
+
+                Task? current = racer.Current;
+                if (current is not null)
+                {
+                    await current.WaitAsync(s_wait).ConfigureAwait(true);
+                }
+
+                Assert.False(racer.Request(ZaloBackfillTrigger.Login));
+            }
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            Assert.Equal(0, Volatile.Read(ref unobserved));
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= OnUnobserved;
+        }
+    }
+
     private static long Ms(TimeSpan ago) => (s_start - ago).ToUnixTimeMilliseconds();
 
     // Entries sit one hour back, one millisecond apart, so they are inside the 72 h lookback.

@@ -128,12 +128,15 @@ internal sealed class ZaloMessageSender : IMessageSender
             return;
         }
 
-        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(dispatch.Kind))
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(dispatch.Kind, ChannelCapabilitiesTable.For(this.Kind), AgentOutboundAction.Send))
         {
-            // Never addressed as a user thread: group reply is a later prompt. No Zalo call, no slot wait, not retryable.
+            // The channel cannot address this conversation kind. No Zalo call, no slot wait, not retryable.
             await _ledger.FailAsync(organizationId, job, "group_not_supported", false, ct).ConfigureAwait(false);
             return;
         }
+
+        // A group is never addressed as a user thread: the type flows from the dispatch kind through the single mapper.
+        ZaloThreadType threadType = ZaloThreadTypes.ForKind(dispatch.Kind);
 
         // The part decides what this job sends: a text part never touches the attachment its message holds, and an attachment
         // part sends the file alone (its text is a separate job). Only a whole message carries a caption in the same call.
@@ -209,11 +212,11 @@ internal sealed class ZaloMessageSender : IMessageSender
             ZaloSendResult result;
             if (quote is not null)
             {
-                result = await this.CallProviderAsync(token => _api.SendQuoteAsync(session, dispatch.ProviderThreadId, dispatch.Body, quote, token), ct).ConfigureAwait(false);
+                result = await this.CallProviderAsync(token => _api.SendQuoteAsync(session, dispatch.ProviderThreadId, threadType, dispatch.Body, quote, token), ct).ConfigureAwait(false);
             }
             else if (attachment is null)
             {
-                result = await this.CallProviderAsync(token => _api.SendTextAsync(session, dispatch.ProviderThreadId, dispatch.Body, token), ct).ConfigureAwait(false);
+                result = await this.CallProviderAsync(token => _api.SendTextAsync(session, dispatch.ProviderThreadId, threadType, dispatch.Body, token), ct).ConfigureAwait(false);
             }
             else
             {
@@ -234,6 +237,7 @@ internal sealed class ZaloMessageSender : IMessageSender
                         token => _api.SendImageAsync(
                             session,
                             dispatch.ProviderThreadId,
+                            threadType,
                             bytes,
                             providerFileName,
                             caption,
@@ -282,7 +286,7 @@ internal sealed class ZaloMessageSender : IMessageSender
             return;
         }
 
-        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(action.Kind))
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(action.Kind, ChannelCapabilitiesTable.For(this.Kind), AgentOutboundAction.Reaction))
         {
             await _ledger.FailAsync(organizationId, job, "group_not_supported", false, ct).ConfigureAwait(false);
             return;
@@ -295,6 +299,7 @@ internal sealed class ZaloMessageSender : IMessageSender
             return;
         }
 
+        ZaloThreadType threadType = ZaloThreadTypes.ForKind(action.Kind);
         await this.WaitForSlotAsync(job.ChannelAccountId, ct).ConfigureAwait(false);
         if (!await _ledger.TryStartSendAsync(organizationId, attempt, ct).ConfigureAwait(false))
         {
@@ -303,7 +308,7 @@ internal sealed class ZaloMessageSender : IMessageSender
 
         try
         {
-            _ = await this.CallProviderAsync(token => this.AddReactionAsync(session, action, mapped.Value, token), ct).ConfigureAwait(false);
+            _ = await this.CallProviderAsync(token => this.AddReactionAsync(session, action, threadType, mapped.Value, token), ct).ConfigureAwait(false);
             _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
             await _actions.CompleteActionJobAsync(organizationId, job.Id, ct).ConfigureAwait(false);
             _ = await _states.SetReactionAsync(organizationId, action.MessageId, action.Reaction, false, ct).ConfigureAwait(false);
@@ -335,9 +340,9 @@ internal sealed class ZaloMessageSender : IMessageSender
         => ProviderCall.RunAsync(_callTimeout, _time, call, ct);
 
     // ProviderCall bounds value-returning calls; the reaction call returns nothing, so it reports completion as true.
-    private async Task<bool> AddReactionAsync(ZaloSession session, ActionDispatch action, ZaloReactionType reaction, CancellationToken token)
+    private async Task<bool> AddReactionAsync(ZaloSession session, ActionDispatch action, ZaloThreadType threadType, ZaloReactionType reaction, CancellationToken token)
     {
-        await _api.AddReactionAsync(session, action.ProviderThreadId, action.ProviderMessageId, action.ProviderCliMessageId, reaction, token).ConfigureAwait(false);
+        await _api.AddReactionAsync(session, action.ProviderThreadId, threadType, action.ProviderMessageId, action.ProviderCliMessageId, reaction, token).ConfigureAwait(false);
         return true;
     }
 

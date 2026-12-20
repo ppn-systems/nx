@@ -86,6 +86,19 @@ public sealed class ChannelCapabilitiesTableTests
     public void Unsupported_HasNoGroups() => Assert.False(ChannelCapabilities.Unsupported(ChannelKind.ZaloPersonal).Groups);
 
     [Fact]
+    public void Zalo_Row_HasFriendRequests() => Assert.True(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).FriendRequests);
+
+    [Fact]
+    public void Facebook_Row_HasNoFriendRequests() => Assert.False(ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).FriendRequests);
+
+    [Fact]
+    public void Unsupported_HasNoFriendRequests()
+    {
+        Assert.False(ChannelCapabilities.Unsupported(ChannelKind.ZaloPersonal).FriendRequests);
+        Assert.False(ChannelCapabilitiesTable.For((ChannelKind)99).FriendRequests);
+    }
+
+    [Fact]
     public void Constructor_RejectsDuplicateContentTypesNonPositiveCapAndNonPositiveRecallWindow()
     {
         ChannelAttachmentRule[] duplicates = [new("image/png", 1, true), new("IMAGE/PNG", 2, false)];

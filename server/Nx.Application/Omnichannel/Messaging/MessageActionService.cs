@@ -91,11 +91,6 @@ public sealed class MessageActionService : IMessageActionService
             return OpStatus.NotFound;
         }
 
-        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(conversation.Kind))
-        {
-            return OpStatus.Invalid;
-        }
-
         if (!CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context))
         {
             return OpStatus.Forbidden;
@@ -112,10 +107,20 @@ public sealed class MessageActionService : IMessageActionService
             return OpStatus.Invalid;
         }
 
-        OpStatus account = await this.RequireActiveAccountAsync(context, conversation, ct).ConfigureAwait(false);
-        if (account != OpStatus.Ok)
+        ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
+        if (account is null)
         {
-            return account;
+            return OpStatus.NotFound;
+        }
+
+        if (account.State != ChannelAccountState.Active)
+        {
+            return OpStatus.Unavailable;
+        }
+
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(conversation.Kind, ChannelCapabilitiesTable.For(account.Kind), AgentOutboundAction.Reaction))
+        {
+            return OpStatus.Invalid;
         }
 
         EnqueueActionResult? queued = await _actions
@@ -144,11 +149,6 @@ public sealed class MessageActionService : IMessageActionService
             return OpStatus.NotFound;
         }
 
-        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(conversation.Kind))
-        {
-            return OpStatus.Invalid;
-        }
-
         ChannelMessageRecord? message = await _messages.GetMessageAsync(context.OrganizationId, messageId, ct).ConfigureAwait(false);
         if (message is null || message.ConversationId != conversationId)
         {
@@ -159,6 +159,11 @@ public sealed class MessageActionService : IMessageActionService
         if (account is null)
         {
             return OpStatus.NotFound;
+        }
+
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(conversation.Kind, ChannelCapabilitiesTable.For(account.Kind), AgentOutboundAction.Recall))
+        {
+            return OpStatus.Invalid;
         }
 
         DateTimeOffset now = _time.GetUtcNow();
@@ -200,7 +205,7 @@ public sealed class MessageActionService : IMessageActionService
                 Kind = ConnectorCommandKind.Recall,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = BuildThreadPayload(conversation.ProviderThreadId, message.ProviderMessageId, message.ProviderCliMessageId),
+                ResultJson = BuildThreadPayload(conversation.ProviderThreadId, conversation.Kind, message.ProviderMessageId, message.ProviderCliMessageId),
                 ExpiresAt = now.Add(s_recallLifetime),
             },
             ct).ConfigureAwait(false);
@@ -264,12 +269,6 @@ public sealed class MessageActionService : IMessageActionService
         long newReadSeq,
         CancellationToken ct)
     {
-        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(conversation.Kind))
-        {
-            // Opening a group never sends a seen receipt: the command would address the group id as a user thread.
-            return;
-        }
-
         if (newReadSeq <= previousReadSeq || (!CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context)))
         {
             return;
@@ -285,6 +284,12 @@ public sealed class MessageActionService : IMessageActionService
 
         ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
         if (account is not { State: ChannelAccountState.Active })
+        {
+            return;
+        }
+
+        // A group read receipt is not sent: it is visible to every member and no per-account setting allows it.
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(conversation.Kind, ChannelCapabilitiesTable.For(account.Kind), AgentOutboundAction.Seen))
         {
             return;
         }
@@ -305,31 +310,21 @@ public sealed class MessageActionService : IMessageActionService
                 Kind = ConnectorCommandKind.Seen,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = BuildThreadPayload(conversation.ProviderThreadId, lastInbound),
+                ResultJson = BuildThreadPayload(conversation.ProviderThreadId, conversation.Kind, lastInbound),
                 ExpiresAt = now.Add(s_ephemeralLifetime),
             },
             ct).ConfigureAwait(false);
     }
 
-    private async Task<OpStatus> RequireActiveAccountAsync(RequestContext context, ConversationRecord conversation, CancellationToken ct)
-    {
-        ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
-        if (account is null)
-        {
-            return OpStatus.NotFound;
-        }
-
-        return account.State == ChannelAccountState.Active ? OpStatus.Ok : OpStatus.Unavailable;
-    }
-
     // Provider ids only (thread and message identifiers); never message text. AOT-safe: no reflection serializer.
-    private static string BuildThreadPayload(string threadId, string? lastMessageId, string? cliMessageId = null)
+    private static string BuildThreadPayload(string threadId, ChannelConversationKind kind, string? lastMessageId, string? cliMessageId = null)
     {
         using System.IO.MemoryStream buffer = new();
         using (System.Text.Json.Utf8JsonWriter writer = new(buffer))
         {
             writer.WriteStartObject();
             writer.WriteString("threadId", threadId);
+            writer.WriteNumber("kind", (byte)kind);
             if (lastMessageId is not null)
             {
                 writer.WriteString("msgId", lastMessageId);

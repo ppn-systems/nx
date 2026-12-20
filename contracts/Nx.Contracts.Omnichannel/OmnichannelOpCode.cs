@@ -140,6 +140,21 @@ public static class OmnichannelOpCode
     /// <summary>Client request recalling an agent-sent message for both sides. Replies with <c>MutationResult</c>.</summary>
     public const ushort RecallChannelMessage = 0x4065;
 
+    /// <summary>Client request looking up one user of a channel account by phone. Replies with <c>ChannelFriendRequestStartedReply</c>.</summary>
+    public const ushort FindChannelFriendByPhone = 0x4070;
+
+    /// <summary>Reply to <c>FindChannelFriendByPhone</c> and <c>SendChannelFriendRequest</c>.</summary>
+    public const ushort ChannelFriendRequestStartedReply = 0x4071;
+
+    /// <summary>Client request sending one friend request to a previously found user. Replies with <c>ChannelFriendRequestStartedReply</c>. (0x4073 is reserved for a later prompt.)</summary>
+    public const ushort SendChannelFriendRequest = 0x4072;
+
+    /// <summary>Client request reading the status of a friend lookup or request. Replies with <c>GetChannelFriendRequestReply</c>.</summary>
+    public const ushort GetChannelFriendRequest = 0x4074;
+
+    /// <summary>Reply to <c>GetChannelFriendRequest</c>.</summary>
+    public const ushort GetChannelFriendRequestReply = 0x4075;
+
     /// <summary>Unsolicited server push reporting Zalo QR login progress.</summary>
     public const ushort ZaloQrLoginUpdatedEvent = 0x4800;
 

@@ -35,6 +35,9 @@ internal sealed record HostServices
     /// <summary>Gets the omnichannel inbox service.</summary>
     public IInboxService? OmnichannelInbox { get; init; }
 
+    /// <summary>Gets the manual friend lookup and friend request service.</summary>
+    public IChannelFriendRequestService? OmnichannelFriendRequests { get; init; }
+
     /// <summary>Gets the push device service.</summary>
     public IPushDeviceService? PushDevices { get; init; }
 

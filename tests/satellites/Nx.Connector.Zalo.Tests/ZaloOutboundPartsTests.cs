@@ -40,9 +40,9 @@ public sealed class ZaloOutboundPartsTests
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
         _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
         _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
-        _ = _api.SendImageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        _ = _api.SendImageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloSendResult("zalo-file-1", "cli-file-1"));
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloSendResult("zalo-text-1", "cli-text-1"));
     }
 
@@ -53,8 +53,8 @@ public sealed class ZaloOutboundPartsTests
 
         await this.Sender(MediaBytes.Pdf, "application/pdf").ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<byte[]>(), "gia.pdf", null, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<ZaloThreadType>(), Arg.Any<byte[]>(), "gia.pdf", null, Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "zalo-file-1", "cli-file-1", Arg.Any<CancellationToken>());
     }
 
@@ -65,8 +65,8 @@ public sealed class ZaloOutboundPartsTests
 
         await this.Sender(MediaBytes.Pdf, "application/pdf").ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), "thread-9", Caption, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
+        _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<ZaloThreadType>(), Caption, Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default, default!, default!, default, default);
         _ = _media.DidNotReceiveWithAnyArgs().GetOutboundAttachmentAsync(default, default, default);
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "zalo-text-1", "cli-text-1", Arg.Any<CancellationToken>());
     }
@@ -78,8 +78,8 @@ public sealed class ZaloOutboundPartsTests
 
         await this.Sender(MediaBytes.Png, "image/png").ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<byte[]>(), "gia.png", Caption, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<ZaloThreadType>(), Arg.Any<byte[]>(), "gia.png", Caption, Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "zalo-file-1", "cli-file-1", Arg.Any<CancellationToken>());
     }
 
