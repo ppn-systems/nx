@@ -2,12 +2,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Context;
 using Nx.Abstractions.Storage;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
@@ -46,28 +43,16 @@ public sealed class StorageHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleRequestObjectUploadAsync(IPacketContext<RequestObjectUpload> context)
+    public ValueTask HandleRequestObjectUploadAsync(IPacketContext<RequestObjectUpload> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         RequestObjectUploadCommand command = StorageWireMapper.ToUploadCommand(context.Packet);
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await SendUploadErrorAsync(sender, OpStatus.Unauthorized, ct).ConfigureAwait(false);
-            return;
-        }
-
-        RequestObjectUploadOutcome outcome = await _storageService
-            .RequestUploadAsync(rc, command, ct)
-            .ConfigureAwait(false);
-
-        await PacketReplies.ReplyAsync<RequestObjectUploadReply, RequestObjectUploadOutcome>(
-            sender,
-            outcome,
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<RequestObjectUpload, RequestObjectUploadReply, (IStorageService Service, RequestObjectUploadCommand Command), RequestObjectUploadOutcome>(
+            context,
+            this._registry,
+            (this._storageService, command),
+            static (rc, state, ct) => state.Service.RequestUploadAsync(rc, state.Command, ct),
             static (reply, res) =>
             {
                 reply.Status = res.Status;
@@ -76,7 +61,14 @@ public sealed class StorageHandlers
                 reply.PresignTicket = res.PresignTicket;
                 reply.ExpiresAtUnixMs = res.ExpiresAtUnixMs;
             },
-            ct).ConfigureAwait(false);
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.ObjectId = Guid.Empty;
+                reply.SidecarBaseUrl = string.Empty;
+                reply.PresignTicket = string.Empty;
+                reply.ExpiresAtUnixMs = 0L;
+            });
     }
 
     /// <summary>Opcode <c>0x6002</c>. Marks a pending storage object upload as committed.</summary>
@@ -105,28 +97,16 @@ public sealed class StorageHandlers
     [PacketRateLimit(60, 20)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleRequestObjectDownloadAsync(IPacketContext<RequestObjectDownload> context)
+    public ValueTask HandleRequestObjectDownloadAsync(IPacketContext<RequestObjectDownload> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         StorageObjectId objectId = new(context.Packet.ObjectId);
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await SendDownloadErrorAsync(sender, OpStatus.Unauthorized, ct).ConfigureAwait(false);
-            return;
-        }
-
-        RequestObjectDownloadOutcome outcome = await _storageService
-            .RequestDownloadAsync(rc, objectId, ct)
-            .ConfigureAwait(false);
-
-        await PacketReplies.ReplyAsync<RequestObjectDownloadReply, RequestObjectDownloadOutcome>(
-            sender,
-            outcome,
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<RequestObjectDownload, RequestObjectDownloadReply, (IStorageService Service, StorageObjectId ObjectId), RequestObjectDownloadOutcome>(
+            context,
+            this._registry,
+            (this._storageService, objectId),
+            static (rc, state, ct) => state.Service.RequestDownloadAsync(rc, state.ObjectId, ct),
             static (reply, res) =>
             {
                 reply.Status = res.Status;
@@ -138,30 +118,9 @@ public sealed class StorageHandlers
                 reply.SizeBytes = res.SizeBytes;
                 reply.ExpiresAtUnixMs = res.ExpiresAtUnixMs;
             },
-            ct).ConfigureAwait(false);
-    }
-
-    private static ValueTask SendUploadErrorAsync(IPacketSender sender, OpStatus status, CancellationToken ct)
-        => PacketReplies.ReplyAsync<RequestObjectUploadReply, OpStatus>(
-            sender,
-            status,
-            static (reply, s) =>
+            static (reply, _) =>
             {
-                reply.Status = s;
-                reply.ObjectId = Guid.Empty;
-                reply.SidecarBaseUrl = string.Empty;
-                reply.PresignTicket = string.Empty;
-                reply.ExpiresAtUnixMs = 0L;
-            },
-            ct);
-
-    private static ValueTask SendDownloadErrorAsync(IPacketSender sender, OpStatus status, CancellationToken ct)
-        => PacketReplies.ReplyAsync<RequestObjectDownloadReply, OpStatus>(
-            sender,
-            status,
-            static (reply, s) =>
-            {
-                reply.Status = s;
+                reply.Status = OpStatus.Unauthorized;
                 reply.ObjectId = Guid.Empty;
                 reply.SidecarBaseUrl = string.Empty;
                 reply.PresignTicket = string.Empty;
@@ -169,6 +128,7 @@ public sealed class StorageHandlers
                 reply.ContentType = string.Empty;
                 reply.SizeBytes = 0L;
                 reply.ExpiresAtUnixMs = 0L;
-            },
-            ct);
+            });
+    }
+
 }

@@ -3,11 +3,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -48,21 +46,29 @@ public sealed class MemberAdminHandlers
     [PacketTimeout(5_000)]
     // No [RequirePermission]: a denial there is answered with MutationResult; MemberAdminService enforces
     // the member-administration permissions and replies ListMembersForAdminReply(Status = Forbidden).
-    public async ValueTask HandleListMembersForAdminAsync(IPacketContext<ListMembersForAdmin> context)
+    public ValueTask HandleListMembersForAdminAsync(IPacketContext<ListMembersForAdmin> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await SendMembersReplyAsync(sender, OpStatus.Unauthorized, [], ct).ConfigureAwait(false);
-            return;
-        }
-
-        (OpStatus status, IReadOnlyList<AdminMemberRow> rows) = await _service.ListMembersAsync(rc, ct).ConfigureAwait(false);
-        await SendMembersReplyAsync(sender, status, IdentityWireMapper.ToWireAdminMembers(rows), ct).ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListMembersForAdmin, ListMembersForAdminReply, IMemberAdminService, (OpStatus Status, AdminMemberWire[] Members)>(
+            context,
+            this._registry,
+            this._service,
+            static async (rc, service, ct) =>
+            {
+                (OpStatus status, IReadOnlyList<AdminMemberRow> rows) = await service.ListMembersAsync(rc, ct).ConfigureAwait(false);
+                return (status, IdentityWireMapper.ToWireAdminMembers(rows));
+            },
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.Members = res.Members;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.Members = [];
+            });
     }
 
     /// <summary>Opcode <c>0x1034</c>. Disables or re-enables a member account.</summary>
@@ -136,58 +142,32 @@ public sealed class MemberAdminHandlers
     [PacketTimeout(5_000)]
     // No [RequirePermission]: a denial there is answered with MutationResult; MemberAdminService enforces
     // session.manage_own / organization.session.revoke_any and replies ListMemberDeviceSessionsReply(Status = Forbidden).
-    public async ValueTask HandleListMemberDeviceSessionsAsync(IPacketContext<ListMemberDeviceSessions> context)
+    public ValueTask HandleListMemberDeviceSessionsAsync(IPacketContext<ListMemberDeviceSessions> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await SendSessionsReplyAsync(sender, OpStatus.Unauthorized, [], ct).ConfigureAwait(false);
-            return;
-        }
-
         MemberId target = new(context.Packet.TargetMemberId);
-        (OpStatus status, IReadOnlyList<DeviceSessionRecord> sessions) = await _service
-            .ListDeviceSessionsAsync(rc, target, ct)
-            .ConfigureAwait(false);
-
-        await SendSessionsReplyAsync(
-            sender,
-            status,
-            IdentityWireMapper.ToWireDeviceSessions(sessions, rc.DeviceSessionId),
-            ct).ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListMemberDeviceSessions, ListMemberDeviceSessionsReply, (IMemberAdminService Service, MemberId Target), (OpStatus Status, DeviceSessionWire[] Sessions)>(
+            context,
+            this._registry,
+            (this._service, target),
+            static async (rc, state, ct) =>
+            {
+                (OpStatus status, IReadOnlyList<DeviceSessionRecord> sessions) = await state.Service
+                    .ListDeviceSessionsAsync(rc, state.Target, ct)
+                    .ConfigureAwait(false);
+                return (status, IdentityWireMapper.ToWireDeviceSessions(sessions, rc.DeviceSessionId));
+            },
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.Sessions = res.Sessions;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.Sessions = [];
+            });
     }
 
-    private static ValueTask SendMembersReplyAsync(
-        IPacketSender sender,
-        OpStatus status,
-        AdminMemberWire[] members,
-        CancellationToken ct)
-        => PacketReplies.ReplyAsync<ListMembersForAdminReply, (OpStatus Status, AdminMemberWire[] Members)>(
-            sender,
-            (status, members),
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.Members = state.Members;
-            },
-            ct);
-
-    private static ValueTask SendSessionsReplyAsync(
-        IPacketSender sender,
-        OpStatus status,
-        DeviceSessionWire[] sessions,
-        CancellationToken ct)
-        => PacketReplies.ReplyAsync<ListMemberDeviceSessionsReply, (OpStatus Status, DeviceSessionWire[] Sessions)>(
-            sender,
-            (status, sessions),
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.Sessions = state.Sessions;
-            },
-            ct);
 }
