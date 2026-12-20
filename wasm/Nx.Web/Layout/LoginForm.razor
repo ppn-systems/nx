@@ -10,6 +10,7 @@
                 <p class="auth__product">@L["App_Title"]</p>
             </div>
             <h1>@L["Login_Title"]</h1>
+            <p class="muted"><span id="login-server">@Session.Selection.DisplayHost</span> <button id="login-change-server" type="button" class="btn btn--link btn--sm" @onclick="Session.BeginChooseServer">@L["Server_Change"]</button></p>
             @if (_screen.AsksForOrganization)
             {
                 <div class="field">

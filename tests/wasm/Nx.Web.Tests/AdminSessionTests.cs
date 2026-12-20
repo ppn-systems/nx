@@ -340,7 +340,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
             this._vault,
             this._lock,
             new FakeTimeProvider(),
-            new ServerTrust(options, new InMemoryServerKeyStore(), probe, new FakeTimeProvider()));
+            new ServerTrust(options, ServerSelectionFixture.Create(options), new InMemoryServerKeyStore(), probe, new FakeTimeProvider()));
         this._created.Add(admin);
 
         await admin.StartAsync();

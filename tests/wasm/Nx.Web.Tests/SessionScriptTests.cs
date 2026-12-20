@@ -73,6 +73,47 @@ public sealed class SessionScriptTests
 
         Assert.DoesNotContain("SERVER_KEY", clear, StringComparison.Ordinal);
         Assert.DoesNotContain("server-key", clear, StringComparison.Ordinal);
-        Assert.Contains("ENTRY_KEY", clear, StringComparison.Ordinal);
+        Assert.Contains("entryKey(scope)", clear, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SessionKeys_AreScopedPerServer()
+    {
+        Assert.Contains("ENTRY_PREFIX = 'nx.admin.session:'", Script, StringComparison.Ordinal);
+        Assert.Contains("/^[a-z0-9.\\-\\[\\]:]+$/", Script, StringComparison.Ordinal);
+        Assert.Contains("read: function (scope)", Script, StringComparison.Ordinal);
+        Assert.Contains("write: function (json, persistent, scope)", Script, StringComparison.Ordinal);
+        Assert.Contains("clear: function (scope)", Script, StringComparison.Ordinal);
+        Assert.Contains("subscribe: function (ref, scope)", Script, StringComparison.Ordinal);
+        Assert.DoesNotContain("var ENTRY_KEY", Script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Clear_PurgesLegacyUnscopedKey_ButKeepsDeviceLanguageAndServerKeys()
+    {
+        string clear = Body(Script, "clear: function");
+
+        Assert.Contains("purgeLegacy()", clear, StringComparison.Ordinal);
+        Assert.Contains("LEGACY_ENTRY_KEY = 'nx.admin.session'", Script, StringComparison.Ordinal);
+        Assert.DoesNotContain("DEVICE_KEY", clear, StringComparison.Ordinal);
+        Assert.DoesNotContain("LANG_KEY", clear, StringComparison.Ordinal);
+        Assert.DoesNotContain("SERVER_KEY_PREFIX", clear, StringComparison.Ordinal);
+        Assert.DoesNotContain("SERVER_CHOICE_KEY", clear, StringComparison.Ordinal);
+        Assert.Contains("purgeLegacy()", Body(Script, "read: function"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ChosenServer_UsesLocalStorageAndValidatesUrl()
+    {
+        string get = Body(Script, "getServer: function");
+        string set = Body(Script, "setServer: function");
+        string remove = Body(Script, "removeServer: function");
+
+        Assert.Contains("'nx.admin.server'", Script, StringComparison.Ordinal);
+        Assert.Contains("SERVER_URL_PATTERN = /^wss?:\\/\\/[^\\s]{1,512}$/", Script, StringComparison.Ordinal);
+        Assert.Contains("local()", get + set + remove, StringComparison.Ordinal);
+        Assert.DoesNotContain("session()", get + set + remove, StringComparison.Ordinal);
+        Assert.Contains("SERVER_URL_PATTERN.test", set, StringComparison.Ordinal);
+        Assert.Contains("return false", set, StringComparison.Ordinal);
     }
 }

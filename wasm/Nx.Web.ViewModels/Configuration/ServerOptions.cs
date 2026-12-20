@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Socket.Trust;
 
 namespace Nx.Web.ViewModels.Configuration;
 
@@ -42,8 +43,7 @@ public sealed class ServerOptions
             return ServerConfigStatus.Unavailable;
         }
 
-        if (!Uri.TryCreate(this.WebSocketUrl, UriKind.Absolute, out Uri? uri)
-            || uri.Scheme is not ("ws" or "wss"))
+        if (!ServerEndpointNormalizer.TryNormalize(this.WebSocketUrl, out NormalizedServerEndpoint endpoint))
         {
             return ServerConfigStatus.InvalidUrl;
         }
@@ -53,7 +53,7 @@ public sealed class ServerOptions
             return ServerConfigStatus.InvalidPublicKey;
         }
 
-        if (string.Equals(uri.Scheme, "ws", StringComparison.Ordinal) && !IsLoopbackHost(pageHost))
+        if (string.Equals(endpoint.WebSocketUri.Scheme, "ws", StringComparison.Ordinal) && !IsLoopbackHost(pageHost))
         {
             return ServerConfigStatus.InsecureTransport;
         }
@@ -61,10 +61,17 @@ public sealed class ServerOptions
         return ServerConfigStatus.Valid;
     }
 
-    /// <summary>Gets the parsed WebSocket URI; only meaningful after <see cref="Validate"/> returned valid.</summary>
-    public Uri GetWebSocketUri() => new(this.WebSocketUrl, UriKind.Absolute);
+    /// <summary>Gets the lower-case <c>host:port</c> of the configured server, or empty when it does not normalise.</summary>
+    public string ConfiguredHostKey
+        => ServerEndpointNormalizer.TryNormalize(this.WebSocketUrl, out NormalizedServerEndpoint endpoint) ? endpoint.HostKey : string.Empty;
 
-    private static bool IsLoopbackHost(string? host)
+    /// <summary>Gets the parsed WebSocket URI; only meaningful after <see cref="Validate"/> returned valid.</summary>
+    public Uri GetWebSocketUri()
+        => ServerEndpointNormalizer.TryNormalize(this.WebSocketUrl, out NormalizedServerEndpoint endpoint)
+            ? endpoint.WebSocketUri
+            : new Uri(this.WebSocketUrl, UriKind.Absolute);
+
+    internal static bool IsLoopbackHost(string? host)
         => string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
             || string.Equals(host, "127.0.0.1", StringComparison.Ordinal);
 

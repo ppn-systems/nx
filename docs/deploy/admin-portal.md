@@ -33,6 +33,10 @@ Trình duyệt gửi header `Origin` (ví dụ `https://admin-staging.example.co
 - Ứng dụng native (desktop, mobile) không gửi `Origin` nên vẫn kết nối bình thường khi danh sách không rỗng.
 - Để trống nghĩa là không kiểm tra origin; ở `Production`/`Staging`, `Nx.Host` ghi một cảnh báo khi khởi động nhắc rằng trình duyệt từ mọi origin đều được chấp nhận cho tới khi đặt biến này.
 
+## Chọn máy chủ khác
+
+Cổng quản trị cho phép người dùng nhập máy chủ khác ngay trên màn hình đăng nhập. Mọi `Nx.Host` mà cổng có thể kết nối tới đều phải liệt kê origin của cổng trong `NX_WS_ALLOWED_ORIGINS`. `ADMIN_WEBSOCKET_URL` giờ chỉ là máy chủ mặc định; CSP production là `connect-src 'self' wss:`, và khóa máy chủ cũng như phiên đăng nhập được lưu riêng cho từng máy chủ.
+
 ## Chạy workflow
 
 GitHub → Actions → **Deploy admin portal** → Run workflow:

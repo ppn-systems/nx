@@ -52,9 +52,9 @@ public sealed class ServerOptionsTests
     }
 
     [Fact]
-    public void Validate_WsOnNonLocalhostPage_IsInvalid()
+    public void Validate_WsLoopbackOnNonLocalhostPage_IsInsecure()
     {
-        ServerOptions options = new() { WebSocketUrl = "ws://nx.example.com/ws/", PublicKeyHex = s_key };
+        ServerOptions options = new() { WebSocketUrl = "ws://localhost:57300/ws/", PublicKeyHex = s_key };
 
         Assert.Equal(ServerConfigStatus.InsecureTransport, options.Validate("admin.example.com"));
     }
@@ -90,5 +90,29 @@ public sealed class ServerOptionsTests
         ServerOptions options = new() { PublicKeyHex = s_key };
 
         Assert.Equal(ServerConfigStatus.InvalidUrl, options.Validate("localhost"));
+    }
+
+    [Fact]
+    public void Validate_UrlRejectedByNormalizer_IsInvalidUrl()
+    {
+        ServerOptions options = new() { WebSocketUrl = "ws://chat.example.com/ws/", PublicKeyHex = s_key };
+
+        Assert.Equal(ServerConfigStatus.InvalidUrl, options.Validate("localhost"));
+    }
+
+    [Fact]
+    public void ConfiguredHostKey_IsNormalisedHostAndPort()
+    {
+        ServerOptions options = new() { WebSocketUrl = "wss://NX.Example.com/ws/" };
+
+        Assert.Equal("nx.example.com:443", options.ConfiguredHostKey);
+    }
+
+    [Fact]
+    public void ConfiguredHostKey_IsEmptyWhenUrlDoesNotNormalise()
+    {
+        ServerOptions options = new() { WebSocketUrl = "ftp://nx.example.com" };
+
+        Assert.Equal(string.Empty, options.ConfiguredHostKey);
     }
 }
