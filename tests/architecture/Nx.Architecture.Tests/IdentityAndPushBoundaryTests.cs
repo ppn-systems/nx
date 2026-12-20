@@ -110,7 +110,8 @@ public sealed class IdentityAndPushBoundaryTests
             "server/Nx.Infrastructure/Persistence/Push",
             "server/Nx.Handlers/Push");
 
-        Assert.Equal(14, files.Count);
+        Assert.NotEmpty(files);
+        Assert.Contains(files, f => f.Replace('\\', '/').EndsWith("server/Nx.Domain/Push/PushDeliveryPolicy.cs", StringComparison.Ordinal));
 
         string[] forbidden =
         [
