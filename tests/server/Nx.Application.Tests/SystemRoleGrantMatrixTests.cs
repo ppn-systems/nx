@@ -54,6 +54,7 @@ public sealed class SystemRoleGrantMatrixTests
             Permissions.ComplianceAuditRead,
             Permissions.ComplianceExport,
             Permissions.ComplianceErase,
+            Permissions.OmnichannelFriendRequestSend,
             "organization.member.create",
             "organization.role.assign",
             "organization.settings.manage",
@@ -92,6 +93,9 @@ public sealed class SystemRoleGrantMatrixTests
         Assert.Equal(
             new HashSet<string> { SystemRoleCatalog.OwnerSlug, SystemRoleCatalog.AdminSlug },
             HoldersOf(roles, Permissions.ComplianceErase));
+        Assert.Equal(
+            new HashSet<string> { SystemRoleCatalog.OwnerSlug, SystemRoleCatalog.AdminSlug },
+            HoldersOf(roles, Permissions.OmnichannelFriendRequestSend));
 
         static HashSet<string> HoldersOf(IReadOnlyList<OrganizationRoleDefinition> all, string node)
         {

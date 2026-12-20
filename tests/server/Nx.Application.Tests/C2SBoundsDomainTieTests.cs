@@ -65,6 +65,7 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("BulkTagConversations.ConversationIds", BulkTagConversations.MaxConversationIds, TagService.MaxBulkConversations, false);
         rows.Add("BulkTagConversations.AddTagIds", BulkTagConversations.MaxAddTagIds, TagService.MaxBulkTags, false);
         rows.Add("BulkTagConversations.RemoveTagIds", BulkTagConversations.MaxRemoveTagIds, TagService.MaxBulkTags, false);
+        rows.Add("FindChannelFriendByPhone.Phone", FindChannelFriendByPhone.MaxPhone, ChannelFriendRequestPolicy.MaxPhoneInputChars, false);
         rows.Add("ConnectFacebookPage.PageId", ConnectFacebookPage.MaxPageId, FacebookPageCredentials.MaxPageIdLength, false);
         rows.Add("ConnectFacebookPage.PageAccessToken", ConnectFacebookPage.MaxPageAccessToken, FacebookPageCredentials.MaxTokenLength, false);
         rows.Add("MergeContacts.SourceContactIds", MergeContacts.MaxSourceContactIds, InboxService.MaxMergeSources, false);
@@ -104,6 +105,7 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("AddInternalNote.Body", AddInternalNote.MaxBody, OutboundMessageRules.MaxBodyLength, true);
         rows.Add("SendChannelMessage.Body", SendChannelMessage.MaxBody, OutboundMessageRules.MaxBodyLength, true);
         rows.Add("ConnectFacebookPage.DisplayName", ConnectFacebookPage.MaxDisplayName, FacebookPageCredentials.MaxDisplayNameLength, true);
+        rows.Add("SendChannelFriendRequest.Greeting", SendChannelFriendRequest.MaxGreeting, ChannelFriendRequestPolicy.MaxGreetingChars, true);
         rows.Add("UpdateContact.DisplayName", UpdateContact.MaxDisplayName, InboxService.MaxDisplayNameLength, true);
         rows.Add("UpdateContact.Phone", UpdateContact.MaxPhone, IdentityValidationPolicy.MaxPhoneNumberLength, true);
         rows.Add("UpsertTag.Name", UpsertTag.MaxName, TagRules.NameMaxLength, true);

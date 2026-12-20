@@ -7,7 +7,9 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 internal static class ChannelFriendRequestSql
 {
     internal const string AccountLock = """
-        SELECT pg_advisory_xact_lock(hashtextextended($1::text || $2::text, 0));
+        SELECT pg_advisory_xact_lock(hashtextextended($1::text || $2::text, 0))
+        FROM omni_channel_account
+        WHERE organization_id = $1 AND id = $2;
         """;
 
     internal const string AccountExists = """
@@ -26,7 +28,7 @@ internal static class ChannelFriendRequestSql
     internal const string CooldownActive = """
         SELECT 1
         FROM omni_channel_friend_request
-        WHERE organization_id = $1 AND channel_account_id = $2 AND kind = 2 AND provider_user_id = $3 AND created_at > $4
+        WHERE organization_id = $1 AND channel_account_id = $2 AND kind = $5 AND provider_user_id = $3 AND created_at > $4
         LIMIT 1;
         """;
 
@@ -45,7 +47,7 @@ internal static class ChannelFriendRequestSql
     internal const string BlockStreak = """
         SELECT count(*), max(updated_at)
         FROM omni_channel_friend_request
-        WHERE organization_id = $1 AND channel_account_id = $2 AND status = 6 AND created_at > $3;
+        WHERE organization_id = $1 AND channel_account_id = $2 AND status = $4 AND created_at > $3;
         """;
 
     internal const string SetOutcome = """
@@ -54,6 +56,6 @@ internal static class ChannelFriendRequestSql
             provider_user_id = COALESCE($4, provider_user_id),
             error_code = $5,
             updated_at = $6
-        WHERE organization_id = $1 AND id = $2 AND status = 1;
+        WHERE organization_id = $1 AND id = $2 AND status = $7;
         """;
 }

@@ -65,6 +65,7 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
                 Add(cooldown, row.ChannelAccountId);
                 Add(cooldown, row.ProviderUserId);
                 Add(cooldown, nowUtc - ChannelFriendRequestPolicy.Cooldown);
+                Add(cooldown, (short)ChannelFriendRequestKind.Send);
                 if (await cooldown.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null)
                 {
                     return ChannelFriendReservation.CooldownActive;
@@ -159,6 +160,7 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
             Add(cmd, organizationId.Value);
             Add(cmd, channelAccountId);
             Add(cmd, sinceUtc);
+            Add(cmd, (short)ChannelFriendRequestStatus.Blocked);
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -198,6 +200,7 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
             Add(cmd, providerUserId);
             Add(cmd, errorCode);
             Add(cmd, nowUtc);
+            Add(cmd, (short)ChannelFriendRequestStatus.Pending);
             int changed = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return changed > 0;

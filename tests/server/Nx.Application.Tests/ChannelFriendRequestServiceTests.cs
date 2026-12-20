@@ -1,0 +1,578 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
+using Nalix.Abstractions.Security;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Application.Omnichannel;
+using Nx.Application.Omnichannel.Friends;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Contracts.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Domain.Omnichannel;
+using Nx.Server.TestDoubles;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+public sealed class ChannelFriendRequestServiceTests
+{
+    private const string Phone = "+84 912 345 678";
+    private const string PhoneDigits = "84912345678";
+
+    private static readonly OrganizationId s_organizationA = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"));
+    private static readonly OrganizationId s_organizationB = new(Guid.Parse("01930000-0000-7000-8000-00000000b001"));
+    private static readonly MemberId s_agent = new(Guid.Parse("01930000-0000-7000-8000-00000000a101"));
+    private static readonly MemberId s_otherAgent = new(Guid.Parse("01930000-0000-7000-8000-00000000a102"));
+    private static readonly MemberId s_outsider = new(Guid.Parse("01930000-0000-7000-8000-00000000b101"));
+    private static readonly Guid s_zalo = Guid.Parse("01930000-0000-7000-8000-00000000a201");
+    private static readonly Guid s_zaloTwo = Guid.Parse("01930000-0000-7000-8000-00000000a202");
+    private static readonly Guid s_facebook = Guid.Parse("01930000-0000-7000-8000-00000000a203");
+    private static readonly Guid s_inactive = Guid.Parse("01930000-0000-7000-8000-00000000a204");
+    private static readonly Guid s_zaloOfB = Guid.Parse("01930000-0000-7000-8000-00000000b201");
+
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero));
+    private readonly InMemoryIdentityStore _identity = new();
+    private readonly InMemoryOmnichannelStore _store = new();
+    private readonly InMemoryChannelFriendRequestStore _friends = new();
+    private readonly CapturingLogger _logger = new();
+
+    [Fact]
+    public async Task Find_WithoutPermission_ReturnsForbidden_AndWritesNothing()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+
+        ChannelFriendRequestStarted result = await service
+            .StartFindByPhoneAsync(Ctx(s_agent, "omnichannel.*", Permissions.OmnichannelChannelAccountManage), s_zalo, Phone)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, result.Status);
+        Assert.Empty(_friends.Rows);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Find_WithKillSwitchOff_ReturnsUnavailable_KillSwitchOff_AndWritesNothing()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(false).ConfigureAwait(true);
+
+        ChannelFriendRequestStarted result = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
+        ChannelFriendRequestStarted send = await service.StartSendAsync(Agent(), s_zalo, Guid.NewGuid(), null).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Unavailable, result.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.KillSwitchOff, result.Refusal);
+        Assert.Equal(ChannelFriendRequestRefusal.KillSwitchOff, send.Refusal);
+        Assert.Empty(_friends.Rows);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Find_OnFacebookAccount_ReturnsInvalid_CapabilityUnsupported()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+
+        ChannelFriendRequestStarted result = await service.StartFindByPhoneAsync(Agent(), s_facebook, Phone).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, result.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.CapabilityUnsupported, result.Refusal);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Find_OnAccountOfAnotherOrganization_ReturnsNotFound()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+
+        ChannelFriendRequestStarted result = await service.StartFindByPhoneAsync(Agent(), s_zaloOfB, Phone).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, result.Status);
+        Assert.Empty(_friends.Rows);
+    }
+
+    [Fact]
+    public async Task Send_UsingALookupOfAnotherOrganization_ReturnsNotFound()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid foreign = this.SeedLookup(s_organizationB, s_outsider, s_zaloOfB, ChannelFriendRequestStatus.Found, "uid-b", this._time.GetUtcNow());
+
+        ChannelFriendRequestStarted result = await service.StartSendAsync(Agent(), s_zalo, foreign, null).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, result.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.LookupMissing, result.Refusal);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Find_OnInactiveAccount_ReturnsConflict()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+
+        ChannelFriendRequestStarted result = await service.StartFindByPhoneAsync(Agent(), s_inactive, Phone).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Conflict, result.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.AccountNotActive, result.Refusal);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("12345678")]
+    [InlineData("09a1234567")]
+    public async Task Find_InvalidPhone_ReturnsInvalid_AndWritesNothing(string phone)
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+
+        ChannelFriendRequestStarted result = await service.StartFindByPhoneAsync(Agent(), s_zalo, phone).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, result.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.InvalidPhone, result.Refusal);
+        Assert.Empty(_friends.Rows);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Find_Valid_QueuesOneFindCommandWithDigitsOnly_AndOneLookupRow()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+
+        ChannelFriendRequestStarted result = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        ConnectorCommandRecord command = Assert.Single(_store.Commands);
+        Assert.Equal(ConnectorCommandKind.FindUserByPhone, command.Kind);
+        Assert.Equal(result.RequestId, command.Id);
+        Assert.Equal(_time.GetUtcNow() + TimeSpan.FromSeconds(60), command.ExpiresAt);
+        Assert.Equal(s_zalo, command.ChannelAccountId);
+        using JsonDocument json = JsonDocument.Parse(command.ResultJson);
+        Assert.Equal(PhoneDigits, json.RootElement.GetProperty("phone").GetString());
+
+        ChannelFriendRequestRecord row = Assert.Single(_friends.Rows);
+        Assert.Equal(command.Id, row.Id);
+        Assert.Equal(ChannelFriendRequestStatus.Pending, row.Status);
+        Assert.Equal(ChannelFriendRequestKind.Lookup, row.Kind);
+        Assert.Null(row.ProviderUserId);
+        Assert.DoesNotContain(PhoneDigits, row.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Find_DailyCap_Refuses31stLookup_WithRateLimited()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        DateTimeOffset now = _time.GetUtcNow();
+        for (int i = 0; i < 29; i++)
+        {
+            _ = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.NotFound, null, now - TimeSpan.FromHours(1));
+        }
+
+        // A row 25 hours old does not count.
+        _ = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.NotFound, null, now - TimeSpan.FromHours(25));
+
+        Assert.Equal(OpStatus.Ok, (await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true)).Status);
+        ChannelFriendRequestStarted refused = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.RateLimited, refused.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.DailyCapReached, refused.Refusal);
+        _ = Assert.Single(_store.Commands);
+
+        // Another account of the same organization is unaffected.
+        Assert.Equal(OpStatus.Ok, (await service.StartFindByPhoneAsync(Agent(), s_zaloTwo, Phone).ConfigureAwait(true)).Status);
+    }
+
+    [Fact]
+    public async Task Send_WithoutAPriorFoundLookup_ReturnsNotFound()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        DateTimeOffset now = _time.GetUtcNow();
+        Guid[] unusable =
+        [
+            Guid.NewGuid(),
+            this.SeedLookup(s_organizationA, s_otherAgent, s_zalo, ChannelFriendRequestStatus.Found, "uid-1", now),
+            this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.NotFound, null, now),
+            this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-2", now - TimeSpan.FromMinutes(31)),
+            this.SeedLookup(s_organizationA, s_agent, s_zaloTwo, ChannelFriendRequestStatus.Found, "uid-3", now),
+        ];
+
+        foreach (Guid lookup in unusable)
+        {
+            ChannelFriendRequestStarted result = await service.StartSendAsync(Agent(), s_zalo, lookup, null).ConfigureAwait(true);
+            Assert.Equal(OpStatus.NotFound, result.Status);
+            Assert.Equal(ChannelFriendRequestRefusal.LookupMissing, result.Refusal);
+        }
+
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Send_Valid_TakesProviderUserIdFromTheLookup_AndQueuesOneSendCommand()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid lookup = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-9", _time.GetUtcNow());
+
+        ChannelFriendRequestStarted result = await service.StartSendAsync(Agent(), s_zalo, lookup, "  ").ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        ConnectorCommandRecord command = Assert.Single(_store.Commands);
+        Assert.Equal(ConnectorCommandKind.SendFriendRequest, command.Kind);
+        using JsonDocument json = JsonDocument.Parse(command.ResultJson);
+        Assert.Equal("uid-9", json.RootElement.GetProperty("providerUserId").GetString());
+        Assert.False(json.RootElement.TryGetProperty("greeting", out _));
+        Assert.False(json.RootElement.TryGetProperty("phone", out _));
+        ChannelFriendRequestRecord row = _friends.Rows.Single(r => r.Id == command.Id);
+        Assert.Equal(ChannelFriendRequestKind.Send, row.Kind);
+        Assert.Equal(lookup, row.RelatedRequestId);
+        Assert.Equal("uid-9", row.ProviderUserId);
+    }
+
+    [Fact]
+    public async Task Send_SameContactWithin24Hours_ReturnsRateLimited_CooldownActive()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid first = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-c", _time.GetUtcNow());
+        Assert.Equal(OpStatus.Ok, (await service.StartSendAsync(Agent(), s_zalo, first, null).ConfigureAwait(true)).Status);
+
+        _time.Advance(TimeSpan.FromHours(23));
+        Guid second = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-c", _time.GetUtcNow());
+        ChannelFriendRequestStarted refused = await service.StartSendAsync(Agent(), s_zalo, second, null).ConfigureAwait(true);
+        Assert.Equal(OpStatus.RateLimited, refused.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.CooldownActive, refused.Refusal);
+
+        // Another contact and another account are unaffected.
+        Guid other = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-d", _time.GetUtcNow());
+        Assert.Equal(OpStatus.Ok, (await service.StartSendAsync(Agent(), s_zalo, other, null).ConfigureAwait(true)).Status);
+        Guid otherAccount = this.SeedLookup(s_organizationA, s_agent, s_zaloTwo, ChannelFriendRequestStatus.Found, "uid-c", _time.GetUtcNow());
+        Assert.Equal(OpStatus.Ok, (await service.StartSendAsync(Agent(), s_zaloTwo, otherAccount, null).ConfigureAwait(true)).Status);
+
+        _time.Advance(TimeSpan.FromHours(2));
+        Guid later = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-c", _time.GetUtcNow());
+        Assert.Equal(OpStatus.Ok, (await service.StartSendAsync(Agent(), s_zalo, later, null).ConfigureAwait(true)).Status);
+    }
+
+    [Fact]
+    public async Task Send_DailyCap_Refuses31stSend()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        for (int i = 0; i < 30; i++)
+        {
+            Guid lookup = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, $"uid-{i}", _time.GetUtcNow());
+            Assert.Equal(OpStatus.Ok, (await service.StartSendAsync(Agent(), s_zalo, lookup, null).ConfigureAwait(true)).Status);
+        }
+
+        Guid extra = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-extra", _time.GetUtcNow());
+        ChannelFriendRequestStarted refused = await service.StartSendAsync(Agent(), s_zalo, extra, null).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.RateLimited, refused.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.DailyCapReached, refused.Refusal);
+    }
+
+    [Fact]
+    public async Task Send_InvalidGreeting_ReturnsInvalid()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid lookup = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-g", _time.GetUtcNow());
+
+        ChannelFriendRequestStarted result = await service.StartSendAsync(Agent(), s_zalo, lookup, new string('x', 121)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, result.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.InvalidGreeting, result.Refusal);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Theory]
+    [InlineData(1, 1, 3, true)]
+    [InlineData(1, 3, 1, false)]
+    [InlineData(2, 9, 1, true)]
+    [InlineData(2, 11, 0, false)]
+    [InlineData(4, 359, 0, true)]
+    [InlineData(4, 361, 0, false)]
+    public async Task BlockedAccount_RefusesBothStarts_UntilBackoffElapses(int blocks, int minutesAfter, int unused, bool refused)
+    {
+        _ = unused;
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        DateTimeOffset blockedAt = _time.GetUtcNow();
+        for (int i = 0; i < blocks; i++)
+        {
+            _friends.Seed(new ChannelFriendRequestRecord
+            {
+                OrganizationId = s_organizationA,
+                Id = Guid.CreateVersion7(),
+                ChannelAccountId = s_zalo,
+                Kind = ChannelFriendRequestKind.Send,
+                Status = ChannelFriendRequestStatus.Blocked,
+                ProviderUserId = $"blocked-{i}",
+                RequestedByMemberId = s_agent,
+                ErrorCode = "blocked",
+                CreatedAt = blockedAt,
+                UpdatedAt = blockedAt,
+            });
+        }
+
+        _time.Advance(TimeSpan.FromMinutes(minutesAfter));
+        Guid lookup = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-p", _time.GetUtcNow());
+
+        ChannelFriendRequestStarted find = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
+        ChannelFriendRequestStarted send = await service.StartSendAsync(Agent(), s_zalo, lookup, null).ConfigureAwait(true);
+
+        if (refused)
+        {
+            Assert.Equal(OpStatus.RateLimited, find.Status);
+            Assert.Equal(ChannelFriendRequestRefusal.AccountPaused, find.Refusal);
+            Assert.Equal(ChannelFriendRequestRefusal.AccountPaused, send.Refusal);
+        }
+        else
+        {
+            Assert.Equal(OpStatus.Ok, find.Status);
+            Assert.Equal(OpStatus.Ok, send.Status);
+        }
+    }
+
+    [Fact]
+    public async Task GetOutcome_ByTheRequester_ReturnsStatusAndDisplayName_ButNeverTheRequestJson()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        ChannelFriendRequestStarted started = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
+
+        ChannelFriendRequestOutcome pending = await service.GetOutcomeAsync(Agent(), started.RequestId).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, pending.Status);
+        Assert.Equal(ChannelFriendRequestStatus.Pending, pending.RequestStatus);
+        Assert.Empty(pending.DisplayName);
+        Assert.DoesNotContain(PhoneDigits, pending.ToString(), StringComparison.Ordinal);
+
+        _ = await _friends
+            .SetOutcomeAsync(s_organizationA, started.RequestId, ChannelFriendRequestStatus.Found, "uid-f", null, _time.GetUtcNow())
+            .ConfigureAwait(true);
+        await _store
+            .UpdateConnectorCommandAsync(s_organizationA, started.RequestId, ConnectorCommandState.Succeeded, "{\"status\":\"found\",\"displayName\":\"Lan\"}")
+            .ConfigureAwait(true);
+
+        ChannelFriendRequestOutcome found = await service.GetOutcomeAsync(Agent(), started.RequestId).ConfigureAwait(true);
+        Assert.Equal(ChannelFriendRequestStatus.Found, found.RequestStatus);
+        Assert.Equal("Lan", found.DisplayName);
+        Assert.DoesNotContain("uid-f", found.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetOutcome_ByAnotherAgentWithThePermission_ReturnsNotFound()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        ChannelFriendRequestStarted started = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
+
+        ChannelFriendRequestOutcome other = await service.GetOutcomeAsync(Ctx(s_otherAgent, Permissions.OmnichannelFriendRequestSend), started.RequestId).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, other.Status);
+        Assert.Empty(other.DisplayName);
+    }
+
+    [Fact]
+    public async Task GetOutcome_ByAnAgentOfAnotherOrganization_ReturnsNotFound()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        ChannelFriendRequestStarted started = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
+
+        ChannelFriendRequestOutcome other = await service
+            .GetOutcomeAsync(Ctx(s_outsider, s_organizationB, Permissions.OmnichannelFriendRequestSend), started.RequestId)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, other.Status);
+    }
+
+    [Fact]
+    public async Task GetOutcome_WithoutPermission_ReturnsForbidden()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+
+        ChannelFriendRequestOutcome result = await service.GetOutcomeAsync(Ctx(s_agent, "omnichannel.*"), Guid.NewGuid()).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, result.Status);
+    }
+
+    [Fact]
+    public async Task StoreFailure_OnReserve_PropagatesAndQueuesNoCommand()
+    {
+        await this.SeedAsync().ConfigureAwait(true);
+        ThrowingStore failing = new();
+        ChannelFriendRequestService service = this.Build(failing, true);
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => service.StartFindByPhoneAsync(Agent(), s_zalo, Phone)).ConfigureAwait(true);
+
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Logs_ContainNoPhoneGreetingOrProviderId()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid lookup = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-secret-77", _time.GetUtcNow());
+
+        _ = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
+        _ = await service.StartFindByPhoneAsync(Agent(), s_zalo, "12345").ConfigureAwait(true);
+        _ = await service.StartSendAsync(Agent(), s_zalo, lookup, "hello-greeting").ConfigureAwait(true);
+
+        Assert.NotEmpty(_logger.Messages);
+        foreach (string message in _logger.Messages)
+        {
+            Assert.False(LogPrivacy.ContainsDigitRun(message, 7), message);
+            Assert.DoesNotContain("uid-secret-77", message, StringComparison.Ordinal);
+            Assert.DoesNotContain("hello-greeting", message, StringComparison.Ordinal);
+            Assert.DoesNotContain("912", message, StringComparison.Ordinal);
+        }
+    }
+
+    private static RequestContext Agent() => Ctx(s_agent, Permissions.OmnichannelFriendRequestSend);
+
+    private static RequestContext Ctx(MemberId member, params string[] permissions) => Ctx(member, s_organizationA, permissions);
+
+    private static RequestContext Ctx(MemberId member, OrganizationId organization, params string[] permissions)
+        => new()
+        {
+            OrganizationId = organization,
+            MemberId = member,
+            ConnectionKey = 1,
+            Permissions = EffectivePermissionSet.FromDefinitions(
+            [
+                new OrganizationRoleDefinition
+                {
+                    OrganizationId = organization,
+                    Id = RoleId.NewVersion7(),
+                    Slug = "test",
+                    DisplayName = "Test",
+                    Priority = 10,
+                    AuthorityTier = PermissionLevel.USER,
+                    IsSystem = false,
+                    Permissions = [.. permissions],
+                    Inherits = [],
+                    CreatedAt = DateTimeOffset.UnixEpoch,
+                },
+            ]),
+        };
+
+    private Guid SeedLookup(OrganizationId organization, MemberId member, Guid account, ChannelFriendRequestStatus status, string? providerUserId, DateTimeOffset at)
+    {
+        Guid id = Guid.CreateVersion7();
+        _friends.Seed(new ChannelFriendRequestRecord
+        {
+            OrganizationId = organization,
+            Id = id,
+            ChannelAccountId = account,
+            Kind = ChannelFriendRequestKind.Lookup,
+            Status = status,
+            ProviderUserId = providerUserId,
+            RequestedByMemberId = member,
+            CreatedAt = at,
+            UpdatedAt = at,
+        });
+        return id;
+    }
+
+    private async Task<ChannelFriendRequestService> CreateAsync(bool enabled)
+    {
+        await this.SeedAsync().ConfigureAwait(false);
+        return this.Build(_friends, enabled);
+    }
+
+    private ChannelFriendRequestService Build(IChannelFriendRequestStore friends, bool enabled)
+    {
+        CallerAccessGuard guard = new(_identity, _store, new InMemoryRoutingStore(_store, _time));
+        return new ChannelFriendRequestService(
+            _store,
+            friends,
+            _store,
+            guard,
+            new ChannelFriendRequestSettings(enabled, 30),
+            _time,
+            _logger);
+    }
+
+    private async Task SeedAsync()
+    {
+        await this.SeedMemberAsync(s_organizationA, s_agent).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organizationA, s_otherAgent).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organizationB, s_outsider).ConfigureAwait(false);
+
+        SeedAccount(s_organizationA, s_zalo, ChannelKind.ZaloPersonal, ChannelAccountState.Active);
+        SeedAccount(s_organizationA, s_zaloTwo, ChannelKind.ZaloPersonal, ChannelAccountState.Active);
+        SeedAccount(s_organizationA, s_facebook, ChannelKind.FacebookPage, ChannelAccountState.Active);
+        SeedAccount(s_organizationA, s_inactive, ChannelKind.ZaloPersonal, ChannelAccountState.Degraded);
+        SeedAccount(s_organizationB, s_zaloOfB, ChannelKind.ZaloPersonal, ChannelAccountState.Active);
+
+        void SeedAccount(OrganizationId organization, Guid id, ChannelKind kind, ChannelAccountState state)
+            => _store.SeedAccount(new ChannelAccountRecord
+            {
+                OrganizationId = organization,
+                Id = id,
+                Kind = kind,
+                DisplayName = "Shop",
+                State = state,
+                CreatedByMemberId = organization == s_organizationA ? s_agent : s_outsider,
+                CreatedAt = _time.GetUtcNow(),
+                UpdatedAt = _time.GetUtcNow(),
+            });
+    }
+
+    private Task SeedMemberAsync(OrganizationId organization, MemberId member)
+        => _identity.CreateProvisionedMemberAsync(
+            organization,
+            new MemberRecord
+            {
+                OrganizationId = organization,
+                Id = member,
+                DisplayName = "Member",
+                EmailNormalized = $"{member.Value:N}@example.test",
+                PasswordHash = "unused",
+                Role = OrganizationRole.Member,
+                Status = MemberStatus.Active,
+                CreatedAt = _time.GetUtcNow(),
+            },
+            [],
+            new AuditLogEntry
+            {
+                OrganizationId = organization,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = member,
+                TargetMemberId = member,
+                Action = AuditAction.MemberProvisioned,
+                CreatedAt = _time.GetUtcNow(),
+            });
+
+    private sealed class ThrowingStore : IChannelFriendRequestStore
+    {
+        public Task<ChannelFriendReservation> TryReserveAsync(ChannelFriendRequestRecord row, int dailyCap, DateTimeOffset nowUtc, System.Threading.CancellationToken ct = default)
+            => throw new InvalidOperationException("store down");
+
+        public Task<ChannelFriendRequestRecord?> GetAsync(OrganizationId organizationId, Guid id, System.Threading.CancellationToken ct = default)
+            => Task.FromResult<ChannelFriendRequestRecord?>(null);
+
+        public Task<ChannelFriendBlockStreak> GetBlockStreakAsync(OrganizationId organizationId, Guid channelAccountId, DateTimeOffset sinceUtc, System.Threading.CancellationToken ct = default)
+            => Task.FromResult(new ChannelFriendBlockStreak(0, null));
+
+        public Task<bool> SetOutcomeAsync(OrganizationId organizationId, Guid id, ChannelFriendRequestStatus status, string? providerUserId, string? errorCode, DateTimeOffset nowUtc, System.Threading.CancellationToken ct = default)
+            => Task.FromResult(false);
+    }
+
+    private sealed class CapturingLogger : ILogger
+    {
+        private readonly List<string> _messages = [];
+
+        public IReadOnlyList<string> Messages => _messages;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull
+            => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            ArgumentNullException.ThrowIfNull(formatter);
+            _messages.Add(formatter(state, exception));
+        }
+    }
+}
