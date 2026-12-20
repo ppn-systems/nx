@@ -21,6 +21,7 @@ COPY server/Nx.Infrastructure/Nx.Infrastructure.csproj server/Nx.Infrastructure/
 RUN dotnet restore satellites/Nx.Connector.Zalo/Nx.Connector.Zalo.csproj -r linux-x64
 
 # Sources (changes here do not invalidate the restore layer).
+COPY .editorconfig ./
 COPY contracts/ contracts/
 COPY server/ server/
 COPY satellites/ satellites/
