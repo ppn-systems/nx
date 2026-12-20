@@ -73,6 +73,18 @@ public sealed class ZaloInboundClassifierStructureTests
         Assert.DoesNotContain("LogContentShapes { get; init; } = true", text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Program_WiresTheContentShapeFlagIntoTheMapper()
+    {
+        string text = Read(Root + "Program.cs");
+        const string flag = "new ZaloContentShapeLog(logger, options.LogContentShapes)";
+
+        Assert.Contains(flag, text, StringComparison.Ordinal);
+        Assert.DoesNotContain("new ZaloContentShapeLog(logger, true)", text, StringComparison.Ordinal);
+        string line = text.Split('\n').Single(static l => l.Contains("new(inboundEvents, logger, rehoster, avatars,", StringComparison.Ordinal));
+        Assert.Contains(flag, line, StringComparison.Ordinal);
+    }
+
     private static string Read(string relative)
         => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative.Replace('/', Path.DirectorySeparatorChar)));
 }

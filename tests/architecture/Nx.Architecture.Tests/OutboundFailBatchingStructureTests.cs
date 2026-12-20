@@ -15,17 +15,15 @@ namespace Nx.Architecture.Tests;
 /// <summary>Locks the batched permanent failure of the pending outbound jobs of a logged-out account.</summary>
 public sealed class OutboundFailBatchingStructureTests
 {
-    // Where each connector's FailPendingAsync body lives (Messenger runs on the shared loop).
+    // Where each connector's FailPendingAsync body lives (both connectors run on the shared loop).
     private static readonly string[] s_senderFiles =
     [
-        "satellites/Nx.Connector.Zalo/Outbound/ZaloOutboundSender.cs",
         "satellites/Nx.Satellites.Runtime/Outbound/OutboundDeliveryLoop.cs",
     ];
 
-    // Where each connector records a single-job failure (Messenger goes through the shared ledger).
+    // Where each connector records a single-job failure (both connectors go through the shared ledger).
     private static readonly string[] s_failRecordingFiles =
     [
-        "satellites/Nx.Connector.Zalo/Outbound/ZaloOutboundSender.cs",
         "satellites/Nx.Satellites.Runtime/Outbound/OutboundJobLedger.cs",
     ];
 

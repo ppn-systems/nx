@@ -15,6 +15,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.Runtime;
+using Nx.Satellites.Runtime.Hosting;
 
 namespace Nx.Connector.Zalo.Runtime;
 
@@ -73,7 +74,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     internal static Action<Exception> CreateListenerErrorObserver(ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
-        return ex => logger.ListenerFailed(ex.GetType().Name);
+        return ConnectorRunLoop.ListenerErrorObserver(logger.ListenerFailed);
     }
 
     internal AccountPassPump<OrganizationId> Dispatcher => _dispatcher;
@@ -83,27 +84,22 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     /// <summary>Runs until <paramref name="ct"/> is cancelled, then stops every runtime within 10 seconds.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
-        Task listen = _listener.RunAsync([CommandChannel, OutboundChannel], this.OnNotificationAsync, this.SweepAsync, ct);
-        Task periodic = PeriodicSweep.RunAsync(_sweepInterval, _time, this.SweepAsync, _logger.SweepFailed, ct);
+        ConnectorRunLoop runLoop = new(
+            _listener,
+            [CommandChannel, OutboundChannel],
+            this.OnNotificationAsync,
+            this.SweepAsync,
+            _sweepInterval,
+            _time,
+            _logger.SweepFailed,
+            _dispatcher.WhenIdleAsync,
+            s_shutdownBudget);
         try
         {
-            await Task.WhenAll(listen, periodic).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // Shutdown requested.
+            await runLoop.RunAsync(ct).ConfigureAwait(false);
         }
         finally
         {
-            try
-            {
-                await _dispatcher.WhenIdleAsync().WaitAsync(s_shutdownBudget, CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (TimeoutException)
-            {
-                // Bounded by the shutdown budget; unfinished never-started jobs are recovered by the lease sweep.
-            }
-
             await _registry.StopAllAsync(s_shutdownBudget).ConfigureAwait(false);
         }
     }

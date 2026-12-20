@@ -94,6 +94,67 @@ public sealed class ConnectorRuntimeStructureTests
         Assert.DoesNotContain("WaitAsync(s_shutdownBudget", text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ZaloAdapter_ImplementsTheSenderPortAndSharesTheLoop()
+    {
+        string adapter = ReadRepositoryFile("satellites/Nx.Connector.Zalo/Outbound/ZaloMessageSender.cs");
+        string facade = ReadRepositoryFile("satellites/Nx.Connector.Zalo/Outbound/ZaloOutboundSender.cs");
+
+        Assert.Contains("ZaloMessageSender : IMessageSender", adapter, StringComparison.Ordinal);
+        Assert.Contains("OutboundDeliveryLoop", facade, StringComparison.Ordinal);
+        foreach (string forbidden in new[] { "ReclaimStaleOutboundJobsAsync", "ClaimOutboundJobsAsync", "ReleaseUnstartedOutboundJobsAsync", "FailOutboundJobAsync(", "FailOutboundJobsAsync(", "SemaphoreSlim", "CancellationTokenSource" })
+        {
+            Assert.DoesNotContain(forbidden, facade, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void ZaloSupervisor_UsesTheSharedRunLoop_AndStopsRuntimesAfterIt()
+    {
+        string text = ReadRepositoryFile("satellites/Nx.Connector.Zalo/Runtime/ZaloConnectorSupervisor.cs");
+
+        Assert.Contains("ConnectorRunLoop", text, StringComparison.Ordinal);
+        foreach (string forbidden in new[] { "PeriodicSweep.RunAsync", "_listener.RunAsync(", "WaitAsync(s_shutdownBudget" })
+        {
+            Assert.DoesNotContain(forbidden, text, StringComparison.Ordinal);
+        }
+
+        int run = text.IndexOf("public async Task RunAsync", StringComparison.Ordinal);
+        Assert.True(run >= 0, "ZaloConnectorSupervisor.RunAsync not found.");
+        string body = text[run..];
+        int loop = body.IndexOf("ConnectorRunLoop", StringComparison.Ordinal);
+        int stop = body.IndexOf("StopAllAsync(", StringComparison.Ordinal);
+        Assert.True(loop >= 0 && stop > loop, "RunAsync must stop every runtime after the shared run loop.");
+    }
+
+    [Theory]
+    [InlineData("satellites/Nx.Connector.Zalo/Outbound/ZaloMessageSender.cs")]
+    [InlineData("satellites/Nx.Connector.Zalo/Outbound/ZaloOutboundSender.cs")]
+    [InlineData("satellites/Nx.Connector.Messenger/Outbound/MessengerMessageSender.cs")]
+    [InlineData("satellites/Nx.Connector.Messenger/Outbound/MessengerOutboundSender.cs")]
+    public void ConnectorAdapters_NeverCallTheQueueMechanicsDirectly(string file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        string text = ReadRepositoryFile(file);
+
+        foreach (string forbidden in new[] { "FailOutboundJobAsync(", "FailOutboundJobsAsync(", "ClaimOutboundJobsAsync(", "ReclaimStaleOutboundJobsAsync(", "ReleaseUnstartedOutboundJobsAsync(", "MarkOutboundSendStartedAsync(", "CompleteOutboundJobAsync(", "new CancellationTokenSource(" })
+        {
+            Assert.False(text.Contains(forbidden, StringComparison.Ordinal), $"{file}: must not contain '{forbidden}'.");
+        }
+    }
+
+    [Theory]
+    [InlineData("satellites/Nx.Connector.Zalo/Outbound/ZaloMessageSender.cs")]
+    [InlineData("satellites/Nx.Connector.Messenger/Outbound/MessengerMessageSender.cs")]
+    public void ConnectorAdapters_CatchTheSharedTimeoutException_NotALocalCopy(string file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        string text = ReadRepositoryFile(file);
+
+        Assert.Contains("ProviderCall.RunAsync(", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("class ProviderCallTimedOutException", text, StringComparison.Ordinal);
+    }
+
     private static string ReadRepositoryFile(string relative)
         => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative.Replace('/', Path.DirectorySeparatorChar)));
 }
