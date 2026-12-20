@@ -24,7 +24,7 @@ internal sealed class OmnichannelRoutingWorker
 {
     private readonly IChannelRegistryStore _registry;
     private readonly IRoutingService _routing;
-    private readonly IChannelFriendRequestStore? _friends;
+    private readonly IChannelFriendRequestStore _friends;
     private readonly TimeProvider _time;
     private readonly TimeSpan _interval;
     private readonly ILogger _logger;
@@ -36,12 +36,13 @@ internal sealed class OmnichannelRoutingWorker
         TimeProvider time,
         TimeSpan interval,
         ILogger logger,
-        IChannelFriendRequestStore? friends = null)
+        IChannelFriendRequestStore friends)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(routing);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(friends);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero);
 
         _registry = registry;
@@ -101,32 +102,18 @@ internal sealed class OmnichannelRoutingWorker
                 _logger.RelayFailed(ex, "routing_organization_sweep");
             }
 
-            await this.ExpireFriendCommandsAsync(organizations[i], ct).ConfigureAwait(false);
-        }
-    }
-
-    // Best effort: bounds how long an unanswered friend command (and the phone digits in its payload) is kept even when
-    // nobody polls again and the connector is offline. Same expiry as the lazy path in ChannelFriendRequestService.
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "A failing friend expiry must not block the routing sweep; it is retried on the next tick.")]
-    private async Task ExpireFriendCommandsAsync(OrganizationId organizationId, CancellationToken ct)
-    {
-        if (_friends is null)
-        {
-            return;
-        }
-
-        try
-        {
-            _ = await _friends
-                .ExpireStaleAsync(organizationId, null, _time.GetUtcNow(), ChannelFriendRequestPolicy.CommandLifetime, ChannelFriendRequestPolicy.ExpiryGrace, ct)
-                .ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-        {
-            _logger.InboundOrganizationFailed(organizationId.Value, ex.GetType().Name);
+            // Best effort: bounds how long an unanswered friend command (and the phone digits in its payload) is kept even when
+            // nobody polls again and the connector is offline. Same expiry as the lazy path in ChannelFriendRequestService.
+            try
+            {
+                _ = await _friends
+                    .ExpireStaleAsync(organizations[i], null, _time.GetUtcNow(), ChannelFriendRequestPolicy.CommandLifetime, ChannelFriendRequestPolicy.ExpiryGrace, ct)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+            {
+                _logger.InboundOrganizationFailed(organizations[i].Value, ex.GetType().Name);
+            }
         }
     }
 }
