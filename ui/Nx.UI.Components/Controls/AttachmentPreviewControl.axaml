@@ -5,7 +5,9 @@
              xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
              x:Class="Nx.UI.Components.Controls.AttachmentPreviewControl"
              x:DataType="tl:MessageEntryViewModel">
-    <StackPanel IsVisible="{Binding HasAttachment}"
+    <StackPanel x:Name="AttachmentCard"
+                HorizontalAlignment="Left"
+                IsVisible="{Binding HasAttachment}"
                 MinWidth="260"
                 MaxWidth="344"
                 Spacing="10">
