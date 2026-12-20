@@ -1357,6 +1357,21 @@ public sealed partial class LocalizationService
     /// <summary>Localized tooltip for downloading an attachment.</summary>
     public string AttachmentDownloadTooltip => this.Get(nameof(this.AttachmentDownloadTooltip));
 
+    /// <summary>Localized shared-media item context menu label for copying the item.</summary>
+    public string MediaItemMenuCopy => this.Get(nameof(this.MediaItemMenuCopy));
+
+    /// <summary>Localized shared-media item context menu label for forwarding the item.</summary>
+    public string MediaItemMenuForward => this.Get(nameof(this.MediaItemMenuForward));
+
+    /// <summary>Localized shared-media item context menu label for saving the item to the device.</summary>
+    public string MediaItemMenuSaveToDevice => this.Get(nameof(this.MediaItemMenuSaveToDevice));
+
+    /// <summary>Localized shared-media item context menu label for jumping to the source message.</summary>
+    public string MediaItemMenuJumpToMessage => this.Get(nameof(this.MediaItemMenuJumpToMessage));
+
+    /// <summary>Localized shared-media item context menu label for downloading the item.</summary>
+    public string MediaItemMenuDownload => this.Get(nameof(this.MediaItemMenuDownload));
+
     /// <summary>Localized delivery status pill text when a message is sent.</summary>
     public string DeliveryPillSentLabel => this.Get(nameof(this.DeliveryPillSentLabel));
 

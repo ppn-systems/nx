@@ -84,7 +84,9 @@ public sealed class SharedMediaStorageHeadlessTests
 
     [Fact]
     public async Task FilesTab_DownloadButtonDisabled_WhenRoomSharingIsBlocked()
-        => await RunAsync(async (vm, view, time) =>
+    {
+        InMemoryFilePickerService picker = new();
+        await RunAsync(async (vm, view, time) =>
         {
             vm.DetailsDrawer.OpenFilesCommand.Execute(null);
             Pump();
@@ -97,8 +99,15 @@ public sealed class SharedMediaStorageHeadlessTests
             Pump();
 
             Assert.True(vm.IsActiveRoomSharingBlocked);
-            Assert.False(FileRow().IsEnabled);
-        });
+            Assert.False(((SharedMediaEntryViewModel)FileRow().DataContext!).CanDownload);
+            Assert.True(FileRow().Opacity < 1);
+            FileRow().Command!.Execute(null);
+            Pump();
+            Assert.Empty(picker.SavedFiles);
+            Assert.Empty(picker.RevealedFiles);
+            Assert.Empty(picker.SavedToDownloads);
+        }, picker).ConfigureAwait(true);
+    }
 
     [Fact]
     public async Task PhotosAndLinksTabs_HaveNoTypeFilter()
@@ -197,7 +206,7 @@ public sealed class SharedMediaStorageHeadlessTests
             return Task.CompletedTask;
         });
 
-    private static async Task RunAsync(Func<WorkspaceViewModel, ConversationDetailsView, FakeTimeProvider, Task> body)
+    private static async Task RunAsync(Func<WorkspaceViewModel, ConversationDetailsView, FakeTimeProvider, Task> body, InMemoryFilePickerService? picker = null)
     {
         HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
         _ = await session.Dispatch(
@@ -207,7 +216,7 @@ public sealed class SharedMediaStorageHeadlessTests
                 ShowcaseWorkspaceSession showcase = new(time);
                 await using (showcase.ConfigureAwait(true))
                 {
-                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), picker ?? new InMemoryFilePickerService(), time);
                     await using (vm.ConfigureAwait(true))
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);

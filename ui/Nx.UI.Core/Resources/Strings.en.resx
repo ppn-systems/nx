@@ -1677,6 +1677,21 @@
   <data name="AttachmentDownloadTooltip" xml:space="preserve">
     <value>Download</value>
   </data>
+  <data name="MediaItemMenuCopy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="MediaItemMenuForward" xml:space="preserve">
+    <value>Forward</value>
+  </data>
+  <data name="MediaItemMenuSaveToDevice" xml:space="preserve">
+    <value>Save to this device</value>
+  </data>
+  <data name="MediaItemMenuJumpToMessage" xml:space="preserve">
+    <value>View original message</value>
+  </data>
+  <data name="MediaItemMenuDownload" xml:space="preserve">
+    <value>Download</value>
+  </data>
   <data name="DeliveryPillSentLabel" xml:space="preserve">
     <value>Sent</value>
   </data>

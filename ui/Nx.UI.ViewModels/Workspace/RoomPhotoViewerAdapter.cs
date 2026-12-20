@@ -59,7 +59,7 @@ public sealed class RoomPhotoViewerAdapter
             localization,
             this.DownloadBytesAsync,
             this.ToggleLikeAsync,
-            this.SharePhoto,
+            this.ShareMessage,
             this.CopyToClipboardAsync,
             this.SaveAsync);
     }
@@ -198,7 +198,8 @@ public sealed class RoomPhotoViewerAdapter
     private static bool IsBlocked(ConversationRoomItem? room)
         => room is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true };
 
-    private void SharePhoto(Guid messageId)
+    /// <summary>Opens the forward flow for the message with <paramref name="messageId"/> unless the room blocks sharing.</summary>
+    public void ShareMessage(Guid messageId)
     {
         if (IsBlocked(_room.ActiveRoom) || _messagesOf(_room.ActiveRoomId) is not { } messages)
         {
@@ -212,6 +213,16 @@ public sealed class RoomPhotoViewerAdapter
                 _share(messages[i]);
                 break;
             }
+        }
+    }
+
+    /// <summary>Copies the image of the message with <paramref name="messageId"/> to the clipboard (no-op when blocked or unavailable).</summary>
+    public async Task CopyPhotoAsync(Guid messageId)
+    {
+        byte[]? bytes = await this.DownloadBytesAsync(messageId).ConfigureAwait(true);
+        if (bytes is { Length: > 0 })
+        {
+            await this.CopyToClipboardAsync(bytes).ConfigureAwait(true);
         }
     }
 
