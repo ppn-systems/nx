@@ -412,12 +412,16 @@ public sealed class InMemoryOmnichannelStore :
 
             Guid eventId = Guid.CreateVersion7();
             _inboundReceivedAt[eventId] = _time.GetUtcNow();
+            ChannelKind kind = _accounts.TryGetValue((organizationId, channelAccountId), out ChannelAccountRecord? account)
+                ? account.Kind
+                : default;
             _inboundEvents.Add((
                 new InboundEventRecord
                 {
                     OrganizationId = organizationId,
                     Id = eventId,
                     ChannelAccountId = channelAccountId,
+                    ChannelKind = kind,
                     ProviderEventKey = providerEventKey,
                     PayloadJson = payloadJson,
                 },

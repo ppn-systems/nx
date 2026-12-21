@@ -92,6 +92,7 @@ public sealed class ZaloGroupInboundTranslatorTests
             OrganizationId = OrganizationId.NewVersion7(),
             Id = Guid.CreateVersion7(),
             ChannelAccountId = Guid.CreateVersion7(),
+            ChannelKind = ChannelKind.ZaloPersonal,
             ProviderEventKey = "msg:m1",
             PayloadJson = json,
         };
