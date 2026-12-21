@@ -87,6 +87,11 @@ CATALOG=(
   "variable|ADMIN_WEBSOCKET_URL|reserved"
   "variable|ADMIN_SERVER_PUBLIC_KEY|reserved"
   "variable|ADMIN_ORGANIZATION_SLUG|optional"
+  "variable|ADMIN_LEGAL_OPERATOR_NAME|optional"
+  "variable|ADMIN_LEGAL_OPERATOR_ADDRESS|optional"
+  "variable|ADMIN_LEGAL_CONTACT_EMAIL|optional"
+  "variable|ADMIN_LEGAL_EFFECTIVE_DATE|optional"
+  "variable|ADMIN_LEGAL_BACKUP_RETENTION|optional"
 )
 # Not prompted here: computed by the workflow.
 COMPUTED=("computed|NX_IMAGE_TAG|computed")
