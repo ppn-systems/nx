@@ -3,6 +3,8 @@
 # Licensed under the Apache License, Version 2.0.
 # Validates the db-backup configuration. Reads ONLY environment variables (nothing on the command line):
 #   TARGET (staging|production), NX_BACKUP_* and the app's NX_S3_* (compared by value, never printed).
+# Backups are all-or-nothing on every target: none of the five required keys set = backups disabled
+# (production prints a ::warning:: and continues; strongly recommended there), 1 to 4 set = error.
 # Every violation is printed as "::error::<message naming only variable NAMES>"; values are never echoed.
 # Exit 0 = valid, 1 = invalid. Run by deploy.yml (before SSH), by remote-deploy.sh (on the host) and by backup.sh.
 set -eu
@@ -48,9 +50,9 @@ done
 configured=0
 if [ "$set_count" -gt 0 ]; then configured=1; fi
 
-# R1 (production must have the whole set) and R2 (all-or-nothing on any target).
-if [ "$target" = "production" ] && [ "$set_count" -lt 5 ]; then
-  err "production requires a backup target; missing:${missing}"
+# R1 (production with no backup target only warns) and R2 (all-or-nothing on any target).
+if [ "$target" = "production" ] && [ "$set_count" -eq 0 ]; then
+  printf '::warning::%s\n' "production has no backup target; off-site backups are disabled (set all five to enable):${missing}"
 elif [ "$set_count" -gt 0 ] && [ "$set_count" -lt 5 ]; then
   err "backup configuration is partial (set all five or none); missing:${missing}"
 fi
@@ -131,5 +133,5 @@ if [ "$bad" -ne 0 ]; then exit 1; fi
 if [ "$configured" -eq 1 ]; then
   echo "OK: $target backup configuration is valid."
 else
-  echo "OK: $target has no backup target configured (staging only)."
+  echo "OK: $target has no backup target configured; backups are disabled."
 fi

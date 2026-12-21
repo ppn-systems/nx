@@ -51,9 +51,19 @@ expect_fail() { # expect_fail <error-name>...: RC=1 and each name appears in an 
   for n in "$@"; do assert_contains "$OUT" "::error::" "error prefix"; printf '%s\n' "$OUT" | grep '::error::' | grep -q "$n" || fail "no error naming $n: $OUT"; done
 }
 
-t_production_with_nothing_fails_listing_all_five_names() {
+t_production_with_nothing_warns_listing_all_five_names_and_passes() {
   cc production "${app[@]}"
-  expect_fail NX_BACKUP_AGE_RECIPIENT NX_BACKUP_S3_ENDPOINT NX_BACKUP_S3_BUCKET NX_BACKUP_S3_ACCESS_KEY NX_BACKUP_S3_SECRET_KEY
+  assert_eq "$RC" 0
+  local n
+  for n in NX_BACKUP_AGE_RECIPIENT NX_BACKUP_S3_ENDPOINT NX_BACKUP_S3_BUCKET NX_BACKUP_S3_ACCESS_KEY NX_BACKUP_S3_SECRET_KEY; do
+    printf '%s\n' "$OUT" | grep '::warning::' | grep -q "$n" || fail "no warning naming $n: $OUT"
+  done
+  case "$OUT" in *"::error::"*) fail "unexpected error: $OUT" ;; esac
+}
+
+t_production_with_one_key_fails_all_or_nothing() {
+  cc production "${app[@]}" NX_BACKUP_S3_BUCKET=nx-backup-bucket
+  expect_fail NX_BACKUP_AGE_RECIPIENT
 }
 
 t_staging_with_nothing_passes() {

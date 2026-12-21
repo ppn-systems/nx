@@ -77,7 +77,7 @@ resolve_profiles() {
   profile_args=()
   selected_connectors=()
   # Encrypted off-site backups: enabled when the whole required set is present (check-config.sh already
-  # guaranteed it is all-or-nothing, and complete on production).
+  # guaranteed it is all-or-nothing; none set = disabled on every target, with a warning on production).
   backup_enabled=1
   for item in NX_BACKUP_AGE_RECIPIENT NX_BACKUP_S3_ENDPOINT NX_BACKUP_S3_BUCKET NX_BACKUP_S3_ACCESS_KEY NX_BACKUP_S3_SECRET_KEY; do
     [ -n "$(env_value "$item")" ] || backup_enabled=0

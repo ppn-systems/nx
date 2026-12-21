@@ -66,7 +66,7 @@ services:
       NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx;Password=${POSTGRES_PASSWORD?}
 
   # Encrypted off-site logical backups (profile "backup", enabled by remote-deploy.sh when all five
-  # required NX_BACKUP_* keys are set; mandatory on production). Connects as the OWNER role nx: the runtime
+  # required NX_BACKUP_* keys are set; strongly recommended on production, which warns when missing). Connects as the OWNER role nx: the runtime
   # role cannot dump FORCE ROW LEVEL SECURITY tables. Receives no NX_S3_* media-storage key. No healthcheck:
   # a bucket outage must not fail the deploy health gate.
   db-backup:

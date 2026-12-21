@@ -2,7 +2,7 @@
 
 Bản dump logic của PostgreSQL (`pg_dump -Fc`) được **mã hóa trên host bằng `age`** (chỉ dùng public recipient) rồi đẩy qua HTTPS lên một bucket S3 **riêng**, có credential riêng, khác bucket media. Dịch vụ `db-backup` (image `nx-db-backup`, compose profile `backup`) chạy mỗi ngày và `remote-deploy.sh` chạy thêm một bản **trước mỗi lần deploy** (trước khi pull image và trước khi `migrate-init`).
 
-- **Production bắt buộc** có đủ cấu hình sao lưu: thiếu hoặc sai thì `deploy.yml` dừng trước khi SSH (`deploy/backup/check-config.sh`) và `remote-deploy.sh` kiểm tra lại trên host.
+- **Production nên có** đủ cấu hình sao lưu (khuyến nghị mạnh): bỏ trống cả bộ 5 khóa thì deploy chỉ cảnh báo (`::warning::`) và chạy không có sao lưu off-site; thiếu một phần hoặc sai thì `deploy.yml` dừng trước khi SSH (`deploy/backup/check-config.sh`) và `remote-deploy.sh` kiểm tra lại trên host.
 - **Staging tùy chọn:** bật cả bộ 5 khóa bắt buộc hoặc bỏ cả bộ (không có dịch vụ `db-backup`, không có file dump nào trên host).
 - Container `db-backup` chạy bằng uid 70 (`postgres`): các file trong volume `nx_host_identity` (mount `:ro` tại `/identity`) phải đọc được bởi uid 70, nếu không bản sao lưu định danh sẽ lỗi và log cảnh báo. Volume spool `nx_db_backup_spool` thuộc uid 70 nhờ `chown` trong image.
 - Release đầu tiên có `nx-db-backup` phải được build bởi `packages.yml` và deploy staging trước khi deploy production. **Không hỗ trợ rollback về tag cũ hơn release đầu tiên có `nx-db-backup`** (image `nx-db-backup:<tag cũ>` không tồn tại).
