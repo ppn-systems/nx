@@ -408,6 +408,30 @@
   <data name="DetailsAssigneeHeader" xml:space="preserve">
     <value>Assigned staff</value>
   </data>
+  <data name="GroupParticipantsHeader" xml:space="preserve">
+    <value>People who have messaged</value>
+  </data>
+  <data name="GroupParticipantsLoading" xml:space="preserve">
+    <value>Loading the list...</value>
+  </data>
+  <data name="GroupParticipantsEmpty" xml:space="preserve">
+    <value>Nobody has messaged in this group yet.</value>
+  </data>
+  <data name="GroupParticipantsError" xml:space="preserve">
+    <value>Could not load the list.</value>
+  </data>
+  <data name="GroupParticipantsRetry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="GroupParticipantsCountFormat" xml:space="preserve">
+    <value>{0} of {1} members</value>
+  </data>
+  <data name="GroupParticipantsShownOnlyFormat" xml:space="preserve">
+    <value>{0} people</value>
+  </data>
+  <data name="GroupParticipantsPartialHint" xml:space="preserve">
+    <value>The list shows people who have messaged in this group.</value>
+  </data>
   <data name="FilterAll" xml:space="preserve">
     <value>All</value>
   </data>

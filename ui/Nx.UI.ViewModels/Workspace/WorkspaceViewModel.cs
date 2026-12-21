@@ -193,6 +193,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.TryGetAvatar);
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
         this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(_session, _loc, this, () => this.Account, () => this.ShowSelfOnlineStatus, () => this.CanAssignOmnichannel, this.UpdateCachedRoom);
+        this.GroupParticipants = new GroupParticipantsViewModel(_session.GroupParticipantClient, _loc, () => this.IsCompactLayout ? this.IsMobileDetailsOpen : this.IsDetailsPaneOpen);
         this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null, this.JumpToMessage, this.DownloadAttachmentAsync, this.OpenPhotoViewer, url => this.OpenExternalUriRequested?.Invoke(url), () => this.IsActiveRoomSharingBlocked,
             new SharedMediaItemActions(
                 _loc,
@@ -325,6 +326,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Omnichannel assignment panel: assigned agents, assignee picker, assign-to-me and unassign-all.</summary>
     public OmnichannelAssignmentViewModel OmnichannelAssignment { get; }
+
+    /// <summary>Read-only participants of the active group conversation, loaded in memory while the details are open.</summary>
+    public GroupParticipantsViewModel GroupParticipants { get; }
 
     /// <summary>Shared photos, videos, files and links of the active room.</summary>
     public RoomSharedMediaViewModel SharedMedia { get; }
@@ -618,6 +622,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [ObservableProperty]
     public partial bool IsDetailsPaneOpen { get; set; } = true;
 
+    partial void OnIsDetailsPaneOpenChanged(bool value)
+    {
+        _ = value;
+        this.GroupParticipants.NotifyDetailsOpenChanged();
+    }
+
     /// <summary>True when running on a narrow mobile or compact viewport.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMobileBottomBarVisible))]
@@ -631,6 +641,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         _ = value;
         this.DetailsDrawer.NotifyLayoutChanged();
+        this.GroupParticipants.NotifyDetailsOpenChanged();
     }
 
     /// <summary>True on narrow/mobile viewports when the timeline screen is pushed onto the stack.</summary>
@@ -643,6 +654,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMobileBottomBarVisible))]
     public partial bool IsMobileDetailsOpen { get; set; }
+
+    partial void OnIsMobileDetailsOpenChanged(bool value)
+    {
+        _ = value;
+        this.GroupParticipants.NotifyDetailsOpenChanged();
+    }
 
     /// <summary>True when the expandable mobile 4x2 composer tool grid is open.</summary>
     [ObservableProperty]
@@ -1033,6 +1050,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.RebuildFilterTabs();
         this.RefreshConversationList();
         this.OmnichannelAssignment.RefreshLocalizedText();
+        this.GroupParticipants.RefreshLocalizedText();
 
         if (this.Conversations.Count > 0)
         {
@@ -1093,6 +1111,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ActiveRoomColorIndex = room.AvatarColorIndex;
         this.ActiveRoomIsOnline = room.IsOnline;
         this.IsOmnichannelRoom = room.Section == WorkspaceSection.Omnichannel;
+        this.GroupParticipants.SetConversation(roomId, room.Section == WorkspaceSection.Omnichannel && room.IsGroup);
         this.RefreshActiveRoomMarkerState(room);
         this.ActiveRoomChannelBadge = ChannelPresentationTable.For(room.ExternalChannel).BadgeText;
         this.ActiveRoomHasZaloIdentity = room.ExternalChannel == ChannelKind.ZaloPersonal
@@ -1226,6 +1245,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Presence.Dispose();
         _muteCoordinator.Dispose();
         _friendRequestModal?.Dispose();
+        this.GroupParticipants.Dispose();
         await _session.DisposeAsync().ConfigureAwait(true);
     }
 
@@ -1309,6 +1329,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.RebuildFilterTabs();
         this.RefreshConversationList();
         this.OmnichannelAssignment.RefreshLocalizedText();
+        this.GroupParticipants.RefreshLocalizedText();
 
         ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
         if (room is not null)

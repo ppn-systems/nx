@@ -743,6 +743,71 @@
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
+
+                            <!-- Read-only participants of a group conversation (in memory only) -->
+                            <Border x:Name="GroupParticipantsSection"
+                                    Background="{DynamicResource Nx.SidebarBg}"
+                                    IsVisible="{Binding GroupParticipants.IsVisible}"
+                                    Padding="14,12">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{Binding GroupParticipants.HeaderText}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock x:Name="GroupParticipantsCount"
+                                               Text="{Binding GroupParticipants.CountText}"
+                                               IsVisible="{Binding GroupParticipants.HasItems}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock x:Name="GroupParticipantsPartialHint"
+                                               Text="{Binding GroupParticipants.PartialHint}"
+                                               IsVisible="{Binding GroupParticipants.IsPartial}"
+                                               FontSize="11"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock Text="{Binding GroupParticipants.LoadingText}"
+                                               IsVisible="{Binding GroupParticipants.IsLoading}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock Text="{Binding GroupParticipants.EmptyText}"
+                                               IsVisible="{Binding GroupParticipants.IsEmpty}"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <StackPanel IsVisible="{Binding GroupParticipants.HasError}" Spacing="6">
+                                        <TextBlock Text="{Binding GroupParticipants.ErrorText}"
+                                                   FontSize="12"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                        <Button Command="{Binding GroupParticipants.RetryCommand}"
+                                                Content="{Binding GroupParticipants.RetryText}"
+                                                Padding="9,4"
+                                                CornerRadius="6"
+                                                HorizontalAlignment="Left"
+                                                Background="{DynamicResource Nx.SurfacePill}" />
+                                    </StackPanel>
+                                    <ItemsControl x:Name="GroupParticipantsList"
+                                                  ItemsSource="{Binding GroupParticipants.Items}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:GroupParticipantItemViewModel">
+                                                <Grid ColumnDefinitions="Auto,10,*" Margin="0,0,0,6">
+                                                    <controls:AvatarBadgeControl Grid.Column="0"
+                                                                                 Initials="{Binding Initials}"
+                                                                                 ColorIndex="{Binding ColorIndex}"
+                                                                                 AvatarSize="30"
+                                                                                 InitialsFontSize="11" />
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="{Binding DisplayName}"
+                                                               FontSize="12.5"
+                                                               VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
 
                         <!-- Internal Chat Exclusive Cards (1-1 Direct, Group Members, Group Board) -->
