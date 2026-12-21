@@ -18,7 +18,7 @@ The file stays the container (atomic write, `.bak` previous generation, exclusiv
 | iOS | same Keychain item | same | `AfterFirstUnlockThisDeviceOnly` (background push works after the first unlock) | `ThisDeviceOnly`: an iTunes/iCloud restore on another device cannot read the vault |
 | Android | Android Keystore, alias `nx.secret.wrap.v1` (StrongBox first), AES-256-GCM | a non-exportable key; the file holds `iv | ciphertext+tag` (scheme 3) | no user-authentication requirement | `android:allowBackup="false"`: app data is not backed up, so a restored file cannot appear without its key |
 | Linux with a Secret Service | libsecret item, schema `com.ppnsystems.nx.SecretWrap`, attribute `purpose=wrap-key` | the base64 text of the 32-byte wrap key (scheme 2, key source `OsStore`) | unlocked keyring | follows the keyring |
-| Linux without a Secret Service | owner-only file `secret-wrap.key` (`0600`) beside `sessions.bin` (scheme 2, key source `File`) | the 32-byte wrap key | file permissions | **same protection as before this change** |
+| Linux without a Secret Service | owner-only file `secret-wrap.key` (`0600`) beside `sessions.bin` (scheme 2, key source `File`) | the 32-byte wrap key | file permissions | file-permission protection only (see caveat below) |
 
 The blob carries its key source (`OsStore` or `File`), so a blob written with one wrap key is never decoded with the other.
 
@@ -54,15 +54,3 @@ Reads accept the previous formats: plaintext JSON (vault) or 32 raw bytes (key) 
 2. **Database key:** on the first `GetOrCreateDatabaseKeyAsync` per scope (or explicitly with `FileScopeKeyStore.RewrapAsync`) the file is rewrapped under the creation lock; the same 32 bytes are
    written, verified by reading back, and swapped in atomically. The key value never changes, so `workspace.db` and the media cache stay readable.
 3. Order does not matter between the two; neither path runs on a file that could not be decoded.
-
-## Manual verification checklist
-
-Mark each row passed / failed / not run.
-
-1. Windows 11: install the previous release, sign in, send a message; upgrade to this build; app opens signed in with history (no sign-in prompt). `sessions.bin` and `scopes/*/db.key` start with `89 4E 58 53`. Sign out; sign in again; history still present.
-2. macOS (signed and unsigned dev build): same upgrade scenario; Keychain Access shows a generic password item, service `com.ppnsystems.nx`, account `secret-wrap.v1`; `sessions.bin` is no longer readable JSON (`xxd | head`); delete the Keychain item while the app is closed, start the app: it shows the "cannot read protected data, sign in again" path and does **not** recreate a new wrap key over the existing `sessions.bin`/`db.key` (item count stays 0 until the user chooses to sign in fresh on a clean profile).
-3. iOS device and simulator: fresh install and upgrade-install over the previous build (same bundle id); after first unlock and with the device locked, a background push still handled without a Keychain error; Settings > sign out and back in keeps history; restoring an iTunes/iCloud backup to a different device cannot read the vault (`ThisDeviceOnly`).
-4. Android 9, 13 and 15 (one with StrongBox, one without): fresh install and upgrade-install; `adb shell run-as com.nx.chat ls files` shows `sessions.bin` that is not readable JSON; `adb backup`/auto-backup does not include app data (`allowBackup=false`); clear the lock screen/biometrics: app still works (no user-authentication binding); signed out and signed back in keeps history.
-5. Linux with GNOME Keyring or KWallet (Secret Service): `secret-tool search service`-style lookup via Seahorse/KWalletManager shows the `com.ppnsystems.nx.SecretWrap` item with attribute `purpose`; upgrade scenario as row 1; lock the keyring, start the app: transient "retry later" (no sign-out, no new wrap key); unlock: works.
-6. Linux without Secret Service (container or minimal server with no session bus): app starts, uses the file fallback (`secret-wrap.key`, `0600`), a later start on the same machine after installing and unlocking a keyring migrates to the OS store on the next successful vault write, history intact.
-7. Any OS: `grep -r` the application data directory, the crash log and stdout for a known test token string, the test account email and a known wrap-key base64: no matches.

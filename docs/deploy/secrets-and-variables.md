@@ -73,8 +73,6 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
 | `NX_BOOTSTRAP_ORGANIZATION_SLUG` | Variable | Required now | host | Slug tổ chức đầu tiên | `acme` |
 | `NX_BOOTSTRAP_ORGANIZATION_NAME` | Variable | Required now | host | Tên hiển thị tổ chức | `Acme Corp` |
-
-> Đổi tên (prompt 180): hai biến bootstrap nay viết đầy đủ `ORGANIZATION` thay cho dạng viết tắt cũ và không còn đọc tên cũ; hãy đổi GitHub variable và khóa `.env` trước lần bootstrap mới.
 | `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Required now | host | Email chủ sở hữu tổ chức | `owner@example.com` |
 | `NX_BOOTSTRAP_OWNER_NAME` | Variable | Required now | host | Tên hiển thị chủ sở hữu | `Nguyen Van A` |
 | `CLOUDFLARED_VERSION` | Variable | Required now | service `cloudflared` | Tag image `cloudflare/cloudflared` | `2025.11.1` |
@@ -93,7 +91,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `FCM_PROJECT_ID` | Variable | Required for push | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
 | `APNS_KEY_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
 | `APNS_TEAM_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
-| `APNS_BUNDLE_ID` | Variable | Required for push | Nx.FCM | Bundle id của app macOS | `com.example.nx` |
+| `APNS_BUNDLE_ID` | Variable | Required for push | Nx.FCM | Bundle id của app iOS (hoặc macOS — dùng làm `apns-topic`; xem `push-providers.md`) | `com.example.nx` |
 | `APNS_USE_SANDBOX` | Variable | Required for push | Nx.FCM | `true` cho staging | `false` |
 | `WNS_CLIENT_ID` | Variable | Required for push | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
 | `ADMIN_PAGES_PROJECT` | Variable | Required for admin portal | deploy-admin.yml | Tên project Cloudflare Pages (Direct Upload) của environment | `nx-admin-staging` |
@@ -165,6 +163,10 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar, connector-zalo, connector-messenger | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
 | `NX_S3_SSE` | Variable | Optional | connector-zalo, connector-messenger | Header mã hóa phía server khi connector ghi media (ví dụ `AES256`); bỏ trống nếu bucket đã mã hóa mặc định | `AES256` |
 | `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước ảnh, voice, file và avatar tải về (mặc định 25 MB = 26214400, tối đa 52428800); video luôn bị giới hạn 50 MB; PDF gửi đi tối đa 25 MB | `26214400` |
+| `NX_MESSENGER_MEDIA_MAX_BYTES` | Variable | Optional | connector-messenger | Giới hạn kích thước một attachment Messenger tải về (mặc định và tối đa 25 MB = 26214400) | `26214400` |
+| `NX_MESSENGER_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-messenger | Hậu tố host CDN của Meta được phép tải attachment, phân tách bằng dấu phẩy (mặc định `fbcdn.net,fbsbx.com`) | `fbcdn.net,fbsbx.com` |
+| `NX_MESSENGER_MEDIA_TIMEOUT_SECONDS` | Variable | Optional | connector-messenger | Thời gian tối đa cho một lần tải attachment, 1-60 giây (mặc định 30) | `30` |
+| `NX_MESSENGER_MEDIA_CONCURRENCY` | Variable | Optional | connector-messenger | Số attachment tải song song trong cả tiến trình, 1-4 (mặc định 2) | `2` |
 | `NX_ZALO_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-zalo | Danh sách hậu tố host CDN Zalo được phép tải media, phân tách bằng dấu phẩy (mặc định `zadn.vn,zdn.vn,zalo.me,zaloapp.com`) | `zadn.vn,zdn.vn,zalo.me,zaloapp.com` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
 | `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
@@ -188,7 +190,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `FCM_PROJECT_ID` | Variable | Required for push | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
 | `APNS_KEY_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
 | `APNS_TEAM_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
-| `APNS_BUNDLE_ID` | Variable | Required for push | Nx.FCM | Bundle id của app macOS | `com.example.nx` |
+| `APNS_BUNDLE_ID` | Variable | Required for push | Nx.FCM | Bundle id của app iOS (hoặc macOS — dùng làm `apns-topic`; xem `push-providers.md`) | `com.example.nx` |
 | `APNS_USE_SANDBOX` | Variable | Required for push | Nx.FCM | `true` cho staging | `false` |
 | `WNS_CLIENT_ID` | Variable | Required for push | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
 | `ADMIN_PAGES_PROJECT` | Variable | Required for admin portal | deploy-admin.yml | Tên project Cloudflare Pages (Direct Upload) của environment | `nx-admin-staging` |

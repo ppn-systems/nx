@@ -1,6 +1,6 @@
 # Push providers (Nx.FCM)
 
-`Nx.FCM` là satellite gửi push: đọc `notification_outbox` từ PostgreSQL (`LISTEN/NOTIFY` kênh `nx_push` + quét lại mỗi 15 giây) rồi gửi qua **FCM** (Android/iOS), **APNs** (macOS) và **WNS** (Windows). Satellite chỉ gọi HTTPS ra ngoài, không mở cổng nào.
+`Nx.FCM` là satellite gửi push: đọc `notification_outbox` từ PostgreSQL (`LISTEN/NOTIFY` kênh `nx_push` + quét lại mỗi 15 giây) rồi gửi qua **FCM** (Android), **APNs** (iOS / macOS) và **WNS** (Windows). Satellite chỉ gọi HTTPS ra ngoài, không mở cổng nào.
 
 **Quyền riêng tư:** payload chỉ gồm id (`v`, `kind`, `organization`, `room`, `seq`, `reason`) và chuỗi cố định theo `locale` (ví dụ `"Bạn có tin nhắn mới"`). Không bao giờ có nội dung tin nhắn, tên file, tên phòng hay dữ liệu liên hệ. Log chỉ ghi id, provider, mã HTTP và *fingerprint* token (8 ký tự hex đầu của SHA-256), không ghi token hay khóa.
 
@@ -32,8 +32,8 @@ GitHub secret/variable → biến môi trường trong container (compose ánh x
    ```
 
    Kết quả → secret `FCM_SERVICE_ACCOUNT_JSON_B64`. Satellite tự ký JWT RS256 (scope `firebase.messaging`) và đổi lấy access token, lưu cache đến 5 phút trước khi hết hạn; không dùng `Google.Apis.*`.
-3. **Android:** thêm app Android trong Firebase, tải `google-services.json` đưa vào dự án Android (việc của prompt client sau này). Notification channel là `nx_messages`.
-4. **iOS:** Firebase console → Project settings → Cloud Messaging → *Apple app configuration* → tải lên **APNs Authentication Key** (`.p8`) cùng Key ID và Team ID. FCM dùng khóa này để chuyển tiếp tới APNs cho iOS.
+3. **Android:** thêm app Android trong Firebase, tải `google-services.json` đưa vào `app/Nx.Android/` (không commit — xem mục *Android (FCM)* bên dưới). Notification channel là `nx_messages`.
+4. **iOS:** app iOS dùng **token APNs gốc trực tiếp**, không dùng Firebase iOS SDK (xem mục *iOS (APNs trực tiếp, không dùng Firebase)* bên dưới).
 
 Chỉ lỗi `UNREGISTERED` / `NOT_FOUND` mới làm vô hiệu hóa thiết bị; `INVALID_ARGUMENT` và các lỗi 4xx khác không xóa token. `429`/`5xx` được thử lại theo `Retry-After` hoặc backoff.
 

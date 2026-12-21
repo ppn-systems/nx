@@ -31,14 +31,12 @@ SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt 
 - `NX_S3_ACCESS_KEY` / `NX_S3_SECRET_KEY` là identity S3 của SeaweedFS (file cấu hình được sinh trong tmpfs lúc khởi động).
 - Ingress `files-<env>.<domain>` → `http://object-storage:8333`: xem `cloudflare-tunnel.md`.
 - Dữ liệu object storage cũ (nếu có): sao chép bằng bất kỳ công cụ S3 sync nào.
-- Lưu ý: workflow `deploy.yml` chỉ chuyển các key đã khai báo vào `.env`; thêm `NX_SELF_HOST_STORAGE=true` trực tiếp vào `.env` trên host cho tới khi workflow được cập nhật.
+- Variable `NX_SELF_HOST_STORAGE` đã được `deploy.yml` chuyển tiếp vào `.env` trên host.
 
 ## Dev stack (chỉ để phát triển)
 
 - `deploy/docker-compose.yml` là stack production/staging — không chạy ở máy local.
 - `deploy/docker-compose.dev.yml` chỉ dành cho phát triển (PostgreSQL + SeaweedFS với thông tin đăng nhập tạm): `docker compose -f deploy/docker-compose.dev.yml up -d` (chạy từ thư mục gốc repo).
-- Nếu trước đây bạn chạy `docker-compose.yml` ở thư mục gốc từ thư mục clone tên `nx`, dữ liệu dev được giữ nguyên (project name vẫn là `nx`); nếu thư mục clone có tên khác, volume mới sẽ rỗng — volume cũ xóa bằng `docker volume rm <tên_thư_mục>_nx_postgres_data <tên_thư_mục>_nx_seaweedfs_data`.
-- Trước khi pull: chạy `docker compose down` (không `-v`) với file gốc cũ, hoặc sau khi pull chỉ cần `docker compose -f deploy/docker-compose.dev.yml up -d` (cùng project `nx`, container được tạo lại tại chỗ).
 
 ## Vai trò cơ sở dữ liệu
 
@@ -49,27 +47,19 @@ SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt 
 - Nếu `NX_ENVIRONMENT` khác `Development` và role là superuser/`BYPASSRLS`, `host`, `connector-zalo`, `connector-messenger` và `fcm` từ chối chạy (mã thoát 78, log `Critical` chỉ chứa tên role); `sidecar` không thoát mà chỉ để webhook Messenger tắt (presign và `/healthz` vẫn chạy). Development (`docker-compose.dev.yml`) vẫn dùng superuser `nx` và chỉ cảnh báo.
 - Kiểm tra thủ công: `docker compose exec postgres psql -U nx -d nx -c "select rolname, rolsuper, rolbypassrls from pg_roles where rolname in ('nx','nx_runtime')"`.
 
-## Gộp migration thành một baseline
+## Migration cơ sở dữ liệu
 
-- Các script `0001`–`0013` đã được gộp thành `0001_baseline.sql`; migration kế tiếp là `0003_<tên>.sql`. Baseline và mọi script đã ghi nhận không bao giờ được sửa (runner so checksum Keccak-256 và từ chối script đã đổi).
-- **Cơ sở dữ liệu đã chạy các script cũ bị từ chối**: `migrate-init` thoát mã `1` và log `Critical` "Migration failed (LegacyMigrationHistoryException); exiting." vì `schema_migrations` có các phiên bản cũ mà không có `0001_baseline.sql`. Không có dữ liệu nào bị thay đổi.
-- Bước vận hành (mất dữ liệu, chỉ dùng khi chưa có dữ liệu thật):
-  - Dev: `docker compose -f deploy/docker-compose.dev.yml down`, rồi `docker volume rm nx_nx_postgres_data nx_nx_seaweedfs_data`, rồi `docker compose -f deploy/docker-compose.dev.yml up -d` (xóa luôn đối tượng S3 vì chúng chỉ được tham chiếu từ các dòng DB đã mất).
-  - Staging/khác: dừng `host` và các satellite, xóa volume PostgreSQL (hoặc `DROP DATABASE` rồi `CREATE DATABASE`) và dọn bucket, rồi chạy lại `migrate-init`.
-- Giả định: sản phẩm chưa từng triển khai production.
+- Schema khởi đầu là `0001_baseline.sql`; các migration tiếp theo nằm trong `server/Nx.Infrastructure/Migrations/Scripts/` (`0002`–`0028` tính đến hiện tại — luôn kiểm tra thư mục này để chọn số kế tiếp).
+- Baseline và mọi script đã ghi nhận không bao giờ được sửa (runner so checksum Keccak-256 và từ chối script đã đổi).
+- Nếu database có lịch sử migration cũ không khớp `0001_baseline.sql`, `migrate-init` thoát mã `1` với `LegacyMigrationHistoryException` mà không sửa dữ liệu.
 
 ## Khóa định danh của host
 
 - Volume `nx_host_identity` mount tại `/var/lib/nx/identity`; `NX_CERT_PATH=/var/lib/nx/identity/host.cert` (khóa riêng) và `host.public` (khóa công khai). Ngoài Development, `Nx.Host` bắt buộc `NX_CERT_PATH` là đường dẫn tuyệt đối.
 - Không bao giờ chạy `docker compose down -v`.
 - Sao lưu: `docker run --rm -v nx_nx_host_identity:/src:ro -v "$PWD":/out alpine tar -C /src -czf /out/nx-host-identity.tgz .` rồi mã hóa trước khi lưu.
-- Mất khóa = mọi client phải tin cậy lại và phải cập nhật `ADMIN_SERVER_PUBLIC_KEY`.
-
-## Triển khai lần đầu sau thay đổi này
-
-- Thêm secret `NX_DB_RUNTIME_PASSWORD` vào từng GitHub Environment trước lần deploy đầu tiên.
-- Lần deploy đầu tạo khóa mới trong volume rỗng (log cảnh báo `server identity key file ... does not exist`). Để giữ khóa hiện tại, sao chép khóa cũ vào volume trước khi khởi động `host`; đường dẫn khóa mặc định trong container cũ chưa được xác minh (**Suspected**), hãy xem dòng log `identity-auto-generated path=...` và so sánh `ServerPublicKeyHex` với khóa đang được pin. Nếu khóa đổi, cập nhật `ADMIN_SERVER_PUBLIC_KEY`.
-- Rollback về tag cũ hơn thay đổi này không được hỗ trợ: image `host` cũ bỏ qua `NX_MIGRATE_ONLY`. `remote-deploy.sh` giới hạn `compose up` bằng `NX_DEPLOY_UP_TIMEOUT` (mặc định 300 giây) và báo lỗi rõ ràng thay vì treo.
+- Mất khóa = mọi client phải tin cậy lại và phải cập nhật `ADMIN_SERVER_PUBLIC_KEY` (nếu có ghim sẵn).
+- `remote-deploy.sh` giới hạn `compose up` bằng `NX_DEPLOY_UP_TIMEOUT` (mặc định 300 giây) và báo lỗi rõ ràng thay vì treo.
 
 ## Rollback
 

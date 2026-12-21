@@ -21,14 +21,14 @@ Root namespace `Nx`. Actual layout: contracts in `contracts/Nx.Contracts.Omnicha
 ## Non-negotiables
 
 - **Organization isolation is absolute.** Every row (channel account, contact, conversation, message, tag, note, quick reply, staged event) carries `organization_id`; every query filters on it. A channel account belongs to exactly one organization; a provider identity (Zalo uid / Facebook PSID) is resolved only inside its channel account's organization. Never merge or look up contacts across organizations.
-- **Nothing provider-specific above the connector seam.** Platform differences live in `ChannelCapabilitiesTable` (prompt 301) and the connector capability interfaces (prompt 302). `reference/channel-adapter-contract.md` is the older sketch; the table and ports win where they differ.
+- **Nothing provider-specific above the connector seam.** Platform differences live in `ChannelCapabilitiesTable` and the connector capability interfaces. `reference/channel-adapter-contract.md` is the older sketch; the table and ports win where they differ.
 - **Inbound is at-least-once; storage is exactly-once.** Dedupe on `(channel_account_id, provider_message_id)` with a unique index + `INSERT … ON CONFLICT DO NOTHING`. Every derived effect (contact upsert, conversation reopen, routing, push, unread counters) runs only when the insert actually created the row. Zalo.Net replays recent history on every reconnect and every `HistorySyncInterval` (30 s default); Facebook retries webhooks.
 - **Stage before acknowledge.** The sidecar verifies `X-Hub-Signature-256` over the raw body, durably writes the event to the organization's staging table, then returns 200. No business logic in the sidecar; no 200 before the commit.
 - **Internal notes never leave Nx.** Notes are a separate message kind that the outbound path cannot select. Enforce in the type system (outbound send accepts `OutboundMessage`, which has no note variant) and with a test.
 - **Secrets at rest are encrypted.** Zalo `ZaloSessionMaterial` (cookies + `SecretKey` + IMEI) and Facebook Page access tokens are credentials: envelope-encrypt per organization, decrypt only inside the adapter, never log, never send to clients, never include in exports or audit payloads.
 - **Media is re-hosted.** Provider CDN URLs (Zalo `ZaloAttachment.Url`, Messenger attachment `payload.url`) expire or leak identity; download server-side to the private S3 bucket and serve via presigned URLs only.
 - **Respect the Messenger window.** Outbound to a PSID is allowed only within 24 h of the customer's last inbound message; after that only `HUMAN_AGENT` tag (≤ 7 days, human-typed replies only). Block in the composer *and* re-check on the server before calling the Send API.
-- **Messenger inbound is staged by the Sidecar.** `satellites/Nx.Sidecar` serves `GET`/`POST /webhooks/facebook` (verify token handshake; `X-Hub-Signature-256` checked over the raw bytes before any parsing or database access), resolves the Page through `omni_channel_account_registry.external_account_uid` (filled by a trigger on `omni_channel_account`), and stages normalized `MessengerInboundPayload` rows keyed by `mid` into `omni_inbound_event` (unknown Page stages nothing). The Host translator that turns them into conversations is a separate prompt.
+- **Messenger inbound is staged by the Sidecar.** `satellites/Nx.Sidecar` serves `GET`/`POST /webhooks/facebook` (verify token handshake; `X-Hub-Signature-256` checked over the raw bytes before any parsing or database access), resolves the Page through `omni_channel_account_registry.external_account_uid` (filled by a trigger on `omni_channel_account`), and stages normalized `MessengerInboundPayload` rows keyed by `mid` into `omni_inbound_event` (unknown Page stages nothing). `MessengerInboundTranslator` in `server/Nx.Host/Omnichannel/` turns staged rows into conversations.
 - **Zalo personal automation is a ToS risk and must be disclosed.** Show a non-dismissable warning when connecting a Zalo account and a persistent badge on Zalo inboxes. Require an organization-admin acknowledgement (stored with who/when/text version). Never auto-send bulk/marketing on Zalo personal; rate-limit outbound per account. See `reference/zalo-personal.md`.
 - **No password login for Zalo.** Zalo.Net exposes `LoginByPasswordAsync`; Nx uses QR login only and never stores Zalo passwords.
 - **App commands go over Nalix packets.** Inbox, assign, reply, tag, note, quick-reply, account-connect commands are Nalix handlers in `server/Nx.Handlers` (`[PacketHandler]`, `[PacketOpcode]`, `[PacketPermission]`, `[PacketEncryption]`). Omnichannel opcodes use `OmnichannelOpCode` (`0x4000-0x4FFF`) in `contracts/Nx.Contracts.Omnichannel`; standard write acknowledgements return `MutationResult` (`SharedOpCode.MutationResult = 0x7F00`, `OpStatus : byte`). Server pushes to agents use unsolicited `SendAsync`/hub fan-out, never `ReplyAsync`.
@@ -37,8 +37,8 @@ Root namespace `Nx`. Actual layout: contracts in `contracts/Nx.Contracts.Omnicha
 
 Zalo personal and Facebook Page Messenger are the first channels, not the last. Every platform follows these rules:
 
-- **(a)** One compiled capability table in `contracts/Nx.Contracts.Omnichannel` (`ChannelCapabilitiesTable`, introduced by prompt 301) is the only place that names a platform; Domain, Application, Handlers, Host and every client must never branch on `ChannelKind` outside it.
-- **(b)** Each platform is its own isolated connector satellite built on the shared runtime `satellites/Nx.Satellites.Runtime` (`IChannelConnector` plus optional capability interfaces resolved by interface cast inside the connector process, introduced by prompt 302); the runtime names no provider and no connector references another connector or Host.
+- **(a)** One compiled capability table in `contracts/Nx.Contracts.Omnichannel` (`ChannelCapabilitiesTable`) is the only place that names a platform; Domain, Application, Handlers, Host and every client must never branch on `ChannelKind` outside it.
+- **(b)** Each platform is its own isolated connector satellite built on the shared runtime `satellites/Nx.Satellites.Runtime` (`IChannelConnector` plus optional capability interfaces resolved by interface cast inside the connector process); the runtime names no provider and no connector references another connector or Host.
 - **(c)** A new platform changes only: one table row, one `satellites/Nx.Connector.<Platform>` project on the shared runtime, one subclass of the shared outbound delivery contract test, and zero changes to the `omni_inbound_event` / outbound tables.
 - **(d)** A new platform that needs an inbound webhook requires an explicit owner amendment of the `Nx.Sidecar` list in `AGENTS.md` (today Facebook only); nobody may add one by implication.
 
@@ -95,11 +95,7 @@ The owner was told these features carry Zalo account-ban and PDP risk and accept
 | Acknowledgement text | The prompt that ships the first such feature must bump the acknowledgement text version |
 | PDP | Erase/export must cover group member and phone data; no phone number, member name or message text in logs, push or audit payloads |
 
-`reference/zalo-personal.md` still contains the older v1 limits; this `SKILL.md` and `AGENTS.md` win until a later prompt updates that file. Superseded sentences:
-
-- `zalo-personal.md:34`: "Avoid | `LoginByPasswordAsync`, friend/group admin APIs, `UpdateProfileAsync`, labels/quick-message APIs ... mutating the customer-facing Zalo account from Nx is out of scope"
-- `zalo-personal.md:41`: "`ThreadType == Group` → drop in v1 (log counter only)"
-- `zalo-personal.md:107`: "Product limits: no broadcast, no auto-friend, no scraping contact lists, outbound only in reply to existing threads ... no bots in v1"
+See `reference/zalo-personal.md` for the Zalo.Net API surface, media re-hosting, message actions, backfill, and matching scope policy. Where any older detail differs, this `SKILL.md` and `AGENTS.md` win until `reference/zalo-personal.md` is updated.
 
 ## Inbound path (summary)
 
