@@ -13,7 +13,9 @@ labels: enhancement
 
 - [ ] Internal chat
 - [ ] Omnichannel (Zalo / Messenger)
-- [ ] Identity / Deployment
+- [ ] Identity / RBAC / Deployment
+- [ ] Admin portal (`wasm/`)
+- [ ] Push / Storage / Backup
 - [ ] Client UI / Multi-server
 
 ## Constraints & Acceptance Criteria

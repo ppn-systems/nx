@@ -16,22 +16,30 @@ flowchart LR
     MCONN <-- "Outbox + LISTEN/NOTIFY" --> DB
     FCM["Nx.FCM<br/>(push delivery satellite)"] <-->|"notification_outbox + LISTEN/NOTIFY"| DB
     FCM -->|"HTTPS (FCM / APNs / WNS)"| PUSH["Push providers"]
-    PORTAL["Admin portal<br/>(Blazor WebAssembly static site)"] -->|"WSS (pinned server key)"| HOST
+    BACKUP["db-backup<br/>(age-encrypted pg_dump)"] --> DB
+    BACKUP --> BS3[("Backup S3 Bucket<br/>(Separate, Off-site)")]
+    PORTAL["Admin portal<br/>(Blazor WebAssembly static site)"] -->|"WSS (pinned key or TOFU)"| HOST
 ```
 
 ## Core Principles
 
 1. **Nalix for realtime, slim HTTP sidecar only for HTTP boundaries:**
    - All application commands travel over Nalix binary packets (`contracts/` → `server/Nx.Handlers`).
-   - `satellites/Nx.Sidecar` handles **only** inbound Facebook webhooks, S3 presigned URL handoff, and `GET /healthz`; server discovery uses the Nalix WebSocket TOFU probe.
-2. **Isolated channel connectors (`satellites/`):**
-   - `Nx.Connector.Zalo` and `Nx.Connector.Messenger` run as separate processes communicating with `Nx.Host` durably through PostgreSQL inbox/outbox tables and `LISTEN`/`NOTIFY`.
+   - `satellites/Nx.Sidecar` handles **only** inbound Facebook webhooks, S3 presigned URL handoff, and `GET /healthz`; server discovery uses the Nalix WebSocket TOFU probe (`ServerProbeClient`).
+2. **Isolated channel connectors & push satellite (`satellites/`):**
+   - `Nx.Connector.Zalo` (personal Zalo: messaging plus agent-initiated group chat, friend requests, find-by-phone, and opt-in conversation marker sync) and `Nx.Connector.Messenger` (Meta Graph API outbound + inbound media staging) run as separate processes built on `Nx.Satellites.Runtime` (`IChannelConnector` + optional capability interfaces), communicating with `Nx.Host` durably through PostgreSQL inbox/outbox tables and `LISTEN`/`NOTIFY`.
+   - `ChannelCapabilitiesTable` in `Nx.Contracts.Omnichannel` is the single compiled place that names platforms; domain, handlers, host, and clients do not branch on `ChannelKind` outside it.
+   - `Nx.FCM` delivers push notifications via FCM (Android), direct APNs (iOS / macOS), and WNS (Windows) over outbound HTTPS only.
+   - Shared satellite libraries live in `Nx.Satellites.Http`, `Nx.Satellites.Media`, and `Nx.Satellites.Runtime`.
 3. **Native AOT & zero reflection:**
    - Server and satellites target `PublishAot=true` with warnings as errors, using source generators (`Nalix.Codec`, `System.Text.Json` contexts, `[LoggerMessage]` in each project's `Internal/Logging.cs`, plus `LoggerMessage.Define` delegates in a few feature `*Logging.cs` files) instead of reflection.
+   - Server projects (`server/`) forbid `System.Security.Cryptography` and use Nalix cryptography instead.
 4. **Organization isolation & server key pinning:**
-   - Every table and query is scoped by `organization_id` (fail-closed).
+   - Every table and query is scoped by `organization_id` (fail-closed, enforced with PostgreSQL RLS under the `nx_runtime` role).
    - Sign-in is Email + Password for members pre-provisioned by organization admins (PBKDF2-HMAC-SHA512); there is no external tenant registry and no OIDC.
-   - Clients probe the Nalix WebSocket (TOFU), show the server key fingerprint, and pin the X25519 key (`AllowTofu = false` afterwards).
-5. **Privacy & security:**
-   - Encrypted in transit and at rest; no E2EE (required for server-side search, audit, and omnichannel).
-   - Push notification payloads (FCM/APNs/desktop) never contain message text.
+   - Native clients probe the Nalix WebSocket (TOFU), show the server X25519 key fingerprint, and pin the key (`AllowTofu = false` afterwards). The admin portal uses `Server:PublicKeyHex` when configured, or falls back to the same TOFU confirmation flow stored per server in the browser.
+5. **Privacy, storage & security:**
+   - Encrypted in transit (Nalix X25519 + ChaCha20-Poly1305 / TLS) and at rest; no E2EE (required for server-side search, audit, and omnichannel).
+   - Media uses private S3-compatible buckets (Cloudflare R2 for SaaS, optional SeaweedFS `self-host-storage` profile for self-host) with short-lived presigned URLs.
+   - `db-backup` runs `age`-encrypted `pg_dump` backups to a separate off-site S3 bucket daily and before each deploy.
+   - Push notification payloads (FCM/APNs/WNS/desktop) and logs never contain message text.
