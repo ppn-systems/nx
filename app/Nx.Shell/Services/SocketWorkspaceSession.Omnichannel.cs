@@ -21,6 +21,10 @@ public sealed partial class SocketWorkspaceSession
     }
 
     /// <inheritdoc />
+    public Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default)
+        => _markers.SetManualUnreadAsync(roomId, unread, ct);
+
+    /// <inheritdoc />
     public event Action<ConversationRoomItem>? OmnichannelConversationChanged
     {
         add => _channelRoomStore.RoomChanged += value;

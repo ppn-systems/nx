@@ -52,8 +52,6 @@ internal sealed class OmnichannelPushMapper(
             {
                 LastReadSeq = existing.LastReadSeq,
                 UnreadCount = (int)Math.Max(0, push.LastSeq - existing.LastReadSeq),
-                IsPinned = existing.IsPinned,
-                IsMuted = existing.IsMuted,
                 CustomerHandle = existing.CustomerHandle,
                 ChannelTagIds = push.TagIds.Count > 0 ? mapped.ChannelTagIds : existing.ChannelTagIds,
             };

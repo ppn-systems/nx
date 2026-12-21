@@ -31,6 +31,10 @@ public sealed partial class ShowcaseWorkspaceSession
     public bool IsChannelAccountManager(Guid channelAccountId) => false;
 
     /// <inheritdoc />
+    public Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default)
+        => Task.FromResult(OpStatus.Forbidden);
+
+    /// <inheritdoc />
     /// <remarks>Never raised: the offline showcase has no channel accounts.</remarks>
     public event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged
     {

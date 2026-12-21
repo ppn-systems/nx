@@ -872,6 +872,9 @@ public sealed class SettingsViewModelTests
 
         public OmnichannelPermissionSet OmnichannelPermissions => _inner.OmnichannelPermissions;
 
+        public Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default)
+            => _inner.SetOmnichannelManualUnreadAsync(roomId, unread, ct);
+
         public Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default)
             => _inner.LoadOmnichannelContactAsync(roomId, ct);
 

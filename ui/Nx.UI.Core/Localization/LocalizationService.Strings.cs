@@ -1701,4 +1701,16 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>SharingBlockedCoverText</c>.</summary>
     public string SharingBlockedCoverText => this.Get(nameof(this.SharingBlockedCoverText));
+
+    /// <summary>Localized text for <c>MarkUnreadMenuLabel</c>.</summary>
+    public string MarkUnreadMenuLabel => this.Get(nameof(this.MarkUnreadMenuLabel));
+
+    /// <summary>Localized text for <c>MarkReadMenuLabel</c>.</summary>
+    public string MarkReadMenuLabel => this.Get(nameof(this.MarkReadMenuLabel));
+
+    /// <summary>Localized text for <c>ConversationMutedAutomationName</c>.</summary>
+    public string ConversationMutedAutomationName => this.Get(nameof(this.ConversationMutedAutomationName));
+
+    /// <summary>Localized text for <c>ConversationUnreadDotAutomationName</c>.</summary>
+    public string ConversationUnreadDotAutomationName => this.Get(nameof(this.ConversationUnreadDotAutomationName));
 }

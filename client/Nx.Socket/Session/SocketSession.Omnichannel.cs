@@ -113,6 +113,18 @@ public sealed partial class SocketSession
     public Task<OpStatus> RecallChannelMessageAsync(Guid conversationId, Guid messageId, CancellationToken ct = default)
         => this.SendMutationAsync<RecallChannelMessage>(req => PopulateRecallChannelMessage(req, conversationId, messageId), ct);
 
+    /// <inheritdoc />
+    public Task<OpStatus> SetConversationMarkerAsync(Guid conversationId, ConversationMarkerKind kind, bool enabled, long muteUntilUnixMs, CancellationToken ct = default)
+        => this.SendMutationAsync<SetConversationMarker>(req => PopulateSetConversationMarker(req, conversationId, kind, enabled, muteUntilUnixMs), ct);
+
+    internal static void PopulateSetConversationMarker(SetConversationMarker req, Guid conversationId, ConversationMarkerKind kind, bool enabled, long muteUntilUnixMs)
+    {
+        req.ConversationId = conversationId;
+        req.Kind = kind;
+        req.Enabled = enabled;
+        req.MuteUntilUnixMs = muteUntilUnixMs;
+    }
+
     internal static void PopulateSendChannelMessage(SendChannelMessage req, Guid conversationId, Guid clientMessageId, string? body, Guid? attachmentObjectId)
     {
         req.ConversationId = conversationId;
@@ -147,6 +159,16 @@ public sealed partial class SocketSession
         ArgumentNullException.ThrowIfNull(callback);
         return this.Subscribe<ConversationChangedEvent>(pkt => callback(CopyConversation(pkt.Conversation)));
     }
+
+    /// <inheritdoc />
+    public IDisposable SubscribeConversationMarkerChanges(Action<ConversationMarkerSnapshot> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return this.Subscribe<ConversationMarkerChangedEvent>(pkt => callback(CopyConversationMarker(pkt)));
+    }
+
+    internal static ConversationMarkerSnapshot CopyConversationMarker(ConversationMarkerChangedEvent pkt)
+        => new(pkt.ConversationId, pkt.Pinned, pkt.MutedUntilUnixMs, pkt.ManualUnread);
 
     /// <inheritdoc />
     public Task<ListChannelAccountsOutcome> ListChannelAccountsAsync(CancellationToken ct = default)

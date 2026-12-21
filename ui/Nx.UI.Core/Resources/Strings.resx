@@ -2124,4 +2124,16 @@
   <data name="GroupSenderFallbackName" xml:space="preserve">
     <value>Thành viên</value>
   </data>
+  <data name="MarkUnreadMenuLabel" xml:space="preserve">
+    <value>Đánh dấu chưa đọc</value>
+  </data>
+  <data name="MarkReadMenuLabel" xml:space="preserve">
+    <value>Đánh dấu đã đọc</value>
+  </data>
+  <data name="ConversationMutedAutomationName" xml:space="preserve">
+    <value>Đã tắt thông báo</value>
+  </data>
+  <data name="ConversationUnreadDotAutomationName" xml:space="preserve">
+    <value>Đánh dấu chưa đọc</value>
+  </data>
 </root>

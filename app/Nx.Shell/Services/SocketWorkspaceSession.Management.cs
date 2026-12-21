@@ -117,7 +117,9 @@ public sealed partial class SocketWorkspaceSession
         long mutedUntilUnixMs,
         bool isHidden,
         CancellationToken ct = default)
-        => _roomManagement.SetRoomPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, isHidden, ct);
+        => _channelRoomStore.Contains(roomId)
+            ? _markers.ApplyPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, ct)
+            : _roomManagement.SetRoomPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, isHidden, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)

@@ -76,6 +76,10 @@ internal static class OmnichannelModelMapper
             ChannelTagIds = [.. s.TagIds],
             AssigneeMemberIds = [.. s.AssigneeMemberIds],
             AssigneeName = names.Count == 0 ? string.Empty : string.Join(", ", names),
+            IsPinned = s.Pinned,
+            MutedUntilUtc = MuteTimestampCodec.FromWireUnixMs(s.MutedUntilUnixMs),
+            IsMuted = s.MutedUntilUnixMs != 0,
+            IsMarkedUnread = s.ManualUnread,
         };
     }
 
