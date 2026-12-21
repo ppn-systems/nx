@@ -48,6 +48,9 @@ public interface IOmnichannelWorkspaceSession
     /// <summary>Gets the agent availability calls. Null means unsupported (offline showcase) and the UI hides the feature.</summary>
     IAgentAvailabilityClient? AgentAvailabilityClient => null;
 
+    /// <summary>Gets the manual channel friend request calls. Null means unsupported (offline showcase) and the UI hides the entry.</summary>
+    IChannelFriendRequestClient? FriendRequestClient { get; }
+
     /// <summary>Raised when the channel accounts that need a manager's attention changed.</summary>
     event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged;
 

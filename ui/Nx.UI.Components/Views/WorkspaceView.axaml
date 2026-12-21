@@ -1042,6 +1042,7 @@
         <Grid DataContext="{Binding ActiveWorkspace}"
               x:DataType="vm:WorkspaceViewModel">
             <views:MuteConversationModalView DataContext="{Binding MuteModal}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
+            <views:ChannelFriendRequestModalView DataContext="{Binding ChannelFriendRequestModal}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
             <views:RoomNotifyLevelModalView DataContext="{Binding RoomActions.NotifyLevel}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
             <views:RoomDisappearingModalView DataContext="{Binding RoomActions.Disappearing}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
             <views:AddRoomMembersModalView DataContext="{Binding AddMembersModal}" IsVisible="{Binding IsOpen, FallbackValue=False}" />

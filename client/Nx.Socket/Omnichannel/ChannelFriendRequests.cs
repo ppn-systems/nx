@@ -1,0 +1,14 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+
+namespace Nx.Socket.Omnichannel;
+
+/// <summary>Client outcome of a friend lookup, send or undo start packet.</summary>
+public sealed record ChannelFriendRequestStartOutcome(OpStatus Status, ChannelFriendRequestRefusal Refusal, Guid RequestId);
+
+/// <summary>Client outcome of one status poll of a friend lookup, request or withdrawal.</summary>
+public sealed record ChannelFriendRequestPollOutcome(OpStatus Status, ChannelFriendRequestStatus RequestStatus, string DisplayName, string ErrorCode);

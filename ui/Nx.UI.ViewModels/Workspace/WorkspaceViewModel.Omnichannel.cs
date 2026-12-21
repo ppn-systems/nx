@@ -357,6 +357,8 @@ public sealed partial class WorkspaceViewModel
         {
             this.RebuildTimeline(activeRoom);
         }
+
+        _friendRequestModal?.NotifyAvailabilityChanged();
     }
 
     /// <summary>Records a neutral error line; a refusal also re-reads the permissions from the session.</summary>

@@ -23,6 +23,12 @@ public static class OmnichannelPermissions
 
     /// <summary>Manage organization-shared quick replies.</summary>
     public const string QuickReplyManage = "omnichannel.quick_reply.manage";
+
+    /// <summary>
+    /// Look up users by phone and send or withdraw friend requests. Duplicated from
+    /// <c>server/Nx.Domain/Identity/Permissions.cs</c>; explicit-only on the server (never implied by a wildcard).
+    /// </summary>
+    public const string FriendRequestSend = "omnichannel.friend_request.send";
 }
 
 /// <summary>
@@ -39,7 +45,8 @@ public sealed record OmnichannelPermissionSet(IReadOnlySet<string> Nodes)
         OmnichannelPermissions.Read,
         OmnichannelPermissions.Handle,
         OmnichannelPermissions.Assign,
-        OmnichannelPermissions.QuickReplyManage);
+        OmnichannelPermissions.QuickReplyManage,
+        OmnichannelPermissions.FriendRequestSend);
 
     /// <summary>Gets a value indicating whether conversations, tags and quick replies may be read.</summary>
     public bool CanRead => this.Has(OmnichannelPermissions.Read);
@@ -52,6 +59,9 @@ public sealed record OmnichannelPermissionSet(IReadOnlySet<string> Nodes)
 
     /// <summary>Gets a value indicating whether organization-shared quick replies may be managed.</summary>
     public bool CanManageSharedQuickReplies => this.Has(OmnichannelPermissions.QuickReplyManage);
+
+    /// <summary>Gets a value indicating whether the exact friend request node is granted (no wildcard or role inference).</summary>
+    public bool CanSendFriendRequests => this.Has(OmnichannelPermissions.FriendRequestSend);
 
     /// <summary>Creates a set from the flattened wire list (wildcards are already expanded by the server).</summary>
     public static OmnichannelPermissionSet Create(params IEnumerable<string>? nodes)

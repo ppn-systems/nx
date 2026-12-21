@@ -2136,4 +2136,112 @@
   <data name="ConversationUnreadDotAutomationName" xml:space="preserve">
     <value>Marked unread</value>
   </data>
+  <data name="FriendRequestEntryLabel" xml:space="preserve">
+    <value>Add friend</value>
+  </data>
+  <data name="FriendRequestModalTitle" xml:space="preserve">
+    <value>Send friend request</value>
+  </data>
+  <data name="FriendRequestPhoneLabel" xml:space="preserve">
+    <value>Phone number</value>
+  </data>
+  <data name="FriendRequestPhoneWatermark" xml:space="preserve">
+    <value>0901 234 567</value>
+  </data>
+  <data name="FriendRequestFindButton" xml:space="preserve">
+    <value>Find</value>
+  </data>
+  <data name="FriendRequestSearching" xml:space="preserve">
+    <value>Searching for the user…</value>
+  </data>
+  <data name="FriendRequestFoundPrompt" xml:space="preserve">
+    <value>User found. Send a friend request?</value>
+  </data>
+  <data name="FriendRequestGreetingLabel" xml:space="preserve">
+    <value>Greeting (optional)</value>
+  </data>
+  <data name="FriendRequestGreetingWatermark" xml:space="preserve">
+    <value>Hello, I would like to be friends</value>
+  </data>
+  <data name="FriendRequestSendButton" xml:space="preserve">
+    <value>Send request</value>
+  </data>
+  <data name="FriendRequestSending" xml:space="preserve">
+    <value>Sending the request…</value>
+  </data>
+  <data name="FriendRequestSentNotice" xml:space="preserve">
+    <value>Friend request sent.</value>
+  </data>
+  <data name="FriendRequestSentListTitle" xml:space="preserve">
+    <value>Requests sent in this session</value>
+  </data>
+  <data name="FriendRequestWithdrawButton" xml:space="preserve">
+    <value>Withdraw</value>
+  </data>
+  <data name="FriendRequestWithdrawing" xml:space="preserve">
+    <value>Withdrawing the request…</value>
+  </data>
+  <data name="FriendRequestWithdrawnNotice" xml:space="preserve">
+    <value>Friend request withdrawn.</value>
+  </data>
+  <data name="FriendRequestCloseButton" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="FriendRequestForbidden" xml:space="preserve">
+    <value>You do not have permission to send friend requests.</value>
+  </data>
+  <data name="FriendRequestUnavailable" xml:space="preserve">
+    <value>This feature is switched off on this server.</value>
+  </data>
+  <data name="FriendRequestUnsupported" xml:space="preserve">
+    <value>This channel does not support friend requests.</value>
+  </data>
+  <data name="FriendRequestAccountInactive" xml:space="preserve">
+    <value>The channel account is not active. Check the account connection.</value>
+  </data>
+  <data name="FriendRequestAccountPaused" xml:space="preserve">
+    <value>The channel account is paused to avoid a ban. Please try again later.</value>
+  </data>
+  <data name="FriendRequestDailyCap" xml:space="preserve">
+    <value>This account has reached its daily friend request limit.</value>
+  </data>
+  <data name="FriendRequestCooldown" xml:space="preserve">
+    <value>A request was sent to this person recently. Please try again later.</value>
+  </data>
+  <data name="FriendRequestLookupExpired" xml:space="preserve">
+    <value>The search result has expired. Search again.</value>
+  </data>
+  <data name="FriendRequestInvalidPhone" xml:space="preserve">
+    <value>The phone number is not valid.</value>
+  </data>
+  <data name="FriendRequestInvalidGreeting" xml:space="preserve">
+    <value>The greeting is not valid.</value>
+  </data>
+  <data name="FriendRequestUndoTargetMissing" xml:space="preserve">
+    <value>This request can no longer be withdrawn.</value>
+  </data>
+  <data name="FriendRequestTooFast" xml:space="preserve">
+    <value>You are going too fast. Please try again in a few seconds.</value>
+  </data>
+  <data name="FriendRequestNotFound" xml:space="preserve">
+    <value>No user was found for this phone number.</value>
+  </data>
+  <data name="FriendRequestBlocked" xml:space="preserve">
+    <value>The channel is limiting this account. Please try again later.</value>
+  </data>
+  <data name="FriendRequestExpired" xml:space="preserve">
+    <value>The request timed out. Please try again.</value>
+  </data>
+  <data name="FriendRequestAlreadyFriends" xml:space="preserve">
+    <value>You are already friends.</value>
+  </data>
+  <data name="FriendRequestAlreadyRequested" xml:space="preserve">
+    <value>A friend request is already pending.</value>
+  </data>
+  <data name="FriendRequestRejected" xml:space="preserve">
+    <value>The friend request was rejected.</value>
+  </data>
+  <data name="FriendRequestFailedGeneric" xml:space="preserve">
+    <value>The action failed. Please try again.</value>
+  </data>
 </root>

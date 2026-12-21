@@ -20,15 +20,9 @@ public sealed class ContractUsageStructureTests
 
     private static readonly string[] s_skippedDirectories = ["bin", "obj"];
 
-    // Packet type name -> mandatory reason. Expected to stay empty; the friend request packets are temporary until the client prompt that follows prompt 321 removes them.
+    // Packet type name -> mandatory reason. Expected to stay empty.
     private static readonly Dictionary<string, string> s_noClientSide = new(StringComparer.Ordinal)
     {
-        ["FindChannelFriendByPhone"] = "live on the Host in prompt 321; the client prompt names it and removes this entry",
-        ["SendChannelFriendRequest"] = "live on the Host in prompt 321; the client prompt names it and removes this entry",
-        ["UndoChannelFriendRequest"] = "live on the Host in prompt 323; the client prompt names it and removes this entry",
-        ["GetChannelFriendRequest"] = "live on the Host in prompt 321; the client prompt names it and removes this entry",
-        ["ChannelFriendRequestStartedReply"] = "live on the Host in prompt 321; the client prompt names it and removes this entry",
-        ["GetChannelFriendRequestReply"] = "live on the Host in prompt 321; the client prompt names it and removes this entry",
     };
 
     private static readonly Dictionary<string, string> s_noServerSide = new(StringComparer.Ordinal);
@@ -38,9 +32,6 @@ public sealed class ContractUsageStructureTests
     {
         ["MemberPermissionsChangedEvent.PermissionEpoch"] = "server epoch fencing value; client applies EffectivePermissions only; asserted by StandaloneAuthWebSocketIntegrationTests",
         ["MutationResult.RequestOpCode"] = "echoes the request opcode for correlation; asserted by Host integration tests; not consumed by the client yet",
-        ["ChannelFriendRequestStartedReply.Refusal"] = "refusal reason; filled by the Host in prompt 321, read by the client prompt that follows it",
-        ["GetChannelFriendRequestReply.RequestStatus"] = "request status; filled by the Host in prompt 321, read by the client prompt that follows it",
-        ["GetChannelFriendRequestReply.ErrorCode"] = "failure code; filled by the Host in prompt 321, read by the client prompt that follows it",
     };
 
     private static readonly Dictionary<string, string> s_unreadByServer = new(StringComparer.Ordinal);
