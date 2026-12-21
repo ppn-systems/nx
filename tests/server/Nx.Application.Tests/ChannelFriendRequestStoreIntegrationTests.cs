@@ -302,6 +302,63 @@ public sealed class ChannelFriendRequestStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CompleteUndo_UndoRowExpiredWhileInFlight_StillWithdrawsTheSendRow()
+    {
+        (OrganizationId organization, MemberId member, Guid account) = await this.SeedAsync("undo9").ConfigureAwait(true);
+        Guid sent = await this.SeedSentAsync(organization, member, account, "uid-1", s_now).ConfigureAwait(true);
+        ChannelFriendRequestRecord undo = UndoRow(organization, member, account, sent, "uid-1");
+        _ = await _store!.TryReserveUndoAsync(undo, s_now).ConfigureAwait(true);
+        Assert.Equal(1, await _store.ExpireStaleAsync(organization, account, s_now.AddHours(1), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)).ConfigureAwait(true));
+
+        Assert.True(await _store.CompleteUndoAsync(organization, undo.Id, s_now.AddHours(1)).ConfigureAwait(true));
+
+        Assert.Equal(ChannelFriendRequestStatus.Withdrawn, await this.ReadAsAdminAsync(organization, sent).ConfigureAwait(true));
+        ChannelFriendRequestRecord stored = (await _store.GetAsync(organization, undo.Id).ConfigureAwait(true))!;
+        Assert.Equal(ChannelFriendRequestStatus.Failed, stored.Status);
+        Assert.Equal("expired", stored.ErrorCode);
+        Assert.False(await _store.CompleteUndoAsync(organization, undo.Id, s_now.AddHours(1)).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task CompleteUndo_ExpiredUndoRowOfAnotherOrganization_ChangesNothing()
+    {
+        (OrganizationId alpha, MemberId memberAlpha, Guid accountAlpha) = await this.SeedAsync("undo10a").ConfigureAwait(true);
+        (OrganizationId beta, _, _) = await this.SeedAsync("undo10b").ConfigureAwait(true);
+        Guid sent = await this.SeedSentAsync(alpha, memberAlpha, accountAlpha, "uid-1", s_now).ConfigureAwait(true);
+        ChannelFriendRequestRecord undo = UndoRow(alpha, memberAlpha, accountAlpha, sent, "uid-1");
+        _ = await _store!.TryReserveUndoAsync(undo, s_now).ConfigureAwait(true);
+        Assert.Equal(1, await _store.ExpireStaleAsync(alpha, accountAlpha, s_now.AddHours(1), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)).ConfigureAwait(true));
+
+        Assert.False(await _store.CompleteUndoAsync(beta, undo.Id, s_now.AddHours(1)).ConfigureAwait(true));
+
+        Assert.Equal(ChannelFriendRequestStatus.Sent, await this.ReadAsAdminAsync(alpha, sent).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendRequestStatus.Failed, await this.ReadAsAdminAsync(alpha, undo.Id).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task CompleteUndo_ExpiredUndo_DoesNotChangeCapOrCooldown()
+    {
+        (OrganizationId organization, MemberId member, Guid account) = await this.SeedAsync("undo11").ConfigureAwait(true);
+        ChannelFriendRequestRecord first = Row(organization, member, account, ChannelFriendRequestKind.Send, "uid-1");
+        Assert.Equal(ChannelFriendReservation.Reserved, await _store!.TryReserveAsync(first, 1, s_now).ConfigureAwait(true));
+        Assert.True(await _store.SetOutcomeAsync(organization, first.Id, ChannelFriendRequestStatus.Sent, null, null, s_now).ConfigureAwait(true));
+        ChannelFriendRequestRecord undo = UndoRow(organization, member, account, first.Id, "uid-1");
+        Assert.Equal(ChannelFriendReservation.Reserved, await _store.TryReserveUndoAsync(undo, s_now).ConfigureAwait(true));
+        DateTimeOffset later = s_now.AddHours(1);
+        Assert.Equal(1, await _store.ExpireStaleAsync(organization, account, later, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)).ConfigureAwait(true));
+
+        ChannelFriendReservation capBefore = await _store.TryReserveAsync(Row(organization, member, account, ChannelFriendRequestKind.Send, "uid-2"), 1, later).ConfigureAwait(true);
+        ChannelFriendReservation cooldownBefore = await _store.TryReserveAsync(Row(organization, member, account, ChannelFriendRequestKind.Send, "uid-1"), 30, later).ConfigureAwait(true);
+        Assert.True(await _store.CompleteUndoAsync(organization, undo.Id, later).ConfigureAwait(true));
+        ChannelFriendReservation capAfter = await _store.TryReserveAsync(Row(organization, member, account, ChannelFriendRequestKind.Send, "uid-2"), 1, later).ConfigureAwait(true);
+        ChannelFriendReservation cooldownAfter = await _store.TryReserveAsync(Row(organization, member, account, ChannelFriendRequestKind.Send, "uid-1"), 30, later).ConfigureAwait(true);
+
+        Assert.Equal(ChannelFriendReservation.DailyCapReached, capBefore);
+        Assert.Equal(capBefore, capAfter);
+        Assert.Equal(cooldownBefore, cooldownAfter);
+    }
+
+    [Fact]
     public async Task CompleteUndo_AfterTheUndoRowFailed_ReturnsFalse()
     {
         (OrganizationId organization, MemberId member, Guid account) = await this.SeedAsync("undo7").ConfigureAwait(true);

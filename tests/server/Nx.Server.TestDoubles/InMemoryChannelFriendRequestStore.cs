@@ -153,14 +153,19 @@ public sealed class InMemoryChannelFriendRequestStore : IChannelFriendRequestSto
             int undoIndex = _rows.FindIndex(r => r.OrganizationId == organizationId
                 && r.Id == undoRequestId
                 && r.Kind == ChannelFriendRequestKind.Undo
-                && r.Status == ChannelFriendRequestStatus.Pending);
+                && (r.Status == ChannelFriendRequestStatus.Pending
+                    || (r.Status == ChannelFriendRequestStatus.Failed && r.ErrorCode == ChannelFriendRequestPolicy.ExpiredErrorCode)));
             if (undoIndex < 0)
             {
                 return Task.FromResult(false);
             }
 
             Guid? targetId = _rows[undoIndex].RelatedRequestId;
-            _rows[undoIndex] = _rows[undoIndex] with { Status = ChannelFriendRequestStatus.Withdrawn, UpdatedAt = nowUtc };
+            if (_rows[undoIndex].Status == ChannelFriendRequestStatus.Pending)
+            {
+                _rows[undoIndex] = _rows[undoIndex] with { Status = ChannelFriendRequestStatus.Withdrawn, UpdatedAt = nowUtc };
+            }
+
             int sendIndex = _rows.FindIndex(r => r.OrganizationId == organizationId
                 && r.Id == targetId
                 && r.Kind == ChannelFriendRequestKind.Send

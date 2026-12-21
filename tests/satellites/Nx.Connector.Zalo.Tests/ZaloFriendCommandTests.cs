@@ -317,6 +317,28 @@ public sealed class ZaloFriendCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task Undo_UndoRowExpiredDuringProviderCall_StillReportsWithdrawn()
+    {
+        (ConnectorCommandRecord command, Guid sendId) = this.UndoCommand();
+        _ = _api.UndoFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                _friends.Expire(command.Id, _time.GetUtcNow());
+                return Task.CompletedTask;
+            });
+
+        await _handler.UndoAsync(command, CancellationToken.None);
+
+        Assert.Equal(ChannelFriendRequestStatus.Withdrawn, _friends.Row(sendId).Status);
+        ChannelFriendRequestRecord undo = _friends.Row(command.Id);
+        Assert.Equal(ChannelFriendRequestStatus.Failed, undo.Status);
+        Assert.Equal(ChannelFriendRequestPolicy.ExpiredErrorCode, undo.ErrorCode);
+        (ConnectorCommandState state, string json) = this.Written();
+        Assert.Equal(ConnectorCommandState.Succeeded, state);
+        Assert.Equal("{\"status\":\"withdrawn\"}", json);
+    }
+
+    [Fact]
     public async Task Undo_BlockLikeError_SetsUndoRowBlocked_LeavesSendRowSent_AndASecondCommandIsRefusedAccountPaused_WithoutCallingTheApi()
     {
         _ = _api.UndoFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -597,14 +619,19 @@ public sealed class ZaloFriendCommandTests : IDisposable
 
         public Task<bool> CompleteUndoAsync(OrganizationId organizationId, Guid undoRequestId, DateTimeOffset nowUtc, CancellationToken ct = default)
         {
-            int undo = _rows.FindIndex(r => r.OrganizationId == organizationId && r.Id == undoRequestId && r.Kind == ChannelFriendRequestKind.Undo && r.Status == ChannelFriendRequestStatus.Pending);
+            int undo = _rows.FindIndex(r => r.OrganizationId == organizationId && r.Id == undoRequestId && r.Kind == ChannelFriendRequestKind.Undo
+                && (r.Status == ChannelFriendRequestStatus.Pending || (r.Status == ChannelFriendRequestStatus.Failed && r.ErrorCode == ChannelFriendRequestPolicy.ExpiredErrorCode)));
             if (undo < 0)
             {
                 return Task.FromResult(false);
             }
 
             Guid? target = _rows[undo].RelatedRequestId;
-            _rows[undo] = _rows[undo] with { Status = ChannelFriendRequestStatus.Withdrawn, UpdatedAt = nowUtc };
+            if (_rows[undo].Status == ChannelFriendRequestStatus.Pending)
+            {
+                _rows[undo] = _rows[undo] with { Status = ChannelFriendRequestStatus.Withdrawn, UpdatedAt = nowUtc };
+            }
+
             int send = _rows.FindIndex(r => r.OrganizationId == organizationId && r.Id == target && r.Status == ChannelFriendRequestStatus.Sent);
             if (send < 0)
             {
@@ -616,6 +643,13 @@ public sealed class ZaloFriendCommandTests : IDisposable
         }
 
         public ChannelFriendRequestRecord Row(Guid id) => _rows.Single(r => r.Id == id);
+
+        // What the Host sweep does to a pending row that outlived its command lifetime.
+        public void Expire(Guid id, DateTimeOffset nowUtc)
+        {
+            int index = _rows.FindIndex(r => r.Id == id);
+            _rows[index] = _rows[index] with { Status = ChannelFriendRequestStatus.Failed, ErrorCode = ChannelFriendRequestPolicy.ExpiredErrorCode, UpdatedAt = nowUtc };
+        }
 
         public void Seed(OrganizationId organization, Guid id, Guid account, ChannelFriendRequestKind kind, MemberId member)
             => _rows.Add(new ChannelFriendRequestRecord

@@ -29,8 +29,10 @@ public interface IChannelFriendRequestStore
     Task<ChannelFriendReservation> TryReserveUndoAsync(ChannelFriendRequestRecord undoRow, DateTimeOffset nowUtc, CancellationToken ct = default);
 
     /// <summary>
-    /// Marks the undo row and its related send row <see cref="ChannelFriendRequestStatus.Withdrawn"/> in one statement. Returns
-    /// <see langword="false"/> when the undo row is absent in that organization or is no longer pending.
+    /// Marks the undo row and its related send row <see cref="ChannelFriendRequestStatus.Withdrawn"/> in one statement. An undo row
+    /// that the Host sweep already expired while the provider call was in flight (<see cref="ChannelFriendRequestStatus.Failed"/> with
+    /// error code <c>expired</c>) still withdraws the send row and keeps its own status. Returns <see langword="false"/> when the undo
+    /// row is absent in that organization, is neither pending nor expired, or the send row is no longer <see cref="ChannelFriendRequestStatus.Sent"/>.
     /// </summary>
     Task<bool> CompleteUndoAsync(OrganizationId organizationId, Guid undoRequestId, DateTimeOffset nowUtc, CancellationToken ct = default);
 
