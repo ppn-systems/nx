@@ -112,13 +112,26 @@ public sealed class ChannelCapabilitiesTableTests
     }
 
     [Fact]
+    public void ZaloRow_Mentions_IsTrue() => Assert.True(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).Mentions);
+
+    [Fact]
+    public void FacebookRow_Mentions_IsFalse() => Assert.False(ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).Mentions);
+
+    [Fact]
+    public void UnsupportedKind_Mentions_IsFalse()
+    {
+        Assert.False(ChannelCapabilities.Unsupported(ChannelKind.ZaloPersonal).Mentions);
+        Assert.False(ChannelCapabilitiesTable.For((ChannelKind)99).Mentions);
+    }
+
+    [Fact]
     public void Constructor_RejectsDuplicateContentTypesNonPositiveCapAndNonPositiveRecallWindow()
     {
         ChannelAttachmentRule[] duplicates = [new("image/png", 1, true), new("IMAGE/PNG", 2, false)];
 
-        _ = Assert.Throws<ArgumentException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, duplicates, AccountLinking.None));
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, 0, [], AccountLinking.None));
-        _ = Assert.Throws<ArgumentNullException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, null!, AccountLinking.None));
+        _ = Assert.Throws<ArgumentException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, duplicates, AccountLinking.None, false, false, false, false));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, 0, [], AccountLinking.None, false, false, false, false));
+        _ = Assert.Throws<ArgumentNullException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, null!, AccountLinking.None, false, false, false, false));
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new RecallCapability(TimeSpan.Zero));
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new RecallCapability(TimeSpan.FromSeconds(-1)));
     }

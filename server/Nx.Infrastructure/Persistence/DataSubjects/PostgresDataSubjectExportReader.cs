@@ -93,6 +93,41 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
             ct);
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportGroupMention>> ListGroupMentionsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerUserId,
+        Guid afterMessageId,
+        short afterOrdinal,
+        int limit,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(providerUserId);
+
+        return DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.GroupMentionList,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(channelAccountId);
+                _ = cmd.Parameters.AddWithValue(providerUserId);
+                _ = cmd.Parameters.AddWithValue(afterMessageId);
+                _ = cmd.Parameters.AddWithValue(afterOrdinal);
+                _ = cmd.Parameters.AddWithValue(limit);
+            },
+            static r => new DataSubjectExportGroupMention(
+                r.GetGuid(0),
+                r.GetGuid(1),
+                r.GetInt64(2),
+                r.GetInt16(3),
+                r.GetInt32(4),
+                r.GetInt32(5)),
+            ct);
+    }
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportGroupMessage>> ListGroupSenderMessagesAsync(
         OrganizationId organizationId,
         Guid channelAccountId,

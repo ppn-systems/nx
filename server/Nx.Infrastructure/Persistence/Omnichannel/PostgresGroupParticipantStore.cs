@@ -63,6 +63,49 @@ public sealed class PostgresGroupParticipantStore : IGroupParticipantStore
         }
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> FilterKnownSendersAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        IReadOnlyList<string> providerUserIds,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(providerUserIds);
+        if (providerUserIds.Count == 0)
+        {
+            return [];
+        }
+
+        string[] ids = new string[providerUserIds.Count];
+        for (int i = 0; i < ids.Length; i++)
+        {
+            ids[i] = providerUserIds[i];
+        }
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(GroupParticipantSql.FilterKnownSenders);
+            Add(first, organizationId.Value);
+            Add(first, conversationId);
+            Add(first, ids);
+
+            List<string> known = [];
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    known.Add(reader.GetString(0));
+                }
+            }
+
+            return known;
+        }
+    }
+
     private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

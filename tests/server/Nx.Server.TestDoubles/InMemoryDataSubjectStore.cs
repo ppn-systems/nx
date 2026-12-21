@@ -43,6 +43,19 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     private readonly List<GroupMessageRow> _groupMessages = [];
     private readonly Dictionary<(OrganizationId Organization, Guid Account, bool IsGroup), Guid> _groupConversations = [];
     private readonly Dictionary<Guid, long> _groupConversationSeq = [];
+    private readonly List<GroupMentionRow> _groupMentions = [];
+
+    private sealed record GroupMentionRow(
+        OrganizationId Organization,
+        Guid Account,
+        bool IsGroup,
+        Guid ConversationId,
+        long Seq,
+        Guid MessageId,
+        short Ordinal,
+        string ProviderUserId,
+        int Offset,
+        int Length);
 
     private sealed record GroupMessageRow(
         OrganizationId Organization,
@@ -401,7 +414,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
         }
     }
 
-    /// <summary>Makes the call of <paramref name="operation"/> after <paramref name="skipCalls"/> successful ones throw <paramref name="fault"/> once (operations: scrub, relations, objects, contact-scrub, contact-blank, complete-export, group-anonymise).</summary>
+    /// <summary>Makes the call of <paramref name="operation"/> after <paramref name="skipCalls"/> successful ones throw <paramref name="fault"/> once (operations: scrub, relations, objects, contact-scrub, contact-blank, complete-export, group-anonymise, group-mention-anonymise).</summary>
     public void FailNext(string operation, Exception fault, int skipCalls = 0)
     {
         ArgumentNullException.ThrowIfNull(fault);
@@ -753,6 +766,78 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
             }
 
             return Task.FromResult(victims.Count);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<int> AnonymiseGroupMentionBatchAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, string pseudonym, int limit, CancellationToken ct)
+    {
+        lock (_gate)
+        {
+            this.ThrowIfFaulted("group-mention-anonymise");
+            List<int> victims = [];
+            for (int i = 0; i < _groupMentions.Count && victims.Count < limit; i++)
+            {
+                GroupMentionRow m = _groupMentions[i];
+                if (m.Organization == organizationId
+                    && m.Account == channelAccountId
+                    && m.IsGroup
+                    && string.Equals(m.ProviderUserId, providerUserId, StringComparison.Ordinal))
+                {
+                    victims.Add(i);
+                }
+            }
+
+            foreach (int index in victims)
+            {
+                _groupMentions[index] = _groupMentions[index] with { ProviderUserId = pseudonym };
+            }
+
+            return Task.FromResult(victims.Count);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportGroupMention>> ListGroupMentionsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerUserId,
+        Guid afterMessageId,
+        short afterOrdinal,
+        int limit,
+        CancellationToken ct)
+    {
+        lock (_gate)
+        {
+            IReadOnlyList<DataSubjectExportGroupMention> page = [.. _groupMentions
+                .Where(m => m.Organization == organizationId
+                    && m.Account == channelAccountId
+                    && m.IsGroup
+                    && string.Equals(m.ProviderUserId, providerUserId, StringComparison.Ordinal)
+                    && (m.MessageId.CompareTo(afterMessageId) > 0 || (m.MessageId == afterMessageId && m.Ordinal > afterOrdinal)))
+                .OrderBy(static m => m.MessageId)
+                .ThenBy(static m => m.Ordinal)
+                .Take(limit)
+                .Select(static m => new DataSubjectExportGroupMention(m.MessageId, m.ConversationId, m.Seq, m.Ordinal, m.Offset, m.Length))];
+            return Task.FromResult(page);
+        }
+    }
+
+    /// <summary>Seeds one outbound @mention row of an existing group message (see <see cref="SeedGroupMessage"/>).</summary>
+    public void SeedGroupMention(OrganizationId organizationId, Guid channelAccountId, bool isGroup, Guid conversationId, long seq, Guid messageId, short ordinal, string providerUserId, int offset, int length)
+    {
+        lock (_gate)
+        {
+            _groupMentions.Add(new GroupMentionRow(organizationId, channelAccountId, isGroup, conversationId, seq, messageId, ordinal, providerUserId, offset, length));
+        }
+    }
+
+    /// <summary>Gets the stored @mention rows of one organization as (provider user id, offset, length), in seeding order.</summary>
+    public IReadOnlyList<(string ProviderUserId, int Offset, int Length)> GroupMentions(OrganizationId organizationId)
+    {
+        lock (_gate)
+        {
+            return [.. _groupMentions.Where(m => m.Organization == organizationId).Select(static m => (m.ProviderUserId, m.Offset, m.Length))];
         }
     }
 

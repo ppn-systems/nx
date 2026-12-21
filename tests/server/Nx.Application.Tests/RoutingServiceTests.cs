@@ -235,7 +235,7 @@ public sealed class RoutingServiceTests
 
         Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
 
-        _ = await _store.AppendOutboundMessageAsync(s_organization, unanswered, Guid.CreateVersion7(), s_a1, "reply", null).ConfigureAwait(true);
+        _ = await _store.AppendOutboundMessageAsync(s_organization, unanswered, Guid.CreateVersion7(), s_a1, "reply", null, null, false, []).ConfigureAwait(true);
 
         Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
     }
@@ -342,13 +342,13 @@ public sealed class RoutingServiceTests
         Guid conversation = this.SeedQueued();
 
         AppendMessageResult first = await _inbox!
-            .SendChannelMessageAsync(AgentCtx(s_a1), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty))
+            .SendChannelMessageAsync(AgentCtx(s_a1), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, first.Status);
         Assert.Equal([s_a1.Value], (await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
 
         AppendMessageResult second = await _inbox
-            .SendChannelMessageAsync(AgentCtx(s_a2), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "me too", Guid.Empty))
+            .SendChannelMessageAsync(AgentCtx(s_a2), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "me too", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Forbidden, second.Status);
         Assert.Null((await this.GetAsync(conversation).ConfigureAwait(true)).WaitingSince);
@@ -370,7 +370,7 @@ public sealed class RoutingServiceTests
         int conversationsBefore = _realtime.Conversations.Count;
 
         AppendMessageResult reply = await _inbox!
-            .SendChannelMessageAsync(AgentCtx(s_a1), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty))
+            .SendChannelMessageAsync(AgentCtx(s_a1), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unavailable, reply.Status);
@@ -417,7 +417,7 @@ public sealed class RoutingServiceTests
         int conversationsBefore = _realtime.Conversations.Count;
 
         AppendMessageResult reply = await _inbox!
-            .SendChannelMessageAsync(AgentCtx(s_a1), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty))
+            .SendChannelMessageAsync(AgentCtx(s_a1), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, reply.Status);
@@ -437,7 +437,7 @@ public sealed class RoutingServiceTests
         int conversationsBefore = _realtime.Conversations.Count;
 
         AppendMessageResult reply = await _inbox!
-            .SendChannelMessageAsync(AgentCtx(s_a1), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty))
+            .SendChannelMessageAsync(AgentCtx(s_a1), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, reply.Status);
@@ -455,7 +455,7 @@ public sealed class RoutingServiceTests
         await _store.SetChannelAccountStateAsync(s_organization, s_account, ChannelAccountState.NeedsRelogin, "session_expired").ConfigureAwait(true);
 
         AppendMessageResult reply = await _inbox!
-            .SendChannelMessageAsync(AgentCtx(s_a1), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty))
+            .SendChannelMessageAsync(AgentCtx(s_a1), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, reply.Status);
@@ -468,7 +468,7 @@ public sealed class RoutingServiceTests
         Guid conversation = this.SeedQueued();
 
         AppendMessageResult reply = await _inbox!
-            .SendChannelMessageAsync(AgentCtx(s_a1), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty))
+            .SendChannelMessageAsync(AgentCtx(s_a1), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, reply.Status);
@@ -662,7 +662,7 @@ public sealed class RoutingServiceTests
             Assert.Equal(OpStatus.NotFound, (await _inbox.SyncConversationAsync(caller, id, 0, 10).ConfigureAwait(false)).Status);
             Assert.Equal(
                 OpStatus.NotFound,
-                (await _inbox.SendChannelMessageAsync(caller, new SendChannelMessageCommand(id, Guid.CreateVersion7(), "x", Guid.Empty)).ConfigureAwait(false)).Status);
+                (await _inbox.SendChannelMessageAsync(caller, new SendChannelMessageCommand(id, Guid.CreateVersion7(), "x", Guid.Empty, Guid.Empty, [])).ConfigureAwait(false)).Status);
             Assert.Equal(OpStatus.NotFound, (await _inbox.AddInternalNoteAsync(caller, id, Guid.CreateVersion7(), "x").ConfigureAwait(false)).Status);
             Assert.Equal(OpStatus.NotFound, await _inbox.MarkReadAsync(caller, id, 1).ConfigureAwait(false));
         }

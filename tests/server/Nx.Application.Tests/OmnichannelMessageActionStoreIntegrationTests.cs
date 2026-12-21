@@ -93,7 +93,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     public async Task RetiredKind2_FailsAtTheDatabaseLevel_EvenForAnOutboundMessage()
     {
         Seeded s = await this.SeedConversationAsync("outbound-kind2").ConfigureAwait(true);
-        AppendOutboundResult outbound = (await _stores!.OutboundMessages.AppendOutboundMessageAsync(s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "out", null).ConfigureAwait(true))!.Value;
+        AppendOutboundResult outbound = (await _stores!.OutboundMessages.AppendOutboundMessageAsync(s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "out", null, null, false, []).ConfigureAwait(true))!.Value;
 
         PostgresException ex = await Assert.ThrowsAsync<PostgresException>(() => this.InsertJobAsync(s, outbound.MessageId, 2)).ConfigureAwait(true);
         Assert.Equal("23514", ex.SqlState);
@@ -176,7 +176,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         Assert.Equal(reply.MessageId, action.MessageId);
 
         // The send job lookup is unaffected by the reaction job on the same message.
-        Assert.Equal(sendJob.Id, (await _stores.OutboundMessages.AppendOutboundMessageAsync(s.Organization, s.ConversationId, (await _stores.Messages.GetMessageAsync(s.Organization, reply.MessageId).ConfigureAwait(true))!.ClientMessageId!.Value, MemberId.NewVersion7(), "x", null).ConfigureAwait(true))!.Value.JobId);
+        Assert.Equal(sendJob.Id, (await _stores.OutboundMessages.AppendOutboundMessageAsync(s.Organization, s.ConversationId, (await _stores.Messages.GetMessageAsync(s.Organization, reply.MessageId).ConfigureAwait(true))!.ClientMessageId!.Value, MemberId.NewVersion7(), "x", null, null, false, []).ConfigureAwait(true))!.Value.JobId);
 
         await _stores.MessageActions.CompleteActionJobAsync(s.Organization, first.JobId).ConfigureAwait(true);
     }
@@ -260,7 +260,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     {
         Seeded s = await this.SeedConversationAsync("latest").ConfigureAwait(true);
         ApplyInboundResult second = await _stores!.InboundMessages.ApplyInboundMessageAsync(s.Organization, Inbound(s.AccountId, "prov-in-2", "cli-in-2", "hai")).ConfigureAwait(true);
-        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "out", null).ConfigureAwait(true);
+        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "out", null, null, false, []).ConfigureAwait(true);
 
         Assert.Equal("prov-in-2", await _stores.Messages.GetLatestInboundProviderMessageIdAsync(s.Organization, s.ConversationId, 0, 3).ConfigureAwait(true));
         Assert.Equal("prov-in-1", await _stores.Messages.GetLatestInboundProviderMessageIdAsync(s.Organization, s.ConversationId, 0, 1).ConfigureAwait(true));
@@ -284,7 +284,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     private async Task<(AppendOutboundResult Reply, OutboundJobRecord Job)> ReplyAsync(Seeded s, Guid? quoted)
     {
         AppendOutboundResult reply = (await _stores!.OutboundMessages.AppendOutboundMessageAsync(
-            s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null, quoted).ConfigureAwait(false))!.Value;
+            s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null, quoted, false, []).ConfigureAwait(false))!.Value;
         IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 50).ConfigureAwait(false);
         OutboundJobRecord job = Assert.Single(claimed, j => j.Id == reply.JobId);
         return (reply, job);

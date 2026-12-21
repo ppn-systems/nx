@@ -235,7 +235,7 @@ public sealed class OmnichannelOutboundFailGuardStoreIntegrationTests : IAsyncLi
     private async Task<(AppendOutboundResult Reply, OutboundJobRecord Job)> ReplyAndClaimAsync(Seeded s)
     {
         AppendOutboundResult reply = (await _stores!.OutboundMessages.AppendOutboundMessageAsync(
-            s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null).ConfigureAwait(false))!.Value;
+            s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null, null, false, []).ConfigureAwait(false))!.Value;
         IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 50).ConfigureAwait(false);
         OutboundJobRecord job = Assert.Single(claimed, j => j.Id == reply.JobId);
         return (reply, job);

@@ -45,6 +45,7 @@ public sealed class InMemoryOmnichannelStore :
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), string> _contactNames = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), (string Phone, bool AgentSet)> _contactPhones = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid ConversationId), List<ChannelMessageRecord>> _messages = [];
+    private readonly Dictionary<Guid, IReadOnlyList<ChannelMention>> _mentions = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid ConversationId, MemberId MemberId), long> _reads = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), ConnectorCommandRecord> _commands = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), byte[]> _material = [];
@@ -681,12 +682,25 @@ public sealed class InMemoryOmnichannelStore :
         MemberId senderMemberId,
         string body,
         ChannelAttachment? attachment,
-        Guid? quotedMessageId = null,
-        bool splitCaption = false,
+        Guid? quotedMessageId,
+        bool splitCaption,
+        IReadOnlyList<ChannelMention> mentions,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(body);
-        return Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.Outbound, attachment, quotedMessageId, splitCaption));
+        ArgumentNullException.ThrowIfNull(mentions);
+        return Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.Outbound, attachment, quotedMessageId, splitCaption, mentions));
+    }
+
+    /// <summary>Gets the mentions stored with a message (empty when it has none); only newly created messages store mentions.</summary>
+    /// <param name="messageId">The message identifier.</param>
+    /// <returns>The mentions in ordinal order.</returns>
+    public IReadOnlyList<ChannelMention> MentionsOf(Guid messageId)
+    {
+        lock (_gate)
+        {
+            return _mentions.TryGetValue(messageId, out IReadOnlyList<ChannelMention>? stored) ? stored : [];
+        }
     }
 
     public Task<AppendOutboundResult?> AppendInternalNoteAsync(
@@ -698,7 +712,7 @@ public sealed class InMemoryOmnichannelStore :
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(body);
-        return Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.InternalNote, null, null, false));
+        return Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.InternalNote, null, null, false, []));
     }
 
     public Task<IReadOnlyList<OutboundJobRecord>> ClaimOutboundJobsAsync(
@@ -1298,7 +1312,8 @@ public sealed class InMemoryOmnichannelStore :
         MessageDirection direction,
         ChannelAttachment? attachment,
         Guid? quotedMessageId,
-        bool splitCaption)
+        bool splitCaption,
+        IReadOnlyList<ChannelMention> mentions)
     {
         lock (_gate)
         {
@@ -1336,6 +1351,11 @@ public sealed class InMemoryOmnichannelStore :
                 QuotedMessageId = quotedMessageId,
             };
             list.Add(message);
+            if (mentions.Count > 0)
+            {
+                _mentions[message.Id] = [.. mentions];
+            }
+
             _conversations[(organizationId, conversationId)] = conversation with
             {
                 LastSeq = seq,

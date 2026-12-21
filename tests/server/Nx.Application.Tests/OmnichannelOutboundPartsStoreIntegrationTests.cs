@@ -270,7 +270,7 @@ public sealed class OmnichannelOutboundPartsStoreIntegrationTests : IAsyncLifeti
 
         ChannelAttachment attachment = new(Guid.CreateVersion7(), "bang-gia.pdf", "application/pdf", 2048);
         AppendOutboundResult reply = (await _stores.OutboundMessages.AppendOutboundMessageAsync(
-            organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "bảng giá", attachment, splitCaption: true).ConfigureAwait(false))!.Value;
+            organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "bảng giá", attachment, null, true, []).ConfigureAwait(false))!.Value;
         Guid textJob = await this.ScalarAsync<Guid>($"SELECT id FROM omni_outbound_job WHERE message_id = '{reply.MessageId}' AND part = 2;").ConfigureAwait(false);
         Assert.Equal(1, await this.ScalarAsync<short>($"SELECT part FROM omni_outbound_job WHERE id = '{reply.JobId}';").ConfigureAwait(false));
         return new Split(organization, accountId, reply.MessageId, reply.JobId!.Value, textJob);

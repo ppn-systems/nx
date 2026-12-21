@@ -93,3 +93,12 @@ public sealed record DataSubjectExportGroupMessage(
     string AttachmentFileName,
     string AttachmentContentType,
     long AttachmentSizeBytes);
+
+/// <summary>One outbound @mention addressing a group sender: where it sits in a message. Never carries text or other people's ids.</summary>
+public sealed record DataSubjectExportGroupMention(
+    Guid MessageId,
+    Guid ConversationId,
+    long Seq,
+    short Ordinal,
+    int Offset,
+    int Length);

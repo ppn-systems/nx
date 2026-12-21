@@ -443,7 +443,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("relay-a").ConfigureAwait(true);
         OmnichannelEventRelay relay = this.CreateRelay();
         ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, InboundInput(account, "t", "m1", "hi")).ConfigureAwait(true);
-        AppendOutboundResult? reply = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null).ConfigureAwait(true);
+        AppendOutboundResult? reply = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null, null, false, []).ConfigureAwait(true);
 
         await _stores.Accounts.SetChannelAccountStateAsync(organization, account, ChannelAccountState.Degraded, "listener_down").ConfigureAwait(true);
         await relay.OnNotificationAsync(OmnichannelEventRelay.AccountChannel, $"{organization.Value}:{account}", CancellationToken.None).ConfigureAwait(true);

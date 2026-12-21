@@ -397,6 +397,11 @@ internal static class OmnichannelSql
         RETURNING seq;
         """;
 
+    internal const string InsertOutboundMention = """
+        INSERT INTO omni_message_mention (organization_id, conversation_id, seq, ordinal, provider_user_id, offset_chars, length_chars)
+        VALUES ($1, $2, $3, $4, $5, $6, $7);
+        """;
+
     internal const string FindMessageByClientId = """
         SELECT seq, id
         FROM omni_message

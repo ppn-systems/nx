@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
@@ -27,8 +28,9 @@ public interface IOutboundMessageStore
         MemberId senderMemberId,
         string body,
         ChannelAttachment? attachment,
-        Guid? quotedMessageId = null,
-        bool splitCaption = false,
+        Guid? quotedMessageId,
+        bool splitCaption,
+        IReadOnlyList<ChannelMention> mentions,
         CancellationToken ct = default);
 
     /// <summary>Appends an internal note (never creates an outbound job); returns <see langword="null"/> when the conversation does not exist.</summary>

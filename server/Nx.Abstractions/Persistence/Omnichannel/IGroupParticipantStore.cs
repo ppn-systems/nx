@@ -24,4 +24,15 @@ public interface IGroupParticipantStore
         Guid conversationId,
         int limit,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns the subset of <paramref name="providerUserIds"/> that are known senders of the conversation: the same predicates as
+    /// <see cref="ListAsync"/> (inbound group messages of this organization with a stored sender id and display name), without the list cap.
+    /// An anonymised sender, another conversation, another organization or a non-group conversation yields nothing for that id.
+    /// </summary>
+    Task<IReadOnlyList<string>> FilterKnownSendersAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        IReadOnlyList<string> providerUserIds,
+        CancellationToken ct);
 }

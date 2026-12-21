@@ -188,6 +188,12 @@ public sealed class ChannelKindSwitchGuardTests
     [InlineData("bool b = object.Equals(kind, ChannelKind.ZaloPersonal);")]
     [InlineData("bool b = kinds.Contains(ChannelKind.FacebookPage);")]
     [InlineData("int i = Array.IndexOf(kinds, ChannelKind.FacebookPage);")]
+    [InlineData("ChannelKind k = flag\n    ? other\n    : ChannelKind.ZaloPersonal;")]
+    [InlineData("return flag\n    ? ChannelKind.ZaloPersonal\n    : ChannelKind.FacebookPage;")]
+    [InlineData("Foo(first,\n    flag\n    ? other\n    : ChannelKind.FacebookPage);")]
+    [InlineData("ChannelKind k = flag ? \"(\" : ChannelKind.ZaloPersonal;")]
+    [InlineData("ChannelKind k = flag ? \"a,b\" : ChannelKind.ZaloPersonal;")]
+    [InlineData("ChannelKind k = flag\n    ? other // pick, one; maybe (\n    : ChannelKind.ZaloPersonal;")]
     public void ChannelKindUsageScanner_DetectsEveryComparisonShape(string fixture)
     {
         ArgumentNullException.ThrowIfNull(fixture);
@@ -202,6 +208,10 @@ public sealed class ChannelKindSwitchGuardTests
     [InlineData("Add(registry, (short)ChannelKind.FacebookPage);")]
     [InlineData("new ChannelPresentation(ChannelKind.ZaloPersonal, \"k\")")]
     [InlineData("// ChannelKind")]
+    [InlineData("Foo(\"a:b\", kind: ChannelKind.FacebookPage);")]
+    [InlineData("Foo(flag ? 1 : 2, kind: ChannelKind.FacebookPage);")]
+    [InlineData("Foo(\n    first: 1,\n    kind: ChannelKind.FacebookPage);")]
+    [InlineData("ChannelKind? k = null;\nBar(kind: ChannelKind.ZaloPersonal);")]
     public void ChannelKindUsageScanner_IgnoresPlainAssignments(string fixture)
     {
         ArgumentNullException.ThrowIfNull(fixture);

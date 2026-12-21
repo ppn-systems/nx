@@ -59,6 +59,7 @@ public sealed class ClientGuardCoverageTests
         ["RoutingSettingsWire.MaxAgents"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
         ["RoutingSettingsWire.MaxWorkingDays"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
         ["QuickReplyWire.MaxAttachmentObjectIds"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
+        [$"{nameof(SendChannelMessage)}.{nameof(SendChannelMessage.MaxMentions)}"] = "no client producer yet: the composer mention picker (prompt 339) adds the ComposerLimits guard and removes this exemption",
     };
 
     [Fact]
