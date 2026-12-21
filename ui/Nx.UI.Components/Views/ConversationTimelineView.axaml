@@ -314,6 +314,34 @@
                 </StackPanel>
             </Border>
 
+            <Border x:Name="HistoryStrip"
+                    IsVisible="{Binding History.IsVisible}"
+                    Background="{DynamicResource Nx.PinnedBannerBg}"
+                    BorderBrush="{DynamicResource Nx.Border}"
+                    BorderThickness="0,0,0,1"
+                    Padding="16,8">
+                <StackPanel Spacing="6">
+                    <TextBlock x:Name="HistoryStatusText"
+                               Text="{Binding History.StatusText}"
+                               IsVisible="{Binding History.StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               FontSize="12.5"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <ProgressBar IsIndeterminate="True"
+                                 IsVisible="{Binding History.IsLoading}" />
+                    <Button x:Name="HistoryLoadOlderButton"
+                            Command="{Binding History.LoadOlderCommand}"
+                            IsVisible="{Binding History.ShowAction}"
+                            AutomationProperties.Name="{Binding History.ActionText}"
+                            HorizontalAlignment="Left"
+                            Padding="12,5"
+                            CornerRadius="6">
+                        <TextBlock Text="{Binding History.ActionText}"
+                                   FontSize="12.5" />
+                    </Button>
+                </StackPanel>
+            </Border>
+
             <Border IsVisible="{Binding ShowStrangerBanner}"
                     Background="{DynamicResource Nx.SidebarBg}"
                     BorderBrush="{DynamicResource Nx.Border}"

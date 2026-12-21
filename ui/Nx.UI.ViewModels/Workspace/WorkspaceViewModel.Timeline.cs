@@ -318,8 +318,63 @@ public sealed partial class WorkspaceViewModel
         }
     }
 
+    // The smallest non-zero RoomSeq of the cached rows (zero is the unsequenced own-send sentinel); negative after an earlier older-history load.
+    private static long? OldestSequencedSeq(List<ChatMessageItem>? cached)
+    {
+        long? oldest = null;
+        if (cached is not null)
+        {
+            for (int i = 0; i < cached.Count; i++)
+            {
+                long seq = cached[i].RoomSeq;
+                if (seq != 0 && (oldest is null || seq < oldest))
+                {
+                    oldest = seq;
+                }
+            }
+        }
+
+        return oldest;
+    }
+
+    private Guid FirstCachedMessageId(Guid roomId)
+        => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? cached) && cached is { Count: > 0 } ? cached[0].MessageId : Guid.Empty;
+
+    // Older history was inserted above the reader: rebuild and keep the message that was first in view.
+    private void ShowPrependedRows(Guid roomId, Guid previousFirstMessageId)
+    {
+        if (this.ActiveRoomId != roomId || _cache.FindRoom(roomId) is not { } room)
+        {
+            return;
+        }
+
+        this.RebuildTimeline(room);
+        MessageEntryViewModel? anchor = previousFirstMessageId == Guid.Empty
+            ? null
+            : this.TimelineEntries.OfType<MessageEntryViewModel>().FirstOrDefault(m => m.MessageId == previousFirstMessageId);
+        if (anchor is not null)
+        {
+            this.ScrollToEntryRequested?.Invoke(anchor);
+        }
+    }
+
+    /// <summary>Prepends loaded older history to the cache and keeps the reader where they were.</summary>
+    private void ApplyOlderHistory(Guid roomId, IReadOnlyList<ChatMessageItem> older)
+    {
+        Guid previousFirst = this.FirstCachedMessageId(roomId);
+        if (_cache.PrependOlderMessages(roomId, older))
+        {
+            this.ShowPrependedRows(roomId, previousFirst);
+        }
+    }
+
     private void AppendOrReplaceMessage(Guid roomId, ChatMessageItem message)
     {
+        Guid previousFirst = message.RoomSeq < 0 ? this.FirstCachedMessageId(roomId) : Guid.Empty;
+        bool replacesCachedRow = message.RoomSeq < 0
+            && _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? existing)
+            && existing is not null
+            && existing.Exists(m => m.MessageId == message.MessageId);
         (bool isNewMessage, string roomTitle, bool isSuppressed) = _cache.AppendOrReplaceMessage(
             roomId,
             message,
@@ -332,6 +387,24 @@ public sealed partial class WorkspaceViewModel
         if (isNewMessage && !message.IsMine && !isSuppressed)
         {
             _onIncomingNotificationCandidate?.Invoke(roomId, roomTitle, message.SenderName);
+        }
+
+        if (message.RoomSeq < 0)
+        {
+            if (replacesCachedRow)
+            {
+                // An edit, recall or reaction of an older row: show it in place, never move the reader.
+                if (this.ActiveRoomId == roomId && _cache.FindRoom(roomId) is { } active)
+                {
+                    this.RebuildTimeline(active);
+                }
+            }
+            else
+            {
+                this.ShowPrependedRows(roomId, previousFirst);
+            }
+
+            return;
         }
 
         if (this.ActiveRoomId == roomId)

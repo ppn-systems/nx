@@ -53,6 +53,9 @@ public interface IOmnichannelWorkspaceSession
     /// <summary>Gets the read-only group participants call. Null means unsupported (offline showcase) and the UI hides the section.</summary>
     IGroupParticipantClient? GroupParticipantClient { get; }
 
+    /// <summary>Gets the older-history call of omnichannel conversations. Null means unsupported (offline showcase) and the UI hides the strip.</summary>
+    IConversationHistoryClient? ConversationHistoryClient { get; }
+
     /// <summary>Raised when the channel accounts that need a manager's attention changed.</summary>
     event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged;
 

@@ -21,12 +21,12 @@ public sealed class ConversationSyncCursorTests
         => Assert.Equal(7, ConversationSyncCursor.Start(7L, 900, 200));
 
     [Fact]
-    public void Start_ZeroCachedMax_StartsAtZeroWithoutFallback()
-        => Assert.Equal(0, ConversationSyncCursor.Start(0L, 900, 200));
+    public void Start_ZeroCached_UsesTheTailWindow()
+        => Assert.Equal(300, ConversationSyncCursor.Start(0L, 500, 200));
 
     [Fact]
-    public void Start_NegativeCachedMax_ClampsToZero()
-        => Assert.Equal(0, ConversationSyncCursor.Start(-4L, 900, 200));
+    public void Start_OnlyPrependedRowsCached_UsesTheTailWindow()
+        => Assert.Equal(300, ConversationSyncCursor.Start(-3L, 500, 200));
 
     [Theory]
     [InlineData(5L, 3L, 5L)]

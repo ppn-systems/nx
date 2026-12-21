@@ -324,6 +324,64 @@ public sealed class ChannelMentionPopupHeadlessTests
         });
     }
 
+    [Fact]
+    public async Task ShiftEnter_WhilePickerOpenWithRows_IsNotSwallowed()
+    {
+        await RunGroupAsync(c =>
+        {
+            AssertModifiedEnterIsNotSwallowed(c, KeyModifiers.Shift);
+
+            c.PressWithModifiers(Key.Enter, PhysicalKey.Enter, RawInputModifiers.Shift);
+
+            Assert.DoesNotContain(Lan, c.Vm.ComposerText, StringComparison.Ordinal);
+            Assert.Equal(0, c.SentCount());
+        });
+    }
+
+    [Fact]
+    public async Task CtrlEnter_WhilePickerOpenWithRows_IsNotSwallowed()
+        => await RunGroupAsync(c => AssertModifiedEnterIsNotSwallowed(c, KeyModifiers.Control)).ConfigureAwait(true);
+
+    [Fact]
+    public async Task Escape_WhilePickerClosed_StillCancelsAPendingQuoteReply()
+    {
+        await RunGroupAsync(c =>
+        {
+            Assert.False(c.Vm.ChannelMentionPicker.IsOpen);
+            c.Vm.ActiveQuoteReply = new QuoteReplyPreview(Guid.NewGuid(), "Khách", "xin chào");
+            c.Pump();
+            Assert.NotNull(c.Vm.ActiveQuoteReply);
+
+            c.Press(Key.Escape, PhysicalKey.Escape);
+
+            Assert.Null(c.Vm.ActiveQuoteReply);
+        });
+    }
+
+    private static void AssertModifiedEnterIsNotSwallowed(Context c, KeyModifiers modifiers)
+    {
+        c.Type("@");
+        Assert.True(c.Vm.ChannelMentionPicker.IsOpen);
+        Assert.NotEmpty(c.Vm.ChannelMentionPicker.Candidates);
+        int accepted = 0;
+        KeyEventArgs enter = new() { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, KeyModifiers = modifiers };
+
+        bool routed = ComposerKeyboardBehavior.TryRouteMentionPickerKey(
+            c.Composer,
+            enter,
+            c.Vm.ChannelMentionPicker,
+            () =>
+            {
+                accepted++;
+                return true;
+            });
+
+        Assert.False(routed);
+        Assert.False(enter.Handled);
+        Assert.Equal(0, accepted);
+        Assert.True(c.Vm.ChannelMentionPicker.IsOpen);
+    }
+
     private static async Task RunGroupAsync(Action<Context> body)
     {
         ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness
@@ -417,6 +475,12 @@ public sealed class ChannelMentionPopupHeadlessTests
         public void Press(Key key, PhysicalKey physical)
         {
             this.Window.KeyPress(key, RawInputModifiers.None, physical, null);
+            this.Pump();
+        }
+
+        public void PressWithModifiers(Key key, PhysicalKey physical, RawInputModifiers modifiers)
+        {
+            this.Window.KeyPress(key, modifiers, physical, null);
             this.Pump();
         }
 

@@ -2283,4 +2283,22 @@
   <data name="FriendRequestFailedGeneric" xml:space="preserve">
     <value>Không thực hiện được. Vui lòng thử lại.</value>
   </data>
+  <data name="HistoryLoadOlder" xml:space="preserve">
+    <value>Tải tin nhắn cũ hơn</value>
+  </data>
+  <data name="HistoryLoading" xml:space="preserve">
+    <value>Đang tải tin nhắn cũ hơn…</value>
+  </data>
+  <data name="HistoryNothingMore" xml:space="preserve">
+    <value>Không còn tin nhắn cũ hơn từ kênh này.</value>
+  </data>
+  <data name="HistoryThrottled" xml:space="preserve">
+    <value>Kênh đang giới hạn tần suất. Hãy thử lại sau ít phút.</value>
+  </data>
+  <data name="HistoryFailed" xml:space="preserve">
+    <value>Không tải được tin nhắn cũ hơn. Hãy thử lại.</value>
+  </data>
+  <data name="HistoryUnavailable" xml:space="preserve">
+    <value>Hiện chưa thể tải thêm tin nhắn cũ từ kênh này.</value>
+  </data>
 </root>

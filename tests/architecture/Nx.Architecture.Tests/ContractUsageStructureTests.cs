@@ -23,9 +23,6 @@ public sealed class ContractUsageStructureTests
     // Packet type name -> mandatory reason. Expected to stay empty.
     private static readonly Dictionary<string, string> s_noClientSide = new(StringComparer.Ordinal)
     {
-        ["LoadOlderConversationHistory"] = "temporary: server half of prompt 347; the client use lands in prompt 348",
-        ["LoadOlderConversationHistoryReply"] = "temporary: server half of prompt 347; the client use lands in prompt 348",
-        ["ConversationHistoryFetchFinishedEvent"] = "temporary: server half of prompt 347; the client use lands in prompt 348",
     };
 
     private static readonly Dictionary<string, string> s_noServerSide = new(StringComparer.Ordinal);
@@ -34,8 +31,6 @@ public sealed class ContractUsageStructureTests
     private static readonly Dictionary<string, string> s_unreadByClient = new(StringComparer.Ordinal)
     {
         ["MemberPermissionsChangedEvent.PermissionEpoch"] = "server epoch fencing value; client applies EffectivePermissions only; asserted by StandaloneAuthWebSocketIntegrationTests",
-        ["LoadOlderConversationHistoryReply.CommandId"] = "temporary: correlation id for the finish event; the client reads it in prompt 348",
-        ["ConversationHistoryFetchFinishedEvent.CommandId"] = "temporary: correlation id; the client reads it in prompt 348",
         ["MutationResult.RequestOpCode"] = "echoes the request opcode for correlation; asserted by Host integration tests; not consumed by the client yet",
     };
 

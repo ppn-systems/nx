@@ -194,6 +194,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.TryGetAvatar);
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
         this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(_session, _loc, this, () => this.Account, () => this.ShowSelfOnlineStatus, () => this.CanAssignOmnichannel, this.UpdateCachedRoom);
+        this.History = new ConversationHistoryViewModel(
+            _session.ConversationHistoryClient,
+            _loc,
+            _time,
+            roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? cached) ? OldestSequencedSeq(cached) : null,
+            this.ApplyOlderHistory);
         this.GroupParticipants = new GroupParticipantsViewModel(_session.GroupParticipantClient, _loc, () => this.IsCompactLayout ? this.IsMobileDetailsOpen : this.IsDetailsPaneOpen);
         this.ChannelMentionPicker = new ChannelMentionPickerViewModel(_session.GroupParticipantClient, _loc, () => _cache.FindRoom(this.ActiveRoomId), () => this.IsChannelMentionComposerState);
         this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null, this.JumpToMessage, this.DownloadAttachmentAsync, this.OpenPhotoViewer, url => this.OpenExternalUriRequested?.Invoke(url), () => this.IsActiveRoomSharingBlocked,
@@ -331,6 +337,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Read-only participants of the active group conversation, loaded in memory while the details are open.</summary>
     public GroupParticipantsViewModel GroupParticipants { get; }
+
+    /// <summary>Gets the older-history strip state of the active conversation.</summary>
+    public ConversationHistoryViewModel History { get; }
 
     /// <summary>Gets the @mention participant picker for omnichannel group conversations.</summary>
     public ChannelMentionPickerViewModel ChannelMentionPicker { get; }
@@ -1066,6 +1075,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.RefreshConversationList();
         this.OmnichannelAssignment.RefreshLocalizedText();
         this.GroupParticipants.RefreshLocalizedText();
+        this.History.RefreshLocalizedText();
         this.ChannelMentionPicker.RefreshLocalizedText();
 
         if (this.Conversations.Count > 0)
@@ -1128,6 +1138,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ActiveRoomIsOnline = room.IsOnline;
         this.IsOmnichannelRoom = room.Section == WorkspaceSection.Omnichannel;
         this.GroupParticipants.SetConversation(roomId, room.Section == WorkspaceSection.Omnichannel && room.IsGroup);
+        this.History.SetRoom(room);
         this.RefreshActiveRoomMarkerState(room);
         this.ActiveRoomChannelBadge = ChannelPresentationTable.For(room.ExternalChannel).BadgeText;
         this.ActiveRoomHasZaloIdentity = room.ExternalChannel == ChannelKind.ZaloPersonal
@@ -1262,6 +1273,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _muteCoordinator.Dispose();
         _friendRequestModal?.Dispose();
         this.GroupParticipants.Dispose();
+        this.History.Dispose();
         this.ChannelMentionPicker.Dispose();
         await _session.DisposeAsync().ConfigureAwait(true);
     }
@@ -1347,6 +1359,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.RefreshConversationList();
         this.OmnichannelAssignment.RefreshLocalizedText();
         this.GroupParticipants.RefreshLocalizedText();
+        this.History.RefreshLocalizedText();
         this.ChannelMentionPicker.RefreshLocalizedText();
 
         ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
