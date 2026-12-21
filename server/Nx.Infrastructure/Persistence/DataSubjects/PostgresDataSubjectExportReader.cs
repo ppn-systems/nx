@@ -100,7 +100,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
         Guid afterMessageId,
         short afterOrdinal,
         int limit,
-        CancellationToken ct = default)
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(providerUserId);
 

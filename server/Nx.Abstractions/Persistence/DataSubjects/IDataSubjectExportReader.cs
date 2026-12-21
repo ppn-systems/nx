@@ -57,5 +57,5 @@ public interface IDataSubjectExportReader
         Guid afterMessageId,
         short afterOrdinal,
         int limit,
-        CancellationToken ct = default);
+        CancellationToken ct);
 }

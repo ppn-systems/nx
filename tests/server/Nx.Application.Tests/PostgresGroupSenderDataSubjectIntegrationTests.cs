@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.DataSubjects;
@@ -261,10 +262,10 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         await this.AddMentionAsync(b.Organization, groupB, 1, 0, ProviderId).ConfigureAwait(true);
 
         PostgresDataSubjectErasureStore erasure = a.Stores.DataSubjects.Erasure;
-        int first = await erasure.AnonymiseGroupMentionBatchAsync(a.Organization, a.Account, ProviderId, "erased-sender:m", 1).ConfigureAwait(true);
-        int second = await erasure.AnonymiseGroupMentionBatchAsync(a.Organization, a.Account, ProviderId, "erased-sender:m", 1).ConfigureAwait(true);
-        int again = await erasure.AnonymiseGroupMentionBatchAsync(a.Organization, a.Account, ProviderId, "erased-sender:m", 1).ConfigureAwait(true);
-        int crossed = await erasure.AnonymiseGroupMentionBatchAsync(a.Organization, b.Account, ProviderId, "erased-sender:x", 10).ConfigureAwait(true);
+        int first = await erasure.AnonymiseGroupMentionBatchAsync(a.Organization, a.Account, ProviderId, "erased-sender:m", 1, CancellationToken.None).ConfigureAwait(true);
+        int second = await erasure.AnonymiseGroupMentionBatchAsync(a.Organization, a.Account, ProviderId, "erased-sender:m", 1, CancellationToken.None).ConfigureAwait(true);
+        int again = await erasure.AnonymiseGroupMentionBatchAsync(a.Organization, a.Account, ProviderId, "erased-sender:m", 1, CancellationToken.None).ConfigureAwait(true);
+        int crossed = await erasure.AnonymiseGroupMentionBatchAsync(a.Organization, b.Account, ProviderId, "erased-sender:x", 10, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal([1, 1, 0, 0], [first, second, again, crossed]);
         Assert.Equal(2L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_message_mention WHERE organization_id = @o AND provider_user_id = 'erased-sender:m'", ("o", a.Organization.Value)).ConfigureAwait(true));
@@ -282,7 +283,7 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         await this.AddMentionAsync(seed.Organization, group, 1, 1, "another-user").ConfigureAwait(true);
 
         IReadOnlyList<DataSubjectExportGroupMention> rows = await seed.Stores.DataSubjects.Exports
-            .ListGroupMentionsAsync(seed.Organization, seed.Account, ProviderId, Guid.Empty, -1, 10).ConfigureAwait(true);
+            .ListGroupMentionsAsync(seed.Organization, seed.Account, ProviderId, Guid.Empty, -1, 10, CancellationToken.None).ConfigureAwait(true);
 
         DataSubjectExportGroupMention row = Assert.Single(rows);
         Assert.Equal(group, row.ConversationId);

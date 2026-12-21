@@ -770,7 +770,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     }
 
     /// <inheritdoc />
-    public Task<int> AnonymiseGroupMentionBatchAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, string pseudonym, int limit, CancellationToken ct = default)
+    public Task<int> AnonymiseGroupMentionBatchAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, string pseudonym, int limit, CancellationToken ct)
     {
         lock (_gate)
         {
@@ -805,7 +805,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
         Guid afterMessageId,
         short afterOrdinal,
         int limit,
-        CancellationToken ct = default)
+        CancellationToken ct)
     {
         lock (_gate)
         {

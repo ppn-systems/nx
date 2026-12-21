@@ -224,7 +224,7 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
     }
 
     /// <inheritdoc />
-    public async Task<int> AnonymiseGroupMentionBatchAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, string pseudonym, int limit, CancellationToken ct = default)
+    public async Task<int> AnonymiseGroupMentionBatchAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, string pseudonym, int limit, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         ArgumentException.ThrowIfNullOrEmpty(providerUserId);

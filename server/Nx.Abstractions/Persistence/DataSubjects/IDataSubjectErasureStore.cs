@@ -47,5 +47,5 @@ public interface IDataSubjectErasureStore
     /// the provider id becomes <paramref name="pseudonym"/> (the same token as <see cref="AnonymiseGroupSenderBatchAsync"/>); offsets are kept.
     /// Returns the rows changed.
     /// </summary>
-    Task<int> AnonymiseGroupMentionBatchAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, string pseudonym, int limit, CancellationToken ct = default);
+    Task<int> AnonymiseGroupMentionBatchAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, string pseudonym, int limit, CancellationToken ct);
 }

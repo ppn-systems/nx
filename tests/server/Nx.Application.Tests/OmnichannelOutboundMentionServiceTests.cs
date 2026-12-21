@@ -259,7 +259,7 @@ public sealed class OmnichannelOutboundMentionServiceTests
             return _service;
         }
 
-        await this.SeedMemberAsync(s_agent).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_agent, s_organization).ConfigureAwait(false);
         _store.SeedAccount(new ChannelAccountRecord
         {
             OrganizationId = s_organization,
@@ -282,14 +282,14 @@ public sealed class OmnichannelOutboundMentionServiceTests
             CreatedAt = _time.GetUtcNow(),
             UpdatedAt = _time.GetUtcNow(),
         });
-        _store.SeedConversation(this.Conversation(s_organization, s_groupId, ChannelConversationKind.Group, []), "Nhóm bán hàng");
+        _store.SeedConversation(this.Conversation(s_organization, s_groupId, ChannelConversationKind.Group, [], s_accountId), "Nhóm bán hàng");
         _store.SeedConversation(this.Conversation(s_organization, s_facebookGroupId, ChannelConversationKind.Group, [], s_facebookAccountId), "Nhóm Facebook");
-        _store.SeedConversation(this.Conversation(s_organization, s_directId, ChannelConversationKind.Direct, [s_agent.Value]), "Khách");
-        _store.SeedConversation(this.Conversation(s_organization, s_otherGroupId, ChannelConversationKind.Group, []), "Nhóm thứ hai");
+        _store.SeedConversation(this.Conversation(s_organization, s_directId, ChannelConversationKind.Direct, [s_agent.Value], s_accountId), "Khách");
+        _store.SeedConversation(this.Conversation(s_organization, s_otherGroupId, ChannelConversationKind.Group, [], s_accountId), "Nhóm thứ hai");
         _ = _store.SeedMessage(Inbound(s_groupId, "u-an", "An"));
         _ = _store.SeedMessage(Inbound(s_groupId, "pseudonym-1", string.Empty));
         _ = _store.SeedMessage(Inbound(s_otherGroupId, "u-binh", "Bình"));
-        _store.SeedConversation(this.Conversation(s_otherOrganization, s_foreignGroupId, ChannelConversationKind.Group, []), "Nhóm khác");
+        _store.SeedConversation(this.Conversation(s_otherOrganization, s_foreignGroupId, ChannelConversationKind.Group, [], s_accountId), "Nhóm khác");
         _ = _store.SeedMessage(Inbound(s_foreignGroupId, "u-foreign", "Khác") with { OrganizationId = s_otherOrganization });
         InMemoryRoutingStore routing = new(_store, _time);
         foreach (Guid accountId in new[] { s_accountId, s_facebookAccountId })
@@ -302,12 +302,12 @@ public sealed class OmnichannelOutboundMentionServiceTests
         return _service;
     }
 
-    private ConversationRecord Conversation(OrganizationId organization, Guid id, ChannelConversationKind kind, System.Collections.Generic.IReadOnlyList<Guid> assignees, Guid? accountId = null)
+    private ConversationRecord Conversation(OrganizationId organization, Guid id, ChannelConversationKind kind, System.Collections.Generic.IReadOnlyList<Guid> assignees, Guid accountId)
         => new()
         {
             OrganizationId = organization,
             Id = id,
-            ChannelAccountId = accountId ?? s_accountId,
+            ChannelAccountId = accountId,
             ContactId = Guid.CreateVersion7(),
             ProviderThreadId = "thread-" + id.ToString("N"),
             State = ConversationState.Open,
@@ -317,12 +317,12 @@ public sealed class OmnichannelOutboundMentionServiceTests
             UpdatedAt = _time.GetUtcNow(),
         };
 
-    private Task SeedMemberAsync(MemberId member, OrganizationId? organization = null)
+    private Task SeedMemberAsync(MemberId member, OrganizationId organization)
         => _identity.CreateProvisionedMemberAsync(
-            organization ?? s_organization,
+            organization,
             new MemberRecord
             {
-                OrganizationId = organization ?? s_organization,
+                OrganizationId = organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{member.Value:N}@example.test",
@@ -334,7 +334,7 @@ public sealed class OmnichannelOutboundMentionServiceTests
             [],
             new AuditLogEntry
             {
-                OrganizationId = organization ?? s_organization,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,
