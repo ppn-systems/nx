@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
@@ -44,6 +45,7 @@ public sealed partial class WorkspaceViewModel
         QuoteReplyPreview? quote = this.ActiveQuoteReply;
         bool isNote = this.IsInternalNoteMode;
         ComposerMentionTracker.MentionResolution mentions = _mentions.Resolve(normalizedBody, _cache.ActiveMembers, this.Account.MemberId, allowAll: this.IsGroupOrChannel && !this.IsOmnichannelRoom);
+        IReadOnlyList<ChannelMentionWire> channelMentions = this.IsChannelMentionComposerState ? _channelMentions.Resolve(normalizedBody) : [];
 
         this.ComposerText = string.Empty;
         this.PendingAttachments.Clear();
@@ -55,13 +57,15 @@ public sealed partial class WorkspaceViewModel
         this.IsMobileQuickRepliesOpen = false;
         this.IsMobileStickerOpen = false;
         _mentions.Clear();
+        _channelMentions.Clear();
+        this.ChannelMentionPicker.Close();
         _draftStore.Remove(room.RoomId);
         _ = _session.SaveDraftAsync(room.RoomId, null, CancellationToken.None);
 
         if (queued.Count == 0)
         {
             ChatMessageItem sent = await _session
-                .SendMessageAsync(room.RoomId, clientMsgId, normalizedBody, quote, isNote, mentions.MemberIds, mentions.MentionAll, ct)
+                .SendMessageAsync(room.RoomId, clientMsgId, normalizedBody, quote, isNote, mentions.MemberIds, mentions.MentionAll, channelMentions, ct)
                 .ConfigureAwait(true);
             if (sent.DeliveryState == MessageDeliveryState.Failed && room.IsStranger)
             {
@@ -95,6 +99,7 @@ public sealed partial class WorkspaceViewModel
                             isNote,
                             i == 0 ? mentions.MemberIds : [],
                             i == 0 && mentions.MentionAll,
+                            [],
                             ct)
                         .ConfigureAwait(true);
 
@@ -338,7 +343,7 @@ public sealed partial class WorkspaceViewModel
         }
 
         ChatMessageItem sent = await _session
-            .SendMessageAsync(room.RoomId, Guid.CreateVersion7(), body.Trim(), null, this.IsInternalNoteMode, [])
+            .SendMessageAsync(room.RoomId, Guid.CreateVersion7(), body.Trim(), null, this.IsInternalNoteMode, [], mentionAll: false, channelMentions: [])
             .ConfigureAwait(true);
         this.AppendOrReplaceMessage(room.RoomId, sent);
         this.ScrollToBottomRequested?.Invoke();
@@ -425,6 +430,8 @@ public sealed partial class WorkspaceViewModel
 
     partial void OnComposerTextChanged(string value)
     {
+        _channelMentions.OnTextChanged(value);
+        this.ChannelMentionPicker.Update(value, this.ComposerCaretIndex, _channelMentions);
         this.UpdateSuggestions(value);
         this.UpdateTypingState();
         if (!string.IsNullOrEmpty(this.SuggestedClipboardLink)
@@ -433,6 +440,27 @@ public sealed partial class WorkspaceViewModel
         {
             this.SuggestedClipboardLink = string.Empty;
         }
+    }
+
+    /// <summary>Accepts the highlighted mention candidate into the composer. Returns <see langword="false"/> when nothing was accepted.</summary>
+    public bool TryAcceptChannelMention()
+        => this.TryAcceptChannelMentionAt(this.ChannelMentionPicker.SelectedIndex);
+
+    /// <summary>Accepts the mention candidate at <paramref name="index"/> into the composer (a click).</summary>
+    public bool TryAcceptChannelMentionAt(int index)
+        => this.ApplyChannelMention(this.ChannelMentionPicker.TryAcceptAt(index, this.ComposerText, _channelMentions, out string newText, out int newCaret), newText, newCaret);
+
+    private bool ApplyChannelMention(bool accepted, string newText, int newCaret)
+    {
+        if (!accepted)
+        {
+            return false;
+        }
+
+        this.ComposerCaretIndex = newCaret;
+        this.ComposerText = newText;
+        this.FocusComposerRequested?.Invoke();
+        return true;
     }
 
     private void StartQuoteReply(Guid messageId, Guid senderId, string authorName, string body)
@@ -502,7 +530,7 @@ public sealed partial class WorkspaceViewModel
             text,
             this.IsOmnichannelRoom,
             _prefs.EnableQuickReplySuggestions,
-            _prefs.EnableMentionSuggestions,
+            _prefs.EnableMentionSuggestions && !this.IsOmnichannelRoom,
             _cache.QuickReplies,
             _cache.ActiveMembers,
             this.Account.MemberId,
@@ -541,6 +569,7 @@ public sealed partial class WorkspaceViewModel
 
     private void RestoreDraftForRoom(Guid roomId)
     {
+        this.ChannelMentionPicker.SetConversation(roomId);
         if (_prefs.AutoRestoreDrafts && _draftStore.TryGet(roomId, out RoomDraftState? draft) && draft is not null)
         {
             this.ComposerText = draft.Text;
@@ -557,6 +586,8 @@ public sealed partial class WorkspaceViewModel
         this.HasSuggestions = false;
         this.Suggestions.Clear();
         _mentions.Clear();
+        _channelMentions.Reset(this.ComposerText);
+        this.ChannelMentionPicker.Close();
     }
 
     private RateLimitBannerViewModel? _rateLimit;

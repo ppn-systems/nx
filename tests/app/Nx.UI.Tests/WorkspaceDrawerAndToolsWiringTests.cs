@@ -63,7 +63,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
             .Returns(Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((
                 OpStatus.Ok,
                 new RoomBoardEntryItem { ItemId = Guid.NewGuid(), RoomId = ChannelVmFixture.Room, AuthorId = Guid.NewGuid(), AuthorName = "A", Title = "t" })));
-        _ = session.SendMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _ = session.SendMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(new ChatMessageItem
             {
                 MessageId = Guid.NewGuid(),
@@ -118,7 +118,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
 
             _ = await session.Received(1).UpsertRoomBoardItemAsync(
                 Guid.Empty, ChannelVmFixture.Room, RoomBoardItemKind.Note, "Nhắc", string.Empty, null, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default).ConfigureAwait(true);
+            _ = await session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
 
             vm.SetInternalNoteModeCommand.Execute(null);
             vm.QuickBoardModal.OpenNoteCommand.Execute(null);
@@ -126,7 +126,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
             await vm.QuickBoardModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await session.Received(1).SendMessageAsync(
-                ChannelVmFixture.Room, Arg.Any<Guid>(), "Ghi chú", Arg.Any<QuoteReplyPreview?>(), true, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+                ChannelVmFixture.Room, Arg.Any<Guid>(), "Ghi chú", Arg.Any<QuoteReplyPreview?>(), true, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -145,7 +145,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
             await vm.SendContactModal.Candidates[0].StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.False(vm.SendContactModal.IsOpen);
-            _ = await blocked.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default).ConfigureAwait(true);
+            _ = await blocked.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
         }
 
         await RunShowcaseAsync(async (chat, _, loc) =>

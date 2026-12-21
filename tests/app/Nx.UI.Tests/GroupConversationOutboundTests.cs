@@ -204,7 +204,7 @@ public sealed class GroupConversationOutboundTests
 
             _ = await h.Session.Received(1).SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), "ok", quote, Arg.Any<bool>(),
-                Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+                Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 

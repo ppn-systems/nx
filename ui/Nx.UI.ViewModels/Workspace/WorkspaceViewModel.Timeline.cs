@@ -245,7 +245,9 @@ public sealed partial class WorkspaceViewModel
                         forwardedBody,
                         quoteReply: null,
                         isInternalNote: false,
-                        mentionIds: []).ConfigureAwait(true);
+                        mentionIds: [],
+                        mentionAll: false,
+                        channelMentions: []).ConfigureAwait(true);
                     this.AppendOrReplaceMessage(targetRoomId, sent);
                 }
             }
@@ -258,7 +260,9 @@ public sealed partial class WorkspaceViewModel
                     descriptionText,
                     quoteReply: null,
                     isInternalNote: false,
-                    mentionIds: []).ConfigureAwait(true);
+                    mentionIds: [],
+                    mentionAll: false,
+                    channelMentions: []).ConfigureAwait(true);
                 this.AppendOrReplaceMessage(targetRoomId, note);
             }
         }

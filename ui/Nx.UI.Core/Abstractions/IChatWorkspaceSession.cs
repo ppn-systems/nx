@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Models;
 
 namespace Nx.UI.Core.Abstractions;
@@ -33,6 +34,15 @@ public interface IChatWorkspaceSession : IAsyncDisposable
     Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default);
 
     /// <summary>Sends a message, inline quote-reply, or omnichannel internal note.</summary>
+    /// <param name="roomId">Target room.</param>
+    /// <param name="clientMessageId">Client-generated id used to dedupe retries.</param>
+    /// <param name="body">Message text.</param>
+    /// <param name="quoteReply">Inline quote-reply preview, if any.</param>
+    /// <param name="isInternalNote">True for an omnichannel internal note.</param>
+    /// <param name="mentionIds">Internal-chat member ids mentioned in <paramref name="body"/>.</param>
+    /// <param name="mentionAll">True when the internal-chat message mentions everyone.</param>
+    /// <param name="channelMentions">Outbound @mention spans over <paramref name="body"/> for omnichannel conversations; empty for internal rooms and notes.</param>
+    /// <param name="ct">Cancellation token.</param>
     Task<ChatMessageItem> SendMessageAsync(
         Guid roomId,
         Guid clientMessageId,
@@ -40,7 +50,8 @@ public interface IChatWorkspaceSession : IAsyncDisposable
         QuoteReplyPreview? quoteReply,
         bool isInternalNote,
         IReadOnlyList<Guid> mentionIds,
-        bool mentionAll = false,
+        bool mentionAll,
+        IReadOnlyList<ChannelMentionWire> channelMentions,
         CancellationToken ct = default);
 
     /// <summary>Toggles an emoji reaction on a message.</summary>

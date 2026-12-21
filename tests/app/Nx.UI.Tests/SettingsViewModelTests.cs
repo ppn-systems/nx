@@ -11,6 +11,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -565,9 +566,10 @@ public sealed class SettingsViewModelTests
             QuoteReplyPreview? quoteReply,
             bool isInternalNote,
             System.Collections.Generic.IReadOnlyList<Guid> mentionIds,
-            bool mentionAll = false,
+            bool mentionAll,
+            System.Collections.Generic.IReadOnlyList<ChannelMentionWire> channelMentions,
             CancellationToken ct = default)
-            => _inner.SendMessageAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, mentionIds, mentionAll, ct);
+            => _inner.SendMessageAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, mentionIds, mentionAll, channelMentions, ct);
 
         public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ReactionSummaryItem>> ToggleReactionAsync(
             Guid roomId,

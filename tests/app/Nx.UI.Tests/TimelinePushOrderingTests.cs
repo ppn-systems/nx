@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -88,6 +89,7 @@ public sealed class TimelinePushOrderingTests
                     Arg.Any<bool>(),
                     Arg.Any<IReadOnlyList<Guid>>(),
                     Arg.Any<bool>(),
+                    Arg.Any<IReadOnlyList<ChannelMentionWire>>(),
                     Arg.Any<CancellationToken>())
                 .Returns(ci => Task.FromResult(Msg(5, "mine", isMine: true, clientMessageId: ci.ArgAt<Guid>(1))));
             h.Raise(Msg(6));

@@ -432,6 +432,21 @@
   <data name="GroupParticipantsPartialHint" xml:space="preserve">
     <value>The list shows people who have messaged in this group.</value>
   </data>
+  <data name="ChannelMentionPickerAccessibleName" xml:space="preserve">
+    <value>Mention suggestions</value>
+  </data>
+  <data name="ChannelMentionNoMatch" xml:space="preserve">
+    <value>Nobody matches.</value>
+  </data>
+  <data name="ChannelMentionLoading" xml:space="preserve">
+    <value>Loading the list...</value>
+  </data>
+  <data name="ChannelMentionLoadFailed" xml:space="preserve">
+    <value>Could not load the list.</value>
+  </data>
+  <data name="ChannelMentionLimitFormat" xml:space="preserve">
+    <value>A message can mention at most {0} people.</value>
+  </data>
   <data name="FilterAll" xml:space="preserve">
     <value>All</value>
   </data>

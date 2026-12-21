@@ -61,7 +61,7 @@ public sealed partial class GroupParticipantsPanelStructureTests
     {
         string[] allowed =
         [
-            "GroupParticipantsViewModel.cs", "GroupParticipantSessionService.cs", "IGroupParticipantClient.cs",
+            "GroupParticipantsViewModel.cs", "ChannelMentionPickerViewModel.cs", "GroupParticipantSessionService.cs", "IGroupParticipantClient.cs",
             "IOmnichannelWorkspaceSession.cs", "ShowcaseWorkspaceSession.Omnichannel.cs", "SocketWorkspaceSession.cs", "WorkspaceViewModel.cs",
         ];
         List<string> offenders = [];
