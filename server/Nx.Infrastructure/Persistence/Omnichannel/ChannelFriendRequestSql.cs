@@ -83,16 +83,22 @@ internal static class ChannelFriendRequestSql
         """;
 
     // One statement: the undo row and its send row move to Withdrawn together, so a crash cannot leave one without the other.
+    // An undo row the Host sweep already expired (Failed, error_code 'expired') while the provider call was in flight still withdraws
+    // the send row, but keeps its own Failed/expired status. The cap and cooldown count send rows, so this never changes them.
     internal const string CompleteUndo = """
-        WITH undone AS (
+        WITH undo AS (
+            SELECT id, related_request_id
+            FROM omni_channel_friend_request
+            WHERE organization_id = $1 AND id = $2 AND kind = $5 AND (status = $6 OR error_code = 'expired')),
+        undone AS (
             UPDATE omni_channel_friend_request
             SET status = $3, updated_at = $4
             WHERE organization_id = $1 AND id = $2 AND kind = $5 AND status = $6
-            RETURNING related_request_id)
+            RETURNING id)
         UPDATE omni_channel_friend_request t
         SET status = $3, updated_at = $4
-        FROM undone
-        WHERE t.organization_id = $1 AND t.id = undone.related_request_id AND t.kind = $7 AND t.status = $8;
+        FROM undo
+        WHERE t.organization_id = $1 AND t.id = undo.related_request_id AND t.kind = $7 AND t.status = $8;
         """;
 
     internal const string SetOutcome = """

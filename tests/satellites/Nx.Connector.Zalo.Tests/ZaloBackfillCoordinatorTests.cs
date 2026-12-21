@@ -286,52 +286,41 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     [Fact]
     public async Task Request_RacingDispose_NeverThrowsAndReleasesTheSlot()
     {
-        int unobserved = 0;
-        void OnUnobserved(object? sender, UnobservedTaskExceptionEventArgs e) => _ = Interlocked.Increment(ref unobserved);
-        TaskScheduler.UnobservedTaskException += OnUnobserved;
-        try
+        for (int i = 0; i < 200; i++)
         {
-            for (int i = 0; i < 200; i++)
-            {
+            RecordingLogger logger = new();
 #pragma warning disable CA2000 // Disposed by the racing dispose task below; that disposal is the subject of the test.
-                ZaloBackfillCoordinator racer = new(
-                    Guid.CreateVersion7(),
-                    _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]),
-                    static (_, _) => Task.FromResult(InboundOutcome.Enqueued),
-                    static () => 0,
-                    new FakeTimeProvider(s_start),
-                    NullLogger.Instance);
+            ZaloBackfillCoordinator racer = new(
+                Guid.CreateVersion7(),
+                _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]),
+                static (_, _) => Task.FromResult(InboundOutcome.Enqueued),
+                static () => 0,
+                new FakeTimeProvider(s_start),
+                logger);
 #pragma warning restore CA2000
-                using ManualResetEventSlim gate = new(false);
-                Task request = Task.Run(() =>
-                {
-                    gate.Wait();
-                    _ = racer.Request(ZaloBackfillTrigger.Login);
-                });
-                Task dispose = Task.Run(async () =>
-                {
-                    gate.Wait();
-                    await racer.DisposeAsync().ConfigureAwait(false);
-                });
-                gate.Set();
-                await Task.WhenAll(request, dispose).WaitAsync(s_wait).ConfigureAwait(true);
+            TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task request = Task.Run(async () =>
+            {
+                await gate.Task.ConfigureAwait(false);
+                _ = racer.Request(ZaloBackfillTrigger.Login);
+            });
+            Task dispose = Task.Run(async () =>
+            {
+                await gate.Task.ConfigureAwait(false);
+                await racer.DisposeAsync().ConfigureAwait(false);
+            });
+            gate.SetResult();
+            await Task.WhenAll(request, dispose).WaitAsync(s_wait).ConfigureAwait(true);
 
-                Task? current = racer.Current;
-                if (current is not null)
-                {
-                    await current.WaitAsync(s_wait).ConfigureAwait(true);
-                }
-
-                Assert.False(racer.Request(ZaloBackfillTrigger.Login));
+            Task? current = racer.Current;
+            if (current is not null)
+            {
+                await current.WaitAsync(s_wait).ConfigureAwait(true);
             }
 
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            Assert.Equal(0, Volatile.Read(ref unobserved));
-        }
-        finally
-        {
-            TaskScheduler.UnobservedTaskException -= OnUnobserved;
+            Assert.Equal(0, logger.ErrorCount);
+            Assert.False(racer.Request(ZaloBackfillTrigger.Login));
+            Assert.Equal(0, logger.ErrorCount);
         }
     }
 
@@ -365,4 +354,29 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
 
     private Task PassEndsAsync()
         => WaitForAsync(() => _coordinator.Current is not { IsCompleted: false });
+
+    private sealed class RecordingLogger : Microsoft.Extensions.Logging.ILogger
+    {
+        private int _errors;
+
+        public int ErrorCount => Volatile.Read(ref _errors);
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            Microsoft.Extensions.Logging.LogLevel logLevel,
+            Microsoft.Extensions.Logging.EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel >= Microsoft.Extensions.Logging.LogLevel.Error)
+            {
+                _ = Interlocked.Increment(ref _errors);
+            }
+        }
+    }
 }
