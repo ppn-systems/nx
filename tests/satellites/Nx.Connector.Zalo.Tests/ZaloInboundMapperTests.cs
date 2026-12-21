@@ -14,6 +14,7 @@ using Nx.Satellites.Http;
 using Nx.Satellites.Media;
 using Nx.Satellites.TestDoubles;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -142,6 +143,37 @@ public sealed class ZaloInboundMapperTests
         Assert.Equal(InboundOutcome.Enqueued, outcome);
         ZaloInboundPayload payload = JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!;
         Assert.Equal("xin chào", payload.Text);
+    }
+
+    [Fact]
+    public async Task GroupHistoryEntry_ProducesTheSamePayloadSenderFieldsAsALiveGroupFrame()
+    {
+        OrganizationId organization = OrganizationId.NewVersion7();
+        Guid account = Guid.CreateVersion7();
+        ZaloMessageEvent live = TestData.Message("g-1", ZaloThreadType.Group, uidFrom: "u-7", displayName: "Lan");
+        ZaloHistoryMessage history = new("g-1", "cli-g-1", "thread-1", true, "u-7", "Lan", "xin chào", "webchat", 1700000000000L, false);
+
+        (string liveKey, ZaloInboundPayload livePayload) = await StoreAsync(live).ConfigureAwait(true);
+        (string historyKey, ZaloInboundPayload historyPayload) = await StoreAsync(ZaloInboundMapper.FromHistory(history)).ConfigureAwait(true);
+
+        Assert.Equal("msg:g-1", liveKey);
+        Assert.Equal(liveKey, historyKey);
+        Assert.True(historyPayload.IsGroup);
+        Assert.Equal(livePayload.ThreadId, historyPayload.ThreadId);
+        Assert.Equal(livePayload.UidFrom, historyPayload.UidFrom);
+        Assert.Equal(livePayload.DisplayName, historyPayload.DisplayName);
+        Assert.Equal(livePayload.MsgId, historyPayload.MsgId);
+
+        async Task<(string, ZaloInboundPayload)> StoreAsync(ZaloMessageEvent message)
+        {
+            IInboundEventStore store = Substitute.For<IInboundEventStore>();
+            string? key = null;
+            string? json = null;
+            _ = store.TryEnqueueInboundEventAsync(organization, account, Arg.Do<string>(k => key = k), Arg.Do<string>(j => json = j), Arg.Any<CancellationToken>()).Returns(true);
+            ZaloInboundMapper mapper = new(store, NullLogger.Instance);
+            Assert.Equal(InboundOutcome.Enqueued, await mapper.HandleAsync(organization, account, message, default).ConfigureAwait(true));
+            return (key!, JsonSerializer.Deserialize(json!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!);
+        }
     }
 
     [Fact]

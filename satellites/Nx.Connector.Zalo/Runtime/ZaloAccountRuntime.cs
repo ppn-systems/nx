@@ -155,7 +155,8 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 (e, t) => _services.Inbound.HandleAsync(_organizationId, _channelAccountId, e, t, _session),
                 () => _messages.Reader.Count,
                 _services.Time,
-                _services.Logger);
+                _services.Logger,
+                (groupId, t) => listener.GetGroupHistoryAsync(loggedIn, groupId, ZaloBackfillPolicy.MaxEventsPerGroup, t));
             _coordinator = coordinator;
 
             messageTask = Task.Run(() => this.ReadMessagesAsync(ct), CancellationToken.None);
@@ -321,7 +322,15 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 if (outcome is InboundOutcome.Enqueued or InboundOutcome.Duplicate or InboundOutcome.SkippedHistory
                     && long.TryParse(message.TimestampMs, NumberStyles.None, CultureInfo.InvariantCulture, out long ts))
                 {
-                    _coordinator?.NoteStored(message.ThreadId ?? string.Empty, ts);
+                    string threadId = message.ThreadId ?? string.Empty;
+                    if (ZaloThreadTypes.IsGroup(message.ThreadType))
+                    {
+                        _coordinator?.NoteGroupActivity(threadId, ts);
+                    }
+                    else
+                    {
+                        _coordinator?.NoteStored(threadId, ts);
+                    }
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)

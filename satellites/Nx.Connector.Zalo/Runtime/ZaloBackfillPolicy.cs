@@ -43,6 +43,18 @@ internal static class ZaloBackfillPolicy
     /// <summary>How many times a pass re-checks a deep queue before it is dropped until the next edge.</summary>
     public const int MaxDeferrals = 5;
 
+    /// <summary>Most groups one pass fetches history for.</summary>
+    public const int MaxGroupsPerPass = 10;
+
+    /// <summary>Most history entries one group fetch hands to the inbound mapper.</summary>
+    public const int MaxEventsPerGroup = 50;
+
+    /// <summary>Most groups a runtime remembers having seen live.</summary>
+    public const int MaxTrackedGroups = 64;
+
+    /// <summary>Spacing between two per-group history calls of one pass.</summary>
+    public static readonly TimeSpan GroupCallSpacing = TimeSpan.FromSeconds(2);
+
     /// <summary>Keeps 1-1 entries inside the lookback and newer than the thread watermark; newest 200, ascending.</summary>
     public static IReadOnlyList<ZaloHistoryMessage> Select(
         IReadOnlyList<ZaloHistoryMessage>? history,
@@ -72,6 +84,43 @@ internal static class ZaloBackfillPolicy
         });
 
         return kept.Count > MaxEventsPerPass ? kept.GetRange(kept.Count - MaxEventsPerPass, MaxEventsPerPass) : kept;
+    }
+
+    /// <summary>Keeps entries of exactly the requested group inside the lookback and newer than its watermark; newest 50, ascending.</summary>
+    public static IReadOnlyList<ZaloHistoryMessage> SelectGroup(
+        IReadOnlyList<ZaloHistoryMessage>? history,
+        string groupId,
+        DateTimeOffset now,
+        Func<string, long> watermarkMsFor)
+    {
+        ArgumentNullException.ThrowIfNull(groupId);
+        ArgumentNullException.ThrowIfNull(watermarkMsFor);
+        if (history is null || history.Count == 0)
+        {
+            return [];
+        }
+
+        long oldestMs = (now - Lookback).ToUnixTimeMilliseconds();
+        long watermark = watermarkMsFor(groupId);
+        List<ZaloHistoryMessage> kept = [];
+        foreach (ZaloHistoryMessage entry in history)
+        {
+            if (entry.IsGroup
+                && string.Equals(entry.ThreadId, groupId, StringComparison.Ordinal)
+                && entry.Timestamp >= oldestMs
+                && entry.Timestamp > watermark)
+            {
+                kept.Add(entry);
+            }
+        }
+
+        kept.Sort(static (a, b) =>
+        {
+            int byTime = a.Timestamp.CompareTo(b.Timestamp);
+            return byTime != 0 ? byTime : string.CompareOrdinal(a.MsgId, b.MsgId);
+        });
+
+        return kept.Count > MaxEventsPerGroup ? kept.GetRange(kept.Count - MaxEventsPerGroup, MaxEventsPerGroup) : kept;
     }
 
     /// <summary>The wait after a blocked fetch: 2, 4, 8, 16, 30, 30 ... minutes.</summary>

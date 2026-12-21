@@ -26,6 +26,8 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     private readonly FakeTimeProvider _time = new(s_start);
     private readonly ConcurrentQueue<string> _handled = new();
     private readonly ZaloBackfillCoordinator _coordinator;
+    private readonly ConcurrentQueue<string> _groupFetches = new();
+    private Func<string, int, Task<IReadOnlyList<ZaloHistoryMessage>>> _fetchGroup;
     private int _fetches;
     private int _depth;
     private int _depthChecks;
@@ -35,6 +37,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     public ZaloBackfillCoordinatorTests()
     {
         _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>(History(2));
+        _fetchGroup = static (_, _) => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]);
         _coordinator = new ZaloBackfillCoordinator(
             Guid.CreateVersion7(),
             ct => this.FetchAsync(),
@@ -49,7 +52,12 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
                 return Volatile.Read(ref _depth);
             },
             _time,
-            NullLogger.Instance);
+            NullLogger.Instance,
+            (g, ct) =>
+            {
+                _groupFetches.Enqueue(g);
+                return _fetchGroup(g, _groupFetches.Count);
+            });
     }
 
     public ValueTask DisposeAsync() => _coordinator.DisposeAsync();
@@ -296,7 +304,8 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
                 static (_, _) => Task.FromResult(InboundOutcome.Enqueued),
                 static () => 0,
                 new FakeTimeProvider(s_start),
-                logger);
+                logger,
+                static (_, _) => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]));
 #pragma warning restore CA2000
             TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
             Task request = Task.Run(async () =>
@@ -324,11 +333,213 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         }
     }
 
+    [Fact]
+    public async Task GroupPhase_FetchesOnlyTrackedGroups_NewestActivityFirst_CappedAtTen()
+    {
+        _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]);
+        for (int i = 1; i <= 12; i++)
+        {
+            _coordinator.NoteGroupActivity("g" + i.ToString(CultureInfo.InvariantCulture), 1000 + i);
+        }
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await this.DrivePassAsync().ConfigureAwait(true);
+
+        Assert.Equal(["g12", "g11", "g10", "g9", "g8", "g7", "g6", "g5", "g4", "g3"], [.. _groupFetches]);
+        Assert.DoesNotContain("never-noted", _groupFetches);
+    }
+
+    [Fact]
+    public async Task GroupPhase_SpacesCallsByTwoSeconds()
+    {
+        _coordinator.NoteGroupActivity("g1", 2000);
+        _coordinator.NoteGroupActivity("g2", 1000);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await WaitForAsync(() => _groupFetches.Count == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(2)).ConfigureAwait(true);
+        _ = Assert.Single(_groupFetches);
+        _time.Advance(TimeSpan.FromSeconds(2));
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        Assert.Equal(["g1", "g2"], [.. _groupFetches]);
+    }
+
+    [Fact]
+    public async Task GroupPhase_DuplicateOutcome_IsCountedAndNotReHandled()
+    {
+        _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]);
+        _fetchGroup = (_, _) => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([Entry("gm1", 0, "g1", true)]);
+        _handle = static _ => Task.FromResult(InboundOutcome.Duplicate);
+        _coordinator.NoteGroupActivity("g1", 5);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Login);
+        await this.DrivePassAsync().ConfigureAwait(true);
+        Assert.Equal(["gm1"], [.. _handled]);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await this.DrivePassAsync().ConfigureAwait(true);
+
+        Assert.Equal(["gm1"], [.. _handled]);
+        Assert.Equal(2, _groupFetches.Count);
+    }
+
+    [Fact]
+    public async Task GroupPhase_429_BacksOffTwoMinutes_ThenRetriesOnce_ThenEndsPhase()
+    {
+        _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]);
+        _fetchGroup = static (_, _) => throw new System.Net.Http.HttpRequestException("x", null, System.Net.HttpStatusCode.TooManyRequests);
+        _coordinator.NoteGroupActivity("g1", 2000);
+        _coordinator.NoteGroupActivity("g2", 1000);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await WaitForAsync(() => _groupFetches.Count == 1 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
+        _time.Advance(TimeSpan.FromMinutes(2));
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        Assert.Equal(["g1", "g1"], [.. _groupFetches]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GroupPhase_Forbidden403AndPlainZaloApiException_DoNotBackOff_SkipGroupOnly(bool http403)
+    {
+        _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]);
+        _fetchGroup = (_, _) => http403
+            ? throw new System.Net.Http.HttpRequestException("x", null, System.Net.HttpStatusCode.Forbidden)
+            : throw new ZaloApiException("blocked", 114);
+        _coordinator.NoteGroupActivity("g1", 2000);
+        _coordinator.NoteGroupActivity("g2", 1000);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await this.DrivePassAsync().ConfigureAwait(true);
+
+        Assert.Equal(["g1", "g2"], [.. _groupFetches]);
+    }
+
+    [Fact]
+    public async Task GroupPhase_OtherFailure_SkipsGroup_ContinuesWithNext()
+    {
+        _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]);
+        _fetchGroup = (g, _) => g == "g1"
+            ? throw new TimeoutException()
+            : Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([Entry("gm2", 0, "g2", true)]);
+        _coordinator.NoteGroupActivity("g1", 2000);
+        _coordinator.NoteGroupActivity("g2", 1000);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await this.DrivePassAsync().ConfigureAwait(true);
+
+        Assert.Equal(["g1", "g2"], [.. _groupFetches]);
+        Assert.Equal(["gm2"], [.. _handled]);
+    }
+
+    [Fact]
+    public async Task GroupPhase_DeepLiveQueue_DefersBeforeEachFetch()
+    {
+        _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]);
+        _coordinator.NoteGroupActivity("g1", 2000);
+        _coordinator.NoteGroupActivity("g2", 1000);
+        _fetchGroup = (_, n) =>
+        {
+            if (n == 1)
+            {
+                Volatile.Write(ref _depth, 600);
+            }
+
+            return Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]);
+        };
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await WaitForAsync(() => _groupFetches.Count == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        _ = Assert.Single(_groupFetches);
+        Volatile.Write(ref _depth, 0);
+        _time.Advance(TimeSpan.FromSeconds(60));
+        await this.DrivePassAsync().ConfigureAwait(true);
+
+        Assert.Equal(["g1", "g2"], [.. _groupFetches]);
+    }
+
+    [Fact]
+    public async Task GroupPhase_NotRunWhenDirectPhaseFails()
+    {
+        _fetch = _ => throw new TimeoutException();
+        _coordinator.NoteGroupActivity("g1", 2000);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        _time.Advance(TimeSpan.FromSeconds(60));
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        Assert.Equal(2, _fetches);
+        Assert.Empty(_groupFetches);
+    }
+
+    [Fact]
+    public async Task GroupPhase_EmptyGroupHistory_HandlesNothingAndKeepsDirectResult()
+    {
+        _coordinator.NoteGroupActivity("g1", 2000);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await this.DrivePassAsync().ConfigureAwait(true);
+
+        Assert.Equal(["g1"], [.. _groupFetches]);
+        Assert.Equal(["m000", "m001"], [.. _handled]);
+    }
+
+    [Fact]
+    public void Constructor_NullGroupFetch_Throws()
+        => _ = Assert.Throws<ArgumentNullException>(() => new ZaloBackfillCoordinator(
+            Guid.CreateVersion7(),
+            static _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]),
+            static (_, _) => Task.FromResult(InboundOutcome.Enqueued),
+            static () => 0,
+            _time,
+            NullLogger.Instance,
+            null!));
+
+    [Fact]
+    public async Task NoteGroupActivity_BoundedAtSixtyFourGroups_EvictsOldest()
+    {
+        _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]);
+        for (int i = 1; i <= 70; i++)
+        {
+            _coordinator.NoteGroupActivity("g" + i.ToString(CultureInfo.InvariantCulture), 1000 + i);
+        }
+
+        // Evicted groups (g1..g6) are no longer tracked: re-noting g1 as the oldest entry is the only way it returns.
+        _coordinator.NoteGroupActivity("g1", 10);
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await this.DrivePassAsync().ConfigureAwait(true);
+
+        Assert.DoesNotContain("g1", _groupFetches);
+        Assert.Equal("g70", _groupFetches.First());
+    }
+
+    // Advances the fake clock whenever the pass waits, until it ends.
+    private async Task DrivePassAsync()
+    {
+        async Task Loop()
+        {
+            while (_coordinator.Current is { IsCompleted: false })
+            {
+                if (_coordinator.PendingDelay is { } delay)
+                {
+                    _time.Advance(delay);
+                }
+
+                await Task.Yield();
+            }
+        }
+
+        await Loop().WaitAsync(s_wait).ConfigureAwait(false);
+    }
+
     private static long Ms(TimeSpan ago) => (s_start - ago).ToUnixTimeMilliseconds();
 
     // Entries sit one hour back, one millisecond apart, so they are inside the 72 h lookback.
-    private static ZaloHistoryMessage Entry(string id, int offsetMs, string thread = "thread-1")
-        => ZaloBackfillPolicyTests.Entry(id, Ms(TimeSpan.FromHours(1)) + offsetMs, thread);
+    private static ZaloHistoryMessage Entry(string id, int offsetMs, string thread = "thread-1", bool group = false)
+        => ZaloBackfillPolicyTests.Entry(id, Ms(TimeSpan.FromHours(1)) + offsetMs, thread, group);
 
     private static IReadOnlyList<ZaloHistoryMessage> History(int count)
         => [.. Enumerable.Range(0, count).Select(static i => Entry("m" + i.ToString("D3", CultureInfo.InvariantCulture), i))];

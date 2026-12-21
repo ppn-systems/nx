@@ -52,6 +52,62 @@ public sealed class ZaloBackfillStructureTests
         Assert.Equal(1, runtime.Split("GetLastMessagesAsync", StringSplitOptions.None).Length - 1);
     }
 
+    [Fact]
+    public void GetGroupHistoryAsync_IsCalledOnce_InTheRuntime_AndNowhereElseInTheConnector()
+    {
+        string[] owners = Directory
+            .EnumerateFiles(Path.Combine(RepositoryLayout.Root, "satellites", "Nx.Connector.Zalo"), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                && !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            .Where(f => File.ReadAllText(f).Contains("GetGroupHistoryAsync", StringComparison.Ordinal))
+            .Select(Path.GetFileName)
+            .ToArray()!;
+
+        Assert.Equal(["ZaloAccountRuntime.cs"], owners);
+        string runtime = Read(Root + "Runtime/ZaloAccountRuntime.cs");
+        Assert.Equal(1, runtime.Split("GetGroupHistoryAsync", StringSplitOptions.None).Length - 1);
+    }
+
+    [Theory]
+    [InlineData("GetCloudMessagesAsync")]
+    [InlineData("GetAllGroupsAsync")]
+    [InlineData("ZaloGroupDirectory")]
+    public void GroupHistory_NeverUsesTheCloudPagingOrGroupListCalls_InTheCoordinatorOrPolicy(string forbidden)
+    {
+        Assert.DoesNotContain(forbidden, Read(Root + "Runtime/ZaloBackfillCoordinator.cs"), StringComparison.Ordinal);
+        Assert.DoesNotContain(forbidden, Read(Root + "Runtime/ZaloBackfillPolicy.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GroupPhase_UsesTheHttp429OnlyMatcher()
+        => Assert.Contains("ZaloMarkerAccountThrottle.LooksLikeBlock(", Read(Root + "Runtime/ZaloBackfillCoordinator.cs"), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("MaxGroupsPerPass = 10")]
+    [InlineData("MaxEventsPerGroup = 50")]
+    [InlineData("MaxTrackedGroups = 64")]
+    [InlineData("FromSeconds(2)")]
+    public void GroupPhase_BoundsAreTheDocumentedOnes(string token)
+        => Assert.Contains(token, Read(Root + "Runtime/ZaloBackfillPolicy.cs"), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("groupId")]
+    [InlineData("threadId")]
+    [InlineData("text")]
+    [InlineData("name")]
+    [InlineData("senderId")]
+    [InlineData("uid")]
+    [InlineData("content")]
+    public void GroupBackfill_LogCarriesNoContent(string parameter)
+    {
+        string declaration = Read(Root + "Internal/Logging.cs")
+            .Split('\n')
+            .Single(static l => l.Contains("void BackfillGroupsCompleted(", StringComparison.Ordinal));
+
+        Assert.DoesNotContain(" " + parameter + ",", declaration, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(" " + parameter + ")", declaration, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Theory]
     [InlineData("IInboundEventStore")]
     [InlineData("TryEnqueueInboundEventAsync")]
@@ -110,7 +166,7 @@ public sealed class ZaloBackfillStructureTests
             .Split('\n')
             .Where(static l => l.Contains("public static partial void Backfill", StringComparison.Ordinal))];
 
-        Assert.Equal(4, declarations.Length);
+        Assert.Equal(5, declarations.Length);
         foreach (string declaration in declarations)
         {
             Assert.DoesNotContain(" " + parameter + ",", declaration, StringComparison.Ordinal);

@@ -122,4 +122,70 @@ public sealed class ZaloBackfillPolicyTests
         Assert.Equal(ZaloBackfillFailure.Transient, ZaloBackfillPolicy.Classify(new HttpRequestException("x")));
         Assert.Equal(ZaloBackfillFailure.Transient, ZaloBackfillPolicy.Classify(new TimeoutException()));
     }
+
+    [Fact]
+    public void Select_StillDropsGroupEntries()
+    {
+        IReadOnlyList<ZaloHistoryMessage> kept = ZaloBackfillPolicy.Select(
+            [Entry("g1", Ms(TimeSpan.FromHours(1)), "grp", group: true), Entry("d1", Ms(TimeSpan.FromHours(1)))],
+            s_now,
+            NoWatermark);
+
+        Assert.Equal(["d1"], kept.Select(static e => e.MsgId));
+    }
+
+    [Fact]
+    public void SelectGroup_DropsEntriesOfOtherThreads_AndDirectEntries()
+    {
+        long t = Ms(TimeSpan.FromHours(1));
+        IReadOnlyList<ZaloHistoryMessage> kept = ZaloBackfillPolicy.SelectGroup(
+            [Entry("a", t, "grp", group: true), Entry("b", t, "other", group: true), Entry("c", t, "grp", group: false)],
+            "grp",
+            s_now,
+            NoWatermark);
+
+        Assert.Equal(["a"], kept.Select(static e => e.MsgId));
+    }
+
+    [Fact]
+    public void SelectGroup_DropsOlderThan72Hours_AndAtOrBelowWatermark()
+    {
+        long edge = Ms(TimeSpan.FromHours(72));
+        long mark = Ms(TimeSpan.FromHours(10));
+        List<ZaloHistoryMessage> history =
+        [
+            Entry("old", edge - 1, "grp", true),
+            Entry("edge", edge, "grp", true),
+            Entry("atMark", mark, "grp", true),
+            Entry("after", mark + 1, "grp", true),
+        ];
+
+        Assert.Equal(["edge", "atMark", "after"], ZaloBackfillPolicy.SelectGroup(history, "grp", s_now, NoWatermark).Select(static e => e.MsgId));
+        Assert.Equal(["after"], ZaloBackfillPolicy.SelectGroup(history, "grp", s_now, _ => mark).Select(static e => e.MsgId));
+    }
+
+    [Fact]
+    public void SelectGroup_CapsAt50_KeepingNewest_Ascending()
+    {
+        long start = Ms(TimeSpan.FromHours(10));
+        List<ZaloHistoryMessage> history = [];
+        for (int i = 119; i >= 0; i--)
+        {
+            history.Add(Entry("m" + i.ToString("D3", System.Globalization.CultureInfo.InvariantCulture), start + i, "grp", true));
+        }
+
+        IReadOnlyList<ZaloHistoryMessage> kept = ZaloBackfillPolicy.SelectGroup(history, "grp", s_now, NoWatermark);
+
+        Assert.Equal(50, kept.Count);
+        Assert.Equal("m070", kept[0].MsgId);
+        Assert.Equal("m119", kept[^1].MsgId);
+        Assert.Equal(kept.OrderBy(static e => e.Timestamp), kept);
+    }
+
+    [Fact]
+    public void SelectGroup_NullOrEmpty_ReturnsEmpty()
+    {
+        Assert.Empty(ZaloBackfillPolicy.SelectGroup(null, "grp", s_now, NoWatermark));
+        Assert.Empty(ZaloBackfillPolicy.SelectGroup([], "grp", s_now, NoWatermark));
+    }
 }
