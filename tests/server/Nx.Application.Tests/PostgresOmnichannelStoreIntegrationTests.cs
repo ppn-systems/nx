@@ -738,6 +738,29 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GroupContactAvatar_IsStoredByTheGroupIdentityKey_AndIsOrganizationScoped()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("gavatar-a").ConfigureAwait(true);
+        (OrganizationId otherOrganization, _) = await this.SeedAccountAsync("gavatar-b").ConfigureAwait(true);
+        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewGroupInbound(account, "g-av", "m1", "u-1", "Lan", "hi", 5)).ConfigureAwait(true);
+        StorageObjectId media = StorageObjectId.NewVersion7();
+        await _stores.Media.InsertOmniMediaObjectAsync(organization, NewMedia(organization, media, StorageObjectPurpose.OmniMedia, "image/jpeg")).ConfigureAwait(true);
+
+        ContactAvatarState? state = await _stores.ContactAvatars.GetContactAvatarStateAsync(organization, account, GroupIdentityKey.For("g-av")).ConfigureAwait(true);
+        Assert.NotNull(state);
+        Assert.Null(state.SourceHash);
+        Assert.Null(await _stores.ContactAvatars.GetContactAvatarStateAsync(organization, account, "g-av").ConfigureAwait(true));
+
+        Assert.False(await _stores.ContactAvatars.SetContactAvatarAsync(otherOrganization, state.ContactId, media.Value, "h0").ConfigureAwait(true));
+        Assert.True(await _stores.ContactAvatars.SetContactAvatarAsync(organization, state.ContactId, media.Value, "h1").ConfigureAwait(true));
+
+        MediaReference reference = Assert.Single(await _stores.Media.ListMediaReferencesAsync(organization, media.Value).ConfigureAwait(true));
+        Assert.Equal(account, reference.ChannelAccountId);
+        Assert.Empty(await _stores.Media.ListMediaReferencesAsync(otherOrganization, media.Value).ConfigureAwait(true));
+        Assert.NotEqual(Guid.Empty, inbound.ConversationId);
+    }
+
+    [Fact]
     public async Task GetOutboundAttachment_ReturnsTheStoredObject_ScopedToOrganization()
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("outatt-a").ConfigureAwait(true);
@@ -828,7 +851,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         {
             ChannelAccountId = account,
             ProviderThreadId = groupId,
-            ProviderUserId = "group:" + groupId,
+            ProviderUserId = GroupIdentityKey.For(groupId),
             DisplayName = "Nhóm bán hàng",
             ProviderMessageId = providerMessageId,
             Body = body,

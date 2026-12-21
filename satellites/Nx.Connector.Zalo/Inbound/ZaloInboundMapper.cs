@@ -180,6 +180,11 @@ internal sealed class ZaloInboundMapper
                 _ = _avatars.Enqueue(organizationId, channelAccountId, message.ThreadId, session);
             }
 
+            if (isGroup && _avatars is not null && meta?.AvatarUrl is { Length: > 0 } groupAvatar && !string.IsNullOrEmpty(message.ThreadId))
+            {
+                _ = _avatars.EnqueueGroup(organizationId, channelAccountId, message.ThreadId, groupAvatar);
+            }
+
             return InboundOutcome.Enqueued;
         }
 

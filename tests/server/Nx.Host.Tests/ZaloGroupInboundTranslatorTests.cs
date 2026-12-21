@@ -23,7 +23,7 @@ public sealed class ZaloGroupInboundTranslatorTests
 
         Assert.Equal(ChannelConversationKind.Group, input.Kind);
         Assert.Equal("g-1", input.ProviderThreadId);
-        Assert.Equal(ZaloInboundTranslator.GroupIdentityPrefix + "g-1", input.ProviderUserId);
+        Assert.Equal(GroupIdentityKey.For("g-1"), input.ProviderUserId);
         Assert.Equal("Nhóm bán hàng", input.DisplayName);
         Assert.Equal("u-7", input.SenderProviderUserId);
         Assert.Equal("Lan", input.SenderDisplayName);

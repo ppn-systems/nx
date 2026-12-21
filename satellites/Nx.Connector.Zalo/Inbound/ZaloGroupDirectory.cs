@@ -18,7 +18,8 @@ namespace Nx.Connector.Zalo.Inbound;
 /// <summary>The cached title and member count of one group the connected account belongs to.</summary>
 /// <param name="Name">Group title.</param>
 /// <param name="MemberCount">Member count.</param>
-internal sealed record ZaloGroupMeta(string Name, int MemberCount);
+/// <param name="AvatarUrl">Provider group picture URL from the cached list, or <see langword="null"/>; never put on the wire.</param>
+internal sealed record ZaloGroupMeta(string Name, int MemberCount, string? AvatarUrl);
 
 /// <summary>
 /// Serves group titles and member counts from one cached <see cref="ZaloGroupInfo"/> list per channel account. There is never a
@@ -119,7 +120,7 @@ internal sealed class ZaloGroupDirectory : IDisposable
             Dictionary<string, ZaloGroupMeta> map = new(groups.Count, StringComparer.Ordinal);
             foreach (ZaloGroupInfo group in groups)
             {
-                map[group.GroupId] = new ZaloGroupMeta(group.Name ?? string.Empty, group.MemberCount);
+                map[group.GroupId] = new ZaloGroupMeta(group.Name ?? string.Empty, group.MemberCount, group.AvatarUrl);
             }
 
             Volatile.Write(ref entry.State, new ListState(map, _time.GetUtcNow(), DateTimeOffset.MinValue));

@@ -330,4 +330,108 @@ public sealed class ZaloInboundMapperTests
         _ = api.Received(1).GetUserProfileAsync(Arg.Any<ZaloSession>(), "thread-1", Arg.Any<System.Threading.CancellationToken>());
         _ = api.DidNotReceive().GetUserProfileAsync(Arg.Any<ZaloSession>(), "grp-9", Arg.Any<System.Threading.CancellationToken>());
     }
+
+    private static (ZaloAvatarRefresher Avatars, IContactAvatarStore Store, IZaloSessionApi Api) GroupAvatarRig(string? avatarUrl)
+    {
+        IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
+        _ = api.GetAllGroupsAsync(Arg.Any<ZaloSession>(), Arg.Any<System.Threading.CancellationToken>())
+            .Returns([new ZaloGroupInfo("thread-1", "Nhóm bán hàng", avatarUrl, 42, "o")]);
+        IContactAvatarStore avatarStore = Substitute.For<IContactAvatarStore>();
+        if (avatarUrl is not null)
+        {
+            _ = avatarStore.GetContactAvatarStateAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<System.Threading.CancellationToken>())
+                .Returns(new ContactAvatarState(Guid.CreateVersion7(), ZaloAvatarRefresher.HashSource(avatarUrl)));
+        }
+
+        ZaloMediaRehoster rehoster = new(
+            new GuardedMediaDownloader(["zadn.vn"], 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, new ScriptedHandler(), (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
+            Substitute.For<IMediaBlobStore>(),
+            Substitute.For<IMediaObjectStore>(),
+            TimeProvider.System,
+            NullLogger.Instance);
+        return (new ZaloAvatarRefresher(avatarStore, api, rehoster, TimeProvider.System, NullLogger.Instance), avatarStore, api);
+    }
+
+    private static async Task WaitForLookupsAsync(IContactAvatarStore store, int expected)
+    {
+        for (int i = 0; i < 200 && store.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IContactAvatarStore.GetContactAvatarStateAsync)) < expected; i++)
+        {
+            await Task.Delay(20).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task GroupEvent_WithAvatarInTheDirectory_EnqueuesOneGroupAvatarJob()
+    {
+        (IInboundEventStore store, _) = CapturingStore();
+        (ZaloAvatarRefresher avatars, IContactAvatarStore avatarStore, IZaloSessionApi api) = GroupAvatarRig("https://s120-ava-talk.zadn.vn/g/1.jpg?ts=1");
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
+        ZaloSession session = TestData.Session(TestData.Material());
+        OrganizationId organization = OrganizationId.NewVersion7();
+        Guid account = Guid.CreateVersion7();
+        using System.Threading.CancellationTokenSource cts = new();
+        Task worker = avatars.RunAsync(cts.Token);
+
+        _ = await mapper.HandleAsync(organization, account, TestData.Message(type: ZaloThreadType.Group), default, session).ConfigureAwait(true);
+        await WaitForLookupsAsync(avatarStore, 1).ConfigureAwait(true);
+        _ = await mapper.HandleAsync(organization, account, TestData.Message(type: ZaloThreadType.Group), default, session).ConfigureAwait(true);
+        await Task.Delay(200).ConfigureAwait(true);
+        await cts.CancelAsync().ConfigureAwait(true);
+        await worker.ConfigureAwait(true);
+
+        _ = avatarStore.Received(1).GetContactAvatarStateAsync(organization, account, "group:thread-1", Arg.Any<System.Threading.CancellationToken>());
+        _ = api.DidNotReceiveWithAnyArgs().GetUserProfileAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task GroupEvent_WithoutAvatar_EnqueuesNothing()
+    {
+        (IInboundEventStore store, _) = CapturingStore();
+        (ZaloAvatarRefresher avatars, IContactAvatarStore avatarStore, IZaloSessionApi api) = GroupAvatarRig(null);
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
+        using System.Threading.CancellationTokenSource cts = new();
+        Task worker = avatars.RunAsync(cts.Token);
+
+        _ = await mapper.HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), TestData.Message(type: ZaloThreadType.Group), default, TestData.Session(TestData.Material())).ConfigureAwait(true);
+        await Task.Delay(200).ConfigureAwait(true);
+        await cts.CancelAsync().ConfigureAwait(true);
+        await worker.ConfigureAwait(true);
+
+        _ = avatarStore.DidNotReceiveWithAnyArgs().GetContactAvatarStateAsync(default, default, default!, default);
+    }
+
+    [Fact]
+    public async Task GroupEvent_WithoutRefresher_StillEnqueuesTheInboundEvent()
+    {
+        (IInboundEventStore store, Func<string?> captured) = CapturingStore();
+        (_, _, IZaloSessionApi api) = GroupAvatarRig("https://s120-ava-talk.zadn.vn/g/1.jpg?ts=1");
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, avatars: null, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
+
+        InboundOutcome outcome = await mapper
+            .HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), TestData.Message(type: ZaloThreadType.Group), default, TestData.Session(TestData.Material()))
+            .ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.Enqueued, outcome);
+        Assert.NotNull(captured());
+    }
+
+    [Fact]
+    public async Task DirectEvent_StillEnqueuesTheContactAvatar_NotTheGroupPath()
+    {
+        (IInboundEventStore store, _) = CapturingStore();
+        (ZaloAvatarRefresher avatars, IContactAvatarStore avatarStore, IZaloSessionApi api) = GroupAvatarRig("https://s120-ava-talk.zadn.vn/g/1.jpg?ts=1");
+        _ = api.GetUserProfileAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<System.Threading.CancellationToken>())
+            .Returns(new ZaloUserProfile("thread-1", "X", string.Empty));
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
+        using System.Threading.CancellationTokenSource cts = new();
+        Task worker = avatars.RunAsync(cts.Token);
+
+        _ = await mapper.HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), TestData.Message(), default, TestData.Session(TestData.Material())).ConfigureAwait(true);
+        await WaitForLookupsAsync(avatarStore, 1).ConfigureAwait(true);
+        await cts.CancelAsync().ConfigureAwait(true);
+        await worker.ConfigureAwait(true);
+
+        _ = avatarStore.Received(1).GetContactAvatarStateAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), "thread-1", Arg.Any<System.Threading.CancellationToken>());
+        _ = api.Received(1).GetUserProfileAsync(Arg.Any<ZaloSession>(), "thread-1", Arg.Any<System.Threading.CancellationToken>());
+    }
 }

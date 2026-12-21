@@ -144,11 +144,38 @@ public sealed class GroupConversationMapperTests
             GroupMemberCount = 5,
         };
 
+    [Fact]
+    public void MapConversation_Group_CarriesTheContactAvatarObjectId()
+    {
+        Guid avatar = Guid.Parse("01930000-0000-7000-8000-00000000e777");
+
+        ConversationRoomItem room = MapGroupWithAvatar(avatar);
+
+        Assert.True(room.IsGroup);
+        Assert.Equal(avatar, room.AvatarObjectId);
+    }
+
+    [Fact]
+    public void MapConversation_Group_WithoutAvatar_HasEmptyAvatarObjectId()
+    {
+        ConversationRoomItem room = MapGroupWithAvatar(Guid.Empty);
+
+        Assert.True(room.IsGroup);
+        Assert.Equal(Guid.Empty, room.AvatarObjectId);
+    }
+
     private static ConversationRoomItem MapConversation(ChannelConversationKind kind, string name, int count, LocalizationService loc)
     {
         ConversationSnapshot s = new(
             Guid.NewGuid(), Guid.NewGuid(), ChannelKind.ZaloPersonal, s_contact, name, Guid.Empty, 1, 0, 0, 0, string.Empty, [], [], kind, count);
         return OmnichannelModelMapper.MapConversation(s, new Dictionary<Guid, string>(), loc, sendUnavailable: false);
+    }
+
+    private static ConversationRoomItem MapGroupWithAvatar(Guid avatarObjectId)
+    {
+        ConversationSnapshot s = new(
+            Guid.NewGuid(), Guid.NewGuid(), ChannelKind.ZaloPersonal, s_contact, "Nhóm lớp", avatarObjectId, 1, 0, 0, 0, string.Empty, [], [], ChannelConversationKind.Group, 5);
+        return OmnichannelModelMapper.MapConversation(s, new Dictionary<Guid, string>(), new LocalizationService(), sendUnavailable: false);
     }
 
     private static ChannelMessageSnapshot Snapshot(MessageDirection direction, Guid sender, string providerId, string displayName)
