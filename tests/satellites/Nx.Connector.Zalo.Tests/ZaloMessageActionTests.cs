@@ -287,9 +287,19 @@ public sealed class ZaloMessageActionTests : IDisposable
     }
 
     [Fact]
-    public async Task SeenCommand_WithGroupKind_FailsGroupNotSupported_WithoutProviderCall()
+    public async Task SeenCommand_WithGroupKind_SendsSeenWithTheGroupThreadType()
     {
         await this.RunAsync(ConnectorCommandKind.Seen, "{\"threadId\":\"group-9\",\"msgId\":\"msg-77\",\"kind\":1}").ConfigureAwait(true);
+
+        _ = _api.Received(1).SendSeenAsync(Arg.Any<ZaloSession>(), "group-9", ZaloThreadTypes.ForConversation(true), "msg-77", Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceive().SendSeenAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), ZaloThreadTypes.ForConversation(false), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, _lastCommand!.Id, ConnectorCommandState.Succeeded, Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SeenCommand_WithUndefinedKind_FailsGroupNotSupported_WithoutProviderCall()
+    {
+        await this.RunAsync(ConnectorCommandKind.Seen, "{\"threadId\":\"group-9\",\"msgId\":\"msg-77\",\"kind\":9}").ConfigureAwait(true);
 
         _ = _api.DidNotReceiveWithAnyArgs().SendSeenAsync(default!, default!, default, default!, default);
         this.AssertFailed("group_not_supported");

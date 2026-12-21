@@ -8,7 +8,8 @@ namespace Nx.UI.Core.Channels;
 
 /// <summary>
 /// Client mirror of <c>ConversationOutboundPolicy</c> (server). There is deliberately no seen method:
-/// a group read receipt is never offered or sent; the client only moves its own read cursor.
+/// the client never sends a seen marker, it only moves its own read cursor, and the Host decides, via
+/// <c>ConversationOutboundPolicy</c>, whether a provider seen follows.
 /// </summary>
 public static class GroupConversationPolicy
 {
