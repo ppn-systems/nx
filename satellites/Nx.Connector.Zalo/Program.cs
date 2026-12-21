@@ -108,10 +108,17 @@ public static class Program
                 PostgresChannelFriendRequestStore friendRequests = new(dataSource);
                 ZaloCommandProcessor commands = new(accounts, connectorCommands, messageStates, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, registry, accountAudit, friendRequests);
                 ZaloOutboundSender sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes, callTimeout: options.CallTimeout);
-                ZaloConversationMarkerFlusher? markers = options.ConversationMarkerSyncEnabled
-                    ? new ZaloConversationMarkerFlusher(new PostgresConversationMarkerPushStore(dataSource), accounts, registry, new ZaloMarkerApi(), TimeProvider.System, options.CallTimeout, logger)
-                    : null;
-                using ZaloConnectorSupervisor supervisor = new(accounts, channelRegistry, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger, markers);
+                ZaloConversationMarkerFlusher? markers = null;
+                ZaloConversationMarkerPuller? markerPuller = null;
+                if (options.ConversationMarkerSyncEnabled)
+                {
+                    ZaloMarkerApi markerApi = new();
+                    ZaloMarkerAccountThrottle markerThrottle = new();
+                    markers = new ZaloConversationMarkerFlusher(new PostgresConversationMarkerPushStore(dataSource), accounts, registry, markerApi, markerThrottle, TimeProvider.System, options.CallTimeout, logger);
+                    markerPuller = new ZaloConversationMarkerPuller(new PostgresConversationMarkerPullStore(dataSource), accounts, registry, markerApi, markerThrottle, TimeProvider.System, options.CallTimeout, logger);
+                }
+
+                using ZaloConnectorSupervisor supervisor = new(accounts, channelRegistry, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger, markers, markerPuller);
 
                 logger.Started(options.Environment);
                 Task avatarTask = avatars?.RunAsync(shutdown.Token) ?? Task.CompletedTask;

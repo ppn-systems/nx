@@ -33,6 +33,12 @@ public static class ConversationMarkerPolicy
     /// <summary>Longest pause of an account after consecutive block signals.</summary>
     public static readonly TimeSpan BlockBackoffMax = TimeSpan.FromMinutes(30);
 
+    /// <summary>Wait between two periodic provider pulls of one account.</summary>
+    public static readonly TimeSpan PullInterval = TimeSpan.FromMinutes(15);
+
+    /// <summary>A provider mute end within this distance of the local end is the same mute (the provider recomputes the end from start plus duration).</summary>
+    public static readonly TimeSpan MuteMatchTolerance = TimeSpan.FromMinutes(1);
+
     /// <summary>The mute end that means forever.</summary>
     public static readonly DateTimeOffset MuteForever = new(9999, 12, 31, 0, 0, 0, TimeSpan.Zero);
 

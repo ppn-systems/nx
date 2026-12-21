@@ -34,11 +34,15 @@ internal sealed class OmnichannelEventRelay
     /// <summary>Notification channel fired when a message's delivery state changes.</summary>
     public const string DeliveryChannel = "nx_omni_delivery";
 
+    /// <summary>Notification channel fired when the connector writes a conversation marker read from the provider (ids only).</summary>
+    public const string MarkerChangedChannel = "nx_omni_marker_changed";
+
     private readonly IChannelAccountStore _accounts;
     private readonly IConnectorCommandStore _commands;
     private readonly IMessageStore _messages;
     private readonly IPostgresNotificationListener _listener;
     private readonly IOmnichannelRealtimeNotifier _realtime;
+    private readonly IConversationMarkerStore _markers;
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new <see cref="OmnichannelEventRelay"/>.</summary>
@@ -48,6 +52,7 @@ internal sealed class OmnichannelEventRelay
         IMessageStore messages,
         IPostgresNotificationListener listener,
         IOmnichannelRealtimeNotifier realtime,
+        IConversationMarkerStore markers,
         ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(accounts);
@@ -55,6 +60,7 @@ internal sealed class OmnichannelEventRelay
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(listener);
         ArgumentNullException.ThrowIfNull(realtime);
+        ArgumentNullException.ThrowIfNull(markers);
         ArgumentNullException.ThrowIfNull(logger);
 
         _accounts = accounts;
@@ -62,6 +68,7 @@ internal sealed class OmnichannelEventRelay
         _messages = messages;
         _listener = listener;
         _realtime = realtime;
+        _markers = markers;
         _logger = logger;
     }
 
@@ -72,7 +79,7 @@ internal sealed class OmnichannelEventRelay
         {
             await _listener
                 .RunAsync(
-                    [CommandResultChannel, AccountChannel, DeliveryChannel],
+                    [CommandResultChannel, AccountChannel, DeliveryChannel, MarkerChangedChannel],
                     this.OnNotificationAsync,
                     static _ => Task.CompletedTask,
                     ct)
@@ -137,6 +144,11 @@ internal sealed class OmnichannelEventRelay
             {
                 await this.RelayDeliveryAsync(organizationId, conversationId, seq, ct).ConfigureAwait(false);
             }
+            else if (string.Equals(channel, MarkerChangedChannel, StringComparison.Ordinal)
+                && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid markerConversationId))
+            {
+                await this.RelayMarkerAsync(organizationId, markerConversationId, ct).ConfigureAwait(false);
+            }
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
@@ -184,6 +196,15 @@ internal sealed class OmnichannelEventRelay
         await _realtime
             .PublishZaloQrLoginUpdatedAsync(organizationId, command.RequestedByMemberId, update, ct)
             .ConfigureAwait(false);
+    }
+
+    private async Task RelayMarkerAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct)
+    {
+        ConversationMarkerState? state = await _markers.GetMarkerStateAsync(organizationId, conversationId, ct).ConfigureAwait(false);
+        if (state is not null)
+        {
+            await _realtime.PublishConversationMarkerChangedAsync(organizationId, conversationId, state, ct).ConfigureAwait(false);
+        }
     }
 
     private async Task RelayAccountAsync(OrganizationId organizationId, Guid accountId, CancellationToken ct)

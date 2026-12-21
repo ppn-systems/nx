@@ -107,6 +107,7 @@ internal sealed class HostWorkers : IDisposable
             omnichannelStores.Messages,
             new PostgresNotificationListener(options.PostgresConnectionString, errorObserver: OmnichannelHostLogging.ListenerErrorObserver(loggerFactory.CreateLogger<OmnichannelEventRelay>(), "relay")),
             omnichannelNotifier,
+            omnichannelStores.Markers,
             loggerFactory.CreateLogger<OmnichannelEventRelay>());
         Task inboundTask = inboundWorker.RunAsync(ct);
         Task relayTask = eventRelay.RunAsync(ct);

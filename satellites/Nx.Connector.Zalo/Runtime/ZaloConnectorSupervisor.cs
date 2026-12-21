@@ -56,8 +56,14 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         TimeSpan sweepInterval,
         TimeProvider time,
         ILogger logger,
-        ZaloConversationMarkerFlusher? markers = null)
+        ZaloConversationMarkerFlusher? markers,
+        ZaloConversationMarkerPuller? puller)
     {
+        if ((markers is null) != (puller is null))
+        {
+            throw new ArgumentException("The marker flusher and the marker puller are both set (kill switch on) or both null (kill switch off).", nameof(puller));
+        }
+
         _accounts = accounts;
         _channelRegistry = channelRegistry;
         _listener = listener;
@@ -73,10 +79,15 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             (accountId, ex) => logger.OutboundPumpFailed(accountId, ex.GetType().Name));
 
         // Null when the marker kill switch is off: the marker channel is then not even listened to.
-        _markerPump = markers is null
+        // Push first, so a just-delivered local intent is not re-read as provider-newer by the pull of the same pass.
+        _markerPump = markers is null || puller is null
             ? null
             : new AccountPassPump<OrganizationId>(
-                markers.ProcessAccountAsync,
+                async (organizationId, accountId, ct) =>
+                {
+                    await markers.ProcessAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+                    await puller.ProcessAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+                },
                 (accountId, ex) => logger.MarkerPassFailed(accountId, ex.GetType().Name));
     }
 

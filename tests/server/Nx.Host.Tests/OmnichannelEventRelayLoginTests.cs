@@ -82,6 +82,7 @@ public sealed class OmnichannelEventRelayLoginTests
             Substitute.For<IMessageStore>(),
             Substitute.For<IPostgresNotificationListener>(),
             this._realtime,
+            Substitute.For<IConversationMarkerStore>(),
             NullLogger.Instance);
 
         await relay.OnNotificationAsync(

@@ -133,4 +133,10 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5254, Level = LogLevel.Warning, Message = "Marker sync pass for account {ChannelAccountId} failed ({ErrorType}); later signals still run.")]
     public static partial void MarkerPassFailed(this ILogger logger, Guid channelAccountId, string errorType);
+
+    [LoggerMessage(EventId = 5255, Level = LogLevel.Information, Message = "Marker pull of account {ChannelAccountId} changed {ChangedCount} conversations.")]
+    public static partial void MarkerPulled(this ILogger logger, Guid channelAccountId, int changedCount);
+
+    [LoggerMessage(EventId = 5256, Level = LogLevel.Warning, Message = "Marker pull of account {ChannelAccountId} failed ({ErrorType}); it is retried later.")]
+    public static partial void MarkerPullFailed(this ILogger logger, Guid channelAccountId, string errorType);
 }

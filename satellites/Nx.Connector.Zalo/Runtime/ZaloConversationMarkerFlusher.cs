@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -35,7 +34,6 @@ internal sealed class ZaloConversationMarkerFlusher
     private const string InvalidIntent = "invalid_intent";
     private const string AccountSuperseded = "account_superseded";
 
-    private static readonly string s_throttleText = "HTTP " + ((int)System.Net.HttpStatusCode.TooManyRequests).ToString(CultureInfo.InvariantCulture);
     private static readonly TimeSpan s_notReadyDelay = TimeSpan.FromMinutes(1);
 
     private readonly IConversationMarkerPushStore _pushes;
@@ -46,13 +44,14 @@ internal sealed class ZaloConversationMarkerFlusher
     private readonly TimeSpan _callTimeout;
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _gates = new();
-    private readonly ConcurrentDictionary<Guid, BlockState> _blocks = new();
+    private readonly ZaloMarkerAccountThrottle _throttle;
 
     public ZaloConversationMarkerFlusher(
         IConversationMarkerPushStore pushes,
         IChannelAccountStore accounts,
         IZaloSessionProvider sessions,
         IZaloMarkerApi api,
+        ZaloMarkerAccountThrottle throttle,
         TimeProvider time,
         TimeSpan callTimeout,
         ILogger logger)
@@ -61,12 +60,14 @@ internal sealed class ZaloConversationMarkerFlusher
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(sessions);
         ArgumentNullException.ThrowIfNull(api);
+        ArgumentNullException.ThrowIfNull(throttle);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         _pushes = pushes;
         _accounts = accounts;
         _sessions = sessions;
         _api = api;
+        _throttle = throttle;
         _time = time;
         _callTimeout = callTimeout;
         _logger = logger;
@@ -113,9 +114,9 @@ internal sealed class ZaloConversationMarkerFlusher
                 return;
             }
 
-            if (_blocks.TryGetValue(channelAccountId, out BlockState? block) && block.Until > now)
+            if (_throttle.IsBlocked(channelAccountId, now, out DateTimeOffset blockedUntil))
             {
-                await this.ReleaseAllAsync(rows, block.Until, ct).ConfigureAwait(false);
+                await this.ReleaseAllAsync(rows, blockedUntil, ct).ConfigureAwait(false);
                 return;
             }
 
@@ -125,26 +126,6 @@ internal sealed class ZaloConversationMarkerFlusher
         {
             _ = gate.Release();
         }
-    }
-
-    // A provider message that signals throttling; Zalo.Net has no typed signal, so the code, the status and the text are all checked.
-    private static bool LooksLikeBlock(Exception exception)
-    {
-        if (exception is ZaloApiException { Code: 429 })
-        {
-            return true;
-        }
-
-        if (exception is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests })
-        {
-            return true;
-        }
-
-        // Zalo.Net reports a throttled call as "HTTP <status> ..." text; anchoring on "HTTP " keeps an unrelated number from
-        // being read as a throttle (which would release the row without consuming an attempt). The status comes from the framework enum.
-        string message = exception.Message;
-        return message.Contains(s_throttleText, StringComparison.Ordinal)
-            || message.Contains("too many requests", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string ClassifyFailure(Exception exception) => exception switch
@@ -214,12 +195,12 @@ internal sealed class ZaloConversationMarkerFlusher
             if (failure is null)
             {
                 await _pushes.CompleteMarkerPushAsync(row.OrganizationId, row.ConversationId, row.Kind, row.IntentVersion, ct).ConfigureAwait(false);
-                _ = _blocks.TryRemove(row.ChannelAccountId, out _);
+                _throttle.Clear(row.ChannelAccountId);
                 _logger.MarkerFlushed(row.ConversationId, row.Kind);
                 continue;
             }
 
-            if (LooksLikeBlock(failure))
+            if (ZaloMarkerAccountThrottle.LooksLikeBlock(failure))
             {
                 await this.PauseAsync(row.ChannelAccountId, rows.GetRange(i, rows.Count - i), ct).ConfigureAwait(false);
                 return;
@@ -282,11 +263,9 @@ internal sealed class ZaloConversationMarkerFlusher
 
     private async Task PauseAsync(Guid channelAccountId, List<ConversationMarkerPush> unsent, CancellationToken ct)
     {
-        BlockState state = _blocks.GetOrAdd(channelAccountId, static _ => new BlockState());
-        state.Consecutive++;
-        TimeSpan backoff = ConversationMarkerPolicy.BlockBackoff(state.Consecutive);
-        state.Until = _time.GetUtcNow() + backoff;
-        await this.ReleaseAllAsync(unsent, state.Until, ct).ConfigureAwait(false);
+        DateTimeOffset now = _time.GetUtcNow();
+        TimeSpan backoff = _throttle.RegisterBlock(channelAccountId, now);
+        await this.ReleaseAllAsync(unsent, now + backoff, ct).ConfigureAwait(false);
         _logger.MarkerBlocked(channelAccountId, (int)backoff.TotalSeconds);
     }
 
@@ -302,12 +281,5 @@ internal sealed class ZaloConversationMarkerFlusher
     {
         await _pushes.RevertMarkerPushAsync(row.OrganizationId, row.ConversationId, row.Kind, row.IntentVersion, errorCode, ct).ConfigureAwait(false);
         _logger.MarkerReverted(row.ConversationId, row.Kind, errorCode);
-    }
-
-    private sealed class BlockState
-    {
-        public int Consecutive { get; set; }
-
-        public DateTimeOffset Until { get; set; }
     }
 }
