@@ -352,7 +352,11 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
         }
         finally
         {
-            this.PhoneInput = string.Empty;
+            if (!ct.IsCancellationRequested)
+            {
+                this.PhoneInput = string.Empty;
+            }
+
             this.EndOperation(ct);
         }
     }

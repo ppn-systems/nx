@@ -300,6 +300,25 @@ public sealed class ChannelFriendRequestModalViewModelTests
     }
 
     [Fact]
+    public async Task Withdraw_Cancelled_DoesNotClearPhoneTypedAfterwards()
+    {
+        using Fixture f = await Fixture.WithSentAsync().ConfigureAwait(true);
+        TaskCompletionSource<ChannelFriendRequestStart> undo = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = f.Client.UndoAsync(s_account, s_send, Arg.Any<CancellationToken>()).Returns(undo.Task);
+        SentFriendRequest row = Assert.Single(f.Vm.SentRequests);
+
+        Task running = f.Vm.WithdrawCommand.ExecuteAsync(row);
+        Assert.False(running.IsCompleted);
+        f.Vm.CloseCommand.Execute(null);
+        f.Open();
+        f.Vm.PhoneInput = "0912345678";
+        undo.SetResult(Ok(s_undo));
+        await running.ConfigureAwait(true);
+
+        Assert.Equal("0912345678", f.Vm.PhoneInput);
+    }
+
+    [Fact]
     public async Task Withdraw_UndoTargetMissing_RemovesRowAndShowsText()
     {
         using Fixture f = await Fixture.WithSentAsync().ConfigureAwait(true);

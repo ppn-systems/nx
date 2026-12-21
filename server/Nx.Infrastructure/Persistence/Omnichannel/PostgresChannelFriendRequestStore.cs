@@ -217,6 +217,7 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
             Add(cmd, (short)ChannelFriendRequestStatus.Pending);
             Add(cmd, (short)ChannelFriendRequestKind.Send);
             Add(cmd, (short)ChannelFriendRequestStatus.Sent);
+            Add(cmd, (short)ChannelFriendRequestStatus.Failed);
             int changed = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return changed > 0;

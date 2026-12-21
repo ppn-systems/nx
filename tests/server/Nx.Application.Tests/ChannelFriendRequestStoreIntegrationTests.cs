@@ -320,6 +320,20 @@ public sealed class ChannelFriendRequestStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CompleteUndo_NonFailedRowWithExpiredErrorCode_DoesNotWithdraw()
+    {
+        (OrganizationId organization, MemberId member, Guid account) = await this.SeedAsync("undo9b").ConfigureAwait(true);
+        Guid sent = await this.SeedSentAsync(organization, member, account, "uid-1", s_now).ConfigureAwait(true);
+        ChannelFriendRequestRecord undo = UndoRow(organization, member, account, sent, "uid-1");
+        _ = await _store!.TryReserveUndoAsync(undo, s_now).ConfigureAwait(true);
+        Assert.True(await _store.SetOutcomeAsync(organization, undo.Id, ChannelFriendRequestStatus.Withdrawn, null, "expired", s_now).ConfigureAwait(true));
+
+        Assert.False(await _store.CompleteUndoAsync(organization, undo.Id, s_now.AddHours(1)).ConfigureAwait(true));
+
+        Assert.Equal(ChannelFriendRequestStatus.Sent, await this.ReadAsAdminAsync(organization, sent).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task CompleteUndo_ExpiredUndoRowOfAnotherOrganization_ChangesNothing()
     {
         (OrganizationId alpha, MemberId memberAlpha, Guid accountAlpha) = await this.SeedAsync("undo10a").ConfigureAwait(true);

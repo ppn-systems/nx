@@ -82,13 +82,10 @@ internal static class ZaloFriendErrorMap
             : ZaloFriendOutcome.Rejected;
     }
 
-    /// <summary>Returns whether the provider text means the account was throttled or blocked.</summary>
+    /// <summary>Returns whether the provider text carries the anchored "HTTP 429" throttle marker (no other wording counts).</summary>
     internal static bool LooksLikeBlock(string? message)
         => !string.IsNullOrEmpty(message)
-            && (message.Contains("HTTP 429", StringComparison.Ordinal)
-                || message.Contains("rate limit", StringComparison.OrdinalIgnoreCase)
-                || message.Contains("too many request", StringComparison.OrdinalIgnoreCase)
-                || message.Contains("blocked", StringComparison.OrdinalIgnoreCase));
+            && message.Contains("HTTP 429", StringComparison.Ordinal);
 
     /// <summary>The short snake_case code stored for an outcome.</summary>
     internal static string ErrorCode(ZaloFriendOutcome outcome) => outcome switch

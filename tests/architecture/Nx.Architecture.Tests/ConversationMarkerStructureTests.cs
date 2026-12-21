@@ -3,6 +3,7 @@
 
 using System;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -140,6 +141,36 @@ public sealed class ConversationMarkerStructureTests
         Assert.DoesNotContain("private static bool LooksLikeBlock", flusher, StringComparison.Ordinal);
         Assert.Contains("ZaloMarkerAccountThrottle", flusher, StringComparison.Ordinal);
         Assert.Contains("ZaloMarkerAccountThrottle", Read(Puller), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BlockDetectionHasNoThrottleTextMatches()
+    {
+        foreach (string file in new[] { "satellites/Nx.Connector.Zalo/Runtime/ZaloMarkerAccountThrottle.cs", "satellites/Nx.Connector.Zalo/Commands/ZaloFriendErrorMap.cs" })
+        {
+            string code = string.Join(
+                '\n',
+                Read(file).Split('\n').Where(static l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+            Assert.DoesNotContain("too many request", code, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("rate limit", code, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void PullerResetsEmptyConfirmationOnFailure()
+    {
+        string puller = Read(Puller);
+        string[] counters = ["EmptyPinnedReads", "EmptyMutedReads", "EmptyUnreadReads"];
+        int start = puller.IndexOf("catch (Exception ex)", StringComparison.Ordinal);
+        Assert.True(start > 0);
+        int end = puller.IndexOf("private async Task<T> CallAsync", start, StringComparison.Ordinal);
+        Assert.True(end > start);
+        string block = puller[start..end];
+        foreach (string counter in counters)
+        {
+            Assert.Contains(counter, puller, StringComparison.Ordinal);
+            Assert.Contains(counter + " = 0", block, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

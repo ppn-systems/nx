@@ -108,6 +108,49 @@ public sealed class ConversationMarkerReconcilerTests
             unread: []));
 
     [Fact]
+    public void Plan_ConfirmedEmptyLists_ClearEachKind()
+    {
+        IReadOnlyList<ConversationMarkerPulledChange> changes = Plan(
+            [State("t1") with { Pinned = true, MutedUntil = s_now.AddHours(1), ManualUnread = true }],
+            pinned: [],
+            muted: new Dictionary<string, DateTimeOffset>(),
+            unread: [],
+            pinnedConfirmed: true,
+            mutedConfirmed: true,
+            unreadConfirmed: true);
+
+        Assert.Equal(3, changes.Count);
+        ConversationMarkerPulledChange pin = Assert.Single(changes, static c => c.Change.Kind == ConversationMarkerKind.Pin);
+        Assert.False(pin.Change.Enabled);
+        ConversationMarkerPulledChange mute = Assert.Single(changes, static c => c.Change.Kind == ConversationMarkerKind.Mute);
+        Assert.False(mute.Change.Enabled);
+        ConversationMarkerPulledChange unread = Assert.Single(changes, static c => c.Change.Kind == ConversationMarkerKind.ManualUnread);
+        Assert.False(unread.Change.Enabled);
+    }
+
+    [Fact]
+    public void Plan_ConfirmedFlagIsPerKind()
+    {
+        ConversationMarkerPulledChange change = Assert.Single(Plan(
+            [State("t1") with { Pinned = true, MutedUntil = s_now.AddHours(1), ManualUnread = true }],
+            pinned: [],
+            muted: new Dictionary<string, DateTimeOffset>(),
+            unread: [],
+            pinnedConfirmed: true));
+
+        Assert.Equal(ConversationMarkerKind.Pin, change.Change.Kind);
+        Assert.False(change.Change.Enabled);
+    }
+
+    [Fact]
+    public void Plan_ConfirmedFlagWithNullList_EmitsNothing()
+        => Assert.Empty(Plan(
+            [State("t1") with { Pinned = true, MutedUntil = s_now.AddHours(1), ManualUnread = true }],
+            pinnedConfirmed: true,
+            mutedConfirmed: true,
+            unreadConfirmed: true));
+
+    [Fact]
     public void Plan_NullProviderList_ProducesNoChangeOfThatKind()
     {
         ConversationMarkerLocalState state = State("t1") with { Pinned = true, MutedUntil = s_now.AddHours(1), ManualUnread = true };
@@ -171,13 +214,28 @@ public sealed class ConversationMarkerReconcilerTests
 
     private static ConversationMarkerLocalSnapshot Snapshot(IReadOnlyList<ConversationMarkerLocalState> states) => new(s_readAt, states);
 
-    private static ConversationMarkerProviderSnapshot Provider(string[]? pinned, IReadOnlyDictionary<string, DateTimeOffset>? muted, string[]? unread)
-        => new(pinned is null ? null : new HashSet<string>(pinned), muted, unread is null ? null : new HashSet<string>(unread));
+    private static ConversationMarkerProviderSnapshot Provider(
+        string[]? pinned,
+        IReadOnlyDictionary<string, DateTimeOffset>? muted,
+        string[]? unread,
+        bool pinnedConfirmed = false,
+        bool mutedConfirmed = false,
+        bool unreadConfirmed = false)
+        => new(
+            pinned is null ? null : new HashSet<string>(pinned),
+            muted,
+            unread is null ? null : new HashSet<string>(unread),
+            pinnedConfirmed,
+            mutedConfirmed,
+            unreadConfirmed);
 
     private static IReadOnlyList<ConversationMarkerPulledChange> Plan(
         IReadOnlyList<ConversationMarkerLocalState> states,
         string[]? pinned = null,
         IReadOnlyDictionary<string, DateTimeOffset>? muted = null,
-        string[]? unread = null)
-        => ConversationMarkerReconciler.Plan(Snapshot(states), Provider(pinned, muted, unread), s_zalo, s_now);
+        string[]? unread = null,
+        bool pinnedConfirmed = false,
+        bool mutedConfirmed = false,
+        bool unreadConfirmed = false)
+        => ConversationMarkerReconciler.Plan(Snapshot(states), Provider(pinned, muted, unread, pinnedConfirmed, mutedConfirmed, unreadConfirmed), s_zalo, s_now);
 }

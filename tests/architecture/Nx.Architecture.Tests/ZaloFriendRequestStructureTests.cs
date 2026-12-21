@@ -49,6 +49,14 @@ public sealed partial class ZaloFriendRequestStructureTests
     private static string Read(string relative) => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative));
 
     [Fact]
+    public void CompleteUndoExpiredBranchRequiresFailedStatus()
+    {
+        string sql = Read(Sql);
+        Assert.DoesNotContain("OR error_code = 'expired'", sql, StringComparison.Ordinal);
+        Assert.Contains("status = $9 AND error_code = 'expired'", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Logging_NeverNamesPersonalData()
     {
         foreach (string file in s_logFiles)

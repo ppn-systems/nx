@@ -17,11 +17,12 @@ public sealed class ZaloFriendErrorMapTests
     {
         Assert.Equal(ZaloFriendOutcome.Blocked, ZaloFriendErrorMap.Classify(new ZaloApiException("x", 227)));
         Assert.Equal(ZaloFriendOutcome.Blocked, ZaloFriendErrorMap.Classify(new ZaloApiException("HTTP 429 Too Many Requests", null)));
-        Assert.Equal(ZaloFriendOutcome.Blocked, ZaloFriendErrorMap.Classify(new ZaloApiException("You are BLOCKED", null)));
+        Assert.Equal(ZaloFriendOutcome.Rejected, ZaloFriendErrorMap.Classify(new ZaloApiException("You are BLOCKED", null)));
         Assert.Equal(ZaloFriendOutcome.AlreadyFriends, ZaloFriendErrorMap.Classify(new ZaloApiException("x", 1004)));
         Assert.Equal(ZaloFriendOutcome.AlreadyRequested, ZaloFriendErrorMap.Classify(new ZaloApiException("x", 1005)));
         Assert.Equal(ZaloFriendOutcome.Rejected, ZaloFriendErrorMap.Classify(new ZaloApiException("x", 7)));
-        Assert.Equal(ZaloFriendOutcome.Blocked, ZaloFriendErrorMap.Classify(new HttpRequestException("429 too many request")));
+        Assert.Equal(ZaloFriendOutcome.Blocked, ZaloFriendErrorMap.Classify(new HttpRequestException("HTTP 429 Too Many Requests")));
+        Assert.Equal(ZaloFriendOutcome.Transient, ZaloFriendErrorMap.Classify(new HttpRequestException("429 too many request")));
         Assert.Equal(ZaloFriendOutcome.Transient, ZaloFriendErrorMap.Classify(new HttpRequestException("connection reset")));
         Assert.Equal(ZaloFriendOutcome.Transient, ZaloFriendErrorMap.Classify(new TimeoutException()));
         Assert.Equal(ZaloFriendOutcome.Transient, ZaloFriendErrorMap.Classify(new IOException()));
@@ -43,7 +44,12 @@ public sealed class ZaloFriendErrorMapTests
     {
         Assert.False(ZaloFriendErrorMap.LooksLikeBlock(null));
         Assert.False(ZaloFriendErrorMap.LooksLikeBlock("all fine"));
-        Assert.True(ZaloFriendErrorMap.LooksLikeBlock("Rate Limit exceeded"));
+        Assert.False(ZaloFriendErrorMap.LooksLikeBlock("Rate Limit exceeded"));
+        Assert.False(ZaloFriendErrorMap.LooksLikeBlock("too many requests"));
+        Assert.False(ZaloFriendErrorMap.LooksLikeBlock("account blocked"));
+        Assert.True(ZaloFriendErrorMap.LooksLikeBlock("HTTP 429 Too Many Requests"));
+        Assert.Equal(ZaloFriendOutcome.Rejected, ZaloFriendErrorMap.Classify(new ZaloApiException("Too many requests", null)));
+        Assert.Equal(ZaloFriendOutcome.Transient, ZaloFriendErrorMap.Classify(new HttpRequestException("rate limit")));
     }
 
     [Fact]

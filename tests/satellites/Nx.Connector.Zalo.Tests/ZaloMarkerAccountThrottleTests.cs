@@ -54,7 +54,15 @@ public sealed class ZaloMarkerAccountThrottleTests
         Assert.True(ZaloMarkerAccountThrottle.LooksLikeBlock(new ZaloApiException("x", 429)));
         Assert.True(ZaloMarkerAccountThrottle.LooksLikeBlock(new HttpRequestException("x", null, HttpStatusCode.TooManyRequests)));
         Assert.True(ZaloMarkerAccountThrottle.LooksLikeBlock(new InvalidOperationException("HTTP 429 Too Many")));
-        Assert.True(ZaloMarkerAccountThrottle.LooksLikeBlock(new InvalidOperationException("Too Many Requests")));
+    }
+
+    [Fact]
+    public void LooksLikeBlock_TooManyRequestsTextWithoutHttp429_IsNotABlock()
+    {
+        Assert.False(ZaloMarkerAccountThrottle.LooksLikeBlock(new InvalidOperationException("Too Many Requests")));
+        Assert.False(ZaloMarkerAccountThrottle.LooksLikeBlock(new InvalidOperationException("too many requests")));
+        Assert.False(ZaloMarkerAccountThrottle.LooksLikeBlock(new InvalidOperationException("rate limit exceeded")));
+        Assert.True(ZaloMarkerAccountThrottle.LooksLikeBlock(new InvalidOperationException("HTTP 429 Too Many Requests")));
     }
 
     [Fact]
