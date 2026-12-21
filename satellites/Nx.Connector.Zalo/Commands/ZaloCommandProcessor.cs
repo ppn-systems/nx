@@ -44,6 +44,7 @@ internal sealed class ZaloCommandProcessor
     private readonly IZaloSessionProvider? _sessions;
     private readonly IChannelAccountAuditStore? _audit;
     private readonly ZaloFriendCommandHandler? _friend;
+    private readonly ZaloHistoryCommandHandler _history;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<(OrganizationId Organization, MemberId Member), CancellationTokenSource> _inFlight = new();
@@ -59,6 +60,7 @@ internal sealed class ZaloCommandProcessor
         IZaloRuntimeController runtimes,
         TimeProvider time,
         ILogger logger,
+        ZaloHistoryCommandHandler history,
         IZaloSessionProvider? sessions = null,
         IChannelAccountAuditStore? audit = null,
         IChannelFriendRequestStore? friends = null)
@@ -72,6 +74,7 @@ internal sealed class ZaloCommandProcessor
         ArgumentNullException.ThrowIfNull(runtimes);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(history);
         _accounts = accounts;
         _commands = commands;
         _states = states;
@@ -81,6 +84,7 @@ internal sealed class ZaloCommandProcessor
         _runtimes = runtimes;
         _sessions = sessions;
         _audit = audit;
+        _history = history;
         _friend = friends is null ? null : new ZaloFriendCommandHandler(friends, commands, api, sessions, time, logger);
         _time = time;
         _logger = logger;
@@ -154,6 +158,7 @@ internal sealed class ZaloCommandProcessor
             ConnectorCommandKind.ReconnectAccount => this.ReconnectAsync(command, ct),
             ConnectorCommandKind.Seen => this.SeenAsync(command, ct),
             ConnectorCommandKind.Recall => this.RecallAsync(command, ct),
+            ConnectorCommandKind.LoadOlderHistory => _history.RunAsync(command, ct),
             ConnectorCommandKind.FindUserByPhone => _friend is null ? this.UnsupportedAsync(command) : _friend.FindAsync(command, ct),
             ConnectorCommandKind.SendFriendRequest => _friend is null ? this.UnsupportedAsync(command) : _friend.SendAsync(command, ct),
             ConnectorCommandKind.UndoFriendRequest => _friend is null ? this.UnsupportedAsync(command) : _friend.UndoAsync(command, ct),

@@ -1,0 +1,20 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Contracts.Omnichannel;
+
+/// <summary>How a provider history fetch finished.</summary>
+public enum ConversationHistoryFetchOutcome : byte
+{
+    /// <summary>At least one older row was stored.</summary>
+    Loaded = 1,
+
+    /// <summary>The provider had nothing older to add.</summary>
+    Exhausted = 2,
+
+    /// <summary>The fetch was refused by a rate rule and may be retried later.</summary>
+    Throttled = 3,
+
+    /// <summary>The fetch failed, was disabled or expired.</summary>
+    Failed = 4,
+}

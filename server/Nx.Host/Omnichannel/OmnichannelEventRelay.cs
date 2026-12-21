@@ -159,6 +159,12 @@ internal sealed class OmnichannelEventRelay
     private async Task RelayCommandResultAsync(OrganizationId organizationId, Guid commandId, CancellationToken ct)
     {
         ConnectorCommandRecord? command = await _commands.GetConnectorCommandAsync(organizationId, commandId, ct).ConfigureAwait(false);
+        if (command is { Kind: ConnectorCommandKind.LoadOlderHistory })
+        {
+            await this.RelayHistoryFetchFinishedAsync(organizationId, command, ct).ConfigureAwait(false);
+            return;
+        }
+
         if (command is null
             || command.Kind != ConnectorCommandKind.BeginLogin
             || ChannelCapabilitiesTable.For(command.ChannelKind).Linking != AccountLinking.QrLogin)
@@ -195,6 +201,36 @@ internal sealed class OmnichannelEventRelay
             result.DisplayName ?? string.Empty);
         await _realtime
             .PublishZaloQrLoginUpdatedAsync(organizationId, command.RequestedByMemberId, update, ct)
+            .ConfigureAwait(false);
+    }
+
+    // Sent once to the requester when a history fetch reaches a terminal state; the result carries codes only, never text.
+    private async Task RelayHistoryFetchFinishedAsync(OrganizationId organizationId, ConnectorCommandRecord command, CancellationToken ct)
+    {
+        if (command.State is not (ConnectorCommandState.Succeeded or ConnectorCommandState.Failed or ConnectorCommandState.Expired or ConnectorCommandState.Cancelled))
+        {
+            return;
+        }
+
+        string? status = null;
+        try
+        {
+            status = JsonSerializer.Deserialize(command.ResultJson, OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload)?.Status;
+        }
+        catch (JsonException)
+        {
+            // An unreadable result is a failed fetch.
+        }
+
+        ConversationHistoryFetchOutcome outcome = status switch
+        {
+            "loaded" => ConversationHistoryFetchOutcome.Loaded,
+            "exhausted" => ConversationHistoryFetchOutcome.Exhausted,
+            "throttled" => ConversationHistoryFetchOutcome.Throttled,
+            _ => ConversationHistoryFetchOutcome.Failed,
+        };
+        await _realtime
+            .PublishConversationHistoryFetchFinishedAsync(organizationId, command.RequestedByMemberId, command.Id, outcome, ct)
             .ConfigureAwait(false);
     }
 

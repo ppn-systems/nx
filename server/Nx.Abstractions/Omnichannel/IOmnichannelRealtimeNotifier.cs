@@ -44,6 +44,14 @@ public interface IOmnichannelRealtimeNotifier
         ZaloQrLoginUpdate update,
         CancellationToken ct = default);
 
+    /// <summary>Publishes that a provider history fetch finished, only to the connections of <paramref name="requestedByMemberId"/>.</summary>
+    Task PublishConversationHistoryFetchFinishedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        Guid commandId,
+        ConversationHistoryFetchOutcome outcome,
+        CancellationToken ct);
+
     /// <summary>Publishes the full tag catalog (including archived tags) to every omnichannel reader.</summary>
     Task PublishTagsChangedAsync(OrganizationId organizationId, IReadOnlyList<TagRecord> tags, CancellationToken ct = default);
 

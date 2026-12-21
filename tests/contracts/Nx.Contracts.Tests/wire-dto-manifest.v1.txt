@@ -65,7 +65,10 @@ enum Nx.Contracts.Omnichannel.ChannelAccountState : Byte | Connecting=1 | Active
 enum Nx.Contracts.Omnichannel.ChannelConversationKind : Byte | Direct=0 | Group=1
 enum Nx.Contracts.Omnichannel.ChannelFriendRequestRefusal : Byte | None=0 | KillSwitchOff=1 | CapabilityUnsupported=2 | AccountNotActive=3 | AccountPaused=4 | DailyCapReached=5 | CooldownActive=6 | LookupMissing=7 | InvalidPhone=8 | InvalidGreeting=9 | UndoTargetMissing=10
 enum Nx.Contracts.Omnichannel.ChannelFriendRequestStatus : Byte | Pending=1 | Found=2 | NotFound=3 | Sent=4 | Failed=5 | Blocked=6 | Withdrawn=7
+enum Nx.Contracts.Omnichannel.ChannelHistoryPaging : Byte | None=0 | Direct=1 | Group=2
 enum Nx.Contracts.Omnichannel.ChannelKind : Byte | ZaloPersonal=1 | FacebookPage=2
+enum Nx.Contracts.Omnichannel.ConversationHistoryFetchOutcome : Byte | Loaded=1 | Exhausted=2 | Throttled=3 | Failed=4
+enum Nx.Contracts.Omnichannel.ConversationHistoryLoadState : Byte | Messages=1 | Fetching=2 | Throttled=3 | Unavailable=4
 enum Nx.Contracts.Omnichannel.ConversationMarkerKind : Byte | Pin=1 | Mute=2 | ManualUnread=3
 enum Nx.Contracts.Omnichannel.ConversationState : Byte | Open=1 | Pending=2 | Resolved=3
 enum Nx.Contracts.Omnichannel.DeliveryState : Byte | None=0 | Pending=1 | Sent=2 | Failed=3 | PartiallySent=4

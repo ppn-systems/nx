@@ -781,6 +781,34 @@ internal static class OmnichannelSql
         LIMIT $4;
         """;
 
+    // Newest of the rows below $3 first (the page adjacent to $3); the store returns them ascending.
+    internal const string GetOlderMessages = $"""
+        SELECT {MessageColumns}
+        FROM omni_message
+        WHERE organization_id = $1 AND conversation_id = $2 AND seq < $3
+        ORDER BY seq DESC
+        LIMIT $4;
+        """;
+
+    // The pivot of an older-history fetch: the lowest-seq stored row that carries a provider id.
+    internal const string GetOldestProviderMessageAnchor = $"""
+        SELECT provider_message_id, created_at
+        FROM omni_message
+        WHERE organization_id = $1 AND conversation_id = $2
+          AND provider_message_id IS NOT NULL AND direction <> {MessageDirectionInternalNote}
+        ORDER BY seq
+        LIMIT 1;
+        """;
+
+    // The lowest-seq stored row of a conversation, read under the conversation lock to place an inbound row.
+    internal const string GetFirstStoredMessageEdge = """
+        SELECT seq, created_at
+        FROM omni_message
+        WHERE organization_id = $1 AND conversation_id = $2
+        ORDER BY seq
+        LIMIT 1;
+        """;
+
     // ---- Member inbox, read position, assignment, state ----
 
     // Column order matches OmnichannelDataReaderMapper.ReadSummaryAsync (23 = kind, 24 = group member count, 25 = pinned, 26 = muted until, 27 = manual unread, 28 = channel kind).

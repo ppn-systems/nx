@@ -182,6 +182,14 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         CancellationToken ct = default)
         => _omnichannel.PublishZaloQrLoginUpdatedAsync(organizationId, requestedByMemberId, update, ct);
 
+    public Task PublishConversationHistoryFetchFinishedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        Guid commandId,
+        ConversationHistoryFetchOutcome outcome,
+        CancellationToken ct)
+        => _omnichannel.PublishConversationHistoryFetchFinishedAsync(organizationId, requestedByMemberId, commandId, outcome, ct);
+
     public Task PublishTagsChangedAsync(
         OrganizationId organizationId,
         IReadOnlyList<TagRecord> tags,

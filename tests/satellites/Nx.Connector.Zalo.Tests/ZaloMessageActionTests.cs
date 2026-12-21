@@ -392,6 +392,7 @@ public sealed class ZaloMessageActionTests : IDisposable
             Substitute.For<IZaloRuntimeController>(),
             _time,
             NullLogger.Instance,
+            new ZaloHistoryCommandHandler(_commands, _api, _sessions, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
             _sessions);
     }
 }

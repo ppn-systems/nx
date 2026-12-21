@@ -179,7 +179,7 @@ public sealed class OmnichannelServiceTests
         => Assert.Null(ChannelAccountService.SelectQrLoginKind(Enum.GetValues<ChannelKind>(), static k => Row(k, true)));
 
     private static ChannelCapabilities Row(ChannelKind kind, bool qr)
-        => new(kind, null, null, [], qr ? AccountLinking.QrLogin : AccountLinking.None, false, false, false, false);
+        => new(kind, null, null, [], qr ? AccountLinking.QrLogin : AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None);
 
     [Fact]
     public async Task CancelZaloQrLogin_CopiesTheKindOfTheStartCommand()

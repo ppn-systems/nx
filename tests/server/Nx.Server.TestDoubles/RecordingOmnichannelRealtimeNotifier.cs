@@ -23,6 +23,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
     private readonly List<(OrganizationId OrganizationId, ConversationSummary Conversation)> _conversations = [];
     private readonly List<(OrganizationId OrganizationId, ChannelAccountRecord Account)> _accounts = [];
     private readonly List<(OrganizationId OrganizationId, MemberId RequestedBy, ZaloQrLoginUpdate Update)> _qrUpdates = [];
+    private readonly List<(OrganizationId OrganizationId, MemberId RequestedBy, Guid CommandId, ConversationHistoryFetchOutcome Outcome)> _historyFinished = [];
     private readonly List<(OrganizationId OrganizationId, Guid ChannelAccountId)> _routingSettings = [];
     private readonly List<(OrganizationId OrganizationId, AgentAvailabilityRow Agent)> _availability = [];
     private readonly List<(OrganizationId OrganizationId, IReadOnlyList<TagRecord> Tags)> _tagCatalogs = [];
@@ -53,6 +54,9 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
         => this.Snapshot(_accounts);
 
     /// <summary>Gets the published QR login updates.</summary>
+    public IReadOnlyList<(OrganizationId OrganizationId, MemberId RequestedBy, Guid CommandId, ConversationHistoryFetchOutcome Outcome)> HistoryFetchFinished
+        => this.Snapshot(_historyFinished);
+
     public IReadOnlyList<(OrganizationId OrganizationId, MemberId RequestedBy, ZaloQrLoginUpdate Update)> QrUpdates
         => this.Snapshot(_qrUpdates);
 
@@ -157,6 +161,23 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
         lock (_gate)
         {
             _qrUpdates.Add((organizationId, requestedByMemberId, update));
+        }
+
+        this.SignalChange();
+
+        return Task.CompletedTask;
+    }
+
+    public Task PublishConversationHistoryFetchFinishedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        Guid commandId,
+        ConversationHistoryFetchOutcome outcome,
+        CancellationToken ct)
+    {
+        lock (_gate)
+        {
+            _historyFinished.Add((organizationId, requestedByMemberId, commandId, outcome));
         }
 
         this.SignalChange();

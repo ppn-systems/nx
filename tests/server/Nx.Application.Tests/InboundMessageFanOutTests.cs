@@ -58,6 +58,34 @@ public sealed class InboundMessageFanOutTests
         await this._realtime.DidNotReceiveWithAnyArgs().PublishChannelContactChangedAsync(default, default!, default!, default).ConfigureAwait(true);
     }
 
+    [Theory]
+    [InlineData(ChannelConversationKind.Direct)]
+    [InlineData(ChannelConversationKind.Group)]
+    public async Task Prepended_DoesNotRoute_NorPublishSummary_NorContact_ButPublishesTheMessage(ChannelConversationKind kind)
+    {
+        ApplyInboundResult result = this.Arrange(contactChanged: true, kind) with { Placement = InboundPlacement.Prepended };
+
+        await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
+
+        _ = await this._routing.DidNotReceiveWithAnyArgs().RouteConversationAsync(default, default, default).ConfigureAwait(true);
+        await this._realtime.Received(1).PublishChannelMessageAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._realtime.DidNotReceiveWithAnyArgs().PublishConversationChangedAsync(default, default!, default).ConfigureAwait(true);
+        await this._realtime.DidNotReceiveWithAnyArgs().PublishChannelContactChangedAsync(default, default!, default!, default).ConfigureAwait(true);
+        Assert.Empty(this._inbox.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Appended_StillRoutesAndPublishesSummary()
+    {
+        ApplyInboundResult result = this.Arrange(contactChanged: false);
+
+        await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
+
+        _ = await this._routing.Received(1).RouteConversationAsync(this._organization, this._conversationId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._realtime.Received(1).PublishChannelMessageAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._realtime.Received(1).PublishConversationChangedAsync(this._organization, Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
     [Fact]
     public async Task PublishCommitted_ForAGroup_SkipsRoutingButStillPublishes()
     {
@@ -250,7 +278,7 @@ public sealed class InboundMessageFanOutTests
         _ = this._inbox
             .GetRowsAsync(this._organization, MemberId.Empty, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([new ConversationSummary { Conversation = conversation }]);
-        return new ApplyInboundResult(true, this._conversationId, 7, messageId, contactChanged, kind);
+        return new ApplyInboundResult(true, this._conversationId, 7, messageId, InboundPlacement.Appended, contactChanged, kind);
     }
 
     private sealed record LogRecord(EventId EventId, LogLevel Level, string Message, Exception? Exception);

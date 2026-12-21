@@ -76,7 +76,7 @@ public sealed partial class RealtimeStructureTests
         AssertSurface(handlers, "ConnectionGroupMembership", ["IRealtimeGroupManager"], 4);
         AssertSurface(handlers, "ChatRealtimeNotifier", ["IChatRealtimeNotifier"], 6);
         AssertSurface(handlers, "SessionRealtimeControl", ["ISessionRealtimeControl"], 3);
-        AssertSurface(handlers, "OmnichannelRealtimeNotifier", ["IOmnichannelRealtimeNotifier"], 11);
+        AssertSurface(handlers, "OmnichannelRealtimeNotifier", ["IOmnichannelRealtimeNotifier"], 12);
     }
 
     [Fact]

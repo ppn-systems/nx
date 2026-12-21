@@ -119,6 +119,7 @@ internal static class HandlerRegistration
             _ = builder.MapHandlers(() => new OmnichannelHandlers(omnichannelService, registry));
             _ = builder.MapHandlers(() => new OmnichannelMessageActionHandlers(omnichannelService, registry));
             _ = builder.MapHandlers(() => new OmnichannelGroupParticipantHandlers(omnichannelService, registry));
+            _ = builder.MapHandlers(() => new OmnichannelHistoryHandlers(omnichannelService, registry));
         }
 
         if (services.OmnichannelRouting is { } omniRoutingService)

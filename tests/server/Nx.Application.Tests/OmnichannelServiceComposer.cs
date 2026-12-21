@@ -34,6 +34,7 @@ internal static class OmnichannelServiceComposer
 
         ChannelAccountService accounts = new(store, store, guard, time, log, store);
         ConversationSyncService sync = new(store, store, new InMemoryGroupParticipantStore(store), guard);
+        ConversationHistoryService history = new(store, store, store, store, guard, time);
         ChannelAccountManagerService accountManager = new(store, memberDirectory, guard, time, log);
         ConversationWorkflowService workflow = new(store, store, memberDirectory, guard, publisher);
         MediaAccess mediaAccess = new(store, routing);
@@ -43,6 +44,6 @@ internal static class OmnichannelServiceComposer
         FacebookPageAccountService facebookPages = new(store, store, pageTokens, guard, time, log);
         ConversationMarkerService markers = new(new InMemoryConversationMarkerStore(store, store), store, store, guard, realtime, log, time);
 
-        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions, facebookPages, markers);
+        return new OmnichannelService(accounts, accountManager, sync, history, workflow, outbound, actions, facebookPages, markers);
     }
 }

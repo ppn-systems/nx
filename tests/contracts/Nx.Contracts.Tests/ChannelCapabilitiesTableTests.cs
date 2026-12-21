@@ -125,13 +125,47 @@ public sealed class ChannelCapabilitiesTableTests
     }
 
     [Fact]
+    public void Zalo_HistoryPaging_IsGroupOnly()
+    {
+        ChannelCapabilities zalo = ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal);
+
+        Assert.Equal(ChannelHistoryPaging.Group, zalo.HistoryPaging);
+        Assert.True(zalo.AcceptsHistoryPaging(ChannelConversationKind.Group));
+        Assert.False(zalo.AcceptsHistoryPaging(ChannelConversationKind.Direct));
+    }
+
+    [Fact]
+    public void Facebook_HistoryPaging_IsNone()
+    {
+        ChannelCapabilities facebook = ChannelCapabilitiesTable.For(ChannelKind.FacebookPage);
+
+        Assert.Equal(ChannelHistoryPaging.None, facebook.HistoryPaging);
+        Assert.False(facebook.AcceptsHistoryPaging(ChannelConversationKind.Group));
+        Assert.False(facebook.AcceptsHistoryPaging(ChannelConversationKind.Direct));
+    }
+
+    [Fact]
+    public void AcceptsHistoryPaging_UsesTheKindFlag_AndRejectsAnUndefinedKind()
+    {
+        ChannelCapabilities both = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.Direct | ChannelHistoryPaging.Group);
+        ChannelCapabilities direct = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.Direct);
+
+        Assert.True(both.AcceptsHistoryPaging(ChannelConversationKind.Direct));
+        Assert.True(both.AcceptsHistoryPaging(ChannelConversationKind.Group));
+        Assert.True(direct.AcceptsHistoryPaging(ChannelConversationKind.Direct));
+        Assert.False(direct.AcceptsHistoryPaging(ChannelConversationKind.Group));
+        Assert.False(both.AcceptsHistoryPaging((ChannelConversationKind)9));
+        Assert.Equal(ChannelHistoryPaging.None, ChannelCapabilities.Unsupported(ChannelKind.ZaloPersonal).HistoryPaging);
+    }
+
+    [Fact]
     public void Constructor_RejectsDuplicateContentTypesNonPositiveCapAndNonPositiveRecallWindow()
     {
         ChannelAttachmentRule[] duplicates = [new("image/png", 1, true), new("IMAGE/PNG", 2, false)];
 
-        _ = Assert.Throws<ArgumentException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, duplicates, AccountLinking.None, false, false, false, false));
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, 0, [], AccountLinking.None, false, false, false, false));
-        _ = Assert.Throws<ArgumentNullException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, null!, AccountLinking.None, false, false, false, false));
+        _ = Assert.Throws<ArgumentException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, duplicates, AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, 0, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None));
+        _ = Assert.Throws<ArgumentNullException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, null!, AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None));
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new RecallCapability(TimeSpan.Zero));
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new RecallCapability(TimeSpan.FromSeconds(-1)));
     }

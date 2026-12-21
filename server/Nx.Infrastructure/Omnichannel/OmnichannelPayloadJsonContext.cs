@@ -13,6 +13,7 @@ namespace Nx.Infrastructure.Omnichannel;
 [JsonSerializable(typeof(MessengerInboundPayload))]
 [JsonSerializable(typeof(ConnectorCommandResultPayload))]
 [JsonSerializable(typeof(ThreadActionRequest))]
+[JsonSerializable(typeof(HistoryFetchRequest))]
 [JsonSerializable(typeof(FriendCommandRequest))]
 [JsonSerializable(typeof(FriendCommandResultPayload))]
 public sealed partial class OmnichannelPayloadJsonContext : JsonSerializerContext

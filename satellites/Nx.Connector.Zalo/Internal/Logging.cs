@@ -142,4 +142,7 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5257, Level = LogLevel.Information, Message = "Group history backfill for account {ChannelAccountId} completed: {Groups} groups ({FailedGroups} failed), {Enqueued} enqueued, {Duplicates} duplicates, {Skipped} skipped.")]
     public static partial void BackfillGroupsCompleted(this ILogger logger, Guid channelAccountId, int groups, int failedGroups, int enqueued, int duplicates, int skipped);
+
+    [LoggerMessage(EventId = 5258, Level = LogLevel.Information, Message = "Older history load for account {ChannelAccountId} finished {Status}: {Enqueued} enqueued, {Duplicates} duplicates, {Skipped} skipped.")]
+    public static partial void HistoryLoadCompleted(this ILogger logger, Guid channelAccountId, string status, int enqueued, int duplicates, int skipped);
 }

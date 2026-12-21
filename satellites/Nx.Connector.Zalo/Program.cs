@@ -106,16 +106,17 @@ public static class Program
                 ZaloRuntimeServices services = new(accounts, protector, new ZaloClientFactory(), sessionApi, inbound, TimeProvider.System, logger);
                 using ZaloRuntimeRegistry registry = new(services, leases, options.MaxAccounts);
                 PostgresChannelFriendRequestStore friendRequests = new(dataSource);
-                ZaloCommandProcessor commands = new(accounts, connectorCommands, messageStates, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, registry, accountAudit, friendRequests);
+                ZaloMarkerAccountThrottle providerThrottle = new();
+                ZaloHistoryCommandHandler history = new(connectorCommands, services.SessionApi, registry, inbound, providerThrottle, options.HistoryLoadEnabled, options.CallTimeout, TimeProvider.System, logger);
+                ZaloCommandProcessor commands = new(accounts, connectorCommands, messageStates, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, history, registry, accountAudit, friendRequests);
                 ZaloOutboundSender sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes, callTimeout: options.CallTimeout);
                 ZaloConversationMarkerFlusher? markers = null;
                 ZaloConversationMarkerPuller? markerPuller = null;
                 if (options.ConversationMarkerSyncEnabled)
                 {
                     ZaloMarkerApi markerApi = new();
-                    ZaloMarkerAccountThrottle markerThrottle = new();
-                    markers = new ZaloConversationMarkerFlusher(new PostgresConversationMarkerPushStore(dataSource), accounts, registry, markerApi, markerThrottle, TimeProvider.System, options.CallTimeout, logger);
-                    markerPuller = new ZaloConversationMarkerPuller(new PostgresConversationMarkerPullStore(dataSource), accounts, registry, markerApi, markerThrottle, TimeProvider.System, options.CallTimeout, logger);
+                    markers = new ZaloConversationMarkerFlusher(new PostgresConversationMarkerPushStore(dataSource), accounts, registry, markerApi, providerThrottle, TimeProvider.System, options.CallTimeout, logger);
+                    markerPuller = new ZaloConversationMarkerPuller(new PostgresConversationMarkerPullStore(dataSource), accounts, registry, markerApi, providerThrottle, TimeProvider.System, options.CallTimeout, logger);
                 }
 
                 using ZaloConnectorSupervisor supervisor = new(accounts, channelRegistry, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger, markers, markerPuller);

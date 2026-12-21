@@ -23,6 +23,7 @@ internal sealed class ZaloConnectorOptions
     public const string SecretKeyVariable = "NX_OMNI_SECRET_KEY";
     public const string LogContentShapesVariable = "NX_ZALO_LOG_CONTENT_SHAPES";
     public const string ConversationMarkerSyncVariable = "NX_ZALO_CONVERSATION_MARKER_SYNC";
+    public const string HistoryLoadVariable = "NX_ZALO_HISTORY_LOAD";
 
     private const int SecretKeyLength = 32;
     private const int MaxCallTimeoutSeconds = 40;
@@ -53,6 +54,12 @@ internal sealed class ZaloConnectorOptions
     /// intents stay pending. Enable it only after the owner verified the calls on a real account.
     /// </summary>
     public bool ConversationMarkerSyncEnabled { get; init; }
+
+    /// <summary>
+    /// Kill switch of the on-demand "load older" group history call. Default off: the connector then finishes the command as disabled without
+    /// calling Zalo. Enable it only after the owner verified the pivot semantics of the provider call on a real account.
+    /// </summary>
+    public bool HistoryLoadEnabled { get; init; }
 
     /// <summary>Reads the options through <paramref name="lookup"/> (the process environment in production).</summary>
     public static ZaloConnectorOptions Load(Func<string, string?> lookup)
@@ -87,6 +94,7 @@ internal sealed class ZaloConnectorOptions
             Media = ZaloMediaOptions.Load(lookup),
             LogContentShapes = ParseFlag(lookup(LogContentShapesVariable)),
             ConversationMarkerSyncEnabled = ParseFlag(lookup(ConversationMarkerSyncVariable)),
+            HistoryLoadEnabled = ParseFlag(lookup(HistoryLoadVariable)),
         };
     }
 

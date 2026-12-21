@@ -611,7 +611,7 @@ public sealed class InMemoryOmnichannelStore :
                 string.Equals(m.ProviderMessageId, input.ProviderMessageId, StringComparison.Ordinal));
             if (duplicate is not null)
             {
-                return Task.FromResult(new ApplyInboundResult(false, conversation.Id, duplicate.Seq, duplicate.Id, false, input.Kind));
+                return Task.FromResult(new ApplyInboundResult(false, conversation.Id, duplicate.Seq, duplicate.Id, InboundPlacement.Appended, false, input.Kind));
             }
 
             Guid? quotedId = string.IsNullOrEmpty(input.QuotedProviderMessageId)
@@ -620,7 +620,11 @@ public sealed class InMemoryOmnichannelStore :
                     m.Direction != MessageDirection.InternalNote
                     && string.Equals(m.ProviderMessageId, input.QuotedProviderMessageId, StringComparison.Ordinal))?.Id;
 
-            long seq = conversation.LastSeq + 1;
+            ChannelMessageRecord? firstStored = list.OrderBy(m => m.Seq).FirstOrDefault();
+            InboundPlacementDecision placement = InboundPlacementPolicy.Decide(
+                input.SentAt,
+                conversation.LastSeq > 0 && firstStored is not null ? new StoredEdge(firstStored.Seq, firstStored.CreatedAt) : null);
+            long seq = InboundPlacementPolicy.Allocate(placement, conversation.LastSeq);
             ChannelMessageRecord message = new()
             {
                 QuotedMessageId = quotedId,
@@ -637,6 +641,11 @@ public sealed class InMemoryOmnichannelStore :
                 SenderDisplayName = input.SenderDisplayName,
             };
             list.Add(message);
+            if (placement.Placement == InboundPlacement.Prepended)
+            {
+                return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, InboundPlacement.Prepended, false, input.Kind));
+            }
+
             if (input.Kind == ChannelConversationKind.Group && !string.IsNullOrWhiteSpace(input.DisplayName))
             {
                 _contactNames[(organizationId, conversation.ContactId)] = input.DisplayName;
@@ -662,7 +671,7 @@ public sealed class InMemoryOmnichannelStore :
                 }
             }
 
-            return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, contactChanged, input.Kind));
+            return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, InboundPlacement.Appended, contactChanged, input.Kind));
         }
     }
 
@@ -1037,6 +1046,40 @@ public sealed class InMemoryOmnichannelStore :
                 ? [.. list.Where(m => m.Seq > afterSeq).OrderBy(static m => m.Seq).Take(limit)]
                 : [];
             return Task.FromResult(rows);
+        }
+    }
+
+    public Task<IReadOnlyList<ChannelMessageRecord>> GetOlderMessagesAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        long beforeSeq,
+        int limit,
+        CancellationToken ct)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            IReadOnlyList<ChannelMessageRecord> rows = _messages.TryGetValue((organizationId, conversationId), out List<ChannelMessageRecord>? list)
+                ? [.. list.Where(m => m.Seq < beforeSeq).OrderByDescending(static m => m.Seq).Take(limit).OrderBy(static m => m.Seq)]
+                : [];
+            return Task.FromResult(rows);
+        }
+    }
+
+    public Task<ProviderMessageAnchor?> GetOldestProviderMessageAnchorAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        CancellationToken ct)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            ChannelMessageRecord? row = _messages.TryGetValue((organizationId, conversationId), out List<ChannelMessageRecord>? list)
+                ? list.Where(static m => m.ProviderMessageId is not null && m.Direction != MessageDirection.InternalNote)
+                    .OrderBy(static m => m.Seq)
+                    .FirstOrDefault()
+                : null;
+            return Task.FromResult<ProviderMessageAnchor?>(row is null ? null : new ProviderMessageAnchor(row.ProviderMessageId!, row.CreatedAt));
         }
     }
 
