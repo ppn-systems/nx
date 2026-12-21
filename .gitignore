@@ -61,6 +61,7 @@ publish/
 screenshots/
 !tools/screenshots/
 !docs/screenshots/
+!docs/assets/screenshots/
 
 # Third-party reference art imported by tools/assets/import-assets.sh (license forbids redistribution)
 resources/thirdparty/

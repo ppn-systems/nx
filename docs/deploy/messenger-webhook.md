@@ -30,7 +30,7 @@ Mặc định mọi giá trị dưới đây để trống: route webhook không
 ## Bảo mật
 
 - `sidecar` và `connector-messenger` dùng role `nx_runtime` (không superuser, không `BYPASSRLS`); role đặc quyền khiến webhook tắt / connector từ chối chạy.
-- Token Page được lưu mã hóa trong `omni_channel_account.session_material_encrypted`; chỉ `host` và `connector-messenger` nhận `NX_PAGE_TOKEN_KEY` (không phải `sidecar`, không phải `connector-zalo`). Secret cũ `NX_MESSENGER_PAGE_TOKENS` không còn được đọc: hãy xóa nó khỏi GitHub Environment và kết nối lại các Page từng dùng nó.
+- Token Page được lưu mã hóa trong `omni_channel_account.session_material_encrypted`; chỉ `host` và `connector-messenger` nhận `NX_PAGE_TOKEN_KEY` (không phải `sidecar`, không phải `connector-zalo`). Secret cũ `NX_MESSENGER_PAGE_TOKENS` không còn được đọc: hãy xóa nó khỏi GitHub Environment nếu còn tồn tại.
 - Không có biến môi trường nào thay thế token trong cơ sở dữ liệu; Page chưa kết nối hoặc thiếu `NX_PAGE_TOKEN_KEY` thì gửi thất bại với `page_token_missing` / `page_token_unreadable`.
-- Không có giá trị nào được ghi log. Callback URL và việc không áp Access: xem `cloudflare-tunnel.md` mục 8.
-- Thứ tự: prompt của Host translator (xử lý các dòng Messenger đã stage) phải được merge trước khi kết nối Page thật.
+- Không có giá trị nào được ghi log. Callback URL và việc không áp Access: xem `cloudflare-tunnel.md` mục 5.
+- `MessengerInboundTranslator` đã được tích hợp sẵn trong `Nx.Host` (`server/Nx.Host/Omnichannel/MessengerInboundTranslator.cs`).

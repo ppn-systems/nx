@@ -2,8 +2,7 @@
 
 ## Why
 
-Nx's top risk is that one organization sees another's data. Each organization lives on one node, but a SaaS node hosts many organizations in one PostgreSQL database.
-TBD: database-per-organization vs a shared schema with `organization_id`. These rules assume the shared schema. If it becomes database-per-organization, keep the tests anyway, because they also catch connection-routing bugs.
+Nx's top risk is that one organization sees another's data. Each organization lives on one node, and a SaaS node hosts many organizations in one shared PostgreSQL schema scoped by `organization_id` and enforced with PostgreSQL row-level security under the `nx_runtime` role.
 
 ## Layer 1 — static guard: SQL catalog scan
 

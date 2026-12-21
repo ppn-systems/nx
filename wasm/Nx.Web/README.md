@@ -82,8 +82,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `.card` | Surface panel (`.card--flush` removes padding) | `<section class="card">…</section>` |
 | `.stack` `.stack--sm\|--lg`, `.cluster` `--end\|--between`, `.toolbar` | Spacing helpers | `<div class="stack"><p>…</p><p>…</p></div>` |
 
-Navigation icons are `mask-image` files `wwwroot/img/nav-*.svg`, selected by link `href` in `layout.css`. Below 900 px the sidebar
-becomes a top bar with a horizontally scrollable link row (below 480 px the links wrap instead, so none is cut).
+Navigation icons are `mask-image` files `wwwroot/img/nav-*.svg`, selected by link `href` in `layout.css` (`members`, `roles`, `settings`, `audit`, `channels`, `sessions`; `units` and `data-requests` currently render without icons). Below 900 px the sidebar becomes a top bar with a horizontally scrollable link row (below 480 px the links wrap instead, so none is cut).
 
 ## Adding a page
 

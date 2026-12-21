@@ -104,6 +104,22 @@ public sealed partial class DeploymentConfigParityTests
             "deploy/.env.example keys missing from scripts/gh-bootstrap-environments.sh CATALOG");
     }
 
+    [GeneratedRegex(@"\b(?:vars|secrets)\.([A-Z][A-Z0-9_]*)", RegexOptions.CultureInvariant)]
+    private static partial Regex WorkflowReference();
+
+    [Fact]
+    public void AdminDeployWorkflow_EveryVarsAndSecretsKey_IsInBootstrapCatalog()
+    {
+        HashSet<string> referenced = Keys(WorkflowReference(), Read(".github/workflows/deploy-admin.yml"));
+        _ = referenced.Remove("GITHUB_TOKEN"); // provided by GitHub, never set per environment
+        Assert.NotEmpty(referenced);
+        Assert.Contains("ADMIN_LEGAL_CONTACT_EMAIL", referenced);
+
+        HashSet<string> catalog = Keys(CatalogKey(), Read("scripts/gh-bootstrap-environments.sh"));
+        AssertNone(referenced.Where(k => !catalog.Contains(k)),
+            "deploy-admin.yml vars/secrets keys missing from scripts/gh-bootstrap-environments.sh CATALOG");
+    }
+
     [Fact]
     public void DeployWorkflowSecretsAndVariables_AreAllInEnvExampleOrKnowns_deployOnlyKeys()
     {

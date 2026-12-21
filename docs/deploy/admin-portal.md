@@ -1,6 +1,6 @@
 # Cổng quản trị (Cloudflare Pages)
 
-Cổng quản trị (`wasm/Nx.Web`) là một **site tĩnh** Blazor WebAssembly, không có code phía máy chủ. Trình duyệt tải site từ Cloudflare Pages rồi kết nối thẳng tới `Nx.Host` bằng WebSocket `wss://`, ghim khóa công khai X25519 của máy chủ trong cấu hình (không có hộp thoại TOFU trong trình duyệt).
+Cổng quản trị (`wasm/Nx.Web`) là một **site tĩnh** Blazor WebAssembly, không có code phía máy chủ. Trình duyệt tải site từ Cloudflare Pages rồi kết nối thẳng tới `Nx.Host` bằng WebSocket `wss://`; ưu tiên khóa công khai X25519 ghim sẵn trong cấu hình (`ADMIN_SERVER_PUBLIC_KEY`), hoặc yêu cầu người dùng xác nhận mã đối chiếu TOFU khi để trống.
 
 Triển khai **chỉ chạy tay**: workflow `.github/workflows/deploy-admin.yml` (`workflow_dispatch`) không chạy khi push hay PR.
 
