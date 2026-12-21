@@ -23,7 +23,20 @@ internal static class OmnichannelWireMapper
     public static SendChannelMessageCommand ToSendChannelMessageCommand(Nx.Contracts.Omnichannel.C2S.SendChannelMessage packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
-        return new SendChannelMessageCommand(packet.ConversationId, packet.ClientMessageId, packet.Body, packet.AttachmentObjectId, packet.QuotedMessageId);
+        Nx.Contracts.Omnichannel.ChannelMentionWire[]? wire = packet.Mentions;
+        List<ChannelMention> mentions = new(wire?.Length ?? 0);
+        if (wire is not null)
+        {
+            foreach (Nx.Contracts.Omnichannel.ChannelMentionWire mention in wire)
+            {
+                if (mention is not null)
+                {
+                    mentions.Add(new ChannelMention(mention.ProviderUserId ?? string.Empty, mention.Offset, mention.Length));
+                }
+            }
+        }
+
+        return new SendChannelMessageCommand(packet.ConversationId, packet.ClientMessageId, packet.Body, packet.AttachmentObjectId, packet.QuotedMessageId, mentions);
     }
 
     public static ChannelAccountWire ToWire(ChannelAccountRecord account)

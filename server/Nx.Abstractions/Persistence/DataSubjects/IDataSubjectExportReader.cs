@@ -48,4 +48,14 @@ public interface IDataSubjectExportReader
         Guid afterMessageId,
         int limit,
         CancellationToken ct = default);
+
+    /// <summary>Keyset page of the outbound @mentions that address one provider user in group conversations of one channel account, ordered by <c>(message id, ordinal)</c>. Ids and offsets only.</summary>
+    Task<IReadOnlyList<DataSubjectExportGroupMention>> ListGroupMentionsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerUserId,
+        Guid afterMessageId,
+        short afterOrdinal,
+        int limit,
+        CancellationToken ct = default);
 }

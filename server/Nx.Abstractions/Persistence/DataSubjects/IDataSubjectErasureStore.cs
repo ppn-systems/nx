@@ -41,4 +41,11 @@ public interface IDataSubjectErasureStore
     /// <paramref name="pseudonym"/> and the display name is removed; bodies and attachments are kept. Returns the rows changed.
     /// </summary>
     Task<int> AnonymiseGroupSenderBatchAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, string pseudonym, int limit, CancellationToken ct = default);
+
+    /// <summary>
+    /// Rewrites up to <paramref name="limit"/> outbound @mention rows that address the provider user in group conversations of the channel account:
+    /// the provider id becomes <paramref name="pseudonym"/> (the same token as <see cref="AnonymiseGroupSenderBatchAsync"/>); offsets are kept.
+    /// Returns the rows changed.
+    /// </summary>
+    Task<int> AnonymiseGroupMentionBatchAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, string pseudonym, int limit, CancellationToken ct = default);
 }

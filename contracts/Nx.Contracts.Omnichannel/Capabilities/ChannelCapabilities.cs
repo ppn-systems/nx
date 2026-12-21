@@ -18,6 +18,7 @@ public sealed record ChannelCapabilities
     /// <param name="groups">Whether the platform has multi-party conversations the account belongs to.</param>
     /// <param name="friendRequests">Whether the platform supports manual find-by-phone and friend requests.</param>
     /// <param name="threadMarkers">Whether the platform can sync conversation pin, mute and manual-unread markers.</param>
+    /// <param name="mentions">Whether the platform can address a named group member with an outbound @mention.</param>
     /// <exception cref="ArgumentNullException"><paramref name="attachments"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">An attachment content type repeats.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTextChars"/> is not positive.</exception>
@@ -27,9 +28,10 @@ public sealed record ChannelCapabilities
         int? maxTextChars,
         IReadOnlyList<ChannelAttachmentRule> attachments,
         AccountLinking linking,
-        bool groups = false,
-        bool friendRequests = false,
-        bool threadMarkers = false)
+        bool groups,
+        bool friendRequests,
+        bool threadMarkers,
+        bool mentions)
     {
         ArgumentNullException.ThrowIfNull(attachments);
         if (maxTextChars is int cap && cap <= 0)
@@ -60,6 +62,7 @@ public sealed record ChannelCapabilities
         this.Groups = groups;
         this.FriendRequests = friendRequests;
         this.ThreadMarkers = threadMarkers;
+        this.Mentions = mentions;
     }
 
     /// <summary>Gets the platform.</summary>
@@ -86,11 +89,14 @@ public sealed record ChannelCapabilities
     /// <summary>Gets a value indicating whether the platform can sync conversation pin, mute and manual-unread markers.</summary>
     public bool ThreadMarkers { get; }
 
+    /// <summary>Gets a value indicating whether the platform can address a named group member with an outbound @mention.</summary>
+    public bool Mentions { get; }
+
     /// <summary>Capabilities of a kind with no table row: no recall, no cap, no attachments and no linking flow.</summary>
     /// <param name="kind">The kind with no row.</param>
     /// <returns>The empty capabilities.</returns>
     public static ChannelCapabilities Unsupported(ChannelKind kind)
-        => new(kind, null, null, [], AccountLinking.None);
+        => new(kind, null, null, [], AccountLinking.None, false, false, false, false);
 
     /// <summary>Finds the attachment rule for <paramref name="contentType"/>, or <see langword="null"/> when it is not sendable.</summary>
     /// <param name="contentType">The content type to look up.</param>

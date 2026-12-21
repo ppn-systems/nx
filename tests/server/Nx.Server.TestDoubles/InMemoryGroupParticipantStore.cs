@@ -69,4 +69,37 @@ public sealed class InMemoryGroupParticipantStore : IGroupParticipantStore
                 .Select(static m => new GroupParticipant(m.SenderProviderUserId, m.SenderDisplayName, m.CreatedAt)),
         ];
     }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> FilterKnownSendersAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        IReadOnlyList<string> providerUserIds,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(providerUserIds);
+
+        ConversationRecord? conversation = await _store.GetConversationAsync(organizationId, conversationId, ct).ConfigureAwait(false);
+        if (conversation is null || conversation.Kind != ChannelConversationKind.Group)
+        {
+            return [];
+        }
+
+        IReadOnlyList<ChannelMessageRecord> messages = await _store
+            .GetConversationMessagesAsync(organizationId, conversationId, 0, int.MaxValue, ct)
+            .ConfigureAwait(false);
+
+        HashSet<string> known = new(StringComparer.Ordinal);
+        foreach (ChannelMessageRecord message in messages)
+        {
+            if (message.Direction == MessageDirection.Inbound
+                && !string.IsNullOrEmpty(message.SenderProviderUserId)
+                && !string.IsNullOrEmpty(message.SenderDisplayName))
+            {
+                _ = known.Add(message.SenderProviderUserId);
+            }
+        }
+
+        return [.. providerUserIds.Distinct(StringComparer.Ordinal).Where(known.Contains)];
+    }
 }

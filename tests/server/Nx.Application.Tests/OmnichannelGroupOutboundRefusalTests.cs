@@ -49,7 +49,7 @@ public sealed class OmnichannelGroupOutboundRefusalTests
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_groupId, Guid.CreateVersion7(), "xin chào nhóm", Guid.Empty, Guid.Empty))
+            .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_groupId, Guid.CreateVersion7(), "xin chào nhóm", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -65,7 +65,7 @@ public sealed class OmnichannelGroupOutboundRefusalTests
         ChannelMessageRecord inbound = _store.SeedMessage(Message(s_groupId, MessageDirection.Inbound, null));
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_groupId, Guid.CreateVersion7(), "trả lời", Guid.Empty, inbound.Id))
+            .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_groupId, Guid.CreateVersion7(), "trả lời", Guid.Empty, inbound.Id, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -94,7 +94,7 @@ public sealed class OmnichannelGroupOutboundRefusalTests
         });
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_groupId, Guid.CreateVersion7(), string.Empty, media.Value))
+            .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_groupId, Guid.CreateVersion7(), string.Empty, media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -107,7 +107,7 @@ public sealed class OmnichannelGroupOutboundRefusalTests
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_facebookGroupId, Guid.CreateVersion7(), "xin chào nhóm", Guid.Empty, Guid.Empty))
+            .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_facebookGroupId, Guid.CreateVersion7(), "xin chào nhóm", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, result.Status);
@@ -123,7 +123,7 @@ public sealed class OmnichannelGroupOutboundRefusalTests
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_foreignGroupId, Guid.CreateVersion7(), "xin chào", Guid.Empty, Guid.Empty))
+            .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_foreignGroupId, Guid.CreateVersion7(), "xin chào", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
@@ -263,7 +263,7 @@ public sealed class OmnichannelGroupOutboundRefusalTests
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_directId, Guid.CreateVersion7(), "xin chào", Guid.Empty, Guid.Empty))
+            .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_directId, Guid.CreateVersion7(), "xin chào", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);

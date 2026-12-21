@@ -278,7 +278,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         MemberId agent = MemberId.NewVersion7();
 
         AppendOutboundResult? note = await _stores.OutboundMessages.AppendInternalNoteAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), agent, "ghi chú nội bộ").ConfigureAwait(true);
-        AppendOutboundResult? reply = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), agent, "trả lời", null).ConfigureAwait(true);
+        AppendOutboundResult? reply = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), agent, "trả lời", null, null, false, []).ConfigureAwait(true);
 
         _ = Assert.NotNull(note);
         _ = Assert.NotNull(reply);
@@ -309,8 +309,8 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         MemberId agent = MemberId.NewVersion7();
         Guid clientId = Guid.CreateVersion7();
 
-        AppendOutboundResult? first = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, clientId, agent, "a", null).ConfigureAwait(true);
-        AppendOutboundResult? second = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, clientId, agent, "a", null).ConfigureAwait(true);
+        AppendOutboundResult? first = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, clientId, agent, "a", null, null, false, []).ConfigureAwait(true);
+        AppendOutboundResult? second = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, clientId, agent, "a", null, null, false, []).ConfigureAwait(true);
 
         Assert.True(first!.Value.Created);
         Assert.False(second!.Value.Created);
@@ -353,7 +353,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organization, Guid accountA) = await this.SeedAccountAsync("claim-ab").ConfigureAwait(true);
         Guid accountB = await this.SeedSecondAccountAsync(organization).ConfigureAwait(true);
         ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(accountA, "t", "u", "m1", "hi")).ConfigureAwait(true);
-        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "reply", null).ConfigureAwait(true);
+        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "reply", null, null, false, []).ConfigureAwait(true);
 
         Assert.Empty(await _stores.OutboundJobs.ClaimOutboundJobsAsync(organization, accountB, 20).ConfigureAwait(true));
         OutboundJobRecord job = Assert.Single(await _stores.OutboundJobs.ClaimOutboundJobsAsync(organization, accountA, 20).ConfigureAwait(true));
@@ -367,7 +367,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         _ = await this.SeedSecondAccountAsync(organization).ConfigureAwait(true);
         ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(accountA, "t", "u", "m1", "hi")).ConfigureAwait(true);
         ConversationRecord? conversation = await _stores.Conversations.GetConversationAsync(organization, inbound.ConversationId).ConfigureAwait(true);
-        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "reply", null).ConfigureAwait(true);
+        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "reply", null, null, false, []).ConfigureAwait(true);
 
         OutboundJobRecord job = Assert.Single(await _stores.OutboundJobs.ClaimOutboundJobsAsync(organization, accountA, 20).ConfigureAwait(true));
         Assert.NotNull(conversation);
@@ -381,7 +381,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         (OrganizationId otherOrganization, _) = await this.SeedAccountAsync("dispatch-b").ConfigureAwait(true);
         ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "thread-9", "u", "m1", "hi")).ConfigureAwait(true);
         AppendOutboundResult? reply = await _stores.OutboundMessages.AppendOutboundMessageAsync(
-            organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null).ConfigureAwait(true);
+            organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null, null, false, []).ConfigureAwait(true);
         Guid jobId = reply!.Value.JobId!.Value;
 
         OutboundDispatch? dispatch = await _stores.OutboundJobs.GetOutboundDispatchAsync(organization, jobId).ConfigureAwait(true);
@@ -431,7 +431,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         MemberId agent = MemberId.NewVersion7();
 
         ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organizationA, NewInbound(accountA, "t", "u", "m1", "bí mật")).ConfigureAwait(true);
-        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(organizationA, inbound.ConversationId, Guid.CreateVersion7(), agent, "out", null).ConfigureAwait(true);
+        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(organizationA, inbound.ConversationId, Guid.CreateVersion7(), agent, "out", null, null, false, []).ConfigureAwait(true);
         Assert.True(await _stores.InboundEvents.TryEnqueueInboundEventAsync(organizationA, accountA, "e1", "{}").ConfigureAwait(true));
         DateTimeOffset now = DateTimeOffset.UtcNow;
         _ = await _stores.Commands.CreateConnectorCommandAsync(new ConnectorCommandRecord
@@ -610,7 +610,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("notify-b").ConfigureAwait(true);
         ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m1", "hi")).ConfigureAwait(true);
-        AppendOutboundResult? reply = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "nội dung bí mật", null).ConfigureAwait(true);
+        AppendOutboundResult? reply = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "nội dung bí mật", null, null, false, []).ConfigureAwait(true);
 
         NpgsqlConnection listener = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
         await using (listener.ConfigureAwait(true))
@@ -747,9 +747,9 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         StorageObjectRecord record = NewMedia(organization, media, StorageObjectPurpose.OmniMedia, "image/png");
         await _stores.Media.InsertOmniMediaObjectAsync(organization, record).ConfigureAwait(true);
 
-        AppendOutboundResult? textOnly = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "text", null).ConfigureAwait(true);
+        AppendOutboundResult? textOnly = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "text", null, null, false, []).ConfigureAwait(true);
         AppendOutboundResult? withImage = await _stores.OutboundMessages.AppendOutboundMessageAsync(
-            organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), string.Empty, new ChannelAttachment(media.Value, "a.png", "image/png", 5)).ConfigureAwait(true);
+            organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), string.Empty, new ChannelAttachment(media.Value, "a.png", "image/png", 5), null, false, []).ConfigureAwait(true);
 
         Assert.Null(await _stores.Media.GetOutboundAttachmentAsync(organization, textOnly!.Value.JobId!.Value).ConfigureAwait(true));
         OutboundAttachment? attachment = await _stores.Media.GetOutboundAttachmentAsync(organization, withImage!.Value.JobId!.Value).ConfigureAwait(true);

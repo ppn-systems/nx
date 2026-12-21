@@ -134,7 +134,7 @@ public sealed class AgentLoadIntegrationTests : IAsyncLifetime
         Guid conversation = await this.AssignedAsync(organization, account, "shared", a, b).ConfigureAwait(true);
         Assert.All(await _availability!.GetLoadsAsync(organization, [a, b]).ConfigureAwait(true), l => Assert.Equal(1, l.Unreplied));
 
-        _ = await _stores!.OutboundMessages.AppendOutboundMessageAsync(organization, conversation, Guid.CreateVersion7(), MemberId.NewVersion7(), "reply", null).ConfigureAwait(true);
+        _ = await _stores!.OutboundMessages.AppendOutboundMessageAsync(organization, conversation, Guid.CreateVersion7(), MemberId.NewVersion7(), "reply", null, null, false, []).ConfigureAwait(true);
 
         Assert.All(await _availability.GetLoadsAsync(organization, [a, b]).ConfigureAwait(true), l => Assert.Equal(0, l.Unreplied));
     }
@@ -273,7 +273,7 @@ public sealed class AgentLoadIntegrationTests : IAsyncLifetime
         => (await _availability!.GetLoadsAsync(organization, [member]).ConfigureAwait(false)).Single().Unreplied;
 
     private async Task ReplyAsync(OrganizationId organization, Guid conversation)
-        => _ = await _stores!.OutboundMessages.AppendOutboundMessageAsync(organization, conversation, Guid.CreateVersion7(), MemberId.NewVersion7(), "reply", null).ConfigureAwait(false);
+        => _ = await _stores!.OutboundMessages.AppendOutboundMessageAsync(organization, conversation, Guid.CreateVersion7(), MemberId.NewVersion7(), "reply", null, null, false, []).ConfigureAwait(false);
 
     private async Task<Guid> AssignedAsync(OrganizationId organization, Guid account, string thread, params Guid[] assignees)
     {

@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -32,6 +34,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
     private readonly CallerAccessGuard _guard;
     private readonly ConversationEventPublisher _publisher;
     private readonly ILogger _logger;
+    private readonly IGroupParticipantStore _participants;
 
     /// <summary>Initializes a new <see cref="OutboundMessageService"/>.</summary>
     public OutboundMessageService(
@@ -44,7 +47,8 @@ public sealed class OutboundMessageService : IOutboundMessageService
         MediaAccess mediaAccess,
         CallerAccessGuard guard,
         ConversationEventPublisher publisher,
-        ILogger logger)
+        ILogger logger,
+        IGroupParticipantStore participants)
     {
         ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(messages);
@@ -56,6 +60,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(publisher);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(participants);
 
         _conversations = conversations;
         _messages = messages;
@@ -67,6 +72,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         _guard = guard;
         _publisher = publisher;
         _logger = logger;
+        _participants = participants;
     }
 
     /// <inheritdoc />
@@ -157,6 +163,22 @@ public sealed class OutboundMessageService : IOutboundMessageService
             return Failed(OpStatus.Invalid);
         }
 
+        // Mentions are refused unless the channel can deliver them, the conversation is a group, the message is plain text whose
+        // offsets still hold (no trim, no attachment, no quote) and every addressed person is a known sender of this very conversation.
+        if (command.Mentions is { Count: > 0 })
+        {
+            if (!ChannelCapabilitiesTable.For(account.Kind).Mentions
+                || !ConversationOutboundPolicy.IsGroup(conversation.Kind)
+                || hasAttachment
+                || command.QuotedMessageId != Guid.Empty
+                || !string.Equals(command.Body, body, StringComparison.Ordinal)
+                || !OutboundMentionRules.IsWellFormed(body, command.Mentions)
+                || !await this.AreAllKnownSendersAsync(context, conversation.Id, command.Mentions, ct).ConfigureAwait(false))
+            {
+                return Failed(OpStatus.Invalid);
+            }
+        }
+
         // The channel decides which attachment kinds, sizes and captions it can deliver; refuse before the claim side effect.
         // A caption the channel cannot carry with its file is delivered as a second, ordered text job of the same message.
         bool splitCaption = false;
@@ -198,6 +220,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
                 attachment,
                 quotedMessageId,
                 splitCaption,
+                command.Mentions ?? [],
                 ct)
             .ConfigureAwait(false);
         return await this.FinishAppendAsync(context, conversation.Id, appended, ct).ConfigureAwait(false);
@@ -237,6 +260,15 @@ public sealed class OutboundMessageService : IOutboundMessageService
             .AppendInternalNoteAsync(context.OrganizationId, conversationId, clientMessageId, context.MemberId, trimmed, ct)
             .ConfigureAwait(false);
         return await this.FinishAppendAsync(context, conversationId, appended, ct).ConfigureAwait(false);
+    }
+
+    private async Task<bool> AreAllKnownSendersAsync(RequestContext context, Guid conversationId, IReadOnlyList<ChannelMention> mentions, CancellationToken ct)
+    {
+        string[] distinct = [.. mentions.Select(static m => m.ProviderUserId).Distinct(StringComparer.Ordinal)];
+        IReadOnlyList<string> known = await _participants
+            .FilterKnownSendersAsync(context.OrganizationId, conversationId, distinct, ct)
+            .ConfigureAwait(false);
+        return distinct.All(id => known.Contains(id, StringComparer.Ordinal));
     }
 
     private async Task<ChannelAttachment?> ResolveOutboundAttachmentAsync(RequestContext context, Guid objectId, CancellationToken ct)

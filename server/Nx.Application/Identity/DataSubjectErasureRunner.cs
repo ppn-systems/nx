@@ -216,6 +216,13 @@ public sealed class DataSubjectErasureRunner
             }
             while (changed >= BatchSize);
 
+            // The outbound @mentions that address the same person get the same pseudonym, so no table keeps the original id.
+            do
+            {
+                changed = await _erasure.AnonymiseGroupMentionBatchAsync(organization, accountId, providerId, pseudonym, BatchSize, ct).ConfigureAwait(false);
+            }
+            while (changed >= BatchSize);
+
             current = await this.AdvanceAsync(current, 1, ct).ConfigureAwait(false);
         }
 

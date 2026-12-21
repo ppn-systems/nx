@@ -398,7 +398,7 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         _conversation = inbound.ConversationId;
         _message = inbound.MessageId;
 
-        AppendOutboundResult? outbound = await seed.OutboundMessages.AppendOutboundMessageAsync(_organizationA, _conversation, Guid.CreateVersion7(), _memberA, "trả lời", null).ConfigureAwait(false);
+        AppendOutboundResult? outbound = await seed.OutboundMessages.AppendOutboundMessageAsync(_organizationA, _conversation, Guid.CreateVersion7(), _memberA, "trả lời", null, null, false, []).ConfigureAwait(false);
         _job = outbound!.Value.JobId!.Value;
 
         _command = Guid.CreateVersion7();
