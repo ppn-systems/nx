@@ -27,6 +27,8 @@ description: >-
 | `tests/wasm/Nx.Web.Tests` | xUnit tests with in-memory vault and lock and NSubstitute sessions |
 | `wasm/Nx.Web/e2e/smoke.mjs` | Playwright proof against a real `Nx.Host` and PostgreSQL (not run in CI) |
 
+The portal loads all ICU data (`BlazorWebAssemblyLoadAllGlobalizationData`) because it switches culture at startup; removing the property crashes startup.
+
 Type names carry no `Nx` prefix. Local build: `-p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false` is only needed on a clone whose git object format SourceLink cannot read.
 
 ## Configuration (`wwwroot/appsettings.json`)
