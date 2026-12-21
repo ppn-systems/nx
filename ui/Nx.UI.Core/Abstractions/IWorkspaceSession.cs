@@ -27,22 +27,20 @@ public interface IWorkspaceSession
 {
     /// <summary>
     /// Lists non-member channels reviewable in read-only oversee mode (every call is audited server-side).
-    /// Sessions without oversee support answer <see cref="OpStatus.Forbidden"/>.
+    /// Implementations without oversee support must answer <see cref="OpStatus.Forbidden"/> themselves.
     /// </summary>
     Task<(OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)> ListOverseeRoomsAsync(
         Guid afterRoomId,
         int limit = 50,
-        CancellationToken ct = default)
-        => Task.FromResult((OpStatus.Forbidden, false, (IReadOnlyList<ConversationRoomItem>)[]));
+        CancellationToken ct = default);
 
     /// <summary>
     /// Reads a page of a non-member channel's history strictly before <paramref name="beforeRoomSeq"/> (<c>0</c> = newest).
-    /// Results are memory-only and never reach the local store. Sessions without oversee support answer <see cref="OpStatus.Forbidden"/>.
+    /// Results are memory-only and never reach the local store. Implementations without oversee support must answer <see cref="OpStatus.Forbidden"/> themselves.
     /// </summary>
     Task<(OpStatus Status, bool HasMore, IReadOnlyList<ChatMessageItem> Messages)> ReadOverseeRoomHistoryAsync(
         Guid roomId,
         long beforeRoomSeq,
         int limit = 50,
-        CancellationToken ct = default)
-        => Task.FromResult((OpStatus.Forbidden, false, (IReadOnlyList<ChatMessageItem>)[]));
+        CancellationToken ct = default);
 }

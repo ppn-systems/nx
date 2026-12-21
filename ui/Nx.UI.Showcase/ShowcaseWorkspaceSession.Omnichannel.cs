@@ -32,6 +32,10 @@ public sealed partial class ShowcaseWorkspaceSession
     public IChannelFriendRequestClient? FriendRequestClient => null;
 
     /// <inheritdoc />
+    /// <remarks>Always null: the offline showcase has no agent availability service, so the feature stays hidden.</remarks>
+    public IAgentAvailabilityClient? AgentAvailabilityClient => null;
+
+    /// <inheritdoc />
     /// <remarks>Always false: the offline showcase holds every omnichannel permission node.</remarks>
     public bool IsChannelAccountManager(Guid channelAccountId) => false;
 

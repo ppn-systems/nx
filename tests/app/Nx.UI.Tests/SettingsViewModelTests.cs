@@ -874,6 +874,32 @@ public sealed class SettingsViewModelTests
 
         public OmnichannelPermissionSet OmnichannelPermissions => _inner.OmnichannelPermissions;
 
+        public bool IsChannelAccountManager(Guid channelAccountId) => _inner.IsChannelAccountManager(channelAccountId);
+
+        public IAgentAvailabilityClient? AgentAvailabilityClient => _inner.AgentAvailabilityClient;
+
+        public Task<(OpStatus Status, bool HasMore, System.Collections.Generic.IReadOnlyList<ConversationRoomItem> Rooms)> ListOverseeRoomsAsync(
+            Guid afterRoomId,
+            int limit = 50,
+            CancellationToken ct = default)
+            => _inner.ListOverseeRoomsAsync(afterRoomId, limit, ct);
+
+        public Task<(OpStatus Status, bool HasMore, System.Collections.Generic.IReadOnlyList<ChatMessageItem> Messages)> ReadOverseeRoomHistoryAsync(
+            Guid roomId,
+            long beforeRoomSeq,
+            int limit = 50,
+            CancellationToken ct = default)
+            => _inner.ReadOverseeRoomHistoryAsync(roomId, beforeRoomSeq, limit, ct);
+
+        public event Action<System.Collections.Generic.IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged
+        {
+            add => _inner.RoomPreferencesChanged += value;
+            remove => _inner.RoomPreferencesChanged -= value;
+        }
+
+        public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, Nx.Contracts.Chat.NotifyLevel level, CancellationToken ct = default)
+            => _inner.SetRoomNotifyLevelAsync(roomId, level, ct);
+
         public Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default)
             => _inner.SetOmnichannelManualUnreadAsync(roomId, unread, ct);
 

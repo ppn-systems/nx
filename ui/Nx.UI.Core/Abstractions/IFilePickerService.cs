@@ -32,8 +32,7 @@ public interface IFilePickerService
     Task<bool> SaveFileAsync(string suggestedFileName, byte[] data, CancellationToken ct = default);
 
     /// <summary>Prompts the user to save <paramref name="data"/> and returns the saved local path if completed.</summary>
-    async Task<string?> SaveFileWithPathAsync(string suggestedFileName, byte[] data, CancellationToken ct = default)
-        => await this.SaveFileAsync(suggestedFileName, data, ct).ConfigureAwait(true) ? suggestedFileName : null;
+    Task<string?> SaveFileWithPathAsync(string suggestedFileName, byte[] data, CancellationToken ct = default);
 
     /// <summary>
     /// Reveals <paramref name="existingLocalPath"/> in the OS file manager, or saves <paramref name="data"/>
@@ -43,8 +42,7 @@ public interface IFilePickerService
         string suggestedFileName,
         byte[] data,
         string? existingLocalPath = null,
-        CancellationToken ct = default)
-        => Task.FromResult<string?>(existingLocalPath ?? suggestedFileName);
+        CancellationToken ct = default);
 
     /// <summary>
     /// Saves <paramref name="data"/> to the user's Downloads folder (or reuses <paramref name="existingLocalPath"/>) WITHOUT revealing it,
