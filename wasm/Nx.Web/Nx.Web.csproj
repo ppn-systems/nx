@@ -9,6 +9,9 @@
         <!-- Vietnamese sorting and accent folding need ICU. -->
         <InvariantGlobalization>false</InvariantGlobalization>
 
+        <!-- The portal switches to vi-VN/en-US at startup, which needs the full ICU data rather than the browser-locale shard. -->
+        <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
+
         <!-- Browser-only: trimmed IL, no AOT compilation, never Native AOT. -->
         <PublishTrimmed>true</PublishTrimmed>
         <TrimMode>partial</TrimMode>

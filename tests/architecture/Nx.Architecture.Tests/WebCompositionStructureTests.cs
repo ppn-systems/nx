@@ -16,6 +16,19 @@ public sealed class WebCompositionStructureTests
     private static readonly string[] s_services = ["ToastService", "BrowserCrossTabLock", "UpdateBridge", "SocketSessionFactory"];
 
     [Fact]
+    public void Portal_SwitchesCultureAtStartup_LoadsAllGlobalizationData()
+    {
+        string program = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "wasm/Nx.Web/Program.cs"));
+        bool switchesCulture = program.Contains("CultureInfo.DefaultThreadCurrentCulture =", StringComparison.Ordinal)
+            || program.Contains("CultureInfo.DefaultThreadCurrentUICulture =", StringComparison.Ordinal);
+        Assert.True(switchesCulture, "Program.cs no longer switches the culture at startup; revisit this guard.");
+
+        string project = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "wasm/Nx.Web/Nx.Web.csproj"));
+        Assert.Contains("<BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>", project, StringComparison.Ordinal);
+        Assert.Contains("<InvariantGlobalization>false</InvariantGlobalization>", project, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Program_ConstructsPortalServicesExplicitly()
     {
         string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "wasm/Nx.Web/Program.cs"));
