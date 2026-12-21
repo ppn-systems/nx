@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Client.Sessions;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.Shell.Push;
 using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;
@@ -202,10 +203,12 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         string body,
         QuoteReplyPreview? quoteReply,
         bool isInternalNote,
-        IReadOnlyList<Guid> mentionIds, bool mentionAll = false,
+        IReadOnlyList<Guid> mentionIds,
+        bool mentionAll,
+        IReadOnlyList<ChannelMentionWire> channelMentions,
         CancellationToken ct = default)
         => _channelRoomStore.Contains(roomId)
-            ? _messageSend.SendChannelAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, [], ct)
+            ? _messageSend.SendChannelAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, channelMentions, ct)
             : _messageSend.SendInternalAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, mentionIds, mentionAll, ct);
 
     /// <inheritdoc />

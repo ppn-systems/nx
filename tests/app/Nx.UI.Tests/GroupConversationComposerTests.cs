@@ -37,7 +37,7 @@ public sealed class GroupConversationComposerTests
 
             _ = await h.Session.Received(1).SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), "hi", Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(),
-                Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+                Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -69,7 +69,7 @@ public sealed class GroupConversationComposerTests
     internal static void ArrangeSend(ChannelRecallMenuTimelineTests.Harness h)
         => _ = h.Session.SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(),
-                Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
             .Returns(ci => Task.FromResult(ChannelRecallMenuTimelineTests.Own() with
             {
                 MessageId = Guid.NewGuid(),

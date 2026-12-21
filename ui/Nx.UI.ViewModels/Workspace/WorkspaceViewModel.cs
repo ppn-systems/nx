@@ -45,6 +45,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly RoomDraftStore _draftStore = new();
     private readonly RoomPhotoViewerAdapter _photoViewer;
     private readonly ComposerMentionTracker _mentions = new();
+    private readonly ComposerMentionDraft _channelMentions = new();
     private readonly Func<Task<string?>>? _clipboardTextProvider;
     private WorkspacePreferences _prefs = new();
     private bool _lastSentTypingState;
@@ -194,6 +195,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
         this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(_session, _loc, this, () => this.Account, () => this.ShowSelfOnlineStatus, () => this.CanAssignOmnichannel, this.UpdateCachedRoom);
         this.GroupParticipants = new GroupParticipantsViewModel(_session.GroupParticipantClient, _loc, () => this.IsCompactLayout ? this.IsMobileDetailsOpen : this.IsDetailsPaneOpen);
+        this.ChannelMentionPicker = new ChannelMentionPickerViewModel(_session.GroupParticipantClient, _loc, () => _cache.FindRoom(this.ActiveRoomId), () => this.IsChannelMentionComposerState);
         this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null, this.JumpToMessage, this.DownloadAttachmentAsync, this.OpenPhotoViewer, url => this.OpenExternalUriRequested?.Invoke(url), () => this.IsActiveRoomSharingBlocked,
             new SharedMediaItemActions(
                 _loc,
@@ -329,6 +331,19 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Read-only participants of the active group conversation, loaded in memory while the details are open.</summary>
     public GroupParticipantsViewModel GroupParticipants { get; }
+
+    /// <summary>Gets the @mention participant picker for omnichannel group conversations.</summary>
+    public ChannelMentionPickerViewModel ChannelMentionPicker { get; }
+
+    /// <summary>Caret index in <see cref="ComposerText"/> as pushed by the view; <see cref="int.MaxValue"/> means end of text.</summary>
+    public int ComposerCaretIndex { get; set; } = int.MaxValue;
+
+    private bool IsChannelMentionComposerState
+        => this.IsOmnichannelRoom
+            && !this.IsInternalNoteMode
+            && this.ActiveQuoteReply is null
+            && this.PendingAttachments.Count == 0
+            && !this.IsSendBlocked;
 
     /// <summary>Shared photos, videos, files and links of the active room.</summary>
     public RoomSharedMediaViewModel SharedMedia { get; }
@@ -1051,6 +1066,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.RefreshConversationList();
         this.OmnichannelAssignment.RefreshLocalizedText();
         this.GroupParticipants.RefreshLocalizedText();
+        this.ChannelMentionPicker.RefreshLocalizedText();
 
         if (this.Conversations.Count > 0)
         {
@@ -1246,6 +1262,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _muteCoordinator.Dispose();
         _friendRequestModal?.Dispose();
         this.GroupParticipants.Dispose();
+        this.ChannelMentionPicker.Dispose();
         await _session.DisposeAsync().ConfigureAwait(true);
     }
 
@@ -1330,6 +1347,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.RefreshConversationList();
         this.OmnichannelAssignment.RefreshLocalizedText();
         this.GroupParticipants.RefreshLocalizedText();
+        this.ChannelMentionPicker.RefreshLocalizedText();
 
         ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
         if (room is not null)

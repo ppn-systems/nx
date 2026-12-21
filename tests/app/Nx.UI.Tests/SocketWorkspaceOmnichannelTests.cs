@@ -237,7 +237,7 @@ public sealed class SocketWorkspaceOmnichannelTests
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
-            ChatMessageItem sent = await session.SendMessageAsync(s_omni, clientId, "note", null, true, []).ConfigureAwait(true);
+            ChatMessageItem sent = await session.SendMessageAsync(s_omni, clientId, "note", null, true, [], false, []).ConfigureAwait(true);
 
             Assert.True(sent.IsInternalNote);
             Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
@@ -260,7 +260,7 @@ public sealed class SocketWorkspaceOmnichannelTests
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
-            ChatMessageItem sent = await session.SendMessageAsync(s_omni, clientId, "hi", null, false, []).ConfigureAwait(true);
+            ChatMessageItem sent = await session.SendMessageAsync(s_omni, clientId, "hi", null, false, [], false, []).ConfigureAwait(true);
 
             Assert.False(sent.IsInternalNote);
             _ = await socket.Received(1).SendChannelMessageAsync(s_omni, clientId, "hi", null, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -279,7 +279,7 @@ public sealed class SocketWorkspaceOmnichannelTests
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             _ = await Assert.ThrowsAsync<NotSupportedException>(
-                () => session.SendMessageAsync(s_chatA, Guid.NewGuid(), "x", null, true, [])).ConfigureAwait(true);
+                () => session.SendMessageAsync(s_chatA, Guid.NewGuid(), "x", null, true, [], false, [])).ConfigureAwait(true);
         }
     }
 
@@ -640,7 +640,7 @@ public sealed class SocketWorkspaceOmnichannelTests
             List<ConversationRoomItem> changed = [];
             session.OmnichannelConversationChanged += changed.Add;
 
-            ChatMessageItem sent = await session.SendMessageAsync(s_omni, clientId, "hi", null, false, []).ConfigureAwait(true);
+            ChatMessageItem sent = await session.SendMessageAsync(s_omni, clientId, "hi", null, false, [], false, []).ConfigureAwait(true);
 
             Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
             Assert.True(Assert.Single(changed).IsExternalSendUnavailable);
@@ -663,7 +663,7 @@ public sealed class SocketWorkspaceOmnichannelTests
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
 
-            ChatMessageItem note = await session.SendMessageAsync(s_omni, clientId, "note", null, true, []).ConfigureAwait(true);
+            ChatMessageItem note = await session.SendMessageAsync(s_omni, clientId, "note", null, true, [], false, []).ConfigureAwait(true);
 
             Assert.Equal(MessageDeliveryState.Sent, note.DeliveryState);
             _ = await socket.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default).ConfigureAwait(true);

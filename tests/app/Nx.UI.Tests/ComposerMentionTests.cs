@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.Shell.Services;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
@@ -312,7 +313,7 @@ public sealed class ComposerMentionTests
         await using (session.ConfigureAwait(true))
         {
             Guid mentioned = Guid.NewGuid();
-            ChatMessageItem sent = await session.SendMessageAsync(Room, clientId, "@all @x", null, false, [mentioned], true).ConfigureAwait(true);
+            ChatMessageItem sent = await session.SendMessageAsync(Room, clientId, "@all @x", null, false, [mentioned], true, []).ConfigureAwait(true);
 
             Assert.True(sent.MentionAll);
             Assert.Equal([mentioned], sent.MentionedMemberIds);
@@ -498,7 +499,7 @@ public sealed class ComposerMentionTests
             List<SentCall> sent = [];
             _ = session.SendMessageAsync(
                     Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(),
-                    Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                    Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
                 .Returns(ci =>
                 {
                     sent.Add(new SentCall([.. ci.ArgAt<IReadOnlyList<Guid>>(5)], ci.ArgAt<bool>(6)));

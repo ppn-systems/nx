@@ -432,6 +432,21 @@
   <data name="GroupParticipantsPartialHint" xml:space="preserve">
     <value>Danh sách chỉ gồm những người đã nhắn tin trong nhóm.</value>
   </data>
+  <data name="ChannelMentionPickerAccessibleName" xml:space="preserve">
+    <value>Gợi ý người được nhắc</value>
+  </data>
+  <data name="ChannelMentionNoMatch" xml:space="preserve">
+    <value>Không có ai khớp.</value>
+  </data>
+  <data name="ChannelMentionLoading" xml:space="preserve">
+    <value>Đang tải danh sách...</value>
+  </data>
+  <data name="ChannelMentionLoadFailed" xml:space="preserve">
+    <value>Không tải được danh sách.</value>
+  </data>
+  <data name="ChannelMentionLimitFormat" xml:space="preserve">
+    <value>Mỗi tin nhắn chỉ nhắc tối đa {0} người.</value>
+  </data>
   <data name="FilterAll" xml:space="preserve">
     <value>Tất cả</value>
   </data>

@@ -178,6 +178,21 @@ public sealed partial class LocalizationService
     /// <summary>Localized group participants partial-list hint.</summary>
     public string GroupParticipantsPartialHint => this.Get(nameof(this.GroupParticipantsPartialHint));
 
+    /// <summary>Localized mention picker accessible name.</summary>
+    public string ChannelMentionPickerAccessibleName => this.Get(nameof(this.ChannelMentionPickerAccessibleName));
+
+    /// <summary>Localized mention picker no-match text.</summary>
+    public string ChannelMentionNoMatch => this.Get(nameof(this.ChannelMentionNoMatch));
+
+    /// <summary>Localized mention picker loading text.</summary>
+    public string ChannelMentionLoading => this.Get(nameof(this.ChannelMentionLoading));
+
+    /// <summary>Localized mention picker load-failure text.</summary>
+    public string ChannelMentionLoadFailed => this.Get(nameof(this.ChannelMentionLoadFailed));
+
+    /// <summary>Localized mention limit format; {0} is the maximum.</summary>
+    public string ChannelMentionLimitFormat => this.Get(nameof(this.ChannelMentionLimitFormat));
+
     /// <summary>Localized rail settings tooltip.</summary>
     public string RailSettingsTooltip => this.Get(nameof(this.RailSettingsTooltip));
 

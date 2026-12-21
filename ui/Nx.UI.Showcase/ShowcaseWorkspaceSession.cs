@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
@@ -201,10 +202,12 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
         QuoteReplyPreview? quoteReply,
         bool isInternalNote,
         IReadOnlyList<Guid> mentionIds,
-        bool mentionAll = false,
+        bool mentionAll,
+        IReadOnlyList<ChannelMentionWire> channelMentions,
         CancellationToken ct = default)
     {
         _ = ct;
+        _ = channelMentions;
 
         if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
         {
