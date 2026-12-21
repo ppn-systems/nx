@@ -442,6 +442,13 @@ public sealed partial class WorkspaceViewModel
         }
     }
 
+    /// <summary>Called by the view after the composer caret moved; re-evaluates the mention trigger for the current text.</summary>
+    public void NotifyComposerCaretMoved(int caretIndex)
+    {
+        this.ComposerCaretIndex = caretIndex;
+        this.ChannelMentionPicker.Update(this.ComposerText, caretIndex, _channelMentions);
+    }
+
     /// <summary>Accepts the highlighted mention candidate into the composer. Returns <see langword="false"/> when nothing was accepted.</summary>
     public bool TryAcceptChannelMention()
         => this.TryAcceptChannelMentionAt(this.ChannelMentionPicker.SelectedIndex);
