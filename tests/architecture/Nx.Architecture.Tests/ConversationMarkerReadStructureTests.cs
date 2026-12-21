@@ -54,8 +54,8 @@ public sealed class ConversationMarkerReadStructureTests
     [Theory]
     [InlineData(InboxSql)]
     [InlineData(OmniSql)]
-    public void SelectListEndsWithTheThreeMarkerColumns(string file)
-        => Assert.Matches(new Regex(@"c\.group_member_count,\s*" + Regex.Escape(Columns) + @"\s*FROM omni_conversation AS c", RegexOptions.None, s_regexTimeout), Read(file));
+    public void SelectListEndsWithTheThreeMarkerColumnsThenTheChannelKind(string file)
+        => Assert.Matches(new Regex(@"c\.group_member_count,\s*" + Regex.Escape(Columns) + @",\s*a\.channel_kind\s*FROM omni_conversation AS c", RegexOptions.None, s_regexTimeout), Read(file));
 
     [Fact]
     public void ReaderMapsOrdinals25To27()
