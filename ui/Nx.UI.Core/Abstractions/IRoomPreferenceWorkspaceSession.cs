@@ -17,7 +17,7 @@ namespace Nx.UI.Core.Abstractions;
 public interface IRoomPreferenceWorkspaceSession
 {
     /// <summary>Raised with freshly synchronized internal rooms when another device of the caller changed a room preference.</summary>
-    event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged { add { } remove { } }
+    event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged;
 
     /// <summary>Leaves a non-managed group or channel.</summary>
     Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default);

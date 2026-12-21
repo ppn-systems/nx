@@ -46,11 +46,8 @@ public sealed class ClientInterfaceNoDefaultMembersStructureTests
     [MemberData(nameof(Anchors))]
     public void Interfaces_DeclareNoDefaultMembers(string name, Type anchor)
     {
-        // Blocked: RoomManagementSessionService (app/Nx.Shell) still relies on the RoomPreferencesChanged default; see blocker issue.
         ArgumentNullException.ThrowIfNull(anchor);
-        List<string> offenders = [.. DefaultMembers(anchor.Assembly)
-            .Where(o => !o.EndsWith("IRoomPreferenceWorkspaceSession.add_RoomPreferencesChanged", StringComparison.Ordinal)
-                && !o.EndsWith("IRoomPreferenceWorkspaceSession.remove_RoomPreferencesChanged", StringComparison.Ordinal))];
+        IReadOnlyList<string> offenders = DefaultMembers(anchor.Assembly);
         Assert.True(offenders.Count == 0, name + " declares default interface members: " + string.Join(", ", offenders));
     }
 
@@ -81,6 +78,7 @@ public sealed class ClientInterfaceNoDefaultMembersStructureTests
         Assert.True(typeof(IOmnichannelWorkspaceSession).GetProperty("AgentAvailabilityClient")!.GetMethod!.IsAbstract);
         Assert.True(typeof(IWorkspaceSession).GetMethod("ListOverseeRoomsAsync")!.IsAbstract);
         Assert.True(typeof(IWorkspaceSession).GetMethod("ReadOverseeRoomHistoryAsync")!.IsAbstract);
+        Assert.True(typeof(IRoomPreferenceWorkspaceSession).GetEvent("RoomPreferencesChanged")!.AddMethod!.IsAbstract);
         Assert.True(typeof(IRoomPreferenceWorkspaceSession).GetMethod("SetRoomNotifyLevelAsync")!.IsAbstract);
         Assert.True(typeof(IFilePickerService).GetMethod("SaveFileWithPathAsync")!.IsAbstract);
         Assert.True(typeof(IFilePickerService).GetMethod("SaveToDownloadsAndRevealAsync")!.IsAbstract);
