@@ -295,6 +295,7 @@ public sealed partial class WorkspaceViewModel
         {
             this.ActiveRoomId = Guid.Empty;
             this.GroupParticipants.SetConversation(Guid.Empty, false);
+            this.History.SetRoom(null);
             this.ChannelMentionPicker.SetConversation(Guid.Empty);
             this.TimelineEntries.Clear();
         }

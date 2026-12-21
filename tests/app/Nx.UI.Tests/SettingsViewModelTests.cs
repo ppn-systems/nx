@@ -535,6 +535,8 @@ public sealed class SettingsViewModelTests
 
         public IGroupParticipantClient? GroupParticipantClient => null;
 
+        public IConversationHistoryClient? ConversationHistoryClient => null;
+
         public event Action<ChatMessageItem>? MessageReceived
         {
             add => _inner.MessageReceived += value;

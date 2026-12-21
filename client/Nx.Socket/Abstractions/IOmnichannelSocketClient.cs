@@ -166,4 +166,10 @@ public interface IOmnichannelSocketClient
 
     /// <summary>Subscribes to agent availability change pushes.</summary>
     IDisposable SubscribeAgentAvailabilityChanged(Action<AgentAvailabilitySnapshot> callback);
+
+    /// <summary>Loads stored messages older than <paramref name="beforeSeq"/> (which may be negative) or, when none are stored, asks the provider for older history.</summary>
+    Task<ConversationHistoryOutcome> LoadOlderConversationHistoryAsync(Guid conversationId, long beforeSeq, int limit, CancellationToken ct = default);
+
+    /// <summary>Subscribes to the push that reports a provider history fetch requested by the caller finished.</summary>
+    IDisposable SubscribeConversationHistoryFetchFinished(Action<ConversationHistoryFetchFinishedSnapshot> callback);
 }

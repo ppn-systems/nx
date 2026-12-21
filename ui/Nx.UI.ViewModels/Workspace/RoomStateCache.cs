@@ -323,7 +323,9 @@ internal sealed class RoomStateCache : IRoomMuteStore
         // A snapshot of an unknown message is "genuinely new" when it lies beyond the room head, or is still in its creation state (a message's
         // ModSeq equals its RoomSeq until something mutates it), which covers out-of-order delivery. An edit, recall or reaction push of an
         // older message that was never cached is still inserted by sequence, but never raises unread or a notification candidate.
+        // A negative RoomSeq is older history prepended on demand (never new): it raises nothing, whatever its ModSeq is.
         bool isGenuinelyNew = existingIdx < 0
+            && message.RoomSeq >= 0
             && (roomIdx < 0 || message.RoomSeq == 0 || message.RoomSeq > _rooms[roomIdx].LastSeq || message.ModSeq <= message.RoomSeq);
 
         if (existingIdx < 0)
@@ -357,7 +359,7 @@ internal sealed class RoomStateCache : IRoomMuteStore
             bool incrementMention = incrementUnread && message.MentionsMe && message.RoomSeq > room.LastSeq;
 
             // Pushes can arrive out of RoomSeq order: an older message must not regress the preview.
-            bool isLatest = message.RoomSeq == 0 || message.RoomSeq >= room.LastSeq;
+            bool isLatest = message.RoomSeq == 0 || (message.RoomSeq > 0 && message.RoomSeq >= room.LastSeq);
             ConversationRoomItem updated = room with
             {
                 LastSeq = Math.Max(room.LastSeq, message.RoomSeq),
@@ -414,7 +416,20 @@ internal sealed class RoomStateCache : IRoomMuteStore
 
     private static void InsertBySeq(List<ChatMessageItem> list, ChatMessageItem message)
     {
-        if (message.RoomSeq <= 0)
+        if (message.RoomSeq < 0)
+        {
+            // Older history prepended on demand: sorted among the other negative rows, always above sequenced rows.
+            int front = 0;
+            while (front < list.Count && list[front].RoomSeq <= message.RoomSeq)
+            {
+                front++;
+            }
+
+            list.Insert(front, message);
+            return;
+        }
+
+        if (message.RoomSeq == 0)
         {
             list.Add(message);
             return;
@@ -428,6 +443,41 @@ internal sealed class RoomStateCache : IRoomMuteStore
         }
 
         list.Insert(i, message);
+    }
+
+    /// <summary>
+    /// Merges older history rows (negative or lower sequences) into the room list in <c>RoomSeq</c> order, skipping ids already present.
+    /// Room head, read state, unread, mention count, preview and activity time are never touched.
+    /// </summary>
+    /// <returns><see langword="true"/> when at least one row was added.</returns>
+    public bool PrependOlderMessages(Guid roomId, IReadOnlyList<ChatMessageItem> older)
+    {
+        ArgumentNullException.ThrowIfNull(older);
+        if (older.Count == 0)
+        {
+            return false;
+        }
+
+        if (!_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
+        {
+            list = [];
+            _roomMessages[roomId] = list;
+        }
+
+        bool added = false;
+        for (int i = 0; i < older.Count; i++)
+        {
+            ChatMessageItem item = older[i];
+            if (list.Exists(m => m.MessageId == item.MessageId))
+            {
+                continue;
+            }
+
+            InsertBySeq(list, item);
+            added = true;
+        }
+
+        return added;
     }
 
     public bool UpdateRoomReadState(Guid roomId, long lastReadSeq, int mentionCount)

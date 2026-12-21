@@ -1860,4 +1860,22 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized text for <c>FriendRequestFailedGeneric</c>.</summary>
     public string FriendRequestFailedGeneric => this.Get(nameof(this.FriendRequestFailedGeneric));
+
+    /// <summary>Localized load older messages button label.</summary>
+    public string HistoryLoadOlder => this.Get(nameof(this.HistoryLoadOlder));
+
+    /// <summary>Localized older messages loading text.</summary>
+    public string HistoryLoading => this.Get(nameof(this.HistoryLoading));
+
+    /// <summary>Localized no older messages text.</summary>
+    public string HistoryNothingMore => this.Get(nameof(this.HistoryNothingMore));
+
+    /// <summary>Localized older messages rate-limited text.</summary>
+    public string HistoryThrottled => this.Get(nameof(this.HistoryThrottled));
+
+    /// <summary>Localized older messages failure text.</summary>
+    public string HistoryFailed => this.Get(nameof(this.HistoryFailed));
+
+    /// <summary>Localized older messages unavailable text.</summary>
+    public string HistoryUnavailable => this.Get(nameof(this.HistoryUnavailable));
 }

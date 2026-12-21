@@ -8,12 +8,15 @@ namespace Nx.Shell.Services;
 /// <summary>Pure rule for where a conversation delta sync starts, how the cursor moves and when paging continues.</summary>
 internal static class ConversationSyncCursor
 {
-    /// <summary>Returns the highest cached sequence, or the tail window start of the room when nothing is cached.</summary>
+    /// <summary>
+    /// Returns the highest cached sequence, or the tail window start of the room when nothing sequenced is cached.
+    /// A highest value of zero or below (no rows, own unsequenced sends, or only prepended older history) counts as nothing sequenced.
+    /// </summary>
     internal static long Start(long? highestCachedSeq, long roomLastSeq, int pageLimit)
     {
-        return highestCachedSeq is null
+        return highestCachedSeq is null or <= 0
             ? Math.Max(0, roomLastSeq - pageLimit)
-            : Math.Max(0, highestCachedSeq.Value);
+            : highestCachedSeq.Value;
     }
 
     /// <summary>Returns the larger of the cursor and the sequence; the cursor never moves backwards.</summary>

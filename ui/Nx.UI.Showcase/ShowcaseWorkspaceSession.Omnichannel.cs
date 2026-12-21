@@ -36,6 +36,10 @@ public sealed partial class ShowcaseWorkspaceSession
     public IGroupParticipantClient? GroupParticipantClient => null;
 
     /// <inheritdoc />
+    /// <remarks>Always null: the offline showcase has no provider history, so the strip stays hidden.</remarks>
+    public IConversationHistoryClient? ConversationHistoryClient => null;
+
+    /// <inheritdoc />
     /// <remarks>Always null: the offline showcase has no agent availability service, so the feature stays hidden.</remarks>
     public IAgentAvailabilityClient? AgentAvailabilityClient => null;
 

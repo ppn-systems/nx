@@ -90,6 +90,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _roomSync = new RoomSyncSessionService(socket, _store, _loc, _time, this, _channelRoomStore, _omnichannelRooms.AppendRoomsAsync);
         _messageSend = new ChatMessageSendService(socket, _store, _time, this, _channelRoomStore);
         _labels = new ConversationLabelSessionService(socket, _store);
+        ConversationHistorySessionService history = new(socket, _channelRoomStore, _memberDirectory, _store, _loc, this, _time);
 
         _subscriptions.Add(_socket.SubscribeRoomTimeline(this.OnTimelinePush));
         _roomList = new RoomListPushService(socket, _loc, _time, (id, seq, mentions) => this.RoomReadStateUpdated?.Invoke(id, seq, mentions));
@@ -105,10 +106,12 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _subscriptions.Add(_socket.SubscribeChannelContactChanged(_channelContacts.OnPush));
         _subscriptions.Add(_socket.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush));
         _subscriptions.Add(_socket.SubscribeOrganizationAdminChanged(this.OnOrganizationAdminPush));
+        _subscriptions.Add(_socket.SubscribeConversationHistoryFetchFinished(history.OnFinished));
         this.Presence = new RoomPresenceBridge(socket, account.MemberId);
         this.AgentAvailabilityClient = new AgentAvailabilitySessionService(socket);
         this.FriendRequestClient = new ChannelFriendRequestSessionService(socket);
         this.GroupParticipantClient = new GroupParticipantSessionService(socket);
+        this.ConversationHistoryClient = history;
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
 
         // Push registration starts only now, after authentication; it never blocks and never throws into the UI.
@@ -140,6 +143,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public IGroupParticipantClient? GroupParticipantClient { get; }
+
+    /// <inheritdoc />
+    public IConversationHistoryClient? ConversationHistoryClient { get; }
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
