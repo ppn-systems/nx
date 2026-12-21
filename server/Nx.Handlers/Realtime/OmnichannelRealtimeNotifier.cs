@@ -277,8 +277,7 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                // No dedicated operation member exists in RealtimeOperation (outside this prompt's declared paths); the conversation push is the closest.
-                _failures.Report(RealtimeOperation.ConversationChanged, organizationId, ex);
+                _failures.Report(RealtimeOperation.ConversationHistoryFetchFinished, organizationId, ex);
             }
         }
     }
