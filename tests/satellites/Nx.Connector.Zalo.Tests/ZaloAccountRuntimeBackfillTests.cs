@@ -169,6 +169,40 @@ public sealed class ZaloAccountRuntimeBackfillTests : IAsyncDisposable
         _ = _inboundEvents.DidNotReceive().TryEnqueueInboundEventAsync(_organization, _account, "msg:h-7", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task ReconnectEdge_FetchesHistoryOfGroupSeenLive_AndFeedsStoreOnce()
+    {
+        _ = _client.GetGroupHistoryAsync(Arg.Any<ZaloSession>(), "thread-1", 50, Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>(
+            [
+                ZaloBackfillPolicyTests.Entry("g-live", LiveTimestampMs, "thread-1", true),
+                ZaloBackfillPolicyTests.Entry("g-new", LiveTimestampMs + 5, "thread-1", true),
+            ]));
+        await this.StartAsync(backfill: false).ConfigureAwait(true);
+
+        _client.MessageReceived += Raise.Event<EventHandler<ZaloMessageEvent>>(_client, TestData.Message("g-live", ZaloThreadType.Group));
+        await this.WaitForEnqueuedAsync("g-live").ConfigureAwait(true);
+        this.RaiseStatus(ZaloConnectionStatus.Disconnected);
+        this.RaiseStatus(ZaloConnectionStatus.Connected);
+        await this.WaitForEnqueuedAsync("g-new").ConfigureAwait(true);
+
+        _ = _client.Received(1).GetGroupHistoryAsync(Arg.Any<ZaloSession>(), "thread-1", 50, Arg.Any<CancellationToken>());
+        _ = _inboundEvents.Received(1).TryEnqueueInboundEventAsync(_organization, _account, "msg:g-new", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _inboundEvents.Received(1).TryEnqueueInboundEventAsync(_organization, _account, "msg:g-live", Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReconnectEdge_NeverFetchesAGroupNotSeenLive()
+    {
+        await this.StartAsync(backfill: false).ConfigureAwait(true);
+
+        this.RaiseStatus(ZaloConnectionStatus.Disconnected);
+        this.RaiseStatus(ZaloConnectionStatus.Connected);
+        await this.WaitForEnqueuedAsync("h-1", "h-2").ConfigureAwait(true);
+
+        _ = _client.DidNotReceiveWithAnyArgs().GetGroupHistoryAsync(default!, default!, default, default);
+    }
+
     private static ZaloHistoryMessage Entry(string id, int offsetMs)
         => ZaloBackfillPolicyTests.Entry(id, LiveTimestampMs + offsetMs, "thread-1");
 
