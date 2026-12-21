@@ -121,6 +121,26 @@ public sealed class RoomStatePrependedRowsTests
     }
 
     [Fact]
+    public async Task ReplacingACachedNegativeSeqRow_RaisesNoScrollRequest()
+    {
+        ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness
+            .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.Vm.UpdateScrollAtBottom(true);
+            h.Raise(Peer(-1));
+            int scrolls = 0;
+            h.Vm.ScrollToBottomRequested += () => scrolls++;
+            h.Vm.ScrollToEntryRequested += _ => scrolls++;
+
+            h.Raise(Peer(-1) with { Body = "edited" });
+
+            Assert.Equal(0, scrolls);
+            Assert.Equal(0, h.Vm.FloatingNewMessageCount);
+        }
+    }
+
+    [Fact]
     public async Task NegativeSeqPushWhileScrolledUp_DoesNotBumpTheFloatingCount()
     {
         ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness

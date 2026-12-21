@@ -371,6 +371,10 @@ public sealed partial class WorkspaceViewModel
     private void AppendOrReplaceMessage(Guid roomId, ChatMessageItem message)
     {
         Guid previousFirst = message.RoomSeq < 0 ? this.FirstCachedMessageId(roomId) : Guid.Empty;
+        bool replacesCachedRow = message.RoomSeq < 0
+            && _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? existing)
+            && existing is not null
+            && existing.Exists(m => m.MessageId == message.MessageId);
         (bool isNewMessage, string roomTitle, bool isSuppressed) = _cache.AppendOrReplaceMessage(
             roomId,
             message,
@@ -387,7 +391,19 @@ public sealed partial class WorkspaceViewModel
 
         if (message.RoomSeq < 0)
         {
-            this.ShowPrependedRows(roomId, previousFirst);
+            if (replacesCachedRow)
+            {
+                // An edit, recall or reaction of an older row: show it in place, never move the reader.
+                if (this.ActiveRoomId == roomId && _cache.FindRoom(roomId) is { } active)
+                {
+                    this.RebuildTimeline(active);
+                }
+            }
+            else
+            {
+                this.ShowPrependedRows(roomId, previousFirst);
+            }
+
             return;
         }
 

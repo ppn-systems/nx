@@ -154,7 +154,13 @@ internal sealed class ConversationHistorySessionService : IConversationHistoryCl
             }
 
             Task<ConversationHistoryFetchOutcome> task = this.WaitAsync(roomId, commandId, tcs);
-            _inFlight[roomId] = task;
+
+            // A finish push that overtook the reply completes the wait synchronously: nothing is in flight then.
+            if (!task.IsCompleted)
+            {
+                _inFlight[roomId] = task;
+            }
+
             return task;
         }
     }

@@ -171,6 +171,21 @@ public sealed class ConversationHistoryViewModelTests
     }
 
     [Fact]
+    public async Task SelectingTheSameRoomAgain_KeepsTheRunningCooldown()
+    {
+        Fixture f = new();
+        ConversationRoomItem room = Room(s_roomA, ChannelKind.ZaloPersonal, group: true);
+        f.Vm.SetRoom(room);
+        f.Client.Enqueue(Page(ConversationHistoryLoadState.Throttled, ConversationHistoryFetchOutcome.Throttled));
+        await f.Vm.LoadOlderCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        f.Vm.SetRoom(room);
+
+        Assert.False(f.Vm.CanLoad);
+        Assert.Equal(ConversationHistoryStripState.Throttled, f.Vm.State);
+    }
+
+    [Fact]
     public async Task Failed_DisablesTheActionFor30Seconds()
     {
         Fixture f = new();

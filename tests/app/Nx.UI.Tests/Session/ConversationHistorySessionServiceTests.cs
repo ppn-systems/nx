@@ -102,6 +102,22 @@ public sealed class ConversationHistorySessionServiceTests
     }
 
     [Fact]
+    public async Task EarlyFinishEvent_LeavesNothingInFlight_SoALaterEmptyCommandFetchingIsThrottled()
+    {
+        Fixture f = Fixture.Create();
+        f.Service.OnFinished(new ConversationHistoryFetchFinishedSnapshot(s_command, ConversationHistoryFetchOutcome.Loaded));
+        f.Arrange(Outcome(ConversationHistoryLoadState.Fetching, s_command));
+        ConversationHistoryPage first = await f.Service.LoadOlderAsync(s_room, 1, 50, CancellationToken.None).ConfigureAwait(true);
+        Assert.Equal(ConversationHistoryFetchOutcome.Loaded, await first.Finished.ConfigureAwait(true));
+        f.Arrange(Outcome(ConversationHistoryLoadState.Fetching, Guid.Empty));
+
+        ConversationHistoryPage second = await f.Service.LoadOlderAsync(s_room, 1, 50, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.True(second.Finished.IsCompleted);
+        Assert.Equal(ConversationHistoryFetchOutcome.Throttled, await second.Finished.ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task NoFinishEventWithinSixtySeconds_FinishesFailed()
     {
         Fixture f = Fixture.Create();

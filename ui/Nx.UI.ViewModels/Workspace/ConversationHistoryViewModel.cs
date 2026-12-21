@@ -121,6 +121,14 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
     /// <summary>Selects the active conversation; cancels everything running and resets the state.</summary>
     public void SetRoom(ConversationRoomItem? room)
     {
+        if (room is not null && _room is not null && room.RoomId == _room.RoomId)
+        {
+            // Same conversation selected again: keep a running load and its cooldown.
+            _room = room;
+            this.RaiseDerived();
+            return;
+        }
+
         this.CancelRunning();
         _room = room;
         _cooling = false;
