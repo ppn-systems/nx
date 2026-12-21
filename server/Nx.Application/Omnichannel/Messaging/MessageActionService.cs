@@ -288,7 +288,7 @@ public sealed class MessageActionService : IMessageActionService
             return;
         }
 
-        // A group read receipt is not sent: it is visible to every member and no per-account setting allows it.
+        // The shared policy decides; a group seen is sent under the same conditions as a direct one (assignee or assign holder, real advance past an inbound message, throttle).
         if (!ConversationOutboundPolicy.AcceptsAgentOutbound(conversation.Kind, ChannelCapabilitiesTable.For(account.Kind), AgentOutboundAction.Seen))
         {
             return;

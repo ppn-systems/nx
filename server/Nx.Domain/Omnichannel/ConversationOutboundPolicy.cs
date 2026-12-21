@@ -8,8 +8,8 @@ namespace Nx.Domain.Omnichannel;
 
 /// <summary>
 /// The single decision of which conversation kinds an agent may act on outbound. A direct conversation accepts every
-/// action; a group conversation accepts send, reaction and recall only when the channel's capability row has <c>Groups</c>.
-/// Seen stays refused for a group: a group read receipt is visible to every member and Nx has no per-account setting for it.
+/// action; a group conversation accepts send, reaction, recall and seen only when the channel's capability row has
+/// <c>Groups</c>. An undefined conversation kind or an undefined action fails closed.
 /// </summary>
 public static class ConversationOutboundPolicy
 {
@@ -24,7 +24,7 @@ public static class ConversationOutboundPolicy
         return kind switch
         {
             ChannelConversationKind.Direct => true,
-            ChannelConversationKind.Group => capabilities.Groups && action is AgentOutboundAction.Send or AgentOutboundAction.Reaction or AgentOutboundAction.Recall,
+            ChannelConversationKind.Group => capabilities.Groups && action is AgentOutboundAction.Send or AgentOutboundAction.Reaction or AgentOutboundAction.Recall or AgentOutboundAction.Seen,
             _ => false,
         };
     }

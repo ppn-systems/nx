@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>The single outbound decision: direct always, group for send, reaction and recall (never seen) on a channel with the Groups capability.</summary>
+/// <summary>The single outbound decision: direct always, group for send, reaction, recall and seen on a channel with the Groups capability; undefined kinds and actions fail closed.</summary>
 public sealed class ConversationOutboundPolicyTests
 {
     private static readonly ChannelCapabilities s_zalo = ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal);
@@ -28,9 +28,13 @@ public sealed class ConversationOutboundPolicyTests
     [InlineData(AgentOutboundAction.Send, true)]
     [InlineData(AgentOutboundAction.Reaction, true)]
     [InlineData(AgentOutboundAction.Recall, true)]
-    [InlineData(AgentOutboundAction.Seen, false)]
-    public void ZaloGroup_IsAcceptedForSendReactionAndRecallButNeverSeen(AgentOutboundAction action, bool expected)
+    [InlineData(AgentOutboundAction.Seen, true)]
+    public void ZaloGroup_IsAcceptedForSendReactionRecallAndSeen(AgentOutboundAction action, bool expected)
         => Assert.Equal(expected, ConversationOutboundPolicy.AcceptsAgentOutbound(ChannelConversationKind.Group, s_zalo, action));
+
+    [Fact]
+    public void ZaloGroup_RefusesAnUndefinedAction()
+        => Assert.False(ConversationOutboundPolicy.AcceptsAgentOutbound(ChannelConversationKind.Group, s_zalo, (AgentOutboundAction)99));
 
     [Theory]
     [InlineData(AgentOutboundAction.Send)]
@@ -44,6 +48,7 @@ public sealed class ConversationOutboundPolicyTests
     [InlineData(AgentOutboundAction.Send)]
     [InlineData(AgentOutboundAction.Reaction)]
     [InlineData(AgentOutboundAction.Recall)]
+    [InlineData(AgentOutboundAction.Seen)]
     public void GroupWithUnsupportedCapabilities_IsRefused(AgentOutboundAction action)
         => Assert.False(ConversationOutboundPolicy.AcceptsAgentOutbound(
             ChannelConversationKind.Group,

@@ -24,7 +24,7 @@ using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>Agent send, quote, attachment and reaction reach a group of a channel that supports groups; recall is accepted for a group of such a channel and carries the group kind; seen and groups of other channels stay refused.</summary>
+/// <summary>Agent send, quote, attachment and reaction reach a group of a channel that supports groups; recall is accepted for a group of such a channel and carries the group kind; seen on a Zalo group is queued with the group kind; groups of other channels stay refused.</summary>
 public sealed class OmnichannelGroupOutboundRefusalTests
 {
     private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
@@ -231,15 +231,36 @@ public sealed class OmnichannelGroupOutboundRefusalTests
     }
 
     [Fact]
-    public async Task MarkRead_OnAGroup_AdvancesReadButQueuesNoSeenCommand()
+    public async Task MarkRead_OnAZaloGroup_AdvancesReadAndQueuesOneSeenCommandWithGroupKind()
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord inbound = _store.SeedMessage(Message(s_groupId, MessageDirection.Inbound, null));
 
-        Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(Handle(s_agent), s_groupId, inbound.Seq).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(Assigner(s_agent), s_groupId, inbound.Seq).ConfigureAwait(true));
+
+        ConnectorCommandRecord command = Assert.Single(_store.Commands);
+        Assert.Equal(ConnectorCommandKind.Seen, command.Kind);
+        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, OmnichannelPayloadJsonContext.Default.ThreadActionRequest);
+        Assert.NotNull(request);
+        Assert.Equal(ChannelConversationKind.Group, request.Kind);
+        Assert.Equal("thread-" + s_groupId.ToString("N"), request.ThreadId);
+        Assert.Equal(inbound.ProviderMessageId, request.MsgId);
+        Assert.Contains("\"kind\":1", command.ResultJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("nội dung", command.ResultJson, StringComparison.Ordinal);
+        ConversationSummary? summary = await _store.GetConversationSummaryAsync(s_organization, s_agent, s_groupId).ConfigureAwait(true);
+        Assert.Equal(inbound.Seq, summary!.LastReadSeq);
+    }
+
+    [Fact]
+    public async Task MarkRead_OnAFacebookGroup_AdvancesReadButQueuesNoSeenCommand()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord inbound = _store.SeedMessage(Message(s_facebookGroupId, MessageDirection.Inbound, null));
+
+        Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(Assigner(s_agent), s_facebookGroupId, inbound.Seq).ConfigureAwait(true));
 
         Assert.Empty(_store.Commands);
-        ConversationSummary? summary = await _store.GetConversationSummaryAsync(s_organization, s_agent, s_groupId).ConfigureAwait(true);
+        ConversationSummary? summary = await _store.GetConversationSummaryAsync(s_organization, s_agent, s_facebookGroupId).ConfigureAwait(true);
         Assert.Equal(inbound.Seq, summary!.LastReadSeq);
     }
 
