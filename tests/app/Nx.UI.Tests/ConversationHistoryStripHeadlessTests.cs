@@ -65,7 +65,7 @@ public sealed class ConversationHistoryStripHeadlessTests
         ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness
             .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true).ConfigureAwait(true);
         IConversationHistoryClient client = h.Session.ConversationHistoryClient!;
-        TaskCompletionSource<ConversationHistoryFetchOutcome> finished = new();
+        TaskCompletionSource<ConversationHistoryFetchOutcome> finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = client.LoadOlderAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new ConversationHistoryPage(OpStatus.Ok, ConversationHistoryLoadState.Fetching, [], finished.Task)));
 
