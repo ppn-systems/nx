@@ -24,6 +24,7 @@ public sealed class PortalChannelKindGuardTests
         Assert.NotEmpty(files);
         Assert.Contains("wasm/Nx.Web.ViewModels/Screens/ChannelAccountsScreen.cs", relative);
         Assert.Contains("wasm/Nx.Web/Pages/Channels.razor", relative);
+        Assert.Contains(relative, static r => r.EndsWith("FacebookPageDialog.razor", StringComparison.Ordinal));
 
         string[] offenders = [.. files
             .Where(f => ChannelKindUsageScanner.Relative(f) != PresentationTable)
@@ -80,6 +81,15 @@ public sealed class PortalChannelKindGuardTests
     {
         ArgumentNullException.ThrowIfNull(fixture);
         Assert.True(ChannelKindUsageScanner.HasComparison(fixture));
+    }
+
+    [Theory]
+    [InlineData("@if ((short)row.Kind == (short)ChannelKind.FacebookPage)")]
+    [InlineData("@if (kinds.Contains(ChannelKind.ZaloPersonal))")]
+    public void Scanner_DetectsCastAndArgumentShapes_InRazor(string fixture)
+    {
+        ArgumentNullException.ThrowIfNull(fixture);
+        Assert.True(ChannelKindUsageScanner.HasComparison(fixture), fixture);
     }
 
     [Theory]

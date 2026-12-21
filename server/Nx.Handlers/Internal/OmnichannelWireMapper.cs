@@ -112,8 +112,7 @@ internal static class OmnichannelWireMapper
         {
             ConversationId = c.Id,
             ChannelAccountId = c.ChannelAccountId,
-            // v1 inbound conversations originate only from the Zalo connector; the summary carries no kind column yet.
-            Channel = ChannelKind.ZaloPersonal,
+            Channel = summary.ChannelKind,
             ContactId = c.ContactId,
             ContactDisplayName = summary.ContactDisplayName,
             ContactAvatarObjectId = summary.ContactAvatarObjectId ?? Guid.Empty,
