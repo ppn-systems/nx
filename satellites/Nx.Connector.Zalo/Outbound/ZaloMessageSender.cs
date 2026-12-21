@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Threading;
@@ -201,6 +202,16 @@ internal sealed class ZaloMessageSender : IMessageSender
             }
         }
 
+        // Mentions belong to a plain group text only; the read stays outside the provider deadline like the blob read.
+        IReadOnlyList<ChannelMention> mentions = attachment is null && quote is null && ConversationOutboundPolicy.IsGroup(dispatch.Kind)
+            ? await _jobs.GetOutboundMentionsAsync(organizationId, job.Id, ct).ConfigureAwait(false)
+            : [];
+        if (!MentionsFitTheBody(mentions, dispatch.Body))
+        {
+            await _ledger.FailAsync(organizationId, job, "mention_span_invalid", false, ct).ConfigureAwait(false);
+            return;
+        }
+
         await this.WaitForSlotAsync(job.ChannelAccountId, ct).ConfigureAwait(false);
         if (!await _ledger.TryStartSendAsync(organizationId, attempt, ct).ConfigureAwait(false))
         {
@@ -213,6 +224,10 @@ internal sealed class ZaloMessageSender : IMessageSender
             if (quote is not null)
             {
                 result = await this.CallProviderAsync(token => _api.SendQuoteAsync(session, dispatch.ProviderThreadId, threadType, dispatch.Body, quote, token), ct).ConfigureAwait(false);
+            }
+            else if (attachment is null && mentions.Count > 0)
+            {
+                result = await this.CallProviderAsync(token => _api.SendMentionTextAsync(session, dispatch.ProviderThreadId, threadType, dispatch.Body, ZaloMentionMap.From(mentions), token), ct).ConfigureAwait(false);
             }
             else if (attachment is null)
             {
@@ -268,6 +283,20 @@ internal sealed class ZaloMessageSender : IMessageSender
             _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
             await _ledger.FailAsync(organizationId, job, "transport_error", true, ct).ConfigureAwait(false);
         }
+    }
+
+    // 336 already validates spans; this guards a hand-edited row so a bad span never reaches Zalo.
+    private static bool MentionsFitTheBody(IReadOnlyList<ChannelMention> mentions, string body)
+    {
+        foreach (ChannelMention mention in mentions)
+        {
+            if (mention.Offset < 0 || mention.Length < 2 || (long)mention.Offset + mention.Length > body.Length)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>

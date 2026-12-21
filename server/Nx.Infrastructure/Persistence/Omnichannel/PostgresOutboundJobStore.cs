@@ -135,6 +135,32 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<ChannelMention>> GetOutboundMentionsAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetOutboundMentions);
+            Add(first, organizationId.Value);
+            Add(first, jobId);
+
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                List<ChannelMention> mentions = [];
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    mentions.Add(new ChannelMention(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2)));
+                }
+
+                return mentions;
+            }
+        }
+    }
+
+    /// <inheritdoc />
     public async Task CompleteOutboundJobAsync(
         OrganizationId organizationId,
         Guid jobId,

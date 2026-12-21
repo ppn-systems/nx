@@ -25,8 +25,8 @@ public sealed class OmnichannelPersistenceStructureTests
     // Exact-count exceptions to the 8-method port cap; a stale or growing entry fails the test.
     private static readonly Dictionary<string, int> s_portMethodCountExceptions = new(StringComparer.Ordinal)
     {
-        // Outbound delivery lifecycle: claim, dispatch, quote, start fence, complete, fail one, fail batch, release, reclaim.
-        ["IOutboundJobStore"] = 9,
+        // Outbound delivery lifecycle: claim, dispatch, quote, GetOutboundMentionsAsync, start fence, complete, fail one, fail batch, release, reclaim.
+        ["IOutboundJobStore"] = 10,
     };
 
     [Fact]

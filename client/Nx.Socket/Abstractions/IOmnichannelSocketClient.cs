@@ -32,7 +32,8 @@ public interface IOmnichannelSocketClient
         Guid conversationId,
         Guid clientMessageId,
         string body,
-        Guid? attachmentObjectId = null,
+        Guid? attachmentObjectId,
+        IReadOnlyList<ChannelMentionWire> mentions,
         CancellationToken ct = default);
 
     /// <summary>Adds an internal note visible to agents only.</summary>

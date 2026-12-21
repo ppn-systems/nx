@@ -205,7 +205,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         IReadOnlyList<Guid> mentionIds, bool mentionAll = false,
         CancellationToken ct = default)
         => _channelRoomStore.Contains(roomId)
-            ? _messageSend.SendChannelAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, ct)
+            ? _messageSend.SendChannelAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, [], ct)
             : _messageSend.SendInternalAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, mentionIds, mentionAll, ct);
 
     /// <inheritdoc />

@@ -155,7 +155,7 @@ internal sealed class AttachmentSessionService
             throw new InvalidOperationException("Failed to upload attachment.");
         }
 
-        SendChannelMessageOutcome outcome = await _socket.SendChannelMessageAsync(room.RoomId, clientMessageId, caption, objectId, ct).ConfigureAwait(false);
+        SendChannelMessageOutcome outcome = await _socket.SendChannelMessageAsync(room.RoomId, clientMessageId, caption, objectId, [], ct).ConfigureAwait(false);
         ChatMessageItem sent = this.Build(room.RoomId, clientMessageId, caption, quoteReply, objectId, file, outcome.IsOk, outcome.MessageId, outcome.Seq, outcome.CreatedAtUnixMs, isChannel: true);
         if (outcome.Status == OpStatus.Unavailable)
         {

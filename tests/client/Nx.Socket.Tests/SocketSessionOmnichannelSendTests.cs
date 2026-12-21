@@ -20,7 +20,7 @@ public sealed class SocketSessionOmnichannelSendTests
         Guid attachment = Guid.CreateVersion7();
         using SendChannelMessage req = new();
 
-        SocketSession.PopulateSendChannelMessage(req, conversation, client, string.Empty, attachment);
+        SocketSession.PopulateSendChannelMessage(req, conversation, client, string.Empty, attachment, []);
 
         using SendChannelMessage copy = SendChannelMessage.Deserialize(req.Serialize());
         Assert.Equal(conversation, copy.ConversationId);
@@ -33,10 +33,39 @@ public sealed class SocketSessionOmnichannelSendTests
     {
         using SendChannelMessage req = new();
 
-        SocketSession.PopulateSendChannelMessage(req, Guid.CreateVersion7(), Guid.CreateVersion7(), "xin chào", null);
+        SocketSession.PopulateSendChannelMessage(req, Guid.CreateVersion7(), Guid.CreateVersion7(), "xin chào", null, []);
 
         using SendChannelMessage copy = SendChannelMessage.Deserialize(req.Serialize());
         Assert.Equal(Guid.Empty, copy.AttachmentObjectId);
         Assert.Equal("xin chào", copy.Body);
+    }
+
+    [Fact]
+    public void SendChannelMessage_WithMentions_RoundTripsTheSpans()
+    {
+        using SendChannelMessage req = new();
+        ChannelMentionWire[] spans =
+        [
+            new ChannelMentionWire { ProviderUserId = "uid-1", Offset = 0, Length = 4 },
+            new ChannelMentionWire { ProviderUserId = "uid-2", Offset = 5, Length = 4 },
+        ];
+
+        SocketSession.PopulateSendChannelMessage(req, Guid.CreateVersion7(), Guid.CreateVersion7(), "@Lan @Nam hi", null, spans);
+
+        using SendChannelMessage copy = SendChannelMessage.Deserialize(req.Serialize());
+        Assert.Equal(2, copy.Mentions.Length);
+        Assert.Equal(("uid-1", 0, 4), (copy.Mentions[0].ProviderUserId, copy.Mentions[0].Offset, copy.Mentions[0].Length));
+        Assert.Equal(("uid-2", 5, 4), (copy.Mentions[1].ProviderUserId, copy.Mentions[1].Offset, copy.Mentions[1].Length));
+    }
+
+    [Fact]
+    public void SendChannelMessage_WithNoMentions_SendsAnEmptyArray()
+    {
+        using SendChannelMessage req = new();
+
+        SocketSession.PopulateSendChannelMessage(req, Guid.CreateVersion7(), Guid.CreateVersion7(), "xin chào", null, []);
+
+        using SendChannelMessage copy = SendChannelMessage.Deserialize(req.Serialize());
+        Assert.Empty(copy.Mentions);
     }
 }

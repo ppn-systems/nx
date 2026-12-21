@@ -117,13 +117,13 @@ public sealed class GroupConversationOutboundTests
                 Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket", 0));
         _ = zaloSocket.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-        _ = zaloSocket.SendChannelMessageAsync(s_room, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        _ = zaloSocket.SendChannelMessageAsync(s_room, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
             .Returns(new SendChannelMessageOutcome(OpStatus.Ok, Guid.CreateVersion7(), 9, 1_700_000_000_000));
 
         ChatMessageItem sent = await zalo.SendAsync(s_room, clientId, file, string.Empty, null, default).ConfigureAwait(true);
 
         Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
-        _ = await zaloSocket.Received(1).SendChannelMessageAsync(s_room, clientId, string.Empty, objectId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await zaloSocket.Received(1).SendChannelMessageAsync(s_room, clientId, string.Empty, objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
         using HttpClient httpFacebook = new(new FakeSidecarHandler());
         (AttachmentSessionService facebook, ISocketSession facebookSocket) = AttachmentService(ChannelKind.FacebookPage, httpFacebook);
@@ -131,7 +131,7 @@ public sealed class GroupConversationOutboundTests
 
         Assert.Equal(MessageDeliveryState.Failed, refused.DeliveryState);
         _ = await facebookSocket.DidNotReceiveWithAnyArgs().RequestObjectUploadAsync(default, default, default!, default!, default, default, default, default).ConfigureAwait(true);
-        _ = await facebookSocket.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default).ConfigureAwait(true);
+        _ = await facebookSocket.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default).ConfigureAwait(true);
     }
 
     [Fact]

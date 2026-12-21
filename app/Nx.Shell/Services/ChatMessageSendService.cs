@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
@@ -68,11 +69,21 @@ internal sealed class ChatMessageSendService(
         string body,
         QuoteReplyPreview? quoteReply,
         bool isInternalNote,
+        IReadOnlyList<ChannelMentionWire> mentions,
         CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(mentions);
+
+        // Refused before any socket call: the server would answer Invalid (too many, note or quote with mentions).
+        if (mentions.Count > Nx.UI.ViewModels.Composer.ComposerLimits.MaxChannelMentions
+            || (mentions.Count > 0 && (isInternalNote || quoteReply is not null)))
+        {
+            return this.BuildSent(roomId, clientMessageId, body, quoteReply, isInternalNote, false, Guid.Empty, 0, 0, [], false);
+        }
+
         SendChannelMessageOutcome outcome = isInternalNote
             ? await socket.AddInternalNoteAsync(roomId, clientMessageId, body, ct).ConfigureAwait(false)
-            : await socket.SendChannelMessageAsync(roomId, clientMessageId, body, ct: ct).ConfigureAwait(false);
+            : await socket.SendChannelMessageAsync(roomId, clientMessageId, body, null, mentions, ct).ConfigureAwait(false);
 
         ChatMessageItem sent = this.BuildSent(
             roomId, clientMessageId, body, quoteReply, isInternalNote, outcome.IsOk, outcome.MessageId, outcome.Seq,

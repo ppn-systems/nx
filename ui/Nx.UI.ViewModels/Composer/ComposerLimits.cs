@@ -32,6 +32,9 @@ public static class ComposerLimits
     /// <summary>Maximum structured mentions carried by one message.</summary>
     public const int MaxMentions = SendMessage.MaxMentionIds;
 
+    /// <summary>Maximum outbound mentions of one customer message.</summary>
+    public const int MaxChannelMentions = SendChannelMessage.MaxMentions;
+
     /// <summary>Maximum members added to a room, or invited when creating one, per request.</summary>
     public const int MaxMembersPerRequest = AddRoomMembers.MaxMemberIds;
 

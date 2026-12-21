@@ -29,6 +29,9 @@ public interface IOutboundJobStore
     /// <summary>Gets the quote data of a send job (connector only), or <see langword="null"/> when the job quotes nothing usable.</summary>
     Task<QuoteDispatch?> GetQuoteDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default);
 
+    /// <summary>Gets the mentions stored with the message of a send job, in ordinal order; empty when it has none (connector only).</summary>
+    Task<IReadOnlyList<ChannelMention>> GetOutboundMentionsAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct);
+
     /// <summary>Marks a job and its message as sent.</summary>
     Task CompleteOutboundJobAsync(
         OrganizationId organizationId,
