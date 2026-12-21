@@ -42,6 +42,9 @@ public interface IOmnichannelWorkspaceSession
     /// </summary>
     bool IsChannelAccountManager(Guid channelAccountId) => false;
 
+    /// <summary>Sets or clears the shared manual-unread marker of an omnichannel conversation; the server re-checks the caller's right.</summary>
+    Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default);
+
     /// <summary>Gets the agent availability calls. Null means unsupported (offline showcase) and the UI hides the feature.</summary>
     IAgentAvailabilityClient? AgentAvailabilityClient => null;
 

@@ -54,6 +54,9 @@ public interface IOmnichannelSocketClient
     /// <summary>Recalls an agent-sent Zalo message for both sides; the recalled row arrives through the channel message push.</summary>
     Task<OpStatus> RecallChannelMessageAsync(Guid conversationId, Guid messageId, CancellationToken ct = default);
 
+    /// <summary>Sets a pin, mute or manual-unread marker on a conversation; the server re-checks the caller's right.</summary>
+    Task<OpStatus> SetConversationMarkerAsync(Guid conversationId, ConversationMarkerKind kind, bool enabled, long muteUntilUnixMs, CancellationToken ct = default);
+
     /// <summary>Marks a conversation read up to <paramref name="upToSeq"/>.</summary>
     Task<OpStatus> MarkConversationReadAsync(
         Guid conversationId,
@@ -65,6 +68,9 @@ public interface IOmnichannelSocketClient
 
     /// <summary>Subscribes to live omnichannel conversation change pushes.</summary>
     IDisposable SubscribeConversationChanges(Action<ConversationSnapshot> callback);
+
+    /// <summary>Subscribes to live conversation marker (pin, mute, manual-unread) pushes.</summary>
+    IDisposable SubscribeConversationMarkerChanges(Action<ConversationMarkerSnapshot> callback);
 
     /// <summary>Lists the organization's channel accounts; the state reason is empty unless the caller can manage them.</summary>
     Task<ListChannelAccountsOutcome> ListChannelAccountsAsync(CancellationToken ct = default);

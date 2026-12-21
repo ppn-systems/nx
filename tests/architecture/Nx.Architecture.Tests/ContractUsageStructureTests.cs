@@ -29,8 +29,6 @@ public sealed class ContractUsageStructureTests
         ["GetChannelFriendRequest"] = "live on the Host in prompt 321; the client prompt names it and removes this entry",
         ["ChannelFriendRequestStartedReply"] = "live on the Host in prompt 321; the client prompt names it and removes this entry",
         ["GetChannelFriendRequestReply"] = "live on the Host in prompt 321; the client prompt names it and removes this entry",
-        ["SetConversationMarker"] = "2026-12-20: client UI and socket method follow in the conversation-marker client prompt (322 server side)",
-        ["ConversationMarkerChangedEvent"] = "2026-12-20: client UI and socket method follow in the conversation-marker client prompt (322 server side)",
     };
 
     private static readonly Dictionary<string, string> s_noServerSide = new(StringComparer.Ordinal);

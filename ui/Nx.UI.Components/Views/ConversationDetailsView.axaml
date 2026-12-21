@@ -241,6 +241,8 @@
                                HorizontalAlignment="Center"
                                Orientation="Horizontal">
                         <Button Command="{Binding MuteModal.OpenOrUnmuteCommand}"
+                                IsVisible="{Binding ActiveRoomOffersMarkers}"
+                                IsEnabled="{Binding CanSetActiveRoomMarkers}"
                                 Width="68"
                                 Padding="4,4"
                                 Background="Transparent">
@@ -259,6 +261,8 @@
                         </Button>
 
                         <Button Command="{Binding RoomActions.TogglePinCommand}"
+                                IsVisible="{Binding ActiveRoomOffersMarkers}"
+                                IsEnabled="{Binding CanSetActiveRoomMarkers}"
                                 Width="68"
                                 Padding="4,4"
                                 Background="Transparent">

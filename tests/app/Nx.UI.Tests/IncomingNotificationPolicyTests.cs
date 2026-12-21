@@ -116,6 +116,31 @@ public sealed class IncomingNotificationPolicyTests
         NotifyLevel = level,
     };
 
+    [Fact]
+    public void ShouldNotify_MutedOmnichannelRoom_Timed_False_AfterExpiry_True()
+    {
+        ConversationRoomItem room = OmnichannelRoom() with { IsMuted = true, MutedUntilUtc = s_now.AddHours(1) };
+        Assert.False(IncomingNotificationPolicy.ShouldNotify(room, Message(), false));
+
+        ConversationRoomItem expired = room with { MutedUntilUtc = s_now.AddHours(-1) };
+        Assert.True(IncomingNotificationPolicy.ShouldNotify(expired, Message(), false));
+    }
+
+    [Fact]
+    public void ShouldNotify_MutedOmnichannelRoom_Forever_False()
+    {
+        ConversationRoomItem room = OmnichannelRoom() with { IsMuted = true, MutedUntilUtc = DateTimeOffset.MaxValue };
+        Assert.False(IncomingNotificationPolicy.ShouldNotify(room, Message(), false));
+    }
+
+    private static ConversationRoomItem OmnichannelRoom() => new()
+    {
+        RoomId = Guid.Parse("01930000-0000-7000-8000-00000000e002"),
+        Section = WorkspaceSection.Omnichannel,
+        Kind = ConversationKind.ExternalCustomer,
+        Title = "khach",
+    };
+
     private static ChatMessageItem Message(bool mentionsMe = false, bool direct = false) => new()
     {
         MessageId = Guid.CreateVersion7(),

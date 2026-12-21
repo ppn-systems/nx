@@ -2124,4 +2124,16 @@
   <data name="GroupSenderFallbackName" xml:space="preserve">
     <value>Member</value>
   </data>
+  <data name="MarkUnreadMenuLabel" xml:space="preserve">
+    <value>Mark as unread</value>
+  </data>
+  <data name="MarkReadMenuLabel" xml:space="preserve">
+    <value>Mark as read</value>
+  </data>
+  <data name="ConversationMutedAutomationName" xml:space="preserve">
+    <value>Notifications muted</value>
+  </data>
+  <data name="ConversationUnreadDotAutomationName" xml:space="preserve">
+    <value>Marked unread</value>
+  </data>
 </root>

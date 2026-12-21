@@ -46,6 +46,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly ChannelContactSessionService _channelContacts;
     private readonly ReactionSessionService _reactions;
     private readonly ChannelRecallSessionService _channelRecall;
+    private readonly ConversationMarkerSessionService _markers;
     private readonly ChannelAccountRegistry _channelAccounts;
     private readonly MemberDirectoryService _memberDirectory;
     private readonly PushRegistrationCoordinator? _push;
@@ -80,6 +81,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket, _channelRoomStore, _store, RoomSyncSessionService.CachedMessageLimit), new ChatReactionSessionService(socket, _store, RoomSyncSessionService.CachedMessageLimit), _channelRoomStore);
         _channelRecall = new ChannelRecallSessionService(socket, _channelRoomStore, _time);
         _channelAccounts = new ChannelAccountRegistry(socket, this, _channelRoomStore);
+        _markers = new ConversationMarkerSessionService(socket, _channelRoomStore, _time);
         _memberDirectory = new MemberDirectoryService(socket, this);
         _messageActions = new MessageActionSessionService(socket);
         _omnichannelRooms = new OmnichannelRoomSessionService(socket, _store, _channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
@@ -95,6 +97,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _subscriptions.Add(_socket.SubscribeContactsChanged(_contacts.OnPush));
         _subscriptions.Add(_socket.SubscribeChannelMessages(this.OnChannelMessagePush));
         _subscriptions.Add(_socket.SubscribeConversationChanges(this.OnConversationPush));
+        _subscriptions.Add(_socket.SubscribeConversationMarkerChanges(_markers.OnPush));
         _subscriptions.Add(_socket.SubscribeChannelAccountStatusChanges(_channelAccounts.OnPush));
         _subscriptions.Add(_socket.SubscribeTagsChanged(_tags.OnPush));
         _subscriptions.Add(_socket.SubscribeQuickRepliesChanged(_quickReplies.OnChangedHint));

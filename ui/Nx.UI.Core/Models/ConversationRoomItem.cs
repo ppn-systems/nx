@@ -52,6 +52,9 @@ public sealed record ConversationRoomItem
     /// <summary>Whether notifications are muted.</summary>
     public bool IsMuted { get; init; }
 
+    /// <summary>Whether the conversation is manually marked unread (shared marker).</summary>
+    public bool IsMarkedUnread { get; init; }
+
     /// <summary>Whether the room is in audited read-only oversee mode (hides composer).</summary>
     public bool IsOverseeReadOnly { get; init; }
 

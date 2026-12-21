@@ -1093,6 +1093,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ActiveRoomColorIndex = room.AvatarColorIndex;
         this.ActiveRoomIsOnline = room.IsOnline;
         this.IsOmnichannelRoom = room.Section == WorkspaceSection.Omnichannel;
+        this.RefreshActiveRoomMarkerState(room);
         this.ActiveRoomChannelBadge = ChannelPresentationTable.For(room.ExternalChannel).BadgeText;
         this.ActiveRoomHasZaloIdentity = room.ExternalChannel == ChannelKind.ZaloPersonal
             || room.LinkedChannelsSummary.Contains("Zalo", StringComparison.OrdinalIgnoreCase);
@@ -1175,6 +1176,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         await this.RefreshRoomDetailsAsync(room, members, ct).ConfigureAwait(true);
 
         await this.MarkRoomReadIfNeededAsync(room, ct).ConfigureAwait(true);
+        await this.ClearManualUnreadOnOpenAsync(room, ct).ConfigureAwait(true);
 
         await this.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
     }
