@@ -326,6 +326,13 @@ column | omni_message.sender_display_name text notnull=false gen= ident= default
 column | omni_message.sender_member_id uuid notnull=false gen= ident= default= collation=-
 column | omni_message.sender_provider_user_id text notnull=false gen= ident= default= collation="default"
 column | omni_message.seq bigint notnull=true gen= ident= default= collation=-
+column | omni_message_mention.conversation_id uuid notnull=true gen= ident= default= collation=-
+column | omni_message_mention.length_chars integer notnull=true gen= ident= default= collation=-
+column | omni_message_mention.offset_chars integer notnull=true gen= ident= default= collation=-
+column | omni_message_mention.ordinal smallint notnull=true gen= ident= default= collation=-
+column | omni_message_mention.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_message_mention.provider_user_id text notnull=true gen= ident= default= collation="default"
+column | omni_message_mention.seq bigint notnull=true gen= ident= default= collation=-
 column | omni_outbound_job.attempts smallint notnull=true gen= ident= default=0 collation=-
 column | omni_outbound_job.channel_account_id uuid notnull=true gen= ident= default= collation=-
 column | omni_outbound_job.claimed_at timestamp with time zone notnull=false gen= ident= default= collation=-
@@ -626,6 +633,10 @@ constraint | omni_message fk_omni_message_quoted FOREIGN KEY (organization_id, q
 constraint | omni_message omni_message_organization_id_conversation_id_fkey FOREIGN KEY (organization_id, conversation_id) REFERENCES omni_conversation(organization_id, id) deferrable=false validated=true
 constraint | omni_message omni_message_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_message omni_message_pkey PRIMARY KEY (organization_id, conversation_id, seq) deferrable=false validated=true
+constraint | omni_message_mention ck_omni_message_mention_length CHECK ((length_chars >= 2)) deferrable=false validated=true
+constraint | omni_message_mention ck_omni_message_mention_offset CHECK ((offset_chars >= 0)) deferrable=false validated=true
+constraint | omni_message_mention omni_message_mention_organization_id_conversation_id_seq_fkey FOREIGN KEY (organization_id, conversation_id, seq) REFERENCES omni_message(organization_id, conversation_id, seq) deferrable=false validated=true
+constraint | omni_message_mention omni_message_mention_pkey PRIMARY KEY (organization_id, conversation_id, seq, ordinal) deferrable=false validated=true
 constraint | omni_outbound_job ck_omni_outbound_job_kind CHECK ((kind = ANY (ARRAY[1, 3]))) deferrable=false validated=true
 constraint | omni_outbound_job ck_omni_outbound_job_part CHECK ((part = ANY (ARRAY[0, 1, 2]))) deferrable=false validated=true
 constraint | omni_outbound_job omni_outbound_job_organization_id_channel_account_id_fkey FOREIGN KEY (organization_id, channel_account_id) REFERENCES omni_channel_account(organization_id, id) deferrable=false validated=true
@@ -1104,6 +1115,17 @@ grant-table | omni_message nx_app DELETE grantable=false
 grant-table | omni_message nx_app INSERT grantable=false
 grant-table | omni_message nx_app SELECT grantable=false
 grant-table | omni_message nx_app UPDATE grantable=false
+grant-table | omni_message_mention <owner> DELETE grantable=false
+grant-table | omni_message_mention <owner> INSERT grantable=false
+grant-table | omni_message_mention <owner> MAINTAIN grantable=false
+grant-table | omni_message_mention <owner> REFERENCES grantable=false
+grant-table | omni_message_mention <owner> SELECT grantable=false
+grant-table | omni_message_mention <owner> TRIGGER grantable=false
+grant-table | omni_message_mention <owner> TRUNCATE grantable=false
+grant-table | omni_message_mention <owner> UPDATE grantable=false
+grant-table | omni_message_mention nx_app INSERT grantable=false
+grant-table | omni_message_mention nx_app SELECT grantable=false
+grant-table | omni_message_mention nx_app UPDATE grantable=false
 grant-table | omni_outbound_job <owner> DELETE grantable=false
 grant-table | omni_outbound_job <owner> INSERT grantable=false
 grant-table | omni_outbound_job <owner> MAINTAIN grantable=false
@@ -1349,6 +1371,7 @@ index | CREATE INDEX ix_omni_inbound_event_dead ON public.omni_inbound_event USI
 index | CREATE INDEX ix_omni_inbound_event_unredacted ON public.omni_inbound_event USING btree (organization_id, processed_at, id) WHERE ((processed_at IS NOT NULL) AND (payload <> '{}'::jsonb))
 index | CREATE INDEX ix_omni_message_attachment_object ON public.omni_message USING btree (organization_id, attachment_object_id) WHERE (attachment_object_id IS NOT NULL)
 index | CREATE INDEX ix_omni_message_body_trgm ON public.omni_message USING gin (body_folded gin_trgm_ops)
+index | CREATE INDEX ix_omni_message_mention_user ON public.omni_message_mention USING btree (organization_id, provider_user_id)
 index | CREATE INDEX ix_omni_outbound_job_claimed ON public.omni_outbound_job USING btree (organization_id, channel_account_id, claimed_at) WHERE (state = 2)
 index | CREATE INDEX ix_omni_outbound_job_pending ON public.omni_outbound_job USING btree (organization_id, channel_account_id, due_at) WHERE (state = 1)
 index | CREATE INDEX ix_omni_quick_reply_title_trgm ON public.omni_quick_reply USING gin (title_folded gin_trgm_ops)
@@ -1396,6 +1419,7 @@ index | CREATE UNIQUE INDEX omni_conversation_pkey ON public.omni_conversation U
 index | CREATE UNIQUE INDEX omni_conversation_read_pkey ON public.omni_conversation_read USING btree (organization_id, conversation_id, member_id)
 index | CREATE UNIQUE INDEX omni_conversation_tag_pkey ON public.omni_conversation_tag USING btree (organization_id, conversation_id, tag_id)
 index | CREATE UNIQUE INDEX omni_inbound_event_pkey ON public.omni_inbound_event USING btree (organization_id, id)
+index | CREATE UNIQUE INDEX omni_message_mention_pkey ON public.omni_message_mention USING btree (organization_id, conversation_id, seq, ordinal)
 index | CREATE UNIQUE INDEX omni_message_pkey ON public.omni_message USING btree (organization_id, conversation_id, seq)
 index | CREATE UNIQUE INDEX omni_outbound_job_pkey ON public.omni_outbound_job USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_quick_reply_pkey ON public.omni_quick_reply USING btree (organization_id, id)
@@ -1468,6 +1492,7 @@ policy | omni_conversation_read nx_omni_conversation_read_organization_isolation
 policy | omni_conversation_tag nx_omni_conversation_tag_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_inbound_event nx_omni_inbound_event_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_message nx_omni_message_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | omni_message_mention nx_omni_message_mention_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
 policy | omni_outbound_job nx_omni_outbound_job_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_quick_reply nx_omni_quick_reply_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_routing_agent nx_omni_routing_agent_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -1515,6 +1540,7 @@ table | omni_conversation_read kind=r rls=true force=true opts= owner=<owner>
 table | omni_conversation_tag kind=r rls=true force=true opts= owner=<owner>
 table | omni_inbound_event kind=r rls=true force=true opts= owner=<owner>
 table | omni_message kind=r rls=true force=true opts= owner=<owner>
+table | omni_message_mention kind=r rls=true force=true opts= owner=<owner>
 table | omni_outbound_job kind=r rls=true force=true opts= owner=<owner>
 table | omni_quick_reply kind=r rls=true force=true opts= owner=<owner>
 table | omni_routing_agent kind=r rls=true force=true opts= owner=<owner>

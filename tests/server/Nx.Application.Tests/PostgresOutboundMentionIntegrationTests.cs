@@ -86,7 +86,7 @@ public sealed class PostgresOutboundMentionIntegrationTests : IAsyncLifetime
         Assert.True(first!.Value.Created);
         Assert.False(retry!.Value.Created);
         Assert.Equal(2L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_message_mention WHERE organization_id = @o AND conversation_id = @c", ("o", seed.Organization.Value), ("c", group)).ConfigureAwait(true));
-        Assert.Equal(0, await this.ScalarAsync<int>("SELECT min(ordinal) FROM omni_message_mention WHERE conversation_id = @c", ("c", group)).ConfigureAwait(true));
+        Assert.Equal(0, await this.ScalarAsync<int>("SELECT min(ordinal)::int FROM omni_message_mention WHERE conversation_id = @c", ("c", group)).ConfigureAwait(true));
     }
 
     [Fact]
@@ -204,15 +204,24 @@ public sealed class PostgresOutboundMentionIntegrationTests : IAsyncLifetime
         return conversation;
     }
 
-    private Task AddInboundAsync(OrganizationId organization, Guid conversation, long seq, string providerUserId, string displayName)
-        => this.ExecAsync(
+    private async Task AddInboundAsync(OrganizationId organization, Guid conversation, long seq, string providerUserId, string displayName)
+    {
+        await this.ExecAsync(
             "INSERT INTO omni_message (organization_id, conversation_id, seq, id, direction, body, delivery_state, created_at, sender_provider_user_id, sender_display_name) VALUES (@o, @v, @s, @i, 1, 'hi', 2, now() + (@s || ' seconds')::interval, @p, @n)",
             ("o", organization.Value),
             ("v", conversation),
             ("s", seq),
             ("i", Guid.CreateVersion7()),
             ("p", providerUserId),
-            ("n", displayName));
+            ("n", displayName)).ConfigureAwait(false);
+
+        // The conversation row counts the messages; the next appended message takes last_seq + 1.
+        await this.ExecAsync(
+            "UPDATE omni_conversation SET last_seq = GREATEST(last_seq, @s) WHERE organization_id = @o AND id = @v",
+            ("o", organization.Value),
+            ("v", conversation),
+            ("s", seq)).ConfigureAwait(false);
+    }
 
     private async Task ExecAsync(string sql, params (string Name, object Value)[] args)
     {
