@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.DataSubjects;
@@ -246,6 +247,52 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
     }
 
     [Fact]
+    public async Task AnonymiseMentions_RewritesTheSubjectsMentions_NotAnotherOrganizations_AndIsIdempotent()
+    {
+        Seed a = await this.SeedAsync("gs-mention-a").ConfigureAwait(true);
+        Seed b = await this.SeedAsync("gs-mention-b").ConfigureAwait(true);
+        Guid groupA = await this.AddConversationAsync(a.Organization, a.Account, a.Contact, isGroup: true, "g").ConfigureAwait(true);
+        Guid groupB = await this.AddConversationAsync(b.Organization, b.Account, b.Contact, isGroup: true, "g").ConfigureAwait(true);
+        await this.AddMessageAsync(a.Organization, groupA, 1, "someone", "Name", "@x").ConfigureAwait(true);
+        await this.AddMessageAsync(a.Organization, groupA, 2, "someone", "Name", "@x").ConfigureAwait(true);
+        await this.AddMessageAsync(b.Organization, groupB, 1, "someone", "Name", "@x").ConfigureAwait(true);
+        await this.AddMentionAsync(a.Organization, groupA, 1, 0, ProviderId).ConfigureAwait(true);
+        await this.AddMentionAsync(a.Organization, groupA, 2, 0, ProviderId).ConfigureAwait(true);
+        await this.AddMentionAsync(a.Organization, groupA, 2, 1, "another-user").ConfigureAwait(true);
+        await this.AddMentionAsync(b.Organization, groupB, 1, 0, ProviderId).ConfigureAwait(true);
+
+        PostgresDataSubjectErasureStore erasure = a.Stores.DataSubjects.Erasure;
+        int first = await erasure.AnonymiseGroupMentionBatchAsync(a.Organization, a.Account, ProviderId, "erased-sender:m", 1, CancellationToken.None).ConfigureAwait(true);
+        int second = await erasure.AnonymiseGroupMentionBatchAsync(a.Organization, a.Account, ProviderId, "erased-sender:m", 1, CancellationToken.None).ConfigureAwait(true);
+        int again = await erasure.AnonymiseGroupMentionBatchAsync(a.Organization, a.Account, ProviderId, "erased-sender:m", 1, CancellationToken.None).ConfigureAwait(true);
+        int crossed = await erasure.AnonymiseGroupMentionBatchAsync(a.Organization, b.Account, ProviderId, "erased-sender:x", 10, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal([1, 1, 0, 0], [first, second, again, crossed]);
+        Assert.Equal(2L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_message_mention WHERE organization_id = @o AND provider_user_id = 'erased-sender:m'", ("o", a.Organization.Value)).ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_message_mention WHERE organization_id = @o AND provider_user_id = 'another-user'", ("o", a.Organization.Value)).ConfigureAwait(true));
+        Assert.Equal(ProviderId, await this.ScalarAsync<string>("SELECT provider_user_id FROM omni_message_mention WHERE organization_id = @o", ("o", b.Organization.Value)).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ListMentions_ReturnsIdsAndOffsetsOfTheSubjectOnly()
+    {
+        Seed seed = await this.SeedAsync("gs-mention-list").ConfigureAwait(true);
+        Guid group = await this.AddConversationAsync(seed.Organization, seed.Account, seed.Contact, isGroup: true, "g").ConfigureAwait(true);
+        await this.AddMessageAsync(seed.Organization, group, 1, "someone", "Name", "@x").ConfigureAwait(true);
+        await this.AddMentionAsync(seed.Organization, group, 1, 0, ProviderId).ConfigureAwait(true);
+        await this.AddMentionAsync(seed.Organization, group, 1, 1, "another-user").ConfigureAwait(true);
+
+        IReadOnlyList<DataSubjectExportGroupMention> rows = await seed.Stores.DataSubjects.Exports
+            .ListGroupMentionsAsync(seed.Organization, seed.Account, ProviderId, Guid.Empty, -1, 10, CancellationToken.None).ConfigureAwait(true);
+
+        DataSubjectExportGroupMention row = Assert.Single(rows);
+        Assert.Equal(group, row.ConversationId);
+        Assert.Equal(1L, row.Seq);
+        Assert.Equal((short)0, row.Ordinal);
+        Assert.Equal(2, row.Length);
+    }
+
+    [Fact]
     public async Task SaveRequest_Terminal_NullsProviderId()
     {
         Seed seed = await this.SeedAsync("gs-null").ConfigureAwait(true);
@@ -375,6 +422,15 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
             ("b", body),
             ("p", providerUserId),
             ("n", displayName));
+
+    private Task AddMentionAsync(OrganizationId organization, Guid conversation, long seq, short ordinal, string providerUserId)
+        => this.ExecAsync(
+            "INSERT INTO omni_message_mention (organization_id, conversation_id, seq, ordinal, provider_user_id, offset_chars, length_chars) VALUES (@o, @v, @s, @n, @p, 0, 2)",
+            ("o", organization.Value),
+            ("v", conversation),
+            ("s", seq),
+            ("n", ordinal),
+            ("p", providerUserId));
 
     private async Task ExecAsync(string sql, params (string Name, object Value)[] args)
     {

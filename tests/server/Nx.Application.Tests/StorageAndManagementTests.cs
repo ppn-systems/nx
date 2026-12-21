@@ -593,7 +593,7 @@ public sealed class StorageAndManagementTests
         StorageObjectId photo = StorageObjectId.NewVersion7();
         omni.SeedMediaObject(this.NewOmniMedia(photo));
         _ = omni.AppendOutboundMessageAsync(
-            _organizationA, conversationId, Guid.CreateVersion7(), _alice, string.Empty, new ChannelAttachment(photo.Value, "p.png", "image/png", 5)).GetAwaiter().GetResult();
+            _organizationA, conversationId, Guid.CreateVersion7(), _alice, string.Empty, new ChannelAttachment(photo.Value, "p.png", "image/png", 5), null, false, []).GetAwaiter().GetResult();
         return photo;
     }
 

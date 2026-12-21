@@ -16,7 +16,7 @@ namespace Nx.Application.Identity;
 
 /// <summary>
 /// Writes <c>group-sender-export-&lt;requestId&gt;.zip</c>: <c>manifest.json</c>, <c>messages-NNNN.json</c> and
-/// <c>attachments.json</c> for the group messages one provider user authored on one channel account. Never writes file bytes.
+/// <c>attachments.json</c>, <c>mentions.json</c> for the group messages one provider user authored on one channel account. Never writes file bytes.
 /// </summary>
 internal sealed class GroupSenderExportWriter
 {
@@ -43,6 +43,7 @@ internal sealed class GroupSenderExportWriter
         long messageCount = 0;
         int messageFiles = 0;
         long attachmentCount = 0;
+        long mentionCount = 0;
 
         ZipArchive zip = new(destination, ZipArchiveMode.Create, leaveOpen: true);
         await using (zip.ConfigureAwait(false))
@@ -109,10 +110,57 @@ internal sealed class GroupSenderExportWriter
 
             CheckSize(destination, maxBytes);
 
+            // Pass 3: the outbound @mentions that address the subject: message id, position and offsets only, never text or other ids.
+            ZipArchiveEntry mentionsEntry = zip.CreateEntry("mentions.json", CompressionLevel.Optimal);
+            Stream mentionsStream = await mentionsEntry.OpenAsync(ct).ConfigureAwait(false);
+            await using (mentionsStream.ConfigureAwait(false))
+            {
+                Utf8JsonWriter mentions = new(mentionsStream);
+                await using (mentions.ConfigureAwait(false))
+                {
+                    mentions.WriteStartArray();
+                    Guid afterMessageId = Guid.Empty;
+                    short afterOrdinal = -1;
+                    while (true)
+                    {
+                        IReadOnlyList<DataSubjectExportGroupMention> batch = await _reader
+                            .ListGroupMentionsAsync(organization, accountId, providerId, afterMessageId, afterOrdinal, ReadBatch, ct)
+                            .ConfigureAwait(false);
+                        for (int i = 0; i < batch.Count; i++)
+                        {
+                            mentionCount++;
+                            mentions.WriteStartObject();
+                            mentions.WriteString("messageId", batch[i].MessageId);
+                            mentions.WriteString("conversationId", batch[i].ConversationId);
+                            mentions.WriteNumber("seq", batch[i].Seq);
+                            mentions.WriteNumber("ordinal", batch[i].Ordinal);
+                            mentions.WriteNumber("offset", batch[i].Offset);
+                            mentions.WriteNumber("length", batch[i].Length);
+                            mentions.WriteEndObject();
+                        }
+
+                        if (batch.Count < ReadBatch)
+                        {
+                            break;
+                        }
+
+                        afterMessageId = batch[^1].MessageId;
+                        afterOrdinal = batch[^1].Ordinal;
+                        ct.ThrowIfCancellationRequested();
+                    }
+
+                    mentions.WriteEndArray();
+                    await mentions.FlushAsync(ct).ConfigureAwait(false);
+                }
+            }
+
+            CheckSize(destination, maxBytes);
+
             DateTimeOffset generatedAt = _timeProvider.GetUtcNow();
             int fileCount = messageFiles;
             long totalMessages = messageCount;
             long totalAttachments = attachmentCount;
+            long totalMentions = mentionCount;
             await WriteEntryAsync(
                 zip,
                 "manifest.json",
@@ -132,6 +180,10 @@ internal sealed class GroupSenderExportWriter
                     w.WriteEndObject();
                     w.WriteStartObject("attachments");
                     w.WriteNumber("count", totalAttachments);
+                    w.WriteBoolean("complete", true);
+                    w.WriteEndObject();
+                    w.WriteStartObject("mentions");
+                    w.WriteNumber("count", totalMentions);
                     w.WriteBoolean("complete", true);
                     w.WriteEndObject();
                     w.WriteEndObject();

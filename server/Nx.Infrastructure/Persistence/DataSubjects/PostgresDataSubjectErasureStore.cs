@@ -223,6 +223,22 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
         }
     }
 
+    /// <inheritdoc />
+    public async Task<int> AnonymiseGroupMentionBatchAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, string pseudonym, int limit, CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        ArgumentException.ThrowIfNullOrEmpty(providerUserId);
+        ArgumentException.ThrowIfNullOrEmpty(pseudonym);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            int changed = await ExecAsync(db, DataSubjectSql.GroupMentionAnonymiseBatch, ct, organizationId.Value, channelAccountId, providerUserId, pseudonym, limit).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return changed;
+        }
+    }
+
     private static async Task<int> ExecAsync(OrganizationDbSession db, string sql, CancellationToken ct, params object[] parameters)
     {
         using NpgsqlCommand cmd = new(sql, db.Connection, db.Transaction);

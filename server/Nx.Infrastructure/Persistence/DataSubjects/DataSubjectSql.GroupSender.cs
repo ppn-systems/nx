@@ -61,4 +61,45 @@ internal static partial class DataSubjectSql
         FROM victims v
         WHERE m.organization_id = $1 AND m.conversation_id = v.conversation_id AND m.seq = v.seq;
         """;
+
+    // $2 channel account, $3 provider user id, $4 pseudonym, $5 batch. Rewrites the addressed id only (offsets stay); changed rows
+    // stop matching $3, so the batch loop is idempotent and resumable.
+    internal const string GroupMentionAnonymiseBatch = $"""
+        WITH victims AS (
+            SELECT mn.conversation_id, mn.seq, mn.ordinal
+            FROM omni_message_mention mn
+            JOIN omni_conversation c ON c.organization_id = mn.organization_id AND c.id = mn.conversation_id
+            WHERE mn.organization_id = $1
+              AND c.organization_id = $1
+              AND c.channel_account_id = $2
+              AND c.kind = {ChannelConversationKindGroup}
+              AND mn.provider_user_id = $3
+            ORDER BY mn.conversation_id, mn.seq, mn.ordinal
+            LIMIT $5
+            FOR UPDATE OF mn)
+        UPDATE omni_message_mention mn
+        SET provider_user_id = $4
+        FROM victims v
+        WHERE mn.organization_id = $1
+          AND mn.conversation_id = v.conversation_id
+          AND mn.seq = v.seq
+          AND mn.ordinal = v.ordinal;
+        """;
+
+    // $2 channel account, $3 provider user id, $4/$5 keyset position (message id, ordinal), $6 page size. Ids and offsets only.
+    internal const string GroupMentionList = $"""
+        SELECT m.id, mn.conversation_id, mn.seq, mn.ordinal, mn.offset_chars, mn.length_chars
+        FROM omni_message_mention mn
+        JOIN omni_message m ON m.organization_id = mn.organization_id AND m.conversation_id = mn.conversation_id AND m.seq = mn.seq
+        JOIN omni_conversation c ON c.organization_id = mn.organization_id AND c.id = mn.conversation_id
+        WHERE mn.organization_id = $1
+          AND m.organization_id = $1
+          AND c.organization_id = $1
+          AND c.channel_account_id = $2
+          AND c.kind = {ChannelConversationKindGroup}
+          AND mn.provider_user_id = $3
+          AND (m.id, mn.ordinal) > ($4::uuid, $5::smallint)
+        ORDER BY m.id, mn.ordinal
+        LIMIT $6;
+        """;
 }

@@ -245,7 +245,7 @@ public sealed class OmnichannelOutboundAttachmentGateTests
             ]),
         };
         return await service
-            .SendChannelMessageAsync(agent, new SendChannelMessageCommand(conversationId, clientMessageId ?? Guid.CreateVersion7(), body, media.Value))
+            .SendChannelMessageAsync(agent, new SendChannelMessageCommand(conversationId, clientMessageId ?? Guid.CreateVersion7(), body, media.Value, Guid.Empty, []))
             .ConfigureAwait(false);
     }
 

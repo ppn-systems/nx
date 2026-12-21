@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
+using Nx.Domain.Omnichannel;
 
 namespace Nx.Abstractions.Omnichannel;
 
@@ -11,4 +13,5 @@ namespace Nx.Abstractions.Omnichannel;
 /// <param name="Body">Message text (trimmed, 1–4000 characters).</param>
 /// <param name="AttachmentObjectId">Optional image object the organization already holds, or <see cref="Guid.Empty"/>.</param>
 /// <param name="QuotedMessageId">Message of the same conversation to quote, or <see cref="Guid.Empty"/>.</param>
-public sealed record SendChannelMessageCommand(Guid ConversationId, Guid ClientMessageId, string Body, Guid AttachmentObjectId, Guid QuotedMessageId = default);
+/// <param name="Mentions">Outbound @mentions over <paramref name="Body"/>; empty for a message that mentions nobody.</param>
+public sealed record SendChannelMessageCommand(Guid ConversationId, Guid ClientMessageId, string Body, Guid AttachmentObjectId, Guid QuotedMessageId, IReadOnlyList<ChannelMention> Mentions);

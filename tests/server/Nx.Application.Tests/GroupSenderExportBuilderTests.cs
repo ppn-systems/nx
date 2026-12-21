@@ -42,7 +42,7 @@ public sealed class GroupSenderExportBuilderTests
 
         (Dictionary<string, string> entries, DataSubjectExportResult result) = await f.BuildAsync().ConfigureAwait(true);
 
-        Assert.Equal(["attachments.json", "manifest.json", "messages-0001.json"], [.. entries.Keys.Order(StringComparer.Ordinal)]);
+        Assert.Equal(["attachments.json", "manifest.json", "mentions.json", "messages-0001.json"], [.. entries.Keys.Order(StringComparer.Ordinal)]);
         Assert.Equal(2, result.MessageCount);
 
         using JsonDocument manifest = JsonDocument.Parse(entries["manifest.json"]);

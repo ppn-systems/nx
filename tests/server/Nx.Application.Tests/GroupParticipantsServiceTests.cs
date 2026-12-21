@@ -375,5 +375,8 @@ public sealed class GroupParticipantsServiceTests
             this.Calls++;
             return _inner.ListAsync(organizationId, conversationId, limit, ct);
         }
+
+        public Task<IReadOnlyList<string>> FilterKnownSendersAsync(OrganizationId organizationId, Guid conversationId, IReadOnlyList<string> providerUserIds, CancellationToken ct)
+            => _inner.FilterKnownSendersAsync(organizationId, conversationId, providerUserIds, ct);
     }
 }

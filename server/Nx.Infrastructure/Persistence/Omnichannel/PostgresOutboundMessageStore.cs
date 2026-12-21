@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -37,11 +38,13 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
         MemberId senderMemberId,
         string body,
         ChannelAttachment? attachment,
-        Guid? quotedMessageId = null,
-        bool splitCaption = false,
+        Guid? quotedMessageId,
+        bool splitCaption,
+        IReadOnlyList<ChannelMention> mentions,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(body);
+        ArgumentNullException.ThrowIfNull(mentions);
         return this.AppendAuthoredAsync(
             organizationId,
             conversationId,
@@ -52,6 +55,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
             MessageDirection.Outbound,
             quotedMessageId,
             splitCaption,
+            mentions,
             ct);
     }
 
@@ -75,6 +79,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
             MessageDirection.InternalNote,
             null,
             false,
+            [],
             ct);
     }
 
@@ -88,6 +93,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
         MessageDirection direction,
         Guid? quotedMessageId,
         bool splitCaption,
+        IReadOnlyList<ChannelMention> mentions,
         CancellationToken ct)
     {
         OrganizationDbSession session = await OrganizationDbSession
@@ -169,6 +175,20 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
                 }
 
                 return new AppendOutboundResult(false, existingSeq, existingId, existingJob);
+            }
+
+            for (int ordinal = 0; ordinal < mentions.Count; ordinal++)
+            {
+                ChannelMention mention = mentions[ordinal];
+                using NpgsqlCommand mentionCmd = new(OmnichannelSql.InsertOutboundMention, session.Connection, session.Transaction);
+                Add(mentionCmd, organizationId.Value);
+                Add(mentionCmd, conversationId);
+                Add(mentionCmd, seq);
+                Add(mentionCmd, (short)ordinal);
+                Add(mentionCmd, mention.ProviderUserId);
+                Add(mentionCmd, mention.Offset);
+                Add(mentionCmd, mention.Length);
+                _ = await mentionCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
             Guid? newJobId = null;

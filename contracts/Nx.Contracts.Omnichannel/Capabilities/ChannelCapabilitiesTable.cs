@@ -26,7 +26,8 @@ public static class ChannelCapabilitiesTable
         AccountLinking.QrLogin,
         groups: true,
         friendRequests: true,
-        threadMarkers: true);
+        threadMarkers: true,
+        mentions: true);
 
     private static readonly ChannelCapabilities s_facebook = new(
         ChannelKind.FacebookPage,
@@ -38,7 +39,11 @@ public static class ChannelCapabilitiesTable
             new ChannelAttachmentRule("image/gif", ChannelAttachmentCapabilities.MessengerMaxBytes, false),
             new ChannelAttachmentRule("application/pdf", ChannelAttachmentCapabilities.MessengerMaxBytes, false),
         ],
-        AccountLinking.AccessToken);
+        AccountLinking.AccessToken,
+        groups: false,
+        friendRequests: false,
+        threadMarkers: false,
+        mentions: false);
 
     private static readonly ChannelCapabilities[] s_all = [s_zalo, s_facebook];
 

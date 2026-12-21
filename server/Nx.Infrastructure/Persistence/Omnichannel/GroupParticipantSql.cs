@@ -26,4 +26,17 @@ internal static class GroupParticipantSql
         ORDER BY p.created_at DESC, p.sender_provider_user_id
         LIMIT $3;
         """;
+
+    internal const string FilterKnownSenders = $"""
+        SELECT DISTINCT m.sender_provider_user_id
+        FROM omni_message m
+        JOIN omni_conversation c ON c.organization_id = m.organization_id AND c.id = m.conversation_id
+        WHERE m.organization_id = $1
+          AND c.organization_id = $1
+          AND m.conversation_id = $2
+          AND c.kind = {ChannelConversationKindGroup}
+          AND m.direction = {MessageDirectionInbound}
+          AND m.sender_provider_user_id = ANY($3)
+          AND m.sender_display_name IS NOT NULL;
+        """;
 }

@@ -195,7 +195,7 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(At(0), (await _stores.Conversations.GetConversationAsync(organization, first.ConversationId).ConfigureAwait(true))!.WaitingSince);
 
         // An agent reply clears it.
-        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, first.ConversationId, Guid.CreateVersion7(), agent, "reply", null).ConfigureAwait(true);
+        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, first.ConversationId, Guid.CreateVersion7(), agent, "reply", null, null, false, []).ConfigureAwait(true);
         Assert.Null((await _stores.Conversations.GetConversationAsync(organization, first.ConversationId).ConfigureAwait(true))!.WaitingSince);
 
         // A new customer message starts waiting again; a reply sent from the phone (is_self) clears it.
