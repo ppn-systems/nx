@@ -408,6 +408,30 @@
   <data name="DetailsAssigneeHeader" xml:space="preserve">
     <value>Nhân viên phụ trách</value>
   </data>
+  <data name="GroupParticipantsHeader" xml:space="preserve">
+    <value>Người đã nhắn tin</value>
+  </data>
+  <data name="GroupParticipantsLoading" xml:space="preserve">
+    <value>Đang tải danh sách...</value>
+  </data>
+  <data name="GroupParticipantsEmpty" xml:space="preserve">
+    <value>Chưa có ai nhắn tin trong nhóm này.</value>
+  </data>
+  <data name="GroupParticipantsError" xml:space="preserve">
+    <value>Không tải được danh sách.</value>
+  </data>
+  <data name="GroupParticipantsRetry" xml:space="preserve">
+    <value>Thử lại</value>
+  </data>
+  <data name="GroupParticipantsCountFormat" xml:space="preserve">
+    <value>{0} trên {1} thành viên</value>
+  </data>
+  <data name="GroupParticipantsShownOnlyFormat" xml:space="preserve">
+    <value>{0} người</value>
+  </data>
+  <data name="GroupParticipantsPartialHint" xml:space="preserve">
+    <value>Danh sách chỉ gồm những người đã nhắn tin trong nhóm.</value>
+  </data>
   <data name="FilterAll" xml:space="preserve">
     <value>Tất cả</value>
   </data>

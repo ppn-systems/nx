@@ -154,6 +154,30 @@ public sealed partial class LocalizationService
     /// <summary>Localized details assignee header.</summary>
     public string DetailsAssigneeHeader => this.Get(nameof(this.DetailsAssigneeHeader));
 
+    /// <summary>Localized group participants header.</summary>
+    public string GroupParticipantsHeader => this.Get(nameof(this.GroupParticipantsHeader));
+
+    /// <summary>Localized group participants loading text.</summary>
+    public string GroupParticipantsLoading => this.Get(nameof(this.GroupParticipantsLoading));
+
+    /// <summary>Localized group participants empty-state text.</summary>
+    public string GroupParticipantsEmpty => this.Get(nameof(this.GroupParticipantsEmpty));
+
+    /// <summary>Localized group participants error text.</summary>
+    public string GroupParticipantsError => this.Get(nameof(this.GroupParticipantsError));
+
+    /// <summary>Localized group participants retry button label.</summary>
+    public string GroupParticipantsRetry => this.Get(nameof(this.GroupParticipantsRetry));
+
+    /// <summary>Localized group participants count format ({0} shown, {1} total).</summary>
+    public string GroupParticipantsCountFormat => this.Get(nameof(this.GroupParticipantsCountFormat));
+
+    /// <summary>Localized group participants shown-only count format ({0} shown).</summary>
+    public string GroupParticipantsShownOnlyFormat => this.Get(nameof(this.GroupParticipantsShownOnlyFormat));
+
+    /// <summary>Localized group participants partial-list hint.</summary>
+    public string GroupParticipantsPartialHint => this.Get(nameof(this.GroupParticipantsPartialHint));
+
     /// <summary>Localized rail settings tooltip.</summary>
     public string RailSettingsTooltip => this.Get(nameof(this.RailSettingsTooltip));
 
