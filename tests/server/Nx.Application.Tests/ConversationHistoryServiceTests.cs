@@ -90,7 +90,7 @@ public sealed class ConversationHistoryServiceTests
     }
 
     [Fact]
-    public async Task SecondCallInsideThirtySeconds_DoesNotQueueAnotherCommand()
+    public async Task SecondCallInsideCommandLifetime_ReportsFetching_AndDoesNotQueueAnotherCommand()
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord only = this.Seed(s_groupId, "msg-1", 0);
@@ -106,7 +106,23 @@ public sealed class ConversationHistoryServiceTests
     }
 
     [Fact]
-    public async Task AfterThirtySeconds_QueuesAgain()
+    public async Task RepeatAfterTheCommandLifetimeButInsideTheSpacing_IsThrottled()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord only = this.Seed(s_groupId, "msg-1", 0);
+
+        _ = await service.LoadOlderHistoryAsync(Read(s_agent), s_groupId, only.Seq, 10, default).ConfigureAwait(true);
+        _time.Advance(ConversationHistoryService.CommandLifetime + TimeSpan.FromSeconds(1));
+        LoadOlderHistoryResult second = await service.LoadOlderHistoryAsync(Read(s_agent), s_groupId, only.Seq, 10, default).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, second.Status);
+        Assert.Equal(ConversationHistoryLoadState.Throttled, second.State);
+        Assert.Equal(Guid.Empty, second.CommandId);
+        _ = Assert.Single(_store.Commands);
+    }
+
+    [Fact]
+    public async Task AfterTheFetchSpacing_QueuesAgain()
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord only = this.Seed(s_groupId, "msg-1", 0);

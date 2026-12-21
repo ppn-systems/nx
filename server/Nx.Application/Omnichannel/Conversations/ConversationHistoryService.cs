@@ -25,8 +25,8 @@ namespace Nx.Application.Omnichannel.Conversations;
 /// </summary>
 public sealed class ConversationHistoryService : IConversationHistoryService
 {
-    /// <summary>Minimum spacing of provider fetches per conversation.</summary>
-    public static readonly TimeSpan FetchSpacing = TimeSpan.FromSeconds(30);
+    /// <summary>Minimum spacing of provider fetches per conversation; never shorter than <see cref="CommandLifetime"/> so a second command cannot be queued while the first is alive.</summary>
+    public static readonly TimeSpan FetchSpacing = TimeSpan.FromSeconds(60);
 
     /// <summary>Lifetime of a queued fetch command; inside it a refused call reports the fetch as still in flight.</summary>
     public static readonly TimeSpan CommandLifetime = TimeSpan.FromSeconds(45);

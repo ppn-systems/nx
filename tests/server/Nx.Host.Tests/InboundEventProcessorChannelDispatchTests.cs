@@ -224,7 +224,7 @@ public sealed class InboundEventProcessorChannelDispatchTests
         Assert.Equal(InboundEventOutcome.Created, outcome);
     }
 
-    private static ApplyInboundResult Applied(bool created) => new(created, Guid.CreateVersion7(), 3, Guid.CreateVersion7());
+    private static ApplyInboundResult Applied(bool created) => new(created, Guid.CreateVersion7(), 3, Guid.CreateVersion7(), Nx.Domain.Omnichannel.InboundPlacement.Appended);
 
     private static MessengerInboundPayload Payload()
         => new(
