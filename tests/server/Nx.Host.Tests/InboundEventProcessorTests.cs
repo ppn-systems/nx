@@ -129,7 +129,7 @@ public sealed class InboundEventProcessorTests
     {
         _ = this._inboundMessages
             .ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
-            .Returns(new ApplyInboundResult(false, Guid.CreateVersion7(), 1, Guid.CreateVersion7()));
+            .Returns(new ApplyInboundResult(false, Guid.CreateVersion7(), 1, Guid.CreateVersion7(), InboundPlacement.Appended));
         InboundEventRecord inbound = Event(Payload(1, "chat.text"), attempts: 1);
 
         InboundEventOutcome outcome = await this.CreateProcessor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
@@ -207,7 +207,7 @@ public sealed class InboundEventProcessorTests
     {
         _ = this._inboundMessages
             .ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
-            .Returns(new ApplyInboundResult(false, this._conversationId, 7, Guid.CreateVersion7(), true));
+            .Returns(new ApplyInboundResult(false, this._conversationId, 7, Guid.CreateVersion7(), InboundPlacement.Appended, true));
         InboundEventRecord inbound = Event(Payload(1, "chat.text"), attempts: 1);
 
         InboundEventOutcome outcome = await this.CreateProcessorWithFanOut().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
@@ -383,7 +383,7 @@ public sealed class InboundEventProcessorTests
         this._contact = new ContactProfile { Id = contactId, DisplayName = ContactName, Phone = ContactPhone, ConversationIds = [this._conversationId] };
         _ = this._inboundMessages
             .ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
-            .Returns(new ApplyInboundResult(true, this._conversationId, 7, messageId, contactChanged));
+            .Returns(new ApplyInboundResult(true, this._conversationId, 7, messageId, InboundPlacement.Appended, contactChanged));
         _ = this._messages
             .GetMessageBySeqAsync(this._organization, this._conversationId, 7, Arg.Any<CancellationToken>())
             .Returns(new ChannelMessageRecord
@@ -460,7 +460,7 @@ public sealed class InboundEventProcessorIngestTests
     [Fact]
     public async Task Process_Created_CallsTheFanOutOnceAfterMarkProcessed()
     {
-        ApplyInboundResult applied = new(true, Guid.CreateVersion7(), 7, Guid.CreateVersion7(), true);
+        ApplyInboundResult applied = new(true, Guid.CreateVersion7(), 7, Guid.CreateVersion7(), InboundPlacement.Appended, true);
         _ = this._inboundMessages.ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(applied);
         InboundEventRecord inbound = Event(Payload("chat.text"));
 
@@ -480,7 +480,7 @@ public sealed class InboundEventProcessorIngestTests
     {
         _ = this._inboundMessages
             .ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
-            .Returns(new ApplyInboundResult(false, Guid.CreateVersion7(), 7, Guid.CreateVersion7()));
+            .Returns(new ApplyInboundResult(false, Guid.CreateVersion7(), 7, Guid.CreateVersion7(), InboundPlacement.Appended));
 
         InboundEventOutcome outcome = await this.CreateProcessor().ProcessAsync(this._organization, Event(Payload("chat.text")), CancellationToken.None).ConfigureAwait(true);
 
@@ -531,7 +531,7 @@ public sealed class InboundEventProcessorIngestTests
     {
         _ = this._inboundMessages
             .ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
-            .Returns(new ApplyInboundResult(true, Guid.CreateVersion7(), 7, Guid.CreateVersion7()));
+            .Returns(new ApplyInboundResult(true, Guid.CreateVersion7(), 7, Guid.CreateVersion7(), InboundPlacement.Appended));
         _ = this._fanOut
             .PublishCommittedAsync(this._organization, Arg.Any<ApplyInboundResult>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new OperationCanceledException());

@@ -249,6 +249,43 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
+        Justification = "Best-effort history-fetch push; the requester can ask again.")]
+    public async Task PublishConversationHistoryFetchFinishedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        Guid commandId,
+        ConversationHistoryFetchOutcome outcome,
+        CancellationToken ct)
+    {
+        // Only the requester's own connections: the event reports the result of that member's scroll request.
+        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, requestedByMemberId);
+        for (int i = 0; i < connections.Count; i++)
+        {
+            IConnection connection = connections[i];
+            if (connection.IsDisposed)
+            {
+                continue;
+            }
+
+            try
+            {
+                using PacketScope<ConversationHistoryFetchFinishedEvent> lease = PacketFactory<ConversationHistoryFetchFinishedEvent>.Acquire();
+                ConversationHistoryFetchFinishedEvent packet = lease.Value;
+                packet.CommandId = commandId;
+                packet.Outcome = outcome;
+                await connection.SendAsync(packet, true, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // No dedicated operation member exists in RealtimeOperation (outside this prompt's declared paths); the conversation push is the closest.
+                _failures.Report(RealtimeOperation.ConversationChanged, organizationId, ex);
+            }
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
         Justification = "Best-effort omnichannel push; clients converge via ListTags.")]
     public async Task PublishTagsChangedAsync(
         OrganizationId organizationId,

@@ -41,4 +41,21 @@ public interface IMessageStore
         long afterSeq,
         long upToSeq,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Lists up to <paramref name="limit"/> messages with <c>seq &lt; beforeSeq</c>: the newest of the older rows (the page adjacent to
+    /// <paramref name="beforeSeq"/>), returned in ascending <c>seq</c> order by the store.
+    /// </summary>
+    Task<IReadOnlyList<ChannelMessageRecord>> GetOlderMessagesAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        long beforeSeq,
+        int limit,
+        CancellationToken ct);
+
+    /// <summary>Gets the lowest-<c>seq</c> stored row that has a provider message id (never an internal note), or <see langword="null"/>.</summary>
+    Task<ProviderMessageAnchor?> GetOldestProviderMessageAnchorAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        CancellationToken ct);
 }

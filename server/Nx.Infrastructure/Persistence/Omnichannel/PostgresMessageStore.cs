@@ -135,6 +135,70 @@ public sealed class PostgresMessageStore : IMessageStore
             return await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) as string;
         }
     }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ChannelMessageRecord>> GetOlderMessagesAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        long beforeSeq,
+        int limit,
+        CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetOlderMessages);
+            Add(first, organizationId.Value);
+            Add(first, conversationId);
+            Add(first, beforeSeq);
+            Add(first, limit);
+
+            List<ChannelMessageRecord> rows = [];
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    rows.Add(await OmnichannelDataReaderMapper.ReadMessageAsync(reader, ct).ConfigureAwait(false));
+                }
+            }
+
+            rows.Reverse();
+            return rows;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<ProviderMessageAnchor?> GetOldestProviderMessageAnchorAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        CancellationToken ct)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetOldestProviderMessageAnchor);
+            Add(first, organizationId.Value);
+            Add(first, conversationId);
+
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                return await reader.ReadAsync(ct).ConfigureAwait(false)
+                    ? new ProviderMessageAnchor(
+                        reader.GetString(0),
+                        await reader.GetFieldValueAsync<DateTimeOffset>(1, ct).ConfigureAwait(false))
+                    : null;
+            }
+        }
+    }
+
     private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

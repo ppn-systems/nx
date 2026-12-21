@@ -51,6 +51,14 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
     /// <inheritdoc />
     public async Task PublishCommittedAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct = default)
     {
+        if (result.Placement == InboundPlacement.Prepended)
+        {
+            // Older than everything stored: only the message event, so an open client can render the row. No routing,
+            // summary or contact publish (the conversation row did not change).
+            await this.PublishMessageAsync(organizationId, result, ct).ConfigureAwait(false);
+            return;
+        }
+
         if (result.Kind == ChannelConversationKind.Direct)
         {
             // Groups are receive-only: never auto-distributed or escalated.
@@ -84,6 +92,28 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
             _logger.InboundFanOutFailed(ex, organizationId.Value, result.ConversationId, "route");
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Realtime push is best-effort; clients converge through the sync operations.")]
+    private async Task PublishMessageAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct)
+    {
+        try
+        {
+            ChannelMessageRecord? message = await _messages
+                .GetMessageBySeqAsync(organizationId, result.ConversationId, result.Seq, ct)
+                .ConfigureAwait(false);
+            if (message is not null)
+            {
+                await _realtime.PublishChannelMessageAsync(organizationId, message, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _logger.InboundFanOutFailed(ex, organizationId.Value, result.ConversationId, "publish");
         }
     }
 

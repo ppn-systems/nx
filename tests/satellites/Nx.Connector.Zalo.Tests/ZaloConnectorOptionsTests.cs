@@ -55,6 +55,20 @@ public sealed class ZaloConnectorOptionsTests
         => Assert.True(ZaloConnectorOptions.Load(Env(markerSync: value)).ConversationMarkerSyncEnabled);
 
     [Fact]
+    public void HistoryLoad_Unset_IsOff()
+        => Assert.False(ZaloConnectorOptions.Load(Env()).HistoryLoadEnabled);
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("true")]
+    public void HistoryLoad_OneOrTrue_IsOn(string value)
+    {
+        string? Lookup(string name) => name == ZaloConnectorOptions.HistoryLoadVariable ? value : Env()(name);
+
+        Assert.True(ZaloConnectorOptions.Load(Lookup).HistoryLoadEnabled);
+    }
+
+    [Fact]
     public void LogContentShapes_DefaultsOff()
         => Assert.False(ZaloConnectorOptions.Load(Env()).LogContentShapes);
 

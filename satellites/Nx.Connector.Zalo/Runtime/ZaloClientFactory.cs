@@ -57,6 +57,9 @@ internal interface IZaloSessionApi
 
     /// <summary>Withdraws one friend request this account sent; never retried.</summary>
     Task UndoFriendRequestAsync(ZaloSession session, string providerUserId, CancellationToken ct);
+
+    /// <summary>Reads one page of group history strictly older than the pivot message (Zalo.Net <c>isOld</c> paging); never loops.</summary>
+    Task<IReadOnlyList<ZaloHistoryMessage>> GetOlderGroupMessagesAsync(ZaloSession session, string groupId, string beforeMsgId, int count, CancellationToken ct);
 }
 
 internal sealed class ZaloClientFactory : IZaloClientFactory
@@ -126,6 +129,13 @@ internal sealed class ZaloSessionApi : IZaloSessionApi
     {
         using ZaloWebClient client = new(null);
         await client.UndoFriendRequestAsync(session, providerUserId, ct).ConfigureAwait(false);
+    }
+
+    // The cloud paging call is an instance call that builds its own HTTP client from the session; this is the only place it is named.
+    public async Task<IReadOnlyList<ZaloHistoryMessage>> GetOlderGroupMessagesAsync(ZaloSession session, string groupId, string beforeMsgId, int count, CancellationToken ct)
+    {
+        using ZaloWebClient client = new(null);
+        return await client.GetCloudMessagesAsync(session, groupId, beforeMsgId, isOld: true, count: count, ct).ConfigureAwait(false);
     }
 
     // Seen is an instance call; the session carries the cookies, so a short-lived direct client suffices.

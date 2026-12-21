@@ -27,7 +27,8 @@ public static class ChannelCapabilitiesTable
         groups: true,
         friendRequests: true,
         threadMarkers: true,
-        mentions: true);
+        mentions: true,
+        historyPaging: ChannelHistoryPaging.Group);
 
     private static readonly ChannelCapabilities s_facebook = new(
         ChannelKind.FacebookPage,
@@ -43,7 +44,8 @@ public static class ChannelCapabilitiesTable
         groups: false,
         friendRequests: false,
         threadMarkers: false,
-        mentions: false);
+        mentions: false,
+        historyPaging: ChannelHistoryPaging.None);
 
     private static readonly ChannelCapabilities[] s_all = [s_zalo, s_facebook];
 

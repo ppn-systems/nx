@@ -71,7 +71,11 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 }
             }
 
-            long seq = lastSeq + 1;
+            InboundPlacementDecision placement = InboundPlacementPolicy.Decide(
+                sentAt,
+                lastSeq > 0 ? await ReadFirstStoredEdgeAsync(session, organizationId, conversationId, ct).ConfigureAwait(false) : null);
+            bool prepended = placement.Placement == InboundPlacement.Prepended;
+            long seq = InboundPlacementPolicy.Allocate(placement, lastSeq);
             Guid messageId = Guid.CreateVersion7();
             short direction = (short)(input.IsSelf ? MessageDirection.Outbound : MessageDirection.Inbound);
             short delivery = (short)(input.IsSelf ? DeliveryState.Sent : DeliveryState.None);
@@ -130,7 +134,14 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 }
 
                 await session.CommitAsync(ct).ConfigureAwait(false);
-                return new ApplyInboundResult(false, conversationId, replaySeq, replayId, false, input.Kind);
+                return new ApplyInboundResult(false, conversationId, replaySeq, replayId, InboundPlacement.Appended, false, input.Kind);
+            }
+
+            if (prepended)
+            {
+                // Older than everything stored: no unread, waiting state, routing, identity or phone effects.
+                await session.CommitAsync(ct).ConfigureAwait(false);
+                return new ApplyInboundResult(true, conversationId, seq, messageId, InboundPlacement.Prepended, false, input.Kind);
             }
 
             using (NpgsqlCommand update = new(OmnichannelSql.UpdateConversationAfterMessage, session.Connection, session.Transaction))
@@ -203,7 +214,26 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new ApplyInboundResult(true, conversationId, seq, messageId, contactChanged, input.Kind);
+            return new ApplyInboundResult(true, conversationId, seq, messageId, InboundPlacement.Appended, contactChanged, input.Kind);
+        }
+    }
+
+    private static async Task<StoredEdge?> ReadFirstStoredEdgeAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        Guid conversationId,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(OmnichannelSql.GetFirstStoredMessageEdge, session.Connection, session.Transaction);
+        Add(cmd, organizationId.Value);
+        Add(cmd, conversationId);
+
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            return await reader.ReadAsync(ct).ConfigureAwait(false)
+                ? new StoredEdge(reader.GetInt64(0), await reader.GetFieldValueAsync<DateTimeOffset>(1, ct).ConfigureAwait(false))
+                : null;
         }
     }
 

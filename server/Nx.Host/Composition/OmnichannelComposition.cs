@@ -111,6 +111,7 @@ internal static class OmnichannelComposition
         ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger, facebookPageStore);
         FacebookPageAccountService facebookPages = new(stores.Accounts, facebookPageStore, pageTokens, guard, time, logger);
         ConversationSyncService sync = new(stores.Conversations, stores.Messages, stores.GroupParticipants, guard);
+        ConversationHistoryService history = new(stores.Conversations, stores.Messages, stores.Accounts, stores.Commands, guard, time);
         ChannelAccountManagerService accountManager = new(stores.Accounts, memberDirectory, guard, time, logger);
         ConversationWorkflowService workflow = new(stores.Conversations, stores.Accounts, memberDirectory, guard, publisher);
         ConversationMarkerService markers = new(stores.Markers, stores.Conversations, stores.Accounts, guard, realtime, logger, time);
@@ -136,7 +137,7 @@ internal static class OmnichannelComposition
             guard,
             time);
 
-        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions, facebookPages, markers);
+        return new OmnichannelService(accounts, accountManager, sync, history, workflow, outbound, actions, facebookPages, markers);
     }
 
     /// <summary>Creates the routing service.</summary>

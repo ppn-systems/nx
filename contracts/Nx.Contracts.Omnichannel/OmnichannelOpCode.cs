@@ -167,6 +167,12 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>GetGroupParticipants</c>.</summary>
     public const ushort GetGroupParticipantsReply = 0x4081;
 
+    /// <summary>Client request reading stored messages older than a sequence, or queueing a provider fetch when none are stored. Replies with <c>LoadOlderConversationHistoryReply</c>.</summary>
+    public const ushort LoadOlderConversationHistory = 0x4082;
+
+    /// <summary>Reply to <c>LoadOlderConversationHistory</c>.</summary>
+    public const ushort LoadOlderConversationHistoryReply = 0x4083;
+
     /// <summary>Unsolicited server push reporting Zalo QR login progress.</summary>
     public const ushort ZaloQrLoginUpdatedEvent = 0x4800;
 
@@ -196,4 +202,7 @@ public static class OmnichannelOpCode
 
     /// <summary>Unsolicited server push reporting the pin, mute and manual-unread state of a conversation.</summary>
     public const ushort ConversationMarkerChangedEvent = 0x4809;
+
+    /// <summary>Unsolicited server push, sent only to the requester, reporting that a provider history fetch finished.</summary>
+    public const ushort ConversationHistoryFetchFinishedEvent = 0x480A;
 }

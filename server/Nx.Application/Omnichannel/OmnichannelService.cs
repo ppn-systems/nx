@@ -22,6 +22,7 @@ public sealed class OmnichannelService : IOmnichannelService
     private readonly IChannelAccountService _accounts;
     private readonly IChannelAccountManagerService _accountManager;
     private readonly IConversationSyncService _sync;
+    private readonly IConversationHistoryService _history;
     private readonly IConversationWorkflowService _workflow;
     private readonly IOutboundMessageService _outbound;
     private readonly IMessageActionService _actions;
@@ -33,6 +34,7 @@ public sealed class OmnichannelService : IOmnichannelService
         IChannelAccountService accounts,
         IChannelAccountManagerService accountManager,
         IConversationSyncService sync,
+        IConversationHistoryService history,
         IConversationWorkflowService workflow,
         IOutboundMessageService outbound,
         IMessageActionService actions,
@@ -42,6 +44,7 @@ public sealed class OmnichannelService : IOmnichannelService
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(accountManager);
         ArgumentNullException.ThrowIfNull(sync);
+        ArgumentNullException.ThrowIfNull(history);
         ArgumentNullException.ThrowIfNull(workflow);
         ArgumentNullException.ThrowIfNull(outbound);
         ArgumentNullException.ThrowIfNull(actions);
@@ -51,6 +54,7 @@ public sealed class OmnichannelService : IOmnichannelService
         _accounts = accounts;
         _accountManager = accountManager;
         _sync = sync;
+        _history = history;
         _workflow = workflow;
         _outbound = outbound;
         _actions = actions;
@@ -98,6 +102,10 @@ public sealed class OmnichannelService : IOmnichannelService
         int limit,
         CancellationToken ct = default)
         => _sync.SyncConversationAsync(context, conversationId, afterSeq, limit, ct);
+
+    /// <inheritdoc />
+    public Task<LoadOlderHistoryResult> LoadOlderHistoryAsync(RequestContext context, Guid conversationId, long beforeSeq, int limit, CancellationToken ct)
+        => _history.LoadOlderAsync(context, conversationId, beforeSeq, limit, ct);
 
     /// <inheritdoc />
     public Task<GroupParticipantsResult> GetGroupParticipantsAsync(RequestContext context, Guid conversationId, CancellationToken ct = default)

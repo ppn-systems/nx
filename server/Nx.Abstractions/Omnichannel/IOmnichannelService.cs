@@ -52,6 +52,9 @@ public interface IOmnichannelService
     /// <summary>Reads the people who have written in one group conversation, derived from stored inbound group messages.</summary>
     Task<GroupParticipantsResult> GetGroupParticipantsAsync(RequestContext context, Guid conversationId, CancellationToken ct = default);
 
+    /// <summary>Loads stored messages older than a sequence or queues one provider history fetch when none are stored.</summary>
+    Task<LoadOlderHistoryResult> LoadOlderHistoryAsync(RequestContext context, Guid conversationId, long beforeSeq, int limit, CancellationToken ct);
+
     /// <summary>Sends an agent message (queues an outbound job).</summary>
     Task<AppendMessageResult> SendChannelMessageAsync(RequestContext context, SendChannelMessageCommand command, CancellationToken ct = default);
 

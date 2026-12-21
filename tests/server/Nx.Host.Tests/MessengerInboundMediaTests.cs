@@ -146,7 +146,7 @@ public sealed class MessengerInboundMediaTests : IAsyncLifetime
         IInboundMessageStore messages = Substitute.For<IInboundMessageStore>();
         InboundMessageInput? applied = null;
         _ = messages.ApplyInboundMessageAsync(other, Arg.Do<InboundMessageInput>(i => applied = i), Arg.Any<CancellationToken>())
-            .Returns(new ApplyInboundResult(true, Guid.Empty, 1, Guid.Empty));
+            .Returns(new ApplyInboundResult(true, Guid.Empty, 1, Guid.Empty, InboundPlacement.Appended));
         MessengerInboundHandler handler = new(messages, mediaStore, _time);
         InboundEventRecord inbound = new()
         {
