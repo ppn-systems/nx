@@ -30,6 +30,17 @@ public sealed class OmnichannelGroupInboundWorkerTests
     private readonly OrganizationId _organization = new(Guid.CreateVersion7());
     private readonly Guid _account = Guid.CreateVersion7();
 
+    public OmnichannelGroupInboundWorkerTests()
+        => _store.SeedAccount(new ChannelAccountRecord
+        {
+            OrganizationId = _organization,
+            Id = _account,
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Zalo CSKH",
+            State = ChannelAccountState.Active,
+            CreatedByMemberId = MemberId.NewVersion7(),
+        });
+
     [Fact]
     public async Task GroupMessage_CreatesAGroupConversation_WithSenderOnTheMessage()
     {

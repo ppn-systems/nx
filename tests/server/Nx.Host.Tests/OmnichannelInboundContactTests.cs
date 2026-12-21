@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Persistence;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
@@ -27,6 +28,17 @@ public sealed class OmnichannelInboundContactTests
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
     private readonly OrganizationId _organization = new(Guid.CreateVersion7());
     private readonly Guid _account = Guid.CreateVersion7();
+
+    public OmnichannelInboundContactTests()
+        => _store.SeedAccount(new ChannelAccountRecord
+        {
+            OrganizationId = _organization,
+            Id = _account,
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Zalo CSKH",
+            State = ChannelAccountState.Active,
+            CreatedByMemberId = MemberId.NewVersion7(),
+        });
 
     [Fact]
     public async Task InboundMessageWithPhone_PublishesExactlyOneContactChanged_AfterTheMessage()
