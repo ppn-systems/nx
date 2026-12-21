@@ -1713,4 +1713,112 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized text for <c>ConversationUnreadDotAutomationName</c>.</summary>
     public string ConversationUnreadDotAutomationName => this.Get(nameof(this.ConversationUnreadDotAutomationName));
+
+    /// <summary>Localized text for <c>FriendRequestEntryLabel</c>.</summary>
+    public string FriendRequestEntryLabel => this.Get(nameof(this.FriendRequestEntryLabel));
+
+    /// <summary>Localized text for <c>FriendRequestModalTitle</c>.</summary>
+    public string FriendRequestModalTitle => this.Get(nameof(this.FriendRequestModalTitle));
+
+    /// <summary>Localized text for <c>FriendRequestPhoneLabel</c>.</summary>
+    public string FriendRequestPhoneLabel => this.Get(nameof(this.FriendRequestPhoneLabel));
+
+    /// <summary>Localized text for <c>FriendRequestPhoneWatermark</c>.</summary>
+    public string FriendRequestPhoneWatermark => this.Get(nameof(this.FriendRequestPhoneWatermark));
+
+    /// <summary>Localized text for <c>FriendRequestFindButton</c>.</summary>
+    public string FriendRequestFindButton => this.Get(nameof(this.FriendRequestFindButton));
+
+    /// <summary>Localized text for <c>FriendRequestSearching</c>.</summary>
+    public string FriendRequestSearching => this.Get(nameof(this.FriendRequestSearching));
+
+    /// <summary>Localized text for <c>FriendRequestFoundPrompt</c>.</summary>
+    public string FriendRequestFoundPrompt => this.Get(nameof(this.FriendRequestFoundPrompt));
+
+    /// <summary>Localized text for <c>FriendRequestGreetingLabel</c>.</summary>
+    public string FriendRequestGreetingLabel => this.Get(nameof(this.FriendRequestGreetingLabel));
+
+    /// <summary>Localized text for <c>FriendRequestGreetingWatermark</c>.</summary>
+    public string FriendRequestGreetingWatermark => this.Get(nameof(this.FriendRequestGreetingWatermark));
+
+    /// <summary>Localized text for <c>FriendRequestSendButton</c>.</summary>
+    public string FriendRequestSendButton => this.Get(nameof(this.FriendRequestSendButton));
+
+    /// <summary>Localized text for <c>FriendRequestSending</c>.</summary>
+    public string FriendRequestSending => this.Get(nameof(this.FriendRequestSending));
+
+    /// <summary>Localized text for <c>FriendRequestSentNotice</c>.</summary>
+    public string FriendRequestSentNotice => this.Get(nameof(this.FriendRequestSentNotice));
+
+    /// <summary>Localized text for <c>FriendRequestSentListTitle</c>.</summary>
+    public string FriendRequestSentListTitle => this.Get(nameof(this.FriendRequestSentListTitle));
+
+    /// <summary>Localized text for <c>FriendRequestWithdrawButton</c>.</summary>
+    public string FriendRequestWithdrawButton => this.Get(nameof(this.FriendRequestWithdrawButton));
+
+    /// <summary>Localized text for <c>FriendRequestWithdrawing</c>.</summary>
+    public string FriendRequestWithdrawing => this.Get(nameof(this.FriendRequestWithdrawing));
+
+    /// <summary>Localized text for <c>FriendRequestWithdrawnNotice</c>.</summary>
+    public string FriendRequestWithdrawnNotice => this.Get(nameof(this.FriendRequestWithdrawnNotice));
+
+    /// <summary>Localized text for <c>FriendRequestCloseButton</c>.</summary>
+    public string FriendRequestCloseButton => this.Get(nameof(this.FriendRequestCloseButton));
+
+    /// <summary>Localized text for <c>FriendRequestForbidden</c>.</summary>
+    public string FriendRequestForbidden => this.Get(nameof(this.FriendRequestForbidden));
+
+    /// <summary>Localized text for <c>FriendRequestUnavailable</c>.</summary>
+    public string FriendRequestUnavailable => this.Get(nameof(this.FriendRequestUnavailable));
+
+    /// <summary>Localized text for <c>FriendRequestUnsupported</c>.</summary>
+    public string FriendRequestUnsupported => this.Get(nameof(this.FriendRequestUnsupported));
+
+    /// <summary>Localized text for <c>FriendRequestAccountInactive</c>.</summary>
+    public string FriendRequestAccountInactive => this.Get(nameof(this.FriendRequestAccountInactive));
+
+    /// <summary>Localized text for <c>FriendRequestAccountPaused</c>.</summary>
+    public string FriendRequestAccountPaused => this.Get(nameof(this.FriendRequestAccountPaused));
+
+    /// <summary>Localized text for <c>FriendRequestDailyCap</c>.</summary>
+    public string FriendRequestDailyCap => this.Get(nameof(this.FriendRequestDailyCap));
+
+    /// <summary>Localized text for <c>FriendRequestCooldown</c>.</summary>
+    public string FriendRequestCooldown => this.Get(nameof(this.FriendRequestCooldown));
+
+    /// <summary>Localized text for <c>FriendRequestLookupExpired</c>.</summary>
+    public string FriendRequestLookupExpired => this.Get(nameof(this.FriendRequestLookupExpired));
+
+    /// <summary>Localized text for <c>FriendRequestInvalidPhone</c>.</summary>
+    public string FriendRequestInvalidPhone => this.Get(nameof(this.FriendRequestInvalidPhone));
+
+    /// <summary>Localized text for <c>FriendRequestInvalidGreeting</c>.</summary>
+    public string FriendRequestInvalidGreeting => this.Get(nameof(this.FriendRequestInvalidGreeting));
+
+    /// <summary>Localized text for <c>FriendRequestUndoTargetMissing</c>.</summary>
+    public string FriendRequestUndoTargetMissing => this.Get(nameof(this.FriendRequestUndoTargetMissing));
+
+    /// <summary>Localized text for <c>FriendRequestTooFast</c>.</summary>
+    public string FriendRequestTooFast => this.Get(nameof(this.FriendRequestTooFast));
+
+    /// <summary>Localized text for <c>FriendRequestNotFound</c>.</summary>
+    public string FriendRequestNotFound => this.Get(nameof(this.FriendRequestNotFound));
+
+    /// <summary>Localized text for <c>FriendRequestBlocked</c>.</summary>
+    public string FriendRequestBlocked => this.Get(nameof(this.FriendRequestBlocked));
+
+    /// <summary>Localized text for <c>FriendRequestExpired</c>.</summary>
+    public string FriendRequestExpired => this.Get(nameof(this.FriendRequestExpired));
+
+    /// <summary>Localized text for <c>FriendRequestAlreadyFriends</c>.</summary>
+    public string FriendRequestAlreadyFriends => this.Get(nameof(this.FriendRequestAlreadyFriends));
+
+    /// <summary>Localized text for <c>FriendRequestAlreadyRequested</c>.</summary>
+    public string FriendRequestAlreadyRequested => this.Get(nameof(this.FriendRequestAlreadyRequested));
+
+    /// <summary>Localized text for <c>FriendRequestRejected</c>.</summary>
+    public string FriendRequestRejected => this.Get(nameof(this.FriendRequestRejected));
+
+    /// <summary>Localized text for <c>FriendRequestFailedGeneric</c>.</summary>
+    public string FriendRequestFailedGeneric => this.Get(nameof(this.FriendRequestFailedGeneric));
 }

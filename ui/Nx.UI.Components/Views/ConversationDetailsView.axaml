@@ -288,6 +288,19 @@
                                 <TextBlock Text="{Binding L.QuickActionSearchMessagesLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                             </StackPanel>
                         </Button>
+
+                        <Button Command="{Binding ChannelFriendRequestModal.OpenCommand}"
+                                IsVisible="{Binding ChannelFriendRequestModal.CanOpen}"
+                                Width="68"
+                                Padding="4,4"
+                                Background="Transparent">
+                            <StackPanel Spacing="5" HorizontalAlignment="Center">
+                                <Border Width="34" Height="34" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Border>
+                                <TextBlock Text="{Binding L.FriendRequestEntryLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </StackPanel>
+                        </Button>
                     </WrapPanel>
 
                     <!-- 24h Messenger Reply Window Alert (if applicable) -->

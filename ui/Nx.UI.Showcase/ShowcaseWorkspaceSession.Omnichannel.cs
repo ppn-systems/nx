@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
@@ -25,6 +26,10 @@ public sealed partial class ShowcaseWorkspaceSession
     /// <inheritdoc />
     public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
 #pragma warning restore CS0067
+
+    /// <inheritdoc />
+    /// <remarks>Always null: the offline showcase simulates no friend requests, so the entry stays hidden.</remarks>
+    public IChannelFriendRequestClient? FriendRequestClient => null;
 
     /// <inheritdoc />
     /// <remarks>Always false: the offline showcase holds every omnichannel permission node.</remarks>

@@ -1103,6 +1103,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.IsOverseeReadOnly = room.IsOverseeReadOnly;
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.ActiveRoomRefusesSend = !GroupConversationPolicy.AllowsSend(room);
+        _friendRequestModal?.NotifyAvailabilityChanged();
         this.HasPinnedBanner = !string.IsNullOrWhiteSpace(room.PinnedMessagePreview);
         this.PinnedBannerText = MessageBodyDisplay.Resolve(room.PinnedMessagePreview, room.ExternalChannel, _loc);
         this.PinnedBannerMessageId = room.PinnedMessageId ?? Guid.Empty;
@@ -1224,6 +1225,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _loc.LocaleChanged -= this.OnLocaleChanged;
         this.Presence.Dispose();
         _muteCoordinator.Dispose();
+        _friendRequestModal?.Dispose();
         await _session.DisposeAsync().ConfigureAwait(true);
     }
 

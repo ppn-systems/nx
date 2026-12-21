@@ -2136,4 +2136,112 @@
   <data name="ConversationUnreadDotAutomationName" xml:space="preserve">
     <value>Đánh dấu chưa đọc</value>
   </data>
+  <data name="FriendRequestEntryLabel" xml:space="preserve">
+    <value>Kết bạn</value>
+  </data>
+  <data name="FriendRequestModalTitle" xml:space="preserve">
+    <value>Gửi lời mời kết bạn</value>
+  </data>
+  <data name="FriendRequestPhoneLabel" xml:space="preserve">
+    <value>Số điện thoại</value>
+  </data>
+  <data name="FriendRequestPhoneWatermark" xml:space="preserve">
+    <value>0901 234 567</value>
+  </data>
+  <data name="FriendRequestFindButton" xml:space="preserve">
+    <value>Tìm</value>
+  </data>
+  <data name="FriendRequestSearching" xml:space="preserve">
+    <value>Đang tìm người dùng…</value>
+  </data>
+  <data name="FriendRequestFoundPrompt" xml:space="preserve">
+    <value>Đã tìm thấy người dùng. Gửi lời mời kết bạn?</value>
+  </data>
+  <data name="FriendRequestGreetingLabel" xml:space="preserve">
+    <value>Lời nhắn (không bắt buộc)</value>
+  </data>
+  <data name="FriendRequestGreetingWatermark" xml:space="preserve">
+    <value>Xin chào, mình muốn kết bạn với bạn</value>
+  </data>
+  <data name="FriendRequestSendButton" xml:space="preserve">
+    <value>Gửi lời mời</value>
+  </data>
+  <data name="FriendRequestSending" xml:space="preserve">
+    <value>Đang gửi lời mời…</value>
+  </data>
+  <data name="FriendRequestSentNotice" xml:space="preserve">
+    <value>Đã gửi lời mời kết bạn.</value>
+  </data>
+  <data name="FriendRequestSentListTitle" xml:space="preserve">
+    <value>Lời mời đã gửi trong phiên này</value>
+  </data>
+  <data name="FriendRequestWithdrawButton" xml:space="preserve">
+    <value>Thu hồi</value>
+  </data>
+  <data name="FriendRequestWithdrawing" xml:space="preserve">
+    <value>Đang thu hồi lời mời…</value>
+  </data>
+  <data name="FriendRequestWithdrawnNotice" xml:space="preserve">
+    <value>Đã thu hồi lời mời kết bạn.</value>
+  </data>
+  <data name="FriendRequestCloseButton" xml:space="preserve">
+    <value>Đóng</value>
+  </data>
+  <data name="FriendRequestForbidden" xml:space="preserve">
+    <value>Bạn không có quyền gửi lời mời kết bạn.</value>
+  </data>
+  <data name="FriendRequestUnavailable" xml:space="preserve">
+    <value>Tính năng này đang tắt trên máy chủ.</value>
+  </data>
+  <data name="FriendRequestUnsupported" xml:space="preserve">
+    <value>Kênh này không hỗ trợ kết bạn.</value>
+  </data>
+  <data name="FriendRequestAccountInactive" xml:space="preserve">
+    <value>Tài khoản kênh chưa hoạt động. Hãy kiểm tra lại kết nối của tài khoản.</value>
+  </data>
+  <data name="FriendRequestAccountPaused" xml:space="preserve">
+    <value>Tài khoản kênh đang tạm dừng để tránh bị khóa. Vui lòng thử lại sau.</value>
+  </data>
+  <data name="FriendRequestDailyCap" xml:space="preserve">
+    <value>Đã đạt giới hạn lời mời trong ngày của tài khoản này.</value>
+  </data>
+  <data name="FriendRequestCooldown" xml:space="preserve">
+    <value>Người này vừa được gửi lời mời gần đây. Vui lòng thử lại sau.</value>
+  </data>
+  <data name="FriendRequestLookupExpired" xml:space="preserve">
+    <value>Kết quả tìm kiếm đã hết hạn. Hãy tìm lại.</value>
+  </data>
+  <data name="FriendRequestInvalidPhone" xml:space="preserve">
+    <value>Số điện thoại không hợp lệ.</value>
+  </data>
+  <data name="FriendRequestInvalidGreeting" xml:space="preserve">
+    <value>Lời nhắn không hợp lệ.</value>
+  </data>
+  <data name="FriendRequestUndoTargetMissing" xml:space="preserve">
+    <value>Không thể thu hồi lời mời này nữa.</value>
+  </data>
+  <data name="FriendRequestTooFast" xml:space="preserve">
+    <value>Bạn thao tác quá nhanh. Vui lòng thử lại sau vài giây.</value>
+  </data>
+  <data name="FriendRequestNotFound" xml:space="preserve">
+    <value>Không tìm thấy người dùng với số điện thoại này.</value>
+  </data>
+  <data name="FriendRequestBlocked" xml:space="preserve">
+    <value>Kênh đang hạn chế tài khoản này. Vui lòng thử lại sau.</value>
+  </data>
+  <data name="FriendRequestExpired" xml:space="preserve">
+    <value>Yêu cầu đã hết thời gian chờ. Vui lòng thử lại.</value>
+  </data>
+  <data name="FriendRequestAlreadyFriends" xml:space="preserve">
+    <value>Hai bên đã là bạn bè.</value>
+  </data>
+  <data name="FriendRequestAlreadyRequested" xml:space="preserve">
+    <value>Đã có lời mời kết bạn đang chờ xử lý.</value>
+  </data>
+  <data name="FriendRequestRejected" xml:space="preserve">
+    <value>Lời mời kết bạn đã bị từ chối.</value>
+  </data>
+  <data name="FriendRequestFailedGeneric" xml:space="preserve">
+    <value>Không thực hiện được. Vui lòng thử lại.</value>
+  </data>
 </root>

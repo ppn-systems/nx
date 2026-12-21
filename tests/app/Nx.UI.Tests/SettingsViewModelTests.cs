@@ -530,6 +530,8 @@ public sealed class SettingsViewModelTests
 
         public ServerAccountDescriptor Account { get; }
 
+        public IChannelFriendRequestClient? FriendRequestClient => null;
+
         public event Action<ChatMessageItem>? MessageReceived
         {
             add => _inner.MessageReceived += value;

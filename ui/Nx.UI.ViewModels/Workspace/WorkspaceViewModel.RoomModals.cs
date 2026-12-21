@@ -18,6 +18,9 @@ public sealed partial class WorkspaceViewModel
 {
     /// <summary>"Merge customers" flow of the omnichannel details pane.</summary>
     public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, this, () => _channelPermissions.CanHandle, () => _cache.Rooms);
+    /// <summary>Phone lookup and friend request modal of the omnichannel conversation drawer.</summary>
+    public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, this, () => _channelPermissions);
+    private ChannelFriendRequestModalViewModel? _friendRequestModal;
     /// <summary>Edit and recall dialogs of the message menu.</summary>
     public MessageActionsViewModel MessageActions => field ??= new MessageActionsViewModel(_session, _session, _loc, () => this.ActiveRoomId, id => _cache.FindRoom(id) is { ExternalChannel: not null });
     [RelayCommand]
