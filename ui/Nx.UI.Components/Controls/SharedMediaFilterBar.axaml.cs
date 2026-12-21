@@ -32,7 +32,7 @@ public sealed partial class SharedMediaFilterBar : UserControl
     {
         _ = sender;
         _ = e;
-        this.MediaStorageSenderFilter.Flyout?.Hide();
+        MediaStorageSenderFilter.Flyout?.Hide();
     }
 
     /// <summary>Localized search box placeholder (also its accessible name).</summary>

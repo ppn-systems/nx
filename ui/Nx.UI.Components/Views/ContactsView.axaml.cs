@@ -23,8 +23,8 @@ public sealed partial class ContactsView : UserControl
     {
         this.InitializeComponent();
         this.DataContextChanged += this.OnDataContextChanged;
-        this.FriendsListBox.ContainerPrepared += OnFriendContainerPrepared;
-        this.FriendsListBox.KeyDown += OnFriendsListKeyDown;
+        FriendsListBox.ContainerPrepared += OnFriendContainerPrepared;
+        FriendsListBox.KeyDown += OnFriendsListKeyDown;
     }
 
     private static void OnFriendContainerPrepared(object? sender, ContainerPreparedEventArgs e)
@@ -68,7 +68,7 @@ public sealed partial class ContactsView : UserControl
                 if (rows[i] is ContactAlphaHeaderRowViewModel header
                     && string.Equals(header.Letter, group.Letter, StringComparison.Ordinal))
                 {
-                    this.FriendsListBox.ScrollIntoView(header);
+                    FriendsListBox.ScrollIntoView(header);
                     break;
                 }
             }

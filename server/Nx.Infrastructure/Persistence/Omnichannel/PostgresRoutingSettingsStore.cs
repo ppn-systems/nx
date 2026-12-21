@@ -3,6 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -11,9 +14,6 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Routing;
-using System.Globalization;
-using System.Text;
-using System.Text.Json;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 

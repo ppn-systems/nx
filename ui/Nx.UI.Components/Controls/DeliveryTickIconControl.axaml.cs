@@ -58,8 +58,8 @@ public sealed partial class DeliveryTickIconControl : UserControl
     {
         DeliveryTickKind kind = this.Kind;
         this.IsVisible = kind != DeliveryTickKind.None;
-        this.SentIcon.IsVisible = kind == DeliveryTickKind.Sent;
-        this.DeliveredIcon.IsVisible = kind == DeliveryTickKind.Delivered;
-        this.AlertIcon.IsVisible = kind == DeliveryTickKind.Alert;
+        SentIcon.IsVisible = kind == DeliveryTickKind.Sent;
+        DeliveredIcon.IsVisible = kind == DeliveryTickKind.Delivered;
+        AlertIcon.IsVisible = kind == DeliveryTickKind.Alert;
     }
 }

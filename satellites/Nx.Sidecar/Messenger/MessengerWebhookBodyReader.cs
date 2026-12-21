@@ -17,8 +17,8 @@ internal sealed class MessengerWebhookBody : IDisposable
 
     public MessengerWebhookBody(byte[] array, int length)
     {
-        this._array = array;
-        this._length = length;
+        _array = array;
+        _length = length;
         this.Capacity = array.Length;
     }
 
@@ -26,11 +26,11 @@ internal sealed class MessengerWebhookBody : IDisposable
     public int Capacity { get; }
 
     /// <summary>Gets the received body bytes.</summary>
-    public ReadOnlyMemory<byte> Memory => this._array is null ? ReadOnlyMemory<byte>.Empty : new ReadOnlyMemory<byte>(this._array, 0, this._length);
+    public ReadOnlyMemory<byte> Memory => _array is null ? ReadOnlyMemory<byte>.Empty : new ReadOnlyMemory<byte>(_array, 0, _length);
 
     public void Dispose()
     {
-        byte[]? array = Interlocked.Exchange(ref this._array, null);
+        byte[]? array = Interlocked.Exchange(ref _array, null);
         if (array is not null)
         {
             ArrayPool<byte>.Shared.Return(array, clearArray: true);

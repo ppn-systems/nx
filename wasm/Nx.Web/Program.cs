@@ -9,11 +9,11 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
+using Nx.Web.Services;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
-using Nx.Web.Services;
 
 namespace Nx.Web;
 

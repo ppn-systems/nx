@@ -31,7 +31,7 @@ public sealed class PostgresRoomOverseeStore : IRoomOverseeStore
     public PostgresRoomOverseeStore(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
-        this._dataSource = dataSource;
+        _dataSource = dataSource;
     }
 
     /// <inheritdoc />
@@ -43,7 +43,7 @@ public sealed class PostgresRoomOverseeStore : IRoomOverseeStore
         DateTimeOffset now,
         CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(this._dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             List<OverseeRoomRecord> rooms = [];
@@ -110,7 +110,7 @@ public sealed class PostgresRoomOverseeStore : IRoomOverseeStore
         DateTimeOffset now,
         CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(this._dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             OpStatus gate = await ReadGateAsync(session, organizationId, roomId, overseerId, ct).ConfigureAwait(false);

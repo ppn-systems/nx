@@ -263,7 +263,7 @@ public static class ChatDomainPolicy
             return true;
         }
 
-        return Nx.Domain.Common.WireTimestamp.TryFromOptionalUnixMs(mutedUntilUnixMs, out mutedUntil);
+        return Common.WireTimestamp.TryFromOptionalUnixMs(mutedUntilUnixMs, out mutedUntil);
     }
 
     /// <summary>Returns <see langword="true"/> when <paramref name="value"/> sets no bits outside <see cref="RoomMemberPermissions.All"/>.</summary>

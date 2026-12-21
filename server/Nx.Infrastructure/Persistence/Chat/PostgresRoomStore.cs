@@ -393,5 +393,5 @@ public sealed class PostgresRoomStore : IRoomStore
         RoomId roomId,
         MemberId memberId,
         CancellationToken ct = default)
-        => ChatSessionQueries.RemoveRoomMemberAsync(this._dataSource, organizationId, roomId, memberId, ct);
+        => ChatSessionQueries.RemoveRoomMemberAsync(_dataSource, organizationId, roomId, memberId, ct);
 }

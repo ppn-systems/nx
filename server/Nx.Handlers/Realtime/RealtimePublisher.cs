@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nalix.Abstractions.Networking;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Chat;
@@ -16,7 +17,6 @@ using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Tags;
-using Nalix.Abstractions.Networking;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Realtime;
@@ -55,38 +55,38 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         OrganizationId organizationId,
         MemberId memberId,
         CancellationToken ct = default)
-        => this._membership.JoinAuthenticatedGroupsAsync(connectionKey, organizationId, memberId, ct);
+        => _membership.JoinAuthenticatedGroupsAsync(connectionKey, organizationId, memberId, ct);
 
     public Task JoinRoomGroupsAsync(
         ulong connectionKey,
         OrganizationId organizationId,
         IReadOnlyList<RoomId> roomIds,
         CancellationToken ct = default)
-        => this._membership.JoinRoomGroupsAsync(connectionKey, organizationId, roomIds, ct);
+        => _membership.JoinRoomGroupsAsync(connectionKey, organizationId, roomIds, ct);
 
     public Task AddMemberToRoomGroupAsync(
         OrganizationId organizationId,
         MemberId memberId,
         RoomId roomId,
         CancellationToken ct = default)
-        => this._membership.AddMemberToRoomGroupAsync(organizationId, memberId, roomId, ct);
+        => _membership.AddMemberToRoomGroupAsync(organizationId, memberId, roomId, ct);
 
     public Task RemoveMemberFromRoomGroupAsync(
         OrganizationId organizationId,
         MemberId memberId,
         RoomId roomId,
         CancellationToken ct = default)
-        => this._membership.RemoveMemberFromRoomGroupAsync(organizationId, memberId, roomId, ct);
+        => _membership.RemoveMemberFromRoomGroupAsync(organizationId, memberId, roomId, ct);
 
     public Task PublishRoomMessageCreatedAsync(
         OrganizationId organizationId,
         MessageRecord message,
         ulong? excludeConnectionKey = null,
         CancellationToken ct = default)
-        => this._chat.PublishRoomMessageCreatedAsync(organizationId, message, excludeConnectionKey, ct);
+        => _chat.PublishRoomMessageCreatedAsync(organizationId, message, excludeConnectionKey, ct);
 
     public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default)
-        => this._chat.PublishRoomMessageChangedAsync(organizationId, message, kind, excludeConnectionKey, ct);
+        => _chat.PublishRoomMessageChangedAsync(organizationId, message, kind, excludeConnectionKey, ct);
 
     public Task PublishRoomListChangedAsync(
         OrganizationId organizationId,
@@ -97,7 +97,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         int mentionCount = 0,
         int metadataVersion = 0,
         CancellationToken ct = default)
-        => this._chat.PublishRoomListChangedAsync(organizationId, memberId, roomId, changeKind, lastReadSeq, mentionCount, metadataVersion, ct);
+        => _chat.PublishRoomListChangedAsync(organizationId, memberId, roomId, changeKind, lastReadSeq, mentionCount, metadataVersion, ct);
 
     public Task PublishConversationLabelsChangedAsync(
         OrganizationId organizationId,
@@ -105,7 +105,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         IReadOnlyList<ConversationLabelRecord> labels,
         ulong? excludeConnectionKey = null,
         CancellationToken ct = default)
-        => this._chat.PublishConversationLabelsChangedAsync(organizationId, memberId, labels, excludeConnectionKey, ct);
+        => _chat.PublishConversationLabelsChangedAsync(organizationId, memberId, labels, excludeConnectionKey, ct);
 
     public Task PublishContactsChangedAsync(
         OrganizationId organizationId,
@@ -113,7 +113,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         ContactsChangeKind changeKind,
         Guid subjectId,
         CancellationToken ct = default)
-        => this._chat.PublishContactsChangedAsync(organizationId, memberId, changeKind, subjectId, ct);
+        => _chat.PublishContactsChangedAsync(organizationId, memberId, changeKind, subjectId, ct);
 
     public Task DisconnectDeviceSessionAsync(
         OrganizationId organizationId,
@@ -121,14 +121,14 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         DeviceSessionId sessionId,
         SessionRevokeReason reason,
         CancellationToken ct = default)
-        => this._sessions.DisconnectDeviceSessionAsync(organizationId, memberId, sessionId, reason, ct);
+        => _sessions.DisconnectDeviceSessionAsync(organizationId, memberId, sessionId, reason, ct);
 
     public Task DisconnectMemberAsync(
         OrganizationId organizationId,
         MemberId memberId,
         SessionRevokeReason reason,
         CancellationToken ct = default)
-        => this._sessions.DisconnectMemberAsync(organizationId, memberId, reason, ct);
+        => _sessions.DisconnectMemberAsync(organizationId, memberId, reason, ct);
 
     public Task NotifyMemberPermissionsChangedAsync(
         OrganizationId organizationId,
@@ -136,19 +136,19 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         EffectivePermissionSet permissions,
         int permissionEpoch,
         CancellationToken ct = default)
-        => this._sessions.NotifyMemberPermissionsChangedAsync(organizationId, memberId, permissions, permissionEpoch, ct);
+        => _sessions.NotifyMemberPermissionsChangedAsync(organizationId, memberId, permissions, permissionEpoch, ct);
 
     public Task PublishChannelMessageAsync(
         OrganizationId organizationId,
         ChannelMessageRecord message,
         CancellationToken ct = default)
-        => this._omnichannel.PublishChannelMessageAsync(organizationId, message, ct);
+        => _omnichannel.PublishChannelMessageAsync(organizationId, message, ct);
 
     public Task PublishConversationChangedAsync(
         OrganizationId organizationId,
         ConversationSummary conversation,
         CancellationToken ct = default)
-        => this._omnichannel.PublishConversationChangedAsync(organizationId, conversation, ct);
+        => _omnichannel.PublishConversationChangedAsync(organizationId, conversation, ct);
 
     public Task PublishConversationMarkerChangedAsync(
         OrganizationId organizationId,
@@ -161,53 +161,53 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         OrganizationId organizationId,
         Guid channelAccountId,
         CancellationToken ct = default)
-        => this._omnichannel.PublishRoutingSettingsChangedAsync(organizationId, channelAccountId, ct);
+        => _omnichannel.PublishRoutingSettingsChangedAsync(organizationId, channelAccountId, ct);
 
     public Task PublishAgentAvailabilityChangedAsync(
         OrganizationId organizationId,
         AgentAvailabilityRow agent,
         CancellationToken ct = default)
-        => this._omnichannel.PublishAgentAvailabilityChangedAsync(organizationId, agent, ct);
+        => _omnichannel.PublishAgentAvailabilityChangedAsync(organizationId, agent, ct);
 
     public Task PublishChannelAccountStatusChangedAsync(
         OrganizationId organizationId,
         ChannelAccountRecord account,
         CancellationToken ct = default)
-        => this._omnichannel.PublishChannelAccountStatusChangedAsync(organizationId, account, ct);
+        => _omnichannel.PublishChannelAccountStatusChangedAsync(organizationId, account, ct);
 
     public Task PublishZaloQrLoginUpdatedAsync(
         OrganizationId organizationId,
         MemberId requestedByMemberId,
         ZaloQrLoginUpdate update,
         CancellationToken ct = default)
-        => this._omnichannel.PublishZaloQrLoginUpdatedAsync(organizationId, requestedByMemberId, update, ct);
+        => _omnichannel.PublishZaloQrLoginUpdatedAsync(organizationId, requestedByMemberId, update, ct);
 
     public Task PublishTagsChangedAsync(
         OrganizationId organizationId,
         IReadOnlyList<TagRecord> tags,
         CancellationToken ct = default)
-        => this._omnichannel.PublishTagsChangedAsync(organizationId, tags, ct);
+        => _omnichannel.PublishTagsChangedAsync(organizationId, tags, ct);
 
     public Task PublishConversationTagsChangedAsync(
         OrganizationId organizationId,
         ConversationSummary conversation,
         IReadOnlyList<Guid> tagIds,
         CancellationToken ct = default)
-        => this._omnichannel.PublishConversationTagsChangedAsync(organizationId, conversation, tagIds, ct);
+        => _omnichannel.PublishConversationTagsChangedAsync(organizationId, conversation, tagIds, ct);
 
     public Task PublishChannelContactChangedAsync(
         OrganizationId organizationId,
         ContactProfile contact,
         IReadOnlyList<ConversationSummary> conversations,
         CancellationToken ct = default)
-        => this._omnichannel.PublishChannelContactChangedAsync(organizationId, contact, conversations, ct);
+        => _omnichannel.PublishChannelContactChangedAsync(organizationId, contact, conversations, ct);
 
     public Task PublishQuickRepliesChangedAsync(
         OrganizationId organizationId,
         QuickReplyScope scope,
         MemberId? ownerMemberId,
         CancellationToken ct = default)
-        => this._omnichannel.PublishQuickRepliesChangedAsync(organizationId, scope, ownerMemberId, ct);
+        => _omnichannel.PublishQuickRepliesChangedAsync(organizationId, scope, ownerMemberId, ct);
 
     public ValueTask DisposeAsync() => _chat.DisposeAsync();
 }

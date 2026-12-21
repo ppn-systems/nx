@@ -34,8 +34,8 @@ public sealed class OrganizationUnitHandlers
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(registry);
 
-        this._service = service;
-        this._registry = registry;
+        _service = service;
+        _registry = registry;
     }
 
     /// <summary>Opcode <c>0x1040</c>. Lists the organization's units.</summary>
@@ -51,8 +51,8 @@ public sealed class OrganizationUnitHandlers
 
         return PacketReplies.ExecuteAuthenticatedReplyAsync<ListOrganizationUnits, ListOrganizationUnitsReply, IOrganizationUnitService, (OpStatus Status, OrganizationUnitWire[] Units)>(
             context,
-            this._registry,
-            this._service,
+            _registry,
+            _service,
             static async (rc, service, ct) =>
             {
                 (OpStatus status, IReadOnlyList<OrganizationUnitRecord> units) = await service.ListUnitsAsync(rc, ct).ConfigureAwait(false);
@@ -86,8 +86,8 @@ public sealed class OrganizationUnitHandlers
         string name = context.Packet.Name;
         return PacketReplies.ExecuteAuthenticatedReplyAsync<UpsertOrganizationUnit, UpsertOrganizationUnitReply, (IOrganizationUnitService Service, Guid UnitId, OrganizationUnitKind Kind, string Name), (OpStatus Status, Guid UnitId, Guid RoomId)>(
             context,
-            this._registry,
-            (this._service, unitId, kind, name),
+            _registry,
+            (_service, unitId, kind, name),
             static async (rc, state, ct) =>
             {
                 (OpStatus status, Guid resultUnitId, RoomId roomId) = await state.Service
@@ -123,8 +123,8 @@ public sealed class OrganizationUnitHandlers
         Guid unitId = context.Packet.UnitId;
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
-            this._registry,
-            (this._service, unitId),
+            _registry,
+            (_service, unitId),
             static (rc, state, ct) => state._service.DeleteUnitAsync(rc, state.unitId, ct));
     }
 
@@ -142,8 +142,8 @@ public sealed class OrganizationUnitHandlers
         Guid unitId = context.Packet.UnitId;
         return PacketReplies.ExecuteAuthenticatedReplyAsync<ListOrganizationUnitMembers, ListOrganizationUnitMembersReply, (IOrganizationUnitService Service, Guid UnitId), (OpStatus Status, Guid[] MemberIds)>(
             context,
-            this._registry,
-            (this._service, unitId),
+            _registry,
+            (_service, unitId),
             static async (rc, state, ct) =>
             {
                 (OpStatus status, IReadOnlyList<MemberId> memberIds) = await state.Service
@@ -178,8 +178,8 @@ public sealed class OrganizationUnitHandlers
         Guid[] wireIds = context.Packet.MemberIds;
         return PacketReplies.ExecuteAuthenticatedReplyAsync<SetOrganizationUnitMembers, SetOrganizationUnitMembersReply, (IOrganizationUnitService Service, Guid UnitId, Guid[] WireIds), (OpStatus Status, int Added, int Removed)>(
             context,
-            this._registry,
-            (this._service, unitId, wireIds),
+            _registry,
+            (_service, unitId, wireIds),
             static async (rc, state, ct) =>
             {
                 MemberId[] memberIds = new MemberId[state.WireIds.Length];

@@ -17,7 +17,7 @@ public sealed partial class ReactionPickerControl : UserControl
     public ReactionPickerControl()
     {
         this.InitializeComponent();
-        if (this.TriggerButton.Flyout is Flyout flyout)
+        if (TriggerButton.Flyout is Flyout flyout)
         {
             flyout.PlacementConstraintAdjustment = PopupPositionerConstraintAdjustment.SlideX | PopupPositionerConstraintAdjustment.FlipY;
             if (flyout.Content is Border { Child: ItemsControl list })

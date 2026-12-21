@@ -30,11 +30,11 @@ public sealed partial class PhotoViewerView : UserControl
     public PhotoViewerView()
     {
         this.InitializeComponent();
-        this.ImageTransformHost.LayoutTransform = _rotateTransform;
+        ImageTransformHost.LayoutTransform = _rotateTransform;
 
         this.DataContextChanged += this.OnDataContextChanged;
         this.DetachedFromVisualTree += this.OnDetachedFromVisualTree;
-        this.StageViewportHost.SizeChanged += this.OnStageViewportSizeChanged;
+        StageViewportHost.SizeChanged += this.OnStageViewportSizeChanged;
         this.KeyDown += this.OnViewerKeyDown;
     }
 
@@ -93,10 +93,10 @@ public sealed partial class PhotoViewerView : UserControl
         if (_viewModel is null)
         {
             _rotateTransform.Angle = 0.0;
-            this.ViewerImage.Width = double.NaN;
-            this.ViewerImage.Height = double.NaN;
-            this.ImageStageScroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
-            this.ImageStageScroller.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            ViewerImage.Width = double.NaN;
+            ViewerImage.Height = double.NaN;
+            ImageStageScroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            ImageStageScroller.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
             return;
         }
 
@@ -106,20 +106,20 @@ public sealed partial class PhotoViewerView : UserControl
 
         bool isZoomed = zoom > 1.001;
         ScrollBarVisibility scrollMode = isZoomed ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
-        this.ImageStageScroller.HorizontalScrollBarVisibility = scrollMode;
-        this.ImageStageScroller.VerticalScrollBarVisibility = scrollMode;
+        ImageStageScroller.HorizontalScrollBarVisibility = scrollMode;
+        ImageStageScroller.VerticalScrollBarVisibility = scrollMode;
 
         if (!isZoomed)
         {
-            this.ImageStageScroller.Offset = Vector.Zero;
+            ImageStageScroller.Offset = Vector.Zero;
         }
 
-        if (this.ViewerImage.Source is Bitmap bmp)
+        if (ViewerImage.Source is Bitmap bmp)
         {
             double bmpW = Math.Max(1.0, bmp.Size.Width);
             double bmpH = Math.Max(1.0, bmp.Size.Height);
-            double availW = Math.Max(120.0, this.StageViewportHost.Bounds.Width - 48.0);
-            double availH = Math.Max(120.0, this.StageViewportHost.Bounds.Height - 48.0);
+            double availW = Math.Max(120.0, StageViewportHost.Bounds.Width - 48.0);
+            double availH = Math.Max(120.0, StageViewportHost.Bounds.Height - 48.0);
 
             int normalizedQuarterTurns = (((int)Math.Round(rotation / 90.0) % 4) + 4) % 4;
             bool isQuarterRotated = normalizedQuarterTurns is 1 or 3;
@@ -127,13 +127,13 @@ public sealed partial class PhotoViewerView : UserControl
             double fitH = isQuarterRotated ? availW : availH;
 
             double fitScale = Math.Min(1.0, Math.Min(fitW / bmpW, fitH / bmpH));
-            this.ViewerImage.Width = Math.Max(1.0, Math.Round(bmpW * fitScale * zoom));
-            this.ViewerImage.Height = Math.Max(1.0, Math.Round(bmpH * fitScale * zoom));
+            ViewerImage.Width = Math.Max(1.0, Math.Round(bmpW * fitScale * zoom));
+            ViewerImage.Height = Math.Max(1.0, Math.Round(bmpH * fitScale * zoom));
         }
         else
         {
-            this.ViewerImage.Width = double.NaN;
-            this.ViewerImage.Height = double.NaN;
+            ViewerImage.Width = double.NaN;
+            ViewerImage.Height = double.NaN;
         }
     }
 
@@ -163,12 +163,12 @@ public sealed partial class PhotoViewerView : UserControl
             return;
         }
 
-        if (e.GetCurrentPoint(this.ImageStageScroller).Properties.IsLeftButtonPressed)
+        if (e.GetCurrentPoint(ImageStageScroller).Properties.IsLeftButtonPressed)
         {
             _isPanning = true;
-            _panStartPoint = e.GetPosition(this.StageViewportHost);
-            _panStartOffset = this.ImageStageScroller.Offset;
-            e.Pointer.Capture(this.ImageStageScroller);
+            _panStartPoint = e.GetPosition(StageViewportHost);
+            _panStartOffset = ImageStageScroller.Offset;
+            e.Pointer.Capture(ImageStageScroller);
         }
     }
 
@@ -179,9 +179,9 @@ public sealed partial class PhotoViewerView : UserControl
             return;
         }
 
-        Point current = e.GetPosition(this.StageViewportHost);
+        Point current = e.GetPosition(StageViewportHost);
         Vector delta = _panStartPoint - current;
-        this.ImageStageScroller.Offset = _panStartOffset + delta;
+        ImageStageScroller.Offset = _panStartOffset + delta;
     }
 
     private void OnStagePointerReleased(object? sender, PointerReleasedEventArgs e)

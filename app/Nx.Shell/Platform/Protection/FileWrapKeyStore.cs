@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using Nx.Client.Sessions.Protection;
 using Nx.Shell.Platform.Protection.Abstractions;
+using Nx.UI.Core.Storage;
 
 namespace Nx.Shell.Platform.Protection;
 
@@ -24,7 +25,7 @@ internal sealed class FileWrapKeyStore : IWrapKeyStore
     /// <summary>Initializes a new <see cref="FileWrapKeyStore"/>.</summary>
     /// <param name="path">Key file path; defaults to <c>secret-wrap.key</c> beside the session vault.</param>
     public FileWrapKeyStore(string? path = null)
-        => _path = path ?? Path.Combine(Path.GetDirectoryName(Nx.UI.Core.Storage.ClientStoragePaths.SessionVaultFilePath) ?? ".", "secret-wrap.key");
+        => _path = path ?? Path.Combine(Path.GetDirectoryName(ClientStoragePaths.SessionVaultFilePath) ?? ".", "secret-wrap.key");
 
     /// <inheritdoc />
     public bool TryGetKey(out byte[]? key)

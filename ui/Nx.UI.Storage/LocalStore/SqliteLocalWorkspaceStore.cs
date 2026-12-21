@@ -51,31 +51,31 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
 
     private SqliteLocalWorkspaceStore(string scopeKey, SqliteConnection connection, TimeProvider time, long nextPurgeAtUnixMs)
     {
-        this._nextPurgeAtUnixMs = nextPurgeAtUnixMs; // the open path just purged one batch
+        _nextPurgeAtUnixMs = nextPurgeAtUnixMs; // the open path just purged one batch
         this.ScopeKey = scopeKey;
         _connection = connection;
         _time = time;
         TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        this._worker = new Thread(() => this.WorkerLoop(started))
+        _worker = new Thread(() => this.WorkerLoop(started))
         {
             IsBackground = true,
             Name = "Nx.LocalStore." + scopeKey,
         };
-        this._worker.Start();
+        _worker.Start();
         started.Task.GetAwaiter().GetResult();
     }
 
     /// <summary>Managed thread id of the dedicated SQLite worker. Exists for tests.</summary>
-    public int WorkerThreadId => this._workerThreadId;
+    public int WorkerThreadId => _workerThreadId;
 
     private void WorkerLoop(TaskCompletionSource started)
     {
-        this._workerThreadId = Environment.CurrentManagedThreadId;
+        _workerThreadId = Environment.CurrentManagedThreadId;
         _ = started.TrySetResult();
         try
         {
             // No SynchronizationContext on this thread: awaits inside work items continue on the worker.
-            IAsyncEnumerator<Func<Task>> items = this._queue.Reader.ReadAllAsync().GetAsyncEnumerator();
+            IAsyncEnumerator<Func<Task>> items = _queue.Reader.ReadAllAsync().GetAsyncEnumerator();
             while (items.MoveNextAsync().AsTask().GetAwaiter().GetResult())
             {
                 Func<Task> item = items.Current;
@@ -93,7 +93,7 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
         }
         finally
         {
-            _ = this._workerDone.TrySetResult();
+            _ = _workerDone.TrySetResult();
         }
     }
 
@@ -139,7 +139,7 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             }
         }
 
-        if (!this._queue.Writer.TryWrite(Item))
+        if (!_queue.Writer.TryWrite(Item))
         {
             _ = registration.Unregister();
             throw new ObjectDisposedException(nameof(SqliteLocalWorkspaceStore));
@@ -429,7 +429,7 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
                 ORDER BY room_seq DESC LIMIT $limit
                 """);
             _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
-            _ = cmd.Parameters.AddWithValue("$now", this._time.GetUtcNow().ToUnixTimeMilliseconds());
+            _ = cmd.Parameters.AddWithValue("$now", _time.GetUtcNow().ToUnixTimeMilliseconds());
             _ = cmd.Parameters.AddWithValue("$limit", limit);
             using SqliteDataReader reader = await cmd.ExecuteReaderAsync(workerCt).ConfigureAwait(false);
             while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
@@ -458,7 +458,7 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
                 ORDER BY room_seq DESC LIMIT 1
                 """);
             _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
-            _ = cmd.Parameters.AddWithValue("$now", this._time.GetUtcNow().ToUnixTimeMilliseconds());
+            _ = cmd.Parameters.AddWithValue("$now", _time.GetUtcNow().ToUnixTimeMilliseconds());
             object? value = await cmd.ExecuteScalarAsync(workerCt).ConfigureAwait(false);
             return value is long l ? l : null;
         }, ct);
@@ -882,11 +882,11 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             return;
         }
 
-        _ = this._queue.Writer.TryComplete();
-        await this._workerDone.Task.ConfigureAwait(false);
+        _ = _queue.Writer.TryComplete();
+        await _workerDone.Task.ConfigureAwait(false);
 
-        this._disposed = true;
-        await this._connection.DisposeAsync().ConfigureAwait(false);
+        _disposed = true;
+        await _connection.DisposeAsync().ConfigureAwait(false);
     }
 
     private static string Id(Guid id) => id.ToString("D", CultureInfo.InvariantCulture);
@@ -908,9 +908,9 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
     public Task<int> PurgeExpiredAsync(CancellationToken ct = default)
         => this.RunAsync(async workerCt =>
         {
-            long now = this._time.GetUtcNow().ToUnixTimeMilliseconds();
-            int deleted = await PurgeExpiredAsync(this._connection, now, workerCt).ConfigureAwait(false);
-            this._nextPurgeAtUnixMs = deleted >= PurgeBatchSize ? now : now + (long)s_purgeInterval.TotalMilliseconds;
+            long now = _time.GetUtcNow().ToUnixTimeMilliseconds();
+            int deleted = await PurgeExpiredAsync(_connection, now, workerCt).ConfigureAwait(false);
+            _nextPurgeAtUnixMs = deleted >= PurgeBatchSize ? now : now + (long)s_purgeInterval.TotalMilliseconds;
             return deleted;
         }, ct);
 
@@ -944,16 +944,16 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
 
     private async Task PurgeIfDueAsync(CancellationToken ct)
     {
-        long now = this._time.GetUtcNow().ToUnixTimeMilliseconds();
-        if (now < this._nextPurgeAtUnixMs)
+        long now = _time.GetUtcNow().ToUnixTimeMilliseconds();
+        if (now < _nextPurgeAtUnixMs)
         {
             return;
         }
 
         try
         {
-            int deleted = await PurgeExpiredAsync(this._connection, now, ct).ConfigureAwait(false);
-            this._nextPurgeAtUnixMs = deleted >= PurgeBatchSize ? now : now + (long)s_purgeInterval.TotalMilliseconds;
+            int deleted = await PurgeExpiredAsync(_connection, now, ct).ConfigureAwait(false);
+            _nextPurgeAtUnixMs = deleted >= PurgeBatchSize ? now : now + (long)s_purgeInterval.TotalMilliseconds;
         }
         catch (SqliteException)
         {
@@ -963,14 +963,14 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
 
     private async Task<SqliteTransaction> BeginAsync(CancellationToken ct)
     {
-        ObjectDisposedException.ThrowIf(this._disposed, this);
-        return (SqliteTransaction)await this._connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return (SqliteTransaction)await _connection.BeginTransactionAsync(ct).ConfigureAwait(false);
     }
 
     private SqliteCommand Command(string sql, SqliteTransaction? tx = null)
     {
-        ObjectDisposedException.ThrowIf(this._disposed, this);
-        SqliteCommand cmd = this._connection.CreateCommand();
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        SqliteCommand cmd = _connection.CreateCommand();
         cmd.CommandText = sql;
         cmd.Transaction = tx;
         return cmd;

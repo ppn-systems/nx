@@ -33,13 +33,13 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
     public PostgresOrganizationUnitStore(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
-        this._dataSource = dataSource;
+        _dataSource = dataSource;
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<OrganizationUnitRecord>> ListUnitsAsync(OrganizationId organizationId, CancellationToken ct = default)
     {
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(this._dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
             List<OrganizationUnitRecord> units = [];
@@ -70,7 +70,7 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
         Guid unitId,
         CancellationToken ct = default)
     {
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(this._dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
             {
@@ -102,7 +102,7 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
         Guid unitId = Guid.CreateVersion7();
         RoomId roomId = RoomId.NewVersion7();
 
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(this._dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
             try
@@ -166,7 +166,7 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(this._dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
             (RoomId RoomId, string Name)? unit = await LockUnitAsync(db, organizationId, unitId, ct).ConfigureAwait(false);
@@ -245,7 +245,7 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
 
         Guid[] desired = [.. distinct];
 
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(this._dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
             (RoomId RoomId, string Name)? unit = await LockUnitAsync(db, organizationId, unitId, ct).ConfigureAwait(false);
@@ -353,7 +353,7 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
         DateTimeOffset nowUtc,
         CancellationToken ct = default)
     {
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(this._dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
             (RoomId RoomId, string Name)? unit = await LockUnitAsync(db, organizationId, unitId, ct).ConfigureAwait(false);

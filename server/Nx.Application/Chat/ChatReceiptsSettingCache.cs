@@ -35,38 +35,38 @@ public sealed class ChatReceiptsSettingCache
         ArgumentNullException.ThrowIfNull(time);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(timeToLive, TimeSpan.Zero);
 
-        this._store = store;
-        this._time = time;
-        this._timeToLive = timeToLive;
+        _store = store;
+        _time = time;
+        _timeToLive = timeToLive;
     }
 
     /// <summary>Returns whether chat receipts are enabled for <paramref name="organizationId"/>; <see langword="false"/> when the organization is unknown.</summary>
     public async ValueTask<bool> IsEnabledAsync(OrganizationId organizationId, CancellationToken ct = default)
     {
-        if (this._entries.TryGetValue(organizationId, out Entry cached) && cached.ExpiresAt > this._time.GetUtcNow())
+        if (_entries.TryGetValue(organizationId, out Entry cached) && cached.ExpiresAt > _time.GetUtcNow())
         {
             return cached.Enabled;
         }
 
         long generation;
-        lock (this._gate)
+        lock (_gate)
         {
-            generation = this._generation;
+            generation = _generation;
         }
 
-        OrganizationRecord? organization = await this._store.GetOrganizationAsync(organizationId, ct).ConfigureAwait(false);
+        OrganizationRecord? organization = await _store.GetOrganizationAsync(organizationId, ct).ConfigureAwait(false);
         if (organization is null)
         {
             return false;
         }
 
         bool enabled = organization.ChatReceiptsEnabled;
-        lock (this._gate)
+        lock (_gate)
         {
             // Check and insert are atomic with respect to Invalidate, so a stale read can never be cached after an invalidation.
-            if (this._generation == generation)
+            if (_generation == generation)
             {
-                this._entries[organizationId] = new Entry(enabled, this._time.GetUtcNow() + this._timeToLive);
+                _entries[organizationId] = new Entry(enabled, _time.GetUtcNow() + _timeToLive);
             }
         }
 
@@ -76,10 +76,10 @@ public sealed class ChatReceiptsSettingCache
     /// <summary>Drops the cached entry of <paramref name="organizationId"/> and prevents in-flight reads from repopulating it.</summary>
     public void Invalidate(OrganizationId organizationId)
     {
-        lock (this._gate)
+        lock (_gate)
         {
-            this._generation++;
-            _ = this._entries.TryRemove(organizationId, out _);
+            _generation++;
+            _ = _entries.TryRemove(organizationId, out _);
         }
     }
 
