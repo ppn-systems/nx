@@ -13,6 +13,7 @@ public interface ISocketSession :
     IChatSocketClient,
     IOmnichannelSocketClient,
     IChannelFriendSocketClient,
+    IGroupParticipantSocketClient,
     IRoomManagementSocketClient,
     IConversationLabelSocketClient,
     IContactSocketClient,

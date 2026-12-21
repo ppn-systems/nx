@@ -1,0 +1,72 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+
+namespace Nx.Server.TestDoubles;
+
+/// <summary>
+/// In-memory <see cref="IGroupParticipantStore"/> over an <see cref="InMemoryOmnichannelStore"/>. It mirrors the SQL rules: group conversations
+/// only, inbound only, sender id and name both present, latest name per sender, newest first.
+/// </summary>
+public sealed class InMemoryGroupParticipantStore : IGroupParticipantStore
+{
+    private readonly InMemoryOmnichannelStore _store;
+
+    /// <summary>Initializes a new <see cref="InMemoryGroupParticipantStore"/>.</summary>
+    public InMemoryGroupParticipantStore(InMemoryOmnichannelStore store)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        _store = store;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<GroupParticipant>> ListAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        int limit,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        ConversationRecord? conversation = await _store.GetConversationAsync(organizationId, conversationId, ct).ConfigureAwait(false);
+        if (conversation is null || conversation.Kind != ChannelConversationKind.Group)
+        {
+            return [];
+        }
+
+        IReadOnlyList<ChannelMessageRecord> messages = await _store
+            .GetConversationMessagesAsync(organizationId, conversationId, 0, int.MaxValue, ct)
+            .ConfigureAwait(false);
+
+        Dictionary<string, ChannelMessageRecord> latest = new(StringComparer.Ordinal);
+        foreach (ChannelMessageRecord message in messages.OrderBy(static m => m.Seq))
+        {
+            if (message.Direction != MessageDirection.Inbound
+                || string.IsNullOrEmpty(message.SenderProviderUserId)
+                || string.IsNullOrEmpty(message.SenderDisplayName))
+            {
+                continue;
+            }
+
+            latest[message.SenderProviderUserId] = message;
+        }
+
+        return
+        [
+            .. latest.Values
+                .OrderByDescending(static m => m.CreatedAt)
+                .ThenBy(static m => m.SenderProviderUserId, StringComparer.Ordinal)
+                .Take(limit)
+                .Select(static m => new GroupParticipant(m.SenderProviderUserId, m.SenderDisplayName, m.CreatedAt)),
+        ];
+    }
+}

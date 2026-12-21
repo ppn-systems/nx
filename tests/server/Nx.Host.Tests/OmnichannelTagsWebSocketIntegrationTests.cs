@@ -66,6 +66,7 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             MessageStates = x,
             Media = x,
             Markers = new InMemoryConversationMarkerStore(x, x),
+            GroupParticipants = new InMemoryGroupParticipantStore(x),
         };
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;

@@ -69,6 +69,9 @@ launch. Re-check for implementing circulars/amendments.
   `omni_inbound_event.payload` until the 24 hour redactor empties processed events, and a later message from the same person
   is stored under the real id again (no suppression list yet; they can be erased again). A resumed anonymisation may use a
   second token for the rows it still had to change.
+  The group participants list (prompt 333) is derived read-only from the same stored sender id and name of inbound group
+  messages, adds no stored copy, is gated by `omnichannel.conversation.read` plus conversation visibility, and an anonymised
+  sender (name removed, id pseudonymised) is never listed; it is not the provider's full roster.
 - Withdraw consent: disables dependent processing (e.g. omnichannel contact marked do-not-process).
 - Response deadlines: verify statutory days under Law 91 / Decree 356. The admin request queue (`data_subject_request`)
   ships with `due_at` = request time + `NX_DSR_DUE_DAYS` (default 15, bounded 1 to 90; **default needs counsel

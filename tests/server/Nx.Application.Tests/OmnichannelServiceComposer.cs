@@ -33,7 +33,7 @@ internal static class OmnichannelServiceComposer
         ConversationEventPublisher publisher = new(store, realtime, log);
 
         ChannelAccountService accounts = new(store, store, guard, time, log, store);
-        ConversationSyncService sync = new(store, store, guard);
+        ConversationSyncService sync = new(store, store, new InMemoryGroupParticipantStore(store), guard);
         ChannelAccountManagerService accountManager = new(store, memberDirectory, guard, time, log);
         ConversationWorkflowService workflow = new(store, store, memberDirectory, guard, publisher);
         MediaAccess mediaAccess = new(store, routing);

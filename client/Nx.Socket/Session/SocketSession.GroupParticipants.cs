@@ -1,0 +1,41 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.C2S;
+using Nx.Contracts.Omnichannel.S2C;
+using Nx.Socket.Omnichannel;
+
+namespace Nx.Socket.Session;
+
+public sealed partial class SocketSession
+{
+    /// <inheritdoc />
+    public Task<GroupParticipantsOutcome> GetGroupParticipantsAsync(Guid conversationId, CancellationToken ct = default)
+        => this.RequestPooledAsync<GetGroupParticipants, GetGroupParticipantsReply, GroupParticipantsOutcome>(
+            req => PopulateGetGroupParticipants(req, conversationId),
+            static reply => CopyGroupParticipants(reply),
+            ct);
+
+    internal static void PopulateGetGroupParticipants(GetGroupParticipants req, Guid conversationId)
+        => req.ConversationId = conversationId;
+
+    internal static GroupParticipantsOutcome CopyGroupParticipants(GetGroupParticipantsReply reply)
+    {
+        GroupParticipantWire[] wire = reply.Participants ?? [];
+        GroupParticipantSnapshot[] items = new GroupParticipantSnapshot[wire.Length];
+        for (int i = 0; i < wire.Length; i++)
+        {
+            GroupParticipantWire w = wire[i];
+            items[i] = new GroupParticipantSnapshot(
+                w.ProviderUserId ?? string.Empty,
+                w.DisplayName ?? string.Empty,
+                w.LastMessageAtUnixMs);
+        }
+
+        return new GroupParticipantsOutcome(reply.Status, reply.ConversationId, reply.GroupMemberCount, reply.Truncated, items);
+    }
+}

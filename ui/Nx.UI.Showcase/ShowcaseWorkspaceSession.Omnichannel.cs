@@ -32,6 +32,10 @@ public sealed partial class ShowcaseWorkspaceSession
     public IChannelFriendRequestClient? FriendRequestClient => null;
 
     /// <inheritdoc />
+    /// <remarks>Always null: the offline showcase has no group participants, so the section stays hidden.</remarks>
+    public IGroupParticipantClient? GroupParticipantClient => null;
+
+    /// <inheritdoc />
     /// <remarks>Always null: the offline showcase has no agent availability service, so the feature stays hidden.</remarks>
     public IAgentAvailabilityClient? AgentAvailabilityClient => null;
 

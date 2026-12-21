@@ -532,6 +532,8 @@ public sealed class SettingsViewModelTests
 
         public IChannelFriendRequestClient? FriendRequestClient => null;
 
+        public IGroupParticipantClient? GroupParticipantClient => null;
+
         public event Action<ChatMessageItem>? MessageReceived
         {
             add => _inner.MessageReceived += value;

@@ -21,4 +21,7 @@ public interface IConversationSyncService
         long afterSeq,
         int limit,
         CancellationToken ct = default);
+
+    /// <summary>Reads the people who have written in one group conversation, derived from stored inbound group messages.</summary>
+    Task<GroupParticipantsResult> GetGroupParticipantsAsync(RequestContext context, Guid conversationId, CancellationToken ct = default);
 }

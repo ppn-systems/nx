@@ -44,6 +44,7 @@ internal static class OmnichannelComposition
             MessageStates = new PostgresMessageStateStore(dataSource),
             Media = new PostgresMediaObjectStore(dataSource),
             Markers = new PostgresConversationMarkerStore(dataSource),
+            GroupParticipants = new PostgresGroupParticipantStore(dataSource),
         };
     }
 
@@ -109,7 +110,7 @@ internal static class OmnichannelComposition
 
         ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger, facebookPageStore);
         FacebookPageAccountService facebookPages = new(stores.Accounts, facebookPageStore, pageTokens, guard, time, logger);
-        ConversationSyncService sync = new(stores.Conversations, stores.Messages, guard);
+        ConversationSyncService sync = new(stores.Conversations, stores.Messages, stores.GroupParticipants, guard);
         ChannelAccountManagerService accountManager = new(stores.Accounts, memberDirectory, guard, time, logger);
         ConversationWorkflowService workflow = new(stores.Conversations, stores.Accounts, memberDirectory, guard, publisher);
         ConversationMarkerService markers = new(stores.Markers, stores.Conversations, stores.Accounts, guard, realtime, logger, time);

@@ -69,6 +69,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             MessageStates = x,
             Media = x,
             Markers = new InMemoryConversationMarkerStore(x, x),
+            GroupParticipants = new InMemoryGroupParticipantStore(x),
         };
     private InMemoryRoutingStore? _routingStore;
 
