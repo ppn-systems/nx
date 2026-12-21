@@ -37,6 +37,30 @@ Trình duyệt gửi header `Origin` (ví dụ `https://admin-staging.example.co
 
 Cổng quản trị cho phép người dùng nhập máy chủ khác ngay trên màn hình đăng nhập. Mọi `Nx.Host` mà cổng có thể kết nối tới đều phải liệt kê origin của cổng trong `NX_WS_ALLOWED_ORIGINS`. `ADMIN_WEBSOCKET_URL` giờ chỉ là máy chủ mặc định; CSP production là `connect-src 'self' wss:`, và khóa máy chủ cũng như phiên đăng nhập được lưu riêng cho từng máy chủ.
 
+## Trang pháp lý (Privacy Policy và Data Deletion Instructions)
+
+> **Bắt buộc: luật sư phải rà soát `/privacy/` và `/data-deletion/` trước khi gửi hai URL cho Meta.** Cảnh báo này chỉ nằm ở tài liệu này và mô tả PR, không nằm trên trang công khai.
+
+Cổng quản trị xuất bản hai trang tĩnh, chỉ tiếng Anh, không chạy Blazor, không script, không cần đăng nhập và không hiện lời nhắc TOFU:
+
+- `https://<origin>/privacy/`: dán vào Meta for Developers > App settings > Basic > **Privacy Policy URL**.
+- `https://<origin>/data-deletion/`: dán vào Meta for Developers > App settings > Basic > **User data deletion** > **Data deletion instructions URL** (đây là URL hướng dẫn, **không** phải callback).
+
+Hai trang là tệp tĩnh dạng `dir/index.html`, được `wasm/Nx.Web/deploy/render-legal-pages.sh` điền thông tin lúc deploy từ năm GitHub Variable công khai (không phải secret, không phải khóa của `deploy/.env.example` vì đó là cấu hình `Nx.Host`): `ADMIN_LEGAL_OPERATOR_NAME`, `ADMIN_LEGAL_OPERATOR_ADDRESS`, `ADMIN_LEGAL_CONTACT_EMAIL`, `ADMIN_LEGAL_EFFECTIVE_DATE`, `ADMIN_LEGAL_BACKUP_RETENTION`. Chính sách giống `ADMIN_WEBSOCKET_URL`: biến trống chỉ **cảnh báo** (trang dùng câu thay thế chung, không còn `{{`), biến sai định dạng làm deploy **thất bại** (không in lại giá trị). Ở `production`, thiếu biến nghĩa là trang chưa sẵn sàng để nộp cho Meta. Service worker bỏ qua hai đường dẫn này (`NOT_ASSETS` và nhánh bỏ qua navigate), nên trình duyệt luôn tải từ mạng.
+
+Kiểm tra sau deploy:
+
+```bash
+curl -sI https://<origin>/privacy/ | head -1          # kỳ vọng 200
+curl -s https://<origin>/privacy/ | grep -c '{{'       # kỳ vọng 0
+curl -s https://<origin>/data-deletion/ | grep -c '<script'   # kỳ vọng 0
+curl -s https://<origin>/privacy/ | grep -o '<title>[^<]*'    # khác "Nx Admin": là trang pháp lý, không phải SPA shell
+```
+
+Các điểm luật sư phải xác nhận: (1) điều khoản vai trò controller/processor; (2) điều khoản giới hạn trách nhiệm theo phí đã trả; (3) luật áp dụng và nơi giải quyết tranh chấp (có cần trọng tài không); (4) hồ sơ/thủ tục chuyển dữ liệu xuyên biên giới; (5) đường dẫn menu Facebook để gỡ ứng dụng (thay đổi theo thời gian, kiểm tra lại lúc nộp); (6) câu nói nhân sự bên vận hành chỉ truy cập nội dung khi hỗ trợ, bảo trì, bảo mật hoặc theo luật.
+
+Không có callback xoá dữ liệu của Meta: nó cần thêm một endpoint HTTP vào Sidecar, mà `AGENTS.md` chỉ cho Sidecar ba bề mặt (webhook Messenger, presign tệp, health).
+
 ## Chạy workflow
 
 GitHub → Actions → **Deploy admin portal** → Run workflow:

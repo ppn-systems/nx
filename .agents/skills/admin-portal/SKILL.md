@@ -74,6 +74,11 @@ New audited actions need an `Audit_Name_{N}` and `Audit_Sentence_{N}` string in 
 
 Dialogs with typed input (and requests in flight) report `HasOpenDialog` / `IsBusy` to `UpdateBridge.SetBusyAsync` so a silent update never discards them.
 
+## Legal pages
+
+- Static `/privacy/` and `/data-deletion/` pages (English only, no Blazor runtime, no script) are rendered at deploy by `wasm/Nx.Web/deploy/render-legal-pages.sh` from `ADMIN_LEGAL_*`, excluded from the service worker (`NOT_ASSETS` plus the navigate bypass), and linked from `LegalLinks` in a new tab.
+- The pages need counsel sign-off before they are given to Meta; there is no data-deletion callback.
+
 ## Security headers and caching (`wwwroot/_headers`)
 
 CSP: `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://localhost:*; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'`. No inline script or style, no script, font or style from another origin. This CSP is the compensating control for keeping the token in `localStorage`. `connect-src` allows any `wss:` host by owner decision (2026-12-20); the compensating controls are wss-only, the `Nx.Host` origin allow-list, key confirmation with hard mismatch, and no password or message text in storage. Production (`deploy-admin.yml`) sends `connect-src 'self' wss:` (the dev loopback token is removed).

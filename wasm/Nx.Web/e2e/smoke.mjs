@@ -387,6 +387,12 @@ async function serve(root) {
 
         let file = join(root, path);
         if (path === '/' || !existsSync(file) || !statSync(file).isFile() || path.startsWith('/_headers') || path.startsWith('/_redirects')) {
+            // A directory with an index.html (/privacy/) is served as such, before the single-page fallback.
+            const directoryIndex = join(root, path, 'index.html');
+            if (path !== '/' && path.endsWith('/') && existsSync(directoryIndex)) {
+                const body = readFileSync(directoryIndex);
+                return send(200, body, MIME['.html']);
+            }
             // _redirects: /* /index.html 200 (single-page fallback), only for paths that are not files.
             if (path.includes('.') && !path.endsWith('.html')) {
                 return send(404, 'not found', 'text/plain');
@@ -774,7 +780,7 @@ async function main() {
         const manifestText = await (await restored.request.get(`${site.base}/service-worker-assets.js`)).text();
         const manifest = JSON.parse(manifestText.slice(manifestText.indexOf('{'), manifestText.lastIndexOf('}') + 1));
         const lazy = /(^|\/)icudt[^/]*\.dat$|\.resources(\.[^/.]+)?\.wasm$/;
-        const skipped = /^(_headers|_redirects)$|\.(br|gz)$|\.pdb$|^(appsettings(\..+)?\.json|version\.json|service-worker\.js|service-worker-assets\.js|index\.html)$/;
+        const skipped = /^(_headers|_redirects)$|\.(br|gz)$|\.pdb$|^(appsettings(\..+)?\.json|version\.json|service-worker\.js|service-worker-assets\.js|index\.html)$|^(privacy|data-deletion)\//;
         const expectedWarm = manifest.assets.filter(a => !skipped.test(a.url) && !lazy.test(a.url));
         let warmed = 0;
         for (let i = 0; i < 240 && warmed < expectedWarm.length; i += 1) {
@@ -801,6 +807,21 @@ async function main() {
             swResponses.length > 0 && swResponses.every(response => response.fromServiceWorker()),
             `${swResponses.filter(r => !r.fromServiceWorker()).length} not from the worker`);
         check('(c) the second load downloads nothing from /_framework/', frameworkHits.length === 0, frameworkHits.slice(0, 3).join(', '));
+
+        // ---- (c2) the static legal pages are never answered with the shell by the service worker.
+        const legalPage = await context.newPage();
+        await legalPage.goto(`${site.base}/privacy/`);
+        const legalTitle = await legalPage.title();
+        check('(c2) /privacy/ opened under the active worker is the legal page, not the shell', legalTitle !== 'Nx Admin' && /privacy/i.test(legalTitle), legalTitle);
+        await legalPage.close();
+        const popupPromise = context.waitForEvent('page');
+        await restored.click('#legal-privacy');
+        const popup = await popupPromise;
+        await popup.waitForLoadState('load');
+        check('(c2) #legal-privacy opens the static page in a new tab', new URL(popup.url()).pathname === '/privacy/', popup.url());
+        check('(c2) the new tab is a full page load of the static page (no Blazor)', await popup.evaluate(() => typeof window.Blazor === 'undefined'));
+        check('(c2) the portal tab was not navigated', restored.url().endsWith('/members'), restored.url());
+        await popup.close();
 
         // ---- (d) offline reload renders the shell with the banner.
         await context.setOffline(true);

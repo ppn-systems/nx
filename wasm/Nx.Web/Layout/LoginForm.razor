@@ -36,6 +36,7 @@
             }
             <button id="login-submit" class="@("btn btn--primary btn--block" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@(_screen.IsBusy ? L["Login_Busy"] : L["Login_Submit"])</button>
         </form>
+        <LegalLinks />
     </main>
 }
 
