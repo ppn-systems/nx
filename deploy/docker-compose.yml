@@ -61,6 +61,8 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      # Nalix bootstrap needs a writable config directory; the image user cannot create /data.
+      NALIX_CONFIG_PATH: /tmp/nx-nalix-config
       NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
       NX_MIGRATE_ONLY: "true"
       NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx;Password=${POSTGRES_PASSWORD?}

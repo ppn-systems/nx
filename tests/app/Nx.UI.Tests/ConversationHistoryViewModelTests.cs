@@ -216,7 +216,7 @@ public sealed class ConversationHistoryViewModelTests
     {
         Fixture f = new();
         f.Vm.SetRoom(Room(s_roomA, ChannelKind.ZaloPersonal, group: true));
-        TaskCompletionSource<ConversationHistoryPage> pending = new();
+        TaskCompletionSource<ConversationHistoryPage> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         f.Client.Enqueue(pending.Task);
 
         Task first = f.Vm.LoadOlderCommand.ExecuteAsync(null);
@@ -236,7 +236,7 @@ public sealed class ConversationHistoryViewModelTests
     {
         Fixture f = new();
         f.Vm.SetRoom(Room(s_roomA, ChannelKind.ZaloPersonal, group: true));
-        TaskCompletionSource<ConversationHistoryPage> pending = new();
+        TaskCompletionSource<ConversationHistoryPage> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         f.Client.Enqueue(pending.Task);
         Task load = f.Vm.LoadOlderCommand.ExecuteAsync(null);
 
@@ -304,23 +304,21 @@ public sealed class ConversationHistoryViewModelTests
         Assert.True(f.Vm.LoadOlderCommand.CanExecute(null));
     }
 
-    // Advances the fake clock by one recheck delay each time the view model is waiting on it, until the load finishes.
+    // Advances the fake clock by one recheck delay once the view model has actually registered a timer on it, until the load
+    // finishes. An advance before the timer exists would be lost and the load would wait on the fake clock forever.
     private static async Task AdvanceUntilDoneAsync(Fixture f, Task load)
     {
-        int advances = 0;
-        while (!load.IsCompleted && advances < 10)
+        int consumed = 0;
+        while (!load.IsCompleted)
         {
-            int calls = f.Client.Calls.Count;
-            await WaitUntilAsync(() => load.IsCompleted || f.Client.Calls.Count > calls || advances == 0 || f.Vm.State == ConversationHistoryStripState.Loading).ConfigureAwait(true);
-            await Settle().ConfigureAwait(true);
+            await WaitUntilAsync(() => load.IsCompleted || f.Time.TimersCreated > consumed).ConfigureAwait(true);
             if (load.IsCompleted)
             {
                 break;
             }
 
+            consumed = f.Time.TimersCreated;
             f.Time.Advance(ConversationHistoryViewModel.LoadedRecheckDelay);
-            advances++;
-            await Settle().ConfigureAwait(true);
         }
 
         await load.ConfigureAwait(true);
@@ -341,6 +339,8 @@ public sealed class ConversationHistoryViewModelTests
         {
             await Task.Yield();
         }
+
+        Assert.True(condition(), "The condition never became true; the code under test is not waiting on the fake clock.");
     }
 
     private static ConversationRoomItem Room(Guid id, ChannelKind? kind, bool group)
@@ -373,6 +373,25 @@ public sealed class ConversationHistoryViewModelTests
     private static Task<ConversationHistoryPage> Page(ConversationHistoryLoadState state, ConversationHistoryFetchOutcome finished)
         => Task.FromResult(new ConversationHistoryPage(OpStatus.Ok, state, [], Task.FromResult(finished)));
 
+    // Counts the timers created on the fake clock so a test knows when the code under test is really waiting on it.
+    private sealed class CountingTimeProvider : FakeTimeProvider
+    {
+        private int _timersCreated;
+
+        public CountingTimeProvider(DateTimeOffset start)
+            : base(start)
+        {
+        }
+
+        public int TimersCreated => Volatile.Read(ref _timersCreated);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            _ = Interlocked.Increment(ref _timersCreated);
+            return base.CreateTimer(callback, state, dueTime, period);
+        }
+    }
+
     private sealed class FakeClient : IConversationHistoryClient
     {
         private readonly Queue<Task<ConversationHistoryPage>> _replies = new();
@@ -392,7 +411,7 @@ public sealed class ConversationHistoryViewModelTests
     {
         public Fixture(LocalizationService? loc = null)
         {
-            this.Time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.Zero));
+            this.Time = new CountingTimeProvider(new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.Zero));
             this.Client = new FakeClient();
             this.Vm = new ConversationHistoryViewModel(
                 this.Client,
@@ -402,7 +421,7 @@ public sealed class ConversationHistoryViewModelTests
                 (id, items) => this.Applied.Add((id, items)));
         }
 
-        public FakeTimeProvider Time { get; }
+        public CountingTimeProvider Time { get; }
 
         public FakeClient Client { get; }
 
