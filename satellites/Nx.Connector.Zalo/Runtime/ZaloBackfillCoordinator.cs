@@ -35,7 +35,7 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
     private readonly Guid _channelAccountId;
     private readonly Func<CancellationToken, Task<IReadOnlyList<ZaloHistoryMessage>>> _fetchHistory;
     private readonly Func<ZaloMessageEvent, CancellationToken, Task<InboundOutcome>> _handle;
-    private readonly Func<string, CancellationToken, Task<IReadOnlyList<ZaloHistoryMessage>>>? _fetchGroupHistory;
+    private readonly Func<string, CancellationToken, Task<IReadOnlyList<ZaloHistoryMessage>>> _fetchGroupHistory;
     private readonly Func<int> _pendingLiveDepth;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -49,19 +49,6 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
     private long _pendingDelayTicks = -1;
     private Task? _current;
 
-    /// <summary>Creates a coordinator that runs the direct 1-1 pass only (no per-group history phase).</summary>
-    public ZaloBackfillCoordinator(
-        Guid channelAccountId,
-        Func<CancellationToken, Task<IReadOnlyList<ZaloHistoryMessage>>> fetchHistory,
-        Func<ZaloMessageEvent, CancellationToken, Task<InboundOutcome>> handle,
-        Func<int> pendingLiveDepth,
-        TimeProvider time,
-        ILogger logger)
-        : this(channelAccountId, fetchHistory, handle, pendingLiveDepth, time, logger, fetchGroupHistory: null, groupPhase: false)
-    {
-    }
-
-    /// <summary>Creates a coordinator that also fetches the history of groups seen live after the direct pass.</summary>
     public ZaloBackfillCoordinator(
         Guid channelAccountId,
         Func<CancellationToken, Task<IReadOnlyList<ZaloHistoryMessage>>> fetchHistory,
@@ -70,25 +57,8 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
         TimeProvider time,
         ILogger logger,
         Func<string, CancellationToken, Task<IReadOnlyList<ZaloHistoryMessage>>> fetchGroupHistory)
-        : this(channelAccountId, fetchHistory, handle, pendingLiveDepth, time, logger, fetchGroupHistory, groupPhase: true)
     {
-    }
-
-    private ZaloBackfillCoordinator(
-        Guid channelAccountId,
-        Func<CancellationToken, Task<IReadOnlyList<ZaloHistoryMessage>>> fetchHistory,
-        Func<ZaloMessageEvent, CancellationToken, Task<InboundOutcome>> handle,
-        Func<int> pendingLiveDepth,
-        TimeProvider time,
-        ILogger logger,
-        Func<string, CancellationToken, Task<IReadOnlyList<ZaloHistoryMessage>>>? fetchGroupHistory,
-        bool groupPhase)
-    {
-        if (groupPhase)
-        {
-            ArgumentNullException.ThrowIfNull(fetchGroupHistory);
-        }
-
+        ArgumentNullException.ThrowIfNull(fetchGroupHistory);
         ArgumentNullException.ThrowIfNull(fetchHistory);
         ArgumentNullException.ThrowIfNull(handle);
         ArgumentNullException.ThrowIfNull(pendingLiveDepth);
@@ -291,10 +261,7 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
                     }
                 }
 
-                if (_fetchGroupHistory is not null)
-                {
-                    await this.RunGroupPhaseAsync(_fetchGroupHistory, blockBackoff, ct).ConfigureAwait(false);
-                }
+                await this.RunGroupPhaseAsync(_fetchGroupHistory, blockBackoff, ct).ConfigureAwait(false);
 
                 _logger.BackfillCompleted(_channelAccountId, enqueued, duplicates, skipped);
                 return;

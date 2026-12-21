@@ -304,7 +304,8 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
                 static (_, _) => Task.FromResult(InboundOutcome.Enqueued),
                 static () => 0,
                 new FakeTimeProvider(s_start),
-                logger);
+                logger,
+                static (_, _) => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]));
 #pragma warning restore CA2000
             TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
             Task request = Task.Run(async () =>
@@ -475,31 +476,27 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task GroupPhase_Disabled_WhenNoGroupFetchSupplied()
+    public async Task GroupPhase_EmptyGroupHistory_HandlesNothingAndKeepsDirectResult()
     {
-        int fetches = 0;
-#pragma warning disable CA2000 // Disposed below.
-        ZaloBackfillCoordinator plain = new(
+        _coordinator.NoteGroupActivity("g1", 2000);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        await this.DrivePassAsync().ConfigureAwait(true);
+
+        Assert.Equal(["g1"], [.. _groupFetches]);
+        Assert.Equal(["m000", "m001"], [.. _handled]);
+    }
+
+    [Fact]
+    public void Constructor_NullGroupFetch_Throws()
+        => _ = Assert.Throws<ArgumentNullException>(() => new ZaloBackfillCoordinator(
             Guid.CreateVersion7(),
-            ct =>
-            {
-                _ = Interlocked.Increment(ref fetches);
-                return Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]);
-            },
+            static _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]),
             static (_, _) => Task.FromResult(InboundOutcome.Enqueued),
             static () => 0,
             _time,
-            NullLogger.Instance);
-#pragma warning restore CA2000
-        plain.NoteGroupActivity("g1", 2000);
-
-        _ = plain.Request(ZaloBackfillTrigger.Reconnect);
-        await WaitForAsync(() => plain.Current is not { IsCompleted: false }).ConfigureAwait(true);
-        await plain.DisposeAsync().ConfigureAwait(true);
-
-        Assert.Equal(1, fetches);
-        Assert.Empty(_groupFetches);
-    }
+            NullLogger.Instance,
+            null!));
 
     [Fact]
     public async Task NoteGroupActivity_BoundedAtSixtyFourGroups_EvictsOldest()
