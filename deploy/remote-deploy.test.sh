@@ -365,11 +365,12 @@ case_target_argument_is_required() {
   pass $n
 }
 
-case_production_without_backup_target_is_refused() {
-  local n=production_without_backup_target_is_refused; new_case $n
+case_production_without_backup_target_skips_backup() {
+  local n=production_without_backup_target_skips_backup; new_case $n
   DEPLOY_TARGET=production run_deploy
-  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
-  if has ' (pull|up -d)' "$C/docker.log"; then fail $n "pull/up ran"; return; fi
+  [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
+  if has 'pull db-backup|db-backup once|up -d.*backup' "$C/docker.log"; then fail $n "db-backup pulled/run"; return; fi
+  if grep 'profile backup' "$C/docker.log" | grep -qv 'profile backup rm -sf db-backup$'; then fail $n "backup profile enabled"; return; fi
   pass $n
 }
 
