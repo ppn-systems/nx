@@ -416,7 +416,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         _registry = new ZaloRuntimeRegistry(services, _leases, 10);
         ZaloCommandProcessor commands = new(_accounts, _commandStore, _states, factory, _api, _protector, _registry, _time, NullLogger.Instance);
         ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, minInterval, NullLogger.Instance);
-        _supervisor = new ZaloConnectorSupervisor(_accounts, _channelRegistry, _listener, _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance);
+        _supervisor = new ZaloConnectorSupervisor(_accounts, _channelRegistry, _listener, _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, null);
         _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
             .Returns(registered.Select(r => (_organization, r.Account)).ToList());
     }

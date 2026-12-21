@@ -75,7 +75,9 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
             _leases,
             TimeSpan.FromMinutes(1),
             _time,
-            NullLogger.Instance);
+            NullLogger.Instance,
+            null,
+            null);
 
         _ = _channelRegistry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<OrganizationId>());
         _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
@@ -148,6 +150,26 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
     }
 
     [Fact]
+    public void Constructor_OnlyOneOfFlusherAndPuller_Throws()
+    {
+        ZaloMarkerAccountThrottle throttle = new();
+        ZaloConversationMarkerFlusher flusher = new(
+            Substitute.For<IConversationMarkerPushStore>(), _accounts, _registry, Substitute.For<IZaloMarkerApi>(), throttle, _time, TimeSpan.FromSeconds(5), NullLogger.Instance);
+        ZaloConversationMarkerPuller puller = new(
+            Substitute.For<IConversationMarkerPullStore>(), _accounts, _registry, Substitute.For<IZaloMarkerApi>(), throttle, _time, TimeSpan.FromSeconds(5), NullLogger.Instance);
+        ZaloCommandProcessor commands = new(_accounts, _commands, _states, Substitute.For<IZaloClientFactory>(), _api, _protector, _registry, _time, NullLogger.Instance);
+        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+
+        _ = Assert.Throws<ArgumentException>(() => new ZaloConnectorSupervisor(
+            _accounts, _channelRegistry, Substitute.For<IPostgresNotificationListener>(), _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, flusher, null));
+        _ = Assert.Throws<ArgumentException>(() => new ZaloConnectorSupervisor(
+            _accounts, _channelRegistry, Substitute.For<IPostgresNotificationListener>(), _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, puller));
+        using ZaloConnectorSupervisor both = new(
+            _accounts, _channelRegistry, Substitute.For<IPostgresNotificationListener>(), _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, flusher, puller);
+        Assert.NotNull(both.MarkerPump);
+    }
+
+    [Fact]
     public async Task Sweep_UnmanagedActiveAccount_IsStarted_AndItsJobsAreNotFailedByTheDrain()
     {
         _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>())
@@ -209,7 +231,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
     public async Task MarkerSwitchOff_NoMarkerChannelListened_NoFlushCalls()
     {
         IConversationMarkerPushStore pushes = Substitute.For<IConversationMarkerPushStore>();
-        (ZaloConnectorSupervisor supervisor, IReadOnlyList<string>? channels, Func<string, string, CancellationToken, Task>? onNotification) = await this.RunMarkerSupervisorAsync(null).ConfigureAwait(true);
+        (ZaloConnectorSupervisor supervisor, IReadOnlyList<string>? channels, Func<string, string, CancellationToken, Task>? onNotification) = await this.RunMarkerSupervisorAsync(null, null).ConfigureAwait(true);
         using (supervisor)
         {
             Assert.Null(supervisor.MarkerPump);
@@ -225,8 +247,13 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
     {
         IConversationMarkerPushStore pushes = Substitute.For<IConversationMarkerPushStore>();
         _ = pushes.ClaimDueMarkerPushesAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<ConversationMarkerPush>());
-        ZaloConversationMarkerFlusher flusher = new(pushes, _accounts, _registry, Substitute.For<IZaloMarkerApi>(), _time, TimeSpan.FromSeconds(5), NullLogger.Instance);
-        (ZaloConnectorSupervisor supervisor, IReadOnlyList<string>? channels, Func<string, string, CancellationToken, Task>? onNotification) = await this.RunMarkerSupervisorAsync(flusher).ConfigureAwait(true);
+        ZaloMarkerAccountThrottle throttle = new();
+        ZaloConversationMarkerFlusher flusher = new(pushes, _accounts, _registry, Substitute.For<IZaloMarkerApi>(), throttle, _time, TimeSpan.FromSeconds(5), NullLogger.Instance);
+        IConversationMarkerPullStore pulls = Substitute.For<IConversationMarkerPullStore>();
+        _ = pulls.ReadMarkerStatesAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns<Task<ConversationMarkerLocalSnapshot>>(_ => throw new InvalidOperationException("pull store is not under test here"));
+        ZaloConversationMarkerPuller puller = new(pulls, _accounts, _registry, Substitute.For<IZaloMarkerApi>(), throttle, _time, TimeSpan.FromSeconds(5), NullLogger.Instance);
+        (ZaloConnectorSupervisor supervisor, IReadOnlyList<string>? channels, Func<string, string, CancellationToken, Task>? onNotification) = await this.RunMarkerSupervisorAsync(flusher, puller).ConfigureAwait(true);
         using (supervisor)
         {
             Assert.Contains(ZaloConnectorSupervisor.MarkerChannel, channels!);
@@ -251,7 +278,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
     }
 
     // Starts a second supervisor over the shared registry with a capturing listener; the run is left going until the test ends.
-    private async Task<(ZaloConnectorSupervisor Supervisor, IReadOnlyList<string>? Channels, Func<string, string, CancellationToken, Task>? OnNotification)> RunMarkerSupervisorAsync(ZaloConversationMarkerFlusher? flusher)
+    private async Task<(ZaloConnectorSupervisor Supervisor, IReadOnlyList<string>? Channels, Func<string, string, CancellationToken, Task>? OnNotification)> RunMarkerSupervisorAsync(ZaloConversationMarkerFlusher? flusher, ZaloConversationMarkerPuller? puller)
     {
         IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
         IReadOnlyList<string>? channels = null;
@@ -269,7 +296,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         IZaloClientFactory factory = Substitute.For<IZaloClientFactory>();
         ZaloCommandProcessor commands = new(_accounts, _commands, _states, factory, _api, _protector, _registry, _time, NullLogger.Instance);
         ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
-        ZaloConnectorSupervisor supervisor = new(_accounts, _channelRegistry, listener, _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, flusher);
+        ZaloConnectorSupervisor supervisor = new(_accounts, _channelRegistry, listener, _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, flusher, puller);
         _runCts = new CancellationTokenSource();
         _run = supervisor.RunAsync(_runCts.Token);
         await captured.Task.WaitAsync(s_wait).ConfigureAwait(true);

@@ -18,6 +18,9 @@ public sealed class ConversationMarkerStructureTests
     private const string Sql = "server/Nx.Infrastructure/Persistence/Omnichannel/ConversationMarkerSql.cs";
     private const string Flusher = "satellites/Nx.Connector.Zalo/Runtime/ZaloConversationMarkerFlusher.cs";
     private const string Service = "server/Nx.Application/Omnichannel/Conversations/ConversationMarkerService.cs";
+    private const string PullSql = "server/Nx.Infrastructure/Persistence/Omnichannel/ConversationMarkerPullSql.cs";
+    private const string Puller = "satellites/Nx.Connector.Zalo/Runtime/ZaloConversationMarkerPuller.cs";
+    private const string Program = "satellites/Nx.Connector.Zalo/Program.cs";
     private const string Options = "satellites/Nx.Connector.Zalo/Configuration/ZaloConnectorOptions.cs";
 
     private static string Read(string relative) => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative));
@@ -76,6 +79,75 @@ public sealed class ConversationMarkerStructureTests
 
         Assert.False(typeof(IConversationMarkerStore).IsAssignableFrom(typeof(IConversationMarkerPushStore)));
         Assert.False(typeof(IConversationMarkerPushStore).IsAssignableFrom(typeof(IConversationMarkerStore)));
+    }
+
+    [Fact]
+    public void EveryPullSqlStatementFiltersOrganizationId()
+    {
+        string source = Read(PullSql);
+        MatchCollection statements = Regex.Matches(source, "const string (?<name>\\w+) =\\s*\\$?\"\"\"(?<sql>.*?)\"\"\";", RegexOptions.Singleline, TimeSpan.FromSeconds(2));
+        Assert.NotEmpty(statements);
+        foreach (Match statement in statements)
+        {
+            Assert.True(
+                Regex.IsMatch(statement.Groups["sql"].Value, @"organization_id\s*=\s*\$1", RegexOptions.None, TimeSpan.FromSeconds(2)),
+                statement.Groups["name"].Value + " must scope by organization_id = $1");
+        }
+    }
+
+    [Fact]
+    public void PullNotifyPayloadHasIdsOnly()
+    {
+        string sql = Read(PullSql);
+        MatchCollection notifies = Regex.Matches(sql, @"pg_notify\((?<body>[^;]*?)\) FROM applied;", RegexOptions.Singleline, TimeSpan.FromSeconds(2));
+        Match notify = Assert.Single(notifies);
+        string body = notify.Groups["body"].Value;
+        Assert.Contains("'nx_omni_marker_changed'", body, StringComparison.Ordinal);
+        Assert.Contains("organization_id::text", body, StringComparison.Ordinal);
+        Assert.Contains("conversation_id::text", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("provider", body, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(1, Regex.Count(sql, "pg_notify", RegexOptions.None, TimeSpan.FromSeconds(2)));
+    }
+
+    [Fact]
+    public void PullPortIsSeparate_AndSmall()
+    {
+        MethodInfo[] methods = typeof(IConversationMarkerPullStore).GetMethods();
+        Assert.InRange(methods.Length, 1, 6);
+        Assert.All(methods, m => Assert.True(typeof(Task).IsAssignableFrom(m.ReturnType), m.Name));
+        Assert.False(typeof(IConversationMarkerPullStore).IsAssignableFrom(typeof(IConversationMarkerStore)));
+        Assert.False(typeof(IConversationMarkerPullStore).IsAssignableFrom(typeof(IConversationMarkerPushStore)));
+    }
+
+    [Fact]
+    public void PullerIsOnlyBuiltBehindTheKillSwitch()
+    {
+        string program = Read(Program);
+        int guard = program.IndexOf("if (options.ConversationMarkerSyncEnabled)", StringComparison.Ordinal);
+        int flusher = program.IndexOf("new ZaloConversationMarkerFlusher(", StringComparison.Ordinal);
+        int puller = program.IndexOf("new ZaloConversationMarkerPuller(", StringComparison.Ordinal);
+        Assert.True(guard >= 0 && flusher > guard && puller > guard);
+        Assert.Equal(program.LastIndexOf("new ZaloConversationMarkerPuller(", StringComparison.Ordinal), puller);
+        int close = program.IndexOf("\n                }\n", guard, StringComparison.Ordinal);
+        Assert.True(close > puller, "the puller must be constructed inside the kill-switch block");
+    }
+
+    [Fact]
+    public void FlusherNoLongerOwnsBlockState_ThrottleIsShared()
+    {
+        string flusher = Read(Flusher);
+        Assert.DoesNotContain("BlockState", flusher, StringComparison.Ordinal);
+        Assert.DoesNotContain("private static bool LooksLikeBlock", flusher, StringComparison.Ordinal);
+        Assert.Contains("ZaloMarkerAccountThrottle", flusher, StringComparison.Ordinal);
+        Assert.Contains("ZaloMarkerAccountThrottle", Read(Puller), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PullerDoesNotBranchOnChannelKind()
+    {
+        string puller = Read(Puller);
+        Assert.DoesNotContain("ChannelKind.", puller, StringComparison.Ordinal);
+        Assert.Contains("ChannelCapabilitiesTable.For(account.Kind)", puller, StringComparison.Ordinal);
     }
 
     [Fact]

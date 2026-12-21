@@ -45,7 +45,7 @@ public sealed class ZaloConversationMarkerFlusherTests
 
     public ZaloConversationMarkerFlusherTests()
     {
-        _flusher = new ZaloConversationMarkerFlusher(_pushes, _accounts, _sessions, _api, _time, s_callTimeout, _log);
+        _flusher = new ZaloConversationMarkerFlusher(_pushes, _accounts, _sessions, _api, new ZaloMarkerAccountThrottle(), _time, s_callTimeout, _log);
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
         _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material(Uid)));
         _ = _api.SetPinnedAsync(default!, default!, default, default, default).ReturnsForAnyArgs(Task.CompletedTask);
