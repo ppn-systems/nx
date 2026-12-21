@@ -1255,6 +1255,90 @@
                         </ItemsControl>
                     </Border>
 
+                    <!-- Channel group @mention picker -->
+                    <Border x:Name="ChannelMentionPopup"
+                            DataContext="{Binding ChannelMentionPicker}"
+                            x:DataType="vm:ChannelMentionPickerViewModel"
+                            IsVisible="{Binding IsOpen}"
+                            AutomationProperties.Name="{Binding AccessibleName}"
+                            Background="{DynamicResource Nx.SurfaceRaised}"
+                            BorderBrush="{DynamicResource Nx.BorderStrong}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="6"
+                            MaxHeight="220">
+                        <StackPanel>
+                            <ListBox x:Name="ChannelMentionList"
+                                     ItemsSource="{Binding Candidates}"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Padding="0">
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem">
+                                        <Setter Property="Focusable" Value="False" />
+                                        <Setter Property="Padding" Value="10,7" />
+                                        <Setter Property="CornerRadius" Value="8" />
+                                    </Style>
+                                    <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                                        <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+                                    </Style>
+                                </ListBox.Styles>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ChannelMentionCandidateViewModel">
+                                        <Grid ColumnDefinitions="Auto,10,*">
+                                            <controls:AvatarBadgeControl Grid.Column="0"
+                                                                         Initials="{Binding Initials}"
+                                                                         ColorIndex="{Binding ColorIndex}"
+                                                                         AvatarSize="30"
+                                                                         InitialsFontSize="11" />
+                                            <TextBlock Grid.Column="2"
+                                                       VerticalAlignment="Center"
+                                                       Text="{Binding DisplayName}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       FontSize="13"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="{Binding LoadingText}"
+                                       IsVisible="{Binding IsLoading}"
+                                       Margin="10,6"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                            <TextBlock Text="{Binding ErrorText}"
+                                       IsVisible="{Binding HasError}"
+                                       Margin="10,6"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                            <TextBlock Text="{Binding NoMatchText}"
+                                       IsVisible="{Binding IsEmpty}"
+                                       Margin="10,6"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                            <TextBlock Text="{Binding PartialHint}"
+                                       IsVisible="{Binding IsPartial}"
+                                       Margin="10,4"
+                                       FontSize="11.5"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="ChannelMentionLimitNotice"
+                            IsVisible="{Binding ChannelMentionPicker.LimitReached}"
+                            Background="{DynamicResource Nx.SurfaceRaised}"
+                            BorderBrush="{DynamicResource Nx.BorderStrong}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="10,6">
+                        <TextBlock Text="{Binding ChannelMentionPicker.LimitText}"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                    </Border>
+
                     <!-- Suggested Link from Clipboard -->
                     <Border IsVisible="{Binding HasSuggestedClipboardLink}"
                             Background="{DynamicResource Nx.Surface}"

@@ -3,13 +3,16 @@
 
 using System;
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Reactive;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
@@ -26,6 +29,11 @@ public sealed partial class ConversationTimelineView : UserControl
     private WorkspaceViewModel? _attachedVm;
     private ScrollViewer? _scrollViewer;
     private SmoothWheelScrollBehavior? _smoothScroll;
+    private IDisposable? _caretSubscription;
+    private IDisposable? _textSubscription;
+    private IDisposable? _preeditSubscription;
+    private ChannelMentionPickerViewModel? _attachedPicker;
+    private bool _acceptingMention;
 
     /// <summary>Initializes a new <see cref="ConversationTimelineView"/>.</summary>
     public ConversationTimelineView()
@@ -33,7 +41,11 @@ public sealed partial class ConversationTimelineView : UserControl
         this.InitializeComponent();
         ComposerInput.AddHandler(KeyDownEvent, this.OnComposerKeyDown, RoutingStrategies.Tunnel);
         ComposerInput.AddHandler(TextBox.PastingFromClipboardEvent, this.OnComposerPastingFromClipboard, RoutingStrategies.Tunnel);
+        ComposerInput.AddHandler(InputElement.TextInputEvent, this.OnComposerTextInput, RoutingStrategies.Tunnel);
         ComposerInput.GotFocus += this.OnComposerGotFocus;
+        ComposerInput.TemplateApplied += this.OnComposerTemplateApplied;
+        ChannelMentionList.AddHandler(InputElement.TappedEvent, this.OnChannelMentionTapped);
+        this.SubscribeComposer();
         TimelineListBox.TemplateApplied += this.OnTimelineTemplateApplied;
         _smoothScroll = new SmoothWheelScrollBehavior(TimelineListBox);
         this.DetachedFromVisualTree += this.OnDetachedFromVisualTree;
@@ -45,13 +57,136 @@ public sealed partial class ConversationTimelineView : UserControl
     public void SetCompactMode(bool isCompact) => MobileBackButton.IsVisible = isCompact;
 
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
-        => _smoothScroll ??= new SmoothWheelScrollBehavior(TimelineListBox);
+    {
+        _smoothScroll ??= new SmoothWheelScrollBehavior(TimelineListBox);
+        this.SubscribeComposer();
+    }
 
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
         _smoothScroll?.Detach();
         _smoothScroll = null;
+        this.UnsubscribeComposer();
     }
+
+    private void SubscribeComposer()
+    {
+        _caretSubscription ??= ComposerInput.GetObservable(TextBox.CaretIndexProperty).Subscribe(new AnonymousObserver<int>(_ => this.PushCaret()));
+        _textSubscription ??= ComposerInput.GetObservable(TextBox.TextProperty).Subscribe(new AnonymousObserver<string?>(_ => this.PushCaret()));
+        this.SubscribePreedit(ComposerInput.FindDescendantOfType<TextPresenter>());
+    }
+
+    private void UnsubscribeComposer()
+    {
+        _caretSubscription?.Dispose();
+        _caretSubscription = null;
+        _textSubscription?.Dispose();
+        _textSubscription = null;
+        _preeditSubscription?.Dispose();
+        _preeditSubscription = null;
+    }
+
+    private void OnComposerTemplateApplied(object? sender, TemplateAppliedEventArgs e)
+    {
+        _preeditSubscription?.Dispose();
+        _preeditSubscription = null;
+        this.SubscribePreedit(e.NameScope.Find<TextPresenter>("PART_TextPresenter"));
+    }
+
+    private void SubscribePreedit(TextPresenter? presenter)
+    {
+        if (_preeditSubscription is not null)
+        {
+            return;
+        }
+
+        if (presenter is not null)
+        {
+            _preeditSubscription = presenter.GetObservable(TextPresenter.PreeditTextProperty).Subscribe(new AnonymousObserver<string?>(_ => this.SyncComposing()));
+        }
+    }
+
+    private void OnComposerTextInput(object? sender, TextInputEventArgs e) => this.SyncComposing();
+
+    private void PushCaret()
+    {
+        if (_acceptingMention)
+        {
+            return;
+        }
+
+        this.SyncComposing();
+        _attachedVm?.NotifyComposerCaretMoved(ComposerInput.CaretIndex);
+    }
+
+    private void SyncComposing()
+    {
+        bool composing = ComposerKeyboardBehavior.IsComposing(ComposerInput);
+        if (_attachedVm is not null && _attachedVm.ChannelMentionPicker.IsComposing != composing)
+        {
+            _attachedVm.ChannelMentionPicker.IsComposing = composing;
+            if (!composing)
+            {
+                this.PushCaret();
+            }
+        }
+    }
+
+    private void OnPickerStateChanged()
+    {
+        if (_attachedPicker is null)
+        {
+            return;
+        }
+
+        int index = _attachedPicker.SelectedIndex;
+        ChannelMentionList.SelectedIndex = index;
+        if (index >= 0)
+        {
+            ChannelMentionList.ScrollIntoView(index);
+        }
+    }
+
+    private void OnChannelMentionTapped(object? sender, TappedEventArgs e)
+    {
+        if (_attachedVm is null || (e.Source as Control)?.DataContext is not ChannelMentionCandidateViewModel row)
+        {
+            return;
+        }
+
+        int index = _attachedVm.ChannelMentionPicker.Candidates.IndexOf(row);
+        if (index >= 0 && this.AcceptMention(() => _attachedVm.TryAcceptChannelMentionAt(index)))
+        {
+            e.Handled = true;
+        }
+    }
+
+    private bool AcceptMention(Func<bool> accept)
+    {
+        if (_attachedVm is null)
+        {
+            return false;
+        }
+
+        _acceptingMention = true;
+        try
+        {
+            if (!accept())
+            {
+                return false;
+            }
+        }
+        finally
+        {
+            _acceptingMention = false;
+        }
+
+        this.AfterMentionAccepted(_attachedVm.ComposerCaretIndex);
+        return true;
+    }
+
+    private void AfterMentionAccepted(int caret)
+        => Dispatcher.UIThread.Post(() => ComposerInput.CaretIndex = Math.Clamp(caret, 0, ComposerInput.Text?.Length ?? 0), DispatcherPriority.Input);
 
     private void OnTimelineTemplateApplied(object? sender, TemplateAppliedEventArgs e)
     {
@@ -90,9 +225,20 @@ public sealed partial class ConversationTimelineView : UserControl
             _attachedVm.TimelineEntries.CollectionChanged -= this.OnTimelineEntriesChanged;
         }
 
+        if (_attachedPicker is not null)
+        {
+            _attachedPicker.PropertyChanged -= this.OnPickerPropertyChanged;
+            _attachedPicker.Candidates.CollectionChanged -= this.OnPickerCandidatesChanged;
+            _attachedPicker.IsComposing = false;
+            _attachedPicker = null;
+        }
+
         _attachedVm = this.DataContext as WorkspaceViewModel;
         if (_attachedVm is not null)
         {
+            _attachedPicker = _attachedVm.ChannelMentionPicker;
+            _attachedPicker.PropertyChanged += this.OnPickerPropertyChanged;
+            _attachedPicker.Candidates.CollectionChanged += this.OnPickerCandidatesChanged;
             _attachedVm.ScrollToBottomRequested += this.OnScrollToBottomRequested;
             _attachedVm.ScrollToEntryRequested += this.OnScrollToEntryRequested;
             _attachedVm.FocusComposerRequested += this.OnFocusComposerRequested;
@@ -100,6 +246,16 @@ public sealed partial class ConversationTimelineView : UserControl
             _attachedVm.TimelineEntries.CollectionChanged += this.OnTimelineEntriesChanged;
         }
     }
+
+    private void OnPickerPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ChannelMentionPickerViewModel.SelectedIndex))
+        {
+            this.OnPickerStateChanged();
+        }
+    }
+
+    private void OnPickerCandidatesChanged(object? sender, NotifyCollectionChangedEventArgs e) => this.OnPickerStateChanged();
 
     private void OnTimelineEntriesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
@@ -149,6 +305,8 @@ public sealed partial class ConversationTimelineView : UserControl
             return;
         }
 
+        this.SyncComposing();
+
         if (e.Key == Key.X
             && (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta))
             && e.KeyModifiers.HasFlag(KeyModifiers.Shift)
@@ -156,6 +314,15 @@ public sealed partial class ConversationTimelineView : UserControl
         {
             _attachedVm.ToggleFormattingToolbarCommand.Execute(null);
             e.Handled = true;
+            return;
+        }
+
+        if (ComposerKeyboardBehavior.TryRouteMentionPickerKey(
+            ComposerInput,
+            e,
+            _attachedVm.ChannelMentionPicker,
+            () => this.AcceptMention(_attachedVm.TryAcceptChannelMention)))
+        {
             return;
         }
 

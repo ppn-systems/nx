@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.Components.Behaviors;
 
@@ -23,6 +24,58 @@ public static class ComposerKeyboardBehavior
         ArgumentNullException.ThrowIfNull(textBox);
         TextPresenter? presenter = textBox.FindDescendantOfType<TextPresenter>();
         return presenter is not null && !string.IsNullOrEmpty(presenter.PreeditText);
+    }
+
+    /// <summary>
+    /// Routes Up/Down/Escape/Tab/Enter to the channel mention picker while it is open and no composition is active.
+    /// Returns <see langword="true"/> when the key was consumed.
+    /// </summary>
+    public static bool TryRouteMentionPickerKey(TextBox textBox, KeyEventArgs e, ChannelMentionPickerViewModel picker, Func<bool> accept)
+    {
+        if (e is not null && e.Key == Key.Back)
+        {
+            return false;
+        }
+
+        ArgumentNullException.ThrowIfNull(textBox);
+        ArgumentNullException.ThrowIfNull(e);
+        ArgumentNullException.ThrowIfNull(picker);
+        ArgumentNullException.ThrowIfNull(accept);
+
+        if (!picker.IsOpen || IsComposing(textBox))
+        {
+            return false;
+        }
+
+        if ((e.Key == Key.Down || e.Key == Key.Up) && picker.Candidates.Count > 0)
+        {
+            if (e.Key == Key.Down)
+            {
+                picker.MoveNext();
+            }
+            else
+            {
+                picker.MovePrevious();
+            }
+
+            e.Handled = true;
+            return true;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            picker.Close();
+            e.Handled = true;
+            return true;
+        }
+
+        if ((e.Key == Key.Tab || e.Key == Key.Enter) && (e.Key == Key.Tab || e.KeyModifiers == KeyModifiers.None) && accept())
+        {
+            e.Handled = true;
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>
