@@ -457,6 +457,17 @@ internal static class OmnichannelSql
         WHERE j.organization_id = $1 AND j.id = $2;
         """;
 
+    internal const string GetOutboundMentions = """
+        SELECT mn.provider_user_id, mn.offset_chars, mn.length_chars
+        FROM omni_outbound_job AS j
+        JOIN omni_message AS m
+          ON m.organization_id = j.organization_id AND m.id = j.message_id
+        JOIN omni_message_mention AS mn
+          ON mn.organization_id = j.organization_id AND mn.conversation_id = m.conversation_id AND mn.seq = m.seq
+        WHERE j.organization_id = $1 AND j.id = $2
+        ORDER BY mn.ordinal;
+        """;
+
     // ---- Media re-hosting ----
 
     internal const string GetMediaObject = $"""

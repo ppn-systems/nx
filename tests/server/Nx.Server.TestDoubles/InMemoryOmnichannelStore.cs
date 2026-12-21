@@ -784,6 +784,9 @@ public sealed class InMemoryOmnichannelStore :
     public Task<QuoteDispatch?> GetQuoteDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
+    public Task<IReadOnlyList<ChannelMention>> GetOutboundMentionsAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct)
+        => throw new NotSupportedException("Connector-only operation.");
+
     public Task<ActionDispatch?> GetActionDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 

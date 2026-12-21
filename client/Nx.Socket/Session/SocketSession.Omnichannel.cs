@@ -47,10 +47,11 @@ public sealed partial class SocketSession
         Guid conversationId,
         Guid clientMessageId,
         string body,
-        Guid? attachmentObjectId = null,
+        Guid? attachmentObjectId,
+        IReadOnlyList<ChannelMentionWire> mentions,
         CancellationToken ct = default)
         => this.RequestPooledAsync<SendChannelMessage, SendChannelMessageReply, SendChannelMessageOutcome>(
-            req => PopulateSendChannelMessage(req, conversationId, clientMessageId, body, attachmentObjectId),
+            req => PopulateSendChannelMessage(req, conversationId, clientMessageId, body, attachmentObjectId, mentions),
             static reply => new SendChannelMessageOutcome(reply.Status, reply.MessageId, reply.Seq, reply.CreatedAtUnixMs),
             ct);
 
@@ -125,12 +126,14 @@ public sealed partial class SocketSession
         req.MuteUntilUnixMs = muteUntilUnixMs;
     }
 
-    internal static void PopulateSendChannelMessage(SendChannelMessage req, Guid conversationId, Guid clientMessageId, string? body, Guid? attachmentObjectId)
+    internal static void PopulateSendChannelMessage(SendChannelMessage req, Guid conversationId, Guid clientMessageId, string? body, Guid? attachmentObjectId, IReadOnlyList<ChannelMentionWire> mentions)
     {
+        ArgumentNullException.ThrowIfNull(mentions);
         req.ConversationId = conversationId;
         req.ClientMessageId = clientMessageId;
         req.Body = body ?? string.Empty;
         req.AttachmentObjectId = attachmentObjectId ?? Guid.Empty;
+        req.Mentions = mentions.Count == 0 ? [] : [.. mentions];
     }
 
     internal static void PopulateReactMessage(ReactMessage req, Guid conversationId, Guid messageId, Reaction reaction)

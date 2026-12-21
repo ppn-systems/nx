@@ -257,6 +257,9 @@ public sealed class RecordingOutboundJobStore : IOutboundJobStore
     /// <summary>Releases of unstarted jobs.</summary>
     public List<IReadOnlyCollection<Guid>> Released { get; } = [];
 
+    /// <summary>Mentions stored per job id; a job without an entry has none.</summary>
+    public Dictionary<Guid, IReadOnlyList<ChannelMention>> Mentions { get; } = [];
+
     /// <summary>Seeds a claimable job and its dispatch.</summary>
     public void Seed(OutboundJobRecord job, OutboundDispatch dispatch)
     {
@@ -285,6 +288,10 @@ public sealed class RecordingOutboundJobStore : IOutboundJobStore
     /// <inheritdoc />
     public Task<QuoteDispatch?> GetQuoteDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
         => Task.FromResult<QuoteDispatch?>(null);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ChannelMention>> GetOutboundMentionsAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct)
+        => Task.FromResult(this.Mentions.GetValueOrDefault(jobId) ?? []);
 
     /// <inheritdoc />
     public Task CompleteOutboundJobAsync(OrganizationId organizationId, Guid jobId, string providerMessageId, string providerCliMessageId = "", CancellationToken ct = default)

@@ -36,6 +36,7 @@ public sealed class ClientGuardCoverageTests
     private static readonly Dictionary<string, string> s_clientLimits = new(StringComparer.Ordinal)
     {
         [$"{nameof(SendMessage)}.{nameof(SendMessage.MaxMentionIds)}"] = nameof(ComposerLimits.MaxMentions),
+        [$"{nameof(SendChannelMessage)}.{nameof(SendChannelMessage.MaxMentions)}"] = nameof(ComposerLimits.MaxChannelMentions),
         [$"{nameof(AddRoomMembers)}.{nameof(AddRoomMembers.MaxMemberIds)}"] = nameof(ComposerLimits.MaxMembersPerRequest),
         [$"{nameof(CreateChannel)}.{nameof(CreateChannel.MaxInitialMemberIds)}"] = nameof(ComposerLimits.MaxMembersPerRequest),
         [$"{nameof(SetRoomConversationLabels)}.{nameof(SetRoomConversationLabels.MaxLabelIds)}"] = nameof(ComposerLimits.MaxLabelsPerRoom),
@@ -59,7 +60,6 @@ public sealed class ClientGuardCoverageTests
         ["RoutingSettingsWire.MaxAgents"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
         ["RoutingSettingsWire.MaxWorkingDays"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
         ["QuickReplyWire.MaxAttachmentObjectIds"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
-        [$"{nameof(SendChannelMessage)}.{nameof(SendChannelMessage.MaxMentions)}"] = "no client producer yet: the composer mention picker (prompt 339) adds the ComposerLimits guard and removes this exemption",
     };
 
     [Fact]

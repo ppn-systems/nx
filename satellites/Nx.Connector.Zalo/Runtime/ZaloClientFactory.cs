@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Omnichannel;
 using Zalo.Net;
+using Zalo.Net.Auth;
 using Zalo.Net.Contracts;
 using Zalo.Net.Endpoints;
 
@@ -25,6 +26,9 @@ internal interface IZaloSessionApi
     Task<ZaloSession> LoginWithSessionAsync(ZaloSessionMaterial material, IWebProxy? proxy, CancellationToken ct);
 
     Task<ZaloSendResult> SendTextAsync(ZaloSession session, string threadId, ZaloThreadType threadType, string text, CancellationToken ct);
+
+    /// <summary>Sends group text with explicit @mentions; the list is never empty.</summary>
+    Task<ZaloSendResult> SendMentionTextAsync(ZaloSession session, string threadId, ZaloThreadType threadType, string text, IReadOnlyList<ZaloMention> mentions, CancellationToken ct);
 
     Task<ZaloSendResult> SendImageAsync(ZaloSession session, string threadId, ZaloThreadType threadType, byte[] bytes, string fileName, string? caption, CancellationToken ct);
 
@@ -67,6 +71,16 @@ internal sealed class ZaloSessionApi : IZaloSessionApi
 
     public Task<ZaloSendResult> SendTextAsync(ZaloSession session, string threadId, ZaloThreadType threadType, string text, CancellationToken ct)
         => ZaloWebClient.SendTextAsync(session, threadId, threadType, text, ct);
+
+    // The facade has no mention overload: the same session object feeds Zalo.Net's own HTTP client so cookies are shared with plain sends.
+    public async Task<ZaloSendResult> SendMentionTextAsync(ZaloSession session, string threadId, ZaloThreadType threadType, string text, IReadOnlyList<ZaloMention> mentions, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(mentions);
+        using ZaloHttpClient http = new(session.Material.UserAgent, CookieStore.ForMaterial(session.Material), session.Proxy);
+        (string msgId, string cliMsgId) = await MessageApis.SendTextAsync(http, session, threadId, threadType, text, ct, mentions).ConfigureAwait(false);
+        return new ZaloSendResult(msgId, cliMsgId);
+    }
 
     public Task<ZaloSendResult> SendImageAsync(ZaloSession session, string threadId, ZaloThreadType threadType, byte[] bytes, string fileName, string? caption, CancellationToken ct)
         => ZaloWebClient.SendAttachmentAsync(session, threadId, threadType, bytes, fileName, caption, ct);
