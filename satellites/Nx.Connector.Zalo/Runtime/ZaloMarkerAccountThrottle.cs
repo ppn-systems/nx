@@ -72,8 +72,7 @@ internal sealed class ZaloMarkerAccountThrottle
         // Zalo.Net reports a throttled call as "HTTP <status> ..." text; anchoring on "HTTP " keeps an unrelated number from
         // being read as a throttle (which would release the row without consuming an attempt). The status comes from the framework enum.
         string message = exception.Message;
-        return message.Contains(s_throttleText, StringComparison.Ordinal)
-            || message.Contains("too many requests", StringComparison.OrdinalIgnoreCase);
+        return message.Contains(s_throttleText, StringComparison.Ordinal);
     }
 
     private sealed class BlockState

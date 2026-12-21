@@ -10,9 +10,9 @@ namespace Nx.Domain.Omnichannel;
 
 /// <summary>
 /// Pure reconcile rules of the provider pull: turns the provider's pin, mute and manual-unread lists into changes of the local
-/// markers. A local change that is pending or newer than the read always wins. An empty provider list never clears a local
-/// marker, because the provider client returns an empty list when it cannot parse an answer; the last marker cleared in the
-/// provider app therefore converges on the next Nx edit (a follow-up may confirm an empty result on two consecutive passes).
+/// markers. A local change that is pending or newer than the read always wins. An empty provider list clears a local marker only
+/// when the caller confirmed it on two consecutive successful reads (the per-kind <c>...EmptyConfirmed</c> flags of the snapshot),
+/// because the provider client returns an empty list when it cannot parse an answer. The reconciler stays pure: it keeps no state.
 /// </summary>
 public static class ConversationMarkerReconciler
 {
@@ -48,24 +48,24 @@ public static class ConversationMarkerReconciler
 
             if (!state.PinPending)
             {
-                PlanPin(state, provider.PinnedThreadIds, changes);
+                PlanPin(state, provider.PinnedThreadIds, provider.PinnedEmptyConfirmed, changes);
             }
 
             if (!state.MutePending)
             {
-                PlanMute(state, provider.MutedUntilByThreadId, now, changes);
+                PlanMute(state, provider.MutedUntilByThreadId, provider.MutedEmptyConfirmed, now, changes);
             }
 
             if (!state.ManualUnreadPending)
             {
-                PlanUnread(state, provider.UnreadThreadIds, changes);
+                PlanUnread(state, provider.UnreadThreadIds, provider.UnreadEmptyConfirmed, changes);
             }
         }
 
         return changes.Count == 0 ? Array.Empty<ConversationMarkerPulledChange>() : changes;
     }
 
-    private static void PlanPin(ConversationMarkerLocalState state, IReadOnlySet<string>? pinned, List<ConversationMarkerPulledChange> changes)
+    private static void PlanPin(ConversationMarkerLocalState state, IReadOnlySet<string>? pinned, bool confirmedEmpty, List<ConversationMarkerPulledChange> changes)
     {
         if (pinned is null)
         {
@@ -73,7 +73,7 @@ public static class ConversationMarkerReconciler
         }
 
         bool desired = pinned.Contains(state.ProviderThreadId);
-        if (desired == state.Pinned || (!desired && pinned.Count == 0))
+        if (desired == state.Pinned || (!desired && pinned.Count == 0 && !confirmedEmpty))
         {
             return;
         }
@@ -81,7 +81,7 @@ public static class ConversationMarkerReconciler
         changes.Add(new ConversationMarkerPulledChange(state.ConversationId, ConversationMarkerChange.Pin(desired)));
     }
 
-    private static void PlanUnread(ConversationMarkerLocalState state, IReadOnlySet<string>? unread, List<ConversationMarkerPulledChange> changes)
+    private static void PlanUnread(ConversationMarkerLocalState state, IReadOnlySet<string>? unread, bool confirmedEmpty, List<ConversationMarkerPulledChange> changes)
     {
         if (unread is null)
         {
@@ -89,7 +89,7 @@ public static class ConversationMarkerReconciler
         }
 
         bool desired = unread.Contains(state.ProviderThreadId);
-        if (desired == state.ManualUnread || (!desired && unread.Count == 0))
+        if (desired == state.ManualUnread || (!desired && unread.Count == 0 && !confirmedEmpty))
         {
             return;
         }
@@ -100,6 +100,7 @@ public static class ConversationMarkerReconciler
     private static void PlanMute(
         ConversationMarkerLocalState state,
         IReadOnlyDictionary<string, DateTimeOffset>? muted,
+        bool confirmedEmpty,
         DateTimeOffset now,
         List<ConversationMarkerPulledChange> changes)
     {
@@ -122,7 +123,7 @@ public static class ConversationMarkerReconciler
             return;
         }
 
-        if (localActive && muted.Count > 0)
+        if (localActive && (muted.Count > 0 || confirmedEmpty))
         {
             changes.Add(new ConversationMarkerPulledChange(state.ConversationId, ConversationMarkerChange.Unmute()));
         }

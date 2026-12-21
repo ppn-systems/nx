@@ -250,6 +250,124 @@ public sealed class ZaloConversationMarkerPullerTests
         throw new OperationCanceledException(cts.Token);
     }
 
+    private void LocalMarked(Guid account, Guid conversation)
+        => _ = _store.ReadMarkerStatesAsync(_organization, account, Arg.Any<CancellationToken>()).Returns(
+            new ConversationMarkerLocalSnapshot(
+                _readAt,
+                [new ConversationMarkerLocalState { ConversationId = conversation, ProviderThreadId = Thread, ConversationKind = ChannelConversationKind.Direct, Pinned = true, MutedUntil = ConversationMarkerPolicy.MuteForever, ManualUnread = true }]));
+
+    private List<IReadOnlyList<ConversationMarkerPulledChange>> Applied()
+        => [.. _store.ReceivedCalls()
+            .Where(static c => c.GetMethodInfo().Name == nameof(IConversationMarkerPullStore.ApplyPulledMarkersAsync))
+            .Select(static c => (IReadOnlyList<ConversationMarkerPulledChange>)c.GetArguments()[2]!)];
+
+    private static void AssertAllCleared(IReadOnlyList<ConversationMarkerPulledChange> changes)
+    {
+        Assert.Equal(3, changes.Count);
+        Assert.All(changes, static c => Assert.False(c.Change.Enabled));
+        Assert.Contains(changes, static c => c.Change.Kind == ConversationMarkerKind.Pin);
+        Assert.Contains(changes, static c => c.Change.Kind == ConversationMarkerKind.Mute);
+        Assert.Contains(changes, static c => c.Change.Kind == ConversationMarkerKind.ManualUnread);
+    }
+
+    [Fact]
+    public async Task EmptyLists_ClearOnlyOnTheSecondConsecutiveSuccessfulPass()
+    {
+        this.LocalMarked(_account, _conversation);
+        this.ProviderReturns([], [], []);
+
+        await this.RunAsync();
+        Assert.Empty(this.Applied());
+
+        _time.Advance(ConversationMarkerPolicy.PullInterval);
+        await this.RunAsync();
+        IReadOnlyList<ConversationMarkerPulledChange> applied = Assert.Single(this.Applied());
+        AssertAllCleared(applied);
+        _ = await _store.Received(1).ApplyPulledMarkersAsync(_organization, _account, Arg.Any<IReadOnlyList<ConversationMarkerPulledChange>>(), _readAt, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task NonEmptyReadBetween_ResetsTheConfirmation()
+    {
+        this.LocalMarked(_account, _conversation);
+        this.ProviderReturns([], [], []);
+        await this.RunAsync();
+        this.ProviderReturns([Thread], [new ZaloMutedConversation(Thread, false, -1)], [new ZaloUnreadMark(Thread, false, string.Empty, string.Empty)]);
+        _time.Advance(ConversationMarkerPolicy.PullInterval);
+        await this.RunAsync();
+        this.ProviderReturns([], [], []);
+        _time.Advance(ConversationMarkerPolicy.PullInterval);
+        await this.RunAsync();
+        Assert.Empty(this.Applied());
+
+        _time.Advance(ConversationMarkerPolicy.PullInterval);
+        await this.RunAsync();
+        AssertAllCleared(Assert.Single(this.Applied()));
+    }
+
+    [Fact]
+    public async Task FailedReadBetween_ResetsTheConfirmation_AndNeverClears()
+    {
+        this.LocalMarked(_account, _conversation);
+        this.ProviderReturns([], [], []);
+        await this.RunAsync();
+
+        _ = _api.GetMutedAsync(default!, default).ReturnsForAnyArgs(Task.FromException<IReadOnlyList<ZaloMutedConversation>>(new InvalidOperationException("boom")));
+        _time.Advance(ConversationMarkerPolicy.PullInterval);
+        await this.RunAsync();
+        Assert.Empty(this.Applied());
+
+        this.ProviderReturns([], [], []);
+        _time.Advance(ConversationMarkerPolicy.PullInterval);
+        await this.RunAsync();
+        Assert.Empty(this.Applied());
+    }
+
+    [Fact]
+    public async Task NewSessionObject_ResetsTheConfirmation()
+    {
+        this.LocalMarked(_account, _conversation);
+        this.ProviderReturns([], [], []);
+        await this.RunAsync();
+
+        _session = TestData.Session(TestData.Material(Uid));
+        await this.RunAsync();
+
+        Assert.Empty(this.Applied());
+    }
+
+    [Fact]
+    public async Task ConfirmationIsPerKind()
+    {
+        this.LocalMarked(_account, _conversation);
+        this.ProviderReturns([], [new ZaloMutedConversation(Thread, false, -1)], [new ZaloUnreadMark(Thread, false, string.Empty, string.Empty)]);
+        await this.RunAsync();
+        _time.Advance(ConversationMarkerPolicy.PullInterval);
+        await this.RunAsync();
+
+        IReadOnlyList<ConversationMarkerPulledChange> applied = Assert.Single(this.Applied());
+        ConversationMarkerPulledChange change = Assert.Single(applied);
+        Assert.Equal(ConversationMarkerKind.Pin, change.Change.Kind);
+        Assert.False(change.Change.Enabled);
+    }
+
+    [Fact]
+    public async Task ConfirmationIsPerAccount()
+    {
+        Guid other = Guid.CreateVersion7();
+        ZaloSession otherSession = TestData.Session(TestData.Material("uid-2"));
+        _ = _accounts.GetChannelAccountAsync(_organization, other, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, other));
+        _ = _sessions.GetSession(other).Returns(otherSession);
+        this.LocalMarked(_account, _conversation);
+        this.LocalMarked(other, Guid.CreateVersion7());
+        this.ProviderReturns([], [], []);
+
+        await this.RunAsync();
+        await this.RunAsync(other);
+
+        Assert.Empty(this.Applied());
+    }
+
     private void ProviderReturns(IReadOnlyList<string> pinned, IReadOnlyList<ZaloMutedConversation> muted, IReadOnlyList<ZaloUnreadMark> unread)
     {
         _ = _api.GetPinnedAsync(default!, default).ReturnsForAnyArgs(Task.FromResult(pinned));
@@ -257,9 +375,11 @@ public sealed class ZaloConversationMarkerPullerTests
         _ = _api.GetUnreadMarksAsync(default!, default).ReturnsForAnyArgs(Task.FromResult(unread));
     }
 
-    private async Task RunAsync()
+    private Task RunAsync() => this.RunAsync(_account);
+
+    private async Task RunAsync(Guid account)
     {
-        Task pass = _puller.ProcessAccountAsync(_organization, _account, CancellationToken.None);
+        Task pass = _puller.ProcessAccountAsync(_organization, account, CancellationToken.None);
         for (int i = 0; i < 2000 && !pass.IsCompleted; i++)
         {
             await Task.Yield();

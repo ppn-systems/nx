@@ -20,7 +20,8 @@ namespace Nx.Connector.Zalo.Runtime;
 /// Pulls the pin, mute and manual-unread markers of one account from Zalo into Nx: on the first pass after a (re)connect and then
 /// every <see cref="ConversationMarkerPolicy.PullInterval"/>. The local states are read first (fixing the database read time), the
 /// provider lists after, and a failure of any call applies nothing. A throttling signal pauses the account through the throttle it
-/// shares with the push flusher. No thread id, uid or name is logged.
+/// shares with the push flusher. An empty provider list clears a local marker only after two consecutive fully successful passes
+/// read it empty (counted in memory per account and kind; a failed pass, a block or a new session resets the count). No thread id, uid or name is logged.
 /// </summary>
 internal sealed class ZaloConversationMarkerPuller
 {
@@ -88,6 +89,11 @@ internal sealed class ZaloConversationMarkerPuller
             }
 
             PullState state = _states.GetOrAdd(channelAccountId, static _ => new PullState());
+            if (!ReferenceEquals(state.LastSession, session))
+            {
+                state.ResetEmptyReads();
+            }
+
             DateTimeOffset now = _time.GetUtcNow();
             if (ReferenceEquals(state.LastSession, session) && now < state.NextAt)
             {
@@ -108,10 +114,15 @@ internal sealed class ZaloConversationMarkerPuller
         }
     }
 
+    private static int NextEmptyReads(int previous, int listCount) => listCount == 0 ? Math.Min(previous + 1, 2) : 0;
+
     private static ConversationMarkerProviderSnapshot BuildSnapshot(
         IReadOnlyList<string> pinned,
         IReadOnlyList<ZaloMutedConversation> muted,
-        IReadOnlyList<ZaloUnreadMark> unread)
+        IReadOnlyList<ZaloUnreadMark> unread,
+        bool pinnedEmptyConfirmed,
+        bool mutedEmptyConfirmed,
+        bool unreadEmptyConfirmed)
     {
         HashSet<string> pinnedIds = new(pinned, StringComparer.Ordinal);
         Dictionary<string, DateTimeOffset> mutedIds = new(StringComparer.Ordinal);
@@ -128,7 +139,7 @@ internal sealed class ZaloConversationMarkerPuller
             _ = unreadIds.Add(mark.ThreadId);
         }
 
-        return new ConversationMarkerProviderSnapshot(pinnedIds, mutedIds, unreadIds);
+        return new ConversationMarkerProviderSnapshot(pinnedIds, mutedIds, unreadIds, pinnedEmptyConfirmed, mutedEmptyConfirmed, unreadEmptyConfirmed);
     }
 
     private async Task PullAsync(
@@ -153,20 +164,30 @@ internal sealed class ZaloConversationMarkerPuller
 
             _throttle.Clear(channelAccountId);
             DateTimeOffset now = _time.GetUtcNow();
-            IReadOnlyList<ConversationMarkerPulledChange> changes = ConversationMarkerReconciler.Plan(local, BuildSnapshot(pinned, muted, unread), capabilities, now);
+            int nextPinned = NextEmptyReads(state.EmptyPinnedReads, pinned.Count);
+            int nextMuted = NextEmptyReads(state.EmptyMutedReads, muted.Count);
+            int nextUnread = NextEmptyReads(state.EmptyUnreadReads, unread.Count);
+            ConversationMarkerProviderSnapshot snapshot = BuildSnapshot(pinned, muted, unread, nextPinned >= 2, nextMuted >= 2, nextUnread >= 2);
+            IReadOnlyList<ConversationMarkerPulledChange> changes = ConversationMarkerReconciler.Plan(local, snapshot, capabilities, now);
             int changed = 0;
             if (changes.Count > 0)
             {
                 changed = await _store.ApplyPulledMarkersAsync(organizationId, channelAccountId, changes, local.ReadAt, ct).ConfigureAwait(false);
             }
 
+            state.EmptyPinnedReads = nextPinned;
+            state.EmptyMutedReads = nextMuted;
+            state.EmptyUnreadReads = nextUnread;
             state.Failures = 0;
             state.NextAt = now + ConversationMarkerPolicy.PullInterval;
             _logger.MarkerPulled(channelAccountId, changed);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
-            // Fault barrier of the pass: nothing was applied; the account is retried later.
+            // Fault barrier of the pass: nothing was applied; the account is retried later, and a failed pass never counts toward a confirmation.
+            state.EmptyPinnedReads = 0;
+            state.EmptyMutedReads = 0;
+            state.EmptyUnreadReads = 0;
             DateTimeOffset now = _time.GetUtcNow();
             if (ZaloMarkerAccountThrottle.LooksLikeBlock(ex))
             {
@@ -203,5 +224,18 @@ internal sealed class ZaloConversationMarkerPuller
         public DateTimeOffset NextAt { get; set; }
 
         public int Failures { get; set; }
+
+        public int EmptyPinnedReads { get; set; }
+
+        public int EmptyMutedReads { get; set; }
+
+        public int EmptyUnreadReads { get; set; }
+
+        public void ResetEmptyReads()
+        {
+            this.EmptyPinnedReads = 0;
+            this.EmptyMutedReads = 0;
+            this.EmptyUnreadReads = 0;
+        }
     }
 }

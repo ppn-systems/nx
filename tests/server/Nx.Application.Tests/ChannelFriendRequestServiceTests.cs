@@ -619,6 +619,26 @@ public sealed class ChannelFriendRequestServiceTests
     }
 
     [Fact]
+    public async Task CompleteUndo_ExpiredBranchRequiresAFailedRow()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        DateTimeOffset now = _time.GetUtcNow();
+        Guid sentA = this.SeedSent(s_organizationA, s_zalo, "uid-e1", now - TimeSpan.FromHours(1));
+        ChannelFriendRequestStarted undoA = await service.StartUndoAsync(Agent(), s_zalo, sentA).ConfigureAwait(true);
+        Assert.True(await _friends.SetOutcomeAsync(s_organizationA, undoA.RequestId, ChannelFriendRequestStatus.Withdrawn, null, ChannelFriendRequestPolicy.ExpiredErrorCode, now).ConfigureAwait(true));
+
+        Assert.False(await _friends.CompleteUndoAsync(s_organizationA, undoA.RequestId, now).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendRequestStatus.Sent, (await _friends.GetAsync(s_organizationA, sentA).ConfigureAwait(true))!.Status);
+
+        Guid sentB = this.SeedSent(s_organizationA, s_zalo, "uid-e2", now - TimeSpan.FromHours(1));
+        ChannelFriendRequestStarted undoB = await service.StartUndoAsync(Agent(), s_zalo, sentB).ConfigureAwait(true);
+        Assert.True(await _friends.SetOutcomeAsync(s_organizationA, undoB.RequestId, ChannelFriendRequestStatus.Failed, null, ChannelFriendRequestPolicy.ExpiredErrorCode, now).ConfigureAwait(true));
+
+        Assert.True(await _friends.CompleteUndoAsync(s_organizationA, undoB.RequestId, now).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendRequestStatus.Withdrawn, (await _friends.GetAsync(s_organizationA, sentB).ConfigureAwait(true))!.Status);
+    }
+
+    [Fact]
     public async Task Undo_DoesNotRefundTheDailyCap()
     {
         await this.SeedAsync().ConfigureAwait(true);
