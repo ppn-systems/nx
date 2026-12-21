@@ -132,7 +132,7 @@ internal static partial class ChannelKindUsageScanner
             return true;
         }
 
-        return before.EndsWith(':') && IsTernaryElseArm(before);
+        return before.EndsWith(':') && IsTernaryElseArm(MaskLiteralsAndComments(before));
     }
 
     // "flag\n    ? other\n    : ChannelKind.X": walk back over the whole expression (any number of lines) looking for the "?" that owns this ":".
@@ -171,6 +171,75 @@ internal static partial class ChannelKindUsageScanner
         }
 
         return false;
+    }
+
+    // Blanks the content of string, verbatim/interpolated string, char literals and comments (same length, quotes kept) so brackets, "," and ";" inside them are not read as code.
+    private static string MaskLiteralsAndComments(string text)
+    {
+        char[] result = text.ToCharArray();
+        int i = 0;
+        while (i < text.Length)
+        {
+            char c = text[i];
+            if (c == '/' && i + 1 < text.Length && text[i + 1] == '/')
+            {
+                while (i < text.Length && text[i] != '\n')
+                {
+                    result[i++] = ' ';
+                }
+            }
+            else if (c == '/' && i + 1 < text.Length && text[i + 1] == '*')
+            {
+                int close = text.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                int stop = close < 0 ? text.Length : close + 2;
+                for (; i < stop; i++)
+                {
+                    if (text[i] != '\n')
+                    {
+                        result[i] = ' ';
+                    }
+                }
+            }
+            else if (c == '"' || c == '\'')
+            {
+                bool verbatim = c == '"' && i > 0 && (text[i - 1] == '@' || (i > 1 && text[i - 1] == '$' && text[i - 2] == '@') || (i > 1 && text[i - 1] == '@' && text[i - 2] == '$'));
+                i++;
+                while (i < text.Length)
+                {
+                    if (text[i] == c)
+                    {
+                        if (verbatim && i + 1 < text.Length && text[i + 1] == c)
+                        {
+                            result[i++] = ' ';
+                            result[i++] = ' ';
+                            continue;
+                        }
+
+                        break;
+                    }
+
+                    if (!verbatim && text[i] == '\\' && i + 1 < text.Length)
+                    {
+                        result[i++] = ' ';
+                    }
+
+                    if (text[i] != '\n')
+                    {
+                        result[i] = ' ';
+                    }
+
+                    i++;
+                }
+
+                i++;
+            }
+            else
+            {
+                i++;
+            }
+        }
+
+        return new string(result);
     }
 
     // A conditional "?" has whitespace on both sides; "??", "?.", "?[" and a nullable type "ChannelKind?" do not.
