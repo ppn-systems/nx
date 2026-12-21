@@ -182,6 +182,12 @@ public sealed class ChannelKindSwitchGuardTests
     [InlineData("if (row is { Kind: ChannelKind.ZaloPersonal }) {}")]
     [InlineData("if (row is { ExternalChannel: ChannelKind.FacebookPage }) {}")]
     [InlineData("if (row is { Id: 1, Kind: ChannelKind.ZaloPersonal }) {}")]
+    [InlineData("bool b = x == (short)ChannelKind.FacebookPage;")]
+    [InlineData("bool b = (byte)kind != (byte)ChannelKind.ZaloPersonal;")]
+    [InlineData("bool b = Equals(kind, ChannelKind.ZaloPersonal);")]
+    [InlineData("bool b = object.Equals(kind, ChannelKind.ZaloPersonal);")]
+    [InlineData("bool b = kinds.Contains(ChannelKind.FacebookPage);")]
+    [InlineData("int i = Array.IndexOf(kinds, ChannelKind.FacebookPage);")]
     public void ChannelKindUsageScanner_DetectsEveryComparisonShape(string fixture)
     {
         ArgumentNullException.ThrowIfNull(fixture);
@@ -193,11 +199,23 @@ public sealed class ChannelKindSwitchGuardTests
     [InlineData("public ChannelKind ChannelKind { get; init; } = ChannelKind.ZaloPersonal;")]
     [InlineData("public override ChannelKind Kind => ChannelKind.ZaloPersonal;")]
     [InlineData("Foo(kind: ChannelKind.FacebookPage);")]
+    [InlineData("Add(registry, (short)ChannelKind.FacebookPage);")]
+    [InlineData("new ChannelPresentation(ChannelKind.ZaloPersonal, \"k\")")]
     [InlineData("// ChannelKind")]
     public void ChannelKindUsageScanner_IgnoresPlainAssignments(string fixture)
     {
         ArgumentNullException.ThrowIfNull(fixture);
         Assert.False(ChannelKindUsageScanner.HasComparison(fixture), fixture);
+    }
+
+    [Theory]
+    [InlineData("using static Nx.Contracts.Omnichannel.ChannelKind;", true)]
+    [InlineData("using Kind = Nx.Contracts.Omnichannel.ChannelKind;", true)]
+    [InlineData("using Nx.Contracts.Omnichannel;", false)]
+    public void ChannelKindUsageScanner_DetectsMemberImports(string fixture, bool expected)
+    {
+        ArgumentNullException.ThrowIfNull(fixture);
+        Assert.Equal(expected, ChannelKindUsageScanner.HasMemberImport(fixture));
     }
 
     private static void AssertScannedChannelKind(string[] files)

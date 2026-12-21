@@ -84,6 +84,7 @@ internal static class OmnichannelDataReaderMapper
                 MutedUntil = await reader.ReadNullableDateTimeOffsetAsync(26, ct).ConfigureAwait(false),
                 ManualUnread = reader.GetBoolean(27),
             },
+            ChannelKind = (ChannelKind)(byte)reader.GetInt16(28),
         };
     }
 

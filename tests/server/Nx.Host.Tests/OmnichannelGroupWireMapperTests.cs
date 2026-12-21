@@ -32,6 +32,25 @@ public sealed class OmnichannelGroupWireMapperTests
         Assert.Equal("Lan", wire.SenderDisplayName);
     }
 
+    [Theory]
+    [InlineData(ChannelKind.ZaloPersonal)]
+    [InlineData(ChannelKind.FacebookPage)]
+    public void ToWire_ConversationSummary_CarriesTheSummaryChannelKind(ChannelKind kind)
+    {
+        ConversationWire wire = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Direct, 0) with { ChannelKind = kind });
+
+        Assert.Equal(kind, wire.Channel);
+    }
+
+    [Fact]
+    public void ToWire_ConversationSummary_WithoutAKind_IsNotLabelledAPlatform()
+    {
+        ConversationWire wire = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Direct, 0));
+
+        Assert.Equal(default, wire.Channel);
+        Assert.NotEqual(ChannelKind.ZaloPersonal, wire.Channel);
+    }
+
     [Fact]
     public void ToWire_Conversation_CarriesKindAndMemberCount()
     {

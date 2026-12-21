@@ -4,17 +4,23 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace Nx.Architecture.Tests;
 
 /// <summary>Shared detector for comparisons against a <c>ChannelKind</c> member, used by the architecture guards.</summary>
-internal static class ChannelKindUsageScanner
+internal static partial class ChannelKindUsageScanner
 {
     private const string Marker = "ChannelKind.";
 
     private static readonly string[] s_symbolBefore = ["==", "!=", "<=", ">=", "<", ">"];
     private static readonly string[] s_wordBefore = ["is", "not", "or", "and", "case"];
     private static readonly string[] s_symbolAfter = ["==", "!=", "<", ">", "=>", ".Equals("];
+    private static readonly string[] s_comparingCalls = ["Equals", "Contains", "IndexOf", "LastIndexOf", "Compare", "CompareTo"];
+
+    // "using static ...ChannelKind;" and "using Alias = ...ChannelKind;" make every member reachable without the "ChannelKind." marker.
+    [GeneratedRegex(@"^\s*(?:global\s+)?using\s+(?:static\s+[\w.]*\bChannelKind|\w+\s*=\s*[\w.]*\bChannelKind)\s*;", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex MemberImportPattern();
 
     /// <summary>True when any <c>ChannelKind.Member</c> in <paramref name="text"/> is compared, pattern-matched or used as a branch arm.</summary>
     public static bool HasComparison(string text)
@@ -39,6 +45,10 @@ internal static class ChannelKindUsageScanner
         return false;
     }
 
+    /// <summary>True when <paramref name="text"/> imports the members of <c>ChannelKind</c> (<c>using static</c>) or aliases the enum.</summary>
+    public static bool HasMemberImport(string text)
+        => MemberImportPattern().IsMatch(text);
+
     /// <summary>Every <c>*.cs</c> file under the given repository-relative roots, excluding build output.</summary>
     public static string[] EnumerateSourceFiles(params string[] relativeRoots)
         => EnumerateFiles("*.cs", relativeRoots);
@@ -60,7 +70,7 @@ internal static class ChannelKindUsageScanner
 
     private static bool IsComparison(string text, int index, int end)
     {
-        string before = text[..index].TrimEnd();
+        string before = StripTrailingCasts(text[..index].TrimEnd());
         string after = text[end..].TrimStart();
 
         foreach (string symbol in s_symbolBefore)
@@ -112,6 +122,11 @@ internal static class ChannelKindUsageScanner
             return true;
         }
 
+        if (IsComparingCallArgument(before))
+        {
+            return true;
+        }
+
         if (before.EndsWith(':') && IsPropertyPatternMember(before))
         {
             return true;
@@ -121,6 +136,107 @@ internal static class ChannelKindUsageScanner
         {
             int lineStart = text.LastIndexOf('\n', index) + 1;
             return text.AsSpan(lineStart, index - lineStart).Contains(" ? ".AsSpan(), StringComparison.Ordinal);
+        }
+
+        return false;
+    }
+
+    // "(short)", "(byte)", "(Nx.Contracts.Omnichannel.ChannelKind)" directly before the member: drop them so the operator behind them is seen.
+    private static string StripTrailingCasts(string before)
+    {
+        while (before.EndsWith(')'))
+        {
+            int depth = 0;
+            int open = -1;
+            for (int i = before.Length - 1; i >= 0; i--)
+            {
+                if (before[i] == ')')
+                {
+                    depth++;
+                }
+                else if (before[i] == '(' && --depth == 0)
+                {
+                    open = i;
+                    break;
+                }
+            }
+
+            if (open < 0 || !IsTypeName(before.AsSpan(open + 1, before.Length - open - 2)))
+            {
+                return before;
+            }
+
+            // "Foo(int)" or "if (int)" is a call or a statement head, not a cast.
+            string head = before[..open].TrimEnd();
+            if (head.Length > 0 && (char.IsLetterOrDigit(head[^1]) || head[^1] == '_' || head[^1] == ')'))
+            {
+                return before;
+            }
+
+            before = head;
+        }
+
+        return before;
+    }
+
+    private static bool IsTypeName(ReadOnlySpan<char> span)
+    {
+        span = span.Trim();
+        if (span.IsEmpty)
+        {
+            return false;
+        }
+
+        foreach (char c in span)
+        {
+            if (!(char.IsLetterOrDigit(c) || c is '_' or '.' or '?' or '<' or '>' or '[' or ']'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // "Equals(a, ChannelKind.X)" / "list.Contains(ChannelKind.X)" / "Array.IndexOf(kinds, ChannelKind.X)": the nearest unmatched "(" belongs to a comparing call.
+    private static bool IsComparingCallArgument(string before)
+    {
+        int depth = 0;
+        for (int i = before.Length - 1; i >= 0; i--)
+        {
+            char c = before[i];
+            if (c is ')' or ']' or '}')
+            {
+                depth++;
+            }
+            else if (c is '(' or '[' or '{')
+            {
+                if (depth > 0)
+                {
+                    depth--;
+                    continue;
+                }
+
+                if (c != '(')
+                {
+                    return false;
+                }
+
+                string head = before[..i].TrimEnd();
+                foreach (string call in s_comparingCalls)
+                {
+                    if (EndsWithWord(head, call))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+            else if (c == ';')
+            {
+                return false;
+            }
         }
 
         return false;

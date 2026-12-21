@@ -1183,6 +1183,7 @@ public sealed class InMemoryOmnichannelStore :
             UnreadCount = messages.Count(m => m.Direction == MessageDirection.Inbound && m.Seq > lastRead),
             LastMessagePreview = last is null ? string.Empty : last.Body[..Math.Min(120, last.Body.Length)],
             HasPhone = _contactPhones.ContainsKey((conversation.OrganizationId, conversation.ContactId)),
+            ChannelKind = _accounts.TryGetValue((conversation.OrganizationId, conversation.ChannelAccountId), out ChannelAccountRecord? account) ? account.Kind : default,
         };
     }
 

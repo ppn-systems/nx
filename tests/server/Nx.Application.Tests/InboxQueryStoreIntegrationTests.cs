@@ -305,12 +305,32 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
                 Assert.Equal(single.HasPhone, row.HasPhone);
                 Assert.Equal(single.LastOutboundAt, row.LastOutboundAt);
                 Assert.Equal(single.TagIds, row.TagIds);
+                Assert.Equal(single.ChannelKind, row.ChannelKind);
             }
         }
 
         OrganizationId other = await this.SeedOrganizationAsync("rowsparity-other").ConfigureAwait(true);
         Assert.Empty(await _query!.GetRowsAsync(other, MemberId.Empty, ids).ConfigureAwait(true));
         Assert.Empty(await _query.GetRowsAsync(f.Organization, MemberId.Empty, [Guid.CreateVersion7()]).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task GetRows_AndGetConversationSummary_CarryTheKindOfTheConversationsChannelAccount()
+    {
+        OrganizationId organization = await this.SeedOrganizationAsync("rowskind").ConfigureAwait(true);
+        Guid zalo = await this.NewAccountAsync(organization).ConfigureAwait(true);
+        Guid messenger = await this.NewAccountAsync(organization, ChannelKind.FacebookPage).ConfigureAwait(true);
+        Guid zaloConversation = await this.ReceiveAsync(organization, zalo, "tz", "uz", "Lan Zalo", "mz", "xin chào", At(0)).ConfigureAwait(true);
+        Guid messengerConversation = await this.ReceiveAsync(organization, messenger, "tm", "um", "Lan Messenger", "mm", "alo", At(1)).ConfigureAwait(true);
+
+        IReadOnlyList<ConversationSummary> rows = await _query!.GetRowsAsync(organization, MemberId.Empty, [zaloConversation, messengerConversation]).ConfigureAwait(true);
+        Assert.Equal(ChannelKind.ZaloPersonal, rows.Single(r => r.Conversation.Id == zaloConversation).ChannelKind);
+        Assert.Equal(ChannelKind.FacebookPage, rows.Single(r => r.Conversation.Id == messengerConversation).ChannelKind);
+
+        ConversationSummary zaloSummary = (await _stores!.Conversations.GetConversationSummaryAsync(organization, MemberId.Empty, zaloConversation).ConfigureAwait(true))!;
+        ConversationSummary messengerSummary = (await _stores.Conversations.GetConversationSummaryAsync(organization, MemberId.Empty, messengerConversation).ConfigureAwait(true))!;
+        Assert.Equal(ChannelKind.ZaloPersonal, zaloSummary.ChannelKind);
+        Assert.Equal(ChannelKind.FacebookPage, messengerSummary.ChannelKind);
     }
 
     [Fact]
