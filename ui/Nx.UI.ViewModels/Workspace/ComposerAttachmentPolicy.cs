@@ -3,6 +3,7 @@
 
 using System;
 using Nx.Contracts.Omnichannel;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -11,7 +12,7 @@ namespace Nx.UI.ViewModels.Workspace;
 internal static class ComposerAttachmentPolicy
 {
     /// <summary>Returns <see langword="null"/> when <paramref name="file"/> may be staged, otherwise the resx key of the refusal.</summary>
-    internal static string? RefusalKey(ExternalChannelKind channel, bool isInternalNote, PickedMediaFile file)
+    internal static string? RefusalKey(ChannelKind? channel, bool isInternalNote, PickedMediaFile file)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (isInternalNote)
@@ -19,20 +20,13 @@ internal static class ComposerAttachmentPolicy
             return "ComposerAttachmentNoteNotAllowed";
         }
 
-        ChannelKind? kind = channel switch
-        {
-            ExternalChannelKind.ZaloPersonal => ChannelKind.ZaloPersonal,
-            ExternalChannelKind.FacebookMessenger => ChannelKind.FacebookPage,
-            ExternalChannelKind.None => null,
-            _ => null,
-        };
-        ChannelAttachmentRule? rule = kind is null ? null : ChannelAttachmentCapabilities.Find(kind.Value, file.ContentType);
-        if (rule is null)
+        ChannelContentVerdict verdict = ChannelContentGate.Evaluate(channel, file.ContentType, file.Data.LongLength, 0);
+        if (verdict == ChannelContentVerdict.TypeNotAccepted)
         {
             return "ComposerAttachmentKindNotAccepted";
         }
 
-        return file.Data.LongLength > rule.MaxBytes ? "ComposerAttachmentTooLarge" : null;
+        return verdict == ChannelContentVerdict.TooLarge ? "ComposerAttachmentTooLarge" : null;
     }
 
     /// <summary>Builds the pending-attachment preview shown in the composer before the file is uploaded.</summary>

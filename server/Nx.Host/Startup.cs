@@ -49,7 +49,8 @@ internal static class Startup
         Func<IRealtimePublisher, IRoomPresenceNotifier, ChatServices>? chatPresenceFactory = null,
         Func<IRealtimePublisher, IDataSubjectService>? dataSubjectFactory = null,
         Func<IRealtimePublisher, IOrganizationUnitService>? organizationUnitFactory = null,
-        Func<IOrganizationSettingsService>? organizationSettingsFactory = null)
+        Func<IOrganizationSettingsService>? organizationSettingsFactory = null,
+        Func<IChannelFriendRequestService>? omniFriendRequestFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -93,6 +94,7 @@ internal static class Startup
         ITagService? omniTagService = omniTagFactory is not null ? omniTagFactory(realtimePublisher) : null;
         IQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(realtimePublisher) : null;
         IInboxService? omniInboxService = omniInboxFactory is not null ? omniInboxFactory(realtimePublisher) : null;
+        IChannelFriendRequestService? omniFriendRequestService = omniFriendRequestFactory?.Invoke();
         IDataSubjectService? dataSubjectService = dataSubjectFactory is not null ? dataSubjectFactory(realtimePublisher) : null;
 
         HostServices services = new()
@@ -105,6 +107,7 @@ internal static class Startup
             OmnichannelTags = omniTagService,
             OmnichannelQuickReplies = omniQuickReplyService,
             OmnichannelInbox = omniInboxService,
+            OmnichannelFriendRequests = omniFriendRequestService,
             PushDevices = pushDeviceService,
             AuditLog = auditLogService,
             MemberAdmin = memberAdminService,

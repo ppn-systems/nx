@@ -21,6 +21,10 @@ public sealed partial class SocketWorkspaceSession
     }
 
     /// <inheritdoc />
+    public Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default)
+        => _markers.SetManualUnreadAsync(roomId, unread, ct);
+
+    /// <inheritdoc />
     public event Action<ConversationRoomItem>? OmnichannelConversationChanged
     {
         add => _channelRoomStore.RoomChanged += value;
@@ -47,6 +51,7 @@ public sealed partial class SocketWorkspaceSession
 
     private void OnChannelMessagePush(ChannelMessageSnapshot push)
     {
+        _channelRecall.OnChannelMessage(push.MessageId, push.IsRecalled);
         if (_channelPush.TryMapMessage(push, out ChatMessageItem? item))
         {
             _ = this.PersistPushAsync(new StoredMessage(item, 0, 0));

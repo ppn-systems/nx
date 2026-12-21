@@ -1,0 +1,11 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+
+namespace Nx.Domain.Omnichannel;
+
+/// <summary>Blocked friend attempts of one channel account inside a window.</summary>
+/// <param name="Count">Number of blocked rows in the window.</param>
+/// <param name="LastBlockedAt">Latest time a row was blocked, or <see langword="null"/> when there is none.</param>
+public readonly record struct ChannelFriendBlockStreak(int Count, DateTimeOffset? LastBlockedAt);

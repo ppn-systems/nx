@@ -21,11 +21,11 @@ using Xunit;
 
 namespace Nx.UI.Tests;
 
-/// <summary>Headless checks of the details-pane quick-action row and the notification-level row at the 292 px pane width.</summary>
+/// <summary>Headless checks of the details-pane quick-action row and the notification-level row at the details pane width.</summary>
 [Collection("Headless")]
 public sealed class ConversationDetailsActionRowHeadlessTests
 {
-    private const double PaneWidth = DetailsPaneWidths.Overview;
+    private const double PaneWidth = DetailsPaneWidths.Panel;
 
     [Fact]
     public async Task GroupRoom_ActionRow_HasOneBell_OneLine_AndSeparateNotifyLevelRow()

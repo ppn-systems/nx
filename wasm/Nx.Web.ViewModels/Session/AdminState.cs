@@ -25,4 +25,10 @@ public enum AdminState
 
     /// <summary>Signed in but the current privacy notice version has not been acknowledged yet.</summary>
     PrivacyNoticeRequired = 5,
+
+    /// <summary>The server key is not trusted yet (confirmation, decline, mismatch or unreachable); no vault read, no connection.</summary>
+    ServerTrustRequired = 6,
+
+    /// <summary>The user is choosing which server to connect to (only from sign-in or the trust screen).</summary>
+    ChoosingServer = 7,
 }

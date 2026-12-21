@@ -40,4 +40,10 @@ internal sealed record OmnichannelStores
 
     /// <summary>Gets the media storage object store.</summary>
     public required IMediaObjectStore Media { get; init; }
+
+    /// <summary>Gets the conversation marker (pin, mute, manual unread) intent store.</summary>
+    public required IConversationMarkerStore Markers { get; init; }
+
+    /// <summary>Gets the group participants read store, derived from inbound group messages.</summary>
+    public required IGroupParticipantStore GroupParticipants { get; init; }
 }

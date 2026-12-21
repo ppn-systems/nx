@@ -25,6 +25,7 @@ public sealed partial class OmnichannelApplicationStructureTests
         "IChannelAccountManagerService",
         "IConversationSyncService",
         "IConversationWorkflowService",
+        "IConversationMarkerService",
         "IOutboundMessageService",
         "IMessageActionService",
         "IFacebookPageAccountService",

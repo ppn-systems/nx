@@ -196,11 +196,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
 
         if (existing is not null)
         {
-            IReadOnlyList<OrganizationRoleDefinition> updatedCatalog = await _roleStore
-                .ListOrganizationRolesAsync(context.OrganizationId, ct)
-                .ConfigureAwait(false);
-
-            IReadOnlyList<RoleId> affectedRoleIds = RoleHierarchyCompiler.CollectTransitivelyAffectedRoleIds(updatedCatalog, slug);
+            IReadOnlyList<RoleId> affectedRoleIds = RoleHierarchyCompiler.CollectTransitivelyAffectedRoleIds(candidateCatalog, slug);
             IReadOnlyList<MemberId> affectedMembers = await _roleStore
                 .ListMembersByRolesAsync(context.OrganizationId, affectedRoleIds, now, ct)
                 .ConfigureAwait(false);
@@ -327,15 +323,15 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             .ListOrganizationRolesAsync(context.OrganizationId, ct)
             .ConfigureAwait(false);
 
-        (OpStatus resolveStatus, List<MemberRoleAssignment> assignments, List<MemberAssignedRole> assignedRoles) =
+        AssignableRolesResolution resolution =
             RoleAuthorizationPolicy.ResolveAssignableRoles(context.Permissions, allRoles, roleSlugs, roleExpiresAtUtc ?? [], now);
 
-        if (resolveStatus != OpStatus.Ok)
+        if (resolution.Status != OpStatus.Ok)
         {
-            return resolveStatus;
+            return resolution.Status;
         }
 
-        EffectivePermissionSet nextEffective = EffectivePermissionSet.FromAssignedRoles(assignedRoles, allRoles, now);
+        EffectivePermissionSet nextEffective = resolution.Effective;
 
         AuditLogEntry audit = AuditLogEntry.Create(
             context.OrganizationId,
@@ -345,13 +341,13 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             targetMemberId: targetMemberId,
             detailJson: AuditDetail.MemberRoles(roleSlugs));
 
-        bool keepsOwnerRole = RoleAuthorizationPolicy.KeepsLiveOwnerRole(assignedRoles, now);
+        bool keepsOwnerRole = RoleAuthorizationPolicy.KeepsLiveOwnerRole(resolution.AssignedRoles, now);
 
         SetMemberRolesOutcome outcome = await _roleStore
             .SetMemberRolesAsync(
                 context.OrganizationId,
                 targetMemberId,
-                assignments,
+                resolution.Assignments,
                 nextEffective.ToSummaryRole(),
                 nextEffective.ToSummaryCapabilities(),
                 keepsOwnerRole,

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Omnichannel;
 
 namespace Nx.Domain.Omnichannel;
 
@@ -33,8 +34,14 @@ public sealed record ConversationSummary
     /// <summary>Gets a value indicating whether the contact has a phone number.</summary>
     public bool HasPhone { get; init; }
 
+    /// <summary>Gets the shared pin, mute and manual-unread state; the default means no marker row.</summary>
+    public ConversationMarkerState Marker { get; init; } = new();
+
     /// <summary>Gets the UTC time of the latest agent or phone reply, or <see langword="null"/>.</summary>
     public DateTimeOffset? LastOutboundAt { get; init; }
+
+    /// <summary>Gets the platform of the channel account that owns the conversation; <c>default</c> (0, no platform) only for a hand-built summary.</summary>
+    public ChannelKind ChannelKind { get; init; }
 
     /// <summary>Gets the ids of the active and archived tags currently applied to the conversation, ordered by id.</summary>
     public IReadOnlyList<Guid> TagIds { get; init; } = [];

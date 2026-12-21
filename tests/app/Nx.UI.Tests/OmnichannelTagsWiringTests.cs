@@ -134,7 +134,7 @@ internal static class ChannelVmFixture
             RoomId = Room,
             Section = WorkspaceSection.Omnichannel,
             Kind = ConversationKind.ExternalCustomer,
-            ExternalChannel = ExternalChannelKind.ZaloPersonal,
+            ExternalChannel = ChannelKind.ZaloPersonal,
             Title = "Lan",
             CustomerHandle = "0901234567",
             ChannelContactId = Contact,

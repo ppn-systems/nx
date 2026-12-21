@@ -7,11 +7,17 @@
 @using System.Threading
 @using Nx.Contracts.Identity
 @using Nx.Socket.Identity
+@using Nx.Socket.Omnichannel
 @using Nx.Web.ViewModels.Text
 
 <div class="page-header">
     <h1>@L["Dsr_Title"]</h1>
+    @if (_screen is not null && _screen.CanView)
+    {
+        <button id="gs-open" type="button" class="btn btn--secondary" @onclick="OpenGroupSenderAsync">@L["Dsr_GroupSender_Open"]</button>
+    }
 </div>
+<GroupSenderRequestDialog Dialog="_groupSender" OnSubmit="SubmitGroupSenderAsync" />
 
 @if (_screen is not null && _screen.CanView)
 {
@@ -34,7 +40,7 @@
                 {
                     <tr>
                         <td>@L[KindKey(item.Kind)]</td>
-                        <td>@(item.Kind == DataSubjectRequestKind.ContactErasure ? L["Dsr_Subject_Contact"].Value : (_screen.SubjectName(item) ?? L["ErasedMemberName"].Value))</td>
+                        <td>@(item.Kind == DataSubjectRequestKind.ContactErasure ? L["Dsr_Subject_Contact"].Value : item.Kind is DataSubjectRequestKind.GroupSenderExport or DataSubjectRequestKind.GroupSenderErasure ? L["Dsr_Subject_GroupSender"].Value : (_screen.SubjectName(item) ?? L["ErasedMemberName"].Value))</td>
                         <td>@TimeText.Format(item.RequestedAtUnixMs, TimeZoneInfo.Local)</td>
                         <td>
                             @TimeText.Format(item.DueAtUnixMs, TimeZoneInfo.Local)
@@ -87,12 +93,29 @@
 @code {
     private DataRequestsScreen? _screen;
     private CancellationTokenSource? _poll;
+    private Nx.Web.ViewModels.Screens.GroupSenderRequestDialog _groupSender = default!;
 
     protected override async Task OnInitializedAsync()
     {
         _screen = new DataRequestsScreen(() => Session.Client, Session.Can, Time);
+        _groupSender = new Nx.Web.ViewModels.Screens.GroupSenderRequestDialog(new MemberDialogGate(() => Session.Client));
         await _screen.LoadAsync();
         this.EnsurePolling();
+    }
+
+    private async Task OpenGroupSenderAsync()
+    {
+        ListChannelAccountsOutcome? outcome = Session.Omnichannel is { } omni ? await omni.ListChannelAccountsAsync() : null;
+        _groupSender.Open(outcome is { IsOk: true } ? outcome.Accounts : []);
+    }
+
+    private async Task SubmitGroupSenderAsync()
+    {
+        if (await _groupSender.ConfirmAsync())
+        {
+            await _screen!.LoadAsync();
+            this.EnsurePolling();
+        }
     }
 
     private async Task ReloadAsync()
@@ -170,6 +193,8 @@
             DataSubjectRequestKind.Export => "Dsr_Kind_Export",
             DataSubjectRequestKind.MemberErasure => "Dsr_Kind_MemberErasure",
             DataSubjectRequestKind.ContactErasure => "Dsr_Kind_ContactErasure",
+            DataSubjectRequestKind.GroupSenderExport => "Dsr_Kind_GroupSenderExport",
+            DataSubjectRequestKind.GroupSenderErasure => "Dsr_Kind_GroupSenderErasure",
             _ => "Dsr_Kind_Export",
         };
 

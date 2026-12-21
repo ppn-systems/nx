@@ -8,7 +8,9 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Services;
 using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -16,6 +18,7 @@ namespace Nx.UI.ViewModels.Workspace;
 public sealed partial class WorkspaceViewModel
 {
     private OmnichannelPermissionSet _channelPermissions = OmnichannelPermissionSet.Empty;
+    private bool _activeRoomOffersMarkers;
 
     private enum OmnichannelErrorKind
     {
@@ -52,6 +55,91 @@ public sealed partial class WorkspaceViewModel
 
     /// <summary>True when the member may tag and edit conversations (handle permission).</summary>
     public bool CanHandleOmnichannel => _channelPermissions.CanHandle;
+
+    /// <summary>True when the platform of the active room supports pin, mute and manual-unread markers.</summary>
+    public bool ActiveRoomOffersMarkers
+    {
+        get => _activeRoomOffersMarkers;
+        private set
+        {
+            if (_activeRoomOffersMarkers != value)
+            {
+                _activeRoomOffersMarkers = value;
+                this.OnPropertyChanged();
+            }
+        }
+    }
+
+    /// <summary>True when the member may set markers on the active room (assign right, or read right as the account manager).</summary>
+    public bool CanSetActiveRoomMarkers
+        => _cache.FindRoom(this.ActiveRoomId) is { } room
+            && ThreadMarkerPolicy.Allows(room, _channelPermissions, _session.IsChannelAccountManager(room.ChannelAccountId));
+
+    /// <summary>Pins or unpins an omnichannel conversation for every member of its channel account.</summary>
+    [RelayCommand]
+    private async Task ToggleConversationPinAsync(Guid roomId)
+    {
+        if (!this.TryGetMarkerRoom(roomId, out ConversationRoomItem? room))
+        {
+            return;
+        }
+
+        OpStatus status = await _session
+            .SetRoomPreferenceAsync(room.RoomId, !room.IsPinned, RoomMuteState.ToWireUnixMs(room, _time.GetUtcNow()), room.IsHidden)
+            .ConfigureAwait(true);
+        if (status != OpStatus.Ok)
+        {
+            this.FailOmnichannelAction(status, OmnichannelErrorKind.General);
+        }
+    }
+
+    /// <summary>Marks an omnichannel conversation unread, or read again, for every member of its channel account.</summary>
+    [RelayCommand]
+    private async Task ToggleConversationUnreadAsync(Guid roomId)
+    {
+        if (!this.TryGetMarkerRoom(roomId, out ConversationRoomItem? room))
+        {
+            return;
+        }
+
+        OpStatus status = await _session.SetOmnichannelManualUnreadAsync(room.RoomId, !room.IsMarkedUnread).ConfigureAwait(true);
+        if (status != OpStatus.Ok)
+        {
+            this.FailOmnichannelAction(status, OmnichannelErrorKind.General);
+        }
+    }
+
+    private bool TryGetMarkerRoom(Guid roomId, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ConversationRoomItem? room)
+    {
+        room = _cache.FindRoom(roomId);
+        if (room is null)
+        {
+            return false;
+        }
+
+        if (!ThreadMarkerPolicy.Allows(room, _channelPermissions, _session.IsChannelAccountManager(room.ChannelAccountId)))
+        {
+            this.FailOmnichannelAction(OpStatus.Forbidden, OmnichannelErrorKind.General);
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Clears the shared manual-unread marker of a room the member just opened, when the member may.</summary>
+    private async Task ClearManualUnreadOnOpenAsync(ConversationRoomItem room, CancellationToken ct)
+    {
+        if (room.IsMarkedUnread && ThreadMarkerPolicy.Allows(room, _channelPermissions, _session.IsChannelAccountManager(room.ChannelAccountId)))
+        {
+            _ = await _session.SetOmnichannelManualUnreadAsync(room.RoomId, false, ct).ConfigureAwait(true);
+        }
+    }
+
+    private void RefreshActiveRoomMarkerState(ConversationRoomItem? room)
+    {
+        this.ActiveRoomOffersMarkers = room is not null && ThreadMarkerPolicy.Offers(room);
+        this.OnPropertyChanged(nameof(this.CanSetActiveRoomMarkers));
+    }
 
     /// <summary>True when the member may manage the organization tag catalog.</summary>
     public bool CanAssignOmnichannel => _channelPermissions.CanAssign;
@@ -192,6 +280,9 @@ public sealed partial class WorkspaceViewModel
             this.RefreshConversationList();
             if (room.RoomId == this.ActiveRoomId)
             {
+                this.RefreshActiveRoomMarkerState(room);
+                this.RoomActions.IsPinned = room.IsPinned;
+                this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
                 this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
                 if (!this.IsEditingCustomerInfo)
                 {
@@ -219,6 +310,7 @@ public sealed partial class WorkspaceViewModel
         this.OmnichannelAssignment.NotifyAssignRightsChanged();
         this.OnPropertyChanged(nameof(this.HasChannelAccountNotice));
         this.OnPropertyChanged(nameof(this.ChannelAccountNoticeText));
+        this.OnPropertyChanged(nameof(this.CanSetActiveRoomMarkers));
     }
 
     private void ApplyUpdatedQuickReplies(IReadOnlyList<QuickReplyTemplate> updated)
@@ -257,9 +349,16 @@ public sealed partial class WorkspaceViewModel
         this.OnPropertyChanged(nameof(this.CanManageSharedQuickReplies));
         this.OnPropertyChanged(nameof(this.CanEditCustomerInfo));
         this.OnPropertyChanged(nameof(this.CanSaveCustomerInfo));
+        this.OnPropertyChanged(nameof(this.CanSetActiveRoomMarkers));
         this.SaveCustomerInfoCommand.NotifyCanExecuteChanged();
         this.QuickReplyLibrary.NotifyPermissionsChanged();
         this.QuickReplyLibrary.Rebuild(_cache.QuickReplies);
+        if (_cache.FindRoom(this.ActiveRoomId) is { Section: WorkspaceSection.Omnichannel } activeRoom)
+        {
+            this.RebuildTimeline(activeRoom);
+        }
+
+        _friendRequestModal?.NotifyAvailabilityChanged();
     }
 
     /// <summary>Records a neutral error line; a refusal also re-reads the permissions from the session.</summary>

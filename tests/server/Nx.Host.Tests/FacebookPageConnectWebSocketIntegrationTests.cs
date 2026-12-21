@@ -261,6 +261,8 @@ public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetim
             MessageActions = _omniStore,
             MessageStates = _omniStore,
             Media = _omniStore,
+            Markers = new InMemoryConversationMarkerStore(_omniStore, _omniStore),
+            GroupParticipants = new InMemoryGroupParticipantStore(_omniStore),
         };
         _runtime = Startup.BuildHost(
             options,

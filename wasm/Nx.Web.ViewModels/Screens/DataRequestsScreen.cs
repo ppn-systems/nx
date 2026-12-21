@@ -70,7 +70,7 @@ public sealed class DataRequestsScreen
     {
         ArgumentNullException.ThrowIfNull(item);
         return _can(AdminPermissions.ExportMember)
-            && item.Kind == DataSubjectRequestKind.Export
+            && item.Kind is DataSubjectRequestKind.Export or DataSubjectRequestKind.GroupSenderExport
             && item.Status == DataSubjectRequestStatus.Completed
             && item.ExpiresAtUnixMs > _time.GetUtcNow().ToUnixTimeMilliseconds();
     }

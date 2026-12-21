@@ -42,7 +42,7 @@ public sealed class OmnichannelAccountManagerAssignTests
             RoomId = ChannelVmFixture.Room,
             Section = WorkspaceSection.Omnichannel,
             Kind = ConversationKind.ExternalCustomer,
-            ExternalChannel = ExternalChannelKind.ZaloPersonal,
+            ExternalChannel = ChannelKind.ZaloPersonal,
             Title = "Lan",
             ChannelContactId = ChannelVmFixture.Contact,
             ChannelAccountId = s_account,

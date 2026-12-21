@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 
 namespace Nx.UI.Core.Models;
 
@@ -23,8 +24,15 @@ public sealed record ConversationRoomItem
     /// <summary>Room kind.</summary>
     public required ConversationKind Kind { get; init; }
 
-    /// <summary>External channel provider for omnichannel conversations.</summary>
-    public ExternalChannelKind ExternalChannel { get; init; }
+    /// <summary>
+    /// External channel platform of an omnichannel conversation; <see langword="null"/> for internal chat. A non-zero undefined value is kept as is and resolves
+    /// to "no capabilities" through the tables; zero (what a cache written before the enum was replaced stored for internal chat) reads as <see langword="null"/>.
+    /// </summary>
+    public ChannelKind? ExternalChannel
+    {
+        get;
+        init => field = value is ChannelKind kind && kind == 0 ? null : value;
+    }
 
     /// <summary>Display title (channel name, DM peer name, or merged customer name).</summary>
     public required string Title { get; init; }
@@ -43,6 +51,9 @@ public sealed record ConversationRoomItem
 
     /// <summary>Whether notifications are muted.</summary>
     public bool IsMuted { get; init; }
+
+    /// <summary>Whether the conversation is manually marked unread (shared marker).</summary>
+    public bool IsMarkedUnread { get; init; }
 
     /// <summary>Whether the room is in audited read-only oversee mode (hides composer).</summary>
     public bool IsOverseeReadOnly { get; init; }
@@ -98,6 +109,12 @@ public sealed record ConversationRoomItem
 
     /// <summary>True when replies to the customer cannot be sent right now.</summary>
     public bool IsExternalSendUnavailable { get; init; }
+
+    /// <summary>A multi-party conversation the connected account belongs to; false for direct and internal rooms.</summary>
+    public bool IsGroup { get; init; }
+
+    /// <summary>Participant count of a group conversation; 0 = unknown.</summary>
+    public int GroupMemberCount { get; init; }
 
     /// <summary>
     /// Organization tag identifiers applied to the conversation (omnichannel). Live server state: never written to

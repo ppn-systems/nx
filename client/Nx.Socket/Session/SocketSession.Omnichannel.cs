@@ -109,6 +109,22 @@ public sealed partial class SocketSession
     public Task<OpStatus> ReactMessageAsync(Guid conversationId, Guid messageId, Reaction reaction, CancellationToken ct = default)
         => this.SendMutationAsync<ReactMessage>(req => PopulateReactMessage(req, conversationId, messageId, reaction), ct);
 
+    /// <inheritdoc />
+    public Task<OpStatus> RecallChannelMessageAsync(Guid conversationId, Guid messageId, CancellationToken ct = default)
+        => this.SendMutationAsync<RecallChannelMessage>(req => PopulateRecallChannelMessage(req, conversationId, messageId), ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetConversationMarkerAsync(Guid conversationId, ConversationMarkerKind kind, bool enabled, long muteUntilUnixMs, CancellationToken ct = default)
+        => this.SendMutationAsync<SetConversationMarker>(req => PopulateSetConversationMarker(req, conversationId, kind, enabled, muteUntilUnixMs), ct);
+
+    internal static void PopulateSetConversationMarker(SetConversationMarker req, Guid conversationId, ConversationMarkerKind kind, bool enabled, long muteUntilUnixMs)
+    {
+        req.ConversationId = conversationId;
+        req.Kind = kind;
+        req.Enabled = enabled;
+        req.MuteUntilUnixMs = muteUntilUnixMs;
+    }
+
     internal static void PopulateSendChannelMessage(SendChannelMessage req, Guid conversationId, Guid clientMessageId, string? body, Guid? attachmentObjectId)
     {
         req.ConversationId = conversationId;
@@ -124,6 +140,12 @@ public sealed partial class SocketSession
         req.Reaction = reaction;
     }
 
+    internal static void PopulateRecallChannelMessage(RecallChannelMessage req, Guid conversationId, Guid messageId)
+    {
+        req.ConversationId = conversationId;
+        req.MessageId = messageId;
+    }
+
     /// <inheritdoc />
     public IDisposable SubscribeChannelMessages(Action<ChannelMessageSnapshot> callback)
     {
@@ -137,6 +159,16 @@ public sealed partial class SocketSession
         ArgumentNullException.ThrowIfNull(callback);
         return this.Subscribe<ConversationChangedEvent>(pkt => callback(CopyConversation(pkt.Conversation)));
     }
+
+    /// <inheritdoc />
+    public IDisposable SubscribeConversationMarkerChanges(Action<ConversationMarkerSnapshot> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return this.Subscribe<ConversationMarkerChangedEvent>(pkt => callback(CopyConversationMarker(pkt)));
+    }
+
+    internal static ConversationMarkerSnapshot CopyConversationMarker(ConversationMarkerChangedEvent pkt)
+        => new(pkt.ConversationId, pkt.Pinned, pkt.MutedUntilUnixMs, pkt.ManualUnread);
 
     /// <inheritdoc />
     public Task<ListChannelAccountsOutcome> ListChannelAccountsAsync(CancellationToken ct = default)
@@ -194,7 +226,7 @@ public sealed partial class SocketSession
         return result;
     }
 
-    private static ConversationSnapshot CopyConversation(ConversationWire w)
+    internal static ConversationSnapshot CopyConversation(ConversationWire w)
         => new(
             w.ConversationId,
             w.ChannelAccountId,
@@ -208,7 +240,12 @@ public sealed partial class SocketSession
             w.LastMessageAtUnixMs,
             w.LastMessagePreview ?? string.Empty,
             [.. w.AssigneeMemberIds ?? []],
-            [.. w.TagIds ?? []]);
+            [.. w.TagIds ?? []],
+            w.Kind,
+            Math.Max(0, w.GroupMemberCount),
+            w.Pinned,
+            w.MutedUntilUnixMs,
+            w.ManualUnread);
 
     private static ChannelMessageSnapshot[] CopyChannelMessages(ChannelMessageWire[]? wire)
     {
@@ -244,5 +281,7 @@ public sealed partial class SocketSession
             w.QuotedMessageId,
             w.IsRecalled,
             w.CustomerReaction,
-            w.AgentReaction);
+            w.AgentReaction,
+            w.SenderProviderUserId ?? string.Empty,
+            w.SenderDisplayName ?? string.Empty);
 }

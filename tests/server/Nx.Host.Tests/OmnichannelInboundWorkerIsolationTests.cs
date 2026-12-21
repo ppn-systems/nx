@@ -13,6 +13,7 @@ using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Host.Omnichannel;
@@ -451,6 +452,7 @@ public sealed class OmnichannelInboundWorkerIsolationTests
             OrganizationId = OrganizationId.NewVersion7(),
             Id = Guid.CreateVersion7(),
             ChannelAccountId = Guid.CreateVersion7(),
+            ChannelKind = ChannelKind.ZaloPersonal,
             ProviderEventKey = "msg:m1",
             PayloadJson = JsonSerializer.Serialize(
                 new ZaloInboundPayload(99, "thread-1", "uid-1", "Khách Hàng", "m1", "c1", "chat.text", 1_800_000_000_000, false, "text", []),

@@ -15,7 +15,7 @@
   <data name="Splash_Offline" xml:space="preserve"><value>Connection lost</value></data>
   <data name="Config_Title" xml:space="preserve"><value>Invalid server configuration</value></data>
   <data name="Config_InvalidUrl" xml:space="preserve"><value>The WebSocket address (Server:WebSocketUrl) is missing or invalid.</value></data>
-  <data name="Config_InvalidPublicKey" xml:space="preserve"><value>The pinned server public key (Server:PublicKeyHex) must be exactly 64 hexadecimal characters.</value></data>
+  <data name="Config_InvalidPublicKey" xml:space="preserve"><value>The server public key (Server:PublicKeyHex) is optional, but when set it must be exactly 64 hexadecimal characters.</value></data>
   <data name="Config_InsecureTransport" xml:space="preserve"><value>A ws:// address is only allowed when the page is served from localhost; use wss://.</value></data>
   <data name="Config_Hint" xml:space="preserve"><value>The app does not connect until the configuration is correct.</value></data>
   <data name="Login_Title" xml:space="preserve"><value>Administration sign-in</value></data>
@@ -187,6 +187,7 @@
   <data name="Channels_Col_State" xml:space="preserve"><value>Status</value></data>
   <data name="Channels_Kind_Zalo" xml:space="preserve"><value>Zalo</value></data>
   <data name="Channels_Kind_Messenger" xml:space="preserve"><value>Messenger</value></data>
+  <data name="Channels_Kind_Unknown" xml:space="preserve"><value>Other channel</value></data>
   <data name="Channels_NeverConnected" xml:space="preserve"><value>Never connected</value></data>
   <data name="Channels_State_Connecting" xml:space="preserve"><value>Connecting</value></data>
   <data name="Channels_State_Active" xml:space="preserve"><value>Active</value></data>
@@ -455,4 +456,43 @@
   <data name="Audit_Name_43" xml:space="preserve"><value>Typing and read receipts turned off</value></data>
   <data name="Audit_Sentence_42" xml:space="preserve"><value>turned on typing indicators and read receipts for the organization</value></data>
   <data name="Audit_Sentence_43" xml:space="preserve"><value>turned off typing indicators and read receipts for the organization</value></data>
+  <data name="Audit_Name_44" xml:space="preserve"><value>Group sender anonymised</value></data>
+  <data name="Audit_Sentence_44" xml:space="preserve"><value>anonymised the identity of a group sender</value></data>
+  <data name="Dsr_Kind_GroupSenderExport" xml:space="preserve"><value>Group sender data export</value></data>
+  <data name="Dsr_Kind_GroupSenderErasure" xml:space="preserve"><value>Group sender anonymisation</value></data>
+  <data name="Dsr_Subject_GroupSender" xml:space="preserve"><value>Zalo group sender</value></data>
+  <data name="Dsr_GroupSender_Title" xml:space="preserve"><value>Group sender data request</value></data>
+  <data name="Dsr_GroupSender_Account" xml:space="preserve"><value>Channel account</value></data>
+  <data name="Dsr_GroupSender_ProviderId" xml:space="preserve"><value>Sender's Zalo user id</value></data>
+  <data name="Dsr_GroupSender_Hint" xml:space="preserve"><value>Enter the user id the data subject provides. Only a sender who wrote in a group of the chosen account is found.</value></data>
+  <data name="Dsr_GroupSender_Effect" xml:space="preserve"><value>Anonymise: the person's name and user id are removed from the group messages. Message text and attachments stay. This cannot be undone.</value></data>
+  <data name="Dsr_GroupSender_Open" xml:space="preserve"><value>Group sender request</value></data>
+  <data name="Trust_Title" xml:space="preserve"><value>Confirm server</value></data>
+  <data name="Trust_NoPinnedKeyWarning" xml:space="preserve"><value>The configuration does not pin the server public key (Server:PublicKeyHex). Compare the code below with your administrator before trusting it.</value></data>
+  <data name="Trust_Description" xml:space="preserve"><value>This browser connects to '{0}' for the first time. Make sure it is your organization's server before continuing.</value></data>
+  <data name="Trust_HostLabel" xml:space="preserve"><value>SERVER NAME</value></data>
+  <data name="Trust_FingerprintLabel" xml:space="preserve"><value>SECURITY VERIFICATION CODE</value></data>
+  <data name="Trust_Risk" xml:space="preserve"><value>Once confirmed, this browser remembers the server key and only connects while the key stays the same.</value></data>
+  <data name="Trust_Confirm" xml:space="preserve"><value>Trust &amp; Continue</value></data>
+  <data name="Trust_Decline" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Trust_DeclinedMessage" xml:space="preserve"><value>You declined this server. No connection was opened.</value></data>
+  <data name="Trust_UnreachableMessage" xml:space="preserve"><value>The server could not be reached to read its verification code. Check your network and try again.</value></data>
+  <data name="Trust_Retry" xml:space="preserve"><value>Try again</value></data>
+  <data name="Trust_MismatchTitle" xml:space="preserve"><value>Server security verification failed</value></data>
+  <data name="Trust_MismatchMessage" xml:space="preserve"><value>The security identity of '{0}' has changed since your last connection. To protect your account, the connection was stopped. Please contact your organization administrator.</value></data>
+  <data name="Trust_Forget" xml:space="preserve"><value>Forget this server</value></data>
+  <data name="Trust_ForgetWarning" xml:space="preserve"><value>Continue only if your administrator confirmed that the server key was changed on purpose.</value></data>
+  <data name="Trust_ForgetConfirm" xml:space="preserve"><value>Forget and confirm again</value></data>
+  <data name="Trust_ForgetCancel" xml:space="preserve"><value>Keep as is</value></data>
+  <data name="Layout_ServerKeyNotSaved" xml:space="preserve"><value>This browser could not save the confirmed server key. You will have to confirm it again on your next visit.</value></data>
+  <data name="Server_Current_Format" xml:space="preserve"><value>Current server: {0}</value></data>
+  <data name="Server_Change" xml:space="preserve"><value>Change server</value></data>
+  <data name="Server_Choose_Title" xml:space="preserve"><value>Choose server</value></data>
+  <data name="Server_Choose_Hint" xml:space="preserve"><value>Enter a domain, host:port or a wss:// address. ws:// is only allowed on localhost.</value></data>
+  <data name="Server_Input_Label" xml:space="preserve"><value>Server address</value></data>
+  <data name="Server_Submit" xml:space="preserve"><value>Continue</value></data>
+  <data name="Server_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Server_UseConfigured" xml:space="preserve"><value>Use the configured server</value></data>
+  <data name="Server_Error_Invalid" xml:space="preserve"><value>The server address is not valid.</value></data>
+  <data name="Server_Error_Insecure" xml:space="preserve"><value>A ws:// address is only allowed when the portal runs on localhost.</value></data>
 </root>

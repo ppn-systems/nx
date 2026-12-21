@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Linq;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
@@ -10,44 +9,30 @@ namespace Nx.UI.Tests;
 
 public sealed class DetailsPaneWidthsTests
 {
-    private static bool IsMedia(DetailsSubPane p) => p is DetailsSubPane.PhotosVideos or DetailsSubPane.Files or DetailsSubPane.Links;
-
-    [Theory]
-    [InlineData(DetailsSubPane.PhotosVideos)]
-    [InlineData(DetailsSubPane.Files)]
-    [InlineData(DetailsSubPane.Links)]
-    public void Resolve_WideHost_ReturnsMediaStorageForTheThreeMediaSubPanes(DetailsSubPane pane)
-        => Assert.Equal(400, DetailsPaneWidths.Resolve(pane, 1400));
-
     [Fact]
-    public void Resolve_WideHost_ReturnsOverviewForEveryOtherSubPane()
+    public void Resolve_WideHost_ReturnsPanelForEverySubPane()
     {
-        foreach (DetailsSubPane pane in Enum.GetValues<DetailsSubPane>().Where(p => !IsMedia(p)))
-        {
-            Assert.Equal(340, DetailsPaneWidths.Resolve(pane, 1400));
-        }
+        // The width has no sub-pane input at all, so one value serves every DetailsSubPane.
+        Assert.NotEmpty(Enum.GetValues<DetailsSubPane>());
+        Assert.Equal(DetailsPaneWidths.Panel, DetailsPaneWidths.Resolve(1400));
+        Assert.Equal(400, DetailsPaneWidths.Resolve(1400));
     }
 
     [Fact]
-    public void Resolve_NarrowHost_ReturnsLegacyMinimumForEverySubPane()
-    {
-        foreach (DetailsSubPane pane in Enum.GetValues<DetailsSubPane>())
-        {
-            Assert.Equal(292, DetailsPaneWidths.Resolve(pane, 1099));
-        }
-    }
+    public void Resolve_NarrowHost_ReturnsLegacyMinimum()
+        => Assert.Equal(292, DetailsPaneWidths.Resolve(1099));
 
     [Fact]
     public void Resolve_ExactlyAtThreshold_IsWide()
-    {
-        Assert.Equal(DetailsPaneWidths.MediaStorage, DetailsPaneWidths.Resolve(DetailsSubPane.Files, DetailsPaneWidths.WideHostThreshold));
-        Assert.Equal(DetailsPaneWidths.Overview, DetailsPaneWidths.Resolve(DetailsSubPane.Overview, DetailsPaneWidths.WideHostThreshold));
-    }
+        => Assert.Equal(DetailsPaneWidths.Panel, DetailsPaneWidths.Resolve(DetailsPaneWidths.WideHostThreshold));
 
     [Fact]
-    public void MediaStorage_IsWiderThanOverview_WhichIsWiderThanLegacyMinimum()
+    public void Panel_IsWiderThanLegacyMinimum_AndLeavesTheTimelineItsMinimumAtTheThreshold()
     {
-        Assert.True(DetailsPaneWidths.MediaStorage > DetailsPaneWidths.Overview);
-        Assert.True(DetailsPaneWidths.Overview > DetailsPaneWidths.LegacyMinimum);
+        Assert.True(DetailsPaneWidths.Panel > DetailsPaneWidths.LegacyMinimum);
+
+        // rail 60 (WorkspaceView.axaml column 0) + list 316 (WorkspaceView.axaml.cs ListPaneHost.Width)
+        // + timeline MinWidth 320 (ConversationTimelineView.axaml) + the drawer panel.
+        Assert.True(60 + 316 + 320 + DetailsPaneWidths.Panel <= DetailsPaneWidths.WideHostThreshold);
     }
 }

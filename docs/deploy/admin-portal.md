@@ -11,15 +11,15 @@ Triển khai **chỉ chạy tay**: workflow `.github/workflows/deploy-admin.yml`
 3. Tạo API token chỉ với quyền **Account · Cloudflare Pages · Edit** trên đúng account này.
 4. Trong GitHub, mỗi environment (`staging`, `production`) đặt:
    - Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
-   - Variables: `ADMIN_PAGES_PROJECT`, `ADMIN_WEBSOCKET_URL`, `ADMIN_SERVER_PUBLIC_KEY`, `ADMIN_ORGANIZATION_SLUG` (tùy chọn).
+   - Variables: `ADMIN_PAGES_PROJECT` (bắt buộc); `ADMIN_WEBSOCKET_URL`, `ADMIN_SERVER_PUBLIC_KEY`, `ADMIN_ORGANIZATION_SLUG` (đều tùy chọn).
 
    Chi tiết từng tên: `secrets-and-variables.md`. Workflow này không dùng secret nào của `deploy.yml` (không SSH, không tunnel token).
 
 ## Khóa công khai của máy chủ
 
-`ADMIN_SERVER_PUBLIC_KEY` là khóa X25519 của `Nx.Host`, đúng **64 ký tự hex**. Lấy từ log của `Nx.Host` lúc khởi động (cùng khóa mà ứng dụng desktop hiển thị khi kết nối lần đầu). Mỗi environment có máy chủ và khóa riêng nên phải đặt riêng. Khóa được lưu trong volume `nx_host_identity` và giữ nguyên qua các lần redeploy; chỉ đổi nếu volume bị xóa. Khóa và URL là giá trị công khai (được gửi tới mọi trình duyệt) nên là Variable, không phải Secret. Không commit khóa thật vào repository; ví dụ trong tài liệu chỉ là giá trị giả.
+`ADMIN_SERVER_PUBLIC_KEY` là **tùy chọn** (khuyến nghị đặt cho production). Khi để trống, lần truy cập đầu tiên trên mỗi trình duyệt sẽ hiển thị mã đối chiếu để người dùng xác nhận; nếu khóa của máy chủ đổi sau đó, cổng bị chặn cho đến khi người dùng chọn "Quên máy chủ này". Khi đặt, khóa này luôn được ưu tiên. Giá trị là khóa X25519 của `Nx.Host`, đúng **64 ký tự hex**. Lấy từ log của `Nx.Host` lúc khởi động (cùng khóa mà ứng dụng desktop hiển thị khi kết nối lần đầu). Mỗi environment có máy chủ và khóa riêng nên phải đặt riêng. Khóa được lưu trong volume `nx_host_identity` và giữ nguyên qua các lần redeploy; chỉ đổi nếu volume bị xóa. Khóa và URL là giá trị công khai (được gửi tới mọi trình duyệt) nên là Variable, không phải Secret. Không commit khóa thật vào repository; ví dụ trong tài liệu chỉ là giá trị giả.
 
-`ADMIN_WEBSOCKET_URL` phải bắt đầu bằng `wss://`, ví dụ `wss://nx-staging.example.com/ws/`; hostname này phải đi qua Cloudflare Tunnel tới `Nx.Host` (xem `cloudflare-tunnel.md`).
+`ADMIN_WEBSOCKET_URL` là **tùy chọn** và là máy chủ mặc định. Khi để trống, lần truy cập đầu tiên trên mỗi trình duyệt cổng mở màn hình chọn máy chủ (người dùng nhập địa chỉ `wss://`), và nhớ lựa chọn trong trình duyệt. Khi đặt, giá trị phải có dạng `wss://host[:port][/path]`, ví dụ `wss://nx-staging.example.com/ws/`; hostname này phải đi qua Cloudflare Tunnel tới `Nx.Host` (xem `cloudflare-tunnel.md`). Để trống cả URL lẫn khóa vẫn hợp lệ, nhưng **production nên đặt cả hai** (không phải gõ địa chỉ và khóa được ghim sẵn).
 
 ## Cho phép origin của cổng quản trị
 
@@ -32,6 +32,10 @@ Trình duyệt gửi header `Origin` (ví dụ `https://admin-staging.example.co
 - **Wildcard bị từ chối**: `*` hoặc bất kỳ mục nào chứa `*` làm `Nx.Host` không khởi động được, thông báo lỗi nêu tên biến. `http` chỉ được chấp nhận cho `localhost`, `127.0.0.1` và `[::1]`.
 - Ứng dụng native (desktop, mobile) không gửi `Origin` nên vẫn kết nối bình thường khi danh sách không rỗng.
 - Để trống nghĩa là không kiểm tra origin; ở `Production`/`Staging`, `Nx.Host` ghi một cảnh báo khi khởi động nhắc rằng trình duyệt từ mọi origin đều được chấp nhận cho tới khi đặt biến này.
+
+## Chọn máy chủ khác
+
+Cổng quản trị cho phép người dùng nhập máy chủ khác ngay trên màn hình đăng nhập. Mọi `Nx.Host` mà cổng có thể kết nối tới đều phải liệt kê origin của cổng trong `NX_WS_ALLOWED_ORIGINS`. `ADMIN_WEBSOCKET_URL` giờ chỉ là máy chủ mặc định; CSP production là `connect-src 'self' wss:`, và khóa máy chủ cũng như phiên đăng nhập được lưu riêng cho từng máy chủ.
 
 ## Chạy workflow
 
@@ -54,7 +58,7 @@ Mỗi bản deploy có build id riêng trong `version.json`. Trình duyệt ki�
 ## Xử lý sự cố
 
 - **Trang trắng sau deploy:** service worker cũ còn giữ bản cũ. Lần kiểm tra cập nhật kế tiếp sẽ hủy worker, xóa cache `nx-admin-*` và tải lại; có thể xóa dữ liệu site thủ công để nhanh hơn.
-- **“Cấu hình máy chủ không hợp lệ”:** `ADMIN_SERVER_PUBLIC_KEY` thiếu hoặc sai (phải 64 hex), hoặc `ADMIN_WEBSOCKET_URL` không phải `wss://`. Sửa Variable rồi deploy lại.
+- **“Cấu hình máy chủ không hợp lệ”:** `ADMIN_SERVER_PUBLIC_KEY` có giá trị nhưng không phải 64 hex, hoặc `ADMIN_WEBSOCKET_URL` có giá trị nhưng không phải `wss://` (để trống thì không lỗi). Sửa Variable rồi deploy lại.
 - **Không kết nối được:** hostname của `ADMIN_WEBSOCKET_URL` phải được tunnel chuyển tới `Nx.Host`; kiểm tra khóa đúng environment, và xem mục “Cho phép origin của cổng quản trị” ở trên.
 
 ## Kiểm tra sau lần deploy staging đầu tiên

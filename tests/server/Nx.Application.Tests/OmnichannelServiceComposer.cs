@@ -33,7 +33,7 @@ internal static class OmnichannelServiceComposer
         ConversationEventPublisher publisher = new(store, realtime, log);
 
         ChannelAccountService accounts = new(store, store, guard, time, log, store);
-        ConversationSyncService sync = new(store, store, guard);
+        ConversationSyncService sync = new(store, store, new InMemoryGroupParticipantStore(store), guard);
         ChannelAccountManagerService accountManager = new(store, memberDirectory, guard, time, log);
         ConversationWorkflowService workflow = new(store, store, memberDirectory, guard, publisher);
         MediaAccess mediaAccess = new(store, routing);
@@ -41,7 +41,8 @@ internal static class OmnichannelServiceComposer
         MessageActionService actions = new(store, store, store, store, store, guard, time);
 
         FacebookPageAccountService facebookPages = new(store, store, pageTokens, guard, time, log);
+        ConversationMarkerService markers = new(new InMemoryConversationMarkerStore(store, store), store, store, guard, realtime, log, time);
 
-        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions, facebookPages);
+        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions, facebookPages, markers);
     }
 }

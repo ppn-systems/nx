@@ -38,10 +38,9 @@ public sealed class InboundEventProcessorChannelDispatchTests
     private readonly RecordingLogger _logger = new();
 
     [Fact]
-    public async Task Process_ZaloKindRecordWithDefaultKind_ParsesAsZalo()
+    public async Task Process_ZaloKindRecord_DispatchesToZaloHandler()
     {
-        InboundEventRecord inbound = Record(ZaloPayload(), null);
-        Assert.Equal(ChannelKind.ZaloPersonal, inbound.ChannelKind);
+        InboundEventRecord inbound = Record(ZaloPayload(), ChannelKind.ZaloPersonal);
         _ = this._inboundMessages.ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(true));
 
         InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
@@ -245,20 +244,18 @@ public sealed class InboundEventProcessorChannelDispatchTests
             new ZaloInboundPayload(1, "thread-1", "uid-1", "Khach", "m1", "c1", "chat.text", 1_800_000_000_000, false, Text, []),
             OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
 
-    private static InboundEventRecord Record(string json, ChannelKind? kind, int attempts = 0)
-    {
-        InboundEventRecord record = new()
+    private static InboundEventRecord Record(string json, ChannelKind kind, int attempts = 0)
+        => new()
         {
             OrganizationId = OrganizationId.NewVersion7(),
             Id = Guid.CreateVersion7(),
             ChannelAccountId = Guid.CreateVersion7(),
+            ChannelKind = kind,
             ProviderEventKey = "msg:x",
             PayloadJson = json,
             Attempts = attempts,
         };
-        return kind is { } k ? record with { ChannelKind = k } : record;
-    }
 
     private InboundEventProcessor Processor()
-        => new(this._events, this._inboundMessages, this._media, this._states, TimeProvider.System, this._logger, this._fanOut);
+        => new(this._events, InboundChannelHandlerRegistry.CreateDefault(this._inboundMessages, this._media, this._states, TimeProvider.System, this._logger), this._logger, this._fanOut);
 }

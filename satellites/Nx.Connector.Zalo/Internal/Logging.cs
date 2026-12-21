@@ -26,9 +26,6 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5204, Level = LogLevel.Warning, Message = "Account {ChannelAccountId} moved to state {State} (reason {Reason}).")]
     public static partial void AccountStateChanged(this ILogger logger, Guid channelAccountId, ChannelAccountState state, string reason);
 
-    [LoggerMessage(EventId = 5205, Level = LogLevel.Debug, Message = "Dropped group-thread message for account {ChannelAccountId} (total dropped {Dropped}).")]
-    public static partial void GroupDropped(this ILogger logger, Guid channelAccountId, long dropped);
-
     [LoggerMessage(EventId = 5206, Level = LogLevel.Warning, Message = "Failed to process inbound message for account {ChannelAccountId}.")]
     public static partial void InboundFailed(this ILogger logger, Exception exception, Guid channelAccountId);
 
@@ -71,29 +68,11 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5220, Level = LogLevel.Information, Message = "Runtime of account {ChannelAccountId} ended and was removed; its lease was released.")]
     public static partial void RuntimeRemoved(this ILogger logger, Guid channelAccountId);
 
-    [LoggerMessage(EventId = 5221, Level = LogLevel.Information, Message = "Failed {Count} pending outbound jobs of the logged-out account {ChannelAccountId}.")]
-    public static partial void PendingJobsFailed(this ILogger logger, Guid channelAccountId, int count);
-
     [LoggerMessage(EventId = 5230, Level = LogLevel.Warning, Message = "Database role {Role} is privileged (superuser={Super}, bypassrls={Bypass}); row-level security is NOT enforced; allowed only because NX_ENVIRONMENT=Development.")]
     public static partial void PrivilegedRoleAllowedInDevelopment(this ILogger logger, string role, bool super, bool bypass);
 
     [LoggerMessage(EventId = 5231, Level = LogLevel.Critical, Message = "Refusing to start: database role {Role} has superuser={Super} bypassrls={Bypass}; row-level security would not be enforced. Use a non-superuser, non-BYPASSRLS login role (see docs/deploy/README.md).")]
     public static partial void PrivilegedRoleRefused(this ILogger logger, string role, bool super, bool bypass);
-
-    [LoggerMessage(EventId = 5222, Level = LogLevel.Warning, Message = "Recovered stale outbound jobs of account {ChannelAccountId}: {Requeued} requeued, {Failed} failed.")]
-    public static partial void OutboundJobsReclaimed(this ILogger logger, Guid channelAccountId, int requeued, int failed);
-
-    [LoggerMessage(EventId = 5223, Level = LogLevel.Error, Message = "Outbound job {JobId} faulted ({ErrorType}).")]
-    public static partial void OutboundJobFaulted(this ILogger logger, Guid jobId, string errorType);
-
-    [LoggerMessage(EventId = 5224, Level = LogLevel.Warning, Message = "Outbound job {JobId} was reclaimed before its send started; nothing was sent.")]
-    public static partial void OutboundClaimLost(this ILogger logger, Guid jobId);
-
-    [LoggerMessage(EventId = 5225, Level = LogLevel.Warning, Message = "Releasing unfinished outbound jobs of account {ChannelAccountId} failed ({ErrorType}); the lease sweep recovers them.")]
-    public static partial void OutboundReleaseFailed(this ILogger logger, Guid channelAccountId, string errorType);
-
-    [LoggerMessage(EventId = 5226, Level = LogLevel.Warning, Message = "Failing outbound job {JobId} after a fault did not succeed ({ErrorType}); the lease sweep recovers it.")]
-    public static partial void OutboundFailRecordingFailed(this ILogger logger, Guid jobId, string errorType);
 
     [LoggerMessage(EventId = 5227, Level = LogLevel.Information, Message = "Expired {Count} stale Zalo connector commands of an organization.")]
     public static partial void CommandsExpired(this ILogger logger, int count);
@@ -112,4 +91,52 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5236, Level = LogLevel.Warning, Message = "Audit write for channel account {ChannelAccountId} of organization {OrganizationId} (action {Action}) failed; the command result is unchanged.")]
     public static partial void ChannelAccountAuditFailed(this ILogger logger, Guid organizationId, Guid channelAccountId, byte action);
+
+    [LoggerMessage(EventId = 5240, Level = LogLevel.Information, Message = "Unclassified Zalo content: msgType {MsgType}, action {Action}, content {ContentKind}, properties [{PropertyNames}].")]
+    public static partial void ContentShapeObserved(this ILogger logger, string msgType, string action, string contentKind, string propertyNames);
+
+    [LoggerMessage(EventId = 5241, Level = LogLevel.Information, Message = "History backfill for account {ChannelAccountId} completed: {Enqueued} enqueued, {Duplicates} duplicates, {Skipped} skipped.")]
+    public static partial void BackfillCompleted(this ILogger logger, Guid channelAccountId, int enqueued, int duplicates, int skipped);
+
+    [LoggerMessage(EventId = 5242, Level = LogLevel.Information, Message = "History backfill for account {ChannelAccountId} deferred ({Depth} live messages queued, deferral {Deferrals}).")]
+    public static partial void BackfillDeferred(this ILogger logger, Guid channelAccountId, int depth, int deferrals);
+
+    [LoggerMessage(EventId = 5243, Level = LogLevel.Warning, Message = "History backfill for account {ChannelAccountId} was refused by the provider; backing off {DelaySeconds} s.")]
+    public static partial void BackfillBackedOff(this ILogger logger, Guid channelAccountId, int delaySeconds);
+
+    [LoggerMessage(EventId = 5244, Level = LogLevel.Warning, Message = "History backfill for account {ChannelAccountId} failed; it is retried on the next reconnect.")]
+    public static partial void BackfillFailed(this ILogger logger, Exception exception, Guid channelAccountId);
+
+    [LoggerMessage(EventId = 5245, Level = LogLevel.Debug, Message = "Group directory refreshed for account {ChannelAccountId}: {Groups} groups.")]
+    public static partial void GroupDirectoryRefreshed(this ILogger logger, Guid channelAccountId, int groups);
+
+    [LoggerMessage(EventId = 5247, Level = LogLevel.Information, Message = "Friend command {CommandId} ({Kind}) finished as {Status}.")]
+    public static partial void FriendCommandFinished(this ILogger logger, Guid commandId, ConnectorCommandKind kind, ChannelFriendRequestStatus status);
+
+    [LoggerMessage(EventId = 5248, Level = LogLevel.Warning, Message = "Friend command {CommandId} ({Kind}) refused: {Reason}.")]
+    public static partial void FriendCommandRefused(this ILogger logger, Guid commandId, ConnectorCommandKind kind, string reason);
+
+    [LoggerMessage(EventId = 5246, Level = LogLevel.Warning, Message = "Group directory refresh failed for account {ChannelAccountId} ({Failure}); the stale list is kept.")]
+    public static partial void GroupDirectoryRefreshFailed(this ILogger logger, Guid channelAccountId, string failure);
+
+    [LoggerMessage(EventId = 5250, Level = LogLevel.Information, Message = "Conversation marker {Kind} of conversation {ConversationId} was sent to the provider.")]
+    public static partial void MarkerFlushed(this ILogger logger, Guid conversationId, ConversationMarkerKind kind);
+
+    [LoggerMessage(EventId = 5251, Level = LogLevel.Warning, Message = "Conversation marker {Kind} of conversation {ConversationId} failed on attempt {Attempts} ({ErrorCode}).")]
+    public static partial void MarkerFailed(this ILogger logger, Guid conversationId, ConversationMarkerKind kind, int attempts, string errorCode);
+
+    [LoggerMessage(EventId = 5252, Level = LogLevel.Warning, Message = "Conversation marker {Kind} of conversation {ConversationId} was reverted ({ErrorCode}).")]
+    public static partial void MarkerReverted(this ILogger logger, Guid conversationId, ConversationMarkerKind kind, string errorCode);
+
+    [LoggerMessage(EventId = 5253, Level = LogLevel.Warning, Message = "Marker sync of account {ChannelAccountId} was throttled by the provider; paused for {BackoffSeconds} s.")]
+    public static partial void MarkerBlocked(this ILogger logger, Guid channelAccountId, int backoffSeconds);
+
+    [LoggerMessage(EventId = 5254, Level = LogLevel.Warning, Message = "Marker sync pass for account {ChannelAccountId} failed ({ErrorType}); later signals still run.")]
+    public static partial void MarkerPassFailed(this ILogger logger, Guid channelAccountId, string errorType);
+
+    [LoggerMessage(EventId = 5255, Level = LogLevel.Information, Message = "Marker pull of account {ChannelAccountId} changed {ChangedCount} conversations.")]
+    public static partial void MarkerPulled(this ILogger logger, Guid channelAccountId, int changedCount);
+
+    [LoggerMessage(EventId = 5256, Level = LogLevel.Warning, Message = "Marker pull of account {ChannelAccountId} failed ({ErrorType}); it is retried later.")]
+    public static partial void MarkerPullFailed(this ILogger logger, Guid channelAccountId, string errorType);
 }

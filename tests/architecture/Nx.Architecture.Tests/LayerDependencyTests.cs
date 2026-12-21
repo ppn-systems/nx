@@ -48,7 +48,7 @@ public sealed partial class LayerDependencyTests
         ["Nx.FCM"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure"],
         ["Nx.Satellites.Http"] = [],
         ["Nx.Satellites.Media"] = [],
-        ["Nx.Satellites.Runtime"] = [],
+        ["Nx.Satellites.Runtime"] = ["Nx.Domain", "Nx.Abstractions"],
     };
 
     private static readonly Dictionary<string, string[]> s_allowedClientReferences = new(StringComparer.Ordinal)
@@ -244,12 +244,12 @@ public sealed partial class LayerDependencyTests
     }
 
     [Fact]
-    public void SatelliteRuntimeLibrary_ReferencesNoProjectsOrPackages()
+    public void SatelliteRuntimeLibrary_ReferencesOnlyDomainAbstractionsAndLoggingAbstractions()
     {
         ProductionProject project = Assert.Single(RepositoryLayout.Projects, static p => p.AssemblyName == "Nx.Satellites.Runtime");
 
-        Assert.Empty(project.ProjectReferences);
-        Assert.Empty(project.PackageReferences);
+        Assert.Equal(["Nx.Abstractions", "Nx.Domain"], project.ProjectReferences.Select(Path.GetFileNameWithoutExtension).Order(StringComparer.Ordinal));
+        Assert.Equal(["Microsoft.Extensions.Logging.Abstractions"], project.PackageReferences);
     }
 
     [Fact]
@@ -730,15 +730,18 @@ public sealed partial class LayerDependencyTests
                 }
 
                 string relative = RepositoryLayout.Relative(file).Replace('\\', '/');
-                if (!normalizedPath.EndsWith("/Internal/Logging.cs", StringComparison.Ordinal))
+                // The shared connector runtime library keeps its messages in Internal/RuntimeLog.cs so they stay distinct from each connector's own Logging.
+                bool isRuntimeLog = normalizedPath.EndsWith("/Nx.Satellites.Runtime/Internal/RuntimeLog.cs", StringComparison.Ordinal);
+                if (!isRuntimeLog && !normalizedPath.EndsWith("/Internal/Logging.cs", StringComparison.Ordinal))
                 {
                     locationViolations.Add(relative);
                     continue;
                 }
 
-                if (!content.Contains("internal static partial class Logging", StringComparison.Ordinal))
+                string expectedClass = isRuntimeLog ? "internal static partial class RuntimeLog" : "internal static partial class Logging";
+                if (!content.Contains(expectedClass, StringComparison.Ordinal))
                 {
-                    locationViolations.Add($"{relative} (must declare internal static partial class Logging)");
+                    locationViolations.Add($"{relative} (must declare {expectedClass})");
                 }
 
                 MatchCollection attributeMatches = LoggerMessageAttributeRegex().Matches(content);

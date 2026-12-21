@@ -48,6 +48,24 @@ public sealed class ConversationSidebarBadgeTests
     }
 
     [Fact]
+    public async Task FilterRooms_MutedOmnichannelRoom_IsExcludedFromOmnichannelAndPriorityTotals()
+    {
+        ConversationRoomItem omni = Room(ConversationKind.ExternalCustomer, NotifyLevel.Default) with
+        {
+            Section = WorkspaceSection.Omnichannel,
+            IsMuted = true,
+            MutedUntilUtc = DateTimeOffset.MaxValue,
+        };
+        NotifyLevelWorkspaceHarness h = new([NotifyLevelWorkspaceHarness.Room(s_active, ConversationKind.PublicChannel, NotifyLevel.Default), omni]);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.Vm.InitializeAsync().ConfigureAwait(true);
+            Assert.Equal(0, h.Vm.OmnichannelUnreadTotal);
+            Assert.Equal(0, h.Vm.ScopePriorityBadgeCount);
+        }
+    }
+
+    [Fact]
     public async Task FilterRooms_OmnichannelRoom_IgnoresNotifyLevel()
     {
         ConversationRoomItem omni = Room(ConversationKind.ExternalCustomer, NotifyLevel.None) with { Section = WorkspaceSection.Omnichannel };

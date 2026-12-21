@@ -96,6 +96,30 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
         }
     }
 
+    public async Task PublishConversationMarkerChangedAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        ConversationMarkerState state,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        try
+        {
+            Audience audience = await _fanOut.ResolveAudienceAsync(organizationId, conversationId, ct).ConfigureAwait(false);
+            using PacketScope<ConversationMarkerChangedEvent> lease = PacketFactory<ConversationMarkerChangedEvent>.Acquire();
+            lease.Value.ConversationId = conversationId;
+            lease.Value.Pinned = state.Pinned;
+            lease.Value.MutedUntilUnixMs = state.MutedUntilUnixMs;
+            lease.Value.ManualUnread = state.ManualUnread;
+            await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+        {
+            _failures.Report(RealtimeOperation.ConversationMarkerChanged, organizationId, ex);
+        }
+    }
+
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",

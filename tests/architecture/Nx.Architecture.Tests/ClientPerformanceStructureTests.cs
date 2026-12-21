@@ -111,9 +111,11 @@ public sealed class ClientPerformanceStructureTests
     {
         string source = Read("ui/Nx.UI.ViewModels/Workspace/ConversationListItemViewModel.cs");
 
-        int first = source.IndexOf("ExternalChannelKind.ZaloPersonal =>", System.StringComparison.Ordinal);
+        int first = source.IndexOf("ChannelPresentationTable.For(", System.StringComparison.Ordinal);
         Assert.True(first >= 0);
-        Assert.Equal(-1, source.IndexOf("ExternalChannelKind.ZaloPersonal =>", first + 1, System.StringComparison.Ordinal));
+        Assert.Equal(-1, source.IndexOf("ChannelPresentationTable.For(", first + 1, System.StringComparison.Ordinal));
+        Assert.DoesNotContain("\"Z\"", source, System.StringComparison.Ordinal);
+        Assert.DoesNotContain("\"M\"", source, System.StringComparison.Ordinal);
     }
 
     private static string Read(string relativePath) =>

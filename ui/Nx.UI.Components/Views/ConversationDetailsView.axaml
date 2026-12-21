@@ -241,6 +241,8 @@
                                HorizontalAlignment="Center"
                                Orientation="Horizontal">
                         <Button Command="{Binding MuteModal.OpenOrUnmuteCommand}"
+                                IsVisible="{Binding ActiveRoomOffersMarkers}"
+                                IsEnabled="{Binding CanSetActiveRoomMarkers}"
                                 Width="68"
                                 Padding="4,4"
                                 Background="Transparent">
@@ -259,6 +261,8 @@
                         </Button>
 
                         <Button Command="{Binding RoomActions.TogglePinCommand}"
+                                IsVisible="{Binding ActiveRoomOffersMarkers}"
+                                IsEnabled="{Binding CanSetActiveRoomMarkers}"
                                 Width="68"
                                 Padding="4,4"
                                 Background="Transparent">
@@ -282,6 +286,19 @@
                                     <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 </Border>
                                 <TextBlock Text="{Binding L.QuickActionSearchMessagesLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Command="{Binding ChannelFriendRequestModal.OpenCommand}"
+                                IsVisible="{Binding ChannelFriendRequestModal.CanOpen}"
+                                Width="68"
+                                Padding="4,4"
+                                Background="Transparent">
+                            <StackPanel Spacing="5" HorizontalAlignment="Center">
+                                <Border Width="34" Height="34" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Border>
+                                <TextBlock Text="{Binding L.FriendRequestEntryLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                             </StackPanel>
                         </Button>
                     </WrapPanel>
@@ -724,6 +741,71 @@
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Read-only participants of a group conversation (in memory only) -->
+                            <Border x:Name="GroupParticipantsSection"
+                                    Background="{DynamicResource Nx.SidebarBg}"
+                                    IsVisible="{Binding GroupParticipants.IsVisible}"
+                                    Padding="14,12">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{Binding GroupParticipants.HeaderText}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock x:Name="GroupParticipantsCount"
+                                               Text="{Binding GroupParticipants.CountText}"
+                                               IsVisible="{Binding GroupParticipants.HasItems}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock x:Name="GroupParticipantsPartialHint"
+                                               Text="{Binding GroupParticipants.PartialHint}"
+                                               IsVisible="{Binding GroupParticipants.IsPartial}"
+                                               FontSize="11"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock Text="{Binding GroupParticipants.LoadingText}"
+                                               IsVisible="{Binding GroupParticipants.IsLoading}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock Text="{Binding GroupParticipants.EmptyText}"
+                                               IsVisible="{Binding GroupParticipants.IsEmpty}"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <StackPanel IsVisible="{Binding GroupParticipants.HasError}" Spacing="6">
+                                        <TextBlock Text="{Binding GroupParticipants.ErrorText}"
+                                                   FontSize="12"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                        <Button Command="{Binding GroupParticipants.RetryCommand}"
+                                                Content="{Binding GroupParticipants.RetryText}"
+                                                Padding="9,4"
+                                                CornerRadius="6"
+                                                HorizontalAlignment="Left"
+                                                Background="{DynamicResource Nx.SurfacePill}" />
+                                    </StackPanel>
+                                    <ItemsControl x:Name="GroupParticipantsList"
+                                                  ItemsSource="{Binding GroupParticipants.Items}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:GroupParticipantItemViewModel">
+                                                <Grid ColumnDefinitions="Auto,10,*" Margin="0,0,0,6">
+                                                    <controls:AvatarBadgeControl Grid.Column="0"
+                                                                                 Initials="{Binding Initials}"
+                                                                                 ColorIndex="{Binding ColorIndex}"
+                                                                                 AvatarSize="30"
+                                                                                 InitialsFontSize="11" />
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="{Binding DisplayName}"
+                                                               FontSize="12.5"
+                                                               VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
+using Nx.Domain.Omnichannel;
 
 namespace Nx.Abstractions.Omnichannel;
 
@@ -48,6 +49,9 @@ public interface IOmnichannelService
         int limit,
         CancellationToken ct = default);
 
+    /// <summary>Reads the people who have written in one group conversation, derived from stored inbound group messages.</summary>
+    Task<GroupParticipantsResult> GetGroupParticipantsAsync(RequestContext context, Guid conversationId, CancellationToken ct = default);
+
     /// <summary>Sends an agent message (queues an outbound job).</summary>
     Task<AppendMessageResult> SendChannelMessageAsync(RequestContext context, SendChannelMessageCommand command, CancellationToken ct = default);
 
@@ -65,6 +69,12 @@ public interface IOmnichannelService
         Guid conversationId,
         IReadOnlyList<Guid> assigneeMemberIds,
         CancellationToken ct = default);
+
+    /// <summary>Sets the pin, mute or manual-unread marker of a conversation.</summary>
+    Task<OpStatus> SetConversationMarkerAsync(RequestContext context, Guid conversationId, ConversationMarkerChange change, CancellationToken ct = default);
+
+    /// <summary>Recalls an agent-sent message on the provider for both sides.</summary>
+    Task<OpStatus> RecallMessageAsync(RequestContext context, Guid conversationId, Guid messageId, CancellationToken ct = default);
 
     /// <summary>Applies the caller's reaction to a message through the provider.</summary>
     Task<OpStatus> ReactMessageAsync(

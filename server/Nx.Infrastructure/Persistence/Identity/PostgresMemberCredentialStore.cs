@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -44,15 +45,22 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
         {
             await InsertMemberRowAsync(db, organizationId, member, ct).ConfigureAwait(false);
 
-            for (int i = 0; i < roleAssignments.Count; i++)
+            if (roleAssignments.Count > 0)
             {
-                MemberRoleAssignment assignment = roleAssignments[i];
-                using NpgsqlCommand roleCmd = new(IdentitySql.InsertMemberRole, db.Connection, db.Transaction);
-                _ = roleCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = roleCmd.Parameters.AddWithValue(member.Id.Value);
-                _ = roleCmd.Parameters.AddWithValue(assignment.RoleId.Value);
-                _ = roleCmd.Parameters.AddWithValue(member.CreatedAt);
-                _ = roleCmd.Parameters.AddWithValue((object?)assignment.ExpiresAtUtc ?? DBNull.Value);
+                Guid[] roleIds = new Guid[roleAssignments.Count];
+                DateTimeOffset?[] expiries = new DateTimeOffset?[roleAssignments.Count];
+                for (int i = 0; i < roleAssignments.Count; i++)
+                {
+                    roleIds[i] = roleAssignments[i].RoleId.Value;
+                    expiries[i] = roleAssignments[i].ExpiresAtUtc;
+                }
+
+                using NpgsqlCommand roleCmd = new(IdentitySql.InsertMemberRoles, db.Connection, db.Transaction);
+                _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, organizationId.Value);
+                _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, member.Id.Value);
+                _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, member.CreatedAt);
+                _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, roleIds);
+                _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.TimestampTz, expiries);
                 _ = await roleCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 

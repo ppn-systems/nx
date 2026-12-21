@@ -7,6 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -38,7 +39,7 @@ public sealed class OmnichannelAssigneeBoundTests
             RoomId = ChannelVmFixture.Room,
             Section = WorkspaceSection.Omnichannel,
             Kind = ConversationKind.ExternalCustomer,
-            ExternalChannel = ExternalChannelKind.ZaloPersonal,
+            ExternalChannel = ChannelKind.ZaloPersonal,
             Title = "Lan",
             ChannelContactId = ChannelVmFixture.Contact,
             AssigneeMemberIds = existing,

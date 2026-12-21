@@ -28,12 +28,18 @@ public sealed class ConnectorSharedRulesStructureTests
         }
     }
 
-    [Theory]
-    [InlineData("satellites/Nx.Connector.Zalo/Outbound/ZaloOutboundSender.cs")]
-    [InlineData("satellites/Nx.Connector.Messenger/Outbound/MessengerOutboundSender.cs")]
-    public void ConnectorSenders_DoNotReinlineTheOutboundDeliveryRules(string file)
+    [Fact]
+    public void RuntimeLedger_OwnsTheRetryRule()
     {
-        ArgumentNullException.ThrowIfNull(file);
+        string text = ReadRepositoryFile("satellites/Nx.Satellites.Runtime/Outbound/OutboundJobLedger.cs");
+
+        Assert.Contains("OutboundDeliveryPolicy.NextAttemptAt(", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MessengerMessageSender_UsesTheDomainAttachmentRule()
+    {
+        const string file = "satellites/Nx.Connector.Messenger/Outbound/MessengerMessageSender.cs";
         string text = ReadRepositoryFile(file);
 
         foreach (string forbidden in new[] { "s_retryDelays", "s_claimLease", "s_sendLease", "MaxAttempts =", "ClaimLimit =", "private static bool SendsAttachment", "Math.Clamp(job.Attempts" })
@@ -41,10 +47,21 @@ public sealed class ConnectorSharedRulesStructureTests
             Assert.False(text.Contains(forbidden, StringComparison.Ordinal), $"{file}: must not contain '{forbidden}'.");
         }
 
-        foreach (string required in new[] { "OutboundDeliveryPolicy.NextAttemptAt(", "OutboundDeliveryPolicy.SendsAttachment(" })
+        Assert.Contains("OutboundDeliveryPolicy.SendsAttachment(", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ZaloMessageSender_UsesTheDomainAttachmentRule()
+    {
+        const string file = "satellites/Nx.Connector.Zalo/Outbound/ZaloMessageSender.cs";
+        string text = ReadRepositoryFile(file);
+
+        foreach (string forbidden in new[] { "s_retryDelays", "s_claimLease", "s_sendLease", "MaxAttempts =", "ClaimLimit =", "private static bool SendsAttachment", "Math.Clamp(job.Attempts" })
         {
-            Assert.True(text.Contains(required, StringComparison.Ordinal), $"{file}: must contain '{required}'.");
+            Assert.False(text.Contains(forbidden, StringComparison.Ordinal), $"{file}: must not contain '{forbidden}'.");
         }
+
+        Assert.Contains("OutboundDeliveryPolicy.SendsAttachment(", text, StringComparison.Ordinal);
     }
 
     [Fact]

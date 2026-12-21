@@ -1,0 +1,20 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Domain.Omnichannel;
+
+/// <summary>The kind of outbound action an agent asks a channel to perform on a conversation.</summary>
+public enum AgentOutboundAction
+{
+    /// <summary>Send a message: text, attachment or quote-reply.</summary>
+    Send = 0,
+
+    /// <summary>React to a message.</summary>
+    Reaction = 1,
+
+    /// <summary>Recall (undo) a message sent by the account.</summary>
+    Recall = 2,
+
+    /// <summary>Mark the conversation seen up to a message.</summary>
+    Seen = 3,
+}

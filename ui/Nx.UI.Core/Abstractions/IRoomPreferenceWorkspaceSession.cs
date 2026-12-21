@@ -17,7 +17,7 @@ namespace Nx.UI.Core.Abstractions;
 public interface IRoomPreferenceWorkspaceSession
 {
     /// <summary>Raised with freshly synchronized internal rooms when another device of the caller changed a room preference.</summary>
-    event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged { add { } remove { } }
+    event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged;
 
     /// <summary>Leaves a non-managed group or channel.</summary>
     Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default);
@@ -31,8 +31,7 @@ public interface IRoomPreferenceWorkspaceSession
         CancellationToken ct = default);
 
     /// <summary>Updates the caller's notification level for a conversation.</summary>
-    Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
-        => Task.FromResult(OpStatus.Forbidden);
+    Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default);
 
     /// <summary>Clears the caller's visible conversation history up to <paramref name="upToRoomSeq"/>.</summary>
     Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default);

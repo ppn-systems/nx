@@ -56,6 +56,12 @@ internal static class SqlEnumValues
     public const string ConversationStateOpen = "1";
     public const string ConversationStateResolved = "3";
 
+    /// <summary>Pinned to <see cref="Nx.Contracts.Omnichannel.ChannelConversationKind.Direct"/>.</summary>
+    public const string ChannelConversationKindDirect = "0";
+
+    /// <summary>Pinned to <see cref="Nx.Contracts.Omnichannel.ChannelConversationKind.Group"/>.</summary>
+    public const string ChannelConversationKindGroup = "1";
+
     public const string RoutingModeRoundRobin = "3";
     public const string RoutingModeLoadBalanced = "4";
 
@@ -90,7 +96,14 @@ internal static class SqlEnumValues
     public const string DataSubjectRequestStatusCompleted = "3";
     public const string DataSubjectRequestStatusFailed = "4";
     public const string DataSubjectRequestStatusExpired = "5";
+    public const string DataSubjectRequestStatusBlocked = "6";
     public const string DataSubjectRequestKindExport = "1";
+
+    /// <summary>Pinned to <see cref="Nx.Contracts.Identity.DataSubjectRequestKind.GroupSenderExport"/>.</summary>
+    public const string DataSubjectRequestKindGroupSenderExport = "4";
+
+    /// <summary>Pinned to <see cref="Nx.Contracts.Identity.DataSubjectRequestKind.GroupSenderErasure"/>.</summary>
+    public const string DataSubjectRequestKindGroupSenderErasure = "5";
     public const string StorageObjectPurposeDataExport = "6";
 
     public const string DataSubjectFailureCodeCancelled = "5";

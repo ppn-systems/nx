@@ -67,7 +67,12 @@ public sealed class SqlMigrationRunnerHistoryIntegrationTests : IAsyncLifetime
         Assert.Equal(["0001_baseline.sql", "0002_registry_external_account_uid.sql", "0003_inbound_event_payload_redaction_index.sql", "0004_member_privacy_ack.sql", "0005_retention_purge.sql", "0006_omni_contact_merge_log.sql", "0007_org_unit_auto_groups.sql", "0008_data_subject_requests.sql", "0009_message_reaction.sql", "0011_organization_chat_receipts.sql", "0012_storage_object_recalled_index.sql", "0016_rename_org_to_organization.sql", "0017_outbound_job_part.sql", "0018_drop_quick_reply_topic.sql",
             "0019_retire_outbound_recall_job_kind.sql",
             "0020_drop_push_device_last_success_at.sql",
-            "0021_room_sharing_blocked.sql", "0022_message_hidden.sql", "0023_storage_object_key_index.sql"], await this.VersionsAsync().ConfigureAwait(true));
+            "0021_room_sharing_blocked.sql", "0022_message_hidden.sql", "0023_storage_object_key_index.sql",
+            "0024_conversation_kind_and_group_sender.sql",
+            "0025_group_sender_data_subject_requests.sql",
+            "0026_channel_friend_request.sql",
+            "0027_conversation_markers.sql",
+            "0028_channel_friend_request_undo.sql"], await this.VersionsAsync().ConfigureAwait(true));
     }
 
     [Fact]

@@ -48,6 +48,7 @@ public static class AuditText
         AuditAction.DataSubjectErasureRequested,
         AuditAction.ChatReceiptsEnabled,
         AuditAction.ChatReceiptsDisabled,
+        AuditAction.GroupSenderErased,
     ];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>

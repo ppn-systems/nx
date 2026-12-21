@@ -75,6 +75,8 @@ internal static class OmnichannelWireMapper
             IsRecalled = message.RecalledAt is not null,
             CustomerReaction = message.CustomerReaction,
             AgentReaction = message.AgentReaction,
+            SenderProviderUserId = message.SenderProviderUserId,
+            SenderDisplayName = message.SenderDisplayName,
         };
     }
 
@@ -110,8 +112,7 @@ internal static class OmnichannelWireMapper
         {
             ConversationId = c.Id,
             ChannelAccountId = c.ChannelAccountId,
-            // v1 inbound conversations originate only from the Zalo connector; the summary carries no kind column yet.
-            Channel = ChannelKind.ZaloPersonal,
+            Channel = summary.ChannelKind,
             ContactId = c.ContactId,
             ContactDisplayName = summary.ContactDisplayName,
             ContactAvatarObjectId = summary.ContactAvatarObjectId ?? Guid.Empty,
@@ -123,6 +124,11 @@ internal static class OmnichannelWireMapper
             LastMessagePreview = summary.LastMessagePreview,
             AssigneeMemberIds = assignees,
             TagIds = tagIds,
+            Kind = c.Kind,
+            GroupMemberCount = c.GroupMemberCount,
+            Pinned = summary.Marker.Pinned,
+            MutedUntilUnixMs = summary.Marker.MutedUntilUnixMs,
+            ManualUnread = summary.Marker.ManualUnread,
         };
     }
 

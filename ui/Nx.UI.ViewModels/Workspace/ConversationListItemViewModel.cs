@@ -3,6 +3,8 @@
 
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Nx.Contracts.Omnichannel;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
@@ -17,7 +19,7 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     public ConversationListItemViewModel(
         Guid roomId,
         ConversationKind kind,
-        ExternalChannelKind externalChannel,
+        ChannelKind? externalChannel,
         string title,
         string avatarInitials,
         int avatarColorIndex,
@@ -116,6 +118,7 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(UnreadBadgeText))]
     [NotifyPropertyChangedFor(nameof(HasUnread))]
+    [NotifyPropertyChangedFor(nameof(ShowsUnreadDot))]
     public partial int UnreadCount { get; set; }
 
     /// <summary>Direct mention count.</summary>
@@ -128,6 +131,21 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
 
     /// <summary>True when unread messages exist.</summary>
     public bool HasUnread => this.UnreadCount > 0;
+
+    /// <summary>True when notifications are muted for the conversation (mute icon).</summary>
+    [ObservableProperty]
+    public partial bool IsMuted { get; set; }
+
+    /// <summary>True when the conversation is manually marked unread.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsUnreadDot))]
+    public partial bool IsMarkedUnread { get; set; }
+
+    /// <summary>True when the unread dot shows: a manual marker without a numeric badge.</summary>
+    public bool ShowsUnreadDot => this.IsMarkedUnread && !this.HasUnread;
+
+    /// <summary>True when the platform supports pin, mute and manual-unread markers for this row (context menu).</summary>
+    public bool OffersMarkers { get; init; }
 
     /// <summary>True when direct mentions exist.</summary>
     public bool HasMention => this.MentionCount > 0;
@@ -144,6 +162,9 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     [ObservableProperty]
     public partial int PrimaryLabelColorIndex { get; set; }
 
+    /// <summary>True for a group conversation; the row shows a neutral group icon.</summary>
+    public bool IsGroup { get; init; }
+
     internal bool HasSameImmutableShape(ConversationRoomItem room, string unitBadgeText)
     {
         return this.Kind == room.Kind
@@ -152,20 +173,14 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
             && this.IsOnline == room.IsOnline
             && this.IsPinned == room.IsPinned
             && this.IsOverseeReadOnly == room.IsOverseeReadOnly
+            && this.IsGroup == room.IsGroup
+            && this.OffersMarkers == ThreadMarkerPolicy.Offers(room)
             && this.AvatarObjectId == room.AvatarObjectId
             && string.Equals(this.UnitBadgeText, unitBadgeText, StringComparison.Ordinal)
             && string.Equals(this.ChannelBadgeText, ChannelBadge(room.ExternalChannel), StringComparison.Ordinal);
     }
 
-    private static string ChannelBadge(ExternalChannelKind externalChannel)
-    {
-        return externalChannel switch
-        {
-            ExternalChannelKind.ZaloPersonal => "Z",
-            ExternalChannelKind.FacebookMessenger => "M",
-            ExternalChannelKind.None or _ => string.Empty,
-        };
-    }
+    private static string ChannelBadge(ChannelKind? externalChannel) => ChannelPresentationTable.For(externalChannel).BadgeText;
 
     internal void UpdateInPlace(
         string timestampText,
@@ -176,7 +191,9 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
         int mentionCount,
         bool isSelected,
         bool hasPrimaryLabel = false,
-        int primaryLabelColorIndex = 0)
+        int primaryLabelColorIndex = 0,
+        bool isMuted = false,
+        bool isMarkedUnread = false)
     {
         this.TimestampText = timestampText;
         this.PreviewPrefix = previewPrefix;
@@ -187,5 +204,7 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
         this.IsSelected = isSelected;
         this.HasPrimaryLabel = hasPrimaryLabel;
         this.PrimaryLabelColorIndex = primaryLabelColorIndex;
+        this.IsMuted = isMuted;
+        this.IsMarkedUnread = isMarkedUnread;
     }
 }

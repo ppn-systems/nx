@@ -8,9 +8,11 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Storage;
+using Nx.Domain.Omnichannel;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Accounts;
 using Nx.Application.Omnichannel.Conversations;
+using Nx.Application.Omnichannel.Friends;
 using Nx.Application.Omnichannel.Inbox;
 using Nx.Application.Omnichannel.Messaging;
 using Nx.Application.Omnichannel.QuickReplies;
@@ -41,6 +43,8 @@ internal static class OmnichannelComposition
             MessageActions = new PostgresMessageActionStore(dataSource),
             MessageStates = new PostgresMessageStateStore(dataSource),
             Media = new PostgresMediaObjectStore(dataSource),
+            Markers = new PostgresConversationMarkerStore(dataSource),
+            GroupParticipants = new PostgresGroupParticipantStore(dataSource),
         };
     }
 
@@ -106,9 +110,10 @@ internal static class OmnichannelComposition
 
         ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger, facebookPageStore);
         FacebookPageAccountService facebookPages = new(stores.Accounts, facebookPageStore, pageTokens, guard, time, logger);
-        ConversationSyncService sync = new(stores.Conversations, stores.Messages, guard);
+        ConversationSyncService sync = new(stores.Conversations, stores.Messages, stores.GroupParticipants, guard);
         ChannelAccountManagerService accountManager = new(stores.Accounts, memberDirectory, guard, time, logger);
         ConversationWorkflowService workflow = new(stores.Conversations, stores.Accounts, memberDirectory, guard, publisher);
+        ConversationMarkerService markers = new(stores.Markers, stores.Conversations, stores.Accounts, guard, realtime, logger, time);
         MediaAccess mediaAccess = CreateMediaAccess(stores, routing);
         OutboundMessageService outbound = new(
             stores.Conversations,
@@ -130,7 +135,7 @@ internal static class OmnichannelComposition
             guard,
             time);
 
-        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions, facebookPages);
+        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions, facebookPages, markers);
     }
 
     /// <summary>Creates the routing service.</summary>
@@ -232,6 +237,32 @@ internal static class OmnichannelComposition
             realtime,
             time,
             loggerFactory.CreateLogger<InboxService>());
+    }
+
+    /// <summary>Creates the manual friend lookup and friend request service.</summary>
+    internal static ChannelFriendRequestService CreateFriendRequestService(
+        OmnichannelStores stores,
+        IChannelFriendRequestStore friends,
+        IMemberDirectoryReader members,
+        RoutingStores routing,
+        ChannelFriendRequestSettings settings,
+        TimeProvider time,
+        ILoggerFactory loggerFactory)
+    {
+        ArgumentNullException.ThrowIfNull(stores);
+        ArgumentNullException.ThrowIfNull(friends);
+        ArgumentNullException.ThrowIfNull(routing);
+        ArgumentNullException.ThrowIfNull(loggerFactory);
+
+        CallerAccessGuard guard = new(members, stores.Conversations, routing.Settings);
+        return new ChannelFriendRequestService(
+            stores.Accounts,
+            friends,
+            stores.Commands,
+            guard,
+            settings,
+            time,
+            loggerFactory.CreateLogger<ChannelFriendRequestService>());
     }
 
     /// <summary>Creates the realtime audience resolver.</summary>

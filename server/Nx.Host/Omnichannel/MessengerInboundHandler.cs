@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -25,6 +26,9 @@ internal sealed class MessengerInboundHandler : InboundChannelHandler
     private readonly IMediaObjectStore _media;
     private readonly TimeProvider _time;
     private readonly ILogger? _logger;
+
+    /// <inheritdoc />
+    public override ChannelKind Kind => ChannelKind.FacebookPage;
 
     /// <summary>Initializes a new <see cref="MessengerInboundHandler"/>.</summary>
     public MessengerInboundHandler(IInboundMessageStore inboundMessages, IMediaObjectStore media, TimeProvider time, ILogger? logger = null)

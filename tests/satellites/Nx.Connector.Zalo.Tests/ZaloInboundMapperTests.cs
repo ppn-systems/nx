@@ -1,7 +1,18 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+#pragma warning disable CA2000 // Test doubles hand ownership of handlers and responses to the code under test.
+
 using System;
+using System.Linq;
+using System.Net;
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.Time.Testing;
+using Nx.Connector.Zalo.Media;
+using Nx.Connector.Zalo.Runtime;
+using Nx.Satellites.Http;
+using Nx.Satellites.Media;
+using Nx.Satellites.TestDoubles;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -9,6 +20,7 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
@@ -18,8 +30,30 @@ namespace Nx.Connector.Zalo.Tests;
 public sealed class ZaloInboundMapperTests
 {
     [Fact]
-    public void GroupThread_IsDropped()
-        => Assert.Null(ZaloInboundMapper.ToPayload(TestData.Message(type: ZaloThreadType.Group)));
+    public void GroupFrame_IsKept_WithSenderAndGroupFlag()
+    {
+        ZaloInboundPayload? payload = ZaloInboundMapper.ToPayload(TestData.Message(type: ZaloThreadType.Group, uidFrom: "u-7", displayName: "Lan"));
+
+        Assert.NotNull(payload);
+        Assert.True(payload.IsGroup);
+        Assert.Equal("u-7", payload.UidFrom);
+        Assert.Equal("Lan", payload.DisplayName);
+        Assert.Equal("thread-1", payload.ThreadId);
+    }
+
+    [Fact]
+    public void DirectPayload_HasNoGroupFields()
+    {
+        ZaloInboundPayload payload = ZaloInboundMapper.ToPayload(TestData.Message())!;
+
+        Assert.False(payload.IsGroup);
+        Assert.True(string.IsNullOrEmpty(payload.GroupName));
+        Assert.Equal(0, payload.GroupMemberCount);
+        string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
+        Assert.DoesNotContain("isGroup", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("groupName", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("groupMemberCount", json, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void TextContent_IsKept_AndKeyIsMsgPrefixed()
@@ -38,15 +72,133 @@ public sealed class ZaloInboundMapperTests
     }
 
     [Fact]
-    public void NonStringContent_GivesNullText_ButKeepsMsgType()
+    public void ObjectContent_OfTextType_GivesUnsupportedPlaceholder_ButKeepsMsgType()
     {
         using JsonDocument node = JsonDocument.Parse("{\"href\":\"x\"}");
 
         ZaloInboundPayload? payload = ZaloInboundMapper.ToPayload(TestData.Message(content: node.RootElement.Clone()));
 
         Assert.NotNull(payload);
-        Assert.Null(payload.Text);
+        Assert.Equal(ZaloContentClassifier.Unsupported, payload.Text);
         Assert.Equal("webchat", payload.MsgType);
+    }
+
+    [Fact]
+    public void LiveJsonValueText_IsKept()
+    {
+        ZaloInboundPayload? payload = ZaloInboundMapper.ToPayload(TestData.Message(content: JsonNode.Parse("\"xin chào\"")));
+
+        Assert.NotNull(payload);
+        Assert.Equal("xin chào", payload.Text);
+    }
+
+    private static ZaloHistoryMessage History(string msgType, string content)
+        => new(
+            MsgId: "h-1",
+            CliMsgId: "c-1",
+            MsgType: msgType,
+            IsGroup: false,
+            ThreadId: "thread-1",
+            SenderId: "peer-1",
+            SenderName: "Peer",
+            Content: content,
+            Timestamp: 1700000000000L,
+            IsSelf: false);
+
+    private static (IInboundEventStore Store, Func<string?> Captured) CapturingStore()
+    {
+        IInboundEventStore store = Substitute.For<IInboundEventStore>();
+        string? captured = null;
+        _ = store.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => captured = j), Arg.Any<System.Threading.CancellationToken>())
+            .Returns(true);
+        return (store, () => captured);
+    }
+
+    [Fact]
+    public async Task FromHistory_NonTextMessage_IsSkipped_AndNeverEnqueued()
+    {
+        IInboundEventStore store = Substitute.For<IInboundEventStore>();
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance);
+
+        InboundOutcome outcome = await mapper
+            .HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), ZaloInboundMapper.FromHistory(History("chat.sticker", "{\"sentinel\":1}")), default)
+            .ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.SkippedHistory, outcome);
+        _ = store.DidNotReceiveWithAnyArgs()
+            .TryEnqueueInboundEventAsync(default, default, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task FromHistory_TextMessage_StoresTheText()
+    {
+        (IInboundEventStore store, Func<string?> captured) = CapturingStore();
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance);
+
+        InboundOutcome outcome = await mapper
+            .HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), ZaloInboundMapper.FromHistory(History("webchat", "xin chào")), default)
+            .ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.Enqueued, outcome);
+        ZaloInboundPayload payload = JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!;
+        Assert.Equal("xin chào", payload.Text);
+    }
+
+    [Fact]
+    public async Task Sticker_IsRehostedAsAnImageAttachment()
+    {
+        const string StickerUrl = "https://cdn.zadn.vn/sticker/s.png";
+        IMediaObjectStore media = Substitute.For<IMediaObjectStore>();
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
+        ScriptedHandler handler = new ScriptedHandler().Route(StickerUrl, () => MediaBytes.Ok(MediaBytes.Png));
+        GuardedMediaDownloader downloader = new(["zadn.vn"], 1024 * 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") }));
+        ZaloMediaRehoster rehoster = new(downloader, new FakeBlobStore(), media, time, NullLogger.Instance);
+        (IInboundEventStore store, Func<string?> captured) = CapturingStore();
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, rehoster);
+        ZaloMessageEvent message = ZaloContentClassifierTests.Event("chat.sticker", JsonNode.Parse("{\"thumb\":\"" + StickerUrl + "\"}"));
+
+        InboundOutcome outcome = await mapper.HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), message, default).ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.Enqueued, outcome);
+        Assert.DoesNotContain("zadn.vn", captured(), StringComparison.Ordinal);
+        ZaloInboundPayload payload = JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!;
+        ZaloInboundAttachment attachment = Assert.Single(payload.Attachments);
+        Assert.Equal("chat.sticker", attachment.Type);
+        Assert.NotEqual(Guid.Empty, attachment.ObjectId);
+        Assert.Equal(string.Empty, attachment.Url);
+        Assert.Null(payload.Text);
+    }
+
+    [Fact]
+    public void Sticker_WithoutMediaRehoster_KeepsTypeAndNoUrl()
+    {
+        ZaloMessageEvent message = ZaloContentClassifierTests.Event("chat.sticker", JsonNode.Parse("{\"thumb\":\"https://cdn.example.invalid/s.png\"}"));
+
+        ZaloInboundPayload? payload = ZaloInboundMapper.ToPayload(message);
+
+        Assert.NotNull(payload);
+        ZaloInboundAttachment attachment = Assert.Single(payload.Attachments);
+        Assert.Equal("chat.sticker", attachment.Type);
+        Assert.Equal(string.Empty, attachment.Url);
+        Assert.Equal(Guid.Empty, attachment.ObjectId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnknownMsgType_NeverStoresProviderContent(bool objectContent)
+    {
+        (IInboundEventStore store, Func<string?> captured) = CapturingStore();
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance);
+        const string Json = "{\"sentinel\":\"SENTINEL-CONTENT\"}";
+        ZaloMessageEvent message = ZaloContentClassifierTests.Event("chat.mystery", objectContent ? JsonNode.Parse(Json) : Json) with { RawJson = "RAW-JSON-SENTINEL" };
+
+        InboundOutcome outcome = await mapper.HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), message, default).ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.Enqueued, outcome);
+        Assert.DoesNotContain("SENTINEL-CONTENT", captured(), StringComparison.Ordinal);
+        Assert.DoesNotContain("RAW-JSON-SENTINEL", captured(), StringComparison.Ordinal);
+        Assert.Equal(ZaloContentClassifier.Unsupported, JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!.Text);
     }
 
     [Fact]
@@ -69,18 +221,81 @@ public sealed class ZaloInboundMapperTests
     }
 
     [Fact]
-    public async Task GroupEvent_IsCounted_AndNeverEnqueued()
+    public async Task GroupEvent_IsEnqueued_WithMetaFromTheDirectory()
     {
-        IInboundEventStore store = Substitute.For<IInboundEventStore>();
-        ZaloInboundMapper mapper = new(store, NullLogger.Instance);
+        (IInboundEventStore store, Func<string?> captured) = CapturingStore();
+        IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
+        _ = api.GetAllGroupsAsync(Arg.Any<ZaloSession>(), Arg.Any<System.Threading.CancellationToken>())
+            .Returns([new ZaloGroupInfo("thread-1", "Nhóm bán hàng", null, 42, "o")]);
+        ZaloGroupDirectory directory = new(api, TimeProvider.System, NullLogger.Instance);
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, groups: directory);
+
+        InboundOutcome outcome = await mapper
+            .HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), TestData.Message(type: ZaloThreadType.Group), default, TestData.Session(TestData.Material()))
+            .ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.Enqueued, outcome);
+        ZaloInboundPayload payload = JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!;
+        Assert.True(payload.IsGroup);
+        Assert.Equal("Nhóm bán hàng", payload.GroupName);
+        Assert.Equal(42, payload.GroupMemberCount);
+    }
+
+    [Fact]
+    public async Task GroupEvent_WithoutSession_IsEnqueuedWithoutMeta()
+    {
+        (IInboundEventStore store, Func<string?> captured) = CapturingStore();
+        IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
 
         InboundOutcome outcome = await mapper
             .HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), TestData.Message(type: ZaloThreadType.Group), default)
             .ConfigureAwait(true);
 
-        Assert.Equal(InboundOutcome.DroppedGroup, outcome);
-        Assert.Equal(1, mapper.DroppedGroups);
-        _ = store.DidNotReceiveWithAnyArgs()
-            .TryEnqueueInboundEventAsync(default, default, default!, default!, default);
+        Assert.Equal(InboundOutcome.Enqueued, outcome);
+        ZaloInboundPayload payload = JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!;
+        Assert.True(payload.IsGroup);
+        Assert.True(string.IsNullOrEmpty(payload.GroupName));
+        Assert.Equal(0, payload.GroupMemberCount);
+        _ = api.DidNotReceiveWithAnyArgs().GetAllGroupsAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task GroupEvent_NeverRequestsAnAvatarRefresh()
+    {
+        (IInboundEventStore store, _) = CapturingStore();
+        IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
+        _ = api.GetAllGroupsAsync(Arg.Any<ZaloSession>(), Arg.Any<System.Threading.CancellationToken>()).Returns([]);
+        _ = api.GetUserProfileAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<System.Threading.CancellationToken>())
+            .Returns(new ZaloUserProfile("x", "X", string.Empty));
+        IContactAvatarStore avatarStore = Substitute.For<IContactAvatarStore>();
+        _ = avatarStore.GetContactAvatarStateAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<System.Threading.CancellationToken>())
+            .Returns(new ContactAvatarState(Guid.CreateVersion7(), null));
+        ZaloMediaRehoster rehoster = new(
+            new GuardedMediaDownloader(["zadn.vn"], 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, new ScriptedHandler(), (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
+            Substitute.For<IMediaBlobStore>(),
+            Substitute.For<IMediaObjectStore>(),
+            TimeProvider.System,
+            NullLogger.Instance);
+        ZaloAvatarRefresher avatars = new(avatarStore, api, rehoster, TimeProvider.System, NullLogger.Instance);
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
+        ZaloSession session = TestData.Session(TestData.Material());
+        using System.Threading.CancellationTokenSource cts = new();
+        Task worker = avatars.RunAsync(cts.Token);
+
+        // The direct message is the positive control: its avatar check must reach the profile API, the group's must not.
+        _ = await mapper.HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), TestData.Message("g-1", ZaloThreadType.Group) with { ThreadId = "grp-9" }, default, session).ConfigureAwait(true);
+        _ = await mapper.HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), TestData.Message("d-1"), default, session).ConfigureAwait(true);
+        for (int i = 0; i < 200 && !api.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == nameof(IZaloSessionApi.GetUserProfileAsync)); i++)
+        {
+            await Task.Delay(20).ConfigureAwait(true);
+        }
+
+        await cts.CancelAsync().ConfigureAwait(true);
+        await worker.ConfigureAwait(true);
+
+        // The queue is FIFO and the group frame went in first: had it queued a check, its call would precede the direct one.
+        _ = api.Received(1).GetUserProfileAsync(Arg.Any<ZaloSession>(), "thread-1", Arg.Any<System.Threading.CancellationToken>());
+        _ = api.DidNotReceive().GetUserProfileAsync(Arg.Any<ZaloSession>(), "grp-9", Arg.Any<System.Threading.CancellationToken>());
     }
 }

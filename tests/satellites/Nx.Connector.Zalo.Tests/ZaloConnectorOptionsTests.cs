@@ -13,7 +13,7 @@ public sealed class ZaloConnectorOptionsTests
 {
     private const string Variable = "NX_ZALO_CALL_TIMEOUT_SECONDS";
 
-    internal static Func<string, string?> Env(string? callTimeout = null)
+    internal static Func<string, string?> Env(string? callTimeout = null, string? logContentShapes = null, string? markerSync = null)
     {
         Dictionary<string, string> values = new()
         {
@@ -25,8 +25,48 @@ public sealed class ZaloConnectorOptionsTests
             values[Variable] = callTimeout;
         }
 
+        if (logContentShapes is not null)
+        {
+            values[ZaloConnectorOptions.LogContentShapesVariable] = logContentShapes;
+        }
+
+        if (markerSync is not null)
+        {
+            values[ZaloConnectorOptions.ConversationMarkerSyncVariable] = markerSync;
+        }
+
         return name => values.GetValueOrDefault(name);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("0")]
+    [InlineData("false")]
+    [InlineData("yes")]
+    public void ConversationMarkerSync_UnsetOrFalse_IsOff(string? value)
+        => Assert.False(ZaloConnectorOptions.Load(Env(markerSync: value)).ConversationMarkerSyncEnabled);
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("true")]
+    [InlineData("TRUE")]
+    public void ConversationMarkerSync_OneOrTrue_IsOn(string value)
+        => Assert.True(ZaloConnectorOptions.Load(Env(markerSync: value)).ConversationMarkerSyncEnabled);
+
+    [Fact]
+    public void LogContentShapes_DefaultsOff()
+        => Assert.False(ZaloConnectorOptions.Load(Env()).LogContentShapes);
+
+    [Theory]
+    [InlineData("1", true)]
+    [InlineData("true", true)]
+    [InlineData("TRUE", true)]
+    [InlineData("0", false)]
+    [InlineData("yes", false)]
+    [InlineData("", false)]
+    public void LogContentShapes_ParsesTheFlag(string value, bool expected)
+        => Assert.Equal(expected, ZaloConnectorOptions.Load(Env(logContentShapes: value)).LogContentShapes);
 
     [Fact]
     public void CallTimeout_DefaultsTo30Seconds()

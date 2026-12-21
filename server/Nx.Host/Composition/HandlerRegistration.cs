@@ -118,6 +118,7 @@ internal static class HandlerRegistration
         {
             _ = builder.MapHandlers(() => new OmnichannelHandlers(omnichannelService, registry));
             _ = builder.MapHandlers(() => new OmnichannelMessageActionHandlers(omnichannelService, registry));
+            _ = builder.MapHandlers(() => new OmnichannelGroupParticipantHandlers(omnichannelService, registry));
         }
 
         if (services.OmnichannelRouting is { } omniRoutingService)
@@ -138,6 +139,11 @@ internal static class HandlerRegistration
         if (services.OmnichannelInbox is { } omniInboxService)
         {
             _ = builder.MapHandlers(() => new OmnichannelInboxHandlers(omniInboxService, registry));
+        }
+
+        if (services.OmnichannelFriendRequests is { } friendService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelFriendRequestHandlers(friendService, registry));
         }
     }
 }

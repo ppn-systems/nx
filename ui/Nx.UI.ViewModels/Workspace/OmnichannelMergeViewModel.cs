@@ -8,7 +8,9 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
@@ -28,6 +30,7 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
 
     private readonly IOmnichannelWorkspaceSession _session;
     private readonly LocalizationService _loc;
+
     private readonly IActiveRoomContext _room;
     private readonly Func<bool> _canHandle;
     private readonly Func<IReadOnlyList<ConversationRoomItem>> _rooms;
@@ -234,6 +237,7 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
                     g.Key,
                     g.First().Title,
                     g.First().ExternalChannel,
+                    this.ChannelName(g.First().ExternalChannel),
                     g.Count(),
                     current is not null && g.Any(r => r.ChannelAccountId == current.ChannelAccountId),
                     string.Format(System.Globalization.CultureInfo.CurrentCulture, _loc.OmnichannelMergeConversationCount, g.Count()))
@@ -244,6 +248,12 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
         ];
         this.ApplyFilter();
         this.NotifySelectionChanged();
+    }
+
+    private string ChannelName(ChannelKind? channel)
+    {
+        string key = ChannelPresentationTable.For(channel).NameKey;
+        return key.Length == 0 ? string.Empty : _loc.Get(key);
     }
 
     private void ApplyFilter()

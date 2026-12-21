@@ -1,0 +1,68 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Npgsql;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+
+namespace Nx.Infrastructure.Persistence.Omnichannel;
+
+/// <summary>
+/// PostgreSQL implementation of <see cref="IGroupParticipantStore"/>, deriving participants from inbound group messages
+/// under transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
+/// </summary>
+public sealed class PostgresGroupParticipantStore : IGroupParticipantStore
+{
+    private readonly NpgsqlDataSource _dataSource;
+
+    /// <summary>Initializes a new <see cref="PostgresGroupParticipantStore"/>.</summary>
+    public PostgresGroupParticipantStore(NpgsqlDataSource dataSource)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        _dataSource = dataSource;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<GroupParticipant>> ListAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        int limit,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(GroupParticipantSql.ListByConversation);
+            Add(first, organizationId.Value);
+            Add(first, conversationId);
+            Add(first, limit);
+
+            List<GroupParticipant> rows = [];
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    rows.Add(new GroupParticipant(
+                        reader.GetString(0),
+                        reader.GetString(1),
+                        await reader.GetFieldValueAsync<DateTimeOffset>(2, ct).ConfigureAwait(false)));
+                }
+            }
+
+            return rows;
+        }
+    }
+
+    private static void Add(NpgsqlBatchCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
+}

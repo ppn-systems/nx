@@ -22,6 +22,9 @@ internal sealed class ZaloInboundHandler : InboundChannelHandler
     private readonly IMessageStateStore _messageStates;
     private readonly TimeProvider _time;
 
+    /// <inheritdoc />
+    public override ChannelKind Kind => ChannelKind.ZaloPersonal;
+
     /// <summary>Initializes a new <see cref="ZaloInboundHandler"/>.</summary>
     public ZaloInboundHandler(
         IInboundMessageStore inboundMessages,

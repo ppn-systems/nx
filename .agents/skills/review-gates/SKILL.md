@@ -55,6 +55,8 @@ Tests are deterministic: no fixed ports, no sleeps, injected time and ids.
 - Objects stay in private buckets. Presigned URLs have short expiry and are issued only after a membership check.
 - New personal-data fields are listed in the data inventory with purpose, retention, and the deletion path (VN PDPL 91/2025 + Decree 356/2025). The compliance detail lives in `identity-and-deployment` (Vietnam PDP reference).
 - Omnichannel never sends outbound to a customer without an explicit agent action, unless a designed feature (ADR) says otherwise.
+- A new Zalo-personal feature (group chat, friend request, find-by-phone, pin/mute/labels sync) is agent-initiated, per-account capped, off by default where the omnichannel skill says so, and carries no phone number, member name or message text in logs, push or audit payloads.
+- A new platform is a `ChannelCapabilitiesTable` row plus a connector on `Nx.Satellites.Runtime`; no `ChannelKind` branch outside the table.
 
 ## Gate 6 — Surface area
 

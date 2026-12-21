@@ -38,8 +38,10 @@ column | data_subject_request.result_object_id uuid notnull=false gen= ident= de
 column | data_subject_request.result_size_bytes bigint notnull=true gen= ident= default=0 collation=-
 column | data_subject_request.started_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | data_subject_request.status smallint notnull=true gen= ident= default= collation=-
+column | data_subject_request.subject_channel_account_id uuid notnull=false gen= ident= default= collation=-
 column | data_subject_request.subject_contact_id uuid notnull=false gen= ident= default= collation=-
 column | data_subject_request.subject_member_id uuid notnull=false gen= ident= default= collation=-
+column | data_subject_request.subject_provider_user_id text notnull=false gen= ident= default= collation="default"
 column | device_session.absolute_expires_at timestamp with time zone notnull=true gen= ident= default= collation=-
 column | device_session.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | device_session.device_id uuid notnull=true gen= ident= default= collation=-
@@ -184,6 +186,17 @@ column | omni_channel_account_registry.channel_kind smallint notnull=true gen= i
 column | omni_channel_account_registry.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | omni_channel_account_registry.external_account_uid text notnull=false gen= ident= default= collation="default"
 column | omni_channel_account_registry.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_channel_friend_request.channel_account_id uuid notnull=true gen= ident= default= collation=-
+column | omni_channel_friend_request.created_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | omni_channel_friend_request.error_code text notnull=false gen= ident= default= collation="default"
+column | omni_channel_friend_request.id uuid notnull=true gen= ident= default= collation=-
+column | omni_channel_friend_request.kind smallint notnull=true gen= ident= default= collation=-
+column | omni_channel_friend_request.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_channel_friend_request.provider_user_id text notnull=false gen= ident= default= collation="default"
+column | omni_channel_friend_request.related_request_id uuid notnull=false gen= ident= default= collation=-
+column | omni_channel_friend_request.requested_by_member_id uuid notnull=true gen= ident= default= collation=-
+column | omni_channel_friend_request.status smallint notnull=true gen= ident= default= collation=-
+column | omni_channel_friend_request.updated_at timestamp with time zone notnull=true gen= ident= default= collation=-
 column | omni_channel_identity.avatar_url text notnull=false gen= ident= default= collation="default"
 column | omni_channel_identity.channel_account_id uuid notnull=true gen= ident= default= collation=-
 column | omni_channel_identity.contact_id uuid notnull=true gen= ident= default= collation=-
@@ -231,7 +244,9 @@ column | omni_conversation.channel_account_id uuid notnull=true gen= ident= defa
 column | omni_conversation.contact_id uuid notnull=true gen= ident= default= collation=-
 column | omni_conversation.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | omni_conversation.escalation_count smallint notnull=true gen= ident= default=0 collation=-
+column | omni_conversation.group_member_count integer notnull=true gen= ident= default=0 collation=-
 column | omni_conversation.id uuid notnull=true gen= ident= default= collation=-
+column | omni_conversation.kind smallint notnull=true gen= ident= default=0 collation=-
 column | omni_conversation.last_escalated_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | omni_conversation.last_inbound_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | omni_conversation.last_message_at timestamp with time zone notnull=false gen= ident= default= collation=-
@@ -243,6 +258,29 @@ column | omni_conversation.provider_thread_id text notnull=true gen= ident= defa
 column | omni_conversation.state smallint notnull=true gen= ident= default= collation=-
 column | omni_conversation.updated_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | omni_conversation.waiting_since timestamp with time zone notnull=false gen= ident= default= collation=-
+column | omni_conversation_marker.conversation_id uuid notnull=true gen= ident= default= collation=-
+column | omni_conversation_marker.manual_unread boolean notnull=true gen= ident= default=false collation=-
+column | omni_conversation_marker.muted_until timestamp with time zone notnull=false gen= ident= default= collation=-
+column | omni_conversation_marker.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_conversation_marker.pinned boolean notnull=true gen= ident= default=false collation=-
+column | omni_conversation_marker.updated_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
+column | omni_conversation_marker_push.attempts smallint notnull=true gen= ident= default=0 collation=-
+column | omni_conversation_marker_push.channel_account_id uuid notnull=true gen= ident= default= collation=-
+column | omni_conversation_marker_push.claimed_until timestamp with time zone notnull=false gen= ident= default= collation=-
+column | omni_conversation_marker_push.conversation_id uuid notnull=true gen= ident= default= collation=-
+column | omni_conversation_marker_push.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
+column | omni_conversation_marker_push.desired_enabled boolean notnull=true gen= ident= default= collation=-
+column | omni_conversation_marker_push.desired_until timestamp with time zone notnull=false gen= ident= default= collation=-
+column | omni_conversation_marker_push.intent_version bigint notnull=true gen= ident= default=1 collation=-
+column | omni_conversation_marker_push.kind smallint notnull=true gen= ident= default= collation=-
+column | omni_conversation_marker_push.last_error_code text notnull=false gen= ident= default= collation="default"
+column | omni_conversation_marker_push.next_attempt_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
+column | omni_conversation_marker_push.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_conversation_marker_push.owner_provider_uid text notnull=true gen= ident= default= collation="default"
+column | omni_conversation_marker_push.previous_enabled boolean notnull=true gen= ident= default= collation=-
+column | omni_conversation_marker_push.previous_until timestamp with time zone notnull=false gen= ident= default= collation=-
+column | omni_conversation_marker_push.requested_by_member_id uuid notnull=true gen= ident= default= collation=-
+column | omni_conversation_marker_push.updated_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | omni_conversation_read.conversation_id uuid notnull=true gen= ident= default= collation=-
 column | omni_conversation_read.last_read_seq bigint notnull=true gen= ident= default=0 collation=-
 column | omni_conversation_read.member_id uuid notnull=true gen= ident= default= collation=-
@@ -284,7 +322,9 @@ column | omni_message.provider_cli_message_id text notnull=false gen= ident= def
 column | omni_message.provider_message_id text notnull=false gen= ident= default= collation="default"
 column | omni_message.quoted_message_id uuid notnull=false gen= ident= default= collation=-
 column | omni_message.recalled_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | omni_message.sender_display_name text notnull=false gen= ident= default= collation="default"
 column | omni_message.sender_member_id uuid notnull=false gen= ident= default= collation=-
+column | omni_message.sender_provider_user_id text notnull=false gen= ident= default= collation="default"
 column | omni_message.seq bigint notnull=true gen= ident= default= collation=-
 column | omni_outbound_job.attempts smallint notnull=true gen= ident= default=0 collation=-
 column | omni_outbound_job.channel_account_id uuid notnull=true gen= ident= default= collation=-
@@ -488,11 +528,12 @@ constraint | conversation_label conversation_label_sort_order_check CHECK ((sort
 constraint | conversation_room_label conversation_room_label_organization_id_member_id_label_id_fkey FOREIGN KEY (organization_id, member_id, label_id) REFERENCES conversation_label(organization_id, member_id, id) ON DELETE CASCADE deferrable=false validated=true
 constraint | conversation_room_label conversation_room_label_organization_id_room_id_member_id_fkey FOREIGN KEY (organization_id, room_id, member_id) REFERENCES room_member(organization_id, room_id, member_id) ON DELETE CASCADE deferrable=false validated=true
 constraint | conversation_room_label conversation_room_label_pkey PRIMARY KEY (organization_id, member_id, label_id, room_id) deferrable=false validated=true
-constraint | data_subject_request ck_dsr_subject CHECK ((((kind = ANY (ARRAY[1, 2])) AND (subject_member_id IS NOT NULL) AND (subject_contact_id IS NULL)) OR ((kind = 3) AND (subject_contact_id IS NOT NULL) AND (subject_member_id IS NULL)))) deferrable=false validated=true
+constraint | data_subject_request ck_dsr_subject CHECK ((((kind = ANY (ARRAY[1, 2])) AND (subject_member_id IS NOT NULL) AND (subject_contact_id IS NULL) AND (subject_channel_account_id IS NULL)) OR ((kind = 3) AND (subject_contact_id IS NOT NULL) AND (subject_member_id IS NULL) AND (subject_channel_account_id IS NULL)) OR ((kind = ANY (ARRAY[4, 5])) AND (subject_channel_account_id IS NOT NULL) AND (subject_member_id IS NULL) AND (subject_contact_id IS NULL)))) deferrable=false validated=true
 constraint | data_subject_request data_subject_request_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | data_subject_request data_subject_request_organization_id_subject_contact_id_fkey FOREIGN KEY (organization_id, subject_contact_id) REFERENCES omni_contact(organization_id, id) deferrable=false validated=true
 constraint | data_subject_request data_subject_request_organization_id_subject_member_id_fkey FOREIGN KEY (organization_id, subject_member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | data_subject_request data_subject_request_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | data_subject_request fk_dsr_channel_account FOREIGN KEY (organization_id, subject_channel_account_id) REFERENCES omni_channel_account(organization_id, id) deferrable=false validated=true
 constraint | device_session device_session_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | device_session device_session_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | device_session_token_lookup device_session_token_lookup_organization_id_session_id_fkey FOREIGN KEY (organization_id, session_id) REFERENCES device_session(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
@@ -540,6 +581,11 @@ constraint | omni_channel_account omni_channel_account_organization_id_fkey FORE
 constraint | omni_channel_account omni_channel_account_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | omni_channel_account_registry omni_channel_account_registry_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_channel_account_registry omni_channel_account_registry_pkey PRIMARY KEY (channel_account_id) deferrable=false validated=true
+constraint | omni_channel_friend_request ck_omni_channel_friend_request_kind CHECK ((kind = ANY (ARRAY[1, 2, 3]))) deferrable=false validated=true
+constraint | omni_channel_friend_request ck_omni_channel_friend_request_status CHECK (((status >= 1) AND (status <= 7))) deferrable=false validated=true
+constraint | omni_channel_friend_request omni_channel_friend_request_organization_id_channel_accoun_fkey FOREIGN KEY (organization_id, channel_account_id) REFERENCES omni_channel_account(organization_id, id) deferrable=false validated=true
+constraint | omni_channel_friend_request omni_channel_friend_request_organization_id_requested_by_m_fkey FOREIGN KEY (organization_id, requested_by_member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | omni_channel_friend_request omni_channel_friend_request_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | omni_channel_identity omni_channel_identity_organization_id_channel_account_id_fkey FOREIGN KEY (organization_id, channel_account_id) REFERENCES omni_channel_account(organization_id, id) deferrable=false validated=true
 constraint | omni_channel_identity omni_channel_identity_organization_id_contact_id_fkey FOREIGN KEY (organization_id, contact_id) REFERENCES omni_contact(organization_id, id) deferrable=false validated=true
 constraint | omni_channel_identity omni_channel_identity_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
@@ -552,10 +598,18 @@ constraint | omni_contact_merge_log omni_contact_merge_log_organization_id_fkey 
 constraint | omni_contact_merge_log omni_contact_merge_log_organization_id_merged_id_fkey FOREIGN KEY (organization_id, merged_id) REFERENCES omni_contact(organization_id, id) deferrable=false validated=true
 constraint | omni_contact_merge_log omni_contact_merge_log_organization_id_survivor_id_fkey FOREIGN KEY (organization_id, survivor_id) REFERENCES omni_contact(organization_id, id) deferrable=false validated=true
 constraint | omni_contact_merge_log omni_contact_merge_log_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | omni_conversation ck_omni_conversation_kind CHECK ((kind = ANY (ARRAY[0, 1]))) deferrable=false validated=true
 constraint | omni_conversation omni_conversation_organization_id_channel_account_id_fkey FOREIGN KEY (organization_id, channel_account_id) REFERENCES omni_channel_account(organization_id, id) deferrable=false validated=true
 constraint | omni_conversation omni_conversation_organization_id_contact_id_fkey FOREIGN KEY (organization_id, contact_id) REFERENCES omni_contact(organization_id, id) deferrable=false validated=true
 constraint | omni_conversation omni_conversation_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_conversation omni_conversation_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | omni_conversation_marker omni_conversation_marker_organization_id_conversation_id_fkey FOREIGN KEY (organization_id, conversation_id) REFERENCES omni_conversation(organization_id, id) deferrable=false validated=true
+constraint | omni_conversation_marker omni_conversation_marker_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
+constraint | omni_conversation_marker omni_conversation_marker_pkey PRIMARY KEY (organization_id, conversation_id) deferrable=false validated=true
+constraint | omni_conversation_marker_push omni_conversation_marker_push_kind_check CHECK ((kind = ANY (ARRAY[1, 2, 3]))) deferrable=false validated=true
+constraint | omni_conversation_marker_push omni_conversation_marker_push_organization_id_conversation_fkey FOREIGN KEY (organization_id, conversation_id) REFERENCES omni_conversation(organization_id, id) deferrable=false validated=true
+constraint | omni_conversation_marker_push omni_conversation_marker_push_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
+constraint | omni_conversation_marker_push omni_conversation_marker_push_pkey PRIMARY KEY (organization_id, conversation_id, kind) deferrable=false validated=true
 constraint | omni_conversation_read omni_conversation_read_organization_id_conversation_id_fkey FOREIGN KEY (organization_id, conversation_id) REFERENCES omni_conversation(organization_id, id) deferrable=false validated=true
 constraint | omni_conversation_read omni_conversation_read_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_conversation_read omni_conversation_read_pkey PRIMARY KEY (organization_id, conversation_id, member_id) deferrable=false validated=true
@@ -639,6 +693,7 @@ function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_command() RETURNS tr
 function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_command_result() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify('nx_omni_command_result', NEW.organization_id::text || ':' || NEW.id::text); RETURN NULL; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_delivery() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify( 'nx_omni_delivery', NEW.organization_id::text || ':' || NEW.conversation_id::text || ':' || NEW.seq::text); RETURN NULL; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_inbound() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify('nx_omni_inbound', NEW.organization_id::text || ':' || NEW.id::text); RETURN NULL; END $function$ 
+function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_marker() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify( 'nx_omni_marker', NEW.organization_id::text || ':' || NEW.conversation_id::text || ':' || NEW.channel_account_id::text); RETURN NULL; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_outbound() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify( 'nx_omni_outbound', NEW.organization_id::text || ':' || NEW.id::text || ':' || NEW.channel_account_id::text); RETURN NULL; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_outbound_job_guard() RETURNS trigger LANGUAGE plpgsql AS $function$ DECLARE v_direction smallint; BEGIN SELECT direction INTO v_direction FROM omni_message WHERE organization_id = NEW.organization_id AND id = NEW.message_id; IF v_direction = 3 THEN RAISE EXCEPTION 'internal notes cannot be queued for outbound delivery' USING ERRCODE = 'check_violation'; END IF; IF NEW.kind = 3 AND v_direction NOT IN (1, 2) THEN RAISE EXCEPTION 'only inbound or outbound messages can be reacted to' USING ERRCODE = 'check_violation'; END IF; RETURN NEW; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_registry_sync_external_uid() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $function$ BEGIN UPDATE omni_channel_account_registry SET external_account_uid = NEW.external_account_uid WHERE organization_id = NEW.organization_id AND channel_account_id = NEW.id; RETURN NULL; END; $function$ 
@@ -651,6 +706,7 @@ function-attrs | nx_omni_notify_command() secdef=false volatile=v parallel=u str
 function-attrs | nx_omni_notify_command_result() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_notify_delivery() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_notify_inbound() secdef=false volatile=v parallel=u strict=false
+function-attrs | nx_omni_notify_marker() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_notify_outbound() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_outbound_job_guard() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_registry_sync_external_uid() secdef=true volatile=v parallel=u strict=false
@@ -670,6 +726,8 @@ grant-function | nx_omni_notify_delivery() <owner> EXECUTE
 grant-function | nx_omni_notify_delivery() PUBLIC EXECUTE
 grant-function | nx_omni_notify_inbound() <owner> EXECUTE
 grant-function | nx_omni_notify_inbound() PUBLIC EXECUTE
+grant-function | nx_omni_notify_marker() <owner> EXECUTE
+grant-function | nx_omni_notify_marker() PUBLIC EXECUTE
 grant-function | nx_omni_notify_outbound() <owner> EXECUTE
 grant-function | nx_omni_notify_outbound() PUBLIC EXECUTE
 grant-function | nx_omni_outbound_job_guard() <owner> EXECUTE
@@ -905,6 +963,17 @@ grant-table | omni_channel_account_registry <owner> TRUNCATE grantable=false
 grant-table | omni_channel_account_registry <owner> UPDATE grantable=false
 grant-table | omni_channel_account_registry nx_app INSERT grantable=false
 grant-table | omni_channel_account_registry nx_app SELECT grantable=false
+grant-table | omni_channel_friend_request <owner> DELETE grantable=false
+grant-table | omni_channel_friend_request <owner> INSERT grantable=false
+grant-table | omni_channel_friend_request <owner> MAINTAIN grantable=false
+grant-table | omni_channel_friend_request <owner> REFERENCES grantable=false
+grant-table | omni_channel_friend_request <owner> SELECT grantable=false
+grant-table | omni_channel_friend_request <owner> TRIGGER grantable=false
+grant-table | omni_channel_friend_request <owner> TRUNCATE grantable=false
+grant-table | omni_channel_friend_request <owner> UPDATE grantable=false
+grant-table | omni_channel_friend_request nx_app INSERT grantable=false
+grant-table | omni_channel_friend_request nx_app SELECT grantable=false
+grant-table | omni_channel_friend_request nx_app UPDATE grantable=false
 grant-table | omni_channel_identity <owner> DELETE grantable=false
 grant-table | omni_channel_identity <owner> INSERT grantable=false
 grant-table | omni_channel_identity <owner> MAINTAIN grantable=false
@@ -963,6 +1032,30 @@ grant-table | omni_conversation nx_app DELETE grantable=false
 grant-table | omni_conversation nx_app INSERT grantable=false
 grant-table | omni_conversation nx_app SELECT grantable=false
 grant-table | omni_conversation nx_app UPDATE grantable=false
+grant-table | omni_conversation_marker <owner> DELETE grantable=false
+grant-table | omni_conversation_marker <owner> INSERT grantable=false
+grant-table | omni_conversation_marker <owner> MAINTAIN grantable=false
+grant-table | omni_conversation_marker <owner> REFERENCES grantable=false
+grant-table | omni_conversation_marker <owner> SELECT grantable=false
+grant-table | omni_conversation_marker <owner> TRIGGER grantable=false
+grant-table | omni_conversation_marker <owner> TRUNCATE grantable=false
+grant-table | omni_conversation_marker <owner> UPDATE grantable=false
+grant-table | omni_conversation_marker nx_app DELETE grantable=false
+grant-table | omni_conversation_marker nx_app INSERT grantable=false
+grant-table | omni_conversation_marker nx_app SELECT grantable=false
+grant-table | omni_conversation_marker nx_app UPDATE grantable=false
+grant-table | omni_conversation_marker_push <owner> DELETE grantable=false
+grant-table | omni_conversation_marker_push <owner> INSERT grantable=false
+grant-table | omni_conversation_marker_push <owner> MAINTAIN grantable=false
+grant-table | omni_conversation_marker_push <owner> REFERENCES grantable=false
+grant-table | omni_conversation_marker_push <owner> SELECT grantable=false
+grant-table | omni_conversation_marker_push <owner> TRIGGER grantable=false
+grant-table | omni_conversation_marker_push <owner> TRUNCATE grantable=false
+grant-table | omni_conversation_marker_push <owner> UPDATE grantable=false
+grant-table | omni_conversation_marker_push nx_app DELETE grantable=false
+grant-table | omni_conversation_marker_push nx_app INSERT grantable=false
+grant-table | omni_conversation_marker_push nx_app SELECT grantable=false
+grant-table | omni_conversation_marker_push nx_app UPDATE grantable=false
 grant-table | omni_conversation_read <owner> DELETE grantable=false
 grant-table | omni_conversation_read <owner> INSERT grantable=false
 grant-table | omni_conversation_read <owner> MAINTAIN grantable=false
@@ -1234,6 +1327,8 @@ index | CREATE INDEX ix_notification_outbox_due ON public.notification_outbox US
 index | CREATE INDEX ix_notification_outbox_pending ON public.notification_outbox USING btree (organization_id, due_at) WHERE (state = 1)
 index | CREATE INDEX ix_notification_outbox_sending ON public.notification_outbox USING btree (organization_id, claimed_at) WHERE (state = 2)
 index | CREATE INDEX ix_omni_channel_account_manager ON public.omni_channel_account USING btree (organization_id, manager_member_id) WHERE (manager_member_id IS NOT NULL)
+index | CREATE INDEX ix_omni_channel_friend_request_account_window ON public.omni_channel_friend_request USING btree (organization_id, channel_account_id, kind, created_at)
+index | CREATE INDEX ix_omni_channel_friend_request_contact ON public.omni_channel_friend_request USING btree (organization_id, channel_account_id, provider_user_id, created_at) WHERE (kind = 2)
 index | CREATE INDEX ix_omni_channel_identity_contact ON public.omni_channel_identity USING btree (organization_id, contact_id)
 index | CREATE INDEX ix_omni_connector_command_pending ON public.omni_connector_command USING btree (organization_id, channel_kind, created_at) WHERE (state = 1)
 index | CREATE INDEX ix_omni_contact_avatar_object ON public.omni_contact USING btree (organization_id, avatar_object_id) WHERE (avatar_object_id IS NOT NULL)
@@ -1244,6 +1339,7 @@ index | CREATE INDEX ix_omni_contact_name_trgm ON public.omni_contact USING gin 
 index | CREATE INDEX ix_omni_contact_phone_digits ON public.omni_contact USING btree (organization_id, phone_digits)
 index | CREATE INDEX ix_omni_conversation_assignees ON public.omni_conversation USING gin (assignee_member_ids)
 index | CREATE INDEX ix_omni_conversation_keyset ON public.omni_conversation USING btree (organization_id, last_message_at DESC, id DESC)
+index | CREATE INDEX ix_omni_conversation_marker_push_due ON public.omni_conversation_marker_push USING btree (organization_id, channel_account_id, next_attempt_at)
 index | CREATE INDEX ix_omni_conversation_recent ON public.omni_conversation USING btree (organization_id, last_message_at DESC)
 index | CREATE INDEX ix_omni_conversation_tag_tag ON public.omni_conversation_tag USING btree (organization_id, tag_id)
 index | CREATE INDEX ix_omni_conversation_waiting ON public.omni_conversation USING btree (organization_id, channel_account_id, waiting_since) WHERE (waiting_since IS NOT NULL)
@@ -1289,10 +1385,13 @@ index | CREATE UNIQUE INDEX notification_outbox_pkey ON public.notification_outb
 index | CREATE UNIQUE INDEX omni_agent_status_pkey ON public.omni_agent_status USING btree (organization_id, member_id)
 index | CREATE UNIQUE INDEX omni_channel_account_pkey ON public.omni_channel_account USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_channel_account_registry_pkey ON public.omni_channel_account_registry USING btree (channel_account_id)
+index | CREATE UNIQUE INDEX omni_channel_friend_request_pkey ON public.omni_channel_friend_request USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_channel_identity_pkey ON public.omni_channel_identity USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_connector_command_pkey ON public.omni_connector_command USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_contact_merge_log_pkey ON public.omni_contact_merge_log USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_contact_pkey ON public.omni_contact USING btree (organization_id, id)
+index | CREATE UNIQUE INDEX omni_conversation_marker_pkey ON public.omni_conversation_marker USING btree (organization_id, conversation_id)
+index | CREATE UNIQUE INDEX omni_conversation_marker_push_pkey ON public.omni_conversation_marker_push USING btree (organization_id, conversation_id, kind)
 index | CREATE UNIQUE INDEX omni_conversation_pkey ON public.omni_conversation USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_conversation_read_pkey ON public.omni_conversation_read USING btree (organization_id, conversation_id, member_id)
 index | CREATE UNIQUE INDEX omni_conversation_tag_pkey ON public.omni_conversation_tag USING btree (organization_id, conversation_id, tag_id)
@@ -1320,7 +1419,7 @@ index | CREATE UNIQUE INDEX schema_migrations_pkey ON public.schema_migrations U
 index | CREATE UNIQUE INDEX storage_object_pkey ON public.storage_object USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX ux_conversation_label_name ON public.conversation_label USING btree (organization_id, member_id, lower(name))
 index | CREATE UNIQUE INDEX ux_device_session_member_device ON public.device_session USING btree (organization_id, member_id, device_id) WHERE (revoked_at IS NULL)
-index | CREATE UNIQUE INDEX ux_dsr_active ON public.data_subject_request USING btree (organization_id, kind, COALESCE(subject_member_id, subject_contact_id)) WHERE (status = ANY (ARRAY[1, 2]))
+index | CREATE UNIQUE INDEX ux_dsr_active ON public.data_subject_request USING btree (organization_id, kind, COALESCE(subject_member_id, subject_contact_id, subject_channel_account_id), COALESCE(subject_provider_user_id, ''::text)) WHERE (status = ANY (ARRAY[1, 2]))
 index | CREATE UNIQUE INDEX ux_friend_request_pending_pair ON public.friend_request USING btree (organization_id, LEAST(sender_id, recipient_id), GREATEST(sender_id, recipient_id)) WHERE (status = 1)
 index | CREATE UNIQUE INDEX ux_member_organization_email ON public.member USING btree (organization_id, email_normalized) WHERE (email_normalized IS NOT NULL)
 index | CREATE UNIQUE INDEX ux_message_idem ON public.message USING btree (organization_id, sender_id, client_msg_id) WHERE (client_msg_id IS NOT NULL)
@@ -1357,11 +1456,14 @@ policy | message_reaction nx_message_reaction_organization_isolation permissive=
 policy | notification_outbox nx_notification_outbox_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_agent_status nx_omni_agent_status_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_channel_account nx_omni_channel_account_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | omni_channel_friend_request nx_omni_channel_friend_request_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
 policy | omni_channel_identity nx_omni_channel_identity_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_connector_command nx_omni_connector_command_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_contact nx_omni_contact_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_contact_merge_log nx_omni_contact_merge_log_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_conversation nx_omni_conversation_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | omni_conversation_marker nx_omni_conversation_marker_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | omni_conversation_marker_push nx_omni_conversation_marker_push_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_conversation_read nx_omni_conversation_read_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_conversation_tag nx_omni_conversation_tag_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_inbound_event nx_omni_inbound_event_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -1401,11 +1503,14 @@ table | notification_outbox kind=r rls=true force=true opts= owner=<owner>
 table | omni_agent_status kind=r rls=true force=true opts= owner=<owner>
 table | omni_channel_account kind=r rls=true force=true opts= owner=<owner>
 table | omni_channel_account_registry kind=r rls=false force=false opts= owner=<owner>
+table | omni_channel_friend_request kind=r rls=true force=true opts= owner=<owner>
 table | omni_channel_identity kind=r rls=true force=true opts= owner=<owner>
 table | omni_connector_command kind=r rls=true force=true opts= owner=<owner>
 table | omni_contact kind=r rls=true force=true opts= owner=<owner>
 table | omni_contact_merge_log kind=r rls=true force=true opts= owner=<owner>
 table | omni_conversation kind=r rls=true force=true opts= owner=<owner>
+table | omni_conversation_marker kind=r rls=true force=true opts= owner=<owner>
+table | omni_conversation_marker_push kind=r rls=true force=true opts= owner=<owner>
 table | omni_conversation_read kind=r rls=true force=true opts= owner=<owner>
 table | omni_conversation_tag kind=r rls=true force=true opts= owner=<owner>
 table | omni_inbound_event kind=r rls=true force=true opts= owner=<owner>
@@ -1433,6 +1538,7 @@ trigger | CREATE TRIGGER trg_omni_channel_account_notify AFTER UPDATE OF state, 
 trigger | CREATE TRIGGER trg_omni_channel_account_registry_uid AFTER INSERT OR UPDATE OF external_account_uid ON public.omni_channel_account FOR EACH ROW EXECUTE FUNCTION nx_omni_registry_sync_external_uid() enabled=O
 trigger | CREATE TRIGGER trg_omni_connector_command_notify AFTER INSERT ON public.omni_connector_command FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_command() enabled=O
 trigger | CREATE TRIGGER trg_omni_connector_command_result_notify AFTER UPDATE OF state, result ON public.omni_connector_command FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_command_result() enabled=O
+trigger | CREATE TRIGGER trg_omni_conversation_marker_push_notify AFTER INSERT OR UPDATE OF intent_version ON public.omni_conversation_marker_push FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_marker() enabled=O
 trigger | CREATE TRIGGER trg_omni_inbound_event_notify AFTER INSERT ON public.omni_inbound_event FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_inbound() enabled=O
 trigger | CREATE TRIGGER trg_omni_message_delivery_notify AFTER UPDATE OF delivery_state, recalled_at, customer_reaction, agent_reaction ON public.omni_message FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_delivery() enabled=O
 trigger | CREATE TRIGGER trg_omni_outbound_job_guard BEFORE INSERT ON public.omni_outbound_job FOR EACH ROW EXECUTE FUNCTION nx_omni_outbound_job_guard() enabled=O

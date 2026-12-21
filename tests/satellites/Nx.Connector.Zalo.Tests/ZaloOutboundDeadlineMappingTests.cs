@@ -55,7 +55,7 @@ public sealed class ZaloOutboundDeadlineMappingTests
     {
         OutboundJobRecord job = this.QueueTextJob();
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => WrapAsync<ZaloSendResult>(began, call.Arg<CancellationToken>(), kind));
 
         Task run = _sender.ProcessAccountAsync(_organization, _account, default);
@@ -65,14 +65,14 @@ public sealed class ZaloOutboundDeadlineMappingTests
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
-        _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task CallTimeout_ProviderFailsBeforeDeadline_KeepsTheRetryPath()
     {
         OutboundJobRecord job = this.QueueTextJob();
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<Task<ZaloSendResult>>(_ => throw new ZaloApiException("boom", 5));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
@@ -86,7 +86,7 @@ public sealed class ZaloOutboundDeadlineMappingTests
         _ = this.QueueTextJob();
         using CancellationTokenSource shutdown = new();
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => WrapAsync<ZaloSendResult>(began, call.Arg<CancellationToken>(), "http"));
 
         Task run = _sender.ProcessAccountAsync(_organization, _account, shutdown.Token);

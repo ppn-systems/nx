@@ -79,3 +79,17 @@ public sealed record DataSubjectExportSession(
     DateTimeOffset LastSeenAt,
     DateTimeOffset? RevokedAt,
     short? RevokeReason);
+
+/// <summary>One group message authored by a group sender (attachment metadata only, never file bytes).</summary>
+public sealed record DataSubjectExportGroupMessage(
+    Guid MessageId,
+    Guid ConversationId,
+    long Seq,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? RecalledAt,
+    string Body,
+    string? SenderDisplayName,
+    Guid? AttachmentObjectId,
+    string AttachmentFileName,
+    string AttachmentContentType,
+    long AttachmentSizeBytes);

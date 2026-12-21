@@ -59,6 +59,18 @@ public sealed class InboundMessageFanOutTests
     }
 
     [Fact]
+    public async Task PublishCommitted_ForAGroup_SkipsRoutingButStillPublishes()
+    {
+        ApplyInboundResult result = this.Arrange(contactChanged: false, ChannelConversationKind.Group);
+
+        await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
+
+        _ = await this._routing.DidNotReceiveWithAnyArgs().RouteConversationAsync(default, default, default).ConfigureAwait(true);
+        await this._realtime.Received(1).PublishChannelMessageAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._realtime.Received(1).PublishConversationChangedAsync(this._organization, Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task PublishCommitted_ContactChanged_PublishesTheContactLast()
     {
         ApplyInboundResult result = this.Arrange(contactChanged: true);
@@ -206,7 +218,7 @@ public sealed class InboundMessageFanOutTests
     private string StageOf(LogRecord entry)
         => entry.Message[entry.Message.IndexOf("Stage=", StringComparison.Ordinal)..].TrimEnd('.');
 
-    private ApplyInboundResult Arrange(bool contactChanged)
+    private ApplyInboundResult Arrange(bool contactChanged, ChannelConversationKind kind = ChannelConversationKind.Direct)
     {
         Guid messageId = Guid.CreateVersion7();
         Guid contactId = Guid.CreateVersion7();
@@ -238,7 +250,7 @@ public sealed class InboundMessageFanOutTests
         _ = this._inbox
             .GetRowsAsync(this._organization, MemberId.Empty, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([new ConversationSummary { Conversation = conversation }]);
-        return new ApplyInboundResult(true, this._conversationId, 7, messageId, contactChanged);
+        return new ApplyInboundResult(true, this._conversationId, 7, messageId, contactChanged, kind);
     }
 
     private sealed record LogRecord(EventId EventId, LogLevel Level, string Message, Exception? Exception);

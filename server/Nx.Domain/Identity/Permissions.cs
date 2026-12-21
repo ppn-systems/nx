@@ -107,6 +107,9 @@ public static class Permissions
     /// <summary>Connect or manage external Zalo and Facebook Messenger channel accounts.</summary>
     public const string OmnichannelChannelAccountManage = "omnichannel.channel_account.manage";
 
+    /// <summary>Look up one Zalo user by phone and send a friend request from a channel account (never granted implicitly by wildcard).</summary>
+    public const string OmnichannelFriendRequestSend = "omnichannel.friend_request.send";
+
     /// <summary>Audited read-only oversee access (never granted implicitly by wildcard).</summary>
     public const string ComplianceOverseeRead = "compliance.oversee.read";
 
@@ -152,6 +155,7 @@ public static class Permissions
             OmnichannelNoteWrite,
             OmnichannelQuickReplyManage,
             OmnichannelChannelAccountManage,
+            OmnichannelFriendRequestSend,
             ComplianceOverseeRead,
             ComplianceAuditRead,
             ComplianceExport,
@@ -168,7 +172,8 @@ public static class Permissions
     /// </summary>
     public static bool IsSensitiveExplicitOnly(string node)
         => string.Equals(node, ComplianceOverseeRead, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(node, ComplianceErase, StringComparison.OrdinalIgnoreCase);
+            || string.Equals(node, ComplianceErase, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(node, OmnichannelFriendRequestSend, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Validates whether a role permission entry is a known node, valid prefix wildcard, or <c>*</c>.</summary>
     public static bool IsValidGrantEntry(string? entry)

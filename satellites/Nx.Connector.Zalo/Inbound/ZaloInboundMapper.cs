@@ -22,7 +22,9 @@ internal enum InboundOutcome
 {
     Enqueued,
     Duplicate,
-    DroppedGroup,
+
+    /// <summary>A backfilled non-text history entry; skipped because its content is unparsed provider JSON.</summary>
+    SkippedHistory,
 }
 
 /// <summary>
@@ -32,26 +34,27 @@ internal enum InboundOutcome
 internal sealed class ZaloInboundMapper
 {
     private readonly IInboundEventStore _inboundEvents;
-    private readonly ILogger _logger;
     private readonly ZaloMediaRehoster? _media;
     private readonly ZaloAvatarRefresher? _avatars;
-    private long _droppedGroups;
+    private readonly ZaloContentShapeLog? _shapeLog;
+    private readonly ZaloGroupDirectory? _groups;
 
     /// <param name="inboundEvents">Inbound event inbox store.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="media">Re-hosts attachments; when <see langword="null"/> attachments keep their type but no object (placeholder).</param>
     /// <param name="avatars">Keeps contact avatars re-hosted; optional.</param>
-    public ZaloInboundMapper(IInboundEventStore inboundEvents, ILogger logger, ZaloMediaRehoster? media = null, ZaloAvatarRefresher? avatars = null)
+    /// <param name="shapeLog">Names-only shape log of unclassified content; optional (default off).</param>
+    /// <param name="groups">Cached group titles and member counts for group frames; optional (a group frame is then enqueued without them).</param>
+    public ZaloInboundMapper(IInboundEventStore inboundEvents, ILogger logger, ZaloMediaRehoster? media = null, ZaloAvatarRefresher? avatars = null, ZaloContentShapeLog? shapeLog = null, ZaloGroupDirectory? groups = null)
     {
         ArgumentNullException.ThrowIfNull(inboundEvents);
         ArgumentNullException.ThrowIfNull(logger);
         _inboundEvents = inboundEvents;
-        _logger = logger;
         _media = media;
         _avatars = avatars;
+        _shapeLog = shapeLog;
+        _groups = groups;
     }
-
-    public long DroppedGroups => Interlocked.Read(ref _droppedGroups);
 
     /// <summary>Gets the idempotency key for a provider message.</summary>
     public static string ProviderEventKey(ZaloMessageEvent message)
@@ -61,19 +64,22 @@ internal sealed class ZaloInboundMapper
     }
 
     /// <summary>
-    /// Maps a message to its version 2 payload; <see langword="null"/> for group threads (not supported in v1). Never copies <c>RawJson</c>
+    /// Maps a message to its version 2 payload; <see langword="null"/> for skipped history entries. A group frame keeps the group id in
+    /// <c>ThreadId</c> and the sender in <c>UidFrom</c>/<c>DisplayName</c>; <paramref name="group"/> supplies its title and member count. Never copies <c>RawJson</c>
     /// and never carries a provider URL: <paramref name="rehosted"/> holds the already re-hosted attachments (empty ids when re-hosting
     /// was skipped or failed).
     /// </summary>
-    public static ZaloInboundPayload? ToPayload(ZaloMessageEvent message, IReadOnlyList<ZaloInboundAttachment>? rehosted = null)
+    public static ZaloInboundPayload? ToPayload(ZaloMessageEvent message, IReadOnlyList<ZaloInboundAttachment>? rehosted = null, ZaloGroupMeta? group = null)
     {
         ArgumentNullException.ThrowIfNull(message);
-        if (message.ThreadType == ZaloThreadType.Group)
+
+        ZaloClassifiedContent classified = ZaloContentClassifier.Classify(message);
+        if (classified.Kind == ZaloContentKind.SkippedHistory)
         {
             return null;
         }
 
-        IReadOnlyList<ZaloInboundAttachment> attachments = rehosted ?? PlaceholderAttachments(message);
+        IReadOnlyList<ZaloInboundAttachment> attachments = rehosted ?? PlaceholderAttachments(classified.Attachments);
 
         _ = long.TryParse(message.TimestampMs, NumberStyles.None, CultureInfo.InvariantCulture, out long timestamp);
         return new ZaloInboundPayload(
@@ -83,22 +89,22 @@ internal sealed class ZaloInboundMapper
             message.DisplayName ?? string.Empty,
             message.MsgId ?? string.Empty,
             message.CliMsgId ?? string.Empty,
-            message.MsgType ?? string.Empty,
+            classified.MsgType,
             timestamp,
             message.IsSelf,
-            message.Content as string,
-            attachments);
+            classified.Text,
+            attachments,
+            IsGroup: ZaloThreadTypes.IsGroup(message.ThreadType),
+            GroupName: group?.Name,
+            GroupMemberCount: group?.MemberCount ?? 0);
     }
 
-    private static List<ZaloInboundAttachment> PlaceholderAttachments(ZaloMessageEvent message)
+    private static List<ZaloInboundAttachment> PlaceholderAttachments(IReadOnlyList<ZaloAttachment> provided)
     {
         List<ZaloInboundAttachment> attachments = [];
-        if (message.Attachments is { } provided)
+        foreach (ZaloAttachment attachment in provided)
         {
-            foreach (ZaloAttachment attachment in provided)
-            {
-                attachments.Add(new ZaloInboundAttachment(string.Empty, attachment.FileName ?? string.Empty, attachment.Type ?? string.Empty));
-            }
+            attachments.Add(new ZaloInboundAttachment(string.Empty, attachment.FileName ?? string.Empty, attachment.Type ?? string.Empty));
         }
 
         return attachments;
@@ -116,9 +122,9 @@ internal sealed class ZaloInboundMapper
             string.Empty,
             history.SenderName,
             history.ThreadId,
-            history.IsGroup ? ZaloThreadType.Group : ZaloThreadType.User,
+            ZaloThreadTypes.ForConversation(history.IsGroup),
             history.Timestamp.ToString(CultureInfo.InvariantCulture),
-            history.Content,
+            new ZaloHistoryContent(history.Content ?? string.Empty),
             [],
             history.IsSelf,
             null,
@@ -135,16 +141,18 @@ internal sealed class ZaloInboundMapper
         ZaloSession? session = null)
     {
         ArgumentNullException.ThrowIfNull(message);
-        if (message.ThreadType == ZaloThreadType.Group)
+        bool isGroup = ZaloThreadTypes.IsGroup(message.ThreadType);
+
+        ZaloClassifiedContent classified = ZaloContentClassifier.Classify(message);
+        _shapeLog?.Record(message, classified);
+        if (classified.Kind == ZaloContentKind.SkippedHistory)
         {
-            long dropped = Interlocked.Increment(ref _droppedGroups);
-            _logger.GroupDropped(channelAccountId, dropped);
-            return InboundOutcome.DroppedGroup;
+            return InboundOutcome.SkippedHistory;
         }
 
         // Media work happens before the event insert; a duplicate insert may leave an orphan object, which is acceptable.
         IReadOnlyList<ZaloInboundAttachment>? rehosted = null;
-        if (_media is not null && message.Attachments is { Count: > 0 } provided)
+        if (_media is not null && classified.Attachments is { Count: > 0 } provided)
         {
             List<ZaloInboundAttachment> stored = new(provided.Count);
             foreach (ZaloAttachment attachment in provided)
@@ -155,7 +163,11 @@ internal sealed class ZaloInboundMapper
             rehosted = stored;
         }
 
-        ZaloInboundPayload payload = ToPayload(message, rehosted)!;
+        // The group list is cached per account (never fetched per message); a missing session or directory enqueues without meta.
+        ZaloGroupMeta? meta = isGroup && _groups is not null && session is not null
+            ? await _groups.GetAsync(channelAccountId, message.ThreadId ?? string.Empty, session, ct).ConfigureAwait(false)
+            : null;
+        ZaloInboundPayload payload = ToPayload(message, rehosted, meta)!;
 
         string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
         bool created = await _inboundEvents
@@ -163,7 +175,7 @@ internal sealed class ZaloInboundMapper
             .ConfigureAwait(false);
         if (created)
         {
-            if (_avatars is not null && session is not null && !message.IsSelf && !string.IsNullOrEmpty(message.ThreadId))
+            if (!isGroup && _avatars is not null && session is not null && !message.IsSelf && !string.IsNullOrEmpty(message.ThreadId))
             {
                 _ = _avatars.Enqueue(organizationId, channelAccountId, message.ThreadId, session);
             }

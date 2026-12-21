@@ -139,7 +139,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
                     hit.RoomSeq,
                     room.Title,
                     hit.SenderName,
-                    SearchSnippetBuilder.Build(hit.Body, query),
+                    SearchSnippetBuilder.Build(MessageBodyDisplay.Resolve(hit.Body, room.ExternalChannel, _loc), query),
                     RelativeTimeFormatter.FormatShort(hit.CreatedAtUtc, now, _loc),
                     this.OnJump));
             }

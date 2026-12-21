@@ -327,7 +327,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             OrganizationId = organization,
             Id = loginId,
             ChannelKind = ChannelKind.ZaloPersonal,
-            Kind = ConnectorCommandKind.StartQrLogin,
+            Kind = ConnectorCommandKind.BeginLogin,
             State = ConnectorCommandState.Pending,
             RequestedByMemberId = admin,
             ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(3),
@@ -337,7 +337,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             OrganizationId = organization,
             Id = Guid.CreateVersion7(),
             ChannelKind = ChannelKind.ZaloPersonal,
-            Kind = ConnectorCommandKind.CancelQrLogin,
+            Kind = ConnectorCommandKind.CancelLogin,
             State = ConnectorCommandState.Pending,
             RequestedByMemberId = admin,
             ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(3),
@@ -375,7 +375,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         Assert.All(_realtime.QrUpdates, update => Assert.Equal(admin, update.RequestedBy));
 
         // Cancel/disconnect/reconnect commands are never relayed as QR login updates.
-        Guid cancelId = _stores is null ? Guid.Empty : (await this.CommandIdAsync(organization, ConnectorCommandKind.CancelQrLogin).ConfigureAwait(true));
+        Guid cancelId = _stores is null ? Guid.Empty : (await this.CommandIdAsync(organization, ConnectorCommandKind.CancelLogin).ConfigureAwait(true));
         await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{organization.Value}:{cancelId}", CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(2, _realtime.QrUpdates.Count);
     }
@@ -392,7 +392,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             OrganizationId = organizationA,
             Id = loginId,
             ChannelKind = ChannelKind.ZaloPersonal,
-            Kind = ConnectorCommandKind.StartQrLogin,
+            Kind = ConnectorCommandKind.BeginLogin,
             State = ConnectorCommandState.Running,
             RequestedByMemberId = MemberId.NewVersion7(),
             ResultJson = Result(new ConnectorCommandResultPayload("pending", "QR", 1, null, null, null)),
@@ -417,7 +417,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             Id = loginId,
             ChannelKind = ChannelKind.ZaloPersonal,
             ChannelAccountId = account,
-            Kind = ConnectorCommandKind.StartQrLogin,
+            Kind = ConnectorCommandKind.BeginLogin,
             State = ConnectorCommandState.Pending,
             RequestedByMemberId = admin,
             ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(3),
@@ -464,7 +464,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     public async Task EventRelay_Run_RelaysRealNotificationsFromTheConnectorTables()
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("relay-live").ConfigureAwait(true);
-        OmnichannelEventRelay relay = new(_stores!.Accounts, _stores.Commands, _stores.Messages, new PostgresNotificationListener(_adminConnectionString), _realtime, NullLogger.Instance);
+        OmnichannelEventRelay relay = new(_stores!.Accounts, _stores.Commands, _stores.Messages, new PostgresNotificationListener(_adminConnectionString), _realtime, _stores.Markers, NullLogger.Instance);
         using CancellationTokenSource stop = new();
         Task running = relay.RunAsync(stop.Token);
 
@@ -530,7 +530,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance);
 
     private OmnichannelEventRelay CreateRelay()
-        => new(_stores!.Accounts, _stores.Commands, _stores.Messages, new IdleListener(), _realtime, NullLogger.Instance);
+        => new(_stores!.Accounts, _stores.Commands, _stores.Messages, new IdleListener(), _realtime, _stores.Markers, NullLogger.Instance);
 
     private async Task<Guid> CommandIdAsync(OrganizationId organization, ConnectorCommandKind kind)
         => await this.ScalarAsync<Guid>(
@@ -601,7 +601,9 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
     private readonly InMemoryIdentityStore _identityStore = new();
     private readonly InMemoryOmnichannelStore _omniStore = new();
 
-    private static OmnichannelStores AllStores(InMemoryOmnichannelStore x)
+    private InMemoryConversationMarkerStore? _markers;
+
+    private OmnichannelStores AllStores(InMemoryOmnichannelStore x)
         => new()
         {
             Registry = x,
@@ -615,6 +617,8 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             MessageActions = x,
             MessageStates = x,
             Media = x,
+            Markers = _markers = new InMemoryConversationMarkerStore(x, x),
+            GroupParticipants = new InMemoryGroupParticipantStore(x),
         };
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
@@ -705,7 +709,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 };
             },
             omnichannelFactory: notifier => OmnichannelComposition.CreateOmnichannelService(
-                AllStores(_omniStore),
+                this.AllStores(_omniStore),
                 _identityStore,
                 notifier,
                 _time,
@@ -770,7 +774,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 JsonSerializer.Serialize(
                     new Nx.Infrastructure.Omnichannel.ConnectorCommandResultPayload("pending", "QRBASE64", 1_800_000_000_000, null, null, null),
                     OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload)).ConfigureAwait(true);
-            OmnichannelEventRelay relay = new(_omniStore, _omniStore, _omniStore, new NoopListener(), (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher, NullLogger.Instance);
+            OmnichannelEventRelay relay = new(_omniStore, _omniStore, _omniStore, new NoopListener(), (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher, _markers!, NullLogger.Instance);
             await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{_organizationA.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
             ZaloQrLoginUpdatedEvent received = await ownerEvent.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
@@ -905,6 +909,14 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Invalid, badReact.Status);
 
+            using MutationResult unknownRecall = await CallAsync<RecallChannelMessage, MutationResult>(agent, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.MessageId = Guid.CreateVersion7();
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.NotFound, unknownRecall.Status);
+            Assert.Equal(OmnichannelOpCode.RecallChannelMessage, unknownRecall.RequestOpCode);
+
             // Quoted replies: a valid quote is accepted; notes, other conversations and recalled messages are refused.
             using SendChannelMessageReply quoted = await CallAsync<SendChannelMessage, SendChannelMessageReply>(agent, p =>
             {
@@ -964,12 +976,23 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 p.Body = "note";
             }).ConfigureAwait(true);
             await ExpectForbiddenAsync<SetConversationAssignees>(plain, OmnichannelOpCode.SetConversationAssignees, p => p.ConversationId = id).ConfigureAwait(true);
+            await ExpectForbiddenAsync<SetConversationMarker>(plain, OmnichannelOpCode.SetConversationMarker, p =>
+            {
+                p.ConversationId = id;
+                p.Kind = ConversationMarkerKind.Pin;
+                p.Enabled = true;
+            }).ConfigureAwait(true);
             await ExpectForbiddenAsync<MarkConversationRead>(plain, OmnichannelOpCode.MarkConversationRead, p => p.ConversationId = id).ConfigureAwait(true);
             await ExpectForbiddenAsync<ReactMessage>(plain, OmnichannelOpCode.ReactMessage, p =>
             {
                 p.ConversationId = id;
                 p.MessageId = id;
                 p.Reaction = Reaction.Heart;
+            }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<RecallChannelMessage>(plain, OmnichannelOpCode.RecallChannelMessage, p =>
+            {
+                p.ConversationId = id;
+                p.MessageId = id;
             }).ConfigureAwait(true);
         }
         finally
@@ -1322,7 +1345,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
 
     private Task RelayAccountChangeAsync()
     {
-        OmnichannelEventRelay relay = new(_omniStore, _omniStore, _omniStore, new NoopListener(), (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher, NullLogger.Instance);
+        OmnichannelEventRelay relay = new(_omniStore, _omniStore, _omniStore, new NoopListener(), (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher, _markers!, NullLogger.Instance);
         return relay.OnNotificationAsync(OmnichannelEventRelay.AccountChannel, $"{_organizationA.Value}:{_accountId}", CancellationToken.None);
     }
 
@@ -1558,6 +1581,244 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
         {
             await agentB.DisposeAsync().ConfigureAwait(true);
         }
+    }
+
+    [Fact]
+    public async Task SetConversationMarker_AgentWithReadOnly_NotAccountManager_Forbidden_NothingRecorded()
+    {
+        ConversationRecord conversation = this.SeedMarkerConversation(_organizationA, ChannelKind.ZaloPersonal, ChannelConversationKind.Direct, null);
+        SocketSession agent = this.CreateClient();
+        try
+        {
+            await SignInAsync(agent, "omni-a", "agent@omni-a.vn").ConfigureAwait(true);
+            await ExpectForbiddenAsync<SetConversationMarker>(agent, OmnichannelOpCode.SetConversationMarker, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.Kind = ConversationMarkerKind.Pin;
+                p.Enabled = true;
+            }).ConfigureAwait(true);
+
+            Assert.Empty(_markers!.Pushes);
+        }
+        finally
+        {
+            await agent.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SetConversationMarker_AccountManager_Pin_Ok_RecordsIntentAndEventReachesAudience()
+    {
+        ConversationRecord conversation = this.SeedMarkerConversation(_organizationA, ChannelKind.ZaloPersonal, ChannelConversationKind.Direct, _agentA);
+        SocketSession manager = this.CreateClient();
+        SocketSession receiver = this.CreateClient();
+        try
+        {
+            await SignInAsync(manager, "omni-a", "agent@omni-a.vn").ConfigureAwait(true);
+            await SignInAsync(receiver, "omni-a", "owner1@omni-a.vn").ConfigureAwait(true);
+            TaskCompletionSource<MarkerSeen> seen = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable subscription = receiver.Subscribe<ConversationMarkerChangedEvent>(e => _ = seen.TrySetResult(MarkerSeen.From(e)));
+
+            using MutationResult result = await CallAsync<SetConversationMarker, MutationResult>(manager, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.Kind = ConversationMarkerKind.Pin;
+                p.Enabled = true;
+            }).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, result.Status);
+            Assert.Equal(OmnichannelOpCode.SetConversationMarker, result.RequestOpCode);
+            InMemoryConversationMarkerStore.MarkerPushRow push = Assert.Single(_markers!.Pushes);
+            Assert.Equal(conversation.Id, push.ConversationId);
+            Assert.Equal(ConversationMarkerKind.Pin, push.Kind);
+            Assert.True(push.DesiredEnabled);
+            MarkerSeen marker = await seen.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            Assert.Equal(conversation.Id, marker.ConversationId);
+            Assert.True(marker.Pinned);
+            Assert.Equal(0L, marker.MutedUntilUnixMs);
+            Assert.False(marker.ManualUnread);
+        }
+        finally
+        {
+            await manager.DisposeAsync().ConfigureAwait(true);
+            await receiver.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SetConversationMarker_Assigner_MuteForever_Ok_EventCarriesMinusOne()
+    {
+        ConversationRecord conversation = this.SeedMarkerConversation(_organizationA, ChannelKind.ZaloPersonal, ChannelConversationKind.Direct, null);
+        SocketSession owner = this.CreateClient();
+        SocketSession receiver = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "omni-a", "owner1@omni-a.vn").ConfigureAwait(true);
+            await SignInAsync(receiver, "omni-a", "agent@omni-a.vn").ConfigureAwait(true);
+            TaskCompletionSource<MarkerSeen> seen = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable subscription = receiver.Subscribe<ConversationMarkerChangedEvent>(e => _ = seen.TrySetResult(MarkerSeen.From(e)));
+
+            using MutationResult result = await CallAsync<SetConversationMarker, MutationResult>(owner, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.Kind = ConversationMarkerKind.Mute;
+                p.Enabled = true;
+                p.MuteUntilUnixMs = -1;
+            }).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, result.Status);
+            MarkerSeen marker = await seen.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            Assert.Equal(-1L, marker.MutedUntilUnixMs);
+            Assert.False(marker.Pinned);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await receiver.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SetConversationMarker_FacebookAccountConversation_Invalid()
+    {
+        ConversationRecord conversation = this.SeedMarkerConversation(_organizationA, ChannelKind.FacebookPage, ChannelConversationKind.Direct, null);
+        SocketSession owner = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "omni-a", "owner1@omni-a.vn").ConfigureAwait(true);
+            using MutationResult result = await CallAsync<SetConversationMarker, MutationResult>(owner, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.Kind = ConversationMarkerKind.Pin;
+                p.Enabled = true;
+            }).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Invalid, result.Status);
+            Assert.Equal(OmnichannelOpCode.SetConversationMarker, result.RequestOpCode);
+            Assert.Empty(_markers!.Pushes);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SetConversationMarker_GroupConversation_Accepted_OnZalo()
+    {
+        ConversationRecord conversation = this.SeedMarkerConversation(_organizationA, ChannelKind.ZaloPersonal, ChannelConversationKind.Group, null);
+        SocketSession owner = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "omni-a", "owner1@omni-a.vn").ConfigureAwait(true);
+            using MutationResult result = await CallAsync<SetConversationMarker, MutationResult>(owner, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.Kind = ConversationMarkerKind.ManualUnread;
+                p.Enabled = true;
+            }).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, result.Status);
+            Assert.Equal(ConversationMarkerKind.ManualUnread, Assert.Single(_markers!.Pushes).Kind);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SetConversationMarker_UndefinedKind_Invalid()
+    {
+        ConversationRecord conversation = this.SeedMarkerConversation(_organizationA, ChannelKind.ZaloPersonal, ChannelConversationKind.Direct, null);
+        SocketSession owner = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "omni-a", "owner1@omni-a.vn").ConfigureAwait(true);
+            using MutationResult result = await CallAsync<SetConversationMarker, MutationResult>(owner, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.Kind = (ConversationMarkerKind)99;
+                p.Enabled = true;
+            }).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Invalid, result.Status);
+            Assert.Empty(_markers!.Pushes);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SetConversationMarker_OrganizationBConversationFromOrganizationACaller_NotFoundOrForbidden_AndNoEventToOrganizationB()
+    {
+        ConversationRecord foreign = this.SeedMarkerConversation(_organizationB, ChannelKind.ZaloPersonal, ChannelConversationKind.Direct, null);
+        SocketSession owner = this.CreateClient();
+        SocketSession organizationBAgent = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "omni-a", "owner1@omni-a.vn").ConfigureAwait(true);
+            await SignInAsync(organizationBAgent, "omni-b", "agent@omni-b.vn").ConfigureAwait(true);
+            TaskCompletionSource<MarkerSeen> seen = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable subscription = organizationBAgent.Subscribe<ConversationMarkerChangedEvent>(e => _ = seen.TrySetResult(MarkerSeen.From(e)));
+
+            using MutationResult result = await CallAsync<SetConversationMarker, MutationResult>(owner, p =>
+            {
+                p.ConversationId = foreign.Id;
+                p.Kind = ConversationMarkerKind.Pin;
+                p.Enabled = true;
+            }).ConfigureAwait(true);
+
+            Assert.True(result.Status is OpStatus.NotFound or OpStatus.Forbidden, $"unexpected status {result.Status}");
+            Assert.Equal(0, _markers!.CountPushes(_organizationB));
+            Assert.Empty(_markers.Pushes);
+            await Task.Delay(400).ConfigureAwait(true);
+            Assert.False(seen.Task.IsCompleted, "another organization must never receive the event");
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await organizationBAgent.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    private sealed record MarkerSeen(Guid ConversationId, bool Pinned, long MutedUntilUnixMs, bool ManualUnread)
+    {
+        public static MarkerSeen From(ConversationMarkerChangedEvent e)
+            => new(e.ConversationId, e.Pinned, e.MutedUntilUnixMs, e.ManualUnread);
+    }
+
+    private ConversationRecord SeedMarkerConversation(OrganizationId organization, ChannelKind kind, ChannelConversationKind conversationKind, MemberId? manager)
+    {
+        Guid accountId = Guid.CreateVersion7();
+        _omniStore.SeedAccount(new ChannelAccountRecord
+        {
+            OrganizationId = organization,
+            Id = accountId,
+            Kind = kind,
+            DisplayName = "Marker account",
+            ExternalAccountUid = "uid-" + accountId.ToString("N"),
+            State = ChannelAccountState.Active,
+            CreatedByMemberId = organization == _organizationA ? _owner1 : _agentB,
+            ManagerMemberId = manager,
+        });
+        ConversationRecord conversation = new()
+        {
+            OrganizationId = organization,
+            Id = Guid.CreateVersion7(),
+            ChannelAccountId = accountId,
+            ContactId = Guid.CreateVersion7(),
+            ProviderThreadId = "thread-" + Guid.NewGuid().ToString("N"),
+            State = ConversationState.Open,
+            Kind = conversationKind,
+            CreatedAt = _time.GetUtcNow(),
+            UpdatedAt = _time.GetUtcNow(),
+            WaitingSince = _time.GetUtcNow(),
+        };
+        _omniStore.SeedConversation(conversation, "Khách Hàng");
+        return conversation;
     }
 
     private ConversationRecord SeedConversation(OrganizationId organization, Guid accountId)

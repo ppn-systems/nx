@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
@@ -27,8 +28,24 @@ public sealed partial class ShowcaseWorkspaceSession
 #pragma warning restore CS0067
 
     /// <inheritdoc />
+    /// <remarks>Always null: the offline showcase simulates no friend requests, so the entry stays hidden.</remarks>
+    public IChannelFriendRequestClient? FriendRequestClient => null;
+
+    /// <inheritdoc />
+    /// <remarks>Always null: the offline showcase has no group participants, so the section stays hidden.</remarks>
+    public IGroupParticipantClient? GroupParticipantClient => null;
+
+    /// <inheritdoc />
+    /// <remarks>Always null: the offline showcase has no agent availability service, so the feature stays hidden.</remarks>
+    public IAgentAvailabilityClient? AgentAvailabilityClient => null;
+
+    /// <inheritdoc />
     /// <remarks>Always false: the offline showcase holds every omnichannel permission node.</remarks>
     public bool IsChannelAccountManager(Guid channelAccountId) => false;
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default)
+        => Task.FromResult(OpStatus.Forbidden);
 
     /// <inheritdoc />
     /// <remarks>Never raised: the offline showcase has no channel accounts.</remarks>

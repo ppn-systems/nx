@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Contracts.Omnichannel;
 
 namespace Nx.Domain.Omnichannel;
 
@@ -11,4 +12,5 @@ namespace Nx.Domain.Omnichannel;
 /// <param name="Seq">Per-conversation sequence of the message.</param>
 /// <param name="MessageId">Message identifier.</param>
 /// <param name="ContactChanged">True when this call changed the contact's detected phone (publish a contact change after commit).</param>
-public readonly record struct ApplyInboundResult(bool Created, Guid ConversationId, long Seq, Guid MessageId, bool ContactChanged = false);
+/// <param name="Kind">Kind of the conversation the message belongs to.</param>
+public readonly record struct ApplyInboundResult(bool Created, Guid ConversationId, long Seq, Guid MessageId, bool ContactChanged = false, ChannelConversationKind Kind = ChannelConversationKind.Direct);

@@ -50,6 +50,12 @@ public sealed record ConversationRecord
     /// <summary>Gets the number of extra agents added by escalation.</summary>
     public int EscalationCount { get; init; }
 
+    /// <summary>Gets whether the conversation is a direct thread or a group.</summary>
+    public ChannelConversationKind Kind { get; init; }
+
+    /// <summary>Gets the group member count; <c>0</c> when unknown or not a group.</summary>
+    public int GroupMemberCount { get; init; }
+
     /// <summary>UTC creation time.</summary>
     public DateTimeOffset CreatedAt { get; init; }
 

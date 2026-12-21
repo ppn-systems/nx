@@ -38,9 +38,9 @@ internal static class OmnichannelDataReaderMapper
     }
 
     public static async Task<ConversationRecord> ReadConversationAsync(NpgsqlDataReader reader, CancellationToken ct)
-        => await ReadConversationAsync(reader, 12, ct).ConfigureAwait(false);
+        => await ReadConversationAsync(reader, 12, 15, ct).ConfigureAwait(false);
 
-    public static async Task<ConversationRecord> ReadConversationAsync(NpgsqlDataReader reader, int routingOrdinal, CancellationToken ct)
+    public static async Task<ConversationRecord> ReadConversationAsync(NpgsqlDataReader reader, int routingOrdinal, int kindOrdinal, CancellationToken ct)
     {
         return new ConversationRecord
         {
@@ -59,12 +59,14 @@ internal static class OmnichannelDataReaderMapper
             WaitingSince = await reader.ReadNullableDateTimeOffsetAsync(routingOrdinal, ct).ConfigureAwait(false),
             PreviousAssigneeMemberIds = await reader.GetFieldValueAsync<Guid[]>(routingOrdinal + 1, ct).ConfigureAwait(false),
             EscalationCount = reader.GetInt32(routingOrdinal + 2),
+            Kind = (ChannelConversationKind)(byte)reader.GetInt16(kindOrdinal),
+            GroupMemberCount = reader.GetInt32(kindOrdinal + 1),
         };
     }
 
     public static async Task<ConversationSummary> ReadSummaryAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
-        ConversationRecord conversation = await ReadConversationAsync(reader, 17, ct).ConfigureAwait(false);
+        ConversationRecord conversation = await ReadConversationAsync(reader, 17, 23, ct).ConfigureAwait(false);
         return new ConversationSummary
         {
             Conversation = conversation,
@@ -76,6 +78,13 @@ internal static class OmnichannelDataReaderMapper
             TagIds = await reader.GetFieldValueAsync<Guid[]>(20, ct).ConfigureAwait(false),
             HasPhone = reader.GetBoolean(21),
             LastOutboundAt = await reader.ReadNullableDateTimeOffsetAsync(22, ct).ConfigureAwait(false),
+            Marker = new ConversationMarkerState
+            {
+                Pinned = reader.GetBoolean(25),
+                MutedUntil = await reader.ReadNullableDateTimeOffsetAsync(26, ct).ConfigureAwait(false),
+                ManualUnread = reader.GetBoolean(27),
+            },
+            ChannelKind = (ChannelKind)(byte)reader.GetInt16(28),
         };
     }
 
@@ -103,6 +112,8 @@ internal static class OmnichannelDataReaderMapper
             RecalledAt = await reader.ReadNullableDateTimeOffsetAsync(17, ct).ConfigureAwait(false),
             CustomerReaction = (Reaction)(byte)reader.GetInt16(18),
             AgentReaction = (Reaction)(byte)reader.GetInt16(19),
+            SenderProviderUserId = await reader.ReadNullableStringAsync(20, ct).ConfigureAwait(false) ?? string.Empty,
+            SenderDisplayName = await reader.ReadNullableStringAsync(21, ct).ConfigureAwait(false) ?? string.Empty,
         };
     }
 

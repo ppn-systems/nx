@@ -407,7 +407,7 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
             OrganizationId = _organizationA,
             Id = _command,
             ChannelKind = ChannelKind.ZaloPersonal,
-            Kind = ConnectorCommandKind.StartQrLogin,
+            Kind = ConnectorCommandKind.BeginLogin,
             State = ConnectorCommandState.Pending,
             RequestedByMemberId = _memberA,
             ExpiresAt = now.AddMinutes(5),

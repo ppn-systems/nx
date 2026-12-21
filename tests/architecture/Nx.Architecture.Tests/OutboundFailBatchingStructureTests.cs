@@ -15,10 +15,16 @@ namespace Nx.Architecture.Tests;
 /// <summary>Locks the batched permanent failure of the pending outbound jobs of a logged-out account.</summary>
 public sealed class OutboundFailBatchingStructureTests
 {
+    // Where each connector's FailPendingAsync body lives (both connectors run on the shared loop).
     private static readonly string[] s_senderFiles =
     [
-        "satellites/Nx.Connector.Zalo/Outbound/ZaloOutboundSender.cs",
-        "satellites/Nx.Connector.Messenger/Outbound/MessengerOutboundSender.cs",
+        "satellites/Nx.Satellites.Runtime/Outbound/OutboundDeliveryLoop.cs",
+    ];
+
+    // Where each connector records a single-job failure (both connectors go through the shared ledger).
+    private static readonly string[] s_failRecordingFiles =
+    [
+        "satellites/Nx.Satellites.Runtime/Outbound/OutboundJobLedger.cs",
     ];
 
     private const string StoreFile = "server/Nx.Infrastructure/Persistence/Omnichannel/PostgresOutboundJobStore.cs";
@@ -53,7 +59,7 @@ public sealed class OutboundFailBatchingStructureTests
     [Fact]
     public void ConnectorSenders_CallSingleJobFailOnlyThroughFailAsync()
     {
-        foreach (string file in s_senderFiles)
+        foreach (string file in s_failRecordingFiles)
         {
             string text = ReadRepositoryFile(file);
             int count = Occurrences(text, "FailOutboundJobAsync(");

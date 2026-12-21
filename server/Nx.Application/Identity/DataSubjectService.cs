@@ -181,6 +181,101 @@ public sealed class DataSubjectService : IDataSubjectService
     }
 
     /// <inheritdoc />
+    public async Task<(OpStatus Status, Guid RequestId)> CreateGroupSenderAsync(
+        RequestContext context,
+        DataSubjectRequestKind kind,
+        Guid channelAccountId,
+        string providerUserId,
+        string confirmation,
+        CancellationToken ct = default)
+    {
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return (OpStatus.Unauthorized, Guid.Empty);
+        }
+
+        if (kind is not (DataSubjectRequestKind.GroupSenderExport or DataSubjectRequestKind.GroupSenderErasure))
+        {
+            return (OpStatus.Invalid, Guid.Empty);
+        }
+
+        bool isErasure = kind == DataSubjectRequestKind.GroupSenderErasure;
+        if (!context.Permissions.HasPermission(isErasure ? Permissions.ComplianceErase : Permissions.ComplianceExport))
+        {
+            return (OpStatus.Forbidden, Guid.Empty);
+        }
+
+        string trimmed = (providerUserId ?? string.Empty).Trim();
+        if (trimmed.Length == 0
+            || trimmed.Length > GroupSenderPolicy.MaxProviderUserIdLength
+            || trimmed.StartsWith(GroupSenderPolicy.ErasedPrefix, StringComparison.Ordinal))
+        {
+            return (OpStatus.Invalid, Guid.Empty);
+        }
+
+        // Another organization's account or sender is indistinguishable from a missing one (fail closed).
+        if (channelAccountId == Guid.Empty)
+        {
+            return (OpStatus.NotFound, Guid.Empty);
+        }
+
+        DataSubjectSubjectState state = await _state
+            .GetGroupSenderStateAsync(context.OrganizationId, channelAccountId, trimmed, ct)
+            .ConfigureAwait(false);
+        if (!state.Exists)
+        {
+            return (OpStatus.NotFound, Guid.Empty);
+        }
+
+        // The typed confirmation is compared and dropped; it is never stored or logged.
+        if (isErasure && !string.Equals((confirmation ?? string.Empty).Trim(), trimmed, StringComparison.Ordinal))
+        {
+            return (OpStatus.Invalid, Guid.Empty);
+        }
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        bool blocked = isErasure && await _state.IsOrganizationOnLegalHoldAsync(context.OrganizationId, ct).ConfigureAwait(false);
+
+        Guid requestId = Guid.CreateVersion7();
+        AuditAction auditAction = blocked
+            ? AuditAction.DataSubjectRequestBlocked
+            : isErasure ? AuditAction.DataSubjectErasureRequested : AuditAction.DataSubjectExportRequested;
+        // Ids and the integer kind only: the audit target is the request, never the sender.
+        AuditLogEntry audit = AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            auditAction,
+            now,
+            detailJson: auditAction == AuditAction.DataSubjectErasureRequested
+                ? AuditDetail.DataSubjectErasureRequest((int)kind, requestId)
+                : AuditDetail.DataSubjectKind((int)kind),
+            targetKind: AuditTargetKind.DataSubjectRequest,
+            targetId: requestId);
+
+        DataSubjectRequest row = new()
+        {
+            OrganizationId = context.OrganizationId,
+            Id = requestId,
+            Kind = kind,
+            SubjectChannelAccountId = channelAccountId,
+            SubjectProviderUserId = blocked ? null : trimmed,
+            Status = blocked ? DataSubjectRequestStatus.Blocked : DataSubjectRequestStatus.Queued,
+            RequestedBy = context.MemberId,
+            RequestedAt = now,
+            DueAt = now.AddDays(_settings.DueDays),
+            NextAttemptAt = now,
+        };
+
+        (Guid id, _) = await _requests.InsertAsync(row, audit, ct).ConfigureAwait(false);
+        if (blocked)
+        {
+            return (OpStatus.Conflict, id);
+        }
+
+        return id == Guid.Empty ? (OpStatus.Fault, Guid.Empty) : (OpStatus.Ok, id);
+    }
+
+    /// <inheritdoc />
     public async Task<(OpStatus Status, IReadOnlyList<DataSubjectRequestView> Items)> ListAsync(
         RequestContext context,
         int limit,
@@ -240,7 +335,7 @@ public sealed class DataSubjectService : IDataSubjectService
             : await _requests.GetAsync(context.OrganizationId, requestId, ct).ConfigureAwait(false);
         DateTimeOffset now = _timeProvider.GetUtcNow();
         if (request is null
-            || request.Kind != DataSubjectRequestKind.Export
+            || request.Kind is not (DataSubjectRequestKind.Export or DataSubjectRequestKind.GroupSenderExport)
             || request.RequestedBy != context.MemberId
             || request.Status != DataSubjectRequestStatus.Completed
             || request.ResultObjectId is not { } objectId
@@ -284,7 +379,9 @@ public sealed class DataSubjectService : IDataSubjectService
         }
 
         DateTimeOffset urlExpires = now.Add(StorageDomainPolicy.TicketLifetime);
-        string fileName = string.Create(CultureInfo.InvariantCulture, $"member-export-{request.Id:N}.zip");
+        string fileName = request.Kind == DataSubjectRequestKind.GroupSenderExport
+            ? string.Create(CultureInfo.InvariantCulture, $"group-sender-export-{request.Id:N}.zip")
+            : string.Create(CultureInfo.InvariantCulture, $"member-export-{request.Id:N}.zip");
         return (OpStatus.Ok, url, urlExpires, fileName);
     }
 

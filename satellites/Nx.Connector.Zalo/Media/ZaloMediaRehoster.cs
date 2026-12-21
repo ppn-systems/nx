@@ -75,7 +75,7 @@ internal sealed class ZaloMediaRehoster : IDisposable
     internal static ZaloMediaKind? KindFor(string providerType)
         => providerType switch
         {
-            "chat.photo" or "chat.gif" => ZaloMediaKind.Image,
+            "chat.photo" or "chat.gif" or "chat.sticker" => ZaloMediaKind.Image,
             "chat.video.msg" => ZaloMediaKind.Video,
             "chat.voice" => ZaloMediaKind.Audio,
             "share.file" => ZaloMediaKind.Document,

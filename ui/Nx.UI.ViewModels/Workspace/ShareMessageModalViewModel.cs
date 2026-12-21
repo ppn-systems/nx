@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Omnichannel;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
@@ -106,15 +108,26 @@ public sealed partial class ShareMessageModalViewModel : ObservableObject
         this.DescriptionText = string.Empty;
         this.ActiveTab = ShareTargetFilterTab.Recent;
         this.IsSharing = false;
-        this.SourcePreviewText = !string.IsNullOrWhiteSpace(sourceMessage.Body)
-            ? sourceMessage.Body
+        ChannelKind? sourceChannel = null;
+        for (int r = 0; r < rooms.Count; r++)
+        {
+            if (rooms[r].RoomId == sourceMessage.RoomId)
+            {
+                sourceChannel = rooms[r].ExternalChannel;
+                break;
+            }
+        }
+
+        string sourceShown = MessageBodyDisplay.Resolve(sourceMessage.Body, sourceChannel, _loc);
+        this.SourcePreviewText = !string.IsNullOrWhiteSpace(sourceShown)
+            ? sourceShown
             : (sourceMessage.Attachment?.FileName ?? string.Empty);
 
         _allTargets.Clear();
         for (int i = 0; i < rooms.Count; i++)
         {
             ConversationRoomItem r = rooms[i];
-            if (r.IsOverseeReadOnly)
+            if (r.IsOverseeReadOnly || !GroupConversationPolicy.AllowsSend(r))
             {
                 continue;
             }

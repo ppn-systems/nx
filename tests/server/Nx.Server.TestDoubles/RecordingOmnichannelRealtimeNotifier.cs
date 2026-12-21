@@ -30,10 +30,15 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
     private readonly List<(OrganizationId OrganizationId, ConversationSummary Summary, IReadOnlyList<Guid> TagIds)> _taggedSummaries = [];
     private readonly List<(OrganizationId OrganizationId, QuickReplyScope Scope, MemberId? Owner)> _quickReplyChanges = [];
     private readonly List<(OrganizationId OrganizationId, ContactProfile Contact, IReadOnlyList<ConversationSummary> Conversations)> _contactChanges = [];
+    private readonly List<(OrganizationId OrganizationId, Guid ConversationId, ConversationMarkerState State)> _markerChanges = [];
 
     /// <summary>Gets the published contact changes.</summary>
     public IReadOnlyList<(OrganizationId OrganizationId, ContactProfile Contact, IReadOnlyList<ConversationSummary> Conversations)> ContactChanges
         => this.Snapshot(_contactChanges);
+
+    /// <summary>Gets the published conversation marker (pin, mute, manual unread) changes.</summary>
+    public IReadOnlyList<(OrganizationId OrganizationId, Guid ConversationId, ConversationMarkerState State)> MarkerChanges
+        => this.Snapshot(_markerChanges);
 
     /// <summary>Gets the published messages.</summary>
     public IReadOnlyList<(OrganizationId OrganizationId, ChannelMessageRecord Message)> Messages
@@ -60,6 +65,17 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
         lock (_gate)
         {
             _contactChanges.Add((organizationId, contact, conversations));
+        }
+
+        this.SignalChange();
+        return Task.CompletedTask;
+    }
+
+    public Task PublishConversationMarkerChangedAsync(OrganizationId organizationId, Guid conversationId, ConversationMarkerState state, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _markerChanges.Add((organizationId, conversationId, state));
         }
 
         this.SignalChange();

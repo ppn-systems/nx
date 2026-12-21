@@ -84,8 +84,11 @@ internal static class ConversationSidebarFilter
             }
             else
             {
-                omniUnread += r.UnreadCount;
-                priorityBadges += r.UnreadCount;
+                if (!RoomMuteState.IsActive(r, nowUtc))
+                {
+                    omniUnread += r.UnreadCount;
+                    priorityBadges += r.UnreadCount;
+                }
             }
 
             if (r.Section != activeSection
@@ -137,7 +140,7 @@ internal static class ConversationSidebarFilter
         => filter switch
         {
             ConversationFilterKind.All => true,
-            ConversationFilterKind.Unread => room.UnreadCount > 0 || room.MentionCount > 0,
+            ConversationFilterKind.Unread => room.UnreadCount > 0 || room.MentionCount > 0 || room.IsMarkedUnread,
             _ => true,
         };
 
@@ -146,6 +149,11 @@ internal static class ConversationSidebarFilter
         if (room.IsOverseeReadOnly)
         {
             return loc.Get("OverseeRoomSubtitle");
+        }
+
+        if (room.IsGroup)
+        {
+            return room.GroupMemberCount > 0 ? loc.FormatMemberCount(room.GroupMemberCount) : loc.Get("GroupConversationFallbackTitle");
         }
 
         if (room.Kind == ConversationKind.Direct)

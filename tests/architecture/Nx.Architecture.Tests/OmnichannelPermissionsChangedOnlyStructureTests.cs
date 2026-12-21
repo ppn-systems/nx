@@ -4,6 +4,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using Nx.UI.Core.Abstractions;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
@@ -30,11 +32,10 @@ public sealed class OmnichannelPermissionsChangedOnlyStructureTests
     [Fact]
     public void IOmnichannelWorkspaceSession_EventIsAbstract()
     {
-        string port = Source("ui", "Nx.UI.Core", "Abstractions", "IOmnichannelWorkspaceSession.cs");
-        const string Member = "event Action<OmnichannelPermissionSet>? OmnichannelPermissionsChanged;";
-        Assert.Contains(Member, port, StringComparison.Ordinal);
-        Assert.DoesNotContain("OmnichannelPermissionsChanged =>", port, StringComparison.Ordinal);
-        Assert.DoesNotContain("OmnichannelPermissionsChanged {", port, StringComparison.Ordinal);
+        EventInfo e = typeof(IOmnichannelWorkspaceSession).GetEvent(nameof(IOmnichannelWorkspaceSession.OmnichannelPermissionsChanged))!;
+        Assert.NotNull(e.AddMethod);
+        Assert.True(e.AddMethod!.IsAbstract);
+        Assert.True(e.RemoveMethod!.IsAbstract);
     }
 
     [Fact]

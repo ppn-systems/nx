@@ -166,7 +166,6 @@ internal sealed class RoomSyncSessionService(
             RoomId = outcome.RoomId,
             Section = WorkspaceSection.InternalChat,
             Kind = ConversationKind.Direct,
-            ExternalChannel = ExternalChannelKind.None,
             PeerMemberId = peerMemberId,
             Title = loc.Format("FallbackMemberNameFormat", peerMemberId.ToString("N")[..6]),
             AvatarColorIndex = AvatarPalette.FromId(outcome.RoomId),

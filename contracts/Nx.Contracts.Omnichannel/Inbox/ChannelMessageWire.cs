@@ -83,4 +83,12 @@ public sealed partial class ChannelMessageWire
     /// <summary>Agent reaction on the message.</summary>
     [SerializeOrder(16)]
     public Reaction AgentReaction { get; set; }
+
+    /// <summary>Provider id of the person who sent the message in a group; empty for direct conversations and own sends.</summary>
+    [SerializeOrder(17)]
+    public string SenderProviderUserId { get; set; } = string.Empty;
+
+    /// <summary>Display name of the person who sent the message in a group; empty for direct conversations and own sends.</summary>
+    [SerializeOrder(18)]
+    public string SenderDisplayName { get; set; } = string.Empty;
 }

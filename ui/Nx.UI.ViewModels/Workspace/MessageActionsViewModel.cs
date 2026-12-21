@@ -20,17 +20,27 @@ namespace Nx.UI.ViewModels.Workspace;
 public sealed partial class MessageActionsViewModel : ObservableObject
 {
     private readonly IChatMessageActionWorkspaceSession _session;
+    private readonly IChannelMessageRecallWorkspaceSession _channelSession;
     private readonly LocalizationService _loc;
     private readonly Func<Guid> _activeRoomId;
+    private readonly Func<Guid, bool> _isChannelRoom;
     private Guid _roomId;
     private Guid _targetId;
+    private int _noticeEpoch;
 
     /// <summary>Initializes the dialogs against <paramref name="session"/>.</summary>
-    public MessageActionsViewModel(IChatMessageActionWorkspaceSession session, LocalizationService loc, Func<Guid> activeRoomId)
+    public MessageActionsViewModel(
+        IChatMessageActionWorkspaceSession session,
+        IChannelMessageRecallWorkspaceSession channelSession,
+        LocalizationService loc,
+        Func<Guid> activeRoomId,
+        Func<Guid, bool> isChannelRoom)
     {
         _session = session;
+        _channelSession = channelSession;
         _loc = loc;
         _activeRoomId = activeRoomId;
+        _isChannelRoom = isChannelRoom;
     }
 
     /// <summary>True while the edit dialog is open.</summary>
@@ -52,6 +62,10 @@ public sealed partial class MessageActionsViewModel : ObservableObject
     /// <summary>Localized failure notice of the last attempt; empty when none.</summary>
     [ObservableProperty]
     public partial string Error { get; set; } = string.Empty;
+
+    /// <summary>Localized notice shown after a channel recall the provider has not confirmed yet; empty when none.</summary>
+    [ObservableProperty]
+    public partial string Notice { get; set; } = string.Empty;
 
     /// <summary>Opens the edit dialog seeded with the message's current text.</summary>
     public void BeginEdit(ChatMessageItem message)
@@ -99,11 +113,53 @@ public sealed partial class MessageActionsViewModel : ObservableObject
             return;
         }
 
-        this.Complete(await _session.RecallMessageAsync(_roomId, _targetId).ConfigureAwait(true));
+        if (!_isChannelRoom(_roomId))
+        {
+            this.Complete(await _session.RecallMessageAsync(_roomId, _targetId).ConfigureAwait(true));
+            return;
+        }
+
+        // Captured before the await: the dialog may be replaced or the room switched while the request is pending.
+        Guid roomId = _roomId;
+        Guid targetId = _targetId;
+        int epoch = _noticeEpoch;
+        ChannelRecallResult result = await _channelSession.RecallChannelMessageAsync(roomId, targetId).ConfigureAwait(true);
+        this.Complete(result.Status);
+        if (result.Status == OpStatus.Ok)
+        {
+            // The command ends once the server replied; the confirmation is observed on its own so another recall can start at once.
+            _ = this.ObserveConfirmationAsync(roomId, epoch, result.Confirmed);
+        }
+    }
+
+    /// <summary>Shows the not-confirmed notice only while it is still about the latest recall dialog and the same room.</summary>
+    private async Task ObserveConfirmationAsync(Guid roomId, int epoch, Task<bool> confirmed)
+    {
+        try
+        {
+            if (!await confirmed.ConfigureAwait(true) && epoch == _noticeEpoch && _activeRoomId() == roomId)
+            {
+                this.Notice = _loc.Get("ChannelRecallNotConfirmed");
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A faulted confirmation wait shows no notice; the pushed recalled message is the source of truth.
+        }
+    }
+
+    /// <summary>Dismisses the recall notice.</summary>
+    [RelayCommand]
+    private void DismissNotice()
+    {
+        _noticeEpoch++;
+        this.Notice = string.Empty;
     }
 
     private void Begin(Guid messageId)
     {
+        _noticeEpoch++;
+        this.Notice = string.Empty;
         this.Error = string.Empty;
         _roomId = _activeRoomId();
         _targetId = messageId;

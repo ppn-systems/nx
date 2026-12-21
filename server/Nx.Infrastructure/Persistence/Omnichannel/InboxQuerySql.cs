@@ -12,7 +12,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// </summary>
 internal static class InboxQuerySql
 {
-    // Column order matches OmnichannelDataReaderMapper.ReadSummaryAsync (21 = has phone, 22 = last outbound time).
+    // Column order matches OmnichannelDataReaderMapper.ReadSummaryAsync (21 = has phone, 22 = last outbound time, 23 = kind, 24 = group member count, 25 = pinned, 26 = muted until, 27 = manual unread, 28 = channel kind).
     private const string RowSelect = $"""
         SELECT c.organization_id, c.id, c.channel_account_id, c.contact_id, c.provider_thread_id, c.state, c.last_seq,
                c.last_message_at, c.last_inbound_at, c.assignee_member_ids, c.created_at, c.updated_at,
@@ -33,7 +33,9 @@ internal static class InboxQuerySql
                          LIMIT 1), ''),
                c.waiting_since, c.previous_assignee_member_ids, c.escalation_count::int,
                tg.tag_ids,
-               ct.phone_digits <> '', c.last_outbound_at
+               ct.phone_digits <> '', c.last_outbound_at, c.kind, c.group_member_count,
+               COALESCE(mk.pinned, false), mk.muted_until, COALESCE(mk.manual_unread, false),
+               a.channel_kind
         FROM omni_conversation AS c
         CROSS JOIN LATERAL (
             SELECT COALESCE(array_agg(t.tag_id ORDER BY t.tag_id), ARRAY[]::uuid[]) AS tag_ids
@@ -42,8 +44,12 @@ internal static class InboxQuerySql
         ) AS tg
         JOIN omni_contact AS ct
           ON ct.organization_id = c.organization_id AND ct.id = c.contact_id
+        JOIN omni_channel_account AS a
+          ON a.organization_id = c.organization_id AND a.id = c.channel_account_id
         LEFT JOIN omni_conversation_read AS r
           ON r.organization_id = c.organization_id AND r.conversation_id = c.id AND r.member_id = $2
+        LEFT JOIN omni_conversation_marker AS mk
+          ON mk.organization_id = c.organization_id AND mk.conversation_id = c.id
         LEFT JOIN omni_routing_settings AS rs
           ON rs.organization_id = c.organization_id AND rs.channel_account_id = c.channel_account_id
         """;

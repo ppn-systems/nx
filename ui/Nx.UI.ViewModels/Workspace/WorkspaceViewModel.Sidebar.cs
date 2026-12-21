@@ -5,7 +5,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Services;
 using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -211,7 +213,9 @@ public sealed partial class WorkspaceViewModel
                     r.MentionCount,
                     r.RoomId == this.ActiveRoomId,
                     hasLabel,
-                    labelColor);
+                    labelColor,
+                    RoomMuteState.IsActive(r, now),
+                    r.IsMarkedUnread);
                 items.Add(reused);
                 continue;
             }
@@ -238,6 +242,10 @@ public sealed partial class WorkspaceViewModel
                 PrimaryLabelColorIndex = labelColor,
                 AvatarObjectId = r.AvatarObjectId,
                 UnitBadgeText = unitBadge,
+                IsGroup = r.IsGroup,
+                IsMuted = RoomMuteState.IsActive(r, now),
+                IsMarkedUnread = r.IsMarkedUnread,
+                OffersMarkers = ThreadMarkerPolicy.Offers(r),
             };
             if (r.AvatarObjectId != Guid.Empty)
             {

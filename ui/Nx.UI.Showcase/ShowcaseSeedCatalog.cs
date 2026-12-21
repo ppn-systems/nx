@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
@@ -454,7 +455,7 @@ internal static class ShowcaseSeedCatalog
             RoomId = omniZaloId,
             Section = WorkspaceSection.Omnichannel,
             Kind = ConversationKind.ExternalCustomer,
-            ExternalChannel = ExternalChannelKind.ZaloPersonal,
+            ExternalChannel = ChannelKind.ZaloPersonal,
             Title = "Chị Lan Anh (Công ty Minh Tâm)",
             Topic = "Zalo cá nhân · Đã hợp nhất hồ sơ Messenger",
             AvatarColorIndex = 0,
@@ -518,7 +519,7 @@ internal static class ShowcaseSeedCatalog
             RoomId = omniFbId,
             Section = WorkspaceSection.Omnichannel,
             Kind = ConversationKind.ExternalCustomer,
-            ExternalChannel = ExternalChannelKind.FacebookMessenger,
+            ExternalChannel = ChannelKind.FacebookPage,
             Title = "Anh Tuấn Kiệt",
             Topic = "Facebook Messenger · Trang chính thức",
             AvatarColorIndex = 3,

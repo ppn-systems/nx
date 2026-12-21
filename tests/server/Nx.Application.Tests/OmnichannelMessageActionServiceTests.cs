@@ -30,6 +30,8 @@ public sealed class OmnichannelMessageActionServiceTests
     private static readonly Guid s_accountId = Guid.Parse("01930000-0000-7000-8000-00000000e201");
     private static readonly Guid s_conversationId = Guid.Parse("01930000-0000-7000-8000-00000000e301");
     private static readonly Guid s_otherConversationId = Guid.Parse("01930000-0000-7000-8000-00000000e302");
+    private static readonly Guid s_facebookAccountId = Guid.Parse("01930000-0000-7000-8000-00000000e202");
+    private static readonly Guid s_facebookConversationId = Guid.Parse("01930000-0000-7000-8000-00000000e303");
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _identity = new();
@@ -184,6 +186,163 @@ public sealed class OmnichannelMessageActionServiceTests
         Assert.Empty(_store.Commands);
     }
 
+    [Fact]
+    public async Task Recall_BySender_QueuesOneRecallCommand_WithProviderIdsOnly()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord sent = this.SeedSent(s_agent);
+
+        Assert.Equal(OpStatus.Ok, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, sent.Id).ConfigureAwait(true));
+
+        ConnectorCommandRecord command = Assert.Single(_store.Commands);
+        Assert.Equal(ConnectorCommandKind.Recall, command.Kind);
+        Assert.Equal(ChannelKind.ZaloPersonal, command.ChannelKind);
+        Assert.Equal(s_accountId, command.ChannelAccountId);
+        Assert.Equal(_time.GetUtcNow().AddSeconds(60), command.ExpiresAt);
+        Assert.Contains("thread-" + s_conversationId.ToString("N"), command.ResultJson, StringComparison.Ordinal);
+        Assert.Contains(sent.ProviderMessageId!, command.ResultJson, StringComparison.Ordinal);
+        Assert.Contains(sent.ProviderCliMessageId!, command.ResultJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("nội dung", command.ResultJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Recall_WithoutHandlePermission_IsForbidden_AndQueuesNothing()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord sent = this.SeedSent(s_agent);
+
+        Assert.Equal(OpStatus.Forbidden, await service.RecallMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead), s_conversationId, sent.Id).ConfigureAwait(true));
+
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Recall_ByOtherAgentWithoutAssign_IsForbidden()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord sent = this.SeedSent(s_agent);
+
+        Assert.Equal(OpStatus.Forbidden, await service.RecallMessageAsync(Handle(s_otherAgent), s_conversationId, sent.Id).ConfigureAwait(true));
+
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Recall_ByOtherAgentWithAssign_Queues()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord sent = this.SeedSent(s_agent);
+        RequestContext supervisor = Ctx(
+            s_supervisor,
+            Permissions.OmnichannelConversationRead,
+            Permissions.OmnichannelConversationHandle,
+            Permissions.OmnichannelConversationAssign);
+
+        Assert.Equal(OpStatus.Ok, await service.RecallMessageAsync(supervisor, s_conversationId, sent.Id).ConfigureAwait(true));
+
+        _ = Assert.Single(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Recall_OfCustomerMessageNoteAndPhoneSentMessage_IsInvalid()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord inbound = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
+        ChannelMessageRecord note = this.SeedMessage(MessageDirection.InternalNote, s_agent, DeliveryState.None, providerIds: false);
+        ChannelMessageRecord phone = this.SeedMessage(MessageDirection.Outbound, null, DeliveryState.Sent);
+
+        foreach (ChannelMessageRecord target in new[] { inbound, note, phone })
+        {
+            Assert.Equal(OpStatus.Invalid, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, target.Id).ConfigureAwait(true));
+        }
+
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Recall_AfterWindow_IsInvalid()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord sent = this.SeedSent(s_agent);
+        _time.Advance(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).Recall!.Window + TimeSpan.FromSeconds(1));
+
+        Assert.Equal(OpStatus.Invalid, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, sent.Id).ConfigureAwait(true));
+
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Recall_BeforeDelivery_OrWithoutProviderIds_IsConflict()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord pending = this.SeedSent(s_agent, DeliveryState.Pending);
+        ChannelMessageRecord noIds = this.SeedMessage(MessageDirection.Outbound, s_agent, DeliveryState.Sent, providerIds: false);
+
+        Assert.Equal(OpStatus.Conflict, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, pending.Id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Conflict, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, noIds.Id).ConfigureAwait(true));
+
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Recall_OfAlreadyRecalledMessage_IsOk_AndQueuesNothing()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord recalled = _store.SeedMessage(this.Message(MessageDirection.Outbound, s_agent, DeliveryState.Sent) with { RecalledAt = _time.GetUtcNow() });
+
+        Assert.Equal(OpStatus.Ok, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, recalled.Id).ConfigureAwait(true));
+
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Recall_OnFacebookPageAccount_IsInvalid_AndQueuesNothing()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord sent = this.SeedOnAccount(s_facebookAccountId, s_facebookConversationId, ChannelKind.FacebookPage, ChannelAccountState.Active);
+
+        Assert.Equal(OpStatus.Invalid, await service.RecallMessageAsync(Handle(s_agent), s_facebookConversationId, sent.Id).ConfigureAwait(true));
+
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Recall_WhenAccountNotActive_IsUnavailable()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord sent = this.SeedOnAccount(s_facebookAccountId, s_facebookConversationId, ChannelKind.ZaloPersonal, ChannelAccountState.Degraded);
+
+        Assert.Equal(OpStatus.Unavailable, await service.RecallMessageAsync(Handle(s_agent), s_facebookConversationId, sent.Id).ConfigureAwait(true));
+
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Recall_OfMessageInAnotherConversation_IsNotFound()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord foreign = _store.SeedMessage(this.Message(MessageDirection.Outbound, s_agent, DeliveryState.Sent) with { ConversationId = s_otherConversationId });
+
+        Assert.Equal(OpStatus.NotFound, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, foreign.Id).ConfigureAwait(true));
+
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Recall_FromAnotherOrganization_IsNotFound()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord sent = this.SeedSent(s_agent);
+        OrganizationId other = new(Guid.Parse("01930000-0000-7000-8000-00000000e00f"));
+        MemberId outsider = new(Guid.Parse("01930000-0000-7000-8000-00000000e104"));
+        await this.SeedMemberAsync(outsider, other).ConfigureAwait(true);
+        RequestContext foreignContext = Handle(outsider) with { OrganizationId = other };
+
+        Assert.Equal(OpStatus.NotFound, await service.RecallMessageAsync(foreignContext, s_conversationId, sent.Id).ConfigureAwait(true));
+
+        Assert.Empty(_store.Commands);
+    }
+
     private static RequestContext Handle(MemberId member)
         => Ctx(member, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle);
 
@@ -236,6 +395,14 @@ public sealed class OmnichannelMessageActionServiceTests
         };
     }
 
+    // Seeds a second account (kind and state chosen by the test), its conversation and one sent message on it.
+    private ChannelMessageRecord SeedOnAccount(Guid accountId, Guid conversationId, ChannelKind kind, ChannelAccountState state)
+    {
+        _store.SeedAccount(this.Account() with { Id = accountId, Kind = kind, State = state });
+        _store.SeedConversation(this.Conversation(conversationId, [s_agent.Value]) with { ChannelAccountId = accountId }, "Khách");
+        return _store.SeedMessage(this.Message(MessageDirection.Outbound, s_agent, DeliveryState.Sent) with { ConversationId = conversationId });
+    }
+
     private ChannelAccountRecord Account()
         => new()
         {
@@ -282,12 +449,12 @@ public sealed class OmnichannelMessageActionServiceTests
             UpdatedAt = _time.GetUtcNow(),
         };
 
-    private Task SeedMemberAsync(MemberId member)
+    private Task SeedMemberAsync(MemberId member, OrganizationId? organization = null)
         => _identity.CreateProvisionedMemberAsync(
-            s_organization,
+            organization ?? s_organization,
             new MemberRecord
             {
-                OrganizationId = s_organization,
+                OrganizationId = organization ?? s_organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{member.Value:N}@example.test",
@@ -299,7 +466,7 @@ public sealed class OmnichannelMessageActionServiceTests
             [],
             new AuditLogEntry
             {
-                OrganizationId = s_organization,
+                OrganizationId = organization ?? s_organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,

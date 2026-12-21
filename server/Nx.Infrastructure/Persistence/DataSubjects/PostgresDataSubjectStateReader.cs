@@ -54,6 +54,23 @@ public sealed class PostgresDataSubjectStateReader : IDataSubjectStateReader
     }
 
     /// <inheritdoc />
+    public async Task<DataSubjectSubjectState> GetGroupSenderStateAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(providerUserId);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(DataSubjectSql.GroupSenderExists, db.Connection, db.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(channelAccountId);
+            _ = cmd.Parameters.AddWithValue(providerUserId);
+            object? value = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            return new DataSubjectSubjectState(value is true, false, false);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<bool> IsMemberErasedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
     {
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);

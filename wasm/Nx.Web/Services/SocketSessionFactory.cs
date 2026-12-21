@@ -1,26 +1,36 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Session;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
+using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.Services;
 
 /// <summary>
-/// Creates pinned-key sessions. The portal never probes (no TOFU): the key comes from configuration.
+/// Creates pinned-key sessions. The key is <see cref="ServerTrust.EffectiveKeyHex"/> (configured, or confirmed by the
+/// user); a real connection never runs a TOFU probe.
 /// </summary>
-internal sealed class SocketSessionFactory(ServerOptions server, BuildInfo build) : ISocketSessionFactory
+internal sealed class SocketSessionFactory(ServerSelection selection, ServerTrust trust, BuildInfo build) : ISocketSessionFactory
 {
     public ISocketSession Create()
-        => new SocketSession(new SocketSessionOptions
+    {
+        if (trust.EffectiveKeyHex.Length == 0)
         {
-            WebSocketUri = server.GetWebSocketUri(),
-            ServerPublicKeyHex = server.PublicKeyHex.Trim(),
+            throw new InvalidOperationException("The server key is not trusted yet.");
+        }
+
+        return new SocketSession(new SocketSessionOptions
+        {
+            WebSocketUri = selection.WebSocketUri,
+            ServerPublicKeyHex = trust.EffectiveKeyHex,
             AllowTofuProbe = false,
             Platform = ClientPlatform.Web,
             Build = build.Id,
         });
+    }
 }

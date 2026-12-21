@@ -64,7 +64,7 @@ Namespaces are unchanged (`Nx.Contracts.Omnichannel`, `.C2S`, `.S2C`); folders (
 | `QueryOmniConversations` | `QueryConversations` |  |
 | `QueryOmniConversationsReply` | `QueryConversationsReply` |  |
 | `ReactOmniMessage` | `ReactMessage` |  |
-| `RecallOmniMessage` | `— (removed)` | retired in 186; opcode stays unused |
+| `RecallOmniMessage` | `RecallChannelMessage` | `0x4065`; Zalo only; the retired 186 packet (`0x4062`) stays unused |
 | `ReorderOmniTags` | `— (removed)` | retired in 186; opcode stays unused |
 | `ResetOmniRoutingCycle` | `ResetRoutingCycle` |  |
 | `SendOmniQuotedReply` | `— (removed)` | opcode 0x4060 retired; use SendReply.QuotedMessageId |

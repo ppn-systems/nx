@@ -29,10 +29,9 @@ public sealed record InboundEventRecord
     public int Attempts { get; init; }
 
     /// <summary>
-    /// Kind of the channel account the event belongs to. The claim sets it from the channel account row; the default exists
-    /// only for hand-built records.
+    /// Kind of the channel account the event belongs to. Required: the claim sets it from the channel account row.
     /// </summary>
-    public ChannelKind ChannelKind { get; init; } = ChannelKind.ZaloPersonal;
+    public required ChannelKind ChannelKind { get; init; }
 
     /// <summary>
     /// State of the channel account the event belongs to. The claim sets it from the channel account row; the default exists

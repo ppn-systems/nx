@@ -100,7 +100,7 @@ public sealed class ChannelReactionSessionServiceTests
     [Fact]
     public async Task Toggle_MessengerRoom_SendsNothing()
     {
-        Fixture f = await Fixture.CreateAsync(room: Fixture.ZaloRoom() with { ExternalChannel = ExternalChannelKind.FacebookMessenger }).ConfigureAwait(true);
+        Fixture f = await Fixture.CreateAsync(room: Fixture.ZaloRoom() with { ExternalChannel = ChannelKind.FacebookPage }).ConfigureAwait(true);
 
         _ = await f.Service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None).ConfigureAwait(true);
 
@@ -162,7 +162,7 @@ public sealed class ChannelReactionSessionServiceTests
         public ChannelReactionSessionService Service { get; }
 
         public static ConversationRoomItem ZaloRoom()
-            => ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = ExternalChannelKind.ZaloPersonal };
+            => ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = ChannelKind.ZaloPersonal };
 
         public static async Task<Fixture> CreateAsync(
             IReadOnlyList<ReactionSummaryItem>? reactions = null,

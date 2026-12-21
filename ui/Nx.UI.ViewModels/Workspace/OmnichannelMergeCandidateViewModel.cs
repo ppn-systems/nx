@@ -3,7 +3,7 @@
 
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Nx.UI.Core.Models;
+using Nx.Contracts.Omnichannel;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -11,7 +11,7 @@ namespace Nx.UI.ViewModels.Workspace;
 public sealed partial class OmnichannelMergeCandidateViewModel : ObservableObject
 {
     /// <summary>Initializes a new <see cref="OmnichannelMergeCandidateViewModel"/>.</summary>
-    public OmnichannelMergeCandidateViewModel(Guid contactId, string displayName, ExternalChannelKind channel, int conversationCount, bool isSameAccount, string countText)
+    public OmnichannelMergeCandidateViewModel(Guid contactId, string displayName, ChannelKind? channel, string channelName, int conversationCount, bool isSameAccount, string countText)
     {
         this.ContactId = contactId;
         this.DisplayName = displayName;
@@ -19,7 +19,7 @@ public sealed partial class OmnichannelMergeCandidateViewModel : ObservableObjec
         this.ConversationCount = conversationCount;
         this.IsSameAccount = isSameAccount;
         this.CountText = countText;
-        this.ChannelBadgeText = channel == ExternalChannelKind.ZaloPersonal ? "Zalo" : channel == ExternalChannelKind.FacebookMessenger ? "Messenger" : string.Empty;
+        this.ChannelBadgeText = channelName;
     }
 
     /// <summary>Customer contact identifier.</summary>
@@ -29,7 +29,7 @@ public sealed partial class OmnichannelMergeCandidateViewModel : ObservableObjec
     public string DisplayName { get; }
 
     /// <summary>Channel of the customer's first loaded conversation.</summary>
-    public ExternalChannelKind Channel { get; }
+    public ChannelKind? Channel { get; }
 
     /// <summary>Short channel badge text.</summary>
     public string ChannelBadgeText { get; }

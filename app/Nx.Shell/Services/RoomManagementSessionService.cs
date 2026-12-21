@@ -106,6 +106,14 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     public Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default)
         => _socket.DeleteRoomAsync(roomId, ct);
 
+    /// <inheritdoc />
+    /// <remarks>Never raised here: the composite workspace session raises this event.</remarks>
+    public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged
+    {
+        add { }
+        remove { }
+    }
+
     public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
         => _socket.SetRoomNotifyLevelAsync(roomId, level, ct);
 

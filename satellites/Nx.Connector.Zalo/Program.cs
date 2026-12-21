@@ -101,12 +101,24 @@ public static class Program
                 ZaloAvatarRefresher? avatars = rehoster is not null
                     ? new ZaloAvatarRefresher(contactAvatars, sessionApi, rehoster, TimeProvider.System, logger)
                     : null;
-                ZaloInboundMapper inbound = new(inboundEvents, logger, rehoster, avatars);
+                using ZaloGroupDirectory groups = new(sessionApi, TimeProvider.System, logger);
+                ZaloInboundMapper inbound = new(inboundEvents, logger, rehoster, avatars, new ZaloContentShapeLog(logger, options.LogContentShapes), groups);
                 ZaloRuntimeServices services = new(accounts, protector, new ZaloClientFactory(), sessionApi, inbound, TimeProvider.System, logger);
                 using ZaloRuntimeRegistry registry = new(services, leases, options.MaxAccounts);
-                ZaloCommandProcessor commands = new(accounts, connectorCommands, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, registry, accountAudit);
+                PostgresChannelFriendRequestStore friendRequests = new(dataSource);
+                ZaloCommandProcessor commands = new(accounts, connectorCommands, messageStates, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, registry, accountAudit, friendRequests);
                 ZaloOutboundSender sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes, callTimeout: options.CallTimeout);
-                using ZaloConnectorSupervisor supervisor = new(accounts, channelRegistry, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger);
+                ZaloConversationMarkerFlusher? markers = null;
+                ZaloConversationMarkerPuller? markerPuller = null;
+                if (options.ConversationMarkerSyncEnabled)
+                {
+                    ZaloMarkerApi markerApi = new();
+                    ZaloMarkerAccountThrottle markerThrottle = new();
+                    markers = new ZaloConversationMarkerFlusher(new PostgresConversationMarkerPushStore(dataSource), accounts, registry, markerApi, markerThrottle, TimeProvider.System, options.CallTimeout, logger);
+                    markerPuller = new ZaloConversationMarkerPuller(new PostgresConversationMarkerPullStore(dataSource), accounts, registry, markerApi, markerThrottle, TimeProvider.System, options.CallTimeout, logger);
+                }
+
+                using ZaloConnectorSupervisor supervisor = new(accounts, channelRegistry, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger, markers, markerPuller);
 
                 logger.Started(options.Environment);
                 Task avatarTask = avatars?.RunAsync(shutdown.Token) ?? Task.CompletedTask;

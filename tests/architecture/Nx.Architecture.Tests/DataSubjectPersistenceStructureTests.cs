@@ -103,6 +103,7 @@ public sealed class DataSubjectPersistenceStructureTests
             "DataSubjectSql.cs",
             "DataSubjectSql.Export.cs",
             "DataSubjectSql.Erasure.cs",
+            "DataSubjectSql.GroupSender.cs",
         ];
 
         List<string> violations = [.. files.Where(file => !File.Exists(Path.Combine(folder, file))).Select(file => $"{file} is missing.")];

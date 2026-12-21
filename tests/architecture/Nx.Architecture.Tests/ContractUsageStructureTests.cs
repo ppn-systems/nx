@@ -21,7 +21,9 @@ public sealed class ContractUsageStructureTests
     private static readonly string[] s_skippedDirectories = ["bin", "obj"];
 
     // Packet type name -> mandatory reason. Expected to stay empty.
-    private static readonly Dictionary<string, string> s_noClientSide = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, string> s_noClientSide = new(StringComparer.Ordinal)
+    {
+    };
 
     private static readonly Dictionary<string, string> s_noServerSide = new(StringComparer.Ordinal);
 

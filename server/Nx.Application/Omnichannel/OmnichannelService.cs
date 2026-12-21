@@ -9,6 +9,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.Domain.Omnichannel;
 
 namespace Nx.Application.Omnichannel;
 
@@ -25,6 +26,7 @@ public sealed class OmnichannelService : IOmnichannelService
     private readonly IOutboundMessageService _outbound;
     private readonly IMessageActionService _actions;
     private readonly IFacebookPageAccountService _facebookPages;
+    private readonly IConversationMarkerService _markers;
 
     /// <summary>Initializes a new <see cref="OmnichannelService"/> over its injected collaborators.</summary>
     public OmnichannelService(
@@ -34,7 +36,8 @@ public sealed class OmnichannelService : IOmnichannelService
         IConversationWorkflowService workflow,
         IOutboundMessageService outbound,
         IMessageActionService actions,
-        IFacebookPageAccountService facebookPages)
+        IFacebookPageAccountService facebookPages,
+        IConversationMarkerService markers)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(accountManager);
@@ -43,6 +46,7 @@ public sealed class OmnichannelService : IOmnichannelService
         ArgumentNullException.ThrowIfNull(outbound);
         ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(facebookPages);
+        ArgumentNullException.ThrowIfNull(markers);
 
         _accounts = accounts;
         _accountManager = accountManager;
@@ -51,6 +55,7 @@ public sealed class OmnichannelService : IOmnichannelService
         _outbound = outbound;
         _actions = actions;
         _facebookPages = facebookPages;
+        _markers = markers;
     }
 
     /// <inheritdoc />
@@ -95,6 +100,10 @@ public sealed class OmnichannelService : IOmnichannelService
         => _sync.SyncConversationAsync(context, conversationId, afterSeq, limit, ct);
 
     /// <inheritdoc />
+    public Task<GroupParticipantsResult> GetGroupParticipantsAsync(RequestContext context, Guid conversationId, CancellationToken ct = default)
+        => _sync.GetGroupParticipantsAsync(context, conversationId, ct);
+
+    /// <inheritdoc />
     public Task<AppendMessageResult> SendChannelMessageAsync(RequestContext context, SendChannelMessageCommand command, CancellationToken ct = default)
         => _outbound.SendChannelMessageAsync(context, command, ct);
 
@@ -116,6 +125,10 @@ public sealed class OmnichannelService : IOmnichannelService
         => _workflow.SetAssigneesAsync(context, conversationId, assigneeMemberIds, ct);
 
     /// <inheritdoc />
+    public Task<OpStatus> SetConversationMarkerAsync(RequestContext context, Guid conversationId, ConversationMarkerChange change, CancellationToken ct = default)
+        => _markers.SetMarkerAsync(context, conversationId, change, ct);
+
+    /// <inheritdoc />
     public Task<OpStatus> ReactMessageAsync(
         RequestContext context,
         Guid conversationId,
@@ -123,6 +136,10 @@ public sealed class OmnichannelService : IOmnichannelService
         Reaction reaction,
         CancellationToken ct = default)
         => _actions.ReactMessageAsync(context, conversationId, messageId, reaction, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> RecallMessageAsync(RequestContext context, Guid conversationId, Guid messageId, CancellationToken ct = default)
+        => _actions.RecallMessageAsync(context, conversationId, messageId, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> MarkReadAsync(RequestContext context, Guid conversationId, long upToSeq, CancellationToken ct = default)

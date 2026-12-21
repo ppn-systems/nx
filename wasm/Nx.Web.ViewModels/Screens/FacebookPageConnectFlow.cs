@@ -104,12 +104,12 @@ public sealed class FacebookPageConnectFlow : IDisposable
         this.BeginEditing();
     }
 
-    /// <summary>Opens the dialog to replace the token of a Facebook account; other kinds are ignored.</summary>
+    /// <summary>Opens the dialog to replace the token of an account linked by access token; other rows are ignored.</summary>
     /// <param name="row">The account row.</param>
     public void OpenUpdate(ChannelAccountSnapshot row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        if (row.Kind != ChannelKind.FacebookPage)
+        if (ChannelAccountsScreen.LinkingOf(row) != AccountLinking.AccessToken)
         {
             return;
         }

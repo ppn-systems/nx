@@ -2,12 +2,14 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Socket.Trust;
 
 namespace Nx.Web.ViewModels.Configuration;
 
 /// <summary>
 /// Server connection settings read from <c>appsettings.json</c>.
-/// The portal never probes for a key (no TOFU): the X25519 public key is pinned here.
+/// The X25519 public key is optional: when configured it is pinned and wins; when empty the user confirms the
+/// server key through the TOFU flow (see <c>ServerTrust</c>). A non-empty but malformed key is a configuration error.
 /// </summary>
 public sealed class ServerOptions
 {
@@ -16,8 +18,11 @@ public sealed class ServerOptions
     /// <summary>Gets or sets the Nalix WebSocket endpoint (<c>wss://host/ws/</c>).</summary>
     public string WebSocketUrl { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the pinned 64-character hex X25519 server public key.</summary>
+    /// <summary>Gets or sets the optional pinned 64-character hex X25519 server public key (takes precedence when present).</summary>
     public string PublicKeyHex { get; set; } = string.Empty;
+
+    /// <summary>Gets a value indicating whether a well-formed 64-hex key is configured.</summary>
+    public bool HasConfiguredKey => IsValidPublicKeyHex(this.PublicKeyHex);
 
     /// <summary>Gets or sets the organization slug; when empty the sign-in form asks for it.</summary>
     public string OrganizationSlug { get; set; } = string.Empty;
@@ -38,18 +43,24 @@ public sealed class ServerOptions
             return ServerConfigStatus.Unavailable;
         }
 
-        if (!Uri.TryCreate(this.WebSocketUrl, UriKind.Absolute, out Uri? uri)
-            || uri.Scheme is not ("ws" or "wss"))
+        if (string.IsNullOrWhiteSpace(this.WebSocketUrl))
+        {
+            return !string.IsNullOrWhiteSpace(this.PublicKeyHex) && !this.HasConfiguredKey
+                ? ServerConfigStatus.InvalidPublicKey
+                : ServerConfigStatus.NoDefaultServer;
+        }
+
+        if (!ServerEndpointNormalizer.TryNormalize(this.WebSocketUrl, out NormalizedServerEndpoint endpoint))
         {
             return ServerConfigStatus.InvalidUrl;
         }
 
-        if (!IsValidPublicKeyHex(this.PublicKeyHex))
+        if (!string.IsNullOrWhiteSpace(this.PublicKeyHex) && !this.HasConfiguredKey)
         {
             return ServerConfigStatus.InvalidPublicKey;
         }
 
-        if (string.Equals(uri.Scheme, "ws", StringComparison.Ordinal) && !IsLoopbackHost(pageHost))
+        if (string.Equals(endpoint.WebSocketUri.Scheme, "ws", StringComparison.Ordinal) && !IsLoopbackHost(pageHost))
         {
             return ServerConfigStatus.InsecureTransport;
         }
@@ -57,10 +68,17 @@ public sealed class ServerOptions
         return ServerConfigStatus.Valid;
     }
 
-    /// <summary>Gets the parsed WebSocket URI; only meaningful after <see cref="Validate"/> returned valid.</summary>
-    public Uri GetWebSocketUri() => new(this.WebSocketUrl, UriKind.Absolute);
+    /// <summary>Gets the lower-case <c>host:port</c> of the configured server, or empty when it does not normalise.</summary>
+    public string ConfiguredHostKey
+        => ServerEndpointNormalizer.TryNormalize(this.WebSocketUrl, out NormalizedServerEndpoint endpoint) ? endpoint.HostKey : string.Empty;
 
-    private static bool IsLoopbackHost(string? host)
+    /// <summary>Gets the parsed WebSocket URI; only meaningful after <see cref="Validate"/> returned valid.</summary>
+    public Uri GetWebSocketUri()
+        => ServerEndpointNormalizer.TryNormalize(this.WebSocketUrl, out NormalizedServerEndpoint endpoint)
+            ? endpoint.WebSocketUri
+            : new Uri(this.WebSocketUrl, UriKind.Absolute);
+
+    internal static bool IsLoopbackHost(string? host)
         => string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
             || string.Equals(host, "127.0.0.1", StringComparison.Ordinal);
 

@@ -1,0 +1,31 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Microsoft.Extensions.Logging;
+
+namespace Nx.Satellites.Runtime.Internal;
+
+internal static partial class RuntimeLog
+{
+    [LoggerMessage(EventId = 5600, Level = LogLevel.Warning, Message = "Recovered stale outbound jobs of account {ChannelAccountId}: {Requeued} requeued, {Failed} failed.")]
+    public static partial void OutboundJobsReclaimed(this ILogger logger, Guid channelAccountId, int requeued, int failed);
+
+    [LoggerMessage(EventId = 5601, Level = LogLevel.Warning, Message = "Outbound job {JobId} was reclaimed before its send started; nothing was sent.")]
+    public static partial void ClaimLost(this ILogger logger, Guid jobId);
+
+    [LoggerMessage(EventId = 5602, Level = LogLevel.Information, Message = "Outbound job {JobId} finished as {Outcome}.")]
+    public static partial void Finished(this ILogger logger, Guid jobId, string outcome);
+
+    [LoggerMessage(EventId = 5603, Level = LogLevel.Error, Message = "Outbound job {JobId} faulted ({ErrorType}).")]
+    public static partial void JobFaulted(this ILogger logger, Guid jobId, string errorType);
+
+    [LoggerMessage(EventId = 5604, Level = LogLevel.Warning, Message = "Releasing unfinished outbound jobs of account {ChannelAccountId} failed ({ErrorType}); the lease sweep recovers them.")]
+    public static partial void OutboundReleaseFailed(this ILogger logger, Guid channelAccountId, string errorType);
+
+    [LoggerMessage(EventId = 5605, Level = LogLevel.Warning, Message = "Failing outbound job {JobId} after a fault did not succeed ({ErrorType}); the lease sweep recovers it.")]
+    public static partial void FailRecordingFailed(this ILogger logger, Guid jobId, string errorType);
+
+    [LoggerMessage(EventId = 5606, Level = LogLevel.Information, Message = "Failed {Count} pending outbound jobs of the inactive account {ChannelAccountId}.")]
+    public static partial void PendingJobsFailed(this ILogger logger, Guid channelAccountId, int count);
+}

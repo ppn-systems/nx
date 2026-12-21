@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
@@ -17,8 +18,11 @@ public sealed partial class WorkspaceViewModel
 {
     /// <summary>"Merge customers" flow of the omnichannel details pane.</summary>
     public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, this, () => _channelPermissions.CanHandle, () => _cache.Rooms);
+    /// <summary>Phone lookup and friend request modal of the omnichannel conversation drawer.</summary>
+    public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, this, () => _channelPermissions);
+    private ChannelFriendRequestModalViewModel? _friendRequestModal;
     /// <summary>Edit and recall dialogs of the message menu.</summary>
-    public MessageActionsViewModel MessageActions => field ??= new MessageActionsViewModel(_session, _loc, () => this.ActiveRoomId);
+    public MessageActionsViewModel MessageActions => field ??= new MessageActionsViewModel(_session, _session, _loc, () => this.ActiveRoomId, id => _cache.FindRoom(id) is { ExternalChannel: not null });
     [RelayCommand]
     private async Task HeaderEditOrProfileAsync()
     {
@@ -133,7 +137,7 @@ public sealed partial class WorkspaceViewModel
 
     private void StagePickedFile(PickedMediaFile file, bool isImage)
     {
-        ExternalChannelKind channel = _cache.FindRoom(this.ActiveRoomId)?.ExternalChannel ?? ExternalChannelKind.None;
+        ChannelKind? channel = _cache.FindRoom(this.ActiveRoomId)?.ExternalChannel;
         if (this.IsOmnichannelRoom && ComposerAttachmentPolicy.RefusalKey(channel, this.IsInternalNoteMode, file) is string refusal)
         {
             this.OmnichannelErrorText = _loc.Get(refusal);
@@ -166,7 +170,7 @@ public sealed partial class WorkspaceViewModel
                 if (messages[i].MessageId == messageId)
                 {
                     messages[i] = messages[i] with { IsPinned = isPinned };
-                    pinnedBody = messages[i].Body;
+                    pinnedBody = MessageBodyDisplay.Resolve(messages[i].Body, room.ExternalChannel, _loc);
                     break;
                 }
             }

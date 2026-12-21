@@ -15,6 +15,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.Runtime;
+using Nx.Satellites.Runtime.Hosting;
 
 namespace Nx.Connector.Zalo.Runtime;
 
@@ -26,6 +27,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
 {
     public const string CommandChannel = "nx_omni_command";
     public const string OutboundChannel = "nx_omni_outbound";
+    public const string MarkerChannel = "nx_omni_marker";
 
     private static readonly TimeSpan s_shutdownBudget = TimeSpan.FromSeconds(10);
 
@@ -41,6 +43,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     private readonly ILogger _logger;
     private readonly SemaphoreSlim _sweepGate = new(1, 1);
     private readonly AccountPassPump<OrganizationId> _dispatcher;
+    private readonly AccountPassPump<OrganizationId>? _markerPump;
 
     public ZaloConnectorSupervisor(
         IChannelAccountStore accounts,
@@ -52,8 +55,15 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         IZaloLeaseManager leases,
         TimeSpan sweepInterval,
         TimeProvider time,
-        ILogger logger)
+        ILogger logger,
+        ZaloConversationMarkerFlusher? markers,
+        ZaloConversationMarkerPuller? puller)
     {
+        if ((markers is null) != (puller is null))
+        {
+            throw new ArgumentException("The marker flusher and the marker puller are both set (kill switch on) or both null (kill switch off).", nameof(puller));
+        }
+
         _accounts = accounts;
         _channelRegistry = channelRegistry;
         _listener = listener;
@@ -67,44 +77,62 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         _dispatcher = new AccountPassPump<OrganizationId>(
             sender.ProcessAccountAsync,
             (accountId, ex) => logger.OutboundPumpFailed(accountId, ex.GetType().Name));
+
+        // Null when the marker kill switch is off: the marker channel is then not even listened to.
+        // Push first, so a just-delivered local intent is not re-read as provider-newer by the pull of the same pass.
+        _markerPump = markers is null || puller is null
+            ? null
+            : new AccountPassPump<OrganizationId>(
+                async (organizationId, accountId, ct) =>
+                {
+                    await markers.ProcessAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+                    await puller.ProcessAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+                },
+                (accountId, ex) => logger.MarkerPassFailed(accountId, ex.GetType().Name));
     }
 
     /// <summary>Observer for the notification listener's failures: logs the exception type name only.</summary>
     internal static Action<Exception> CreateListenerErrorObserver(ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
-        return ex => logger.ListenerFailed(ex.GetType().Name);
+        return ConnectorRunLoop.ListenerErrorObserver(logger.ListenerFailed);
     }
 
     internal AccountPassPump<OrganizationId> Dispatcher => _dispatcher;
+
+    internal AccountPassPump<OrganizationId>? MarkerPump => _markerPump;
 
     public void Dispose() => _sweepGate.Dispose();
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled, then stops every runtime within 10 seconds.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
-        Task listen = _listener.RunAsync([CommandChannel, OutboundChannel], this.OnNotificationAsync, this.SweepAsync, ct);
-        Task periodic = PeriodicSweep.RunAsync(_sweepInterval, _time, this.SweepAsync, _logger.SweepFailed, ct);
+        ConnectorRunLoop runLoop = new(
+            _listener,
+            _markerPump is null ? [CommandChannel, OutboundChannel] : [CommandChannel, OutboundChannel, MarkerChannel],
+            this.OnNotificationAsync,
+            this.SweepAsync,
+            _sweepInterval,
+            _time,
+            _logger.SweepFailed,
+            this.WhenIdleAsync,
+            s_shutdownBudget);
         try
         {
-            await Task.WhenAll(listen, periodic).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // Shutdown requested.
+            await runLoop.RunAsync(ct).ConfigureAwait(false);
         }
         finally
         {
-            try
-            {
-                await _dispatcher.WhenIdleAsync().WaitAsync(s_shutdownBudget, CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (TimeoutException)
-            {
-                // Bounded by the shutdown budget; unfinished never-started jobs are recovered by the lease sweep.
-            }
-
             await _registry.StopAllAsync(s_shutdownBudget).ConfigureAwait(false);
+        }
+    }
+
+    private async Task WhenIdleAsync()
+    {
+        await _dispatcher.WhenIdleAsync().ConfigureAwait(false);
+        if (_markerPump is not null)
+        {
+            await _markerPump.WhenIdleAsync().ConfigureAwait(false);
         }
     }
 
@@ -133,6 +161,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             foreach ((OrganizationId organizationId, Guid accountId) in _registry.ManagedAccounts)
             {
                 _dispatcher.Signal(organizationId, accountId, ct);
+                _markerPump?.Signal(organizationId, accountId, ct);
             }
         }
         finally
@@ -213,6 +242,13 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             && _registry.IsManaged(accountId))
         {
             _dispatcher.Signal(organizationId, accountId, ct);
+        }
+        else if (_markerPump is not null
+            && string.Equals(channel, MarkerChannel, StringComparison.Ordinal)
+            && NotificationPayload.TryReadOutbound(payload, out _, out Guid markerAccountId)
+            && _registry.IsManaged(markerAccountId))
+        {
+            _markerPump.Signal(organizationId, markerAccountId, ct);
         }
     }
 }

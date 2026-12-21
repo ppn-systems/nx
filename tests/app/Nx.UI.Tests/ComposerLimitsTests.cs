@@ -149,7 +149,7 @@ public sealed class ComposerLimitsTests
     [Fact]
     public void EditDraft_OverBytes_CannotSave()
     {
-        MessageActionsViewModel vm = new(Substitute.For<IChatMessageActionWorkspaceSession>(), new LocalizationService(), Guid.NewGuid)
+        MessageActionsViewModel vm = new(Substitute.For<IChatMessageActionWorkspaceSession>(), Substitute.For<IChannelMessageRecallWorkspaceSession>(), new LocalizationService(), Guid.NewGuid, static _ => false)
         {
             EditDraft = new string('a', 8192),
         };

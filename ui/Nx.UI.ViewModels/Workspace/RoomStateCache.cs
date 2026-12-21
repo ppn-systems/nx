@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
+using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -279,7 +280,7 @@ internal sealed class RoomStateCache : IRoomMuteStore
                     LastMessageSenderPrefix = last.IsInternalNote
                         ? loc.Get("PreviewInternalNotePrefix")
                         : (last.IsMine ? loc.Get("PreviewSelfPrefix") : last.SenderName + ": "),
-                    LastMessagePreview = last.IsRecalled ? loc.Get("MessageRecalledShort") : last.Body,
+                    LastMessagePreview = last.IsRecalled ? loc.Get("MessageRecalledShort") : MessageBodyDisplay.Resolve(last.Body, room.ExternalChannel, loc),
                     LastActivityAtUtc = last.CreatedAtUtc,
                 };
             }
@@ -370,7 +371,7 @@ internal sealed class RoomStateCache : IRoomMuteStore
                     LastMessageSenderPrefix = message.IsInternalNote
                         ? loc.Get("PreviewInternalNotePrefix")
                         : (message.IsMine ? loc.Get("PreviewSelfPrefix") : message.SenderName + ": "),
-                    LastMessagePreview = message.IsRecalled ? loc.Get("MessageRecalledShort") : message.Body,
+                    LastMessagePreview = message.IsRecalled ? loc.Get("MessageRecalledShort") : MessageBodyDisplay.Resolve(message.Body, room.ExternalChannel, loc),
                     LastActivityAtUtc = message.CreatedAtUtc,
                 }
                 : updated;

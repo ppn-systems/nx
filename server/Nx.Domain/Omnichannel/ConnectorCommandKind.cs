@@ -6,11 +6,11 @@ namespace Nx.Domain.Omnichannel;
 /// <summary>Command kind sent from Nx.Host to a connector process.</summary>
 public enum ConnectorCommandKind : short
 {
-    /// <summary>Start a QR-code login.</summary>
-    StartQrLogin = 1,
+    /// <summary>Begin the platform's account login (QR scan, device approval, ...).</summary>
+    BeginLogin = 1,
 
-    /// <summary>Cancel a pending QR-code login.</summary>
-    CancelQrLogin = 2,
+    /// <summary>Cancel a pending login.</summary>
+    CancelLogin = 2,
 
     /// <summary>Disconnect a channel account.</summary>
     DisconnectAccount = 3,
@@ -20,4 +20,16 @@ public enum ConnectorCommandKind : short
 
     /// <summary>Mark a customer thread seen up to a provider message (ephemeral, never retried).</summary>
     Seen = 11,
+
+    /// <summary>Recall an agent-sent message for both sides (never retried).</summary>
+    Recall = 12,
+
+    /// <summary>Look up one user by phone (never retried; the request JSON carries digits only and is replaced by the result when the connector finishes).</summary>
+    FindUserByPhone = 21,
+
+    /// <summary>Send one friend request to a user found by an earlier lookup (never retried; the request JSON is replaced by the result when the connector finishes).</summary>
+    SendFriendRequest = 22,
+
+    /// <summary>Withdraw one friend request; never retried; the request JSON carries the provider user id only and is replaced by the result when the connector finishes.</summary>
+    UndoFriendRequest = 23,
 }

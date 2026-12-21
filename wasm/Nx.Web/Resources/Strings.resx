@@ -15,7 +15,7 @@
   <data name="Splash_Offline" xml:space="preserve"><value>Mất kết nối</value></data>
   <data name="Config_Title" xml:space="preserve"><value>Cấu hình máy chủ không hợp lệ</value></data>
   <data name="Config_InvalidUrl" xml:space="preserve"><value>Địa chỉ WebSocket (Server:WebSocketUrl) thiếu hoặc không hợp lệ.</value></data>
-  <data name="Config_InvalidPublicKey" xml:space="preserve"><value>Khóa công khai máy chủ (Server:PublicKeyHex) phải gồm đúng 64 ký tự thập lục phân.</value></data>
+  <data name="Config_InvalidPublicKey" xml:space="preserve"><value>Khóa công khai máy chủ (Server:PublicKeyHex) là tùy chọn, nhưng nếu đã đặt thì phải gồm đúng 64 ký tự thập lục phân.</value></data>
   <data name="Config_InsecureTransport" xml:space="preserve"><value>Địa chỉ ws:// chỉ được dùng khi trang chạy trên localhost; hãy dùng wss://.</value></data>
   <data name="Config_Hint" xml:space="preserve"><value>Ứng dụng không kết nối cho đến khi cấu hình đúng.</value></data>
   <data name="Login_Title" xml:space="preserve"><value>Đăng nhập quản trị</value></data>
@@ -187,6 +187,7 @@
   <data name="Channels_Col_State" xml:space="preserve"><value>Trạng thái</value></data>
   <data name="Channels_Kind_Zalo" xml:space="preserve"><value>Zalo</value></data>
   <data name="Channels_Kind_Messenger" xml:space="preserve"><value>Messenger</value></data>
+  <data name="Channels_Kind_Unknown" xml:space="preserve"><value>Kênh khác</value></data>
   <data name="Channels_NeverConnected" xml:space="preserve"><value>Chưa từng kết nối</value></data>
   <data name="Channels_State_Connecting" xml:space="preserve"><value>Đang kết nối</value></data>
   <data name="Channels_State_Active" xml:space="preserve"><value>Đang hoạt động</value></data>
@@ -455,4 +456,43 @@
   <data name="Audit_Name_43" xml:space="preserve"><value>Đã tắt trạng thái đang nhập và đã xem</value></data>
   <data name="Audit_Sentence_42" xml:space="preserve"><value>đã bật hiển thị trạng thái đang nhập và đã xem cho tổ chức</value></data>
   <data name="Audit_Sentence_43" xml:space="preserve"><value>đã tắt hiển thị trạng thái đang nhập và đã xem cho tổ chức</value></data>
+  <data name="Audit_Name_44" xml:space="preserve"><value>Đã ẩn danh người gửi trong nhóm</value></data>
+  <data name="Audit_Sentence_44" xml:space="preserve"><value>đã ẩn danh danh tính của một người gửi trong nhóm</value></data>
+  <data name="Dsr_Kind_GroupSenderExport" xml:space="preserve"><value>Xuất dữ liệu người gửi trong nhóm</value></data>
+  <data name="Dsr_Kind_GroupSenderErasure" xml:space="preserve"><value>Ẩn danh người gửi trong nhóm</value></data>
+  <data name="Dsr_Subject_GroupSender" xml:space="preserve"><value>Người gửi trong nhóm Zalo</value></data>
+  <data name="Dsr_GroupSender_Title" xml:space="preserve"><value>Yêu cầu dữ liệu của người gửi trong nhóm</value></data>
+  <data name="Dsr_GroupSender_Account" xml:space="preserve"><value>Tài khoản kênh</value></data>
+  <data name="Dsr_GroupSender_ProviderId" xml:space="preserve"><value>Mã người dùng Zalo của người gửi</value></data>
+  <data name="Dsr_GroupSender_Hint" xml:space="preserve"><value>Nhập mã người dùng mà chủ thể dữ liệu cung cấp. Chỉ tìm thấy người gửi đã nhắn trong nhóm của tài khoản đã chọn.</value></data>
+  <data name="Dsr_GroupSender_Effect" xml:space="preserve"><value>Ẩn danh: tên và mã người dùng của người này bị gỡ khỏi các tin nhắn trong nhóm. Nội dung tin nhắn và tệp đính kèm được giữ nguyên. Thao tác này không thể hoàn tác.</value></data>
+  <data name="Dsr_GroupSender_Open" xml:space="preserve"><value>Yêu cầu về người gửi trong nhóm</value></data>
+  <data name="Trust_Title" xml:space="preserve"><value>Xác nhận máy chủ</value></data>
+  <data name="Trust_NoPinnedKeyWarning" xml:space="preserve"><value>Cấu hình chưa ghim khóa công khai của máy chủ (Server:PublicKeyHex). Hãy đối chiếu mã bên dưới với quản trị viên trước khi tin cậy.</value></data>
+  <data name="Trust_Description" xml:space="preserve"><value>Đây là lần đầu trình duyệt này kết nối đến máy chủ '{0}'. Vui lòng kiểm tra đúng tên máy chủ của tổ chức trước khi tiếp tục.</value></data>
+  <data name="Trust_HostLabel" xml:space="preserve"><value>TÊN MÁY CHỦ</value></data>
+  <data name="Trust_FingerprintLabel" xml:space="preserve"><value>MÃ ĐỐI CHIẾU BẢO MẬT</value></data>
+  <data name="Trust_Risk" xml:space="preserve"><value>Sau khi xác nhận, trình duyệt sẽ ghi nhớ khóa của máy chủ này và chỉ kết nối khi khóa không đổi.</value></data>
+  <data name="Trust_Confirm" xml:space="preserve"><value>Tin cậy &amp; Tiếp tục</value></data>
+  <data name="Trust_Decline" xml:space="preserve"><value>Hủy</value></data>
+  <data name="Trust_DeclinedMessage" xml:space="preserve"><value>Bạn đã từ chối máy chủ này. Không có kết nối nào được mở.</value></data>
+  <data name="Trust_UnreachableMessage" xml:space="preserve"><value>Không thể kết nối đến máy chủ để lấy mã đối chiếu. Hãy kiểm tra mạng rồi thử lại.</value></data>
+  <data name="Trust_Retry" xml:space="preserve"><value>Thử lại</value></data>
+  <data name="Trust_MismatchTitle" xml:space="preserve"><value>Không thể xác minh an toàn máy chủ</value></data>
+  <data name="Trust_MismatchMessage" xml:space="preserve"><value>Thông tin nhận diện của máy chủ '{0}' đã thay đổi so với lần kết nối trước. Để bảo vệ tài khoản của bạn, kết nối đã tạm dừng. Vui lòng liên hệ quản trị viên tổ chức.</value></data>
+  <data name="Trust_Forget" xml:space="preserve"><value>Quên máy chủ này</value></data>
+  <data name="Trust_ForgetWarning" xml:space="preserve"><value>Chỉ tiếp tục khi quản trị viên đã xác nhận khóa của máy chủ đã được thay đổi có chủ đích.</value></data>
+  <data name="Trust_ForgetConfirm" xml:space="preserve"><value>Quên và xác nhận lại</value></data>
+  <data name="Trust_ForgetCancel" xml:space="preserve"><value>Giữ nguyên</value></data>
+  <data name="Layout_ServerKeyNotSaved" xml:space="preserve"><value>Trình duyệt này không lưu được khóa máy chủ đã xác nhận. Bạn sẽ phải xác nhận lại ở lần truy cập sau.</value></data>
+  <data name="Server_Current_Format" xml:space="preserve"><value>Máy chủ hiện tại: {0}</value></data>
+  <data name="Server_Change" xml:space="preserve"><value>Đổi máy chủ</value></data>
+  <data name="Server_Choose_Title" xml:space="preserve"><value>Chọn máy chủ</value></data>
+  <data name="Server_Choose_Hint" xml:space="preserve"><value>Nhập tên miền, host:port hoặc địa chỉ wss://. Địa chỉ ws:// chỉ dùng được trên localhost.</value></data>
+  <data name="Server_Input_Label" xml:space="preserve"><value>Địa chỉ máy chủ</value></data>
+  <data name="Server_Submit" xml:space="preserve"><value>Tiếp tục</value></data>
+  <data name="Server_Cancel" xml:space="preserve"><value>Hủy</value></data>
+  <data name="Server_UseConfigured" xml:space="preserve"><value>Dùng máy chủ cấu hình</value></data>
+  <data name="Server_Error_Invalid" xml:space="preserve"><value>Địa chỉ máy chủ không hợp lệ.</value></data>
+  <data name="Server_Error_Insecure" xml:space="preserve"><value>Địa chỉ ws:// chỉ được dùng khi cổng thông tin chạy trên localhost.</value></data>
 </root>

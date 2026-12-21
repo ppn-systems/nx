@@ -291,6 +291,14 @@ public sealed partial class ShowcaseWorkspaceSession
     }
 
     /// <inheritdoc />
+    /// <remarks>Never raised: the offline showcase has a single local writer.</remarks>
+    public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged
+    {
+        add { }
+        remove { }
+    }
+
+    /// <inheritdoc />
     public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
         => Task.FromResult(OpStatus.Ok);
 

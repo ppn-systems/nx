@@ -32,14 +32,16 @@ internal static class TestData
         string msgId = "m-1",
         ZaloThreadType type = ZaloThreadType.User,
         object? content = null,
-        string? rawJson = "RAW-JSON-SENTINEL")
+        string? rawJson = "RAW-JSON-SENTINEL",
+        string uidFrom = "peer-1",
+        string displayName = "Peer")
         => new(
             msgId,
             "cli-" + msgId,
             "webchat",
-            "peer-1",
+            uidFrom,
             "uid-1",
-            "Peer",
+            displayName,
             "thread-1",
             type,
             "1700000000000",

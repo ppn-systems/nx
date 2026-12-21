@@ -58,6 +58,17 @@ public sealed class RoomAccessLookupCountTests
     }
 
     [Fact]
+    public async Task SetTyping_Member_DoesNotReadSeparateRoomOrMembership()
+    {
+        (RoomId room, MemberId caller) = this.SeedRoom(RoomKind.PublicChannel);
+
+        OpStatus status = await _presence.SetTypingAsync(this.Context(caller), room, true, null).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        this.AssertCounts(1, 0, 0);
+    }
+
+    [Fact]
     public async Task RequireRoomMember_UnknownRoom_ReturnsNotFoundWithOneLookup()
     {
         (RoomId _, MemberId caller) = this.SeedRoom(RoomKind.PublicChannel);

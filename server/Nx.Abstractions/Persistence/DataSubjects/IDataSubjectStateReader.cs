@@ -18,6 +18,12 @@ public interface IDataSubjectStateReader
     /// <summary>Reads existence and erased flag of a customer contact.</summary>
     Task<DataSubjectSubjectState> GetContactStateAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Reads whether at least one message of a group conversation of the channel account carries exactly the provider user id.
+    /// <c>Erased</c> is always false and <c>IsLastActiveOwner</c> is false.
+    /// </summary>
+    Task<DataSubjectSubjectState> GetGroupSenderStateAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, CancellationToken ct = default);
+
     /// <summary>Returns true when the member row carries <c>erased_at</c>.</summary>
     Task<bool> IsMemberErasedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
 

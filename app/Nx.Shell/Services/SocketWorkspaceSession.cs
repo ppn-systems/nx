@@ -45,6 +45,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly TagSessionService _tags;
     private readonly ChannelContactSessionService _channelContacts;
     private readonly ReactionSessionService _reactions;
+    private readonly ChannelRecallSessionService _channelRecall;
+    private readonly ConversationMarkerSessionService _markers;
     private readonly ChannelAccountRegistry _channelAccounts;
     private readonly MemberDirectoryService _memberDirectory;
     private readonly PushRegistrationCoordinator? _push;
@@ -77,7 +79,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _tags = new TagSessionService(socket, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket, this, _channelRoomStore);
         _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket, _channelRoomStore, _store, RoomSyncSessionService.CachedMessageLimit), new ChatReactionSessionService(socket, _store, RoomSyncSessionService.CachedMessageLimit), _channelRoomStore);
+        _channelRecall = new ChannelRecallSessionService(socket, _channelRoomStore, _time);
         _channelAccounts = new ChannelAccountRegistry(socket, this, _channelRoomStore);
+        _markers = new ConversationMarkerSessionService(socket, _channelRoomStore, _time);
         _memberDirectory = new MemberDirectoryService(socket, this);
         _messageActions = new MessageActionSessionService(socket);
         _omnichannelRooms = new OmnichannelRoomSessionService(socket, _store, _channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
@@ -93,6 +97,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _subscriptions.Add(_socket.SubscribeContactsChanged(_contacts.OnPush));
         _subscriptions.Add(_socket.SubscribeChannelMessages(this.OnChannelMessagePush));
         _subscriptions.Add(_socket.SubscribeConversationChanges(this.OnConversationPush));
+        _subscriptions.Add(_socket.SubscribeConversationMarkerChanges(_markers.OnPush));
         _subscriptions.Add(_socket.SubscribeChannelAccountStatusChanges(_channelAccounts.OnPush));
         _subscriptions.Add(_socket.SubscribeTagsChanged(_tags.OnPush));
         _subscriptions.Add(_socket.SubscribeQuickRepliesChanged(_quickReplies.OnChangedHint));
@@ -101,6 +106,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _subscriptions.Add(_socket.SubscribeOrganizationAdminChanged(this.OnOrganizationAdminPush));
         this.Presence = new RoomPresenceBridge(socket, account.MemberId);
         this.AgentAvailabilityClient = new AgentAvailabilitySessionService(socket);
+        this.FriendRequestClient = new ChannelFriendRequestSessionService(socket);
+        this.GroupParticipantClient = new GroupParticipantSessionService(socket);
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
 
         // Push registration starts only now, after authentication; it never blocks and never throws into the UI.
@@ -126,6 +133,12 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public IAgentAvailabilityClient AgentAvailabilityClient { get; }
+
+    /// <inheritdoc />
+    public IChannelFriendRequestClient? FriendRequestClient { get; }
+
+    /// <inheritdoc />
+    public IGroupParticipantClient? GroupParticipantClient { get; }
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {

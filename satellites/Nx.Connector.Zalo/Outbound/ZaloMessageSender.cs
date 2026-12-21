@@ -1,0 +1,362 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Connector.Zalo.Internal;
+using Nx.Connector.Zalo.Media;
+using Nx.Connector.Zalo.Runtime;
+using Nx.Contracts.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Satellites.Media;
+using Nx.Satellites.Runtime.Outbound;
+using Nx.Satellites.Runtime.Ports;
+using Zalo.Net.Contracts;
+using Zalo.Net.Contracts.Exceptions;
+using Zalo.Net.Endpoints;
+
+namespace Nx.Connector.Zalo.Outbound;
+
+/// <summary>
+/// Zalo adapter of the shared outbound loop: delivers claimed jobs through Zalo.Net, at most one send per
+/// <c>NX_ZALO_SEND_MIN_INTERVAL_MS</c> per account. Jobs only exist because an agent sent a message. A transport fault
+/// stays retryable here (unlike Messenger); only the sender's own deadline is an unknown outcome.
+/// </summary>
+internal sealed class ZaloMessageSender : IMessageSender
+{
+    /// <summary>Default deadline of one provider call; below Zalo.Net's 100 s HttpClient default so its host failover cannot re-send.</summary>
+    internal static readonly TimeSpan DefaultCallTimeout = TimeSpan.FromSeconds(30);
+
+    private readonly IOutboundJobStore _jobs;
+    private readonly IMessageActionStore _actions;
+    private readonly IMessageStateStore _states;
+    private readonly IChannelAccountStore _accounts;
+    private readonly IMediaObjectStore _media;
+    private readonly IZaloSessionProvider _sessions;
+    private readonly IZaloSessionApi _api;
+    private readonly OutboundJobLedger _ledger;
+    private readonly TimeProvider _time;
+    private readonly TimeSpan _minInterval;
+    private readonly TimeSpan _callTimeout;
+    private readonly ILogger _logger;
+    private readonly IMediaBlobStore? _blobs;
+    private readonly long _maxMediaBytes;
+    private readonly ConcurrentDictionary<Guid, DateTimeOffset> _lastSend = new();
+
+    public ZaloMessageSender(
+        IOutboundJobStore jobs,
+        IMessageActionStore actions,
+        IMessageStateStore states,
+        IChannelAccountStore accounts,
+        IMediaObjectStore media,
+        IZaloSessionProvider sessions,
+        IZaloSessionApi api,
+        OutboundJobLedger ledger,
+        TimeProvider time,
+        TimeSpan minInterval,
+        ILogger logger,
+        IMediaBlobStore? blobs = null,
+        long maxMediaBytes = ZaloMediaOptions.DefaultMaxBytes,
+        TimeSpan? callTimeout = null)
+    {
+        ArgumentNullException.ThrowIfNull(jobs);
+        ArgumentNullException.ThrowIfNull(actions);
+        ArgumentNullException.ThrowIfNull(states);
+        ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(media);
+        ArgumentNullException.ThrowIfNull(sessions);
+        ArgumentNullException.ThrowIfNull(api);
+        ArgumentNullException.ThrowIfNull(ledger);
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(logger);
+        _jobs = jobs;
+        _actions = actions;
+        _states = states;
+        _accounts = accounts;
+        _media = media;
+        _sessions = sessions;
+        _api = api;
+        _ledger = ledger;
+        _time = time;
+        _minInterval = minInterval;
+        _logger = logger;
+        _blobs = blobs;
+        _maxMediaBytes = maxMediaBytes;
+        _callTimeout = callTimeout ?? DefaultCallTimeout;
+    }
+
+    public ChannelKind Kind => ChannelKind.ZaloPersonal;
+
+    public async Task<IMessageSendBatch> BeginBatchAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
+    {
+        ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
+        return new Batch(this, organizationId, account);
+    }
+
+    private sealed class Batch(ZaloMessageSender owner, OrganizationId organizationId, ChannelAccountRecord? account) : IMessageSendBatch
+    {
+        public Task DeliverAsync(OutboundJobRecord job, OutboundAttempt attempt, CancellationToken ct)
+            => owner.DeliverAsync(organizationId, account, job, attempt, ct);
+    }
+
+    private async Task DeliverAsync(OrganizationId organizationId, ChannelAccountRecord? account, OutboundJobRecord job, OutboundAttempt attempt, CancellationToken ct)
+    {
+        ZaloSession? session = account is { State: ChannelAccountState.Active } ? _sessions.GetSession(job.ChannelAccountId) : null;
+        if (session is null)
+        {
+            await _ledger.FailAsync(organizationId, job, "account_not_active", false, ct).ConfigureAwait(false);
+            return;
+        }
+
+        if (job.Kind != OutboundJobKind.Send)
+        {
+            await this.DeliverActionAsync(organizationId, job, session, attempt, ct).ConfigureAwait(false);
+            return;
+        }
+
+        OutboundDispatch? dispatch = await _jobs.GetOutboundDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+        if (dispatch is null)
+        {
+            await _ledger.FailAsync(organizationId, job, "dispatch_not_found", false, ct).ConfigureAwait(false);
+            return;
+        }
+
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(dispatch.Kind, ChannelCapabilitiesTable.For(this.Kind), AgentOutboundAction.Send))
+        {
+            // The channel cannot address this conversation kind. No Zalo call, no slot wait, not retryable.
+            await _ledger.FailAsync(organizationId, job, "group_not_supported", false, ct).ConfigureAwait(false);
+            return;
+        }
+
+        // A group is never addressed as a user thread: the type flows from the dispatch kind through the single mapper.
+        ZaloThreadType threadType = ZaloThreadTypes.ForKind(dispatch.Kind);
+
+        // The part decides what this job sends: a text part never touches the attachment its message holds, and an attachment
+        // part sends the file alone (its text is a separate job). Only a whole message carries a caption in the same call.
+        bool sendsAttachment = OutboundDeliveryPolicy.SendsAttachment(dispatch.Part, dispatch.AttachmentObjectId);
+        string? caption = dispatch.Part == OutboundPart.Whole && !string.IsNullOrWhiteSpace(dispatch.Body) ? dispatch.Body : null;
+
+        OutboundAttachment? attachment = null;
+        if (sendsAttachment)
+        {
+            attachment = await _media.GetOutboundAttachmentAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+            if (attachment is null)
+            {
+                await _ledger.FailAsync(organizationId, job, "attachment_not_found", false, ct).ConfigureAwait(false);
+                return;
+            }
+
+            // Zalo.Net exposes one media call (it routes by file extension): only images and PDFs are sendable. Video and voice would go
+            // out as a generic file with no player, so every other declared kind is refused before any bytes are fetched.
+            bool isImage = attachment.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+            bool isPdf = string.Equals(attachment.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase);
+            if (!isImage && !isPdf)
+            {
+                await _ledger.FailAsync(organizationId, job, "attachment_kind_not_supported", false, ct).ConfigureAwait(false);
+                return;
+            }
+
+            if (_blobs is null)
+            {
+                await _ledger.FailAsync(organizationId, job, "media_not_configured", false, ct).ConfigureAwait(false);
+                return;
+            }
+
+            if (attachment.SizeBytes > (isPdf ? ZaloMediaOptions.OutboundDocumentMaxBytes : _maxMediaBytes))
+            {
+                await _ledger.FailAsync(organizationId, job, "attachment_too_large", false, ct).ConfigureAwait(false);
+                return;
+            }
+
+            // Zalo.Net sends a document caption as its own text message first, so a retry after a failed upload would duplicate it; the server splits such a caption into its own text job.
+            if (isPdf && caption is not null)
+            {
+                await _ledger.FailAsync(organizationId, job, "attachment_caption_not_supported", false, ct).ConfigureAwait(false);
+                return;
+            }
+        }
+
+        // Zalo quotes carry text only, so a quoted reply cannot also carry an image.
+        QuoteDispatch? quote = null;
+        if (dispatch.QuotedMessageId is not null)
+        {
+            if (attachment is not null)
+            {
+                await _ledger.FailAsync(organizationId, job, "quote_attachment_not_supported", false, ct).ConfigureAwait(false);
+                return;
+            }
+
+            quote = await _jobs.GetQuoteDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+            if (quote is null)
+            {
+                await _ledger.FailAsync(organizationId, job, "quote_target_not_found", false, ct).ConfigureAwait(false);
+                return;
+            }
+        }
+
+        await this.WaitForSlotAsync(job.ChannelAccountId, ct).ConfigureAwait(false);
+        if (!await _ledger.TryStartSendAsync(organizationId, attempt, ct).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        try
+        {
+            ZaloSendResult result;
+            if (quote is not null)
+            {
+                result = await this.CallProviderAsync(token => _api.SendQuoteAsync(session, dispatch.ProviderThreadId, threadType, dispatch.Body, quote, token), ct).ConfigureAwait(false);
+            }
+            else if (attachment is null)
+            {
+                result = await this.CallProviderAsync(token => _api.SendTextAsync(session, dispatch.ProviderThreadId, threadType, dispatch.Body, token), ct).ConfigureAwait(false);
+            }
+            else
+            {
+                bool isPdf = string.Equals(attachment.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase);
+                byte[] bytes = await _blobs!.GetAsync(attachment.ObjectKey, isPdf ? ZaloMediaOptions.OutboundDocumentMaxBytes : _maxMediaBytes, ct).ConfigureAwait(false);
+
+                // Never trust the stored/declared type: the fetched bytes must match the kind before Zalo is called.
+                string sniffed = MediaSniffer.SniffContentType(bytes);
+                if (!(isPdf ? sniffed == "application/pdf" : sniffed is "image/jpeg" or "image/png" or "image/gif" or "image/webp"))
+                {
+                    await _ledger.FailAsync(organizationId, job, "attachment_content_mismatch", false, ct).ConfigureAwait(false);
+                    return;
+                }
+
+                string providerFileName = ProviderFileName(attachment.FileName, sniffed);
+                result = await this
+                    .CallProviderAsync(
+                        token => _api.SendImageAsync(
+                            session,
+                            dispatch.ProviderThreadId,
+                            threadType,
+                            bytes,
+                            providerFileName,
+                            caption,
+                            token),
+                        ct)
+                    .ConfigureAwait(false);
+            }
+
+            _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+            await _ledger.CompleteAsync(organizationId, job, result.MsgId, result.CliMsgId ?? string.Empty, ct).ConfigureAwait(false);
+        }
+        catch (ProviderCallTimedOutException)
+        {
+            // Our per-call deadline fired while the outer token is live (never shutdown).
+            // The request may have reached Zalo: the outcome is unknown and the job is never retried (at-most-once).
+            _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+            _logger.OutboundSendTimedOut(job.Id);
+            await _ledger.FailAsync(organizationId, job, "send_outcome_unknown", false, ct).ConfigureAwait(false);
+        }
+        catch (ZaloApiException)
+        {
+            _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+            await _ledger.FailAsync(organizationId, job, "zalo_api_error", true, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TimeoutException or IOException)
+        {
+            // Transport failures take the same retry schedule; the job must never stay claimed.
+            _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+            await _ledger.FailAsync(organizationId, job, "transport_error", true, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// The file name sent to Zalo: the sanitised stem of the stored name plus an extension forced from the sniffed type, because
+    /// Zalo.Net chooses photo versus file delivery from the extension alone. The stored name is never logged.
+    /// </summary>
+    internal static string ProviderFileName(string storedName, string sniffedContentType) => MediaFileName.Forced(storedName, sniffedContentType);
+
+    // React jobs reference the TARGET message; failures never touch the target message's delivery state.
+    private async Task DeliverActionAsync(OrganizationId organizationId, OutboundJobRecord job, ZaloSession session, OutboundAttempt attempt, CancellationToken ct)
+    {
+        ActionDispatch? action = await _actions.GetActionDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+        if (action is null)
+        {
+            await _ledger.FailAsync(organizationId, job, "dispatch_not_found", false, ct).ConfigureAwait(false);
+            return;
+        }
+
+        if (!ConversationOutboundPolicy.AcceptsAgentOutbound(action.Kind, ChannelCapabilitiesTable.For(this.Kind), AgentOutboundAction.Reaction))
+        {
+            await _ledger.FailAsync(organizationId, job, "group_not_supported", false, ct).ConfigureAwait(false);
+            return;
+        }
+
+        ZaloReactionType? mapped = ZaloReactionMap.TryMap(action.Reaction);
+        if (mapped is null)
+        {
+            await _ledger.FailAsync(organizationId, job, "reaction_not_supported", false, ct).ConfigureAwait(false);
+            return;
+        }
+
+        ZaloThreadType threadType = ZaloThreadTypes.ForKind(action.Kind);
+        await this.WaitForSlotAsync(job.ChannelAccountId, ct).ConfigureAwait(false);
+        if (!await _ledger.TryStartSendAsync(organizationId, attempt, ct).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        try
+        {
+            _ = await this.CallProviderAsync(token => this.AddReactionAsync(session, action, threadType, mapped.Value, token), ct).ConfigureAwait(false);
+            _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+            await _actions.CompleteActionJobAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+            _ = await _states.SetReactionAsync(organizationId, action.MessageId, action.Reaction, false, ct).ConfigureAwait(false);
+
+            _logger.OutboundFinished(job.Id, "reacted");
+        }
+        catch (ProviderCallTimedOutException)
+        {
+            // Our per-call deadline fired while the outer token is live (never shutdown).
+            // The request may have reached Zalo: the outcome is unknown and the job is never retried (at-most-once).
+            _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+            _logger.OutboundSendTimedOut(job.Id);
+            await _ledger.FailAsync(organizationId, job, "send_outcome_unknown", false, ct).ConfigureAwait(false);
+        }
+        catch (ZaloApiException)
+        {
+            _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+            await _ledger.FailAsync(organizationId, job, "zalo_api_error", true, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TimeoutException or IOException)
+        {
+            _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+            await _ledger.FailAsync(organizationId, job, "transport_error", true, ct).ConfigureAwait(false);
+        }
+    }
+
+    // Bounds one provider call only: created after any blob read and never handed to a database call.
+    private Task<T> CallProviderAsync<T>(Func<CancellationToken, Task<T>> call, CancellationToken ct)
+        => ProviderCall.RunAsync(_callTimeout, _time, call, ct);
+
+    // ProviderCall bounds value-returning calls; the reaction call returns nothing, so it reports completion as true.
+    private async Task<bool> AddReactionAsync(ZaloSession session, ActionDispatch action, ZaloThreadType threadType, ZaloReactionType reaction, CancellationToken token)
+    {
+        await _api.AddReactionAsync(session, action.ProviderThreadId, threadType, action.ProviderMessageId, action.ProviderCliMessageId, reaction, token).ConfigureAwait(false);
+        return true;
+    }
+
+    private async Task WaitForSlotAsync(Guid channelAccountId, CancellationToken ct)
+    {
+        if (_minInterval <= TimeSpan.Zero || !_lastSend.TryGetValue(channelAccountId, out DateTimeOffset last))
+        {
+            return;
+        }
+
+        TimeSpan wait = last + _minInterval - _time.GetUtcNow();
+        if (wait > TimeSpan.Zero)
+        {
+            await Task.Delay(wait, _time, ct).ConfigureAwait(false);
+        }
+    }
+}

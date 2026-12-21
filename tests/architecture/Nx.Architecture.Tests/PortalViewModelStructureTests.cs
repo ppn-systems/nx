@@ -13,7 +13,7 @@ namespace Nx.Architecture.Tests;
 /// <summary>
 /// Enforces the split of the admin portal view models: a session facade over narrow collaborators, a members screen
 /// over one view model per dialog, and the browser-side security invariants (vault writes confined
-/// to the session layer, restore under the cross-tab lock, no TOFU probe in the browser).
+/// to the session layer, restore under the cross-tab lock, a confirmed-only TOFU probe in the browser).
 /// </summary>
 public sealed partial class PortalViewModelStructureTests
 {
@@ -123,18 +123,107 @@ public sealed partial class PortalViewModelStructureTests
     }
 
     [Fact]
-    public void BrowserNeverProbesTofu()
+    public void BrowserTofuIsConfirmedAndNeverPersistsSilently()
     {
         string wasm = Path.Combine(RepositoryLayout.Root, "wasm");
+        string probeFile = Path.Combine(wasm, "Nx.Web", "Services", "BrowserServerKeyProbe.cs");
         foreach (string path in SourceFiles(wasm))
         {
-            Assert.False(TofuProbeOn().IsMatch(File.ReadAllText(path)), $"{Path.GetFileName(path)} must not enable a TOFU probe in the browser.");
+            string text = File.ReadAllText(path);
+            string name = Path.GetFileName(path);
+
+            // (a) + (b): the probe client owns the TOFU flags; nothing in wasm/ sets them.
+            Assert.False(TofuProbeOn().IsMatch(text), $"{name} must not enable a TOFU probe itself.");
+            Assert.DoesNotContain("AllowTofu = true", text, StringComparison.Ordinal);
+
+            // (c): the shared probe is reached from exactly one file.
+            if (!string.Equals(path, probeFile, StringComparison.Ordinal))
+            {
+                Assert.DoesNotContain("ServerProbeClient", text, StringComparison.Ordinal);
+            }
+
+            // (d): a key is stored only by ServerTrust.
+            if (!string.Equals(name, "ServerTrust.cs", StringComparison.Ordinal))
+            {
+                Assert.False(StoreSave().IsMatch(text), $"{name} must not save a server key; only ServerTrust.ConfirmAsync may.");
+            }
         }
 
-        foreach (string path in SourceFiles(ViewModels))
+        Assert.Contains("ServerProbeClient", File.ReadAllText(probeFile), StringComparison.Ordinal);
+
+        string trust = File.ReadAllText(Path.Combine(ViewModels, "Session", "ServerTrust.cs"));
+        Assert.Equal(1, trust.Split(".SaveAsync(").Length - 1);
+        int confirm = trust.IndexOf("public async Task ConfirmAsync", StringComparison.Ordinal);
+        int decline = trust.IndexOf("public void Decline", StringComparison.Ordinal);
+        int save = trust.IndexOf(".SaveAsync(", StringComparison.Ordinal);
+        Assert.True(confirm >= 0 && decline > confirm && save > confirm && save < decline, "SaveAsync must be called only inside ServerTrust.ConfirmAsync.");
+
+        // (e): the real connection is always pinned.
+        string factory = File.ReadAllText(Path.Combine(wasm, "Nx.Web", "Services", "SocketSessionFactory.cs"));
+        Assert.Contains("AllowTofuProbe = false", factory, StringComparison.Ordinal);
+
+        // (f): the stored server key is written only by setServerKey.
+        string script = File.ReadAllText(Path.Combine(wasm, "Nx.Web", "wwwroot", "js", "session.js"));
+        int setStart = script.IndexOf("setServerKey: function", StringComparison.Ordinal);
+        int setEnd = script.IndexOf("removeServerKey: function", StringComparison.Ordinal);
+        Assert.True(setStart >= 0 && setEnd > setStart, "session.js must define setServerKey before removeServerKey.");
+        string outside = script[..setStart] + script[setEnd..];
+        Assert.DoesNotContain("set(local(), SERVER_KEY_PREFIX", outside, StringComparison.Ordinal);
+        Assert.Contains("set(local(), SERVER_KEY_PREFIX", script[setStart..setEnd], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ServerAddressUsesSharedNormalizer()
+    {
+        string wasm = Path.Combine(RepositoryLayout.Root, "wasm");
+        string[] allowed = ["ServerSelection.cs", "ServerOptions.cs"];
+        foreach (string path in SourceFiles(wasm))
         {
-            Assert.DoesNotContain("AllowTofu = true", File.ReadAllText(path), StringComparison.Ordinal);
+            string name = Path.GetFileName(path);
+            if (File.ReadAllText(path).Contains("ServerEndpointNormalizer", StringComparison.Ordinal))
+            {
+                Assert.True(allowed.Contains(name, StringComparer.Ordinal), $"{name} must not reference ServerEndpointNormalizer.");
+            }
         }
+
+        string selection = File.ReadAllText(Path.Combine(ViewModels, "Configuration", "ServerSelection.cs"));
+        Assert.Contains("ServerEndpointNormalizer", selection, StringComparison.Ordinal);
+        Assert.DoesNotContain("Uri.TryCreate(", selection, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FactoryAndVaultFollowSelection()
+    {
+        string services = Path.Combine(RepositoryLayout.Root, "wasm", "Nx.Web", "Services");
+        string factory = File.ReadAllText(Path.Combine(services, "SocketSessionFactory.cs"));
+        string vault = File.ReadAllText(Path.Combine(services, "BrowserSessionVault.cs"));
+        string trust = File.ReadAllText(Path.Combine(ViewModels, "Session", "ServerTrust.cs"));
+
+        Assert.Contains("selection.WebSocketUri", factory, StringComparison.Ordinal);
+        Assert.DoesNotContain("GetWebSocketUri(", factory, StringComparison.Ordinal);
+        Assert.Contains("selection.HostKey", vault, StringComparison.Ordinal);
+        Assert.Contains("_selection.HostKey", trust, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DeployWorkflowOpensConnectSrcToWssOnly()
+    {
+        string workflow = File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".github", "workflows", "deploy-admin.yml"));
+
+        Assert.Contains("connect-src 'self' wss:", workflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("sed -i \"s|ws://localhost:\\*|${origin}|\"", workflow, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DeployWorkflowValidatesPortalVariablesOnlyWhenSet()
+    {
+        string workflow = File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".github", "workflows", "deploy-admin.yml"));
+
+        Assert.Contains("if [ -n \"${ADMIN_WEBSOCKET_URL:-}\" ]", workflow, StringComparison.Ordinal);
+        Assert.Contains("if [ -n \"${ADMIN_SERVER_PUBLIC_KEY:-}\" ]", workflow, StringComparison.Ordinal);
+        Assert.Contains("^[0-9a-fA-F]{64}$", workflow, StringComparison.Ordinal);
+        Assert.Contains("^wss://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^[:space:]*]*)?$", workflow, StringComparison.Ordinal);
+        Assert.Contains(".Server.WebSocketUrl | (. == \"\"", workflow, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -170,6 +259,9 @@ public sealed partial class PortalViewModelStructureTests
         Assert.Equal(1, Regex.Count(gate, Regex.Escape("IsTransport("), RegexOptions.CultureInvariant));
         Assert.Equal(1, Regex.Count(gate, Regex.Escape("ScreenErrors.Network"), RegexOptions.CultureInvariant));
     }
+
+    [GeneratedRegex(@"[Ss]tore\.SaveAsync\(", RegexOptions.CultureInvariant)]
+    private static partial Regex StoreSave();
 
     [GeneratedRegex(@"AllowTofuProbe\s*=\s*true", RegexOptions.CultureInvariant)]
     private static partial Regex TofuProbeOn();

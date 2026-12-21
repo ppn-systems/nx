@@ -528,7 +528,6 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
             RoomId = Guid.CreateVersion7(),
             Section = WorkspaceSection.InternalChat,
             Kind = ConversationKind.Direct,
-            ExternalChannel = ExternalChannelKind.None,
             PeerMemberId = peerMemberId,
             IsStranger = !_friends.ContainsKey(peerMemberId),
             Title = title,

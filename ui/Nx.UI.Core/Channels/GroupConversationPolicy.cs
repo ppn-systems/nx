@@ -1,0 +1,45 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using Nx.Contracts.Omnichannel;
+using Nx.UI.Core.Models;
+
+namespace Nx.UI.Core.Channels;
+
+/// <summary>
+/// Client mirror of <c>ConversationOutboundPolicy</c> (server). There is deliberately no seen method:
+/// a group read receipt is never offered or sent; the client only moves its own read cursor.
+/// </summary>
+public static class GroupConversationPolicy
+{
+    /// <summary>Mirrors the server <c>Send</c> action: text, attachment, quote-reply and forward target.</summary>
+    public static bool AllowsSend(ConversationRoomItem room)
+    {
+        System.ArgumentNullException.ThrowIfNull(room);
+        return Allows(room);
+    }
+
+    /// <summary>Mirrors the server <c>Reaction</c> action.</summary>
+    public static bool AllowsReaction(ConversationRoomItem room)
+    {
+        System.ArgumentNullException.ThrowIfNull(room);
+        return Allows(room);
+    }
+
+    /// <summary>Mirrors the server <c>Recall</c> action.</summary>
+    public static bool AllowsRecall(ConversationRoomItem room)
+    {
+        System.ArgumentNullException.ThrowIfNull(room);
+        return Allows(room);
+    }
+
+    private static bool Allows(ConversationRoomItem room)
+    {
+        if (!room.IsGroup)
+        {
+            return true;
+        }
+
+        return room.ExternalChannel is ChannelKind kind && ChannelCapabilitiesTable.For(kind).Groups;
+    }
+}

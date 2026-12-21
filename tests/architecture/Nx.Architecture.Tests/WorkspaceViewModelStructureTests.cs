@@ -64,6 +64,8 @@ public sealed partial class WorkspaceViewModelStructureTests
         "RoomPhotoViewerAdapter.cs",
         "ComposerAttachmentPolicy.cs",
         "RoomMuteCoordinator.cs",
+        "GroupParticipantsViewModel.cs",
+        "GroupParticipantItemViewModel.cs",
     ];
 
     private static readonly string[] s_forbiddenInCollaborators =

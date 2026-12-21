@@ -412,12 +412,16 @@ public sealed class InMemoryOmnichannelStore :
 
             Guid eventId = Guid.CreateVersion7();
             _inboundReceivedAt[eventId] = _time.GetUtcNow();
+            ChannelKind kind = _accounts.TryGetValue((organizationId, channelAccountId), out ChannelAccountRecord? account)
+                ? account.Kind
+                : default;
             _inboundEvents.Add((
                 new InboundEventRecord
                 {
                     OrganizationId = organizationId,
                     Id = eventId,
                     ChannelAccountId = channelAccountId,
+                    ChannelKind = kind,
                     ProviderEventKey = providerEventKey,
                     PayloadJson = payloadJson,
                 },
@@ -589,10 +593,16 @@ public sealed class InMemoryOmnichannelStore :
                     State = ConversationState.Open,
                     CreatedAt = input.SentAt,
                     UpdatedAt = input.SentAt,
+                    Kind = input.Kind,
                 };
                 _conversations[(organizationId, conversation.Id)] = conversation;
                 _contactNames[(organizationId, conversation.ContactId)] = input.DisplayName;
                 _messages[(organizationId, conversation.Id)] = [];
+            }
+
+            if (conversation.Kind != input.Kind)
+            {
+                throw new InvalidOperationException("conversation_kind_mismatch");
             }
 
             List<ChannelMessageRecord> list = _messages[(organizationId, conversation.Id)];
@@ -600,7 +610,7 @@ public sealed class InMemoryOmnichannelStore :
                 string.Equals(m.ProviderMessageId, input.ProviderMessageId, StringComparison.Ordinal));
             if (duplicate is not null)
             {
-                return Task.FromResult(new ApplyInboundResult(false, conversation.Id, duplicate.Seq, duplicate.Id));
+                return Task.FromResult(new ApplyInboundResult(false, conversation.Id, duplicate.Seq, duplicate.Id, false, input.Kind));
             }
 
             Guid? quotedId = string.IsNullOrEmpty(input.QuotedProviderMessageId)
@@ -622,17 +632,25 @@ public sealed class InMemoryOmnichannelStore :
                 Body = input.Body,
                 DeliveryState = input.IsSelf ? DeliveryState.Sent : DeliveryState.None,
                 CreatedAt = input.SentAt,
+                SenderProviderUserId = input.SenderProviderUserId,
+                SenderDisplayName = input.SenderDisplayName,
             };
             list.Add(message);
+            if (input.Kind == ChannelConversationKind.Group && !string.IsNullOrWhiteSpace(input.DisplayName))
+            {
+                _contactNames[(organizationId, conversation.ContactId)] = input.DisplayName;
+            }
+
             _conversations[(organizationId, conversation.Id)] = conversation with
             {
+                GroupMemberCount = input.Kind == ChannelConversationKind.Group && input.GroupMemberCount > 0 ? input.GroupMemberCount : conversation.GroupMemberCount,
                 LastSeq = seq,
                 LastMessageAt = input.SentAt,
                 LastInboundAt = input.IsSelf ? conversation.LastInboundAt : input.SentAt,
                 WaitingSince = input.IsSelf ? null : conversation.WaitingSince ?? input.SentAt,
             };
             bool contactChanged = false;
-            if (!input.IsSelf && VietnamesePhoneDetector.TryDetect(input.Body, out string phone))
+            if (input.Kind == ChannelConversationKind.Direct && !input.IsSelf && VietnamesePhoneDetector.TryDetect(input.Body, out string phone))
             {
                 (OrganizationId, Guid) key = (organizationId, conversation.ContactId);
                 bool known = _contactPhones.TryGetValue(key, out (string Phone, bool AgentSet) current);
@@ -643,7 +661,7 @@ public sealed class InMemoryOmnichannelStore :
                 }
             }
 
-            return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, contactChanged));
+            return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, contactChanged, input.Kind));
         }
     }
 
@@ -1169,6 +1187,7 @@ public sealed class InMemoryOmnichannelStore :
             UnreadCount = messages.Count(m => m.Direction == MessageDirection.Inbound && m.Seq > lastRead),
             LastMessagePreview = last is null ? string.Empty : last.Body[..Math.Min(120, last.Body.Length)],
             HasPhone = _contactPhones.ContainsKey((conversation.OrganizationId, conversation.ContactId)),
+            ChannelKind = _accounts.TryGetValue((conversation.OrganizationId, conversation.ChannelAccountId), out ChannelAccountRecord? account) ? account.Kind : default,
         };
     }
 

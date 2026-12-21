@@ -62,6 +62,9 @@ public static class OmnichannelOpCode
     /// <summary>Client request replacing conversation assignees. Replies with <c>MutationResult</c>.</summary>
     public const ushort SetConversationAssignees = 0x4018;
 
+    /// <summary>Client request setting pin, mute or manual-unread of a conversation. Replies with <c>MutationResult</c>.</summary>
+    public const ushort SetConversationMarker = 0x4019;
+
     /// <summary>Client request marking a conversation read. Replies with <c>MutationResult</c>.</summary>
     public const ushort MarkConversationRead = 0x401C;
 
@@ -137,6 +140,33 @@ public static class OmnichannelOpCode
     /// <summary>Client request reacting to a message. Replies with <c>MutationResult</c>.</summary>
     public const ushort ReactMessage = 0x4064;
 
+    /// <summary>Client request recalling an agent-sent message for both sides. Replies with <c>MutationResult</c>.</summary>
+    public const ushort RecallChannelMessage = 0x4065;
+
+    /// <summary>Client request looking up one user of a channel account by phone. Replies with <c>ChannelFriendRequestStartedReply</c>.</summary>
+    public const ushort FindChannelFriendByPhone = 0x4070;
+
+    /// <summary>Reply to <c>FindChannelFriendByPhone</c>, <c>SendChannelFriendRequest</c> and <c>UndoChannelFriendRequest</c>.</summary>
+    public const ushort ChannelFriendRequestStartedReply = 0x4071;
+
+    /// <summary>Client request sending one friend request to a previously found user. Replies with <c>ChannelFriendRequestStartedReply</c>.</summary>
+    public const ushort SendChannelFriendRequest = 0x4072;
+
+    /// <summary>Client request withdrawing one friend request this channel account sent. Replies with <c>ChannelFriendRequestStartedReply</c>.</summary>
+    public const ushort UndoChannelFriendRequest = 0x4073;
+
+    /// <summary>Client request reading the status of a friend lookup or request. Replies with <c>GetChannelFriendRequestReply</c>.</summary>
+    public const ushort GetChannelFriendRequest = 0x4074;
+
+    /// <summary>Reply to <c>GetChannelFriendRequest</c>.</summary>
+    public const ushort GetChannelFriendRequestReply = 0x4075;
+
+    /// <summary>Client request reading the participants of a group conversation. Replies with <c>GetGroupParticipantsReply</c>.</summary>
+    public const ushort GetGroupParticipants = 0x4080;
+
+    /// <summary>Reply to <c>GetGroupParticipants</c>.</summary>
+    public const ushort GetGroupParticipantsReply = 0x4081;
+
     /// <summary>Unsolicited server push reporting Zalo QR login progress.</summary>
     public const ushort ZaloQrLoginUpdatedEvent = 0x4800;
 
@@ -163,4 +193,7 @@ public static class OmnichannelOpCode
 
     /// <summary>Unsolicited server push reporting changed routing settings.</summary>
     public const ushort RoutingSettingsChangedEvent = 0x4808;
+
+    /// <summary>Unsolicited server push reporting the pin, mute and manual-unread state of a conversation.</summary>
+    public const ushort ConversationMarkerChangedEvent = 0x4809;
 }

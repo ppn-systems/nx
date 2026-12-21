@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Omnichannel;
 using Nx.Socket.Omnichannel;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
@@ -27,9 +28,20 @@ internal static class OmnichannelModelMapper
         ArgumentNullException.ThrowIfNull(memberNames);
         ArgumentNullException.ThrowIfNull(loc);
 
-        string title = string.IsNullOrWhiteSpace(s.ContactDisplayName)
-            ? loc.Format("FallbackMemberNameFormat", s.ContactId.ToString("N")[..6])
-            : s.ContactDisplayName;
+        bool isGroup = s.Kind == ChannelConversationKind.Group;
+        string title;
+        if (!string.IsNullOrWhiteSpace(s.ContactDisplayName))
+        {
+            title = s.ContactDisplayName;
+        }
+        else if (isGroup)
+        {
+            title = loc.Get("GroupConversationFallbackTitle");
+        }
+        else
+        {
+            title = loc.Format("FallbackMemberNameFormat", s.ContactId.ToString("N")[..6]);
+        }
 
         List<string> names = new(s.AssigneeMemberIds.Count);
         for (int i = 0; i < s.AssigneeMemberIds.Count; i++)
@@ -45,15 +57,15 @@ internal static class OmnichannelModelMapper
             RoomId = s.ConversationId,
             Section = WorkspaceSection.Omnichannel,
             Kind = ConversationKind.ExternalCustomer,
-            ExternalChannel = s.Channel == ChannelKind.FacebookPage
-                ? ExternalChannelKind.FacebookMessenger
-                : ExternalChannelKind.ZaloPersonal,
+            ExternalChannel = s.Channel,
             Title = title,
             AvatarColorIndex = AvatarPalette.FromId(s.ConversationId),
             AvatarObjectId = s.ContactAvatarObjectId,
             ChannelContactId = s.ContactId,
             ChannelAccountId = s.ChannelAccountId,
             IsExternalSendUnavailable = sendUnavailable,
+            IsGroup = isGroup,
+            GroupMemberCount = s.GroupMemberCount,
             LastSeq = s.LastSeq,
             LastReadSeq = s.LastReadSeq,
             UnreadCount = s.UnreadCount,
@@ -64,6 +76,10 @@ internal static class OmnichannelModelMapper
             ChannelTagIds = [.. s.TagIds],
             AssigneeMemberIds = [.. s.AssigneeMemberIds],
             AssigneeName = names.Count == 0 ? string.Empty : string.Join(", ", names),
+            IsPinned = s.Pinned,
+            MutedUntilUtc = MuteTimestampCodec.FromWireUnixMs(s.MutedUntilUnixMs),
+            IsMuted = s.MutedUntilUnixMs != 0,
+            IsMarkedUnread = s.ManualUnread,
         };
     }
 
@@ -73,7 +89,8 @@ internal static class OmnichannelModelMapper
         ConversationRoomItem room,
         Guid selfMemberId,
         string selfDisplayName,
-        IReadOnlyDictionary<Guid, string> memberNames)
+        IReadOnlyDictionary<Guid, string> memberNames,
+        LocalizationService? loc = null)
     {
         ArgumentNullException.ThrowIfNull(m);
         ArgumentNullException.ThrowIfNull(room);
@@ -83,7 +100,18 @@ internal static class OmnichannelModelMapper
         bool isMine = !inbound && m.SenderMemberId == selfMemberId;
         Guid senderId = inbound ? room.ChannelContactId : m.SenderMemberId;
         string senderName;
-        if (inbound)
+        if (inbound && room.IsGroup)
+        {
+            senderName = string.IsNullOrWhiteSpace(m.SenderDisplayName)
+                ? loc?.Get("GroupSenderFallbackName") ?? string.Empty
+                : m.SenderDisplayName;
+            Guid groupSenderId = GroupSenderIdentity.ToSenderId(m.SenderProviderUserId);
+            if (groupSenderId != Guid.Empty)
+            {
+                senderId = groupSenderId;
+            }
+        }
+        else if (inbound)
         {
             senderName = room.Title;
         }
@@ -107,6 +135,7 @@ internal static class OmnichannelModelMapper
             SenderColorIndex = AvatarPalette.FromId(senderId),
             IsMine = isMine,
             IsInternalNote = m.Direction == MessageDirection.InternalNote,
+            IsAgentSent = !inbound && m.Direction != MessageDirection.InternalNote && m.SenderMemberId != Guid.Empty,
             Body = m.IsRecalled ? string.Empty : m.Body,
             IsRecalled = m.IsRecalled,
             Attachment = m.AttachmentObjectId == Guid.Empty || m.IsRecalled
@@ -127,26 +156,26 @@ internal static class OmnichannelModelMapper
                 _ => MessageDeliveryState.Sent,
             },
             CreatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(m.CreatedAtUnixMs),
-            Reactions = MapReactions(m),
+            Reactions = MapReactions(m, ChannelPresentationTable.For(room.ExternalChannel).Reactions),
         };
     }
 
     /// <summary>Renders the customer's reaction (not mine) and the agents' reaction (mine) as one chip each.</summary>
-    private static IReadOnlyList<ReactionSummaryItem> MapReactions(ChannelMessageSnapshot m)
+    private static IReadOnlyList<ReactionSummaryItem> MapReactions(ChannelMessageSnapshot m, ReactionPalette? palette)
     {
-        if (m.IsRecalled || m.Direction == MessageDirection.InternalNote)
+        if (palette is null || m.IsRecalled || m.Direction == MessageDirection.InternalNote)
         {
             return [];
         }
 
         List<ReactionSummaryItem> chips = [];
-        string customer = ZaloReactionCatalog.EmojiOf(m.CustomerReaction);
+        string customer = palette.EmojiOf(m.CustomerReaction);
         if (customer.Length > 0)
         {
             chips.Add(new ReactionSummaryItem(customer, 1, false));
         }
 
-        string agent = ZaloReactionCatalog.EmojiOf(m.AgentReaction);
+        string agent = palette.EmojiOf(m.AgentReaction);
         if (agent.Length > 0)
         {
             chips.Add(new ReactionSummaryItem(agent, 1, true));
