@@ -58,9 +58,6 @@ public sealed class ChannelKindProductionGuardTests
 
         // Facebook-only ConnectFacebookPageAsync.
         "server/Nx.Infrastructure/Persistence/Omnichannel/PostgresChannelAccountStore.cs",
-
-        // Documented default for hand-built records; follow-up debt.
-        "server/Nx.Domain/Omnichannel/InboundEventRecord.cs",
     ];
 
     [Fact]
@@ -112,6 +109,20 @@ public sealed class ChannelKindProductionGuardTests
         Assert.Equal(
             [.. s_literalAllowList.OrderBy(static p => p, StringComparer.Ordinal)],
             [.. actual.OrderBy(static p => p, StringComparer.Ordinal)]);
+    }
+
+    [Fact]
+    public void InboundEventRecord_ChannelKind_IsRequiredWithNoDefault()
+    {
+        System.Reflection.PropertyInfo property = typeof(InboundEventRecord).GetProperty(nameof(InboundEventRecord.ChannelKind))!;
+        Assert.Equal(typeof(ChannelKind), property.PropertyType);
+        Assert.True(property.IsDefined(typeof(System.Runtime.CompilerServices.RequiredMemberAttribute), inherit: false));
+        System.Reflection.ConstructorInfo[] constructors = typeof(InboundEventRecord).GetConstructors();
+        Assert.NotEmpty(constructors);
+        Assert.All(constructors, static c => Assert.True(c.IsDefined(typeof(System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute), inherit: false)));
+
+        string source = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Domain", "Omnichannel", "InboundEventRecord.cs"));
+        Assert.DoesNotMatch(@"ChannelKind\s*\{\s*get;\s*init;\s*\}\s*=", source);
     }
 
     [Fact]
