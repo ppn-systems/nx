@@ -9,7 +9,6 @@
             <p class="auth__product">@L["App_Title"]</p>
         </div>
         <h1>@L["Server_Choose_Title"]</h1>
-        <p class="muted">@L["Server_Choose_Hint"]</p>
         @if (Session.Selection.HasServer)
         {
             <p class="muted">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Server_Current_Format"].Value, Session.Selection.DisplayHost)</p>

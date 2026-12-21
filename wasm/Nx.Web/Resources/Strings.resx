@@ -488,7 +488,6 @@
   <data name="Server_Current_Format" xml:space="preserve"><value>Máy chủ hiện tại: {0}</value></data>
   <data name="Server_Change" xml:space="preserve"><value>Đổi máy chủ</value></data>
   <data name="Server_Choose_Title" xml:space="preserve"><value>Chọn máy chủ</value></data>
-  <data name="Server_Choose_Hint" xml:space="preserve"><value>Nhập tên miền, host:port hoặc địa chỉ wss://. Địa chỉ ws:// chỉ dùng được trên localhost.</value></data>
   <data name="Server_Input_Label" xml:space="preserve"><value>Địa chỉ máy chủ</value></data>
   <data name="Server_Submit" xml:space="preserve"><value>Tiếp tục</value></data>
   <data name="Server_Cancel" xml:space="preserve"><value>Hủy</value></data>

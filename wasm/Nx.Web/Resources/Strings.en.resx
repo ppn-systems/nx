@@ -488,7 +488,6 @@
   <data name="Server_Current_Format" xml:space="preserve"><value>Current server: {0}</value></data>
   <data name="Server_Change" xml:space="preserve"><value>Change server</value></data>
   <data name="Server_Choose_Title" xml:space="preserve"><value>Choose server</value></data>
-  <data name="Server_Choose_Hint" xml:space="preserve"><value>Enter a domain, host:port or a wss:// address. ws:// is only allowed on localhost.</value></data>
   <data name="Server_Input_Label" xml:space="preserve"><value>Server address</value></data>
   <data name="Server_Submit" xml:space="preserve"><value>Continue</value></data>
   <data name="Server_Cancel" xml:space="preserve"><value>Cancel</value></data>
