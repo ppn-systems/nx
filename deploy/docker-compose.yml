@@ -12,7 +12,7 @@ x-satellite: &satellite
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: nx
@@ -28,7 +28,7 @@ services:
 
   # One-shot (owner): creates/updates the non-superuser runtime login role nx_runtime, then exits.
   postgres-roles-init:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     restart: "no"
     depends_on:
       postgres:
