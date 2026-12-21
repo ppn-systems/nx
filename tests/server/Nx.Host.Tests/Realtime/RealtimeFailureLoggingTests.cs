@@ -97,6 +97,23 @@ public sealed class RealtimeFailureLoggingTests
     }
 
     [Fact]
+    public async Task ConversationHistoryFetchFinished_SendFails_LogsItsOwnOperation()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId requester = RealtimeIds.NewMember();
+        TestConnection connection = _kit.Connect(organization, requester);
+        connection.ThrowOnSend = true;
+        await using RealtimePublisher publisher = this.Publisher();
+
+        await publisher.PublishConversationHistoryFetchFinishedAsync(organization, requester, Guid.NewGuid(), default, CancellationToken.None);
+
+        LogEntry entry = Assert.Single(_logger.Entries);
+        Assert.Equal(1101, entry.EventId.Id);
+        Assert.Contains("Operation=ConversationHistoryFetchFinished", entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Operation=ConversationChanged", entry.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AudienceResolverThrows_LogsAudienceResolutionFailed()
     {
         OrganizationId organization = RealtimeIds.NewOrganization();

@@ -22,6 +22,7 @@ internal enum RealtimeOperation
     ChannelMessage,
     ConversationChanged,
     ConversationMarkerChanged,
+    ConversationHistoryFetchFinished,
     RoutingSettingsChanged,
     AgentAvailabilityChanged,
     ChannelAccountStatusChanged,
