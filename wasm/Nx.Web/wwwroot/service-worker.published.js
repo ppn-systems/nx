@@ -2,9 +2,10 @@
 //  - install: cache only the shell (index.html); never wait for the bundle.
 //  - activate: claim clients; the rest of the manifest is warmed in the background (4 at a time).
 //  - fetch: navigations -> cached shell; manifest assets -> cache first with write-through; config and
-//    version files are never cached.
+//    version files are never cached. The static legal pages (/privacy/, /data-deletion/) are left to the
+//    network: they are rewritten after publish and must never be answered with the shell.
 // Bump REVISION when the fetch routing below changes, so the cache name changes with it.
-const REVISION = 2;
+const REVISION = 3;
 
 self.importScripts('./service-worker-assets.js');
 
@@ -20,7 +21,9 @@ const scopePath = new URL(self.registration.scope).pathname;
 // Always network, never cached.
 const NEVER_CACHE = /^(appsettings(\..+)?\.json|version\.json|service-worker\.js|service-worker-assets\.js)$/;
 // Not part of the bundle served to browsers.
-const NOT_ASSETS = /^(_headers|_redirects)$|\.(br|gz)$|\.pdb$/;
+const NOT_ASSETS = /^(_headers|_redirects)$|\.(br|gz)$|\.pdb$|^(privacy|data-deletion)\//;
+// Static legal pages: always handled by the browser from the network.
+const LEGAL_PAGES = /^(privacy|data-deletion)(\/.*)?$/;
 // Fetched and cached the first time a session asks for them (not warmed in the background).
 const LAZY_ASSETS = /(^|\/)icudt[^/]*\.dat$|\.resources(\.[^/.]+)?\.wasm$/;
 
@@ -85,6 +88,9 @@ function onFetch(event) {
         return;
     }
     const path = relativePath(url);
+    if (LEGAL_PAGES.test(path)) {
+        return;
+    }
     if (path === 'appsettings.json') {
         // Never cached. When the browser is offline the runtime still needs an answer to boot the shell, so a
         // synthesized (not stored) stub tells the app the configuration is unavailable; it then waits and retries.

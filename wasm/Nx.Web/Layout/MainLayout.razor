@@ -64,6 +64,7 @@
                         <button id="lang-switch" type="button" class="btn btn--link btn--sm" @onclick="SwitchLanguageAsync" title="@L["Layout_Language"]" aria-label="@L["Layout_Language"]">@(_isEnglish ? "VI" : "EN")</button>
                     </div>
                 </div>
+                <LegalLinks />
             </aside>
             <section class="content">
                 @if (Channels.CanManage && Channels.NeedsReloginCount > 0)

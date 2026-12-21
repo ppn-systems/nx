@@ -42,6 +42,12 @@ jobs:
       ADMIN_WEBSOCKET_URL: ${{ vars.ADMIN_WEBSOCKET_URL }}
       ADMIN_SERVER_PUBLIC_KEY: ${{ vars.ADMIN_SERVER_PUBLIC_KEY }}
       ADMIN_ORGANIZATION_SLUG: ${{ vars.ADMIN_ORGANIZATION_SLUG }}
+      # Static legal pages (/privacy/, /data-deletion/): optional, validated by render-legal-pages.sh.
+      ADMIN_LEGAL_OPERATOR_NAME: ${{ vars.ADMIN_LEGAL_OPERATOR_NAME }}
+      ADMIN_LEGAL_OPERATOR_ADDRESS: ${{ vars.ADMIN_LEGAL_OPERATOR_ADDRESS }}
+      ADMIN_LEGAL_CONTACT_EMAIL: ${{ vars.ADMIN_LEGAL_CONTACT_EMAIL }}
+      ADMIN_LEGAL_EFFECTIVE_DATE: ${{ vars.ADMIN_LEGAL_EFFECTIVE_DATE }}
+      ADMIN_LEGAL_BACKUP_RETENTION: ${{ vars.ADMIN_LEGAL_BACKUP_RETENTION }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -109,6 +115,24 @@ jobs:
           headers=out/wwwroot/_headers
           [ "$(grep -c ' ws://localhost:\*' "$headers")" = "1" ] || { echo "::error::_headers must contain exactly one ws://localhost:* source"; exit 1; }
           sed -i 's| ws://localhost:\*||' "$headers"
+          # Fill the static legal pages (privacy, data deletion) before the precompressed copies are removed.
+          set +e
+          bash wasm/Nx.Web/deploy/render-legal-pages.sh out/wwwroot 2> legal-render.log
+          render_status=$?
+          set -e
+          legal_unset=0
+          while IFS= read -r line; do
+            case "$line" in
+              WARN:*) legal_unset=$((legal_unset + 1)); echo "::warning::${line#WARN: }" ;;
+              *) echo "$line" ;;
+            esac
+          done < legal-render.log
+          if [ "$render_status" -ne 0 ]; then
+            echo "::error::render-legal-pages.sh failed"; exit "$render_status"
+          fi
+          if [ "$TARGET" = "production" ] && [ "$legal_unset" -gt 0 ]; then
+            echo "::warning::$legal_unset ADMIN_LEGAL_* variable(s) unset: the legal pages are not ready for submission to Meta"
+          fi
           # Precompressed copies were made before the file above was rewritten; Pages compresses on its own.
           find out/wwwroot \( -name '*.br' -o -name '*.gz' \) -delete
 
@@ -117,7 +141,7 @@ jobs:
           set -euo pipefail
           root=out/wwwroot
           fail=0
-          for f in _headers _redirects service-worker.js service-worker-assets.js index.html version.json appsettings.json; do
+          for f in _headers _redirects service-worker.js service-worker-assets.js index.html version.json appsettings.json privacy/index.html data-deletion/index.html css/legal.css; do
             [ -f "$root/$f" ] || { echo "::error::Missing $root/$f"; fail=1; }
           done
           [ "$fail" -eq 0 ] || exit 1
@@ -129,6 +153,11 @@ jobs:
           if grep -oE '<script[^>]*src=[^>]*>[[:space:]]*[^[:space:]<]' "$root/index.html" | grep -q .; then
             echo "::error::index.html has a <script> tag with inline content"; fail=1
           fi
+          for page in privacy/index.html data-deletion/index.html; do
+            if grep -q '{{' "$root/$page"; then echo "::error::$page still contains an unreplaced {{ token"; fail=1; fi
+            if grep -qi '<script' "$root/$page"; then echo "::error::$page contains a <script>"; fail=1; fi
+          done
+          grep -q 'privacy|data-deletion' "$root/service-worker.js" || { echo "::error::service-worker.js does not exclude the legal pages (privacy|data-deletion)"; fail=1; }
           if [ -n "$(find out -name 'appsettings.Development.json' -print -quit)" ]; then
             echo "::error::appsettings.Development.json is in the output"; fail=1
           fi
@@ -179,4 +208,11 @@ jobs:
             echo "| WebSocket URL | \`${ADMIN_WEBSOCKET_URL:-not set (user chooses the server in the portal)}\` |"
             echo "| CSP connect-src | \`$(grep -oE 'connect-src [^;]*' out/wwwroot/_headers)\` |"
             echo "| Deployment URL | ${DEPLOYMENT_URL:-n/a} |"
+            echo "| Privacy Policy URL | ${DEPLOYMENT_URL:+${DEPLOYMENT_URL%/}/privacy/} |"
+            echo "| Data Deletion Instructions URL | ${DEPLOYMENT_URL:+${DEPLOYMENT_URL%/}/data-deletion/} |"
+            legal_set=0
+            for v in ADMIN_LEGAL_OPERATOR_NAME ADMIN_LEGAL_OPERATOR_ADDRESS ADMIN_LEGAL_CONTACT_EMAIL ADMIN_LEGAL_EFFECTIVE_DATE ADMIN_LEGAL_BACKUP_RETENTION; do
+              if [ -n "${!v:-}" ]; then legal_set=$((legal_set + 1)); fi
+            done
+            echo "| Legal variables set | $legal_set/5 |"
           } >> "$GITHUB_STEP_SUMMARY"

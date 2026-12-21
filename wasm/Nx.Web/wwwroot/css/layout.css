@@ -65,3 +65,11 @@
     .toast-region { right: var(--space-3); left: var(--space-3); bottom: var(--space-3); width: auto; }
     .card { padding: var(--space-4); }
 }
+
+.legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-4); margin-top: var(--space-4); font-size: var(--text-xs); color: var(--muted); }
+.legal-links a { color: var(--muted); text-decoration: underline; }
+.legal-links a:hover { color: var(--fg); }
+.auth { flex-direction: column; }
+.nav .legal-links { justify-content: flex-start; padding: var(--space-3) var(--space-4); margin-top: 0; color: var(--nav-muted); }
+.nav .legal-links a { color: var(--nav-muted); }
+.nav .legal-links a:hover { color: var(--nav-fg); }

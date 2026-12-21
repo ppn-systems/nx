@@ -8,6 +8,10 @@
 
 /
   Cache-Control: no-cache
+/privacy/
+  Cache-Control: no-cache
+/data-deletion/
+  Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
 /service-worker.js

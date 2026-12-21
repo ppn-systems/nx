@@ -1,0 +1,6 @@
+@inject IStringLocalizer<Strings> L
+@* New-tab links: Blazor does not intercept anchors with a target, so the browser loads the static legal pages. *@
+<nav class="legal-links" aria-label="@L["Legal_Nav_Label"]">
+    <a id="legal-privacy" href="privacy/" target="_blank" rel="noopener noreferrer">@L["Legal_Privacy"]</a>
+    <a id="legal-data-deletion" href="data-deletion/" target="_blank" rel="noopener noreferrer">@L["Legal_DataDeletion"]</a>
+</nav>

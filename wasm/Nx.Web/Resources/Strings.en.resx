@@ -488,11 +488,13 @@
   <data name="Server_Current_Format" xml:space="preserve"><value>Current server: {0}</value></data>
   <data name="Server_Change" xml:space="preserve"><value>Change server</value></data>
   <data name="Server_Choose_Title" xml:space="preserve"><value>Choose server</value></data>
-  <data name="Server_Choose_Hint" xml:space="preserve"><value>Enter a domain, host:port or a wss:// address. ws:// is only allowed on localhost.</value></data>
   <data name="Server_Input_Label" xml:space="preserve"><value>Server address</value></data>
   <data name="Server_Submit" xml:space="preserve"><value>Continue</value></data>
   <data name="Server_Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Server_UseConfigured" xml:space="preserve"><value>Use the configured server</value></data>
   <data name="Server_Error_Invalid" xml:space="preserve"><value>The server address is not valid.</value></data>
   <data name="Server_Error_Insecure" xml:space="preserve"><value>A ws:// address is only allowed when the portal runs on localhost.</value></data>
+  <data name="Legal_Nav_Label" xml:space="preserve"><value>Legal</value></data>
+  <data name="Legal_Privacy" xml:space="preserve"><value>Privacy Policy</value></data>
+  <data name="Legal_DataDeletion" xml:space="preserve"><value>Data Deletion Instructions</value></data>
 </root>
