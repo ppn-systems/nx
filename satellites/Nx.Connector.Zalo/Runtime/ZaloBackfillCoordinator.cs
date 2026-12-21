@@ -5,6 +5,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -34,11 +35,14 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
     private readonly Guid _channelAccountId;
     private readonly Func<CancellationToken, Task<IReadOnlyList<ZaloHistoryMessage>>> _fetchHistory;
     private readonly Func<ZaloMessageEvent, CancellationToken, Task<InboundOutcome>> _handle;
+    private readonly Func<string, CancellationToken, Task<IReadOnlyList<ZaloHistoryMessage>>> _fetchGroupHistory;
     private readonly Func<int> _pendingLiveDepth;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _cts = new();
     private readonly ConcurrentDictionary<string, long> _watermarks = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, long> _groupActivity = new(StringComparer.Ordinal);
+    private readonly Lock _groupGate = new();
 
     private int _disposed;
     private int _deferrals;
@@ -51,8 +55,10 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
         Func<ZaloMessageEvent, CancellationToken, Task<InboundOutcome>> handle,
         Func<int> pendingLiveDepth,
         TimeProvider time,
-        ILogger logger)
+        ILogger logger,
+        Func<string, CancellationToken, Task<IReadOnlyList<ZaloHistoryMessage>>> fetchGroupHistory)
     {
+        ArgumentNullException.ThrowIfNull(fetchGroupHistory);
         ArgumentNullException.ThrowIfNull(fetchHistory);
         ArgumentNullException.ThrowIfNull(handle);
         ArgumentNullException.ThrowIfNull(pendingLiveDepth);
@@ -64,6 +70,7 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
         _pendingLiveDepth = pendingLiveDepth;
         _time = time;
         _logger = logger;
+        _fetchGroupHistory = fetchGroupHistory;
     }
 
     /// <summary>The in-flight pass, or <see langword="null"/> when idle (for tests).</summary>
@@ -127,6 +134,39 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
         }
 
         _ = _watermarks.AddOrUpdate(threadId, timestampMs, (_, existing) => Math.Max(existing, timestampMs));
+    }
+
+    /// <summary>Records live activity of a group (provider time, ms); only tracked groups are fetched after a pass.</summary>
+    public void NoteGroupActivity(string groupId, long timestampMs)
+    {
+        if (string.IsNullOrEmpty(groupId) || timestampMs <= 0)
+        {
+            return;
+        }
+
+        this.NoteStored(groupId, timestampMs);
+        lock (_groupGate)
+        {
+            _groupActivity[groupId] = _groupActivity.TryGetValue(groupId, out long existing) ? Math.Max(existing, timestampMs) : timestampMs;
+            while (_groupActivity.Count > ZaloBackfillPolicy.MaxTrackedGroups)
+            {
+                string? oldest = null;
+                long oldestMs = long.MaxValue;
+                foreach (KeyValuePair<string, long> pair in _groupActivity)
+                {
+                    if (pair.Value < oldestMs)
+                    {
+                        oldestMs = pair.Value;
+                        oldest = pair.Key;
+                    }
+                }
+
+                if (oldest is null || !_groupActivity.TryRemove(oldest, out _))
+                {
+                    break;
+                }
+            }
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -221,6 +261,8 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
                     }
                 }
 
+                await this.RunGroupPhaseAsync(_fetchGroupHistory, blockBackoff, ct).ConfigureAwait(false);
+
                 _logger.BackfillCompleted(_channelAccountId, enqueued, duplicates, skipped);
                 return;
             }
@@ -244,6 +286,106 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
                 transientRetried = true;
                 await this.WaitAsync(ZaloBackfillPolicy.TransientRetryDelay, ct).ConfigureAwait(false);
             }
+        }
+    }
+
+    // Fetches the history of the groups seen live, one at a time; failures never reach the direct pass result.
+    private async Task RunGroupPhaseAsync(
+        Func<string, CancellationToken, Task<IReadOnlyList<ZaloHistoryMessage>>> fetchGroupHistory,
+        TimeSpan? blockBackoff,
+        CancellationToken ct)
+    {
+        List<string> groups;
+        lock (_groupGate)
+        {
+            groups = [.. _groupActivity
+                .OrderByDescending(static p => p.Value)
+                .ThenBy(static p => p.Key, StringComparer.Ordinal)
+                .Take(ZaloBackfillPolicy.MaxGroupsPerPass)
+                .Select(static p => p.Key)];
+        }
+
+        int attempted = 0;
+        int failed = 0;
+        int enqueued = 0;
+        int duplicates = 0;
+        int skipped = 0;
+        foreach (string groupId in groups)
+        {
+            if (!await this.WaitForShallowQueueAsync(ct).ConfigureAwait(false))
+            {
+                break;
+            }
+
+            if (attempted > 0)
+            {
+                await this.WaitAsync(ZaloBackfillPolicy.GroupCallSpacing, ct).ConfigureAwait(false);
+            }
+
+            attempted++;
+            bool retried = false;
+            bool endPhase = false;
+            while (true)
+            {
+                try
+                {
+                    IReadOnlyList<ZaloHistoryMessage> history = await fetchGroupHistory(groupId, ct).ConfigureAwait(false);
+                    foreach (ZaloHistoryMessage entry in ZaloBackfillPolicy.SelectGroup(history, groupId, _time.GetUtcNow(), this.WatermarkFor))
+                    {
+                        InboundOutcome outcome = await _handle(ZaloInboundMapper.FromHistory(entry), ct).ConfigureAwait(false);
+                        switch (outcome)
+                        {
+                            case InboundOutcome.Enqueued:
+                                enqueued++;
+                                this.NoteStored(entry.ThreadId, entry.Timestamp);
+                                break;
+                            case InboundOutcome.Duplicate:
+                                duplicates++;
+                                this.NoteStored(entry.ThreadId, entry.Timestamp);
+                                break;
+                            case InboundOutcome.SkippedHistory:
+                                skipped++;
+                                this.NoteStored(entry.ThreadId, entry.Timestamp);
+                                break;
+                            default:
+                                break;
+                        }
+                    }
+
+                    break;
+                }
+                catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException)
+                {
+                    if (!ZaloMarkerAccountThrottle.LooksLikeBlock(ex))
+                    {
+                        failed++;
+                        break;
+                    }
+
+                    if (retried)
+                    {
+                        failed++;
+                        endPhase = true;
+                        break;
+                    }
+
+                    retried = true;
+                    TimeSpan delay = ZaloBackfillPolicy.NextBlockBackoff(blockBackoff);
+                    blockBackoff = delay;
+                    _logger.BackfillBackedOff(_channelAccountId, (int)delay.TotalSeconds);
+                    await this.WaitAsync(delay, ct).ConfigureAwait(false);
+                }
+            }
+
+            if (endPhase)
+            {
+                break;
+            }
+        }
+
+        if (attempted > 0)
+        {
+            _logger.BackfillGroupsCompleted(_channelAccountId, attempted, failed, enqueued, duplicates, skipped);
         }
     }
 

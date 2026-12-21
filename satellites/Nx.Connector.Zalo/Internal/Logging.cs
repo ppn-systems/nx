@@ -139,4 +139,7 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5256, Level = LogLevel.Warning, Message = "Marker pull of account {ChannelAccountId} failed ({ErrorType}); it is retried later.")]
     public static partial void MarkerPullFailed(this ILogger logger, Guid channelAccountId, string errorType);
+
+    [LoggerMessage(EventId = 5257, Level = LogLevel.Information, Message = "Group history backfill for account {ChannelAccountId} completed: {Groups} groups ({FailedGroups} failed), {Enqueued} enqueued, {Duplicates} duplicates, {Skipped} skipped.")]
+    public static partial void BackfillGroupsCompleted(this ILogger logger, Guid channelAccountId, int groups, int failedGroups, int enqueued, int duplicates, int skipped);
 }
