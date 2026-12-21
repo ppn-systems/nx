@@ -2,13 +2,13 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
-using System.Diagnostics.CodeAnalysis;
-using Microsoft.Extensions.Logging;
 
 namespace Nx.Application.Omnichannel.Routing;
 

@@ -2,8 +2,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.IO;
 using System.Collections.Concurrent;
+using System.IO;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -51,9 +51,9 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
     internal FileScopeKeyStore(string? root, Func<byte[], byte[]>? protect, Func<byte[], byte[]>? unprotect, Func<TimeSpan, CancellationToken, Task>? retryDelay, Func<CancellationToken, Task>? afterAbsentCheck, Func<CancellationToken, Task>? afterLockAcquired = null, Func<byte[], bool>? isCurrentFormat = null)
     {
         _isCurrentFormat = isCurrentFormat;
-        this._afterLockAcquired = afterLockAcquired ?? (static _ => Task.CompletedTask);
-        this._afterAbsentCheck = afterAbsentCheck ?? (static _ => Task.CompletedTask);
-        this._retryDelay = retryDelay ?? Task.Delay;
+        _afterLockAcquired = afterLockAcquired ?? (static _ => Task.CompletedTask);
+        _afterAbsentCheck = afterAbsentCheck ?? (static _ => Task.CompletedTask);
+        _retryDelay = retryDelay ?? Task.Delay;
         _root = root ?? ClientStoragePaths.ScopesDirectory;
         _protect = protect;
         _unprotect = unprotect;
@@ -74,7 +74,7 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
                 return existing;
             }
 
-            await this._afterAbsentCheck(ct).ConfigureAwait(false);
+            await _afterAbsentCheck(ct).ConfigureAwait(false);
             byte[]? created = await this.TryCreateAsync(path, ct).ConfigureAwait(false);
             if (created is not null)
             {
@@ -116,7 +116,7 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
                 try
                 {
                     stored = await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
-                    key = this._unprotect is null ? (byte[])stored.Clone() : this._unprotect(stored);
+                    key = _unprotect is null ? (byte[])stored.Clone() : _unprotect(stored);
                 }
                 catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
                 {
@@ -141,7 +141,7 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
                     return false;
                 }
 
-                wrapped = this._protect is null ? (byte[])key.Clone() : this._protect((byte[])key.Clone());
+                wrapped = _protect is null ? (byte[])key.Clone() : _protect((byte[])key.Clone());
                 FileStreamOptions options = new() { Mode = FileMode.CreateNew, Access = FileAccess.Write };
                 if (!OperatingSystem.IsWindows())
                 {
@@ -158,7 +158,7 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
                 }
 
                 readBack = await File.ReadAllBytesAsync(temp, ct).ConfigureAwait(false);
-                verified = this._unprotect is null ? (byte[])readBack.Clone() : this._unprotect(readBack);
+                verified = _unprotect is null ? (byte[])readBack.Clone() : _unprotect(readBack);
                 if (!CryptographicOperations.FixedTimeEquals(verified, key))
                 {
                     throw new ScopeKeyUnavailableException("The rewrapped database key did not read back identically; the existing file was left untouched.", null, isPermanent: false);
@@ -209,7 +209,7 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
             try
             {
                 stored = await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
-                byte[] key = this._unprotect is null ? (byte[])stored.Clone() : this._unprotect(stored);
+                byte[] key = _unprotect is null ? (byte[])stored.Clone() : _unprotect(stored);
                 if (key.Length == KeyLength)
                 {
                     return key;
@@ -244,7 +244,7 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
                 }
             }
 
-            await this._retryDelay(attempt == 1 ? s_firstRetryDelay : s_secondRetryDelay, ct).ConfigureAwait(false);
+            await _retryDelay(attempt == 1 ? s_firstRetryDelay : s_secondRetryDelay, ct).ConfigureAwait(false);
         }
     }
 
@@ -267,12 +267,12 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         try
         {
             // Protect first: a throwing protect hook must create neither the lock nor a temp file.
-            toWrite = this._protect is null ? (byte[])fresh.Clone() : this._protect((byte[])fresh.Clone());
+            toWrite = _protect is null ? (byte[])fresh.Clone() : _protect((byte[])fresh.Clone());
 
             FileStream creationLock = await this.AcquireCreationLockAsync(path + ".lock", ct).ConfigureAwait(false);
             await using (creationLock.ConfigureAwait(false))
             {
-                await this._afterLockAcquired(ct).ConfigureAwait(false);
+                await _afterLockAcquired(ct).ConfigureAwait(false);
 
                 // A peer that held the lock before us may have published the key already.
                 byte[]? winner = await this.ReadExistingAsync(path, ct).ConfigureAwait(false);
@@ -363,7 +363,7 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
                 }
             }
 
-            await this._retryDelay(s_firstRetryDelay, ct).ConfigureAwait(false);
+            await _retryDelay(s_firstRetryDelay, ct).ConfigureAwait(false);
         }
     }
 

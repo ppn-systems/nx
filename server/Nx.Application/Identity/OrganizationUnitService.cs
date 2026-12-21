@@ -45,11 +45,11 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
 
-        this._store = store;
-        this._notifier = notifier;
-        this._groups = groups;
-        this._time = time;
-        this._logger = logger;
+        _store = store;
+        _notifier = notifier;
+        _groups = groups;
+        _time = time;
+        _logger = logger;
     }
 
     /// <inheritdoc />
@@ -61,7 +61,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
             return (guard, []);
         }
 
-        IReadOnlyList<OrganizationUnitRecord> units = await this._store.ListUnitsAsync(context.OrganizationId, ct).ConfigureAwait(false);
+        IReadOnlyList<OrganizationUnitRecord> units = await _store.ListUnitsAsync(context.OrganizationId, ct).ConfigureAwait(false);
         return (OpStatus.Ok, units);
     }
 
@@ -85,7 +85,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
             return (OpStatus.Invalid, Guid.Empty, RoomId.Empty);
         }
 
-        DateTimeOffset now = this._time.GetUtcNow();
+        DateTimeOffset now = _time.GetUtcNow();
         if (unitId == Guid.Empty)
         {
             if (!OrganizationUnitRules.IsValidKind(kind))
@@ -93,13 +93,13 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                 return (OpStatus.Invalid, Guid.Empty, RoomId.Empty);
             }
 
-            OrganizationUnitMutationOutcome created = await this._store
+            OrganizationUnitMutationOutcome created = await _store
                 .CreateUnitAsync(context.OrganizationId, context.MemberId, kind, normalized, now, ct)
                 .ConfigureAwait(false);
             return (created.Status, created.UnitId, created.RoomId);
         }
 
-        OrganizationUnitMutationOutcome renamed = await this._store
+        OrganizationUnitMutationOutcome renamed = await _store
             .RenameUnitAsync(context.OrganizationId, context.MemberId, unitId, normalized, now, ct)
             .ConfigureAwait(false);
         if (renamed.Status != OpStatus.Ok)
@@ -113,7 +113,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                 context.OrganizationId,
                 renamed.UnitId,
                 memberId,
-                token => this._notifier.PublishRoomListChangedAsync(
+                token => _notifier.PublishRoomListChangedAsync(
                     context.OrganizationId,
                     memberId,
                     renamed.RoomId,
@@ -140,8 +140,8 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
             return OpStatus.Invalid;
         }
 
-        OrganizationUnitMutationOutcome outcome = await this._store
-            .DeleteUnitAsync(context.OrganizationId, context.MemberId, unitId, this._time.GetUtcNow(), ct)
+        OrganizationUnitMutationOutcome outcome = await _store
+            .DeleteUnitAsync(context.OrganizationId, context.MemberId, unitId, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
         if (outcome.Status != OpStatus.Ok)
         {
@@ -156,8 +156,8 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                 memberId,
                 async token =>
                 {
-                    await this._groups.RemoveMemberFromRoomGroupAsync(context.OrganizationId, memberId, outcome.RoomId, token).ConfigureAwait(false);
-                    await this._notifier.PublishRoomListChangedAsync(
+                    await _groups.RemoveMemberFromRoomGroupAsync(context.OrganizationId, memberId, outcome.RoomId, token).ConfigureAwait(false);
+                    await _notifier.PublishRoomListChangedAsync(
                         context.OrganizationId,
                         memberId,
                         outcome.RoomId,
@@ -187,7 +187,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
             return (OpStatus.Invalid, []);
         }
 
-        return await this._store.ListUnitMembersAsync(context.OrganizationId, unitId, ct).ConfigureAwait(false);
+        return await _store.ListUnitMembersAsync(context.OrganizationId, unitId, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -221,8 +221,8 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
             _ = distinct.Add(memberId);
         }
 
-        OrganizationUnitMutationOutcome outcome = await this._store
-            .SetUnitMembersAsync(context.OrganizationId, context.MemberId, unitId, [.. distinct], this._time.GetUtcNow(), ct)
+        OrganizationUnitMutationOutcome outcome = await _store
+            .SetUnitMembersAsync(context.OrganizationId, context.MemberId, unitId, [.. distinct], _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
         if (outcome.Status != OpStatus.Ok)
         {
@@ -237,8 +237,8 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                 memberId,
                 async token =>
                 {
-                    await this._groups.AddMemberToRoomGroupAsync(context.OrganizationId, memberId, outcome.RoomId, token).ConfigureAwait(false);
-                    await this._notifier.PublishRoomListChangedAsync(
+                    await _groups.AddMemberToRoomGroupAsync(context.OrganizationId, memberId, outcome.RoomId, token).ConfigureAwait(false);
+                    await _notifier.PublishRoomListChangedAsync(
                         context.OrganizationId,
                         memberId,
                         outcome.RoomId,
@@ -256,8 +256,8 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                 memberId,
                 async token =>
                 {
-                    await this._groups.RemoveMemberFromRoomGroupAsync(context.OrganizationId, memberId, outcome.RoomId, token).ConfigureAwait(false);
-                    await this._notifier.PublishRoomListChangedAsync(
+                    await _groups.RemoveMemberFromRoomGroupAsync(context.OrganizationId, memberId, outcome.RoomId, token).ConfigureAwait(false);
+                    await _notifier.PublishRoomListChangedAsync(
                         context.OrganizationId,
                         memberId,
                         outcome.RoomId,
@@ -294,7 +294,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Commit first, then fan out best effort: correctness comes from SyncRooms. Ids only, no names.
-            this._logger.OrganizationUnitRealtimeFanOutFailed(ex, organizationId.Value, unitId, memberId.Value);
+            _logger.OrganizationUnitRealtimeFanOutFailed(ex, organizationId.Value, unitId, memberId.Value);
         }
     }
 }

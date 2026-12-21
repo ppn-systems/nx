@@ -2,12 +2,12 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using Nx.Web.ViewModels.Abstractions;
-using Nx.Web.ViewModels.Configuration;
-using Nx.Web.ViewModels.Session;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Session;
+using Nx.Web.ViewModels.Abstractions;
+using Nx.Web.ViewModels.Configuration;
+using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.Services;
 

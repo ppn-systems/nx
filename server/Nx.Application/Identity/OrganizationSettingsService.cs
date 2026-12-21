@@ -5,9 +5,9 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
-using Nx.Application.Chat;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.Identity;
+using Nx.Application.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Identity;
 
@@ -29,9 +29,9 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(time);
 
-        this._store = store;
-        this._time = time;
-        this._receiptsCache = receiptsCache;
+        _store = store;
+        _time = time;
+        _receiptsCache = receiptsCache;
     }
 
     /// <inheritdoc />
@@ -43,7 +43,7 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
             return (guard, false);
         }
 
-        OrganizationRecord? organization = await this._store.GetOrganizationAsync(context.OrganizationId, ct).ConfigureAwait(false);
+        OrganizationRecord? organization = await _store.GetOrganizationAsync(context.OrganizationId, ct).ConfigureAwait(false);
         return organization is null ? (OpStatus.NotFound, false) : (OpStatus.Ok, organization.ChatReceiptsEnabled);
     }
 
@@ -58,13 +58,13 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
 
         try
         {
-            return await this._store
-                .SetChatReceiptsEnabledAsync(context.OrganizationId, context.MemberId, enabled, this._time.GetUtcNow(), ct)
+            return await _store
+                .SetChatReceiptsEnabledAsync(context.OrganizationId, context.MemberId, enabled, _time.GetUtcNow(), ct)
                 .ConfigureAwait(false);
         }
         finally
         {
-            this._receiptsCache?.Invalidate(context.OrganizationId);
+            _receiptsCache?.Invalidate(context.OrganizationId);
         }
     }
 

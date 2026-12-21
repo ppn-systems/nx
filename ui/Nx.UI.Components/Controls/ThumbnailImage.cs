@@ -73,7 +73,7 @@ public sealed class ThumbnailImage : Image
         base.OnAttachedToVisualTree(e);
 
         // Before attach the render scale is unknown (1.0); redo at the real scale if it differs.
-        if (this.Source is null || this._decodedPixelWidth != this.CurrentPixelWidth())
+        if (this.Source is null || _decodedPixelWidth != this.CurrentPixelWidth())
         {
             this.Refresh();
         }
@@ -91,14 +91,14 @@ public sealed class ThumbnailImage : Image
     // late arrival of a downscaled bitmap (a pixel of rounding apart) cannot re-measure the timeline.
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
-        => this._placeholder.Width > 0
-            ? this.Stretch.CalculateSize(availableSize, this._placeholder, this.StretchDirection)
+        => _placeholder.Width > 0
+            ? this.Stretch.CalculateSize(availableSize, _placeholder, this.StretchDirection)
             : base.MeasureOverride(availableSize);
 
     /// <inheritdoc />
     protected override Size ArrangeOverride(Size finalSize)
-        => this._placeholder.Width > 0
-            ? this.Stretch.CalculateSize(finalSize, this._placeholder, this.StretchDirection)
+        => _placeholder.Width > 0
+            ? this.Stretch.CalculateSize(finalSize, _placeholder, this.StretchDirection)
             : base.ArrangeOverride(finalSize);
 
     private int CurrentPixelWidth()
@@ -106,7 +106,7 @@ public sealed class ThumbnailImage : Image
 
     private void CancelPending()
     {
-        CancellationTokenSource? previous = Interlocked.Exchange(ref this._cts, null);
+        CancellationTokenSource? previous = Interlocked.Exchange(ref _cts, null);
         if (previous is not null)
         {
             previous.Cancel();
@@ -118,11 +118,11 @@ public sealed class ThumbnailImage : Image
     {
         this.CancelPending();
         byte[]? bytes = this.Bytes;
-        Size previous = this._placeholder;
+        Size previous = _placeholder;
 
         // Reserve the final footprint from the header so decoding later does not shift the layout.
-        this._placeholder = ThumbnailDecoder.TryReadDimensions(bytes, out int w, out int h) ? new Size(w, h) : default;
-        if (previous != this._placeholder)
+        _placeholder = ThumbnailDecoder.TryReadDimensions(bytes, out int w, out int h) ? new Size(w, h) : default;
+        if (previous != _placeholder)
         {
             this.InvalidateMeasure();
         }
@@ -134,7 +134,7 @@ public sealed class ThumbnailImage : Image
         }
 
         int pixelWidth = this.CurrentPixelWidth();
-        this._decodedPixelWidth = pixelWidth;
+        _decodedPixelWidth = pixelWidth;
         Guid objectId = this.ObjectId;
         ThumbnailKey key = new(objectId, pixelWidth);
         if (objectId != Guid.Empty && ThumbnailCache.Shared.TryGet(key, out Bitmap? cached))
@@ -144,7 +144,7 @@ public sealed class ThumbnailImage : Image
         }
 
         CancellationTokenSource cts = new();
-        this._cts = cts;
+        _cts = cts;
         CancellationToken token = cts.Token;
         _ = this.DecodeAsync(bytes, pixelWidth, key, token);
     }

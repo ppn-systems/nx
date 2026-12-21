@@ -5,10 +5,10 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Web.ViewModels.Session;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Socket.Abstractions;
+using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.ViewModels.Screens;
 

@@ -4,8 +4,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Web.ViewModels.Session;
 using Nx.Contracts.Common;
+using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.ViewModels.Screens;
 

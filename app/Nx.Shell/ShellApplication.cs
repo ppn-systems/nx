@@ -17,6 +17,7 @@ using Nx.Shell.Push;
 using Nx.Shell.Services;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
+using Nx.UI.Components.Windows;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
@@ -63,10 +64,11 @@ public sealed class ShellApplication : Application
             () => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView),
             onFileRejected: message => Avalonia.Threading.Dispatcher.UIThread.Post(() => _shellViewModel?.NotifyFileRejected(message)),
             tooLargeMessage: () => localization.AttachmentTooLarge);
-        Nx.Shell.Services.VideoPlaybackService videoPlayback = Nx.Shell.Services.VideoPlaybackService.CreateForShell(() => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView));
+        VideoPlaybackService videoPlayback = VideoPlaybackService.CreateForShell(() => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView));
         videoPlayback.SweepAllScopes();
         DesktopScreenCaptureService screenCaptureService = new(() => _mainWindow, localization);
         ClipboardService clipboardService = new(() => (Visual?)_rootView ?? _mainWindow);
+
         _shellViewModel = new AppShellViewModel(
             dispatcher,
             gateway,
@@ -82,6 +84,7 @@ public sealed class ShellApplication : Application
             videoPlayback: videoPlayback,
             privacyAckStore: privacyAckStore,
             privacyNoticeClients: gateway);
+
         if (ShowcaseHost.SessionFactory is { } createShowcase)
         {
             _ = _shellViewModel.AttachSessionAsync(createShowcase());
@@ -126,7 +129,7 @@ public sealed class ShellApplication : Application
                 ContentProtectionHost.Service = desktopService;
                 if (desktopService is DesktopContentProtectionService concrete)
                 {
-                    Nx.UI.Components.Windows.PhotoViewerWindow.DefaultCaptureProtection = concrete.ApplyToWindow;
+                    PhotoViewerWindow.DefaultCaptureProtection = concrete.ApplyToWindow;
                 }
             }
         }

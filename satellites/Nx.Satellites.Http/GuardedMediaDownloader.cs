@@ -52,7 +52,7 @@ public sealed class GuardedMediaDownloader : IDisposable
         _timeout = timeout;
         _resolver = resolver ?? ResolveAsync;
 #pragma warning disable CA2000 // The HttpClient owns the handler (disposeHandler: true).
-        _http = new HttpClient(handler ?? CreateGuardedHandler(), disposeHandler: true) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
+        _http = new HttpClient(handler ?? CreateGuardedHandler(), disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
 #pragma warning restore CA2000
     }
 

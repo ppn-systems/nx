@@ -16,7 +16,7 @@ internal sealed class EphemeralScopeKeyStore : IScopeKeyStore
 
     public Task<byte[]> GetOrCreateDatabaseKeyAsync(string scopeKey, CancellationToken ct = default)
     {
-        byte[] key = this._keys.GetOrAdd(scopeKey, static _ => RandomNumberGenerator.GetBytes(32));
+        byte[] key = _keys.GetOrAdd(scopeKey, static _ => RandomNumberGenerator.GetBytes(32));
         return Task.FromResult((byte[])key.Clone());
     }
 }

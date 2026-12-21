@@ -32,8 +32,8 @@ public sealed class OrganizationSettingsHandlers
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(registry);
 
-        this._service = service;
-        this._registry = registry;
+        _service = service;
+        _registry = registry;
     }
 
     /// <summary>Opcode <c>0x1050</c>. Reads the organization's chat privacy settings.</summary>
@@ -50,8 +50,8 @@ public sealed class OrganizationSettingsHandlers
 
         return PacketReplies.ExecuteAuthenticatedReplyAsync<GetOrganizationChatSettings, GetOrganizationChatSettingsReply, IOrganizationSettingsService, (OpStatus Status, bool Enabled)>(
             context,
-            this._registry,
-            this._service,
+            _registry,
+            _service,
             static async (rc, service, ct) =>
             {
                 (OpStatus status, bool enabled) = await service.GetChatSettingsAsync(rc, ct).ConfigureAwait(false);
@@ -83,8 +83,8 @@ public sealed class OrganizationSettingsHandlers
         bool enabled = context.Packet.Enabled;
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
-            this._registry,
-            (this._service, enabled),
+            _registry,
+            (_service, enabled),
             static (rc, state, ct) => state._service.SetChatReceiptsEnabledAsync(rc, state.enabled, ct));
     }
 

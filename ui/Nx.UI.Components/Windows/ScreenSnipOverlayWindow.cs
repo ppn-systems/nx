@@ -37,7 +37,7 @@ public sealed class ScreenSnipOverlayWindow : Window
         _screenBounds = screenBounds;
         _initialScaling = initialScaling > 0 ? initialScaling : 1.0;
 
-        this.WindowDecorations = Avalonia.Controls.WindowDecorations.None;
+        this.WindowDecorations = WindowDecorations.None;
         this.ExtendClientAreaToDecorationsHint = false;
         this.CanResize = false;
         this.Topmost = true;

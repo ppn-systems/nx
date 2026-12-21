@@ -63,12 +63,12 @@ public sealed partial class RichMessageTextControl : UserControl
     public RichMessageTextControl()
     {
         this.InitializeComponent();
-        this.TextHost.CopyingToClipboard += this.OnTextHostCopyingToClipboard;
+        TextHost.CopyingToClipboard += this.OnTextHostCopyingToClipboard;
         this.ActualThemeVariantChanged += this.OnActualThemeVariantChanged;
-        this.TextHost.AddHandler(InputElement.PointerMovedEvent, this.OnTextHostPointerMoved, RoutingStrategies.Tunnel);
-        this.TextHost.AddHandler(InputElement.PointerPressedEvent, this.OnTextHostPointerPressed, RoutingStrategies.Tunnel);
-        this.TextHost.AddHandler(InputElement.PointerReleasedEvent, this.OnTextHostPointerReleased, RoutingStrategies.Tunnel);
-        this.TextHost.PointerExited += this.OnTextHostPointerExited;
+        TextHost.AddHandler(PointerMovedEvent, this.OnTextHostPointerMoved, RoutingStrategies.Tunnel);
+        TextHost.AddHandler(PointerPressedEvent, this.OnTextHostPointerPressed, RoutingStrategies.Tunnel);
+        TextHost.AddHandler(PointerReleasedEvent, this.OnTextHostPointerReleased, RoutingStrategies.Tunnel);
+        TextHost.PointerExited += this.OnTextHostPointerExited;
     }
 
     /// <summary>Tokenized message spans to render.</summary>
@@ -107,14 +107,14 @@ public sealed partial class RichMessageTextControl : UserControl
             return null;
         }
 
-        Thickness pad = this.TextHost.Padding;
+        Thickness pad = TextHost.Padding;
         Point layoutPoint = new(pointInTextHost.X - pad.Left, pointInTextHost.Y - pad.Top);
         if (layoutPoint.X < 0.0 || layoutPoint.Y < 0.0)
         {
             return null;
         }
 
-        TextLayout layout = this.TextHost.TextLayout;
+        TextLayout layout = TextHost.TextLayout;
         if (layoutPoint.X > layout.WidthIncludingTrailingWhitespace + 1.0 || layoutPoint.Y > layout.Height + 1.0)
         {
             return null;
@@ -161,7 +161,7 @@ public sealed partial class RichMessageTextControl : UserControl
         {
             if (this.IsCopyBlocked)
             {
-                this.TextHost.ClearSelection();
+                TextHost.ClearSelection();
             }
         }
     }
@@ -184,20 +184,20 @@ public sealed partial class RichMessageTextControl : UserControl
             return;
         }
 
-        Uri? hovered = this.TryHitTestLink(e.GetPosition(this.TextHost));
+        Uri? hovered = this.TryHitTestLink(e.GetPosition(TextHost));
         Cursor? desired = hovered is not null ? s_handCursor : null;
-        if (!ReferenceEquals(this.TextHost.Cursor, desired))
+        if (!ReferenceEquals(TextHost.Cursor, desired))
         {
-            this.TextHost.Cursor = desired;
+            TextHost.Cursor = desired;
         }
     }
 
     private void OnTextHostPointerExited(object? sender, PointerEventArgs e)
     {
         _pressedLinkUri = null;
-        if (this.TextHost.Cursor is not null)
+        if (TextHost.Cursor is not null)
         {
-            this.TextHost.Cursor = null;
+            TextHost.Cursor = null;
         }
     }
 
@@ -209,7 +209,7 @@ public sealed partial class RichMessageTextControl : UserControl
             return;
         }
 
-        PointerPoint point = e.GetCurrentPoint(this.TextHost);
+        PointerPoint point = e.GetCurrentPoint(TextHost);
         if (point.Properties.IsLeftButtonPressed && e.ClickCount == 1)
         {
             _pressedPoint = point.Position;
@@ -226,7 +226,7 @@ public sealed partial class RichMessageTextControl : UserControl
             return;
         }
 
-        Point releasePoint = e.GetPosition(this.TextHost);
+        Point releasePoint = e.GetPosition(TextHost);
         double dx = releasePoint.X - _pressedPoint.X;
         double dy = releasePoint.Y - _pressedPoint.Y;
         if ((dx * dx) + (dy * dy) > ClickDragThresholdSquared)
@@ -234,7 +234,7 @@ public sealed partial class RichMessageTextControl : UserControl
             return;
         }
 
-        if (Math.Abs(this.TextHost.SelectionEnd - this.TextHost.SelectionStart) > 0)
+        if (Math.Abs(TextHost.SelectionEnd - TextHost.SelectionStart) > 0)
         {
             return;
         }
@@ -269,9 +269,9 @@ public sealed partial class RichMessageTextControl : UserControl
         _renderedTheme = theme;
         _linkRanges.Clear();
         _pressedLinkUri = null;
-        if (this.TextHost.Cursor is not null)
+        if (TextHost.Cursor is not null)
         {
-            this.TextHost.Cursor = null;
+            TextHost.Cursor = null;
         }
 
         IBrush baseBrush = isInternalNote
@@ -279,9 +279,9 @@ public sealed partial class RichMessageTextControl : UserControl
             : this.ResolveBrush(
                 isOutgoing ? "Nx.BubbleMineText" : "Nx.TextPrimary",
                 isOutgoing ? s_fallbackMineText : s_fallbackOtherText);
-        this.TextHost.Foreground = baseBrush;
+        TextHost.Foreground = baseBrush;
 
-        InlineCollection? inlines = this.TextHost.Inlines;
+        InlineCollection? inlines = TextHost.Inlines;
         if (spans is null || spans.Count == 0)
         {
             if (inlines is not null && inlines.Count > 0)
@@ -289,7 +289,7 @@ public sealed partial class RichMessageTextControl : UserControl
                 inlines.Clear();
             }
 
-            this.TextHost.Text = string.Empty;
+            TextHost.Text = string.Empty;
             return;
         }
 
@@ -303,7 +303,7 @@ public sealed partial class RichMessageTextControl : UserControl
                 inlines.Clear();
             }
 
-            this.TextHost.Text = spans[0].Text ?? string.Empty;
+            TextHost.Text = spans[0].Text ?? string.Empty;
             return;
         }
 
@@ -312,7 +312,7 @@ public sealed partial class RichMessageTextControl : UserControl
             return;
         }
 
-        this.TextHost.Text = null;
+        TextHost.Text = null;
         inlines.Clear();
 
         IBrush accentBrush = isInternalNote
