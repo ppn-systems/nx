@@ -132,14 +132,50 @@ internal static partial class ChannelKindUsageScanner
             return true;
         }
 
-        if (before.EndsWith(':'))
+        return before.EndsWith(':') && IsTernaryElseArm(before);
+    }
+
+    // "flag\n    ? other\n    : ChannelKind.X": walk back over the whole expression (any number of lines) looking for the "?" that owns this ":".
+    // A depth-0 "," or ";" or an unmatched opener ends the expression, which keeps the named argument "Foo(a ? b : c, kind: ChannelKind.X)" negative.
+    private static bool IsTernaryElseArm(string before)
+    {
+        int depth = 0;
+        for (int i = before.Length - 2; i >= 0; i--)
         {
-            int lineStart = text.LastIndexOf('\n', index) + 1;
-            return text.AsSpan(lineStart, index - lineStart).Contains(" ? ".AsSpan(), StringComparison.Ordinal);
+            char c = before[i];
+            if (c is ')' or ']' or '}')
+            {
+                depth++;
+            }
+            else if (c is '(' or '[' or '{')
+            {
+                if (depth == 0)
+                {
+                    return false;
+                }
+
+                depth--;
+            }
+            else if (depth == 0)
+            {
+                if (c is ',' or ';')
+                {
+                    return false;
+                }
+
+                if (c == '?' && IsStandaloneQuestionMark(before, i))
+                {
+                    return true;
+                }
+            }
         }
 
         return false;
     }
+
+    // A conditional "?" has whitespace on both sides; "??", "?.", "?[" and a nullable type "ChannelKind?" do not.
+    private static bool IsStandaloneQuestionMark(string text, int i)
+        => i > 0 && i + 1 < text.Length && char.IsWhiteSpace(text[i - 1]) && char.IsWhiteSpace(text[i + 1]);
 
     // "(short)", "(byte)", "(Nx.Contracts.Omnichannel.ChannelKind)" directly before the member: drop them so the operator behind them is seen.
     private static string StripTrailingCasts(string before)
