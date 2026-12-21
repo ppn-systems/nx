@@ -161,6 +161,12 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>GetChannelFriendRequest</c>.</summary>
     public const ushort GetChannelFriendRequestReply = 0x4075;
 
+    /// <summary>Client request reading the participants of a group conversation. Replies with <c>GetGroupParticipantsReply</c>.</summary>
+    public const ushort GetGroupParticipants = 0x4080;
+
+    /// <summary>Reply to <c>GetGroupParticipants</c>.</summary>
+    public const ushort GetGroupParticipantsReply = 0x4081;
+
     /// <summary>Unsolicited server push reporting Zalo QR login progress.</summary>
     public const ushort ZaloQrLoginUpdatedEvent = 0x4800;
 

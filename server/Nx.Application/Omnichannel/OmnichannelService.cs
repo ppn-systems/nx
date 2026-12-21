@@ -100,6 +100,10 @@ public sealed class OmnichannelService : IOmnichannelService
         => _sync.SyncConversationAsync(context, conversationId, afterSeq, limit, ct);
 
     /// <inheritdoc />
+    public Task<GroupParticipantsResult> GetGroupParticipantsAsync(RequestContext context, Guid conversationId, CancellationToken ct = default)
+        => _sync.GetGroupParticipantsAsync(context, conversationId, ct);
+
+    /// <inheritdoc />
     public Task<AppendMessageResult> SendChannelMessageAsync(RequestContext context, SendChannelMessageCommand command, CancellationToken ct = default)
         => _outbound.SendChannelMessageAsync(context, command, ct);
 

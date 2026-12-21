@@ -22,20 +22,24 @@ public sealed class ConversationSyncService : IConversationSyncService
 
     private readonly IConversationStore _conversations;
     private readonly IMessageStore _messages;
+    private readonly IGroupParticipantStore _participants;
     private readonly CallerAccessGuard _guard;
 
     /// <summary>Initializes a new <see cref="ConversationSyncService"/>.</summary>
     public ConversationSyncService(
         IConversationStore conversations,
         IMessageStore messages,
+        IGroupParticipantStore participants,
         CallerAccessGuard guard)
     {
         ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(messages);
+        ArgumentNullException.ThrowIfNull(participants);
         ArgumentNullException.ThrowIfNull(guard);
 
         _conversations = conversations;
         _messages = messages;
+        _participants = participants;
         _guard = guard;
     }
 
@@ -99,6 +103,47 @@ public sealed class ConversationSyncService : IConversationSyncService
         }
 
         return new SyncConversationResult(OpStatus.Ok, conversationId, conversation.LastSeq, limited, messages);
+    }
+
+    /// <inheritdoc />
+    public async Task<GroupParticipantsResult> GetGroupParticipantsAsync(RequestContext context, Guid conversationId, CancellationToken ct = default)
+    {
+        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new GroupParticipantsResult(gate, conversationId, 0, false, []);
+        }
+
+        if (conversationId == Guid.Empty)
+        {
+            return new GroupParticipantsResult(OpStatus.Invalid, conversationId, 0, false, []);
+        }
+
+        ConversationRecord? conversation = await _conversations
+            .GetConversationAsync(context.OrganizationId, conversationId, ct)
+            .ConfigureAwait(false);
+        if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
+        {
+            return new GroupParticipantsResult(OpStatus.NotFound, conversationId, 0, false, []);
+        }
+
+        if (!ConversationOutboundPolicy.IsGroup(conversation.Kind))
+        {
+            return new GroupParticipantsResult(OpStatus.Invalid, conversationId, 0, false, []);
+        }
+
+        IReadOnlyList<GroupParticipant> rows = await _participants
+            .ListAsync(context.OrganizationId, conversationId, GroupParticipant.MaxListed + 1, ct)
+            .ConfigureAwait(false);
+
+        bool truncated = rows.Count > GroupParticipant.MaxListed;
+        List<GroupParticipant> participants = new(Math.Min(rows.Count, GroupParticipant.MaxListed));
+        for (int i = 0; i < rows.Count && i < GroupParticipant.MaxListed; i++)
+        {
+            participants.Add(rows[i]);
+        }
+
+        return new GroupParticipantsResult(OpStatus.Ok, conversationId, conversation.GroupMemberCount, truncated, participants);
     }
 
     private static int ClampPage(int limit) => limit <= 0 ? DefaultPageSize : Math.Min(limit, MaxPageSize);
