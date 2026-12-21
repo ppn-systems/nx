@@ -132,14 +132,119 @@ internal static partial class ChannelKindUsageScanner
             return true;
         }
 
-        if (before.EndsWith(':'))
+        return before.EndsWith(':') && IsTernaryElseArm(MaskLiteralsAndComments(before));
+    }
+
+    // "flag\n    ? other\n    : ChannelKind.X": walk back over the whole expression (any number of lines) looking for the "?" that owns this ":".
+    // A depth-0 "," or ";" or an unmatched opener ends the expression, which keeps the named argument "Foo(a ? b : c, kind: ChannelKind.X)" negative.
+    private static bool IsTernaryElseArm(string before)
+    {
+        int depth = 0;
+        for (int i = before.Length - 2; i >= 0; i--)
         {
-            int lineStart = text.LastIndexOf('\n', index) + 1;
-            return text.AsSpan(lineStart, index - lineStart).Contains(" ? ".AsSpan(), StringComparison.Ordinal);
+            char c = before[i];
+            if (c is ')' or ']' or '}')
+            {
+                depth++;
+            }
+            else if (c is '(' or '[' or '{')
+            {
+                if (depth == 0)
+                {
+                    return false;
+                }
+
+                depth--;
+            }
+            else if (depth == 0)
+            {
+                if (c is ',' or ';')
+                {
+                    return false;
+                }
+
+                if (c == '?' && IsStandaloneQuestionMark(before, i))
+                {
+                    return true;
+                }
+            }
         }
 
         return false;
     }
+
+    // Blanks the content of string, verbatim/interpolated string, char literals and comments (same length, quotes kept) so brackets, "," and ";" inside them are not read as code.
+    private static string MaskLiteralsAndComments(string text)
+    {
+        char[] result = text.ToCharArray();
+        int i = 0;
+        while (i < text.Length)
+        {
+            char c = text[i];
+            if (c == '/' && i + 1 < text.Length && text[i + 1] == '/')
+            {
+                while (i < text.Length && text[i] != '\n')
+                {
+                    result[i++] = ' ';
+                }
+            }
+            else if (c == '/' && i + 1 < text.Length && text[i + 1] == '*')
+            {
+                int close = text.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                int stop = close < 0 ? text.Length : close + 2;
+                for (; i < stop; i++)
+                {
+                    if (text[i] != '\n')
+                    {
+                        result[i] = ' ';
+                    }
+                }
+            }
+            else if (c == '"' || c == '\'')
+            {
+                bool verbatim = c == '"' && i > 0 && (text[i - 1] == '@' || (i > 1 && text[i - 1] == '$' && text[i - 2] == '@') || (i > 1 && text[i - 1] == '@' && text[i - 2] == '$'));
+                i++;
+                while (i < text.Length)
+                {
+                    if (text[i] == c)
+                    {
+                        if (verbatim && i + 1 < text.Length && text[i + 1] == c)
+                        {
+                            result[i++] = ' ';
+                            result[i++] = ' ';
+                            continue;
+                        }
+
+                        break;
+                    }
+
+                    if (!verbatim && text[i] == '\\' && i + 1 < text.Length)
+                    {
+                        result[i++] = ' ';
+                    }
+
+                    if (text[i] != '\n')
+                    {
+                        result[i] = ' ';
+                    }
+
+                    i++;
+                }
+
+                i++;
+            }
+            else
+            {
+                i++;
+            }
+        }
+
+        return new string(result);
+    }
+
+    // A conditional "?" has whitespace on both sides; "??", "?.", "?[" and a nullable type "ChannelKind?" do not.
+    private static bool IsStandaloneQuestionMark(string text, int i)
+        => i > 0 && i + 1 < text.Length && char.IsWhiteSpace(text[i - 1]) && char.IsWhiteSpace(text[i + 1]);
 
     // "(short)", "(byte)", "(Nx.Contracts.Omnichannel.ChannelKind)" directly before the member: drop them so the operator behind them is seen.
     private static string StripTrailingCasts(string before)
