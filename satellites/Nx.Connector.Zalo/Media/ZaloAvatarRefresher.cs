@@ -37,7 +37,7 @@ internal sealed class ZaloAvatarRefresher
     private readonly ZaloMediaRehoster _rehoster;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
-    private readonly ConcurrentDictionary<(Guid ChannelAccountId, string ThreadId), DateTimeOffset> _checked = new();
+    private readonly ConcurrentDictionary<(Guid ChannelAccountId, string IdentityKey), CheckStamp> _checked = new();
     private readonly Channel<AvatarJob> _queue = Channel.CreateBounded<AvatarJob>(
         new BoundedChannelOptions(QueueCapacity) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
 
@@ -68,12 +68,41 @@ internal sealed class ZaloAvatarRefresher
     {
         ArgumentException.ThrowIfNullOrEmpty(providerUserId);
         ArgumentNullException.ThrowIfNull(session);
-        if (_checked.TryGetValue((channelAccountId, providerUserId), out DateTimeOffset last) && _time.GetUtcNow() - last < s_recheck)
+        if (_checked.TryGetValue((channelAccountId, providerUserId), out CheckStamp? last) && _time.GetUtcNow() - last.At < s_recheck)
         {
             return false;
         }
 
-        return _queue.Writer.TryWrite(new AvatarJob(organizationId, channelAccountId, providerUserId, session, 0));
+        return _queue.Writer.TryWrite(AvatarJob.ForContact(organizationId, channelAccountId, providerUserId, session));
+    }
+
+    /// <summary>
+    /// Queues a group picture check from the cached group list (no provider call). Returns <see langword="false"/> for a blank URL, when the
+    /// same picture was checked within 7 days, or when the queue is full; a changed URL path bypasses the 7-day gate.
+    /// </summary>
+    public bool EnqueueGroup(OrganizationId organizationId, Guid channelAccountId, string groupThreadId, string avatarUrl)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(groupThreadId);
+        if (string.IsNullOrWhiteSpace(avatarUrl))
+        {
+            return false;
+        }
+
+        string identityKey = GroupIdentityKey.For(groupThreadId);
+        if (_checked.TryGetValue((channelAccountId, identityKey), out CheckStamp? last)
+            && _time.GetUtcNow() - last.At < s_recheck
+            && string.Equals(last.SourceHash, HashSource(avatarUrl), StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        // DropWrite reports success for a dropped item, so a full queue is detected up front.
+        if (_queue.Reader.Count >= QueueCapacity)
+        {
+            return false;
+        }
+
+        return _queue.Writer.TryWrite(AvatarJob.ForGroup(organizationId, channelAccountId, groupThreadId, avatarUrl));
     }
 
     /// <summary>Processes queued checks until <paramref name="ct"/> is cancelled.</summary>
@@ -114,7 +143,9 @@ internal sealed class ZaloAvatarRefresher
 
         if (outcome != "retry")
         {
-            _checked[(job.ChannelAccountId, job.ProviderUserId)] = _time.GetUtcNow();
+            _checked[(job.ChannelAccountId, job.IdentityKey)] = new CheckStamp(
+                _time.GetUtcNow(),
+                job.KnownAvatarUrl is { Length: > 0 } known ? HashSource(known) : null);
         }
         else
         {
@@ -128,7 +159,7 @@ internal sealed class ZaloAvatarRefresher
     private async Task<string> CheckAsync(AvatarJob job, CancellationToken ct)
     {
         ContactAvatarState? state = await _avatars
-            .GetContactAvatarStateAsync(job.OrganizationId, job.ChannelAccountId, job.ProviderUserId, ct)
+            .GetContactAvatarStateAsync(job.OrganizationId, job.ChannelAccountId, job.IdentityKey, ct)
             .ConfigureAwait(false);
         if (state is null)
         {
@@ -136,19 +167,25 @@ internal sealed class ZaloAvatarRefresher
             return job.Attempt < s_contactRetryDelays.Length ? "retry" : "no_contact";
         }
 
-        ZaloUserProfile profile = await _api.GetUserProfileAsync(job.Session, job.ProviderUserId, ct).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(profile.AvatarUrl))
+        string? avatarUrl = job.KnownAvatarUrl;
+        if (string.IsNullOrWhiteSpace(avatarUrl))
+        {
+            ZaloUserProfile profile = await _api.GetUserProfileAsync(job.Session!, job.IdentityKey, ct).ConfigureAwait(false);
+            avatarUrl = profile.AvatarUrl;
+        }
+
+        if (string.IsNullOrWhiteSpace(avatarUrl))
         {
             return "no_avatar";
         }
 
-        string hash = HashSource(profile.AvatarUrl);
+        string hash = HashSource(avatarUrl);
         if (string.Equals(state.SourceHash, hash, StringComparison.Ordinal))
         {
             return "unchanged";
         }
 
-        RehostedMedia? media = await _rehoster.RehostAvatarAsync(job.OrganizationId, profile.AvatarUrl, ct).ConfigureAwait(false);
+        RehostedMedia? media = await _rehoster.RehostAvatarAsync(job.OrganizationId, avatarUrl, ct).ConfigureAwait(false);
         if (media is null)
         {
             return "failed";
@@ -172,5 +209,14 @@ internal sealed class ZaloAvatarRefresher
         });
     }
 
-    internal sealed record AvatarJob(OrganizationId OrganizationId, Guid ChannelAccountId, string ProviderUserId, ZaloSession Session, int Attempt);
+    private sealed record CheckStamp(DateTimeOffset At, string? SourceHash);
+
+    internal sealed record AvatarJob(OrganizationId OrganizationId, Guid ChannelAccountId, string IdentityKey, string? KnownAvatarUrl, ZaloSession? Session, int Attempt)
+    {
+        public static AvatarJob ForContact(OrganizationId organizationId, Guid channelAccountId, string providerUserId, ZaloSession session)
+            => new(organizationId, channelAccountId, providerUserId, null, session, 0);
+
+        public static AvatarJob ForGroup(OrganizationId organizationId, Guid channelAccountId, string groupThreadId, string avatarUrl)
+            => new(organizationId, channelAccountId, GroupIdentityKey.For(groupThreadId), avatarUrl, null, 0);
+    }
 }

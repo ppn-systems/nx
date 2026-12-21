@@ -34,7 +34,7 @@ public sealed class ZaloGroupDirectoryTests : IDisposable
     {
         _directory = new ZaloGroupDirectory(_api, _time, _logger);
         _ = _api.GetAllGroupsAsync(Arg.Any<ZaloSession>(), Arg.Any<CancellationToken>())
-            .Returns([new ZaloGroupInfo(GroupId, GroupName, null, 42, "o"), new ZaloGroupInfo("g-2", "Nhóm hai", null, 7, "o")]);
+            .Returns([new ZaloGroupInfo(GroupId, GroupName, null, 42, "o"), new ZaloGroupInfo("g-2", "Nhóm hai", "https://s120-ava-talk.zadn.vn/g/2.jpg?ts=1", 7, "o")]);
     }
 
     public void Dispose() => _directory.Dispose();
@@ -55,8 +55,8 @@ public sealed class ZaloGroupDirectoryTests : IDisposable
         ZaloGroupMeta? first = await _directory.GetAsync(_account, GroupId, _session, default).ConfigureAwait(true);
         ZaloGroupMeta? second = await _directory.GetAsync(_account, "g-2", _session, default).ConfigureAwait(true);
 
-        Assert.Equal(new ZaloGroupMeta(GroupName, 42), first);
-        Assert.Equal(new ZaloGroupMeta("Nhóm hai", 7), second);
+        Assert.Equal(new ZaloGroupMeta(GroupName, 42, null), first);
+        Assert.Equal(new ZaloGroupMeta("Nhóm hai", 7, "https://s120-ava-talk.zadn.vn/g/2.jpg?ts=1"), second);
         _ = _api.Received(1).GetAllGroupsAsync(Arg.Any<ZaloSession>(), Arg.Any<CancellationToken>());
     }
 
@@ -91,7 +91,7 @@ public sealed class ZaloGroupDirectoryTests : IDisposable
         _time.Advance(TimeSpan.FromMinutes(4));
         _ = await _directory.GetAsync(_account, GroupId, _session, default).ConfigureAwait(true);
 
-        Assert.Equal(new ZaloGroupMeta(GroupName, 42), stale);
+        Assert.Equal(new ZaloGroupMeta(GroupName, 42, null), stale);
         _ = _api.Received(2).GetAllGroupsAsync(Arg.Any<ZaloSession>(), Arg.Any<CancellationToken>());
 
         _time.Advance(TimeSpan.FromMinutes(6));
@@ -111,7 +111,7 @@ public sealed class ZaloGroupDirectoryTests : IDisposable
         release.SetResult([new ZaloGroupInfo(GroupId, GroupName, null, 42, "o")]);
         ZaloGroupMeta?[] results = await Task.WhenAll(lookups).ConfigureAwait(true);
 
-        Assert.All(results, r => Assert.Equal(new ZaloGroupMeta(GroupName, 42), r));
+        Assert.All(results, r => Assert.Equal(new ZaloGroupMeta(GroupName, 42, null), r));
         _ = _api.Received(1).GetAllGroupsAsync(Arg.Any<ZaloSession>(), Arg.Any<CancellationToken>());
     }
 

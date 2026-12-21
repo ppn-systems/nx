@@ -13,9 +13,6 @@ namespace Nx.Host.Omnichannel;
 /// <summary>Translates a versioned Zalo inbound payload (versions 1 and 2) into an <see cref="InboundMessageInput"/>.</summary>
 internal static class ZaloInboundTranslator
 {
-    /// <summary>Prefix of the contact identity key of a group conversation, so a user identity can never be reused as a group contact.</summary>
-    public const string GroupIdentityPrefix = "group:";
-
     /// <summary>Payload version carrying provider attachment URLs (no re-hosted media).</summary>
     public const int LegacyVersion = 1;
 
@@ -152,7 +149,7 @@ internal static class ZaloInboundTranslator
         {
             ChannelAccountId = inbound.ChannelAccountId,
             ProviderThreadId = payload.ThreadId,
-            ProviderUserId = isGroup ? string.Concat(GroupIdentityPrefix, payload.ThreadId) : payload.ThreadId,
+            ProviderUserId = isGroup ? GroupIdentityKey.For(payload.ThreadId) : payload.ThreadId,
             DisplayName = displayName,
             ProviderMessageId = payload.MsgId,
             ProviderCliMessageId = payload.CliMsgId ?? string.Empty,

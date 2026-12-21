@@ -185,6 +185,88 @@ public sealed class ZaloMediaPipelineTests
     }
 
     [Fact]
+    public async Task Avatar_Group_Changed_IsRehosted_AndPointedAtTheGroupContact()
+    {
+        string url = "https://s120-ava-talk.zadn.vn/g/1.jpg?ts=1";
+        ScriptedHandler handler = new ScriptedHandler().Route(url, () => MediaBytes.Ok(MediaBytes.Png));
+        Guid contactId = Guid.CreateVersion7();
+        _ = _avatars.GetContactAvatarStateAsync(_organization, _account, "group:g-1", Arg.Any<CancellationToken>()).Returns(new ContactAvatarState(contactId, null));
+        _ = _avatars.SetContactAvatarAsync(_organization, contactId, Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
+        ZaloAvatarRefresher refresher = new(_avatars, api, this.Rehoster(handler), _time, NullLogger.Instance);
+
+        string outcome = await refresher.ProcessAsync(this.GroupJob("g-1", url), default).ConfigureAwait(true);
+
+        Assert.Equal("updated", outcome);
+        Assert.Equal(1, _blobs.Puts);
+        _ = _avatars.Received(1).SetContactAvatarAsync(_organization, contactId, Arg.Any<Guid>(), ZaloAvatarRefresher.HashSource(url), Arg.Any<CancellationToken>());
+        _ = api.DidNotReceiveWithAnyArgs().GetUserProfileAsync(default!, default!, default);
+        _ = api.DidNotReceiveWithAnyArgs().GetAllGroupsAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task Avatar_Group_UnchangedHash_DoesNotReupload()
+    {
+        string url = "https://s120-ava-talk.zadn.vn/g/1.jpg?ts=1";
+        ScriptedHandler handler = new();
+        _ = _avatars.GetContactAvatarStateAsync(_organization, _account, "group:g-1", Arg.Any<CancellationToken>())
+            .Returns(new ContactAvatarState(Guid.CreateVersion7(), ZaloAvatarRefresher.HashSource(url)));
+        ZaloAvatarRefresher refresher = new(_avatars, Substitute.For<IZaloSessionApi>(), this.Rehoster(handler), _time, NullLogger.Instance);
+
+        string outcome = await refresher.ProcessAsync(this.GroupJob("g-1", "https://s120-ava-talk.zadn.vn/g/1.jpg?ts=999"), default).ConfigureAwait(true);
+
+        Assert.Equal("unchanged", outcome);
+        Assert.Equal(0, _blobs.Puts);
+        Assert.Empty(handler.Requested);
+    }
+
+    [Fact]
+    public async Task Avatar_Group_NoContactYet_RetriesThenGivesUp()
+    {
+        _ = _avatars.GetContactAvatarStateAsync(_organization, _account, "group:g-1", Arg.Any<CancellationToken>()).Returns((ContactAvatarState?)null);
+        ZaloAvatarRefresher refresher = new(_avatars, Substitute.For<IZaloSessionApi>(), this.Rehoster(new ScriptedHandler()), _time, NullLogger.Instance);
+        ZaloAvatarRefresher.AvatarJob job = this.GroupJob("g-1", "https://s120-ava-talk.zadn.vn/g/1.jpg?ts=1");
+
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            Assert.Equal("retry", await refresher.ProcessAsync(job with { Attempt = attempt }, default).ConfigureAwait(true));
+        }
+
+        Assert.Equal("no_contact", await refresher.ProcessAsync(job with { Attempt = 3 }, default).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task EnqueueGroup_IsThrottled_ButAChangedPictureBypassesTheWeekGate()
+    {
+        string url = "https://s120-ava-talk.zadn.vn/g/1.jpg?ts=1";
+        _ = _avatars.GetContactAvatarStateAsync(_organization, _account, "group:g-1", Arg.Any<CancellationToken>())
+            .Returns(new ContactAvatarState(Guid.CreateVersion7(), ZaloAvatarRefresher.HashSource(url)));
+        ZaloAvatarRefresher refresher = new(_avatars, Substitute.For<IZaloSessionApi>(), this.Rehoster(new ScriptedHandler()), _time, NullLogger.Instance);
+
+        Assert.True(refresher.EnqueueGroup(_organization, _account, "g-1", url));
+        Assert.Equal("unchanged", await refresher.ProcessAsync(this.GroupJob("g-1", url), default).ConfigureAwait(true));
+
+        Assert.False(refresher.EnqueueGroup(_organization, _account, "g-1", url));
+        Assert.True(refresher.EnqueueGroup(_organization, _account, "g-1", "https://s120-ava-talk.zadn.vn/g/2.jpg?ts=1"));
+        _time.Advance(TimeSpan.FromDays(8));
+        Assert.True(refresher.EnqueueGroup(_organization, _account, "g-1", url));
+        Assert.False(refresher.EnqueueGroup(_organization, _account, "g-1", " "));
+    }
+
+    [Fact]
+    public void EnqueueGroup_QueueFull_DropsWithoutBlocking()
+    {
+        ZaloAvatarRefresher refresher = new(_avatars, Substitute.For<IZaloSessionApi>(), this.Rehoster(new ScriptedHandler()), _time, NullLogger.Instance);
+
+        for (int i = 0; i < ZaloAvatarRefresher.QueueCapacity; i++)
+        {
+            Assert.True(refresher.EnqueueGroup(_organization, _account, "g-" + i, "https://s120-ava-talk.zadn.vn/g/1.jpg"));
+        }
+
+        Assert.False(refresher.EnqueueGroup(_organization, _account, "g-over", "https://s120-ava-talk.zadn.vn/g/1.jpg"));
+    }
+
+    [Fact]
     public async Task Avatar_DatabaseFailure_DoesNotStopTheWorker()
     {
         IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
@@ -245,5 +327,8 @@ public sealed class ZaloMediaPipelineTests
     }
 
     private ZaloAvatarRefresher.AvatarJob Job(string user)
-        => new(_organization, _account, user, TestData.Session(TestData.Material()), 0);
+        => ZaloAvatarRefresher.AvatarJob.ForContact(_organization, _account, user, TestData.Session(TestData.Material()));
+
+    private ZaloAvatarRefresher.AvatarJob GroupJob(string groupId, string url)
+        => ZaloAvatarRefresher.AvatarJob.ForGroup(_organization, _account, groupId, url);
 }
