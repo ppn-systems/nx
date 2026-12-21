@@ -122,7 +122,7 @@ public sealed class ConversationMarkerStructureTests
     [Fact]
     public void PullerIsOnlyBuiltBehindTheKillSwitch()
     {
-        string program = Read(Program);
+        string program = Read(Program).Replace("\r\n", "\n", StringComparison.Ordinal);
         int guard = program.IndexOf("if (options.ConversationMarkerSyncEnabled)", StringComparison.Ordinal);
         int flusher = program.IndexOf("new ZaloConversationMarkerFlusher(", StringComparison.Ordinal);
         int puller = program.IndexOf("new ZaloConversationMarkerPuller(", StringComparison.Ordinal);
