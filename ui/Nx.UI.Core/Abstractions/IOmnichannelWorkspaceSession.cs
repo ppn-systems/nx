@@ -37,16 +37,15 @@ public interface IOmnichannelWorkspaceSession
 
     /// <summary>
     /// True when the signed-in member is the appointed manager of the channel account. Answers from the session's
-    /// state without a network call; false for an empty or unknown id. Defaults to false (fail closed) so a session
-    /// that has no channel accounts needs no implementation.
+    /// state without a network call; false for an empty or unknown id.
     /// </summary>
-    bool IsChannelAccountManager(Guid channelAccountId) => false;
+    bool IsChannelAccountManager(Guid channelAccountId);
 
     /// <summary>Sets or clears the shared manual-unread marker of an omnichannel conversation; the server re-checks the caller's right.</summary>
     Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default);
 
     /// <summary>Gets the agent availability calls. Null means unsupported (offline showcase) and the UI hides the feature.</summary>
-    IAgentAvailabilityClient? AgentAvailabilityClient => null;
+    IAgentAvailabilityClient? AgentAvailabilityClient { get; }
 
     /// <summary>Gets the manual channel friend request calls. Null means unsupported (offline showcase) and the UI hides the entry.</summary>
     IChannelFriendRequestClient? FriendRequestClient { get; }

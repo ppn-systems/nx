@@ -31,8 +31,7 @@ public interface IRoomPreferenceWorkspaceSession
         CancellationToken ct = default);
 
     /// <summary>Updates the caller's notification level for a conversation.</summary>
-    Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
-        => Task.FromResult(OpStatus.Forbidden);
+    Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default);
 
     /// <summary>Clears the caller's visible conversation history up to <paramref name="upToRoomSeq"/>.</summary>
     Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default);
