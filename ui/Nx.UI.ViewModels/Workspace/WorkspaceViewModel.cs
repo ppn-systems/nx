@@ -1071,6 +1071,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     private void ApplyRoomHistoryCleared(ConversationRoomItem room)
     {
+        _cache.DropKept(room.RoomId);
         _cache.SetRoomMessages(room.RoomId, []);
         this.MessageTimeline.RebuildTimeline(room);
         this.MessageTimeline.SharedMedia.Rebuild(room.RoomId);

@@ -11,6 +11,7 @@ using Nx.Shell.Services.Omnichannel;
 using Nx.Shell.Services.Storage;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
+using Nx.Socket.Connection;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Channels;
@@ -78,16 +79,27 @@ internal sealed class AttachmentSessionService
         }
 
         string effectiveBody = string.IsNullOrWhiteSpace(captionBody) ? file.FileName : captionBody.Trim();
-        SendMessageOutcome ack = await _messages.SendMessageAsync(
-            roomId,
-            clientMessageId,
-            effectiveBody,
-            quoteReply?.TargetMessageId,
-            mentionIds: null,
-            mentionAll: false,
-            attachmentObjectId: objectId,
-            ct: ct).ConfigureAwait(false);
-        return this.Build(roomId, clientMessageId, effectiveBody, quoteReply, objectId, file, ack.IsOk, ack.MessageId, ack.RoomSeq, ack.CreatedAtUnixMs, isChannel: false);
+        SendMessageOutcome ack;
+        try
+        {
+            ack = await _messages.SendMessageAsync(
+                roomId,
+                clientMessageId,
+                effectiveBody,
+                quoteReply?.TargetMessageId,
+                mentionIds: null,
+                mentionAll: false,
+                attachmentObjectId: objectId,
+                ct: ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (RequestRejectionMapper.TryMap(ex, out OpStatus rejection))
+        {
+            ChatMessageItem refusal = this.Build(roomId, clientMessageId, effectiveBody, quoteReply, objectId, file, false, Guid.Empty, 0, 0, isChannel: false);
+            return refusal with { IsRefusalTransient = SendRefusal.IsTransient(rejection) };
+        }
+
+        ChatMessageItem built = this.Build(roomId, clientMessageId, effectiveBody, quoteReply, objectId, file, ack.IsOk, ack.MessageId, ack.RoomSeq, ack.CreatedAtUnixMs, isChannel: false);
+        return built with { IsRefusalTransient = !ack.IsOk && SendRefusal.IsTransient(ack.Status) };
     }
 
     public async Task<ChatMessageItem> ForwardAsync(
@@ -99,15 +111,25 @@ internal sealed class AttachmentSessionService
     {
         ArgumentNullException.ThrowIfNull(attachment);
         string body = string.IsNullOrWhiteSpace(captionBody) ? attachment.FileName : captionBody.Trim();
-        SendMessageOutcome ack = await _messages.SendMessageAsync(
-            roomId,
-            clientMessageId,
-            body,
-            null,
-            mentionIds: null,
-            mentionAll: false,
-            attachmentObjectId: attachment.ObjectId,
-            ct: ct).ConfigureAwait(false);
+        SendMessageOutcome? answer = null;
+        bool transient;
+        try
+        {
+            answer = await _messages.SendMessageAsync(
+                roomId,
+                clientMessageId,
+                body,
+                null,
+                mentionIds: null,
+                mentionAll: false,
+                attachmentObjectId: attachment.ObjectId,
+                ct: ct).ConfigureAwait(false);
+            transient = !answer.IsOk && SendRefusal.IsTransient(answer.Status);
+        }
+        catch (Exception ex) when (RequestRejectionMapper.TryMap(ex, out OpStatus rejection))
+        {
+            transient = SendRefusal.IsTransient(rejection);
+        }
 
         // The server stores the clone under the client message id, so the preview carries that id as its object id.
         ChatAttachmentPreview clone = ChatAttachmentPreview.Create(
@@ -120,9 +142,9 @@ internal sealed class AttachmentSessionService
             attachment.ImageHeight);
         return new ChatMessageItem
         {
-            MessageId = ack.MessageId == Guid.Empty ? clientMessageId : ack.MessageId,
+            MessageId = answer is { } stored && stored.MessageId != Guid.Empty ? stored.MessageId : clientMessageId,
             RoomId = roomId,
-            RoomSeq = ack.RoomSeq,
+            RoomSeq = answer?.RoomSeq ?? 0,
             ClientMessageId = clientMessageId,
             SenderId = _state.Account.MemberId,
             SenderName = _state.Account.DisplayName,
@@ -130,8 +152,9 @@ internal sealed class AttachmentSessionService
             IsMine = true,
             Body = body,
             Attachment = clone,
-            DeliveryState = ack.IsOk ? MessageDeliveryState.Sent : MessageDeliveryState.Failed,
-            CreatedAtUtc = ack.CreatedAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(ack.CreatedAtUnixMs) : _time.GetUtcNow(),
+            DeliveryState = answer is { IsOk: true } ? MessageDeliveryState.Sent : MessageDeliveryState.Failed,
+            IsRefusalTransient = transient,
+            CreatedAtUtc = answer is { CreatedAtUnixMs: > 0 } dated ? DateTimeOffset.FromUnixTimeMilliseconds(dated.CreatedAtUnixMs) : _time.GetUtcNow(),
         };
     }
 
@@ -152,7 +175,8 @@ internal sealed class AttachmentSessionService
             || ChannelContentGate.Evaluate(room.ExternalChannel, file.ContentType, file.Data.LongLength, caption.Length) != ChannelContentVerdict.Accepted)
         {
             ChatMessageItem refused = this.Build(room.RoomId, clientMessageId, caption, quoteReply, Guid.Empty, null, false, Guid.Empty, 0, 0, isChannel: true);
-            return refused with { IsRefusedAsLate = room.IsReplyWindowClosed(_time.GetUtcNow()) };
+            bool late = room.IsReplyWindowClosed(_time.GetUtcNow());
+            return refused with { IsRefusedAsLate = late, IsRefusalTransient = !late && room.IsExternalSendUnavailable };
         }
 
         (OpStatus uploadStatus, Guid objectId) = await _objectTransfer
@@ -164,9 +188,22 @@ internal sealed class AttachmentSessionService
         }
 
         DateTimeOffset? deadline = _channelRooms.ReplyDeadlineOf(room.RoomId);
-        SendChannelMessageOutcome outcome = await _channelMessages.SendChannelMessageAsync(room.RoomId, clientMessageId, caption, objectId, [], ct).ConfigureAwait(false);
+        SendChannelMessageOutcome outcome;
+        try
+        {
+            outcome = await _channelMessages.SendChannelMessageAsync(room.RoomId, clientMessageId, caption, objectId, [], ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (RequestRejectionMapper.TryMap(ex, out OpStatus rejection))
+        {
+            ChatMessageItem refusal = this.Build(room.RoomId, clientMessageId, caption, quoteReply, objectId, file, false, Guid.Empty, 0, 0, isChannel: true);
+            return refusal with { IsRefusalTransient = SendRefusal.IsTransient(rejection) };
+        }
         ChatMessageItem sent = this.Build(room.RoomId, clientMessageId, caption, quoteReply, objectId, file, outcome.IsOk, outcome.MessageId, outcome.Seq, outcome.CreatedAtUnixMs, isChannel: true);
-        sent = sent with { IsRefusedAsLate = outcome.ReplyWindowClosed };
+        sent = sent with
+        {
+            IsRefusedAsLate = outcome.ReplyWindowClosed,
+            IsRefusalTransient = !outcome.IsOk && !outcome.ReplyWindowClosed && SendRefusal.IsTransient(outcome.Status),
+        };
         if (outcome.Status == OpStatus.Unavailable)
         {
             await _channelRooms.UpdateAsync(room.RoomId, r => r with { IsExternalSendUnavailable = true }, ct).ConfigureAwait(false);

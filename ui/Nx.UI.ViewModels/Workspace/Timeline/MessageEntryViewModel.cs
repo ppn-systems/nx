@@ -54,7 +54,13 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
             this.OpenSenderProfileCommand = new AsyncRelayCommand(() => actions.OpenSenderProfileAsync(this));
         }
 
-        if (this.Attachment is not null)
+        if (message.IsKept && message.DeliveryState != MessageDeliveryState.Sending)
+        {
+            this.SendAgainCommand = new AsyncRelayCommand(() => actions.SendAgainAsync(this));
+            this.RemoveUnsentCommand = new RelayCommand(() => actions.RemoveUnsent(this));
+        }
+
+        if (this.Attachment is not null && !message.IsKept)
         {
             this.DownloadAttachmentCommand = new AsyncRelayCommand(() => actions.DownloadAsync(this));
             this.OpenAttachmentFolderCommand = new AsyncRelayCommand(() => actions.OpenFolderAsync(this));
@@ -187,7 +193,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     public bool HasReactionPicker => this.Model.Rights.HasReactionPicker;
 
     /// <summary>True when the single quick-like button shows (no picker, message not recalled).</summary>
-    public bool ShowQuickReact => !this.HasReactionPicker && !this.IsRecalled;
+    public bool ShowQuickReact => !this.HasReactionPicker && this.HasMessageActions;
 
     /// <summary>True when the picker can be used (the channel account can send).</summary>
     public bool IsReactionPickerEnabled => this.Model.Rights.IsReactionPickerEnabled;
@@ -230,6 +236,33 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
     /// <summary>Localized bottom-right delivery pill text (<c>Sent</c>, <c>Seen</c>, or <c>Sending</c>).</summary>
     public string BottomDeliveryPillText => this.Model.Delivery.BottomPillText;
+
+    /// <summary>True when only this device holds the message.</summary>
+    public bool IsKept => this.Message.IsKept;
+
+    /// <summary>True when the row says under the bubble what became of the send; an internal note has no delivery pill.</summary>
+    public bool HasSendStatus => this.IsKept || this.Message is { IsInternalNote: true, DeliveryState: MessageDeliveryState.Failed };
+
+    /// <summary>What became of the send; empty unless <see cref="HasSendStatus"/>.</summary>
+    public string SendStatusText => this.HasSendStatus ? this.Model.Delivery.TickAccessibleName : string.Empty;
+
+    /// <summary>True when the message can be sent again or removed now.</summary>
+    public bool HasUnsentActions => this.SendAgainCommand is not null;
+
+    /// <summary>Localized send-again button label.</summary>
+    public string SendAgainActionLabel => this.Model.Labels.SendAgain;
+
+    /// <summary>Localized remove button label.</summary>
+    public string RemoveUnsentActionLabel => this.Model.Labels.RemoveUnsent;
+
+    /// <summary>True when the reply, forward and menu buttons apply: the message exists on the server and is not recalled.</summary>
+    public bool HasMessageActions => !this.IsRecalled && !this.IsKept;
+
+    /// <summary>Sends a message held on this device again; null otherwise.</summary>
+    public IRelayCommand? SendAgainCommand { get; }
+
+    /// <summary>Removes a message held on this device; null otherwise.</summary>
+    public IRelayCommand? RemoveUnsentCommand { get; }
 
     /// <summary>Pre-composed accessible summary for screen readers.</summary>
     public string AccessibleSummary => string.Create(
