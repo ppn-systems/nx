@@ -90,11 +90,13 @@ public sealed class SocketWorkspaceSessionContractTests
         ];
         Assert.Equal(expected, afterDispose);
 
+        int featureCallsBefore = h.Socket.FeatureCalls().Count();
         int callsBefore = h.Socket.ReceivedCalls().Count();
         int logBefore = h.Log.Count;
         await h.DisposeAsync().ConfigureAwait(true);
         Assert.Equal(logBefore, h.Log.Count);
         Assert.Equal(callsBefore, h.Socket.ReceivedCalls().Count());
+        Assert.Equal(featureCallsBefore, h.Socket.FeatureCalls().Count());
     }
 
     [Fact]
