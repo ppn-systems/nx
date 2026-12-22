@@ -25,7 +25,10 @@ public sealed partial class SocketWorkspaceSession : ILocalCacheWorkspaceSession
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ChatMessageItem>> LoadCachedMessagesAsync(Guid roomId, CancellationToken ct = default)
-        => _store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct);
+    {
+        _omnichannelRooms.NoteOpened(roomId);
+        return _store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct);
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationMemberItem>> LoadCachedMembersAsync(Guid roomId, CancellationToken ct = default)

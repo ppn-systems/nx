@@ -555,6 +555,8 @@ public sealed class SettingsViewModelTests
         public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
             => _inner.LoadMessagesAsync(roomId, ct);
 
+        public bool LastMessageLoadFailed(Guid roomId) => _inner.LastMessageLoadFailed(roomId);
+
         public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
             => _inner.LoadMembersAsync(roomId, ct);
 
@@ -853,6 +855,18 @@ public sealed class SettingsViewModelTests
 
         public event Action<System.Collections.Generic.IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged;
 #pragma warning restore CS0067
+
+        public event Action<Guid>? OmnichannelConversationGone
+        {
+            add { }
+            remove { }
+        }
+
+        public event Action<Guid>? OmnichannelMessagesCaughtUp
+        {
+            add { }
+            remove { }
+        }
 
         public Task<System.Collections.Generic.IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default)
             => Task.FromResult<System.Collections.Generic.IReadOnlyList<ChannelAccountNoticeItem>>([]);

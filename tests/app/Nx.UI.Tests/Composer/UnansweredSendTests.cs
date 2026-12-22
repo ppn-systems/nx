@@ -229,25 +229,95 @@ public sealed class UnansweredSendTests
         await h.OpenAsync(s_customer).ConfigureAwait(true);
         Assert.Empty(h.Rows);
         await h.Vm.SyncWorkspaceAsync().ConfigureAwait(true);
-        await h.OpenAsync(s_internal).ConfigureAwait(true);
 
+        await h.AssertKeptShowsWhileLoadingAsync(s_internal).ConfigureAwait(true);
         Assert.Equal("Xin chào", Assert.Single(h.Rows).Message.Body);
     });
 
     [Fact]
-    public Task AReloadThatHoldsTheMessage_ShowsItOnce() => RunAsync(async h =>
+    public async Task AReloadThatHoldsTheMessage_ShowsItOnceAndForgetsTheKeptOne()
+    {
+        InMemoryLocalWorkspaceStore disk = new();
+        await RunAsync(async h =>
+        {
+            h.Lose(Loss.Timeout);
+            await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
+            ChatMessageItem stored = h.Stored(h.TextSends[0].ClientMessageId, Guid.CreateVersion7(), seq: 2);
+            h.Loads(s_internal, stored);
+
+            await h.Vm.SyncWorkspaceAsync().ConfigureAwait(true);
+
+            MessageEntryViewModel row = Assert.Single(h.Rows);
+            Assert.Equal(stored.MessageId, row.MessageId);
+            Assert.False(row.IsKept);
+            Assert.Empty(await disk.LoadKeptMessagesAsync().ConfigureAwait(true));
+        }, disk).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public Task AReloadOfTheOpenRoom_KeepsTheKeptMessageOnceAndLast() => RunAsync(async h =>
     {
         h.Lose(Loss.Timeout);
         await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
-        ChatMessageItem stored = h.Stored(h.TextSends[0].ClientMessageId, Guid.CreateVersion7(), seq: 2);
-        _ = h.Session.LoadMessagesAsync(s_internal, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([stored]));
+        ChatMessageItem other = h.Stored(Guid.CreateVersion7(), Guid.CreateVersion7(), seq: 2) with { IsMine = false, Body = "trả lời" };
+        h.Loads(s_internal, other);
 
         await h.Vm.SyncWorkspaceAsync().ConfigureAwait(true);
+        await h.Vm.SyncWorkspaceAsync().ConfigureAwait(true);
 
-        MessageEntryViewModel row = Assert.Single(h.Rows);
-        Assert.Equal(stored.MessageId, row.MessageId);
-        Assert.False(row.IsKept);
+        Assert.Equal(["trả lời", "Xin chào"], h.Rows.Select(r => r.Message.Body));
+        Assert.True(h.Rows.Last().IsKept);
     });
+
+    [Fact]
+    public Task ACaughtUpRoomThatIsNotOpen_KeepsItsKeptMessage() => RunAsync(async h =>
+    {
+        await h.OpenAsync(s_customer).ConfigureAwait(true);
+        h.Lose(Loss.Connection);
+        await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
+        await h.OpenAsync(s_internal).ConfigureAwait(true);
+
+        h.Session.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_customer);
+
+        await h.AssertKeptShowsWhileLoadingAsync(s_customer).ConfigureAwait(true);
+    });
+
+    [Fact]
+    public async Task AnOfflineRestartWithNothingCached_StillShowsTheKeptMessage()
+    {
+        InMemoryLocalWorkspaceStore disk = new();
+        await RunAsync(async h =>
+        {
+            h.Lose(Loss.Connection);
+            await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
+        }, disk).ConfigureAwait(true);
+
+        Harness offline = new(disk);
+        _ = offline.Session.LoadRoomsAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<IReadOnlyList<ConversationRoomItem>>(new NetworkException("Offline.")));
+        WorkspaceViewModel vm = offline.Vm;
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.InitializeAsync().ConfigureAwait(true);
+
+            Assert.True(Assert.Single(offline.Rows).IsKept);
+        }
+    }
+
+    [Fact]
+    public async Task ARemovedRoom_TakesItsKeptMessagesWithIt()
+    {
+        InMemoryLocalWorkspaceStore disk = new();
+        await RunAsync(async h =>
+        {
+            h.Lose(Loss.Timeout);
+            await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
+
+            h.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_internal, false);
+
+            Assert.Empty(await disk.LoadKeptMessagesAsync().ConfigureAwait(true));
+        }, disk).ConfigureAwait(true);
+    }
 
     [Fact]
     public Task AMessageFromSomeoneElse_StaysAboveTheKeptOne() => RunAsync(async h =>
@@ -468,6 +538,23 @@ public sealed class UnansweredSendTests
         public Task OpenAsync(Guid roomId) => this.Vm.SelectRoomAsync(roomId);
 
         public void Answer() => this.Reply = Task.FromResult;
+
+        // Opens the room with its load still running: what shows then is what the cache kept.
+        public async Task AssertKeptShowsWhileLoadingAsync(Guid roomId)
+        {
+            TaskCompletionSource<IReadOnlyList<ChatMessageItem>> load = new();
+            _ = this.Session.LoadMessagesAsync(roomId, Arg.Any<CancellationToken>()).Returns(load.Task);
+            Task opening = this.OpenAsync(roomId);
+
+            Assert.True(Assert.Single(this.Rows).IsKept);
+
+            load.SetResult([]);
+            await opening.ConfigureAwait(true);
+        }
+
+        public void Loads(Guid roomId, params ChatMessageItem[] page)
+            => _ = this.Session.LoadMessagesAsync(roomId, Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(page));
 
         public void Lose(Loss loss, int after = 0)
         {
