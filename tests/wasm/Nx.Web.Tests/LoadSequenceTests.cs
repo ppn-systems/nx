@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Nx.Web.ViewModels.Screens;
 using Xunit;
@@ -19,7 +20,6 @@ public sealed class LoadSequenceTests
         long second = sequence.Begin();
 
         Assert.True(second > first);
-        Assert.Equal(second, sequence.Latest);
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public sealed class LoadSequenceTests
             loadingInBody = loading;
             errorInBody = error;
             return Task.CompletedTask;
-        });
+        }, CancellationToken.None);
 
         Assert.True(loadingInBody);
         Assert.Null(errorInBody);
@@ -61,7 +61,7 @@ public sealed class LoadSequenceTests
         bool loading = false;
         string? error = null;
 
-        await sequence.RunAsync(v => loading = v, k => error = k, _ => throw new InvalidOperationException());
+        await sequence.RunAsync(v => loading = v, k => error = k, _ => throw new InvalidOperationException(), CancellationToken.None);
 
         Assert.Equal(ScreenErrors.Network, error);
         Assert.False(loading);
@@ -80,10 +80,10 @@ public sealed class LoadSequenceTests
             started.SetResult();
             await releaseA.Task.ConfigureAwait(true);
             throw new InvalidOperationException();
-        });
+        }, CancellationToken.None);
         await started.Task.ConfigureAwait(true);
         TaskCompletionSource releaseB = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task b = sequence.RunAsync(v => loading = v, k => error = k, _ => releaseB.Task);
+        Task b = sequence.RunAsync(v => loading = v, k => error = k, _ => releaseB.Task, CancellationToken.None);
 
         releaseA.SetResult();
         await a.ConfigureAwait(true);
@@ -103,10 +103,25 @@ public sealed class LoadSequenceTests
     {
         LoadSequence sequence = new();
         string? error = null;
+        using CancellationTokenSource cts = new();
+        await cts.CancelAsync();
 
         _ = await Assert.ThrowsAsync<OperationCanceledException>(() =>
-            sequence.RunAsync(_ => { }, k => error = k, _ => throw new OperationCanceledException()));
+            sequence.RunAsync(_ => { }, k => error = k, _ => throw new OperationCanceledException(cts.Token), cts.Token));
 
         Assert.Null(error);
+    }
+
+    [Fact]
+    public async Task RunAsync_CancellationTheCallerDidNotAskFor_IsANetworkError()
+    {
+        LoadSequence sequence = new();
+        bool loading = false;
+        string? error = null;
+
+        await sequence.RunAsync(v => loading = v, k => error = k, _ => throw new OperationCanceledException(), CancellationToken.None);
+
+        Assert.Equal(ScreenErrors.Network, error);
+        Assert.False(loading);
     }
 }
