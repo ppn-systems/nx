@@ -182,6 +182,7 @@ internal static class WorkspaceModelMapper
                     loc)
                 : string.Empty,
             LastMessageSenderId = s.LastMessageSenderId,
+            LastMessageSeq = s.LastMessageSeq,
             LastMessagePreview = hasLastMessage
                 ? RoomPreviewText.Body(s.IsLastMessageRecalled, s.LastMessagePreview, s.LastMessageAttachment, externalChannel: null, loc)
                 : string.Empty,

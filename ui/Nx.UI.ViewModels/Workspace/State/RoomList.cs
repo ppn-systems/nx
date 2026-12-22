@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
@@ -60,7 +61,6 @@ internal sealed class RoomList : IRoomMuteStore
         ArgumentNullException.ThrowIfNull(reload);
         reload.Dispose();
         List<ConversationRoomItem> result = new(rooms.Count);
-        List<(int Index, DateTimeOffset Stamp, DateTimeOffset At)> moved = [];
         HashSet<Guid> listed = [];
         for (int i = 0; i < rooms.Count; i++)
         {
@@ -81,7 +81,7 @@ internal sealed class RoomList : IRoomMuteStore
             }
             else if (!news.IsRemoved)
             {
-                result.Add(this.Combine(reload, next, news, result.Count, moved));
+                result.Add(this.Combine(reload, next, news));
             }
         }
 
@@ -91,14 +91,6 @@ internal sealed class RoomList : IRoomMuteStore
             {
                 result.Add(added);
             }
-        }
-
-        // One list carries one activity time for its internal rooms: those with later news go above it, newest on top.
-        moved.Sort(static (a, b) => a.At.CompareTo(b.At));
-        for (int i = 0; i < moved.Count; i++)
-        {
-            (int index, DateTimeOffset stamp, DateTimeOffset at) = moved[i];
-            result[index] = result[index] with { LastActivityAtUtc = at > stamp ? at : stamp.AddTicks(i + 1) };
         }
 
         return result;
@@ -119,12 +111,7 @@ internal sealed class RoomList : IRoomMuteStore
         }
     }
 
-    private ConversationRoomItem Combine(
-        RoomReload reload,
-        ConversationRoomItem loaded,
-        RoomNews news,
-        int index,
-        List<(int Index, DateTimeOffset Stamp, DateTimeOffset At)> moved)
+    private ConversationRoomItem Combine(RoomReload reload, ConversationRoomItem loaded, RoomNews news)
     {
         ConversationRoomItem? cached = this.FindRoom(loaded.RoomId);
         ConversationRoomItem room = loaded;
@@ -142,24 +129,16 @@ internal sealed class RoomList : IRoomMuteStore
         ConversationRoomItem counted = news.Pushed is { } pushed && pushed.LastSeq >= loaded.LastSeq ? pushed : loaded;
         if (cached is not null && IsBehind(reload, counted))
         {
-            return room with
+            return WithLastMessageOf(room, cached) with
             {
                 LastSeq = cached.LastSeq,
                 LastReadSeq = Math.Max(cached.LastReadSeq, counted.LastReadSeq),
                 UnreadCount = cached.UnreadCount,
                 MentionCount = cached.MentionCount,
-                LastMessagePreview = cached.LastMessagePreview,
-                LastMessageSenderPrefix = cached.LastMessageSenderPrefix,
-                LastActivityAtUtc = cached.LastActivityAtUtc,
             };
         }
 
         this.NoteCounted(reload, counted);
-        if (news.Arrived is { } arrived && (arrived.Seq == 0 || arrived.Seq > reload.Start.GetValueOrDefault(loaded.RoomId).Seq))
-        {
-            moved.Add((index, counted.LastActivityAtUtc, arrived.At));
-        }
-
         long head = Math.Max(counted.LastSeq, news.Head);
         long read = Math.Max(counted.LastReadSeq, news.ReadSeq);
 
@@ -191,38 +170,38 @@ internal sealed class RoomList : IRoomMuteStore
             }
         }
 
-        room = room with
+        room = WithLastMessageOf(room, counted) with
         {
             LastSeq = head,
             LastReadSeq = read,
             UnreadCount = unread + newer,
             MentionCount = mentions,
-            LastMessagePreview = counted.LastMessagePreview,
-            LastMessageSenderPrefix = counted.LastMessageSenderPrefix,
-            LastActivityAtUtc = counted.LastActivityAtUtc,
         };
 
-        if (news.PreviewSeq is not { } previewSeq || previewSeq < counted.LastSeq)
+        // The pushed message wins when it is beyond everything the list knows, or is a newer snapshot of the very message
+        // the list shows (edited or recalled after the list's last message was sent).
+        if (news.PreviewSeq is not { } previewSeq || (previewSeq < counted.LastSeq && previewSeq != counted.LastMessageSeq))
         {
             return room;
         }
 
         if (news.Preview is { } message && _previewText is { } loc)
         {
-            room = WithLastMessage(room, message, loc) with { LastActivityAtUtc = counted.LastActivityAtUtc };
-        }
-        else if (cached is not null)
-        {
-            room = room with
-            {
-                LastMessagePreview = cached.LastMessagePreview,
-                LastMessageSenderPrefix = cached.LastMessageSenderPrefix,
-                LastActivityAtUtc = cached.LastActivityAtUtc,
-            };
+            return WithLastMessage(room, message, loc);
         }
 
-        return room;
+        return cached is null ? room : WithLastMessageOf(room, cached);
     }
+
+    private static ConversationRoomItem WithLastMessageOf(ConversationRoomItem room, ConversationRoomItem source)
+        => room with
+        {
+            LastMessageSeq = source.LastMessageSeq,
+            LastMessageSenderId = source.LastMessageSenderId,
+            LastMessagePreview = source.LastMessagePreview,
+            LastMessageSenderPrefix = source.LastMessageSenderPrefix,
+            LastActivityAtUtc = source.LastActivityAtUtc,
+        };
 
     // Writes a room and tells the running loads which of its facts changed.
     private void Write(int index, ConversationRoomItem next)
@@ -317,7 +296,29 @@ internal sealed class RoomList : IRoomMuteStore
             news.IsRemoved = false;
         }
 
-        _rooms.Insert(index, room);
+        _rooms.Insert(index, this.AtNewestKnownTime(room));
+    }
+
+    // An internal room opened or created here carries this device's clock, which must not order it against rooms with
+    // server times: it goes on top by the newest of those. The next list brings its own time.
+    private ConversationRoomItem AtNewestKnownTime(ConversationRoomItem room)
+    {
+        if (room.Section != WorkspaceSection.InternalChat)
+        {
+            return room;
+        }
+
+        DateTimeOffset? newest = null;
+        for (int i = 0; i < _rooms.Count; i++)
+        {
+            if (_rooms[i].Section == WorkspaceSection.InternalChat && (newest is null || _rooms[i].LastActivityAtUtc > newest))
+            {
+                newest = _rooms[i].LastActivityAtUtc;
+            }
+        }
+
+        // A millisecond, the step the local store sorts by.
+        return newest is { } at ? room with { LastActivityAtUtc = at.AddMilliseconds(1) } : room;
     }
 
     public ConversationRoomItem? FindRoom(Guid roomId) => _rooms.Find(r => r.RoomId == roomId);
@@ -505,6 +506,7 @@ internal sealed class RoomList : IRoomMuteStore
 
         bool isSeen = activeRoomId == roomId && isAtBottom;
         long previousSeq = roomIdx >= 0 ? _rooms[roomIdx].LastSeq : 0;
+        long shownSeq = roomIdx >= 0 ? _rooms[roomIdx].LastMessageSeq : 0;
         for (int i = 0; i < _reloads.Count; i++)
         {
             RoomNews news = _reloads[i].For(roomId);
@@ -514,20 +516,14 @@ internal sealed class RoomList : IRoomMuteStore
                 news.ReadSeq = Math.Max(news.ReadSeq, message.RoomSeq);
             }
 
-            // A room not held yet has no head to tell a new message from a changed old one: only an unchanged one is new.
-            if (isGenuinelyNew && (roomIdx >= 0 || message.ModSeq <= message.RoomSeq)
-                && (news.Arrived is not { } earlier || message.RoomSeq == 0 || message.RoomSeq > earlier.Seq))
-            {
-                news.Arrived = (message.RoomSeq, message.CreatedAtUtc);
-            }
-
             if (isGenuinelyNew && !message.IsMine && !isSeen)
             {
                 news.Counted.Add((message.RoomSeq, message.MentionsMe && (message.RoomSeq == 0 || message.RoomSeq > previousSeq)));
             }
 
             bool isNewest = message.RoomSeq == 0
-                || (message.RoomSeq > 0 && message.RoomSeq >= previousSeq && (news.PreviewSeq is null or long.MaxValue || message.RoomSeq >= news.PreviewSeq));
+                || (message.RoomSeq > 0 && (message.RoomSeq >= previousSeq || IsAtOrAfter(message.RoomSeq, shownSeq))
+                    && (news.PreviewSeq is null or long.MaxValue || message.RoomSeq >= news.PreviewSeq));
             if (isNewest && !isStale)
             {
                 news.Preview = message;
@@ -550,7 +546,8 @@ internal sealed class RoomList : IRoomMuteStore
             bool incrementMention = incrementUnread && message.MentionsMe && message.RoomSeq > room.LastSeq;
 
             // Pushes can arrive out of RoomSeq order: an older message must not regress the preview.
-            bool isLatest = message.RoomSeq == 0 || (message.RoomSeq > 0 && message.RoomSeq >= room.LastSeq);
+            // The head also moves with edits and reactions, so the shown message's own sequence decides where it is known.
+            bool isLatest = message.RoomSeq == 0 || (message.RoomSeq > 0 && (message.RoomSeq >= room.LastSeq || IsAtOrAfter(message.RoomSeq, room.LastMessageSeq)));
             ConversationRoomItem updated = room with
             {
                 LastSeq = Math.Max(room.LastSeq, message.RoomSeq),
@@ -563,6 +560,8 @@ internal sealed class RoomList : IRoomMuteStore
 
         return (isGenuinelyNew, roomTitle, isSuppressed);
     }
+
+    private static bool IsAtOrAfter(long seq, long shownSeq) => shownSeq > 0 && seq >= shownSeq;
 
     /// <summary>Previews the newest row left in a room after one was removed; <see langword="null"/> when none is left.</summary>
     public void ShowLastMessage(Guid roomId, long removedSeq, ChatMessageItem? last, LocalizationService loc)
@@ -587,19 +586,40 @@ internal sealed class RoomList : IRoomMuteStore
                 ? WithLastMessage(room, last, loc)
                 : room with
                 {
+                    LastMessageSeq = 0,
+                    LastMessageSenderId = Guid.Empty,
                     LastMessageSenderPrefix = string.Empty,
                     LastMessagePreview = string.Empty,
                 };
         }
     }
 
+    // An internal room previews a pushed message as a loaded list does; a customer conversation keeps its own rules.
     private static ConversationRoomItem WithLastMessage(ConversationRoomItem room, ChatMessageItem last, LocalizationService loc)
-        => room with
+    {
+        if (room.Section != WorkspaceSection.InternalChat)
         {
-            LastMessageSenderPrefix = last.IsInternalNote
-                ? loc.Get("PreviewInternalNotePrefix")
-                : (last.IsMine ? loc.Get("PreviewSelfPrefix") : last.SenderName + ": "),
-            LastMessagePreview = last.IsRecalled ? loc.Get("MessageRecalledShort") : MessageBodyDisplay.Resolve(last.Body, room.ExternalChannel, loc),
-            LastActivityAtUtc = last.CreatedAtUtc,
+            return room with
+            {
+                LastMessageSenderPrefix = last.IsInternalNote
+                    ? loc.Get("PreviewInternalNotePrefix")
+                    : RoomPreviewText.SenderPrefix(last.IsMine, last.SenderName, loc),
+                LastMessagePreview = last.IsRecalled ? loc.Get("MessageRecalledShort") : MessageBodyDisplay.Resolve(last.Body, room.ExternalChannel, loc),
+                LastActivityAtUtc = last.CreatedAtUtc,
+            };
+        }
+
+        LastMessageAttachmentKind attachment = last.Attachment is { } file
+            ? RoomPreviewRules.KindOfAttachment(file.ContentType, file.FileName)
+            : LastMessageAttachmentKind.None;
+        return room with
+        {
+            LastMessageSeq = last.RoomSeq,
+            LastMessageSenderId = last.SenderId,
+            LastMessageSenderPrefix = RoomPreviewText.SenderPrefix(last.IsMine, last.SenderName, loc),
+            LastMessagePreview = RoomPreviewText.Body(last.IsRecalled, last.Body, attachment, room.ExternalChannel, loc),
+            // A message the server has not numbered is timed by this device's clock, which must not order rooms.
+            LastActivityAtUtc = last.RoomSeq > 0 ? last.CreatedAtUtc : room.LastActivityAtUtc,
         };
+    }
 }
