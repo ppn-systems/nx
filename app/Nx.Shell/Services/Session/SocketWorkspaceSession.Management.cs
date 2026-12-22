@@ -105,11 +105,11 @@ public sealed partial class SocketWorkspaceSession
 
     /// <inheritdoc />
     public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
-        => _roomManagement.LeaveRoomAsync(roomId, ct);
+        => _roomList.RunOwnRemovalAsync(roomId, () => _roomManagement.LeaveRoomAsync(roomId, ct));
 
     /// <inheritdoc />
     public Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default)
-        => _roomManagement.DeleteRoomAsync(roomId, ct);
+        => _roomList.RunOwnRemovalAsync(roomId, () => _roomManagement.DeleteRoomAsync(roomId, ct));
 
     /// <inheritdoc />
     public Task<OpStatus> SetRoomPreferenceAsync(

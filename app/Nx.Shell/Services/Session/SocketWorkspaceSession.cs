@@ -179,6 +179,13 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     }
 
     /// <inheritdoc />
+    public event Action<Guid, bool>? RoomRemoved
+    {
+        add => _roomList.RoomRemoved += value;
+        remove => _roomList.RoomRemoved -= value;
+    }
+
+    /// <inheritdoc />
     public event Action? RateLimited
     {
         add => RateLimitRelay.Add(_socket, value);

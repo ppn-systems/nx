@@ -226,6 +226,38 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.QuickLabels.Rebuild(room);
     }
 
+    /// <summary>Redraws what a push changed about the open room, keeping the drawer page the member is on.</summary>
+    internal void ShowRoomChange(ConversationRoomItem before, ConversationRoomItem room)
+    {
+        this.ShowIdentity(room);
+        this.ShowSendState(room);
+        this.ShowPinnedAndSubtitle(room);
+        this.IsGroupOrChannel = room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel;
+        this.RoomActions.DisappearingSeconds = room.DisappearingSeconds;
+        this.CanEditActiveRoomInfo = !this.IsGroupOrChannel
+            || this.CanManageActiveRoom
+            || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0;
+        this.RoomMembers.ShowCount(room.MemberCount, _cache.ActiveMembers.Count);
+        this.Management.Load(room);
+
+        if (before.AvatarObjectId != room.AvatarObjectId)
+        {
+            this.ActiveRoomAvatarBytes = null;
+            if (room.AvatarObjectId != Guid.Empty)
+            {
+                Guid avatarRoomId = room.RoomId;
+                if (_avatars.TryGet(room.AvatarObjectId, out byte[]? memo) && memo is not null)
+                {
+                    this.ApplyActiveRoomAvatar(avatarRoomId, memo);
+                }
+                else
+                {
+                    this.RequestAvatar(room.AvatarObjectId, bytes => this.ApplyActiveRoomAvatar(avatarRoomId, bytes));
+                }
+            }
+        }
+    }
+
     /// <summary>Loads the board, the mutual groups and the avatar of <paramref name="room"/>.</summary>
     internal async Task LoadDetailsAsync(ConversationRoomItem room, CancellationToken ct)
     {
