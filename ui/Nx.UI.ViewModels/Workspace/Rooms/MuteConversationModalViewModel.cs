@@ -55,6 +55,13 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
 
+    /// <summary>True after the last mute or unmute was not saved.</summary>
+    [ObservableProperty]
+    public partial bool SaveFailed { get; set; }
+
+    // Changes on every open and close, so a late answer never closes a later dialog.
+    private int _dialog;
+
     /// <summary>Selected mute duration index (<c>0</c>=1h, <c>1</c>=4h, <c>2</c>=8AM, <c>3</c>=Until on).</summary>
     [ObservableProperty]
     public partial int SelectedOptionIndex { get; set; }
@@ -70,24 +77,35 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
 
         if (RoomMuteState.IsActive(room, _time.GetUtcNow()))
         {
-            OpStatus status = await _session
-                .SetRoomPreferenceAsync(room.RoomId, room.IsPinned, 0L, room.IsHidden)
+            this.SaveFailed = false;
+            OpStatus status = await SaveCall
+                .RunAsync(() => _session.SetRoomPreferenceAsync(room.RoomId, room.IsPinned, 0L, room.IsHidden), OpStatus.Unavailable)
                 .ConfigureAwait(true);
 
             if (status == OpStatus.Ok)
             {
                 _applyMuteChange(room with { MutedUntilUtc = null, IsMuted = false });
             }
+            else
+            {
+                this.SaveFailed = _room.ActiveRoom?.RoomId == room.RoomId;
+            }
 
             return;
         }
 
+        this.SaveFailed = false;
         this.SelectedOptionIndex = 0;
+        _dialog++;
         this.IsOpen = true;
     }
 
     [RelayCommand]
-    private void Close() => this.IsOpen = false;
+    private void Close()
+    {
+        _dialog++;
+        this.IsOpen = false;
+    }
 
     [RelayCommand]
     private void SelectOption(int index) => this.SelectedOptionIndex = index;
@@ -112,14 +130,23 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
         };
         long mutedUntilMs = this.SelectedOptionIndex == 3 ? -1L : mutedUntilUtc.ToUnixTimeMilliseconds();
 
-        OpStatus status = await _session
-            .SetRoomPreferenceAsync(room.RoomId, room.IsPinned, mutedUntilMs, room.IsHidden)
+        int dialog = _dialog;
+        this.SaveFailed = false;
+        OpStatus status = await SaveCall
+            .RunAsync(() => _session.SetRoomPreferenceAsync(room.RoomId, room.IsPinned, mutedUntilMs, room.IsHidden), OpStatus.Unavailable)
             .ConfigureAwait(true);
 
-        this.IsOpen = false;
         if (status == OpStatus.Ok)
         {
             _applyMuteChange(room with { MutedUntilUtc = mutedUntilUtc, IsMuted = true });
+            if (dialog == _dialog)
+            {
+                this.IsOpen = false;
+            }
+        }
+        else
+        {
+            this.SaveFailed = _room.ActiveRoom?.RoomId == room.RoomId;
         }
     }
 

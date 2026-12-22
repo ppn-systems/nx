@@ -26,6 +26,7 @@
                 </Border>
                 <StackPanel Margin="16" Spacing="10">
                     <TextBlock Text="{Binding L.NotifyLevelModalPrompt}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                     <Button Command="{Binding SelectLevelCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
                         <Button.CommandParameter><nxc:NotifyLevel>Default</nxc:NotifyLevel></Button.CommandParameter>
                         <Grid ColumnDefinitions="*,Auto">

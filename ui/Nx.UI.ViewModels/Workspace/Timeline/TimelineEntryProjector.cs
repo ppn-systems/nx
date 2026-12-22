@@ -58,7 +58,7 @@ internal static class TimelineEntryProjector
         for (int i = messages.Count - 1; i >= 0; i--)
         {
             ChatMessageItem candidate = messages[i];
-            if (!candidate.IsSystem && candidate.IsMine && !candidate.IsInternalNote)
+            if (!candidate.IsSystem && !candidate.IsKept && candidate.IsMine && !candidate.IsInternalNote)
             {
                 lastOutgoingMessageId = candidate.MessageId;
                 break;
@@ -184,9 +184,9 @@ internal static class TimelineEntryProjector
                     isLastInGroup || msg.IsEdited || msg.IsPinned || isStarred),
                 new MessageRowRights(
                     room.RoomId,
-                    MessageActionPolicy.CanEdit(room, msg),
-                    MessageActionPolicy.CanRecall(room, msg, context.NowUtc, context.RecallAuthority),
-                    ReactionBarBuilder.OffersPicker(room, msg),
+                    !msg.IsKept && MessageActionPolicy.CanEdit(room, msg),
+                    !msg.IsKept && MessageActionPolicy.CanRecall(room, msg, context.NowUtc, context.RecallAuthority),
+                    !msg.IsKept && ReactionBarBuilder.OffersPicker(room, msg),
                     !room.IsExternalSendUnavailable && GroupConversationPolicy.AllowsReaction(room),
                     room is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true },
                     room.IsOverseeReadOnly,
@@ -275,6 +275,8 @@ internal static class TimelineEntryProjector
                 MessageDeliveryState.Seen => DeliveryTickKind.Delivered,
                 MessageDeliveryState.Failed => DeliveryTickKind.Alert,
                 MessageDeliveryState.PartiallySent => DeliveryTickKind.Alert,
+                MessageDeliveryState.NotConfirmed => DeliveryTickKind.Alert,
+                MessageDeliveryState.Sending => DeliveryTickKind.None,
                 _ => DeliveryTickKind.Sent,
             }
             : DeliveryTickKind.None;
@@ -284,7 +286,9 @@ internal static class TimelineEntryProjector
         {
             MessageDeliveryState.Seen => labels.DeliverySeen,
             MessageDeliveryState.Sent => labels.DeliverySent,
-            MessageDeliveryState.Failed => labels.DeliverySending,
+            MessageDeliveryState.Failed => labels.DeliveryFailed,
+            MessageDeliveryState.NotConfirmed => labels.DeliveryNotConfirmed,
+            MessageDeliveryState.Sending => labels.DeliverySending,
             MessageDeliveryState.PartiallySent => labels.DeliveryPartiallySent,
             _ => labels.DeliverySent,
         };

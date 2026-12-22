@@ -71,6 +71,19 @@ public sealed class RoomStatePrependedRowsTests
     }
 
     [Fact]
+    public void AnOlderPageWithTheOriginalOfAKeptMessage_ShowsItOnce()
+    {
+        CacheHandle cache = CacheHandle.Create(Msg(3));
+        Guid clientMessageId = Guid.CreateVersion7();
+        cache.Keep(new OutgoingMessage(s_room, clientMessageId, "giữ"), Msg(0, mine: true) with { DeliveryState = MessageDeliveryState.NotConfirmed });
+
+        Assert.True(cache.Prepend(Msg(1, mine: true) with { ClientMessageId = clientMessageId }));
+
+        Assert.Equal([1L, 3L], cache.Seqs());
+        Assert.False(cache.IsKept(clientMessageId));
+    }
+
+    [Fact]
     public void PrependOlderMessages_MergesByMessageId_AndLeavesRoomStateUntouched()
     {
         CacheHandle cache = CacheHandle.Create(Msg(1), Msg(2), Msg(3));
@@ -238,6 +251,14 @@ public sealed class RoomStatePrependedRowsTests
             _ = s_type.GetMethod("SetRoomMessages")!.Invoke(handle._cache, [s_room, messages.ToList()]);
             return handle;
         }
+
+        public void Keep(OutgoingMessage message, ChatMessageItem result)
+        {
+            ChatMessageItem row = (ChatMessageItem)s_type.GetMethod("Settle")!.Invoke(_cache, [message, result])!;
+            _ = this.Append(row);
+        }
+
+        public bool IsKept(Guid clientMessageId) => (bool)s_type.GetMethod("IsKept")!.Invoke(_cache, [clientMessageId])!;
 
         public ConversationRoomItem Room() => (ConversationRoomItem)s_type.GetMethod("FindRoom")!.Invoke(_cache, [s_room])!;
 

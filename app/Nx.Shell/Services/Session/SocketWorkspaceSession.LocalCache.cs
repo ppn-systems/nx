@@ -47,6 +47,18 @@ public sealed partial class SocketWorkspaceSession : ILocalCacheWorkspaceSession
         => _store.SaveDraftAsync(roomId, draft, ct);
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<KeptMessage>> LoadKeptMessagesAsync(CancellationToken ct = default)
+        => _store.LoadKeptMessagesAsync(ct);
+
+    /// <inheritdoc />
+    public Task SaveKeptMessageAsync(KeptMessage kept, CancellationToken ct = default)
+        => _store.SaveKeptMessageAsync(kept, ct);
+
+    /// <inheritdoc />
+    public Task RemoveKeptMessageAsync(Guid roomId, Guid clientMessageId, CancellationToken ct = default)
+        => _store.RemoveKeptMessageAsync(roomId, clientMessageId, ct);
+
+    /// <inheritdoc />
     public Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default)
         => _store.LoadSavedAttachmentPathsAsync(ct);
 

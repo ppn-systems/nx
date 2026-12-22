@@ -92,7 +92,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _attachments = attachments;
         _clipboardTextWriter = clipboardTextWriter;
         _onIncomingNotificationCandidate = onIncomingNotificationCandidate;
-        _forwarder = new MessageForwarder(_session, _cache, _room, labels, _loc, this.AppendOrReplaceMessage);
+        _forwarder = new MessageForwarder(_session, _cache, _room, labels, _loc, _time, this.AppendOrReplaceMessage);
         _rowActions = new MessageRowActions(this, _attachments, _forwarder, onOpenMemberProfile);
         _arrivals.PropertyChanged += this.OnArrivalsChanged;
         _navigation.PropertyChanged += (_, _) => this.NoticeWhatIsSeen();
@@ -110,7 +110,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _time,
             roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? cached) ? OldestSequencedSeq(cached) : null,
             this.ApplyOlderHistory);
-        this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null, this.JumpToMessage, _attachments.DownloadObjectAsync, this.OpenPhotoViewer, openExternalUri, () => _room.IsActiveRoomSharingBlocked,
+        this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, this.ServerRows, this.JumpToMessage, _attachments.DownloadObjectAsync, this.OpenPhotoViewer, openExternalUri, () => _room.IsActiveRoomSharingBlocked,
             new SharedMediaItemActions(
                 _loc,
                 copyText: clipboardTextWriter is null ? null : this.CopyMessageTextCoreAsync,
@@ -134,7 +134,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _room,
             _attachments.FilePicker,
             clipboardImageWriter,
-            roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null,
+            this.ServerRows,
             this.ApplyPhotoReactions,
             _forwarder.Open);
         this.PhotoViewer = _photoViewer.Viewer;
@@ -388,6 +388,64 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _ = _cache.ToggleMessageStarred(messageId);
         ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
         if (room is not null)
+        {
+            this.RebuildTimeline(room);
+        }
+    }
+
+    // Shared media and the photo viewer act on messages the server has; a message held on this device is not one.
+    private List<ChatMessageItem>? ServerRows(Guid roomId)
+        => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) && messages is not null
+            ? messages.FindAll(static m => !m.IsKept)
+            : null;
+
+    /// <summary>Sends a message held on this device again, under the client message id it already has.</summary>
+    internal async Task SendAgainAsync(Guid clientMessageId)
+    {
+        // Until the session knows what kind of room it is, a repeat could take the wrong route: the row stays.
+        if (!_session.IsRoomKindKnown(_cache.KeptRoomOf(clientMessageId))
+            || !_cache.TryBeginSendAgain(clientMessageId, out OutgoingMessage? message)
+            || message is null)
+        {
+            return;
+        }
+
+        this.ShowRoomRows(message.RoomId);
+        ChatMessageItem result = await message.SendAsync(_session, _time, repeat: true).ConfigureAwait(true);
+
+        // Nothing is left to do when the server's copy arrived meanwhile or the room was removed. A room that is
+        // only missing from a list for the moment still has its row settled.
+        if (_disposed || !_cache.IsKept(clientMessageId))
+        {
+            return;
+        }
+
+        if (result is { DeliveryState: MessageDeliveryState.Failed, IsRefusalTransient: false }
+            && _cache.FindRoom(message.RoomId) is { IsStranger: true }
+            && _room.ActiveRoomId == message.RoomId)
+        {
+            _room.MarkStrangerMessageBlocked();
+        }
+
+        if (_cache.Settle(message, result) is { } row)
+        {
+            this.AppendOrReplaceMessage(message.RoomId, row);
+        }
+    }
+
+    /// <summary>Removes a message held on this device.</summary>
+    internal void RemoveUnsent(Guid roomId, Guid clientMessageId)
+    {
+        if (_cache.IsKept(clientMessageId) && _cache.RemoveMessageLocal(roomId, clientMessageId, _loc))
+        {
+            this.ShowRoomRows(roomId);
+            this.ListInvalidated?.Invoke();
+        }
+    }
+
+    private void ShowRoomRows(Guid roomId)
+    {
+        if (_room.ActiveRoomId == roomId && _cache.FindRoom(roomId) is { } room)
         {
             this.RebuildTimeline(room);
         }

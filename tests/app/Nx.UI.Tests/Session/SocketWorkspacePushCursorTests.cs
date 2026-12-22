@@ -304,6 +304,12 @@ public sealed class SocketWorkspacePushCursorTests
 
         public Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default) => this.Inner.SaveDraftAsync(roomId, draft, ct);
 
+        public Task<IReadOnlyList<KeptMessage>> LoadKeptMessagesAsync(CancellationToken ct = default) => this.Inner.LoadKeptMessagesAsync(ct);
+
+        public Task SaveKeptMessageAsync(KeptMessage kept, CancellationToken ct = default) => this.Inner.SaveKeptMessageAsync(kept, ct);
+
+        public Task RemoveKeptMessageAsync(Guid roomId, Guid clientMessageId, CancellationToken ct = default) => this.Inner.RemoveKeptMessageAsync(roomId, clientMessageId, ct);
+
         public Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default) => this.Inner.LoadSavedAttachmentPathsAsync(ct);
 
         public Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default) => this.Inner.SetSavedAttachmentPathAsync(messageId, localPath, ct);

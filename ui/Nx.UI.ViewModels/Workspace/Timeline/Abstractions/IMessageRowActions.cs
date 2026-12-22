@@ -14,6 +14,12 @@ public interface IMessageRowActions
     /// <summary>True when a sender profile can be opened.</summary>
     bool CanOpenSenderProfile { get; }
 
+    /// <summary>Sends a message held on this device again.</summary>
+    Task SendAgainAsync(MessageEntryViewModel row);
+
+    /// <summary>Removes a message held on this device.</summary>
+    void RemoveUnsent(MessageEntryViewModel row);
+
     /// <summary>Starts a quote reply.</summary>
     void Reply(MessageEntryViewModel row);
 

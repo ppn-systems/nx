@@ -11,6 +11,7 @@ using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
+using Nx.Socket.Connection;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
@@ -45,18 +46,28 @@ internal sealed class ChatMessageSendService(
         ArgumentNullException.ThrowIfNull(mentionIds);
         Guid[] mentions = mentionIds.Count == 0 ? [] : [.. mentionIds];
 
-        SendMessageOutcome outcome = await messages.SendMessageAsync(
-            roomId,
-            clientMessageId,
-            body,
-            quoteReply?.TargetMessageId,
-            mentions,
-            mentionAll: mentionAll,
-            ct: ct).ConfigureAwait(false);
+        SendMessageOutcome outcome;
+        try
+        {
+            outcome = await messages.SendMessageAsync(
+                roomId,
+                clientMessageId,
+                body,
+                quoteReply?.TargetMessageId,
+                mentions,
+                mentionAll: mentionAll,
+                ct: ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (RequestRejectionMapper.TryMap(ex, out OpStatus rejection))
+        {
+            ChatMessageItem refusal = this.BuildSent(roomId, clientMessageId, body, quoteReply, false, false, Guid.Empty, 0, 0, mentions, mentionAll);
+            return refusal with { IsRefusalTransient = SendRefusal.IsTransient(rejection) };
+        }
 
         ChatMessageItem sent = this.BuildSent(
             roomId, clientMessageId, body, quoteReply, false, outcome.IsOk, outcome.MessageId, outcome.RoomSeq,
             outcome.CreatedAtUnixMs, mentions, mentionAll);
+        sent = sent with { IsRefusalTransient = !outcome.IsOk && SendRefusal.IsTransient(outcome.Status) };
         if (outcome.IsOk)
         {
             await this.CacheSentAsync(roomId, sent, ct).ConfigureAwait(false);
@@ -85,14 +96,27 @@ internal sealed class ChatMessageSendService(
         }
 
         DateTimeOffset? deadline = channelRooms.ReplyDeadlineOf(roomId);
-        SendChannelMessageOutcome outcome = isInternalNote
-            ? await channelMessages.AddInternalNoteAsync(roomId, clientMessageId, body, ct).ConfigureAwait(false)
-            : await channelMessages.SendChannelMessageAsync(roomId, clientMessageId, body, null, mentions, ct).ConfigureAwait(false);
+        SendChannelMessageOutcome outcome;
+        try
+        {
+            outcome = isInternalNote
+                ? await channelMessages.AddInternalNoteAsync(roomId, clientMessageId, body, ct).ConfigureAwait(false)
+                : await channelMessages.SendChannelMessageAsync(roomId, clientMessageId, body, null, mentions, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (RequestRejectionMapper.TryMap(ex, out OpStatus rejection))
+        {
+            ChatMessageItem refusal = this.BuildSent(roomId, clientMessageId, body, quoteReply, isInternalNote, false, Guid.Empty, 0, 0, [], false);
+            return refusal with { IsRefusalTransient = SendRefusal.IsTransient(rejection) };
+        }
 
         ChatMessageItem sent = this.BuildSent(
             roomId, clientMessageId, body, quoteReply, isInternalNote, outcome.IsOk, outcome.MessageId, outcome.Seq,
             outcome.CreatedAtUnixMs, [], false);
-        sent = sent with { IsRefusedAsLate = outcome.ReplyWindowClosed };
+        sent = sent with
+        {
+            IsRefusedAsLate = outcome.ReplyWindowClosed,
+            IsRefusalTransient = !outcome.IsOk && !outcome.ReplyWindowClosed && SendRefusal.IsTransient(outcome.Status),
+        };
 
         if (!isInternalNote && outcome.Status == OpStatus.Unavailable)
         {

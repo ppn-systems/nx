@@ -4,11 +4,11 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
-using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -97,20 +97,7 @@ public sealed class ContactsAndStrangersTests
                 Assert.Contains(vm.ConversationList.Conversations, c => c.Title == "Kế hoạch Quý mới");
 
                 // 6. Privacy setting AllowStrangerMessages syncs with workspace session.
-                InMemoryUserPreferencesStore prefsStore = new();
-                SettingsViewModel settings = new(
-                    _loc,
-                    prefsStore,
-                    new SimulatedStorageUsageService(_time),
-                    _time,
-                    static () => 0,
-                    static () => Task.CompletedTask,
-                    new InMemoryStartupRegistrationService());
-                settings.PreferencesChanged += p => _ = vm.SetAllowStrangerMessagesPreferenceAsync(p.AllowStrangerMessages);
-                settings.AllowStrangerMessages = false;
-
-                UserPreferences saved = await prefsStore.LoadAsync().ConfigureAwait(true);
-                Assert.False(saved.AllowStrangerMessages);
+                Assert.Equal(OpStatus.Ok, await vm.SetAllowStrangerMessagesPreferenceAsync(false).ConfigureAwait(true));
                 Assert.False(session.AllowStrangerMessages);
             }
         }
