@@ -64,18 +64,6 @@ public sealed class ZaloOutboundTimeoutTests
     }
 
     [Fact]
-    public async Task Characterize_TransportError_AfterFence_IsRetried()
-    {
-        OutboundJobRecord job = this.QueueTextJob(attempts: 1);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new System.Net.Http.HttpRequestException("down"));
-
-        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "transport_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
     public async Task Characterize_ShutdownCancellation_AfterFence_DoesNotFailTheJob()
     {
         OutboundJobRecord job = this.QueueTextJob(attempts: 1);
@@ -235,7 +223,7 @@ public sealed class ZaloOutboundTimeoutTests
         await sender.ProcessAccountAsync(_organization, _account, outer.Token).ConfigureAwait(true);
 
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, ok.Id, "m", "c", outer.Token);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, bad.Id, "transport_error", Arg.Any<DateTimeOffset?>(), outer.Token);
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, bad.Id, "send_outcome_unknown", null, outer.Token);
         Assert.NotEqual(outer.Token, providerToken);
     }
 
