@@ -50,7 +50,7 @@ public sealed class ConversationMarkerService : IConversationMarkerService
         CallerAccessGuard guard,
         IOmnichannelRealtimeNotifier realtime,
         ILogger logger,
-        TimeProvider? time = null)
+        TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(markers);
         ArgumentNullException.ThrowIfNull(conversations);
@@ -58,6 +58,7 @@ public sealed class ConversationMarkerService : IConversationMarkerService
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(realtime);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(time);
 
         _markers = markers;
         _conversations = conversations;
@@ -65,7 +66,7 @@ public sealed class ConversationMarkerService : IConversationMarkerService
         _guard = guard;
         _realtime = realtime;
         _logger = logger;
-        _time = time ?? TimeProvider.System;
+        _time = time;
     }
 
     /// <inheritdoc />

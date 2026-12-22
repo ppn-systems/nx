@@ -169,7 +169,7 @@ public sealed class WireInputValidationTests
     [Fact]
     public async Task UpdateOwnProfileAsync_WithUndefinedGender_ReturnsInvalid_AndUnspecifiedIsNotInvalid()
     {
-        MemberAccountService accounts = new(_identity, _identity, _identity, _identity, _realtime, _time, _storage);
+        MemberAccountService accounts = new(_identity, _identity, _identity, _identity, _realtime, _time, _storage, new InMemoryPushDeviceRegistry());
 
         MemberProfileOutcome bad = await accounts
             .UpdateOwnProfileAsync(Ctx(_organization, _alice), new UpdateOwnProfileCommand { DisplayName = "Alice", Gender = (MemberGender)9 })
@@ -187,7 +187,7 @@ public sealed class WireInputValidationTests
     [InlineData(99)]
     public async Task RequestUploadAsync_WithPurposeZeroOrUndefined_ReturnsInvalid(int purpose)
     {
-        StorageService storage = new(_storage, _chat, _chat, _identity, new HmacKeccakStorageTicketSigner("unit-test-storage-secret-key-2026"), _time, "http://127.0.0.1:8080");
+        StorageService storage = new(_storage, _chat, _chat, _identity, new HmacKeccakStorageTicketSigner("unit-test-storage-secret-key-2026"), _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
 
         RequestObjectUploadOutcome outcome = await storage
             .RequestUploadAsync(

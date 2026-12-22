@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Codec.DataFrames;
 using Nalix.Codec.Pooling;
@@ -18,6 +19,7 @@ using Nalix.Codec.Security.Hashing;
 using Npgsql;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
 using Nx.Contracts.Common;
@@ -268,7 +270,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             _realtime,
             TimeProvider.System,
             s_sweepInterval,
-            NullLogger.Instance);
+            NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
         using CancellationTokenSource stop = new();
         Task running = worker.RunAsync(stop.Token);
 
@@ -487,7 +489,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             _realtime,
             _time,
             s_sweepInterval,
-            NullLogger.Instance);
+            NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
 
     private OmnichannelEventRelay CreateRelay()
         => new(_stores!.Accounts, _stores.Commands, _stores.Messages, new IdleListener(), _realtime, _stores.Markers, NullLogger.Instance);
@@ -648,7 +650,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             {
                 TestPbkdf2Config.EnsureFastIterations();
                 MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime, _time);
-                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time);
+                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
                 OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _identityStore,
@@ -658,7 +660,9 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                     permissionResolver,
                     realtime,
                     _time,
-                    NullLogger<IdentitySessionService>.Instance);
+                    NullLogger<IdentitySessionService>.Instance,
+                    new InMemoryPushDeviceRegistry(),
+                    _identityStore);
                 return new IdentityServices
                 {
                     Sessions = service,
@@ -674,7 +678,9 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 notifier,
                 _time,
                 NullLogger<OmnichannelService>.Instance,
-                new RoutingStores { Settings = routing, Availability = routing, AutoAssign = routing, Queue = routing }),
+                new RoutingStores { Settings = routing, Availability = routing, AutoAssign = routing, Queue = routing },
+                null,
+                new InMemoryOmnichannelStore()),
             omniAudienceResolver: new EveryoneAudienceResolver());
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
@@ -790,7 +796,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher,
                 _time,
                 TimeSpan.FromMinutes(30),
-                NullLogger.Instance);
+                NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
             Assert.Equal(1, await worker.ProcessOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true));
 
             ChannelMessageEvent message = await agentMessage.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);

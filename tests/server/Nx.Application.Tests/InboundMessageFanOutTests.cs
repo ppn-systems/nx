@@ -199,20 +199,6 @@ public sealed class InboundMessageFanOutTests
     }
 
     [Fact]
-    public async Task PublishCommitted_NullRoutingAndNullInbox_StillPublishesMessageAndSummary_AndSkipsContact()
-    {
-        ApplyInboundResult result = this.Arrange(contactChanged: true);
-        InboundMessageFanOut fanOut = new(this._conversations, this._messages, this._realtime, NullLogger.Instance);
-
-        await fanOut.PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
-
-        await this._realtime.Received(1).PublishChannelMessageAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await this._realtime.Received(1).PublishConversationChangedAsync(this._organization, Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await this._realtime.DidNotReceiveWithAnyArgs().PublishChannelContactChangedAsync(default, default!, default!, default).ConfigureAwait(true);
-        Assert.Empty(this._routing.ReceivedCalls());
-    }
-
-    [Fact]
     public async Task PublishCommitted_EveryPortCallCarriesTheCallersOrganization()
     {
         ApplyInboundResult result = this.Arrange(contactChanged: true);
@@ -235,10 +221,12 @@ public sealed class InboundMessageFanOutTests
     [Fact]
     public void Constructor_NullRequiredPort_Throws()
     {
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(null!, this._messages, this._realtime, NullLogger.Instance));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, null!, this._realtime, NullLogger.Instance));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, null!, NullLogger.Instance));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, null!));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(null!, this._messages, this._realtime, NullLogger.Instance, this._routing, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, null!, this._realtime, NullLogger.Instance, this._routing, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, null!, NullLogger.Instance, this._routing, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, null!, this._routing, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, NullLogger.Instance, null!, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, NullLogger.Instance, this._routing, null!));
     }
 
     private InboundMessageFanOut Create()

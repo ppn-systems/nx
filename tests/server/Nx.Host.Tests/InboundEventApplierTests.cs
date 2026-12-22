@@ -253,5 +253,5 @@ public sealed class InboundEventApplierTests
         };
 
     private InboundEventProcessor Processor()
-        => new(_events, new InboundEventApplier(_inboundMessages, _media, TimeProvider.System, _logger), _logger, _fanOut);
+        => new(_events, new InboundEventApplier(_inboundMessages, _media, TimeProvider.System, _logger), _logger, _fanOut, InboundRetryPolicy.Default);
 }

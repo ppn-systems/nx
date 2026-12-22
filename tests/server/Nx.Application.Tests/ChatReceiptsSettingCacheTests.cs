@@ -65,7 +65,7 @@ public sealed class ChatReceiptsSettingCacheTests
         _ = _organizations.GetOrganizationAsync(Arg.Any<OrganizationId>(), Arg.Any<CancellationToken>())
             .Returns(call => _identity.GetOrganizationAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<CancellationToken>(1)));
         _cache = new ChatReceiptsSettingCache(_organizations, _time, s_ttl);
-        _presence = new RoomPresenceService(_rooms, _access, _members, _organizations, _notifier, _cache);
+        _presence = new RoomPresenceService(_rooms, _access, _members, _notifier, _cache);
     }
 
     [Fact]
@@ -172,17 +172,6 @@ public sealed class ChatReceiptsSettingCacheTests
         await this.AdvanceAsync(harness, 1).ConfigureAwait(true);
 
         Assert.Equal(1, harness.Presence.Receipts);
-    }
-
-    [Fact]
-    public async Task MarkRoomRead_WithoutCache_UsesSingleFallbackReadPerReceipt()
-    {
-        ReceiptHarness harness = this.CreateReceiptHarness(null);
-
-        await this.AdvanceAsync(harness, 1).ConfigureAwait(true);
-
-        Assert.Equal(1, harness.Presence.Receipts);
-        _ = await _organizations.Received(1).GetOrganizationAsync(_organization, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -308,7 +297,7 @@ public sealed class ChatReceiptsSettingCacheTests
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ChatReceiptsSettingCache(_organizations, _time, TimeSpan.FromSeconds(-1)));
     }
 
-    private ReceiptHarness CreateReceiptHarness(ChatReceiptsSettingCache? cache)
+    private ReceiptHarness CreateReceiptHarness(ChatReceiptsSettingCache cache)
     {
         (RoomId room, MemberId caller) = this.SeedRoom();
         RecordingNotifier presence = new();
@@ -319,9 +308,8 @@ public sealed class ChatReceiptsSettingCacheTests
             Substitute.For<IChatRealtimeNotifier>(),
             _time,
             NullLogger.Instance,
-            null,
+            new InMemoryStorageObjectStore(),
             new InMemorySendPrecheckStore(_chat, _chat, _identity),
-            _organizations,
             presence,
             cache);
         MemberId peer = _chat.ListRoomMembersAsync(_organization, room).GetAwaiter().GetResult()

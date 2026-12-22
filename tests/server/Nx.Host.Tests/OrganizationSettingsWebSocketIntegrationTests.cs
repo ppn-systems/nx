@@ -13,6 +13,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Codec.Security.Hashing;
+using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -112,6 +113,7 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
             MaxConnections = 128,
         };
 
+        ChatReceiptsSettingCache receiptsCache = new(_identityStore, _time, ChatReceiptsSettingCache.DefaultTimeToLive);
         _runtime = Startup.BuildHost(
             options,
             NullLogger.Instance,
@@ -119,7 +121,7 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
             {
                 TestPbkdf2Config.EnsureFastIterations();
                 MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime, _time);
-                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time);
+                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
                 OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _identityStore,
@@ -129,7 +131,9 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
                     permissionResolver,
                     realtime,
                     _time,
-                    NullLogger<IdentitySessionService>.Instance);
+                    NullLogger<IdentitySessionService>.Instance,
+                    new InMemoryPushDeviceRegistry(),
+                    _identityStore);
                 return new IdentityServices
                 {
                     Sessions = service,
@@ -139,9 +143,9 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            organizationSettingsFactory: () => new OrganizationSettingsService(_identityStore, _time),
+            organizationSettingsFactory: () => new OrganizationSettingsService(_identityStore, _time, receiptsCache),
             auditLogService: new AuditLogService(_identityStore),
-            chatPresenceFactory: (realtime, presence) => ChatComposition.CreateChatServices(
+            chatFactory: (realtime, presence) => ChatComposition.CreateChatServices(
                 new ChatStores
                 {
                     Rooms = _chatStore,
@@ -164,9 +168,9 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
                 realtime,
                 _time,
                 NullLogger.Instance,
-                null,
-                _identityStore,
-                presence),
+                new InMemoryStorageObjectStore(),
+                presence,
+                receiptsCache),
             storageService: new Nx.Application.Storage.StorageService(
                 _storageStore,
                 _chatStore,
@@ -174,7 +178,9 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
                 _identityStore,
                 new Nx.Infrastructure.Storage.HmacKeccakStorageTicketSigner("ws-test-storage-secret-2026"),
                 _time,
-                "http://127.0.0.1:8080"));
+                "http://127.0.0.1:8080",
+                new Nx.Application.Storage.MediaAccess(new InMemoryOmnichannelStore(), new InMemoryRoutingStore(new InMemoryOmnichannelStore(), _time)),
+                null));
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();

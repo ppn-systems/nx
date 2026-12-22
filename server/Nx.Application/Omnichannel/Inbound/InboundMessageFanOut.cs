@@ -23,8 +23,8 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
     private readonly IMessageStore _messages;
     private readonly IOmnichannelRealtimeNotifier _realtime;
     private readonly ILogger _logger;
-    private readonly IRoutingService? _routing;
-    private readonly IInboxQueryStore? _inbox;
+    private readonly IRoutingService _routing;
+    private readonly IInboxQueryStore _inbox;
 
     /// <summary>Initializes a new <see cref="InboundMessageFanOut"/>.</summary>
     public InboundMessageFanOut(
@@ -32,13 +32,15 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         IMessageStore messages,
         IOmnichannelRealtimeNotifier realtime,
         ILogger logger,
-        IRoutingService? routing = null,
-        IInboxQueryStore? inbox = null)
+        IRoutingService routing,
+        IInboxQueryStore inbox)
     {
         ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(realtime);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(routing);
+        ArgumentNullException.ThrowIfNull(inbox);
 
         _conversations = conversations;
         _messages = messages;
@@ -80,11 +82,6 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         Justification = "A routing failure must not stop inbound processing; the routing worker retries queued conversations.")]
     private async Task RouteAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct)
     {
-        if (_routing is null)
-        {
-            return;
-        }
-
         try
         {
             _ = await _routing.RouteConversationAsync(organizationId, result.ConversationId, ct).ConfigureAwait(false);
@@ -149,11 +146,6 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         Justification = "Realtime push is best-effort; clients converge through GetContact.")]
     private async Task PublishContactAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct)
     {
-        if (_inbox is null)
-        {
-            return;
-        }
-
         try
         {
             ConversationRecord? conversation = await _conversations

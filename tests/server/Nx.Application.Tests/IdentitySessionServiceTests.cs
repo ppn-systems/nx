@@ -346,7 +346,7 @@ public sealed class IdentitySessionServiceTests
             this.Time = new FakeTimeProvider(start);
             ConnectionAuthThrottle authThrottle = new();
             MemberPermissionResolver permissionResolver = new(this.Store, this.Store, this.Store, this.Realtime, this.Time);
-            this.Accounts = new MemberAccountService(this.Store, this.Store, this.Store, this.Store, this.Realtime, this.Time);
+            this.Accounts = new MemberAccountService(this.Store, this.Store, this.Store, this.Store, this.Realtime, this.Time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
             this.Service = new IdentitySessionService(
                 this.Store,
                 this.Store,
@@ -355,7 +355,7 @@ public sealed class IdentitySessionServiceTests
                 permissionResolver,
                 this.Realtime,
                 this.Time,
-                NullLogger<IdentitySessionService>.Instance);
+                NullLogger<IdentitySessionService>.Instance, new InMemoryPushDeviceRegistry(), this.Store);
         }
 
         public async Task<(OrganizationId OrganizationId, MemberId MemberId)> SeedProvisionedMemberAsync(

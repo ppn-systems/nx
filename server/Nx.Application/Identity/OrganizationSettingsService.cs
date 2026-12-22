@@ -21,13 +21,14 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
 {
     private readonly IOrganizationStore _store;
     private readonly TimeProvider _time;
-    private readonly ChatReceiptsSettingCache? _receiptsCache;
+    private readonly ChatReceiptsSettingCache _receiptsCache;
 
     /// <summary>Initializes a new <see cref="OrganizationSettingsService"/>.</summary>
-    public OrganizationSettingsService(IOrganizationStore store, TimeProvider time, ChatReceiptsSettingCache? receiptsCache = null)
+    public OrganizationSettingsService(IOrganizationStore store, TimeProvider time, ChatReceiptsSettingCache receiptsCache)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(receiptsCache);
 
         _store = store;
         _time = time;
@@ -64,7 +65,7 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
         }
         finally
         {
-            _receiptsCache?.Invalidate(context.OrganizationId);
+            _receiptsCache.Invalidate(context.OrganizationId);
         }
     }
 

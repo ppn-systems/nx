@@ -14,6 +14,11 @@ namespace Nx.Host.Composition;
 /// <summary>Composes the storage ticket signer, object inspector, storage service and object writer.</summary>
 internal static class StorageComposition
 {
+    private static readonly Action<ILogger, Exception?> s_storageVerificationOff = LoggerMessage.Define(
+        LogLevel.Information,
+        new EventId(2231, "StorageVerificationOff"),
+        "NX_SIDECAR_INTERNAL_URL is not set in Development: uploads are completed without verification and abandoned uploads are not swept.");
+
     /// <summary>Creates the storage collaborators; <paramref name="sidecarHttp"/> stays owned and disposed by the caller.</summary>
     /// <param name="options">The host options.</param>
     /// <param name="stores">The composed stores.</param>
@@ -37,6 +42,10 @@ internal static class StorageComposition
         if (storageInspector is UnavailableStoredObjectInspector || storageSigner is null)
         {
             logger.StorageVerificationUnconfigured();
+        }
+        else if (storageInspector is null)
+        {
+            s_storageVerificationOff(logger, null);
         }
 
         Nx.Abstractions.Storage.IStorageService storageService = storageSigner is null
