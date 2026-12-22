@@ -2,21 +2,24 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.IO;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using Nalix.Abstractions.Exceptions;
 using Nalix.SDK.Options;
 using Nx.Contracts.Common;
 using Nx.Socket.Connection;
+using Nx.UI.Storage.LocalStore;
 
 namespace Nx.Shell.Faults;
 
 /// <summary>What an exception that nobody caught means for the member.</summary>
 public enum FaultKind
 {
-    /// <summary>A cancellation, or a rejection that already has its own notice; nothing is shown.</summary>
+    /// <summary>A cancellation, a call that sign-out overtook, or a rejection with its own notice; nothing is shown.</summary>
     Silent,
 
     /// <summary>The server did not answer or the connection is gone.</summary>
@@ -72,11 +75,19 @@ public static class FaultClassifier
         {
             TimeoutException or NetworkException or SocketException or WebSocketException => FaultKind.Connection,
             HttpRequestException { StatusCode: null } => FaultKind.Connection,
-            { InnerException: SocketException or TimeoutException } => FaultKind.Connection,
+            IOException or HttpRequestException or TaskCanceledException
+                when exception.InnerException is SocketException or TimeoutException => FaultKind.Connection,
             OperationCanceledException => FaultKind.Silent,
+            ObjectDisposedException disposed when IsSessionObject(disposed.ObjectName) => FaultKind.Silent,
             _ => FaultKind.Defect,
         };
     }
+
+    // Sign-out disposes the session and its local store while a command may still be running.
+    private static bool IsSessionObject(string objectName)
+        => objectName == typeof(SocketSession).FullName
+            || objectName == typeof(SqliteLocalWorkspaceStore).FullName
+            || objectName == nameof(SqliteLocalWorkspaceStore);
 
     private static bool IsFatal(Exception exception, int depth)
     {

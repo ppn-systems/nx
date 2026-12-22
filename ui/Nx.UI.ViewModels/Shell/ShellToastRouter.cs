@@ -117,11 +117,11 @@ public sealed class ShellToastRouter
     public void ShowFileRejected(string message)
         => _toast.Show(_active()?.Account.ScopeKey ?? string.Empty, Guid.Empty, _loc.Get("AttachmentRejectedTitle"), message, playSound: false);
 
-    /// <summary>Says that something failed; the toast opens nothing.</summary>
+    /// <summary>Says that something failed; clicking the toast does nothing.</summary>
     /// <param name="titleKey">Resource key of the title.</param>
     /// <param name="subtitleKey">Resource key of the explanation.</param>
     public void ShowFailure(string titleKey, string subtitleKey)
-        => _toast.Show(string.Empty, Guid.Empty, _loc.Get(titleKey), _loc.Get(subtitleKey), playSound: false);
+        => _toast.ShowNotice(_loc.Get(titleKey), _loc.Get(subtitleKey));
 
     private void ShowMessageToast(string scopeKey, Guid roomId, string roomTitle, string senderName)
         => _toast.Show(

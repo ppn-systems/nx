@@ -12,8 +12,11 @@ namespace Nx.Shell.Faults;
 /// is thrown again on the UI thread, where it would end the process.
 /// </summary>
 /// <remarks>
-/// A defect is recorded and the app goes on: the server owns the data, local writes are transactional, and ending would
-/// lose what the member is typing. A fatal exception is recorded and left unhandled.
+/// A defect of a command or another dispatcher operation is recorded and the app goes on: the server owns the data, local
+/// writes are transactional, and ending would lose what the member is typing. Anything that came through Avalonia's layout
+/// or render pass is left unhandled, whatever its kind: Avalonia does not recover its pass after an exception, so a handled
+/// one leaves a window that never draws again, while ending lets the member restart. A fatal exception is left unhandled
+/// too. The trace file stays after sign-out: it belongs to the device and holds no personal data.
 /// </remarks>
 public sealed class UIFaultBoundary : IDisposable
 {
@@ -60,26 +63,30 @@ public sealed class UIFaultBoundary : IDisposable
         AppDomain.CurrentDomain.UnhandledException -= this.OnDomainException;
     }
 
+    /// <summary>Whether an exception of this kind and origin may be marked handled, so that the app goes on.</summary>
+    public static bool CanGoOn(FaultKind kind, FaultOrigin origin)
+        => kind != FaultKind.Fatal
+            && origin != FaultOrigin.RenderPass
+            && (origin == FaultOrigin.Operation || kind is FaultKind.Silent or FaultKind.Connection);
+
     private void OnDispatcherException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        switch (FaultClassifier.Classify(e.Exception))
+        FaultKind kind = FaultClassifier.Classify(e.Exception);
+        if (!CanGoOn(kind, FaultOrigins.Of(e.Exception)))
         {
-            case FaultKind.Fatal:
-                _trace.Record("ui", e.Exception);
-                return;
-            case FaultKind.Silent:
-                e.Handled = true;
-                return;
-            case FaultKind.Connection:
-                e.Handled = true;
-                this.Notify(ref _lastConnection, _connectionNotice);
-                return;
-            case FaultKind.Defect:
-            default:
-                e.Handled = true;
-                _trace.Record("ui", e.Exception);
-                this.Notify(ref _lastDefect, _defectNotice);
-                return;
+            _trace.Record("ui", e.Exception);
+            return;
+        }
+
+        e.Handled = true;
+        if (kind == FaultKind.Connection)
+        {
+            this.Notify(ref _lastConnection, _connectionNotice);
+        }
+        else if (kind == FaultKind.Defect)
+        {
+            _trace.Record("ui", e.Exception);
+            this.Notify(ref _lastDefect, _defectNotice);
         }
     }
 
@@ -109,8 +116,14 @@ public sealed class UIFaultBoundary : IDisposable
 
     private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
     {
-        _trace.Record("task", e.Exception);
-        if (FaultClassifier.Classify(e.Exception) != FaultKind.Fatal)
+        // A lost connection and a cancellation are expected; tracing them would push real defects out of the file.
+        FaultKind kind = FaultClassifier.Classify(e.Exception);
+        if (kind is FaultKind.Defect or FaultKind.Fatal)
+        {
+            _trace.Record("task", e.Exception);
+        }
+
+        if (kind != FaultKind.Fatal)
         {
             e.SetObserved();
         }

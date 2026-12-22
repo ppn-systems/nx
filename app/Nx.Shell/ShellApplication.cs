@@ -46,21 +46,25 @@ public sealed class ShellApplication : Application
     private AppShellViewModel? _shellViewModel;
     private AppShellView? _rootView;
     private Window? _mainWindow;
-    private UIFaultBoundary? _faultBoundary;
+
+    /// <summary>The exception boundary of the process, installed by <see cref="Initialize"/>.</summary>
+    internal UIFaultBoundary? FaultBoundary { get; private set; }
 
     /// <inheritdoc />
-    public override void Initialize() => this.Styles.Add(new FluentTheme());
-
-    /// <inheritdoc />
-    public override void OnFrameworkInitializationCompleted()
+    public override void Initialize()
     {
-        // First, so that a failure anywhere below is already recorded.
-        _faultBoundary ??= new UIFaultBoundary(
+        // First thing on every head, so that a failure anywhere later is already caught and recorded.
+        this.FaultBoundary ??= new UIFaultBoundary(
             Dispatcher.UIThread,
             new FaultTraceFile(Path.Combine(ClientStoragePaths.AppDataRootDirectory, "faults.log")),
             () => _shellViewModel?.NotifyConnectionFailure(),
             () => _shellViewModel?.NotifyUnexpectedFailure());
+        this.Styles.Add(new FluentTheme());
+    }
 
+    /// <inheritdoc />
+    public override void OnFrameworkInitializationCompleted()
+    {
         // Platform heads install a real token source before the shell starts; desktop keeps the no-op default.
         PushRegistrationHost.TokenSource ??= new Nx.UI.Core.Abstractions.NullPushTokenSource();
         UIDispatcher dispatcher = new();
