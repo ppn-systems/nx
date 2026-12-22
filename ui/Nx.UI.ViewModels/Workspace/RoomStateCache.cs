@@ -46,9 +46,6 @@ internal sealed class RoomStateCache
         remove => _kept.Released -= value;
     }
 
-    /// <inheritdoc cref="RoomList.Revision" />
-    public long Revision => this.RoomList.Revision;
-
     public IReadOnlyList<ConversationRoomItem> Rooms => this.RoomList.Rooms;
 
     public IReadOnlyList<ConversationMemberItem> ActiveMembers => this.SideSets.ActiveMembers;
@@ -80,8 +77,10 @@ internal sealed class RoomStateCache
 
     public bool ToggleMessageStarred(Guid messageId) => this.SideSets.ToggleMessageStarred(messageId);
 
-    public IReadOnlyList<ConversationRoomItem> Reconcile(IReadOnlyList<ConversationRoomItem> rooms, long since)
-        => this.RoomList.Reconcile(rooms, since);
+    public RoomReload BeginReload() => this.RoomList.BeginReload();
+
+    public IReadOnlyList<ConversationRoomItem> Reconcile(IReadOnlyList<ConversationRoomItem> rooms, RoomReload reload)
+        => this.RoomList.Reconcile(rooms, reload);
 
     public IReadOnlyList<(ConversationRoomItem? Before, ConversationRoomItem After)> ApplySyncedRooms(IReadOnlyList<ConversationRoomItem> fresh)
         => this.RoomList.ApplySyncedRooms(fresh);

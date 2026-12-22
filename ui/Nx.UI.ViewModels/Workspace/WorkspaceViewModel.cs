@@ -20,6 +20,7 @@ using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.State;
 using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -410,7 +411,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         try
         {
-            long revision = _cache.Revision;
+            using RoomReload reload = _cache.BeginReload();
             IReadOnlyList<ConversationRoomItem> cachedRooms = await _session.LoadCachedRoomsAsync(ct).ConfigureAwait(true);
             IReadOnlyList<ConversationLabelItem> cachedLabels = await _session.LoadCachedLabelsAsync(ct).ConfigureAwait(true);
             IReadOnlyDictionary<Guid, string> savedPaths = await _session.LoadSavedAttachmentPathsAsync(ct).ConfigureAwait(true);
@@ -427,7 +428,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 return false;
             }
 
-            _cache.ReplaceMetadata(this.WithOverseenRoom(_cache.Reconcile(cachedRooms, revision)), _cache.QuickReplies);
+            _cache.ReplaceMetadata(this.WithOverseenRoom(_cache.Reconcile(cachedRooms, reload)), _cache.QuickReplies);
             this.Room.NotifySharingBlockedChanged();
             this.ConversationList.Labels.ApplyLabels(cachedLabels);
             this.ConversationList.RebuildFilterTabs();
@@ -446,7 +447,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     private async Task LoadNetworkWorkspaceAsync(bool renderedFromCache, CancellationToken ct)
     {
-        long revision = _cache.Revision;
+        using RoomReload reload = _cache.BeginReload();
         IReadOnlyList<ConversationRoomItem> rooms = await _session.LoadRoomsAsync(ct).ConfigureAwait(true);
         LoadQuickRepliesResult repliesResult = await _session.LoadQuickRepliesAsync(ct).ConfigureAwait(true);
         IReadOnlyList<QuickReplyTemplate> replies = repliesResult?.Templates ?? [];
@@ -463,7 +464,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.ApplyChannelAccountNotices(await _session.LoadChannelAccountNoticesAsync(ct).ConfigureAwait(true));
 
         this.CustomerInfo.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
-        IReadOnlyList<ConversationRoomItem> reconciled = this.WithOverseenRoom(_cache.Reconcile(rooms, revision));
+        IReadOnlyList<ConversationRoomItem> reconciled = this.WithOverseenRoom(_cache.Reconcile(rooms, reload));
         ConversationRoomItem? openBefore = _cache.FindRoom(this.Room.ActiveRoomId);
         _cache.ReplaceMetadata(reconciled, replies);
         this.Room.NotifySharingBlockedChanged();
@@ -1262,9 +1263,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     private async Task ReloadRoomsAndContactsFromPushAsync()
     {
-        long revision = _cache.Revision;
+        using RoomReload reload = _cache.BeginReload();
         IReadOnlyList<ConversationRoomItem> rooms = await _session.LoadRoomsAsync().ConfigureAwait(true);
-        _cache.ReplaceMetadata(this.WithOverseenRoom(_cache.Reconcile(rooms, revision)), _cache.QuickReplies);
+        _cache.ReplaceMetadata(this.WithOverseenRoom(_cache.Reconcile(rooms, reload)), _cache.QuickReplies);
         await this.Contacts.RefreshAsync().ConfigureAwait(true);
         await this.StrangerMessages.LoadAsync().ConfigureAwait(true);
     }
