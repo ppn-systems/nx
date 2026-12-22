@@ -14,6 +14,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Storage;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalStore;
@@ -163,25 +164,25 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ReplaceRoomMessagesAsync_DropsPreviousRows()
+    public async Task ApplyRoomSyncAsync_Replace_DropsPreviousRows()
     {
         SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 1, "old"), 1, 0)]).ConfigureAwait(true);
-        await store.ReplaceRoomMessagesAsync(room, [new StoredMessage(Message(room, 2, "new"), 2, 0)]).ConfigureAwait(true);
+        await store.ApplyRoomSyncAsync(room, [new StoredMessage(Message(room, 2, "new"), 2, 0)], replaceRoomMessages: true).ConfigureAwait(true);
 
         IReadOnlyList<ChatMessageItem> loaded = await store.LoadMessagesAsync(room, 50).ConfigureAwait(true);
         Assert.Equal(["new"], loaded.Select(static m => m.Body));
     }
 
     [Fact]
-    public async Task SetHighestModSeqAsync_IsMonotonic()
+    public async Task RoomCursor_IsMonotonic()
     {
         SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         Assert.Equal(0L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
-        await store.SetHighestModSeqAsync(room, 10).ConfigureAwait(true);
-        await store.SetHighestModSeqAsync(room, 5).ConfigureAwait(true);
+        await store.SeedCursorAsync(room, 10).ConfigureAwait(true);
+        await store.SeedCursorAsync(room, 5).ConfigureAwait(true);
         Assert.Equal(10L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
     }
 
@@ -218,7 +219,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         await first.ReplaceLabelsAsync([label]).ConfigureAwait(true);
         await first.SaveDraftAsync(room, draft).ConfigureAwait(true);
         await first.SetSavedAttachmentPathAsync(message, "/tmp/x").ConfigureAwait(true);
-        await first.SetHighestModSeqAsync(room, 42).ConfigureAwait(true);
+        await first.SeedCursorAsync(room, 42).ConfigureAwait(true);
         await first.DisposeAsync().ConfigureAwait(true);
 
         SqliteLocalWorkspaceStore second = await this.OpenStoreAsync().ConfigureAwait(true);
@@ -380,8 +381,8 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
             await store.UpsertMessagesAsync(room, [new StoredMessage(v5 with { Body = "eight" }, 8, 0)]).ConfigureAwait(true);
             Assert.Equal("eight", Assert.Single(await store.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Body);
 
-            await store.SetHighestModSeqAsync(room, 10).ConfigureAwait(true);
-            await store.SetHighestModSeqAsync(room, 5).ConfigureAwait(true);
+            await store.SeedCursorAsync(room, 10).ConfigureAwait(true);
+            await store.SeedCursorAsync(room, 5).ConfigureAwait(true);
             Assert.Equal(10L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
         }
     }
@@ -414,7 +415,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
                 await store.UpsertMessagesAsync(room.RoomId, [new StoredMessage(Message(room.RoomId, 1, "m"), 1, 0)]).ConfigureAwait(true);
                 await store.ReplaceMembersAsync(room.RoomId, [new ConversationMemberItem { MemberId = Guid.NewGuid(), DisplayName = "x" }]).ConfigureAwait(true);
                 await store.SaveDraftAsync(room.RoomId, new RoomDraftState("d", null, ComposerMode.PublicReply)).ConfigureAwait(true);
-                await store.SetHighestModSeqAsync(room.RoomId, 9).ConfigureAwait(true);
+                await store.SeedCursorAsync(room.RoomId, 9).ConfigureAwait(true);
             }
 
             await store.ReplaceRoomsAsync([keep]).ConfigureAwait(true);
