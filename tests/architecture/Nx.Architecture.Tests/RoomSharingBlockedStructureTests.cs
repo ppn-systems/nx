@@ -71,7 +71,7 @@ public sealed class RoomSharingBlockedStructureTests
     [Fact]
     public void Packet_CarriesNoOrganizationIdOnTheWire()
     {
-        string source = Read("contracts", "Nx.Contracts.Chat", "C2S", "SetRoomBlockSharing.cs");
+        string source = Read("contracts", "Nx.Contracts.Chat", "Rooms", "C2S", "SetRoomBlockSharing.cs");
 
         string[] properties =
         [
