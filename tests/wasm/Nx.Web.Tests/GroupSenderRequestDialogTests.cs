@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Socket.Abstractions;
@@ -65,7 +65,7 @@ public sealed class GroupSenderRequestDialogTests
 
         dialog.ProviderUserId = "   ";
         Assert.False(dialog.CanSubmit);
-        dialog.ProviderUserId = new string('9', Nx.Contracts.Identity.C2S.CreateDataSubjectRequest.MaxTargetProviderUserId + 1);
+        dialog.ProviderUserId = new string('9', Nx.Contracts.Identity.DataSubjects.C2S.CreateDataSubjectRequest.MaxTargetProviderUserId + 1);
         Assert.False(dialog.CanSubmit);
         dialog.ProviderUserId = "1";
         dialog.SelectedAccountId = Guid.Empty;

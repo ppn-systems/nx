@@ -4,7 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Chat.C2S;
+using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Common;
 
 namespace Nx.Socket.Session;

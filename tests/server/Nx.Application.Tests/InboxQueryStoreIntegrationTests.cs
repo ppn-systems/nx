@@ -549,7 +549,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, (await _query!.MergeContactsAsync(organization, s_m1, survivor, [merged], At(4)).ConfigureAwait(true)).Status);
 
         Assert.Equal(1, await this.CountAsync($"SELECT count(*) FROM omni_contact_merge_log WHERE organization_id = '{organization.Value}' AND survivor_id = '{survivor}' AND merged_id = '{merged}' AND actor_member_id = '{s_m1.Value}' AND cardinality(identity_ids) = 1 AND conversation_ids = ARRAY['{c2}']::uuid[]").ConfigureAwait(true));
-        string detail = await this.TextAsync($"SELECT detail_json::text FROM audit_log WHERE organization_id = '{organization.Value}' AND action = {(short)Nx.Contracts.Identity.AuditAction.ContactsMerged}").ConfigureAwait(true);
+        string detail = await this.TextAsync($"SELECT detail_json::text FROM audit_log WHERE organization_id = '{organization.Value}' AND action = {(short)Nx.Contracts.Identity.Audit.AuditAction.ContactsMerged}").ConfigureAwait(true);
         Assert.Contains(survivor.ToString("D"), detail, StringComparison.Ordinal);
         Assert.Contains(merged.ToString("D"), detail, StringComparison.Ordinal);
         Assert.Contains("\"conversationCount\": 1", detail, StringComparison.Ordinal);

@@ -5,11 +5,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
-using Nx.Contracts.Identity.C2S;
-using Nx.Contracts.Identity.S2C;
+using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Identity.Units;
+using Nx.Contracts.Identity.Units.C2S;
+using Nx.Contracts.Identity.Units.S2C;
 using Xunit;
 
 namespace Nx.Contracts.Tests;

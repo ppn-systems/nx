@@ -4,8 +4,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Common.Server;
+using Nx.Contracts.Identity.Sessions;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;

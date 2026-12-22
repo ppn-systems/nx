@@ -15,9 +15,13 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Contacts;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Conversations;
@@ -477,7 +481,7 @@ public sealed class MemberTargetValidationCharacterizationTests
         public System.Threading.Tasks.Task RemoveMemberFromRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, System.Threading.CancellationToken ct = default)
             => System.Threading.Tasks.Task.CompletedTask;
 
-        public System.Threading.Tasks.Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, Nx.Contracts.Chat.RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, System.Threading.CancellationToken ct = default) => System.Threading.Tasks.Task.CompletedTask;
+        public System.Threading.Tasks.Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, Nx.Contracts.Chat.Messages.RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, System.Threading.CancellationToken ct = default) => System.Threading.Tasks.Task.CompletedTask;
 
         public System.Threading.Tasks.Task PublishRoomMessageCreatedAsync(OrganizationId organizationId, MessageRecord message, ulong? excludeConnectionKey = null, System.Threading.CancellationToken ct = default)
         {

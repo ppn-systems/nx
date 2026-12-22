@@ -97,7 +97,7 @@ internal static class SqlEnumValues
     public const string DataSubjectRequestStatusBlocked = "6";
     public const string DataSubjectRequestKindExport = "1";
 
-    /// <summary>Pinned to <see cref="Nx.Contracts.Identity.DataSubjectRequestKind.GroupSenderExport"/>.</summary>
+    /// <summary>Pinned to <see cref="Nx.Contracts.Identity.DataSubjects.DataSubjectRequestKind.GroupSenderExport"/>.</summary>
     public const string DataSubjectRequestKindGroupSenderExport = "4";
     public const string StorageObjectPurposeDataExport = "6";
 

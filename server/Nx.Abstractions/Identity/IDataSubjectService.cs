@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.DataSubjects;
 using Nx.Domain.Identity;
 
 namespace Nx.Abstractions.Identity;

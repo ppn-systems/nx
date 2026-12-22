@@ -14,8 +14,9 @@ using Nalix.SDK.Options;
 using Nalix.SDK.Transport;
 using Nalix.SDK.Transport.Extensions;
 using Nx.Contracts.Common;
-using Nx.Contracts.Common.C2S;
-using Nx.Contracts.Common.S2C;
+using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Common.Wire.C2S;
+using Nx.Contracts.Common.Wire.S2C;
 using Nx.Socket.Abstractions;
 
 namespace Nx.Socket.Session;

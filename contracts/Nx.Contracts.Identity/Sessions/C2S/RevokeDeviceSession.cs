@@ -6,7 +6,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Identity.C2S;
+namespace Nx.Contracts.Identity.Sessions.C2S;
 
 /// <summary>
 /// Revokes a specific device session belonging to the caller or, for organization admins, another member in the same organization.

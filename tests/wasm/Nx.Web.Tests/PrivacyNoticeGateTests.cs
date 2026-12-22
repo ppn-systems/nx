@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Configuration;

@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Messages;
 using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 

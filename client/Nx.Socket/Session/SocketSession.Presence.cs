@@ -4,8 +4,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Chat.C2S;
-using Nx.Contracts.Chat.S2C;
+using Nx.Contracts.Chat.Messages.C2S;
+using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Contracts.Common;
 using Nx.Socket.Chat;
 

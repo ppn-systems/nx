@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 

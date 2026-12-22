@@ -8,7 +8,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Context;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Server.TestDoubles;

@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Contracts.Chat;
+namespace Nx.Contracts.Chat.Rooms;
 
 /// <summary>
 /// Configurable capability flags granted to standard (non-moderator/non-owner) members of a group or channel.

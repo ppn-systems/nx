@@ -5,7 +5,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Identity.C2S;
+namespace Nx.Contracts.Identity.Settings.C2S;
 
 /// <summary>Organization-admin request reading the organization's chat privacy settings. Replies with <c>GetOrganizationChatSettingsReply</c>.</summary>
 [Packet]

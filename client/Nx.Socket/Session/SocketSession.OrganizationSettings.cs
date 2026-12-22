@@ -6,8 +6,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Pooling;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity.C2S;
-using Nx.Contracts.Identity.S2C;
+using Nx.Contracts.Identity.Settings.C2S;
+using Nx.Contracts.Identity.Settings.S2C;
 
 namespace Nx.Socket.Session;
 

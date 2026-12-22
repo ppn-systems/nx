@@ -3,6 +3,7 @@
 
 using System;
 using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Accounts.S2C;

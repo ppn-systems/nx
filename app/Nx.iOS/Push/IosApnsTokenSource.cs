@@ -5,7 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Foundation;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Push;
 using Nx.UI.Core.Abstractions;
 
 namespace Nx.iOS.Push;

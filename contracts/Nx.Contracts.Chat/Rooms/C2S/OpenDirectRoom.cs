@@ -6,7 +6,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Chat.C2S;
+namespace Nx.Contracts.Chat.Rooms.C2S;
 
 /// <summary>
 /// Opens or lazily creates the canonical 1-1 direct message room with another member in the same organization.

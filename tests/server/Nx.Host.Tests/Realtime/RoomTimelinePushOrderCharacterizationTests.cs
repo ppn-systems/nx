@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Chat.S2C;
+using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Handlers.Realtime;
 using Xunit;

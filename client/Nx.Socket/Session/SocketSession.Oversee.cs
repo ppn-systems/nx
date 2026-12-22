@@ -6,9 +6,9 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Pooling;
-using Nx.Contracts.Chat;
-using Nx.Contracts.Chat.C2S;
-using Nx.Contracts.Chat.S2C;
+using Nx.Contracts.Chat.Oversee;
+using Nx.Contracts.Chat.Oversee.C2S;
+using Nx.Contracts.Chat.Oversee.S2C;
 using Nx.Contracts.Common;
 using Nx.Socket.Chat;
 

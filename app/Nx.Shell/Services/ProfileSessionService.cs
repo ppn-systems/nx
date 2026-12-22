@@ -5,7 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Storage;
 using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;

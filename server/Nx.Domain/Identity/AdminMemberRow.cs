@@ -3,7 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Identity;

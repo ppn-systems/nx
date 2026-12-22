@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Application.Chat;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Xunit;

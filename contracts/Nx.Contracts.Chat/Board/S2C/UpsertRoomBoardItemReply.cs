@@ -6,7 +6,7 @@ using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
 
-namespace Nx.Contracts.Chat.S2C;
+namespace Nx.Contracts.Chat.Board.S2C;
 
 /// <summary>
 /// Server reply carrying a created or updated board item.

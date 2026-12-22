@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Infrastructure.Persistence.Identity;

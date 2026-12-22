@@ -6,7 +6,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Identity.C2S;
+namespace Nx.Contracts.Identity.Sessions.C2S;
 
 /// <summary>
 /// Requests the active device sessions of a member (<see cref="Guid.Empty"/> = the caller).

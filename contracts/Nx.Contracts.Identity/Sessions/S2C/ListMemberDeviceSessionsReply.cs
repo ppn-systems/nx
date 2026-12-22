@@ -6,7 +6,7 @@ using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
 
-namespace Nx.Contracts.Identity.S2C;
+namespace Nx.Contracts.Identity.Sessions.S2C;
 
 /// <summary>
 /// Reply to <see cref="C2S.ListMemberDeviceSessions"/> carrying active device sessions.

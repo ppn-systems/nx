@@ -704,7 +704,7 @@ public sealed class SettingsViewModelTests
         public Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
             string displayName,
             string bioDescription,
-            Nx.Contracts.Identity.MemberGender gender,
+            Nx.Contracts.Identity.Members.MemberGender gender,
             byte birthDay,
             byte birthMonth,
             short birthYear,
@@ -726,7 +726,7 @@ public sealed class SettingsViewModelTests
         public Task<OpStatus> RemoveRoomMemberAsync(Guid roomId, Guid targetMemberId, CancellationToken ct = default)
             => _inner.RemoveRoomMemberAsync(roomId, targetMemberId, ct);
 
-        public Task<OpStatus> SetRoomMemberRoleAsync(Guid roomId, Guid targetMemberId, Nx.Contracts.Chat.RoomMemberRole role, CancellationToken ct = default)
+        public Task<OpStatus> SetRoomMemberRoleAsync(Guid roomId, Guid targetMemberId, Nx.Contracts.Chat.Rooms.RoomMemberRole role, CancellationToken ct = default)
             => _inner.SetRoomMemberRoleAsync(roomId, targetMemberId, role, ct);
 
         public Task<OpStatus> UpdateRoomProfileAsync(Guid roomId, string name, string topic, Guid avatarObjectId, CancellationToken ct = default)
@@ -737,7 +737,7 @@ public sealed class SettingsViewModelTests
 
         public Task<OpStatus> UpdateRoomManagementAsync(
             Guid roomId,
-            Nx.Contracts.Chat.RoomMemberPermissions memberPermissions,
+            Nx.Contracts.Chat.Rooms.RoomMemberPermissions memberPermissions,
             bool highlightAdminMessages,
             bool allowNewMemberHistory,
             int disappearingSeconds,
@@ -797,7 +797,7 @@ public sealed class SettingsViewModelTests
         public Task<(OpStatus Status, RoomBoardEntryItem? Item)> UpsertRoomBoardItemAsync(
             Guid itemId,
             Guid roomId,
-            Nx.Contracts.Chat.RoomBoardItemKind kind,
+            Nx.Contracts.Chat.Board.RoomBoardItemKind kind,
             string title,
             string content,
             DateTimeOffset? dueAtUtc,
@@ -903,7 +903,7 @@ public sealed class SettingsViewModelTests
             remove => _inner.RoomPreferencesChanged -= value;
         }
 
-        public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, Nx.Contracts.Chat.NotifyLevel level, CancellationToken ct = default)
+        public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, Nx.Contracts.Chat.Rooms.NotifyLevel level, CancellationToken ct = default)
             => _inner.SetRoomNotifyLevelAsync(roomId, level, ct);
 
         public Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default)

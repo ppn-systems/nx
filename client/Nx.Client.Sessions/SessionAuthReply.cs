@@ -4,7 +4,7 @@
 using System;
 using System.Globalization;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Sessions;
 
 namespace Nx.Client.Sessions;
 

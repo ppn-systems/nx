@@ -9,7 +9,7 @@ using Nalix.Abstractions.Networking;
 using Nalix.Codec.Pooling;
 using Nalix.Runtime.Extensions;
 using Nx.Abstractions.Realtime;
-using Nx.Contracts.Chat.S2C;
+using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Handlers.Realtime;

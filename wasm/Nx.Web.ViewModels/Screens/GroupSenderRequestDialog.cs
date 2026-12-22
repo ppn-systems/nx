@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Socket.Omnichannel;
 
@@ -63,7 +63,7 @@ public sealed class GroupSenderRequestDialog(MemberDialogGate gate)
             string id = _providerUserId.Trim();
             if (this.SelectedAccountId == Guid.Empty
                 || id.Length == 0
-                || id.Length > Nx.Contracts.Identity.C2S.CreateDataSubjectRequest.MaxTargetProviderUserId
+                || id.Length > Nx.Contracts.Identity.DataSubjects.C2S.CreateDataSubjectRequest.MaxTargetProviderUserId
                 || !this.Accounts.Any(a => a.ChannelAccountId == this.SelectedAccountId))
             {
                 return false;

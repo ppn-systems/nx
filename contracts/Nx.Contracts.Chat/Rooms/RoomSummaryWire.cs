@@ -5,7 +5,7 @@ using System;
 using Nalix.Abstractions.Serialization;
 using Nx.Contracts.Common;
 
-namespace Nx.Contracts.Chat;
+namespace Nx.Contracts.Chat.Rooms;
 
 /// <summary>
 /// Packable wire summary of a chat room and the caller's unread/mention state.

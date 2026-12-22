@@ -4,7 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Session;
 using Nx.Web.ViewModels.Abstractions;

@@ -1,8 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Common.Server;
+using Nx.Contracts.Identity.Sessions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Services;
 

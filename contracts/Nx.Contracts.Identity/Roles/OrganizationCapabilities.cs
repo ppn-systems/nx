@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Contracts.Identity;
+namespace Nx.Contracts.Identity.Roles;
 
 /// <summary>
 /// Wire bitmask of organization-level capability add-ons granted to a member.

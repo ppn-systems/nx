@@ -3,7 +3,7 @@
 
 using System;
 using Nalix.Abstractions.Serialization;
-using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
 
 namespace Nx.Contracts.Omnichannel.Routing;
 

@@ -7,7 +7,7 @@ using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
 
-namespace Nx.Contracts.Chat.S2C;
+namespace Nx.Contracts.Chat.Messages.S2C;
 
 /// <summary>
 /// Durable acknowledgement for <see cref="C2S.SendMessage"/> carrying the assigned <see cref="MessageId"/> and <see cref="RoomSeq"/>.

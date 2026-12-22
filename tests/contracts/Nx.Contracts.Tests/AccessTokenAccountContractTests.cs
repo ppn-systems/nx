@@ -3,7 +3,7 @@
 
 using System;
 using System.Linq;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Linking.C2S;
 using Xunit;

@@ -7,7 +7,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Security;
 using Npgsql;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 

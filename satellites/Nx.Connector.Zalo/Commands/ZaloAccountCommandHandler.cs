@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Runtime;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;

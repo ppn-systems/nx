@@ -2,9 +2,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
-using Nx.Contracts.Identity.C2S;
-using Nx.Contracts.Identity.S2C;
+using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Identity.Settings.C2S;
+using Nx.Contracts.Identity.Settings.S2C;
 using Xunit;
 
 namespace Nx.Contracts.Tests;

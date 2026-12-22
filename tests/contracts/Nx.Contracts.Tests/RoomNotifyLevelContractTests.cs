@@ -2,9 +2,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using Nx.Contracts.Chat;
-using Nx.Contracts.Chat.C2S;
-using Nx.Contracts.Chat.S2C;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Chat.Rooms.C2S;
+using Nx.Contracts.Chat.Rooms.S2C;
 using Xunit;
 
 namespace Nx.Contracts.Tests;

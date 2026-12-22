@@ -6,7 +6,7 @@ using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Nalix.Abstractions.Security;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Roles;
 
 namespace Nx.Domain.Identity;
 

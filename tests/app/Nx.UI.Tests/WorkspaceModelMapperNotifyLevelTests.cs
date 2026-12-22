@@ -3,7 +3,8 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Shell.Services;
 using Nx.Socket.Chat;
 using Nx.UI.Core.Localization;

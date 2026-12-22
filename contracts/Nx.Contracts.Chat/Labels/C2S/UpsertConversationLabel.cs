@@ -6,9 +6,9 @@ using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
-using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
 
-namespace Nx.Contracts.Chat.C2S;
+namespace Nx.Contracts.Chat.Labels.C2S;
 
 /// <summary>
 /// Creates or updates a personal conversation label and its assigned room set.

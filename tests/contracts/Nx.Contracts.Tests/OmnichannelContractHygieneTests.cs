@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
 using Xunit;
 
@@ -29,23 +30,14 @@ public sealed class OmnichannelContractHygieneTests
     }
 
     [Fact]
-    public void OmnichannelContracts_NamespaceMatchesFeatureLayout()
+    public void ConversationWire_CarriesNoPhoneOrProviderProperty()
     {
-        const string Root = "Nx.Contracts.Omnichannel";
-        Type[] exported = s_contractsAssembly.GetExportedTypes();
+        string[] names = [.. typeof(ConversationWire).GetProperties().Select(static p => p.Name)];
 
-        string[] atRoot = [.. exported.Where(static t => t.Namespace == Root).Select(static t => t.Name).Order(StringComparer.Ordinal)];
-        Assert.Equal([nameof(ChannelKind), nameof(OmnichannelOpCode)], atRoot);
-
-        Type[] packets = [.. ContractReflection.GetPackets().Where(static t => t.Assembly == s_contractsAssembly)];
-        Assert.NotEmpty(packets);
-        Assert.All(packets, static t =>
-        {
-            string[] segments = t.Namespace!.Split('.');
-            Assert.True(
-                segments.Length == 5 && segments[^1] is "C2S" or "S2C",
-                $"{t.FullName} is not in {Root}.<Feature>.C2S or .S2C.");
-        });
+        Assert.NotEmpty(names);
+        Assert.DoesNotContain(names, static n => n.Contains("Phone", StringComparison.OrdinalIgnoreCase)
+            || n.Contains("Uid", StringComparison.OrdinalIgnoreCase)
+            || n.Contains("Provider", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

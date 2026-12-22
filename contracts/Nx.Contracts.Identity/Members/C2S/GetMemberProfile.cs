@@ -6,7 +6,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Identity.C2S;
+namespace Nx.Contracts.Identity.Members.C2S;
 
 /// <summary>
 /// Requests a member's profile inside the caller's organization (or the caller's own profile when <see cref="TargetMemberId"/> is empty).

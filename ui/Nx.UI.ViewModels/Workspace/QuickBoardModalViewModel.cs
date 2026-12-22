@@ -121,9 +121,9 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
             return;
         }
 
-        Nx.Contracts.Chat.RoomBoardItemKind kind = this.IsReminder
-            ? Contracts.Chat.RoomBoardItemKind.Reminder
-            : Contracts.Chat.RoomBoardItemKind.Note;
+        Nx.Contracts.Chat.Board.RoomBoardItemKind kind = this.IsReminder
+            ? Contracts.Chat.Board.RoomBoardItemKind.Reminder
+            : Contracts.Chat.Board.RoomBoardItemKind.Note;
         DateTimeOffset? dueAt = this.IsReminder ? _time.GetUtcNow().AddHours(2) : null;
         (Nx.Contracts.Common.OpStatus status, RoomBoardEntryItem? item) = await _session
             .UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, kind, title, content, dueAt, isPinned: true)

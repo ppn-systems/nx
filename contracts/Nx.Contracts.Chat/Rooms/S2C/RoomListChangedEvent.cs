@@ -6,7 +6,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Chat.S2C;
+namespace Nx.Contracts.Chat.Rooms.S2C;
 
 /// <summary>
 /// Unsolicited server push notifying a member's devices (<c>m:{organization}:{member}</c>) of room membership or read-state changes.

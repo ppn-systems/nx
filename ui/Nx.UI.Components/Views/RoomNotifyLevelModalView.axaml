@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:nxc="clr-namespace:Nx.Contracts.Chat;assembly=Nx.Contracts.Chat"
+             xmlns:nxc="clr-namespace:Nx.Contracts.Chat.Rooms;assembly=Nx.Contracts.Chat"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.RoomNotifyLevelModalView"
              x:DataType="vm:RoomNotifyLevelViewModel">

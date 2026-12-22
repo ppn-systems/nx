@@ -6,7 +6,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Common.C2S;
+namespace Nx.Contracts.Common.Wire.C2S;
 
 /// <summary>
 /// First application packet sent on every connection after the Nalix handshake or session resume.

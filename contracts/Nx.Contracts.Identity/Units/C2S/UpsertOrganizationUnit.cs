@@ -7,8 +7,9 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
 
-namespace Nx.Contracts.Identity.C2S;
+namespace Nx.Contracts.Identity.Units.C2S;
 
 /// <summary>Organization-admin request creating (empty <see cref="UnitId"/>) or renaming an organization unit.</summary>
 [Packet]

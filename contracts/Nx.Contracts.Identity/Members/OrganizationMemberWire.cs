@@ -4,7 +4,7 @@
 using System;
 using Nalix.Abstractions.Serialization;
 
-namespace Nx.Contracts.Identity;
+namespace Nx.Contracts.Identity.Members;
 
 /// <summary>
 /// Packable wire summary of an active member in the caller's organization directory.

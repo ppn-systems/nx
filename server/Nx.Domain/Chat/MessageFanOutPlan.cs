@@ -3,7 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Chat;

@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using Nx.Contracts.Chat.C2S;
+using Nx.Contracts.Chat.Messages.C2S;
 using Xunit;
 
 namespace Nx.Contracts.Tests;

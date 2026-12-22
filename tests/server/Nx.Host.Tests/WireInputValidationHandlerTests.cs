@@ -3,8 +3,8 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Contracts.Identity;
-using Nx.Contracts.Identity.C2S;
+using Nx.Contracts.Identity.Audit.C2S;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Common;
 using Nx.Handlers.Internal;
 using Xunit;

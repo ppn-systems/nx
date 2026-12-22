@@ -6,7 +6,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Chat.C2S;
+namespace Nx.Contracts.Chat.Rooms.C2S;
 
 /// <summary>
 /// Joins a discoverable public channel in the caller's organization. Replies with <c>MutationResult</c>.

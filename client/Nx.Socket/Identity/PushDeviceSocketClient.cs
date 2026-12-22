@@ -6,9 +6,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Pooling;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
-using Nx.Contracts.Identity.C2S;
-using Nx.Contracts.Identity.S2C;
+using Nx.Contracts.Identity.Push;
+using Nx.Contracts.Identity.Push.C2S;
+using Nx.Contracts.Identity.Push.S2C;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Session;
 

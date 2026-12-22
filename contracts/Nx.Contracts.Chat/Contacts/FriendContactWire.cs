@@ -4,7 +4,7 @@
 using System;
 using Nalix.Abstractions.Serialization;
 
-namespace Nx.Contracts.Chat;
+namespace Nx.Contracts.Chat.Contacts;
 
 /// <summary>
 /// Packable wire representation of an accepted intra-organization friend contact.
