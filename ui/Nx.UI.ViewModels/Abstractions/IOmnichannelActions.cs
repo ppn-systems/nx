@@ -3,17 +3,9 @@
 
 using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace;
 
-namespace Nx.UI.ViewModels.Workspace;
-
-/// <summary>What an omnichannel action was doing when the server refused it; picks the error line.</summary>
-internal enum OmnichannelErrorKind
-{
-    General,
-    QuickReply,
-    Tag,
-    Contact,
-}
+namespace Nx.UI.ViewModels.Abstractions;
 
 /// <summary>The member's omnichannel rights and the one error line, for areas that run omnichannel actions.</summary>
 internal interface IOmnichannelActions

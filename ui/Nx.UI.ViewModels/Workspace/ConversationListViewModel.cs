@@ -16,6 +16,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
 using Nx.UI.Core.Text;
+using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
 
 namespace Nx.UI.ViewModels.Workspace;
