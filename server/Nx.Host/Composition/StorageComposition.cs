@@ -16,8 +16,8 @@ internal static class StorageComposition
 {
     private static readonly Action<ILogger, Exception?> s_storageVerificationOff = LoggerMessage.Define(
         LogLevel.Information,
-        new EventId(2231, "StorageVerificationOff"),
-        "NX_SIDECAR_INTERNAL_URL is not set in Development: uploads are completed without verification and abandoned uploads are not swept.");
+        new EventId(2232, "StorageVerificationOff"),
+        "NX_SIDECAR_INTERNAL_URL is not set in Development: uploads are completed without verification, abandoned uploads are not swept and queued object deletions are deferred.");
 
     /// <summary>Creates the storage collaborators; <paramref name="sidecarHttp"/> stays owned and disposed by the caller.</summary>
     /// <param name="options">The host options.</param>
