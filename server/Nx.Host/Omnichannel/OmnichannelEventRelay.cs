@@ -24,7 +24,8 @@ namespace Nx.Host.Omnichannel;
 /// <summary>
 /// Relays connector-driven changes to agents: login progress (to the requesting administrator only),
 /// channel account status changes, and outbound delivery-state changes. Driven purely by notifications;
-/// all state is re-read from the tables, and clients converge through the sync operations.
+/// all state is re-read from the tables. The message sync returns only newer messages, so a delivery-state, recall or
+/// reaction change that is not relayed does not reach a client that already holds the message.
 /// </summary>
 internal sealed class OmnichannelEventRelay
 {
@@ -45,6 +46,12 @@ internal sealed class OmnichannelEventRelay
 
     /// <summary>How many different notifications of one channel may wait for one organization before more are dropped.</summary>
     public const int MaxWaitingPerChannel = 256;
+
+    /// <summary>
+    /// The same limit for <see cref="DeliveryChannel"/>: far higher, because clients do not recover a dropped delivery
+    /// change. Only a pathological backlog reaches it.
+    /// </summary>
+    public const int MaxWaitingDeliveries = 16384;
 
     /// <summary>A relay that runs longer than this gives its slot to other organizations, as far as a slow slot is free.</summary>
     public static readonly TimeSpan SlowAfter = TimeSpan.FromSeconds(2);
@@ -92,7 +99,7 @@ internal sealed class OmnichannelEventRelay
     {
         using OrganizationDispatchQueue queue = new(
             MaxParallelOrganizations,
-            MaxWaitingPerChannel,
+            static channel => string.Equals(channel, DeliveryChannel, StringComparison.Ordinal) ? MaxWaitingDeliveries : MaxWaitingPerChannel,
             SlowAfter,
             _time,
             (organizationId, channel, count) => _logger.RelayNotificationsDropped(organizationId.Value, channel, count));
@@ -135,7 +142,7 @@ internal sealed class OmnichannelEventRelay
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "A failing relay must not stop the listener; clients converge through the sync operations.")]
+        Justification = "A failing relay must not stop the listener; the failure is logged.")]
     public async Task OnNotificationAsync(string channel, string payload, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(channel);
@@ -180,8 +187,9 @@ internal sealed class OmnichannelEventRelay
 
     // The listener awaits this callback, so it only queues: one organization's notifications are relayed in arrival
     // order (which keeps the order within a conversation), and a slow organization does not hold back the others.
-    // Every run re-reads the state, so equal waiting notifications are one, and a dropped one is healed by sync. The
-    // limit is per channel, so that a flood of delivery changes cannot push out a requester's login progress.
+    // Every run re-reads the state, so equal waiting notifications are one. A dropped one is lost: in particular, sync
+    // does not recover a delivery change. Limits are per channel, so that a flood of delivery changes cannot push out a
+    // requester's login progress.
     private Task DispatchAsync(OrganizationDispatchQueue queue, string channel, string payload, CancellationToken ct)
     {
         if (TryReadOrganization(payload, out OrganizationId organizationId))

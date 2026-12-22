@@ -14,7 +14,7 @@ namespace Nx.Host.Omnichannel;
 /// organizations in parallel, with a bound on what runs and on what waits:
 /// <list type="bullet">
 /// <item>a notification equal to one that still waits joins it (one equal to a running one is queued again);</item>
-/// <item>at most a fixed number wait per organization and channel; further ones are dropped and reported once per
+/// <item>at most a fixed number, set for each channel, wait per organization and channel; further ones are dropped and reported once per
 /// episode, when that backlog has emptied;</item>
 /// <item>an organization whose work is slow moves to a second set of slots, so that it does not keep the first;</item>
 /// <item>nothing is held for an organization without work.</item>
@@ -26,27 +26,27 @@ internal sealed class OrganizationDispatchQueue : IDisposable
     private readonly Dictionary<OrganizationId, Backlog> _organizations = [];
     private readonly SemaphoreSlim _slots;
     private readonly SemaphoreSlim _slowSlots;
-    private readonly int _maxWaitingPerChannel;
+    private readonly Func<string, int> _maxWaiting;
     private readonly TimeSpan _slowAfter;
     private readonly TimeProvider _time;
     private readonly Action<OrganizationId, string, int> _onDropped;
 
     public OrganizationDispatchQueue(
         int maxParallelOrganizations,
-        int maxWaitingPerChannel,
+        Func<string, int> maxWaiting,
         TimeSpan slowAfter,
         TimeProvider timeProvider,
         Action<OrganizationId, string, int> onDropped)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxParallelOrganizations, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(maxWaitingPerChannel, 1);
+        ArgumentNullException.ThrowIfNull(maxWaiting);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(slowAfter, TimeSpan.Zero);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(onDropped);
 
         _slots = new SemaphoreSlim(maxParallelOrganizations, maxParallelOrganizations);
         _slowSlots = new SemaphoreSlim(maxParallelOrganizations, maxParallelOrganizations);
-        _maxWaitingPerChannel = maxWaitingPerChannel;
+        _maxWaiting = maxWaiting;
         _slowAfter = slowAfter;
         _time = timeProvider;
         _onDropped = onDropped;
@@ -86,11 +86,11 @@ internal sealed class OrganizationDispatchQueue : IDisposable
 
             if (!backlog.Channels.TryGetValue(channel, out ChannelBacklog? waiting))
             {
-                waiting = new ChannelBacklog();
+                waiting = new ChannelBacklog(_maxWaiting(channel));
                 backlog.Channels.Add(channel, waiting);
             }
 
-            if (waiting.Count >= _maxWaitingPerChannel)
+            if (waiting.Count >= waiting.Limit)
             {
                 waiting.Dropped++;
                 return;
@@ -250,8 +250,10 @@ internal sealed class OrganizationDispatchQueue : IDisposable
         public bool Slow { get; set; }
     }
 
-    private sealed class ChannelBacklog
+    private sealed class ChannelBacklog(int limit)
     {
+        public int Limit { get; } = limit;
+
         public int Count { get; set; }
 
         public int Dropped { get; set; }

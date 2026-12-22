@@ -30,7 +30,7 @@ public sealed class OrganizationDispatchQueueTests : IDisposable
 
     public OrganizationDispatchQueueTests()
         => this._queue = new OrganizationDispatchQueue(
-            Slots, Limit, s_slowAfter, this._time, (organization, channel, count) => this._dropped.Enqueue((organization, channel, count)));
+            Slots, static channel => channel == "b" ? Limit + 1 : Limit, s_slowAfter, this._time, (organization, channel, count) => this._dropped.Enqueue((organization, channel, count)));
 
     public void Dispose() => this._queue.Dispose();
 
@@ -91,10 +91,14 @@ public sealed class OrganizationDispatchQueueTests : IDisposable
             this.Enqueue(organization, "a", name);
         }
 
-        this.Enqueue(organization, "b", "b1");
-        this.OpenAll("running", "a1", "a2", "a3", "a4", "b1");
+        foreach (string name in (string[])["b1", "b2", "b3"])
+        {
+            this.Enqueue(organization, "b", name);
+        }
 
-        Assert.Equal(["a1", "a2", "b1"], await this.NextStartedAsync(3).ConfigureAwait(true));
+        this.OpenAll("running", "a1", "a2", "a3", "a4", "b1", "b2", "b3");
+
+        Assert.Equal(["a1", "a2", "b1", "b2", "b3"], await this.NextStartedAsync(5).ConfigureAwait(true));
         Assert.Equal((organization, "a", 2), Assert.Single(this._dropped));
     }
 
