@@ -180,12 +180,67 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await this.WaitUntilSendableAsync().ConfigureAwait(true);
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
         await this.WaitUntilSettledAsync().ConfigureAwait(true);
 
         Assert.True(_registry.IsManaged(_account));
         _ = _jobs.Received().ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
         _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobsAsync(default, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task Sweep_AfterAFault_StartsTheAccountOnlyWhenItsDelayHasPassed()
+    {
+        _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>())
+            .Returns([TestData.Account(_organization, _account, ChannelAccountState.Degraded)]);
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_organization, _account, ChannelAccountState.Degraded));
+        _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .Returns<ZaloSession>(_ => throw new System.Net.Http.HttpRequestException("unreachable"));
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await this.WaitUntilUnmanagedAsync().ConfigureAwait(true);
+
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        Assert.False(_registry.IsManaged(_account));
+        _time.Advance(ZaloRestartState.FirstDelay);
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await this.WaitUntilUnmanagedAsync().ConfigureAwait(true);
+
+        _ = _api.ReceivedWithAnyArgs(2).LoginWithSessionAsync(default!, default, default);
+    }
+
+    [Fact]
+    public async Task Sweep_AccountStillLoggingIn_LeavesItsJobsPending()
+    {
+        _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>())
+            .Returns([TestData.Account(_organization, _account, ChannelAccountState.Degraded)]);
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_organization, _account, ChannelAccountState.Degraded));
+        TaskCompletionSource<ZaloSession> login = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .Returns(call => login.Task.WaitAsync(call.Arg<CancellationToken>()));
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns([NewJob(_organization, _account)]);
+
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+
+        Assert.True(_registry.IsManaged(_account));
+        _ = _jobs.DidNotReceiveWithAnyArgs().ClaimOutboundJobsAsync(default, default, default, default);
+        _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
+
+        // Once it can send, the jobs are claimed without waiting for another sweep.
+        TaskCompletionSource claimed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                _ = claimed.TrySetResult();
+                return Task.FromResult<IReadOnlyList<OutboundJobRecord>>([]);
+            });
+        login.SetResult(TestData.Session(TestData.Material()));
+        await claimed.Task.WaitAsync(s_wait).ConfigureAwait(true);
     }
 
     [Fact]
@@ -198,6 +253,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
         Assert.True(_registry.IsManaged(_account));
+        await this.WaitUntilSendableAsync().ConfigureAwait(true);
         await this.WaitUntilSettledAsync().ConfigureAwait(true);
         _accounts.ClearReceivedCalls();
 
@@ -310,6 +366,33 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
     {
         await _listening.Task.WaitAsync(s_wait).ConfigureAwait(true);
         await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+    }
+
+    // Outbound jobs are claimed only once the runtime has a session and has stored the account as active.
+    private async Task WaitUntilSendableAsync()
+    {
+        async Task Loop()
+        {
+            while (!_registry.CanSend(_account))
+            {
+                await Task.Yield();
+            }
+        }
+
+        await Loop().WaitAsync(s_wait).ConfigureAwait(true);
+    }
+
+    private async Task WaitUntilUnmanagedAsync()
+    {
+        async Task Loop()
+        {
+            while (_registry.IsManaged(_account))
+            {
+                await Task.Yield();
+            }
+        }
+
+        await Loop().WaitAsync(s_wait).ConfigureAwait(true);
     }
 
     private static OutboundJobRecord NewJob(OrganizationId organization, Guid account)
