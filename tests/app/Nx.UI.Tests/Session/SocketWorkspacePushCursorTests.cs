@@ -300,6 +300,10 @@ public sealed class SocketWorkspacePushCursorTests
 
         public Task ReplaceMembersAsync(Guid roomId, IReadOnlyList<ConversationMemberItem> members, CancellationToken ct = default) => this.Inner.ReplaceMembersAsync(roomId, members, ct);
 
+        public Task<IReadOnlyList<MemberNameEntry>> LoadMemberNamesAsync(CancellationToken ct = default) => this.Inner.LoadMemberNamesAsync(ct);
+
+        public Task SaveMemberNamesAsync(IReadOnlyList<MemberNameEntry> names, CancellationToken ct = default) => this.Inner.SaveMemberNamesAsync(names, ct);
+
         public Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default) => this.Inner.LoadLabelsAsync(ct);
 
         public Task ReplaceLabelsAsync(IReadOnlyList<ConversationLabelItem> labels, CancellationToken ct = default) => this.Inner.ReplaceLabelsAsync(labels, ct);
