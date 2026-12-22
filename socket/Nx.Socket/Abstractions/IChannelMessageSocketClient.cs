@@ -20,10 +20,10 @@ public interface IChannelMessageSocketClient
     /// <summary>Subscribes to the push that reports a provider history fetch requested by the caller finished.</summary>
     IDisposable SubscribeConversationHistoryFetchFinished(Action<ConversationHistoryFetchFinishedSnapshot> callback);
 
-    /// <summary>Fetches messages of one conversation with a sequence greater than <paramref name="afterSeq"/>.</summary>
+    /// <summary>Fetches the messages of one conversation that are new or changed after the change cursor <paramref name="afterModSeq"/> (<c>0</c>: the newest page).</summary>
     Task<SyncConversationOutcome> SyncConversationAsync(
         Guid conversationId,
-        long afterSeq,
+        long afterModSeq,
         int limit,
         CancellationToken ct = default);
 

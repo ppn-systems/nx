@@ -135,8 +135,8 @@
 0x400C Nx.Contracts.Omnichannel.Linking.C2S.ConnectAccessTokenAccount | 0:ChannelAccountId:Guid | 1:Kind:ChannelKind | 2:ExternalAccountId:String | 3:DisplayName:String | 4:AccessToken:String
 0x4010 Nx.Contracts.Omnichannel.Conversations.C2S.SyncConversations | 0:Limit:Int32
 0x4011 Nx.Contracts.Omnichannel.Conversations.S2C.SyncConversationsReply | 0:Status:OpStatus | 1:Conversations:ConversationWire[]
-0x4012 Nx.Contracts.Omnichannel.Conversations.C2S.SyncConversation | 0:ConversationId:Guid | 1:AfterSeq:Int64 | 2:Limit:Int32
-0x4013 Nx.Contracts.Omnichannel.Conversations.S2C.SyncConversationReply | 0:Status:OpStatus | 1:ConversationId:Guid | 2:HasMore:Boolean | 3:Messages:ChannelMessageWire[]
+0x4012 Nx.Contracts.Omnichannel.Conversations.C2S.SyncConversation | 0:ConversationId:Guid | 1:AfterModSeq:Int64 | 2:Limit:Int32
+0x4013 Nx.Contracts.Omnichannel.Conversations.S2C.SyncConversationReply | 0:Status:OpStatus | 1:ConversationId:Guid | 2:HasMore:Boolean | 3:Cursor:Int64 | 4:Messages:ChannelMessageWire[]
 0x4014 Nx.Contracts.Omnichannel.Messages.C2S.SendChannelMessage | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String | 3:AttachmentObjectId:Guid | 4:QuotedMessageId:Guid | 5:Mentions:ChannelMentionWire[]
 0x4015 Nx.Contracts.Omnichannel.Messages.S2C.SendChannelMessageReply | 0:Status:OpStatus | 1:MessageId:Guid | 2:Seq:Int64 | 3:CreatedAtUnixMs:Int64 | 4:ReplyWindowClosed:Boolean
 0x4016 Nx.Contracts.Omnichannel.Messages.C2S.AddInternalNote | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String

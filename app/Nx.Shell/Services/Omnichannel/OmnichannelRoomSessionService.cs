@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Contacts;
-using Nx.Shell.Services.Conversations;
 using Nx.Shell.Services.Rooms;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
@@ -27,10 +26,16 @@ internal sealed class OmnichannelRoomSessionService(
     ChannelAccountRegistry channelAccounts,
     MemberDirectoryService memberDirectory,
     LocalizationService loc,
-    IWorkspaceSessionState state)
+    IWorkspaceSessionState state) : IAsyncDisposable
 {
     private const int ConversationSyncLimit = 200;
     private const int MaxPages = 5;
+    private const int MaxCatchUps = 20;
+
+    private readonly CancellationTokenSource _catchUpStop = new();
+
+    /// <summary>The running catch-up of cached conversations that changed; completed when none runs.</summary>
+    public Task CatchUp { get; private set; } = Task.CompletedTask;
 
     /// <summary>Replaces the in-memory conversations with the synced ones and appends them to <paramref name="rooms"/>.</summary>
     public async Task AppendRoomsAsync(List<ConversationRoomItem> rooms, CancellationToken ct)
@@ -80,6 +85,20 @@ internal sealed class OmnichannelRoomSessionService(
                     rooms.Add(room);
                 }
 
+                List<(Guid RoomId, long LastModSeq)> changes = new(outcome.Conversations.Count);
+                for (int i = 0; i < outcome.Conversations.Count; i++)
+                {
+                    if (outcome.Conversations[i].LastModSeq > 0)
+                    {
+                        changes.Add((outcome.Conversations[i].ConversationId, outcome.Conversations[i].LastModSeq));
+                    }
+                }
+
+                if (!_catchUpStop.IsCancellationRequested)
+                {
+                    this.CatchUp = this.CatchUpAsync(this.CatchUp, changes, _catchUpStop.Token);
+                }
+
                 return;
             }
         }
@@ -91,57 +110,114 @@ internal sealed class OmnichannelRoomSessionService(
         await this.AppendCachedRoomsAsync(rooms, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Pages the conversation forward from the newest cached sequence into the local cache.</summary>
+    /// <summary>Brings the cached messages of a conversation up to the server's state and returns them.</summary>
     public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct)
     {
         try
         {
-            long? highestCached = await store.GetHighestRoomSeqAsync(roomId, ct).ConfigureAwait(false);
-            ConversationRoomItem room = channelRooms[roomId];
-            long afterSeq = ConversationSyncCursor.Start(highestCached, room.LastSeq, RoomSyncSessionService.CachedMessageLimit);
-
-            for (int page = 0; page < MaxPages; page++)
-            {
-                SyncConversationOutcome outcome = await channelMessages
-                    .SyncConversationAsync(roomId, afterSeq, RoomSyncSessionService.CachedMessageLimit, ct)
-                    .ConfigureAwait(false);
-                if (!outcome.IsOk)
-                {
-                    break;
-                }
-
-                if (outcome.Messages.Count > 0)
-                {
-                    List<Guid> senderIds = [];
-                    for (int i = 0; i < outcome.Messages.Count; i++)
-                    {
-                        senderIds.Add(outcome.Messages[i].SenderMemberId);
-                    }
-
-                    IReadOnlyDictionary<Guid, string> names = await memberDirectory.GetMemberNamesAsync(senderIds, ct).ConfigureAwait(false);
-                    List<StoredMessage> stored = new(outcome.Messages.Count);
-                    for (int i = 0; i < outcome.Messages.Count; i++)
-                    {
-                        ChatMessageItem item = OmnichannelModelMapper.MapMessage(
-                            outcome.Messages[i], room, state.Account.MemberId, state.Account.DisplayName, names, loc);
-                        stored.Add(new StoredMessage(item, 0, 0));
-                        afterSeq = ConversationSyncCursor.Advance(afterSeq, item.RoomSeq);
-                    }
-
-                    await store.UpsertMessagesAsync(roomId, stored, ct).ConfigureAwait(false);
-                }
-
-                if (!ConversationSyncCursor.HasNextPage(outcome.HasMore, outcome.Messages.Count))
-                {
-                    break;
-                }
-            }
-
+            _ = await this.SyncMessagesAsync(channelRooms[roomId], ct).ConfigureAwait(false);
             return await store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return await store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Stops the catch-up and waits for it; no other starts afterwards.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        await _catchUpStop.CancelAsync().ConfigureAwait(false);
+        await this.CatchUp.ConfigureAwait(false);
+        _catchUpStop.Dispose();
+    }
+
+    // Reads the changes after the stored cursor page by page into the local cache; returns the status of a refused page, else Ok.
+    private async Task<OpStatus> SyncMessagesAsync(ConversationRoomItem room, CancellationToken ct)
+    {
+        long cursor = await store.GetHighestModSeqAsync(room.RoomId, ct).ConfigureAwait(false);
+        if (cursor > 0 && await store.GetHighestRoomSeqAsync(room.RoomId, ct).ConfigureAwait(false) is null)
+        {
+            // Nothing is cached any more, so the changes after the cursor would not fill the timeline.
+            cursor = 0;
+        }
+
+        for (int page = 0; page <= MaxPages; page++)
+        {
+            if (page == MaxPages)
+            {
+                // Too far behind: changes come in cursor order, so the newest messages could be among those not read.
+                cursor = 0;
+            }
+
+            SyncConversationOutcome outcome = await channelMessages
+                .SyncConversationAsync(room.RoomId, cursor, RoomSyncSessionService.CachedMessageLimit, ct)
+                .ConfigureAwait(false);
+            if (!outcome.IsOk)
+            {
+                return outcome.Status;
+            }
+
+            List<Guid> senderIds = new(outcome.Messages.Count);
+            for (int i = 0; i < outcome.Messages.Count; i++)
+            {
+                senderIds.Add(outcome.Messages[i].SenderMemberId);
+            }
+
+            IReadOnlyDictionary<Guid, string> names = await memberDirectory.GetMemberNamesAsync(senderIds, ct).ConfigureAwait(false);
+            List<StoredMessage> stored = new(outcome.Messages.Count);
+            for (int i = 0; i < outcome.Messages.Count; i++)
+            {
+                ChatMessageItem item = OmnichannelModelMapper.MapMessage(
+                    outcome.Messages[i], room, state.Account.MemberId, state.Account.DisplayName, names, loc);
+                stored.Add(new StoredMessage(item, item.ChangeSeq, 0));
+            }
+
+            await store.ApplyConversationSyncAsync(room.RoomId, stored, outcome.Cursor, cursor == 0, ct).ConfigureAwait(false);
+            if (!outcome.HasMore || outcome.Cursor <= cursor)
+            {
+                break;
+            }
+
+            cursor = outcome.Cursor;
+        }
+
+        return OpStatus.Ok;
+    }
+
+    // Only conversations with cached messages that are behind: nothing else can show something old. Bounded, because the
+    // server limits the sync rate; the rest catches up when it is opened.
+    private async Task CatchUpAsync(Task previous, List<(Guid RoomId, long LastModSeq)> changes, CancellationToken ct)
+    {
+        await previous.ConfigureAwait(false);
+        try
+        {
+            int synced = 0;
+            for (int i = 0; i < changes.Count && synced < MaxCatchUps; i++)
+            {
+                (Guid roomId, long lastModSeq) = changes[i];
+                if (!channelRooms.TryGet(roomId, out ConversationRoomItem? room)
+                    || await store.GetHighestRoomSeqAsync(roomId, ct).ConfigureAwait(false) is null
+                    || await store.GetHighestModSeqAsync(roomId, ct).ConfigureAwait(false) >= lastModSeq)
+                {
+                    continue;
+                }
+
+                synced++;
+                // Another refusal is about this one conversation; it must not keep those after it from catching up.
+                if (await this.SyncMessagesAsync(room, ct).ConfigureAwait(false) == OpStatus.RateLimited)
+                {
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The session is closing.
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Best effort: the next list sync or the opening of the conversation tries again.
         }
     }
 

@@ -60,6 +60,14 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// </summary>
     Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default);
 
+    /// <summary>
+    /// Applies one page of a channel conversation sync in one atomic unit and advances the room cursor to
+    /// <c>max(stored cursor, <paramref name="cursor"/>)</c>. With <paramref name="replaceRoomMessages"/> (the newest page,
+    /// asked for without a cursor) the stored messages whose mod-seq is not above <paramref name="cursor"/> are dropped
+    /// first. Otherwise a message older than every stored one is skipped: nothing of it is held, so nothing of it is stale.
+    /// </summary>
+    Task ApplyConversationSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, long cursor, bool replaceRoomMessages, CancellationToken ct = default);
+
     /// <summary>Gets the highest known mod-seq of a room, or 0 when unknown.</summary>
     Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default);
 

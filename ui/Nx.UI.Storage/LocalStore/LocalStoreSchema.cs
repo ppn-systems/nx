@@ -8,7 +8,7 @@ namespace Nx.UI.Storage.LocalStore;
 /// <summary>Versioned DDL of the per-scope workspace database.</summary>
 internal static class LocalStoreSchema
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     public const string V1 = """
         CREATE TABLE rooms(room_id TEXT PRIMARY KEY, sort_key INTEGER NOT NULL, payload TEXT NOT NULL) WITHOUT ROWID;
@@ -28,9 +28,20 @@ internal static class LocalStoreSchema
     public const string V3 = "ALTER TABLE saved_attachments ADD COLUMN room_id TEXT;";
 
     /// <summary>
+    /// Cached channel messages were stored without a change cursor, so a change made while the client was away (a recall
+    /// too) could not reach them: they are dropped and read again. Section 1 is the omnichannel section of a cached room.
+    /// </summary>
+    public const string V4 = """
+        UPDATE saved_attachments SET room_id = (SELECT m.room_id FROM messages m WHERE m.message_id = saved_attachments.message_id)
+            WHERE message_id IN (SELECT message_id FROM messages
+                                 WHERE room_id IN (SELECT room_id FROM rooms WHERE json_extract(payload, '$.Section') = 1));
+        DELETE FROM messages WHERE room_id IN (SELECT room_id FROM rooms WHERE json_extract(payload, '$.Section') = 1);
+        """;
+
+    /// <summary>
     /// <c>Steps[i]</c> is the DDL that brings a database from version <c>i</c> to <c>i + 1</c>.
     /// To add schema version N: append the DDL (no <c>CREATE</c> of existing tables) to <see cref="Steps"/>,
     /// raise <see cref="CurrentVersion"/> to N, and add a migration test that starts from the previous version's DDL.
     /// </summary>
-    internal static readonly IReadOnlyList<string> Steps = [V1, V2, V3];
+    internal static readonly IReadOnlyList<string> Steps = [V1, V2, V3, V4];
 }

@@ -132,5 +132,20 @@
                        FontSize="12"
                        Foreground="{DynamicResource Nx.TextMuted}" />
         </Border>
+
+        <!-- Neutral notice shown briefly after the open room was left or deleted elsewhere. -->
+        <Border x:Name="RemovedFromRoomBanner"
+                IsVisible="{Binding ActiveWorkspace.RemovedRoomNotice.IsVisible, FallbackValue=False}"
+                IsHitTestVisible="False"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="0,80,0,0"
+                Padding="12,6"
+                CornerRadius="999"
+                Background="{DynamicResource Nx.SurfacePill}">
+            <TextBlock Text="{Binding L.RemovedFromRoomNotice}"
+                       FontSize="12"
+                       Foreground="{DynamicResource Nx.TextMuted}" />
+        </Border>
     </Grid>
 </UserControl>

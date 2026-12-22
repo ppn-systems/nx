@@ -17,6 +17,7 @@ namespace Nx.UI.ViewModels.Shell;
 internal sealed class WorkspaceScopeRegistry
 {
     private readonly Dictionary<string, WorkspaceScope> _scopes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, object> _claims = new(StringComparer.Ordinal);
     private readonly IVideoPlaybackFactory? _videoPlayback;
     private readonly IPrivacyNoticeClientSource? _privacyClients;
     private readonly Func<WorkspaceViewModel?> _active;
@@ -71,6 +72,18 @@ internal sealed class WorkspaceScopeRegistry
     /// <returns>Whether the scope is attached.</returns>
     public bool Contains(string scopeKey) => _scopes.ContainsKey(scopeKey);
 
+    /// <summary>Records that an attach of <paramref name="scopeKey"/> started; it supersedes every earlier one of that key.</summary>
+    /// <param name="scopeKey">The scope key.</param>
+    /// <returns>The claim to pass to <see cref="IsLatest"/>.</returns>
+    public object Claim(string scopeKey) => _claims[scopeKey] = new object();
+
+    /// <summary>Whether no attach of <paramref name="scopeKey"/> started after the one holding <paramref name="claim"/>.</summary>
+    /// <param name="scopeKey">The scope key.</param>
+    /// <param name="claim">The value <see cref="Claim"/> returned.</param>
+    /// <returns>Whether the claim is still the latest.</returns>
+    public bool IsLatest(string scopeKey, object claim)
+        => _claims.TryGetValue(scopeKey, out object? latest) && ReferenceEquals(latest, claim);
+
     /// <summary>Registers (or replaces) a scope.</summary>
     /// <param name="scope">The scope.</param>
     public void Set(WorkspaceScope scope) => _scopes[scope.ScopeKey] = scope;
@@ -94,7 +107,8 @@ internal sealed class WorkspaceScopeRegistry
     /// <summary>Disposes and removes every scope; nothing is signed out.</summary>
     public async Task DisposeAllAsync()
     {
-        foreach (WorkspaceScope scope in _scopes.Values)
+        // A copy: the dictionary may change while a scope closes.
+        foreach (WorkspaceScope scope in _scopes.Values.ToArray())
         {
             await scope.DisposeAsync().ConfigureAwait(true);
         }

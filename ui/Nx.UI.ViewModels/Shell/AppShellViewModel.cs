@@ -281,9 +281,13 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     /// <summary>
     /// Attaches an isolated <see cref="IWorkspaceSession"/> scope, loads it and activates it. Nothing is activated when the
-    /// scope ended or was replaced while loading, or the shell was disposed; the session is then already disposed.
+    /// scope ended while loading, a later attach of the same account started, or the shell was disposed.
     /// A load that throws leaves no scope behind.
     /// </summary>
+    /// <remarks>
+    /// Ownership: from this call on the shell owns <paramref name="session"/> and disposes it exactly once, however the
+    /// attach ends. A caller releases only a session it never passed here.
+    /// </remarks>
     [SuppressMessage(
         "Reliability",
         "CA2000:Dispose objects before losing scope",
@@ -293,14 +297,30 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         ArgumentNullException.ThrowIfNull(session);
 
         string scopeKey = session.Account.ScopeKey;
-        await _scopes.DisposeScopeAsync(scopeKey).ConfigureAwait(true);
-        if (_disposed)
+        object claim = _scopes.Claim(scopeKey);
+        WorkspaceViewModel? workspace = null;
+        try
         {
-            await _privacyGate.ReleaseAsync(session).ConfigureAwait(true);
+            await _scopes.DisposeScopeAsync(scopeKey).ConfigureAwait(true);
+            if (!_disposed && _scopes.IsLatest(scopeKey, claim))
+            {
+                workspace = _workspaceFactory.Create(session, this.Settings.ToPreferences(), this.IsCompactLayout);
+            }
+        }
+        finally
+        {
+            // Without a workspace no scope will ever dispose the session.
+            if (workspace is null)
+            {
+                await _privacyGate.ReleaseAsync(session).ConfigureAwait(true);
+            }
+        }
+
+        if (workspace is null)
+        {
             return;
         }
 
-        WorkspaceViewModel workspace = _workspaceFactory.Create(session, this.Settings.ToPreferences(), this.IsCompactLayout);
         WorkspaceScope scope = new(workspace, _dispatcher, this.OnSessionEnded, this.OnSessionReconnected);
         _scopes.Set(scope);
         scope.Watch();
@@ -309,9 +329,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         {
             await workspace.InitializeAsync().ConfigureAwait(true);
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException && (_disposed || !_scopes.IsAttached(scope)))
+        catch (Exception ex) when (ex is not OutOfMemoryException && this.IsAbandoned(scope, claim))
         {
-            // The load failed because its scope is already gone; whoever removed it has set the shell state.
+            // The load failed because its scope is already gone or replaced; whoever did that sets the shell state.
             return;
         }
         catch (Exception)
@@ -320,7 +340,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             throw;
         }
 
-        if (_disposed || !_scopes.IsAttached(scope))
+        if (this.IsAbandoned(scope, claim))
         {
             return;
         }
@@ -342,6 +362,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         _ = this.RefreshActiveAccountAvatarAsync(session);
     }
 
+    private bool IsAbandoned(WorkspaceScope scope, object claim)
+        => _disposed || !_scopes.IsAttached(scope) || !_scopes.IsLatest(scope.ScopeKey, claim);
+
     /// <summary>
     /// Restores the last signed-in account without waiting for the network and shows its cached data;
     /// does nothing when a scope is already attached or the gateway cannot restore. Never throws.
@@ -353,31 +376,18 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
-        IWorkspaceSession? session = null;
-        bool attached = false;
         try
         {
             // Vault and local-store I/O must not run on the UI thread: restore off-thread, attach back on the captured context.
-            session = await Task.Run(() => restore.RestoreLastSessionAsync(ct), ct).ConfigureAwait(true);
-            if (session is null)
+            IWorkspaceSession? session = await Task.Run(() => restore.RestoreLastSessionAsync(ct), ct).ConfigureAwait(true);
+            if (session is not null)
             {
-                return;
+                await _privacyGate.AttachOrHoldRestoredAsync(session, ct).ConfigureAwait(true);
             }
-
-            await _privacyGate.AttachOrHoldRestoredAsync(session, ct).ConfigureAwait(true);
-
-            attached = true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // A failed restore falls back to the choose-server screen.
-        }
-        finally
-        {
-            if (!attached && session is not null && !_scopes.Contains(session.Account.ScopeKey))
-            {
-                await _privacyGate.ReleaseAsync(session).ConfigureAwait(true);
-            }
         }
     }
 
@@ -502,6 +512,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private async Task RemoveScopeAsync(string scopeKey, bool signOut, bool endedByServer)
     {
         if (await _scopes.RemoveAsync(scopeKey, signOut).ConfigureAwait(true) is not { } removed)
+        {
+            return;
+        }
+
+        // A later attach of the same account was shown while this scope closed: leave it on screen.
+        if (_scopes.TryGet(scopeKey, out WorkspaceViewModel? later) && ReferenceEquals(later, this.ActiveWorkspace))
         {
             return;
         }

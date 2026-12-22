@@ -53,10 +53,10 @@ public sealed class PostgresMessageStore : IMessageStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ChannelMessageRecord>> GetConversationMessagesAsync(
+    public async Task<IReadOnlyList<ChannelMessageRecord>> GetChangedMessagesAsync(
         OrganizationId organizationId,
         Guid conversationId,
-        long afterSeq,
+        long afterModSeq,
         int limit,
         CancellationToken ct = default)
     {
@@ -67,10 +67,10 @@ public sealed class PostgresMessageStore : IMessageStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetConversationMessages);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetChangedMessages);
             Add(first, organizationId.Value);
             Add(first, conversationId);
-            Add(first, afterSeq);
+            Add(first, afterModSeq);
             Add(first, limit);
 
             List<ChannelMessageRecord> rows = [];

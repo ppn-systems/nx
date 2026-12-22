@@ -99,10 +99,10 @@ public sealed class OmnichannelService : IOmnichannelService
     public Task<SyncConversationResult> SyncConversationAsync(
         RequestContext context,
         Guid conversationId,
-        long afterSeq,
+        long afterModSeq,
         int limit,
         CancellationToken ct = default)
-        => _sync.SyncConversationAsync(context, conversationId, afterSeq, limit, ct);
+        => _sync.SyncConversationAsync(context, conversationId, afterModSeq, limit, ct);
 
     /// <inheritdoc />
     public Task<LoadOlderHistoryResult> LoadOlderHistoryAsync(RequestContext context, Guid conversationId, long beforeSeq, int limit, CancellationToken ct)

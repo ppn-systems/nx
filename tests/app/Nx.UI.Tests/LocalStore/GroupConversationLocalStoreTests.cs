@@ -106,6 +106,6 @@ public sealed class GroupConversationLocalStoreTests : IAsyncLifetime
             Assert.Equal(item.SenderId, loaded.SenderId);
         }
 
-        Assert.Equal(3, Nx.UI.Storage.LocalStore.LocalStoreSchema.CurrentVersion);
+        Assert.Equal(4, Nx.UI.Storage.LocalStore.LocalStoreSchema.CurrentVersion);
     }
 }

@@ -91,4 +91,8 @@ public sealed partial class ChannelMessageWire
     /// <summary>Display name of the person who sent the message in a group; empty for direct conversations and own sends.</summary>
     [SerializeOrder(18)]
     public string SenderDisplayName { get; set; } = string.Empty;
+
+    /// <summary>Change cursor of the message: it rises with every change a client shows.</summary>
+    [SerializeOrder(19)]
+    public long ModSeq { get; set; }
 }

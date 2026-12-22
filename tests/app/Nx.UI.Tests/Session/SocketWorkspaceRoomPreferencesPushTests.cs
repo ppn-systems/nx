@@ -60,6 +60,28 @@ public sealed class SocketWorkspaceRoomPreferencesPushTests
         _ = await socket.Rooms.DidNotReceive().SyncRoomsAsync(Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LeftPush_RaisesRoomRemoved_AndSaysWhetherThisDeviceAsked(bool leftHere)
+    {
+        SignalingTimeProvider time = new(s_now);
+        ISocketSession socket = CreateSocket(out Action<ChatRoomListPush> push);
+        _ = socket.Rooms.LeaveRoomAsync(s_room, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        await using SocketWorkspaceSession session = CreateSession(socket, time);
+        List<(Guid, bool)> removed = [];
+        session.RoomRemoved += (id, own) => removed.Add((id, own));
+
+        if (leftHere)
+        {
+            _ = await session.LeaveRoomAsync(s_room).ConfigureAwait(true);
+        }
+
+        push(new ChatRoomListPush(s_room, RoomListChangeKind.Left, 0, 0, 2));
+
+        Assert.Equal((s_room, leftHere), Assert.Single(removed));
+    }
+
     private static SocketWorkspaceSession CreateSession(ISocketSession socket, TimeProvider time)
         => new(
             new ServerAccountDescriptor
