@@ -47,7 +47,7 @@ public sealed partial class LayerDependencyTests
         ["Nx.Connector.Messenger"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure", "Nx.Satellites.Http", "Nx.Satellites.Media", "Nx.Satellites.Runtime"],
         ["Nx.FCM"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure"],
         ["Nx.Satellites.Http"] = [],
-        ["Nx.Satellites.Media"] = [],
+        ["Nx.Satellites.Media"] = ["Nx.Abstractions", "Nx.Satellites.Http"],
         ["Nx.Satellites.Runtime"] = ["Nx.Domain", "Nx.Abstractions"],
     };
 
@@ -253,12 +253,12 @@ public sealed partial class LayerDependencyTests
     }
 
     [Fact]
-    public void SatelliteMediaLibrary_ReferencesOnlyTheS3Package()
+    public void SatelliteMediaLibrary_ReferencesOnlyAbstractionsHttpTheS3PackageAndLoggingAbstractions()
     {
         ProductionProject project = Assert.Single(RepositoryLayout.Projects, static p => p.AssemblyName == "Nx.Satellites.Media");
 
-        Assert.Empty(project.ProjectReferences);
-        Assert.Equal(["AWSSDK.S3"], project.PackageReferences);
+        Assert.Equal(["Nx.Abstractions", "Nx.Satellites.Http"], project.ProjectReferences.Select(Path.GetFileNameWithoutExtension).Order(StringComparer.Ordinal));
+        Assert.Equal(["AWSSDK.S3", "Microsoft.Extensions.Logging.Abstractions"], project.PackageReferences.Order(StringComparer.Ordinal));
     }
 
     [Fact]

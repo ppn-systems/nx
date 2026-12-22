@@ -36,7 +36,9 @@ YML
 # A clean environment: a variable exported in the caller's shell must not override the test values.
 compose() {
   env -i PATH="$PATH" HOME="${HOME:-/root}" ${DOCKER_HOST:+DOCKER_HOST="$DOCKER_HOST"} \
-    ${DOCKER_CONFIG:+DOCKER_CONFIG="$DOCKER_CONFIG"} \
+    ${DOCKER_CONFIG:+DOCKER_CONFIG="$DOCKER_CONFIG"} ${DOCKER_CONTEXT:+DOCKER_CONTEXT="$DOCKER_CONTEXT"} \
+    ${DOCKER_TLS_VERIFY:+DOCKER_TLS_VERIFY="$DOCKER_TLS_VERIFY"} \
+    ${DOCKER_CERT_PATH:+DOCKER_CERT_PATH="$DOCKER_CERT_PATH"} \
     docker compose -p "$project" --env-file "$work/env" \
     -f "$root/deploy/docker-compose.yml" -f "$work/override.yml" "$@"
 }
@@ -85,6 +87,16 @@ assert_serving() {
 server_key() {
   compose logs --no-color host | sed -n 's/.*ServerPublicKeyHex=\([0-9a-f]\{64\}\).*/\1/p' | tail -n 1
 }
+
+# Every service on the Host image must be one this script starts and checks, in any profile.
+# A new one needs its own assertion below before it is added to this list.
+covered="host migrate-init "
+found="$(compose --profile '*' config | awk '
+  /^[^ ]/ { in_services = ($0 == "services:") }
+  in_services && /^  [^ ]/ { name = $1; sub(/:$/, "", name) }
+  in_services && /^    image: ghcr\.io\/ppn-systems\/nx-host[:@]/ { print name }' | LC_ALL=C sort | tr '\n' ' ')" \
+  || fail "compose could not render the configuration"
+[ "$found" = "$covered" ] || fail "services on the Host image are '$found', this script covers '$covered'"
 
 if [ -n "${NX_SMOKE_IMAGE:-}" ]; then
   docker tag "$NX_SMOKE_IMAGE" "$image"
