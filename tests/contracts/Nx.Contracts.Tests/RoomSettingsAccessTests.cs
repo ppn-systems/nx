@@ -44,13 +44,4 @@ public sealed class RoomSettingsAccessTests
     [MemberData(nameof(Table))]
     public void CanManage_MatchesTruthTable(bool direct, bool member, bool moderator, bool organizationAdmin, bool expected)
         => Assert.Equal(expected, RoomSettingsAccess.CanManage(direct, member, moderator, organizationAdmin));
-
-    [Fact]
-    public void CanManage_NamedCases()
-    {
-        Assert.True(RoomSettingsAccess.CanManage(isDirectRoom: false, isRoomMember: false, isRoomModeratorOrOwner: false, isOrganizationAdminOrOwner: true));
-        Assert.False(RoomSettingsAccess.CanManage(isDirectRoom: true, isRoomMember: false, isRoomModeratorOrOwner: false, isOrganizationAdminOrOwner: true));
-        Assert.False(RoomSettingsAccess.CanManage(isDirectRoom: false, isRoomMember: false, isRoomModeratorOrOwner: true, isOrganizationAdminOrOwner: false));
-        Assert.False(RoomSettingsAccess.CanManage(isDirectRoom: false, isRoomMember: true, isRoomModeratorOrOwner: false, isOrganizationAdminOrOwner: false));
-    }
 }
