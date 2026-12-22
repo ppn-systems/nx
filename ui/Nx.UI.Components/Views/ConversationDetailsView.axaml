@@ -924,7 +924,7 @@
                                                         <Button Command="{Binding OpenItemCommand}" Padding="0" Margin="0,0,6,6" CornerRadius="6" Background="{DynamicResource Nx.Surface}">
                                                             <Border Width="58" Height="58" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
                                                                 <Grid>
-                                                                    <controls:ThumbnailImage Bytes="{Binding ThumbnailBytes}" DecodeFailedCommand="{Binding ImageDecodeFailedCommand}" IsVisible="{Binding HasThumbnail}" Stretch="UniformToFill" />
+                                                                    <controls:ThumbnailImage Bytes="{Binding ThumbnailBytes}" DecodeFailedCommand="{Binding ImageDecodeFailedCommand}" IsVisible="{Binding HasThumbnail}" DecodeWidth="58" Stretch="UniformToFill" />
                                                                     <StackPanel IsVisible="{Binding IsUndecodable}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0" Spacing="1">
                                                                         <Viewbox Width="20" Height="22">
                                                                             <controls:FileTypeBadgeControl BadgeKind="{Binding FileBadgeKind}" BadgeText="{Binding FileBadgeText}" />
@@ -1465,7 +1465,7 @@
                                                             <Button Command="{Binding OpenItemCommand}" AutomationProperties.Name="{Binding FileName}" Padding="0" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
                                                                 <Border Width="84" Height="84" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
                                                                     <Grid>
-                                                                        <controls:ThumbnailImage Bytes="{Binding ThumbnailBytes}" DecodeFailedCommand="{Binding ImageDecodeFailedCommand}" IsVisible="{Binding HasThumbnail}" Stretch="UniformToFill" />
+                                                                        <controls:ThumbnailImage Bytes="{Binding ThumbnailBytes}" DecodeFailedCommand="{Binding ImageDecodeFailedCommand}" IsVisible="{Binding HasThumbnail}" DecodeWidth="84" Stretch="UniformToFill" />
                                                                         <StackPanel IsVisible="{Binding IsUndecodable}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0" Spacing="1">
                                                                             <Viewbox Width="20" Height="22">
                                                                                 <controls:FileTypeBadgeControl BadgeKind="{Binding FileBadgeKind}" BadgeText="{Binding FileBadgeText}" />
