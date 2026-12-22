@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,6 +11,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -18,30 +20,49 @@ namespace Nx.Web.ViewModels.Screens;
 /// State of the <c>/data-requests</c> page: the data-subject request queue (newest first, keyset paging) and the
 /// export download action. The download URL is a bearer credential: it is handed to the caller once and never stored.
 /// </summary>
-public sealed class DataRequestsScreen
+public sealed class DataRequestsScreen : IDisposable
 {
     private const int PageSize = 50;
+
+    private static readonly TimeSpan s_pollInterval = TimeSpan.FromSeconds(10);
 
     private readonly LoadSequence _loads = new();
     private readonly Func<IComplianceSocketClient?> _client;
     private readonly Func<IMemberSocketClient?> _members;
+    private readonly Func<IChannelAccountSocketClient?> _accounts;
     private readonly Func<string, bool> _can;
     private readonly TimeProvider _time;
     private List<DataSubjectRequestSnapshot> _items = [];
     private Dictionary<Guid, string> _names = [];
     private bool _namesStale = true;
+    private CancellationTokenSource? _poll;
+    private bool _disposed;
 
     /// <summary>Initializes the screen.</summary>
-    public DataRequestsScreen(Func<IComplianceSocketClient?> client, Func<IMemberSocketClient?> members, Func<string, bool> can, TimeProvider? time = null)
+    public DataRequestsScreen(
+        Func<IComplianceSocketClient?> client,
+        Func<IMemberSocketClient?> members,
+        Func<IChannelAccountSocketClient?> accounts,
+        Func<string, bool> can,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(members);
+        ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(can);
         _client = client;
         _members = members;
+        _accounts = accounts;
         _can = can;
         _time = time ?? TimeProvider.System;
+        this.GroupSender = new GroupSenderRequestDialog(new MemberDialogGate(), client);
     }
+
+    /// <summary>Raised after a poll refreshed the list.</summary>
+    public event Action? Changed;
+
+    /// <summary>Gets the dialog that exports or anonymises one group sender.</summary>
+    public GroupSenderRequestDialog GroupSender { get; }
 
     /// <summary>Gets the loaded requests, newest first.</summary>
     public IReadOnlyList<DataSubjectRequestSnapshot> Items => _items;
@@ -78,8 +99,15 @@ public sealed class DataRequestsScreen
             && item.ExpiresAtUnixMs > _time.GetUtcNow().ToUnixTimeMilliseconds();
     }
 
-    /// <summary>Loads the newest page and always reloads the member names used to label subjects.</summary>
-    public Task LoadAsync(CancellationToken ct = default) => this.LoadCoreAsync(alwaysRefreshNames: true, ct);
+    /// <summary>
+    /// Loads the newest page, always reloads the member names used to label subjects, and starts polling while a
+    /// request is queued or running.
+    /// </summary>
+    public async Task LoadAsync(CancellationToken ct = default)
+    {
+        await this.LoadCoreAsync(alwaysRefreshNames: true, ct).ConfigureAwait(false);
+        this.EnsurePolling();
+    }
 
     /// <summary>
     /// Poll refresh: loads the newest page and refetches the member names only when they were never loaded or a request
@@ -135,7 +163,109 @@ public sealed class DataRequestsScreen
                 {
                     await this.LoadNamesAsync(members, ticket, ct).ConfigureAwait(false);
                 }
-            }).ConfigureAwait(false);
+            },
+            ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Opens the group sender dialog over the channel accounts. When the list cannot be fetched the dialog opens
+    /// without accounts and shows the error.
+    /// </summary>
+    public async Task OpenGroupSenderAsync(CancellationToken ct = default)
+    {
+        IReadOnlyList<ChannelAccountSnapshot> accounts = [];
+        string? errorKey = null;
+        if (_accounts() is { } client)
+        {
+            try
+            {
+                ListChannelAccountsOutcome outcome = await client.ListChannelAccountsAsync(ct).ConfigureAwait(false);
+                if (outcome.IsOk)
+                {
+                    accounts = outcome.Accounts;
+                }
+                else
+                {
+                    errorKey = ScreenErrors.ForStatus(outcome.Status);
+                }
+            }
+            catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+            {
+                errorKey = ScreenErrors.Network;
+            }
+        }
+
+        this.GroupSender.Open(accounts, errorKey);
+    }
+
+    /// <summary>Sends the group sender request and reloads the queue when it was accepted.</summary>
+    public async Task SubmitGroupSenderAsync(CancellationToken ct = default)
+    {
+        if (await this.GroupSender.ConfirmAsync(ct).ConfigureAwait(false))
+        {
+            await this.LoadAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Resource key of the request kind.</summary>
+    public static string KindKey(DataSubjectRequestKind kind)
+        => kind switch
+        {
+            DataSubjectRequestKind.Export => "Dsr_Kind_Export",
+            DataSubjectRequestKind.MemberErasure => "Dsr_Kind_MemberErasure",
+            DataSubjectRequestKind.ContactErasure => "Dsr_Kind_ContactErasure",
+            DataSubjectRequestKind.GroupSenderExport => "Dsr_Kind_GroupSenderExport",
+            DataSubjectRequestKind.GroupSenderErasure => "Dsr_Kind_GroupSenderErasure",
+            _ => "Dsr_Kind_Export",
+        };
+
+    /// <summary>Resource key of the subject label of a kind whose subject is not a member; null for a member request.</summary>
+    public static string? SubjectKey(DataSubjectRequestKind kind)
+        => kind switch
+        {
+            DataSubjectRequestKind.ContactErasure => "Dsr_Subject_Contact",
+            DataSubjectRequestKind.GroupSenderExport or DataSubjectRequestKind.GroupSenderErasure => "Dsr_Subject_GroupSender",
+            DataSubjectRequestKind.Export or DataSubjectRequestKind.MemberErasure => null,
+            _ => null,
+        };
+
+    /// <summary>Resource key of the request status.</summary>
+    public static string StatusKey(DataSubjectRequestStatus status)
+        => status switch
+        {
+            DataSubjectRequestStatus.Queued => "Dsr_Status_Queued",
+            DataSubjectRequestStatus.Running => "Dsr_Status_Running",
+            DataSubjectRequestStatus.Completed => "Dsr_Status_Completed",
+            DataSubjectRequestStatus.Failed => "Dsr_Status_Failed",
+            DataSubjectRequestStatus.Expired => "Dsr_Status_Expired",
+            DataSubjectRequestStatus.Blocked => "Dsr_Status_Blocked",
+            _ => "Dsr_Status_Queued",
+        };
+
+    /// <summary>Badge modifier of the request status.</summary>
+    public static string StatusBadge(DataSubjectRequestStatus status)
+        => status switch
+        {
+            DataSubjectRequestStatus.Completed => "success",
+            DataSubjectRequestStatus.Failed or DataSubjectRequestStatus.Blocked => "danger",
+            DataSubjectRequestStatus.Running => "info",
+            DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Expired => "neutral",
+            _ => "neutral",
+        };
+
+    /// <summary>Formats a result size in MB, or in KB (at least 1) below one MB.</summary>
+    public static string FormatSize(long bytes)
+        => bytes >= 1024 * 1024
+            ? (bytes / (1024.0 * 1024.0)).ToString("0.#", CultureInfo.InvariantCulture) + " MB"
+            : Math.Max(1, bytes / 1024).ToString(CultureInfo.InvariantCulture) + " KB";
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _disposed = true;
+        _poll?.Cancel();
+        _poll?.Dispose();
+        _poll = null;
     }
 
     /// <summary>Appends the next older page.</summary>
@@ -168,7 +298,8 @@ public sealed class DataRequestsScreen
                 HashSet<Guid> known = [.. _items.Select(static i => i.RequestId)];
                 _items = [.. _items, .. page.Where(i => !known.Contains(i.RequestId))];
                 this.HasMore = page.Count >= PageSize;
-            }).ConfigureAwait(false);
+            },
+            ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -197,10 +328,54 @@ public sealed class DataRequestsScreen
 
             return download.Url;
         }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
             this.ErrorKey = ScreenErrors.Network;
             return null;
+        }
+    }
+
+    // Polls only while a request is queued or running; the loop ends by itself when nothing is active.
+    private void EnsurePolling()
+    {
+        if (_disposed || _poll is not null || !this.ShouldPoll)
+        {
+            return;
+        }
+
+        CancellationTokenSource cts = new();
+        _poll = cts;
+        _ = this.PollAsync(cts);
+    }
+
+    private async Task PollAsync(CancellationTokenSource cts)
+    {
+        CancellationToken ct = cts.Token;
+        using PeriodicTimer timer = new(s_pollInterval, _time);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
+            {
+                await this.RefreshAsync(ct).ConfigureAwait(false);
+                this.Changed?.Invoke();
+                if (!this.ShouldPoll)
+                {
+                    break;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Disposed.
+        }
+        finally
+        {
+            if (ReferenceEquals(_poll, cts))
+            {
+                _poll = null;
+            }
+
+            cts.Dispose();
         }
     }
 
