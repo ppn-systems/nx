@@ -93,7 +93,9 @@ public sealed class OmnichannelAssignmentViewModelTests
                 {
                     this.Applied.Add(updated);
                     this.Context.ActiveRoom = updated;
-                });
+                },
+                _ => { },
+                (_, _) => { });
         }
 
         public async Task ShowAsync()
