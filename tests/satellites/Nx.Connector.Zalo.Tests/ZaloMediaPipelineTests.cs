@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Media;
@@ -44,7 +45,7 @@ public sealed class ZaloMediaPipelineTests
         => new(["zadn.vn"], 1024 * 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") }));
 
     private ZaloMediaRehoster Rehoster(ScriptedHandler handler)
-        => new(Downloader(handler), _blobs, _media, _time, NullLogger.Instance);
+        => new(new MediaRehoster(Downloader(handler), _blobs, _media, _time, NullLogger.Instance));
 
     [Fact]
     public void ObjectKey_UsesTheServerFormat()
@@ -112,6 +113,27 @@ public sealed class ZaloMediaPipelineTests
         Assert.Equal("chat.photo", attachment.Type);
         Assert.DoesNotContain("zadn.vn", enqueued, StringComparison.Ordinal);
         Assert.Equal(0, _blobs.Puts);
+    }
+
+    // A media message is not replayed by the history backfill, so a failed insert must not stop the enqueue.
+    [Fact]
+    public async Task DatabaseFailureOnTheMediaInsert_StillEnqueuesTheMessageWithAPlaceholder()
+    {
+        ScriptedHandler handler = new ScriptedHandler().Route(PhotoUrl, () => MediaBytes.Ok(MediaBytes.Png));
+        _ = _media.InsertOmniMediaObjectAsync(Arg.Any<OrganizationId>(), Arg.Any<StorageObjectRecord>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new Npgsql.NpgsqlException("db down"));
+        string? enqueued = null;
+        _ = _inboundEvents.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => enqueued = j), Arg.Any<CancellationToken>())
+            .Returns(true);
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(handler));
+        ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
+
+        InboundOutcome outcome = await mapper.HandleAsync(_organization, _account, message, default).ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.Enqueued, outcome);
+        InboundEventAttachment attachment = Assert.Single(JsonSerializer.Deserialize(enqueued!, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!.Attachments!);
+        Assert.Equal(("chat.photo", Guid.Empty), (attachment.Type, attachment.ObjectId));
+        Assert.DoesNotContain("zadn.vn", enqueued, StringComparison.Ordinal);
     }
 
     [Fact]
