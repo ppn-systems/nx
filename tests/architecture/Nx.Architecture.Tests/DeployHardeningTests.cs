@@ -40,7 +40,7 @@ public sealed class DeployHardeningTests
         Assert.Contains("StrictHostKeyChecking yes", workflow, StringComparison.Ordinal);
         Assert.DoesNotContain("accept-new", workflow, StringComparison.Ordinal);
         Assert.DoesNotContain("ssh-keyscan", workflow, StringComparison.Ordinal);
-        Assert.Contains("DEPLOY_SSH_KNOWN_HOSTS CLOUDFLARE_TUNNEL_TOKEN", workflow.Replace("\\\n            ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains("DEPLOY_SSH_KNOWN_HOSTS POSTGRES_PASSWORD", workflow.Replace("\\\n            ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
         Assert.Contains("HostKeyAlgorithms ssh-ed25519", workflow, StringComparison.Ordinal);
         Assert.Contains("BatchMode yes", workflow, StringComparison.Ordinal);
         Assert.Contains("rm -rf ~/.ssh/deploy_key ~/.ssh/config ~/.ssh/known_hosts", workflow, StringComparison.Ordinal);

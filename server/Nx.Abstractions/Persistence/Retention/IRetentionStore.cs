@@ -75,4 +75,10 @@ public interface IRetentionStore
 
     /// <summary>Deletes up to <paramref name="limit"/> revoked or absolutely expired device sessions older than <paramref name="cutoff"/>.</summary>
     Task<int> PurgeDeviceSessionsAsync(OrganizationId organizationId, DateTimeOffset cutoff, int limit, CancellationToken ct = default);
+
+    /// <summary>
+    /// Deletes up to <paramref name="limit"/> push outbox rows due before <paramref name="cutoff"/>, oldest first, skipping rows being
+    /// sent or locked by another transaction; returns the number deleted.
+    /// </summary>
+    Task<int> PurgeNotificationOutboxAsync(OrganizationId organizationId, DateTimeOffset cutoff, int limit, CancellationToken ct = default);
 }

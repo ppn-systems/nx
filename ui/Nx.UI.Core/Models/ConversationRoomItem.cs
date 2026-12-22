@@ -126,9 +126,6 @@ public sealed record ConversationRoomItem
     /// <summary>Customer phone or external handle (omnichannel).</summary>
     public string CustomerHandle { get; init; } = string.Empty;
 
-    /// <summary>Whether Zalo &amp; Messenger identities are merged on this contact (omnichannel).</summary>
-    public string LinkedChannelsSummary { get; init; } = string.Empty;
-
     /// <summary>Remaining 24-hour Messenger reply window label, if applicable.</summary>
     public string MessengerWindowStatus { get; init; } = string.Empty;
 

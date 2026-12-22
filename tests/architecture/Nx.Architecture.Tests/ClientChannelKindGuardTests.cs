@@ -21,9 +21,6 @@ public sealed partial class ClientChannelKindGuardTests
 
         // Design-time seed data: assigns kinds to sample rooms, never branches on them.
         "ui/Nx.UI.Showcase/ShowcaseSeedCatalog.cs",
-
-        // The two platform-icon identity flags (their axaml blocks are not data-driven yet; follow-up debt).
-        "ui/Nx.UI.ViewModels/Workspace/WorkspaceViewModel.cs",
     ];
 
     [Fact]

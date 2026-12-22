@@ -161,6 +161,7 @@ public sealed class IdentityAndPushBoundaryTests
                 "server/Nx.Application/Identity/IdentitySessionService.cs",
                 "server/Nx.Application/Identity/MemberAccountService.cs",
                 "server/Nx.Application/Identity/MemberAdminService.cs",
+                "server/Nx.Application/Identity/SessionRevoker.cs",
             ],
             files.Where(static f => ContainsAny(f, ["Nx.Abstractions.Persistence.Push"])).Select(RepositoryLayout.Relative).Order(StringComparer.Ordinal));
     }

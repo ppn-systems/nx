@@ -72,7 +72,7 @@ public sealed class TimelineProjectionLabelTests
         {
             MessageEntryViewModel entry = h.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single();
             Assert.Equal(
-                ZaloReactionCatalog.Choices.Select(c => loc.Get(c.NameKey)),
+                ReactionCatalog.Choices.Select(c => loc.Get(c.NameKey)),
                 entry.ReactionChoices.Select(static c => c.AccessibleName));
         }
     }

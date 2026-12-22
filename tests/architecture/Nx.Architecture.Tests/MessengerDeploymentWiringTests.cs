@@ -121,7 +121,7 @@ public sealed partial class MessengerDeploymentWiringTests
     }
 
     [Fact]
-    public void PageTokenKey_IsOptionalInComposeAndRequiredByWorkflowWhenMessengerIsEnabled()
+    public void PageTokenKey_IsOptional_ButStillValidatedByWorkflow()
     {
         string compose = Read("deploy/docker-compose.yml");
         Assert.Equal(2, compose.Split("NX_PAGE_TOKEN_KEY: ${NX_PAGE_TOKEN_KEY:-}", StringSplitOptions.None).Length - 1);
@@ -131,10 +131,8 @@ public sealed partial class MessengerDeploymentWiringTests
         int start = workflow.IndexOf("Validate omnichannel configuration", StringComparison.Ordinal);
         Assert.True(start >= 0);
         string step = workflow[start..];
-        int elif = step.IndexOf("elif [ \"$messenger\" = true ]", StringComparison.Ordinal);
-        int missing = step.IndexOf("NX_PAGE_TOKEN_KEY is missing", StringComparison.Ordinal);
-        Assert.True(elif >= 0);
-        Assert.True(missing > elif);
+        // A missing key switches the connector off (deploy/resolve-features.sh); a malformed one still fails.
+        Assert.DoesNotContain("NX_PAGE_TOKEN_KEY is missing", step, StringComparison.Ordinal);
         Assert.Contains("NX_PAGE_TOKEN_KEY is invalid", step, StringComparison.Ordinal);
         Assert.Contains("NX_PAGE_TOKEN_KEY must differ from NX_OMNI_SECRET_KEY", step, StringComparison.Ordinal);
     }

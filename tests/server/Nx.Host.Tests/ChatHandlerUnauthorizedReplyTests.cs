@@ -213,9 +213,7 @@ public sealed class ChatHandlerUnauthorizedReplyTests
     public async Task HandleListRoomMembers_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
     {
         IRoomModerationService moderation = Substitute.For<IRoomModerationService>();
-        IRoomPreferenceService preferences = Substitute.For<IRoomPreferenceService>();
-        IRoomBoardService board = Substitute.For<IRoomBoardService>();
-        ChatManagementHandlers handlers = new(moderation, preferences, board, NewRegistry());
+        ChatModerationHandlers handlers = new(moderation, NewRegistry());
         Guid roomId = Guid.CreateVersion7();
 
         (OpStatus status, Guid room, int members) = await RunAsync<ListRoomMembers, ListRoomMembersReply, (OpStatus, Guid, int)>(
@@ -224,16 +222,14 @@ public sealed class ChatHandlerUnauthorizedReplyTests
         Assert.Equal(OpStatus.Unauthorized, status);
         Assert.Equal(roomId, room);
         Assert.Equal(0, members);
-        AssertNoServiceCalls(moderation, preferences, board);
+        AssertNoServiceCalls(moderation);
     }
 
     [Fact]
     public async Task HandleSearchRoomMessages_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
     {
-        IRoomModerationService moderation = Substitute.For<IRoomModerationService>();
         IRoomPreferenceService preferences = Substitute.For<IRoomPreferenceService>();
-        IRoomBoardService board = Substitute.For<IRoomBoardService>();
-        ChatManagementHandlers handlers = new(moderation, preferences, board, NewRegistry());
+        ChatPreferenceHandlers handlers = new(preferences, NewRegistry());
         Guid roomId = Guid.CreateVersion7();
 
         (OpStatus status, Guid room, int messages) = await RunAsync<SearchRoomMessages, SearchRoomMessagesReply, (OpStatus, Guid, int)>(
@@ -242,16 +238,14 @@ public sealed class ChatHandlerUnauthorizedReplyTests
         Assert.Equal(OpStatus.Unauthorized, status);
         Assert.Equal(roomId, room);
         Assert.Equal(0, messages);
-        AssertNoServiceCalls(moderation, preferences, board);
+        AssertNoServiceCalls(preferences);
     }
 
     [Fact]
     public async Task HandleListMutualGroups_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
     {
-        IRoomModerationService moderation = Substitute.For<IRoomModerationService>();
         IRoomPreferenceService preferences = Substitute.For<IRoomPreferenceService>();
-        IRoomBoardService board = Substitute.For<IRoomBoardService>();
-        ChatManagementHandlers handlers = new(moderation, preferences, board, NewRegistry());
+        ChatPreferenceHandlers handlers = new(preferences, NewRegistry());
         Guid peerId = Guid.CreateVersion7();
 
         (OpStatus status, Guid peer, int rooms) = await RunAsync<ListMutualGroups, ListMutualGroupsReply, (OpStatus, Guid, int)>(
@@ -260,16 +254,14 @@ public sealed class ChatHandlerUnauthorizedReplyTests
         Assert.Equal(OpStatus.Unauthorized, status);
         Assert.Equal(peerId, peer);
         Assert.Equal(0, rooms);
-        AssertNoServiceCalls(moderation, preferences, board);
+        AssertNoServiceCalls(preferences);
     }
 
     [Fact]
     public async Task HandleListRoomBoardItems_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
     {
-        IRoomModerationService moderation = Substitute.For<IRoomModerationService>();
-        IRoomPreferenceService preferences = Substitute.For<IRoomPreferenceService>();
         IRoomBoardService board = Substitute.For<IRoomBoardService>();
-        ChatManagementHandlers handlers = new(moderation, preferences, board, NewRegistry());
+        ChatBoardHandlers handlers = new(board, NewRegistry());
         Guid roomId = Guid.CreateVersion7();
 
         (OpStatus status, Guid room, int items) = await RunAsync<ListRoomBoardItems, ListRoomBoardItemsReply, (OpStatus, Guid, int)>(
@@ -278,16 +270,14 @@ public sealed class ChatHandlerUnauthorizedReplyTests
         Assert.Equal(OpStatus.Unauthorized, status);
         Assert.Equal(roomId, room);
         Assert.Equal(0, items);
-        AssertNoServiceCalls(moderation, preferences, board);
+        AssertNoServiceCalls(board);
     }
 
     [Fact]
     public async Task HandleUpsertRoomBoardItem_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
     {
-        IRoomModerationService moderation = Substitute.For<IRoomModerationService>();
-        IRoomPreferenceService preferences = Substitute.For<IRoomPreferenceService>();
         IRoomBoardService board = Substitute.For<IRoomBoardService>();
-        ChatManagementHandlers handlers = new(moderation, preferences, board, NewRegistry());
+        ChatBoardHandlers handlers = new(board, NewRegistry());
 
         (OpStatus status, Guid itemId, string title) = await RunAsync<UpsertRoomBoardItem, UpsertRoomBoardItemReply, (OpStatus, Guid, string)>(
             p => { p.ItemId = Guid.CreateVersion7(); p.RoomId = Guid.CreateVersion7(); p.Title = "t"; }, handlers.HandleUpsertRoomBoardItemAsync,
@@ -296,7 +286,7 @@ public sealed class ChatHandlerUnauthorizedReplyTests
         Assert.Equal(OpStatus.Unauthorized, status);
         Assert.Equal(Guid.Empty, itemId);
         Assert.Equal(string.Empty, title);
-        AssertNoServiceCalls(moderation, preferences, board);
+        AssertNoServiceCalls(board);
     }
 
     [Fact]

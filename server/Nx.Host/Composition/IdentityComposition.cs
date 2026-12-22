@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -14,6 +15,7 @@ using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
+using Nx.Host.Internal;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.OrganizationUnits;
 
@@ -128,8 +130,11 @@ internal static class IdentityComposition
             settings);
     }
 
-    /// <summary>Bootstraps the first organization when all three bootstrap options are set; otherwise does nothing.</summary>
-    internal static async Task BootstrapAsync(HostOptions options, PostgresStores stores, CancellationToken ct)
+    /// <summary>
+    /// Bootstraps the first organization when all three bootstrap options are set; otherwise only warns when no
+    /// organization exists yet, because nobody can then sign in.
+    /// </summary>
+    internal static async Task BootstrapAsync(HostOptions options, PostgresStores stores, ILogger logger, CancellationToken ct)
     {
         if (!string.IsNullOrWhiteSpace(options.BootstrapOrganizationSlug)
             && !string.IsNullOrWhiteSpace(options.BootstrapOwnerEmail)
@@ -148,5 +153,21 @@ internal static class IdentityComposition
                 },
                 ct).ConfigureAwait(false);
         }
+        else if ((await stores.StorageObjects.ListOrganizationIdsAsync(ct).ConfigureAwait(false)).Count == 0)
+        {
+            logger.BootstrapSkippedWithoutOrganization(MissingBootstrapVariables(options));
+        }
+    }
+
+    // Names only: the values (an owner e-mail and password) are never logged.
+    private static string MissingBootstrapVariables(HostOptions options)
+    {
+        (string Name, string? Value)[] required =
+        [
+            ("NX_BOOTSTRAP_ORGANIZATION_SLUG", options.BootstrapOrganizationSlug),
+            ("NX_BOOTSTRAP_OWNER_EMAIL", options.BootstrapOwnerEmail),
+            ("NX_BOOTSTRAP_OWNER_PASSWORD", options.BootstrapOwnerPassword),
+        ];
+        return string.Join(", ", required.Where(v => string.IsNullOrWhiteSpace(v.Value)).Select(v => v.Name));
     }
 }

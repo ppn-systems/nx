@@ -1,0 +1,181 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Nalix.Codec.Security.Primitives;
+using Nx.Abstractions.Identity;
+using Nx.Abstractions.Persistence.Identity;
+using Nx.Application.Internal;
+using Nx.Contracts.Identity;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+
+namespace Nx.Application.Identity;
+
+/// <summary>Session-token resume: overlap acceptance, rotation, and retired token-reuse theft revocation.</summary>
+internal sealed class SessionResumeFlow
+{
+    private readonly IOrganizationStore _organizationStore;
+    private readonly IDeviceSessionStore _sessionStore;
+    private readonly SessionRevoker _revoker;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger _logger;
+
+    public SessionResumeFlow(
+        IOrganizationStore organizationStore,
+        IDeviceSessionStore sessionStore,
+        SessionRevoker revoker,
+        TimeProvider timeProvider,
+        ILogger logger)
+    {
+        _organizationStore = organizationStore;
+        _sessionStore = sessionStore;
+        _revoker = revoker;
+        _timeProvider = timeProvider;
+        _logger = logger;
+    }
+
+    public async Task<AuthenticateSessionOutcome> ResumeAsync(string sessionToken, Guid deviceId, CancellationToken ct)
+    {
+        if (deviceId == Guid.Empty || !SessionToken.TryHash(sessionToken, out byte[] presentedHash))
+        {
+            return Failed(IdentityAuthFailure.InvalidRequest);
+        }
+
+        DeviceSessionTokenMatch? match = await _sessionStore.ResolveSessionByTokenHashAsync(presentedHash, ct).ConfigureAwait(false);
+        if (match is null)
+        {
+            return Failed(IdentityAuthFailure.SessionExpired);
+        }
+
+        OrganizationId organizationId = match.Value.OrganizationId;
+        DeviceSessionId sessionId = match.Value.SessionId;
+
+        // One tenant-scoped read-only transaction for the session row and everything resume checks after it.
+        // The snapshot is null when the session row is not inside the organization of the token lookup (fail-closed).
+        SessionResumeSnapshot? snapshot = await _organizationStore.LoadSessionResumeSnapshotAsync(organizationId, sessionId, ct).ConfigureAwait(false);
+        if (snapshot is null)
+        {
+            return Failed(IdentityAuthFailure.SessionExpired);
+        }
+
+        DeviceSessionRecord session = snapshot.Session;
+
+        if (session.RevokedAt is not null)
+        {
+            return Failed(IdentityAuthFailure.SessionRevoked);
+        }
+
+        if (session.DeviceId != deviceId)
+        {
+            return Failed(IdentityAuthFailure.SessionRevoked);
+        }
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        if (session.IsExpiredAt(now))
+        {
+            return Failed(IdentityAuthFailure.SessionExpired);
+        }
+
+        bool isCurrentToken = BitwiseOperations.FixedTimeEquals(presentedHash, session.TokenHash);
+        bool isValidOverlap = !isCurrentToken
+            && session.PrevTokenHash is not null
+            && session.PrevValidUntil is not null
+            && session.PrevValidUntil > now
+            && BitwiseOperations.FixedTimeEquals(presentedHash, session.PrevTokenHash);
+
+        if (!isCurrentToken && !isValidOverlap)
+        {
+            AuditLogEntry theftAudit = AuditLogEntry.Create(
+                organizationId,
+                session.MemberId,
+                AuditAction.TokenReuseDetected,
+                now,
+                targetMemberId: session.MemberId,
+                targetSessionId: session.Id);
+
+            _ = await _revoker.RevokeSessionAsync(
+                organizationId,
+                session.MemberId,
+                session.Id,
+                requiredOwnerMemberId: null,
+                SessionRevokeReason.TokenReuseDetected,
+                now,
+                theftAudit,
+                stopWhenNothingRevoked: false,
+                ct).ConfigureAwait(false);
+
+            _logger.TokenReuseDetected(organizationId.Value, session.MemberId.Value, session.Id.Value);
+            return Failed(IdentityAuthFailure.SessionRevoked);
+        }
+
+        OrganizationRecord? organization = snapshot.Organization;
+        MemberRecord? member = snapshot.Member;
+        if (organization is null || member is null)
+        {
+            return Failed(IdentityAuthFailure.NotProvisioned);
+        }
+
+        IdentityAuthFailure resumeGate = AccountAccessPolicy.EvaluateSessionResume(organization.Status, member.Status);
+        if (resumeGate != IdentityAuthFailure.None)
+        {
+            return Failed(resumeGate);
+        }
+
+        EffectivePermissionSet permissions = MemberPermissionResolver.ComposeEffectivePermissions(member, snapshot.Permissions, _timeProvider.GetUtcNow());
+
+        DateTimeOffset newIdleExpiresAt = session.ComputeClampedIdleExpiry(now);
+
+        if (isValidOverlap)
+        {
+            await _sessionStore.TouchDeviceSessionAsync(organizationId, session.Id, now, newIdleExpiresAt, ct).ConfigureAwait(false);
+            return Succeeded(organizationId, member, session, permissions, rotatedSessionToken: string.Empty);
+        }
+
+        (string newToken, byte[] newTokenHash) = SessionToken.Mint();
+        DeviceSessionRecord? rotated = await _sessionStore.RotateDeviceSessionTokenAsync(
+            organizationId,
+            session.Id,
+            presentedHash,
+            newTokenHash,
+            now + DeviceSessionRecord.RotationOverlapWindow,
+            now,
+            newIdleExpiresAt,
+            ct).ConfigureAwait(false);
+
+        if (rotated is null)
+        {
+            return Failed(IdentityAuthFailure.SessionRevoked);
+        }
+
+        return Succeeded(organizationId, member, rotated, permissions, newToken);
+    }
+
+    private static AuthenticateSessionOutcome Failed(IdentityAuthFailure failure)
+        => new() { Succeeded = false, Failure = failure };
+
+    private static AuthenticateSessionOutcome Succeeded(
+        OrganizationId organizationId,
+        MemberRecord member,
+        DeviceSessionRecord session,
+        EffectivePermissionSet permissions,
+        string rotatedSessionToken)
+        => new()
+        {
+            Succeeded = true,
+            Failure = IdentityAuthFailure.None,
+            RotatedSessionToken = rotatedSessionToken,
+            OrganizationId = organizationId,
+            MemberId = member.Id,
+            DeviceSessionId = session.Id,
+            DeviceId = session.DeviceId,
+            DisplayName = member.DisplayName,
+            Role = permissions.ToSummaryRole(),
+            Capabilities = permissions.ToSummaryCapabilities(),
+            Permissions = permissions,
+            RevocationEpoch = session.RevocationEpoch,
+        };
+}

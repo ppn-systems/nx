@@ -223,7 +223,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         RetentionPassResult first = await service.PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
         RetentionPassResult second = await service.PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
-        Assert.Equal(new RetentionPassResult(1, 1, 1, 0, 1, 0), first);
+        Assert.Equal(new RetentionPassResult(1, 1, 1, 0, 1, 0, 0), first);
         Assert.Equal(default, second);
     }
 
@@ -478,15 +478,53 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
             _ = await this.SeedMessageAsync(organization, room, member, 1, s_now.AddHours(-2), obj).ConfigureAwait(true);
             _ = await this.SeedAuditAsync(organization, member, 6, s_now.AddDays(-400)).ConfigureAwait(true);
             _ = await this.SeedSessionAsync(organization, member, s_now.AddDays(-400), revoked: true).ConfigureAwait(true);
+            _ = await this.SeedOutboxAsync(organization, room, member, 3, s_now.AddDays(-8)).ConfigureAwait(true);
         }
 
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organizationA, default).ConfigureAwait(true);
 
-        Assert.Equal(new RetentionPassResult(1, 1, 1, 0, 1, 1), result);
+        Assert.Equal(new RetentionPassResult(1, 1, 1, 0, 1, 1, 1), result);
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organizationB.Value}' AND body IS NOT NULL;").ConfigureAwait(true));
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organizationB.Value}' AND status = 2;").ConfigureAwait(true));
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organizationB.Value}';").ConfigureAwait(true));
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM device_session WHERE organization_id = '{organizationB.Value}';").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organizationB.Value}';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task NotificationOutbox_PurgesOldFinishedAndPendingRows_KeepsRecentAndSending()
+    {
+        (OrganizationId organization, Guid member) = await this.SeedOrganizationAsync("outbox").ConfigureAwait(true);
+        Guid room = await this.SeedRoomAsync(organization, member).ConfigureAwait(true);
+
+        // State: 1 pending, 2 sending, 3 sent, 4 failed, 5 no_device.
+        foreach (short state in new short[] { 1, 3, 4, 5 })
+        {
+            _ = await this.SeedOutboxAsync(organization, room, member, state, s_now.AddDays(-8)).ConfigureAwait(true);
+        }
+
+        Guid sending = await this.SeedOutboxAsync(organization, room, member, 2, s_now.AddDays(-8)).ConfigureAwait(true);
+        Guid recent = await this.SeedOutboxAsync(organization, room, member, 3, s_now.AddDays(-6)).ConfigureAwait(true);
+
+        RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
+
+        Assert.Equal(4, result.NotificationsDeleted);
+        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organization.Value}' AND id IN ('{sending}', '{recent}');").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task NotificationOutbox_LegalHoldOrganization_KeepsOldRows()
+    {
+        (OrganizationId organization, Guid member) = await this.SeedOrganizationAsync("outboxhold").ConfigureAwait(true);
+        Guid room = await this.SeedRoomAsync(organization, member).ConfigureAwait(true);
+        _ = await this.SeedOutboxAsync(organization, room, member, 3, s_now.AddDays(-8)).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Value}';").ConfigureAwait(true);
+
+        RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
+
+        Assert.Equal(0, result.NotificationsDeleted);
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -606,6 +644,17 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
             VALUES ('{organization.Value}', '{id}', '{member}', '{Guid.CreateVersion7()}', 'dev', decode('{Guid.NewGuid():N}', 'hex'), '{Iso(absoluteExpiresAt)}', '{Iso(absoluteExpiresAt)}', {revokedAt});
             INSERT INTO device_session_token_lookup (token_hash, organization_id, session_id)
             SELECT token_hash, organization_id, id FROM device_session WHERE organization_id = '{organization.Value}' AND id = '{id}';
+            """).ConfigureAwait(false);
+        return id;
+    }
+
+    private async Task<Guid> SeedOutboxAsync(OrganizationId organization, Guid room, Guid member, short state, DateTimeOffset dueAt)
+    {
+        Guid id = Guid.CreateVersion7();
+        await this.ExecAsync(
+            $"""
+            INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, due_at, state)
+            VALUES ('{organization.Value}', '{id}', '{member}', '{room}', 1, 1, '{Iso(dueAt)}', {state});
             """).ConfigureAwait(false);
         return id;
     }

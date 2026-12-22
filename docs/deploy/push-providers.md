@@ -4,7 +4,7 @@
 
 **Quyền riêng tư:** payload chỉ gồm id (`v`, `kind`, `organization`, `room`, `seq`, `reason`) và chuỗi cố định theo `locale` (ví dụ `"Bạn có tin nhắn mới"`). Không bao giờ có nội dung tin nhắn, tên file, tên phòng hay dữ liệu liên hệ. Log chỉ ghi id, provider, mã HTTP và *fingerprint* token (8 ký tự hex đầu của SHA-256), không ghi token hay khóa.
 
-Mỗi provider là tùy chọn: thiếu cấu hình thì provider đó bị tắt. Job mà mọi thiết bị đều thuộc provider đã tắt sẽ được đánh dấu `no_device` với `last_error = provider_disabled`. Bật service bằng compose profile `push` (`docker compose --profile push up -d`).
+Mỗi provider là tùy chọn: thiếu cấu hình thì provider đó bị tắt. Job mà mọi thiết bị đều thuộc provider đã tắt sẽ được đánh dấu `no_device` với `last_error = provider_disabled`. Service thuộc compose profile `push`; `remote-deploy.sh` tự bật profile khi ít nhất một provider đủ khóa (và dừng, xóa container khi không còn provider nào). Chạy tay: `docker compose --profile push up -d`. `deploy.yml` bỏ trống cả nhóm khóa của provider cấu hình dở dang và in cảnh báo.
 
 ## Tên cấu hình
 
