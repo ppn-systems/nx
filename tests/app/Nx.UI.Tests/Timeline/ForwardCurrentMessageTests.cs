@@ -119,6 +119,25 @@ public sealed class ForwardCurrentMessageTests
     }
 
     [Fact]
+    public async Task OwnDisappearingMessageAlreadyEnded_OpensNoDialogAndSendsNothingToTheCustomer()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync(disappearingSeconds: 60).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.Time.Advance(TimeSpan.FromMinutes(5));
+
+            h.OpenShare();
+
+            Assert.False(h.Modal.IsOpen);
+            Assert.Equal(h.Loc.Get(GoneKey), h.Vm.ActionBanner.Text);
+            h.Select(s_customer);
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+            Assert.Empty(h.Sent);
+        }
+    }
+
+    [Fact]
     public async Task EditedWhileOpen_SendsTheCurrentText()
     {
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));

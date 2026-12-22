@@ -28,7 +28,6 @@ internal sealed class MessageForwarder : IDisposable
     private readonly LocalizationService _loc;
     private readonly ActionNotice _notice;
     private readonly IUIDispatcher _dispatcher;
-    private DateTimeOffset _openedAtUtc;
     private ITimer? _expiry;
 
     public MessageForwarder(
@@ -78,7 +77,6 @@ internal sealed class MessageForwarder : IDisposable
             });
         }
 
-        _openedAtUtc = _time.GetUtcNow();
         this.Modal.Open(message, _cache.Rooms, labels);
         this.Refresh();
     }
@@ -115,7 +113,7 @@ internal sealed class MessageForwarder : IDisposable
         if (this.EndOf(current, opened) is { } end)
         {
             TimeSpan due = end - _time.GetUtcNow();
-            due = due > TimeSpan.FromDays(1) ? TimeSpan.FromDays(1) : due;
+            due = due < TimeSpan.Zero ? TimeSpan.Zero : due > TimeSpan.FromDays(1) ? TimeSpan.FromDays(1) : due;
             _expiry = _time.CreateTimer(_ => _dispatcher.Post(this.Refresh), null, due, Timeout.InfiniteTimeSpan);
         }
     }
@@ -147,17 +145,12 @@ internal sealed class MessageForwarder : IDisposable
             return told;
         }
 
-        // A row this device made carries no end: the room's setting gives it. A message from before the setting has
-        // none either, so an end that had passed when the dialog opened is not believed.
-        if (row.DeliveryState == MessageDeliveryState.Sent
+        // A row this device made carries no end: the room's setting gives it, as for the room list's preview. One
+        // sent before the setting cannot be told apart, so it is refused until a load brings the server's row.
+        return row.DeliveryState == MessageDeliveryState.Sent
             && _cache.FindRoom(row.RoomId) is { DisappearingSeconds: > 0 } room
-            && row.CreatedAtUtc.AddSeconds(room.DisappearingSeconds) is var end
-            && end > _openedAtUtc)
-        {
-            return end;
-        }
-
-        return null;
+                ? row.CreatedAtUtc.AddSeconds(room.DisappearingSeconds)
+                : null;
     }
 
     private async Task ForwardAsync(
