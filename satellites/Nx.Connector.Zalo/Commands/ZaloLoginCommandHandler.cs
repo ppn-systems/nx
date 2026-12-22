@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Omnichannel;
@@ -15,6 +16,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
+using Nx.Satellites.Runtime.Hosting;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
@@ -63,8 +65,11 @@ internal sealed class ZaloLoginCommandHandler
         _time = time;
     }
 
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever a cancelled provider call raised, the stop ended the sign-in.")]
     public async Task StartAsync(ConnectorCommandRecord command, CancellationToken ct)
     {
+        // Nothing was asked of Zalo yet: after a stop the command goes back to pending.
+        ct.ThrowIfCancellationRequested();
         using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _inFlight[(command.OrganizationId, command.RequestedByMemberId)] = cts;
         IZaloClient client = _clients.Create(null);
@@ -120,6 +125,12 @@ internal sealed class ZaloLoginCommandHandler
         catch (OperationCanceledException) when (cts.IsCancellationRequested && !ct.IsCancellationRequested)
         {
             await _results.FinishAsync(command, ConnectorCommandState.Cancelled, new ConnectorCommandResultPayload("cancelled", null, 0, null, null, null)).ConfigureAwait(false);
+        }
+        catch (Exception) when (ct.IsCancellationRequested)
+        {
+            // A scan may take minutes: the stop ends it at once, and the admin starts again.
+            await _results.TryFinishStoppedAsync(command, ConnectorCommandState.Cancelled, new ConnectorCommandResultPayload("cancelled", null, 0, null, null, null), _time, ct)
+                .ConfigureAwait(false);
         }
         finally
         {
@@ -259,10 +270,21 @@ internal sealed class ZaloLoginCommandHandler
         CancellationToken ct)
     {
         byte[] blob = _protector.Protect(command.OrganizationId, accountId, confirmed);
-        await _accounts.SaveSessionMaterialAsync(command.OrganizationId, accountId, blob, confirmed.Uid, accountName, ct).ConfigureAwait(false);
-        await _accounts.SetChannelAccountStateAsync(command.OrganizationId, accountId, ChannelAccountState.Connecting, relogin ? "relogin" : string.Empty, ct).ConfigureAwait(false);
-        await _auditor.RecordAsync(command, relogin ? AuditAction.ChannelAccountRelogin : AuditAction.ChannelAccountConnected, accountId, ct).ConfigureAwait(false);
-        bool started = await _runtimes.StartAsync(command.OrganizationId, accountId, relogin, ct).ConfigureAwait(false);
+
+        // The scan is done: a stop from here on must not leave stored material without its state and audit row.
+        await StopBoundedWrite.RunAsync(
+            async write =>
+            {
+                await _accounts.SaveSessionMaterialAsync(command.OrganizationId, accountId, blob, confirmed.Uid, accountName, write).ConfigureAwait(false);
+                await _accounts.SetChannelAccountStateAsync(command.OrganizationId, accountId, ChannelAccountState.Connecting, relogin ? "relogin" : string.Empty, write).ConfigureAwait(false);
+                await _auditor.RecordAsync(command, relogin ? AuditAction.ChannelAccountRelogin : AuditAction.ChannelAccountConnected, accountId, write).ConfigureAwait(false);
+            },
+            _time,
+            ct).ConfigureAwait(false);
+
+        // After a stop no session is opened: the account is connecting, and the next start's sweep resumes it.
+        bool started = ct.IsCancellationRequested
+            || await _runtimes.StartAsync(command.OrganizationId, accountId, relogin, ct).ConfigureAwait(false);
         if (!started)
         {
             // Material is stored; the supervisor sweep retries the start while the account stays connecting.

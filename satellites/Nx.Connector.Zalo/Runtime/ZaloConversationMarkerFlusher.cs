@@ -17,6 +17,8 @@ using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime.Hosting;
+using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
@@ -75,59 +77,90 @@ internal sealed class ZaloConversationMarkerFlusher
         _logger = logger;
     }
 
-    /// <summary>Claims and flushes the due marker rows of one account: one pass, serialised per account.</summary>
+    /// <summary>
+    /// Claims and flushes the due marker rows of one account: one pass, serialised per account. <paramref name="ct"/> is the
+    /// stop signal: a running call may finish and is recorded, no further call starts, and unreached rows are released as due.
+    /// </summary>
     public async Task ProcessAccountAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
     {
         SemaphoreSlim gate = _gates.GetOrAdd(channelAccountId, static _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            IReadOnlyList<ConversationMarkerPush> claimed = await _pushes
-                .ClaimDueMarkerPushesAsync(organizationId, channelAccountId, ConversationMarkerPolicy.ClaimLimit, ct)
-                .ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+
+            // Not cancelled by the stop: a claim cut half-way would leave it unknown which rows are now claimed.
+            IReadOnlyList<ConversationMarkerPush> claimed = [];
+            await StopBoundedWrite.RunAsync(
+                async write => claimed = await _pushes
+                    .ClaimDueMarkerPushesAsync(organizationId, channelAccountId, ConversationMarkerPolicy.ClaimLimit, write)
+                    .ConfigureAwait(false),
+                _time,
+                ct).ConfigureAwait(false);
             if (claimed.Count == 0)
             {
                 return;
             }
 
-            List<ConversationMarkerPush> rows = [.. claimed.OrderBy(static r => r.CreatedAt)];
-            ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
-            if (account is null || account.State == ChannelAccountState.Disabled)
+            // The rows no call, release or revert has dealt with yet.
+            List<ConversationMarkerPush> open = [.. claimed.OrderBy(static r => r.CreatedAt)];
+            try
             {
-                foreach (ConversationMarkerPush row in rows)
+                await this.ProcessClaimedAsync(organizationId, channelAccountId, [.. open], open, ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (open.Count > 0 && ct.IsCancellationRequested)
                 {
-                    await this.RevertAsync(row, AccountSuperseded, ct).ConfigureAwait(false);
+                    await StopBoundedWrite.RunAsync(write => this.ReleaseAllAsync(open, _time.GetUtcNow(), write), _time, ct).ConfigureAwait(false);
                 }
-
-                return;
             }
-
-            rows = await this.DropSupersededAsync(account, rows, ct).ConfigureAwait(false);
-            if (rows.Count == 0)
-            {
-                return;
-            }
-
-            DateTimeOffset now = _time.GetUtcNow();
-            ZaloSession? session = account.State == ChannelAccountState.Active ? _sessions.GetSession(channelAccountId) : null;
-            if (session is null)
-            {
-                await this.ReleaseAllAsync(rows, now + s_notReadyDelay, ct).ConfigureAwait(false);
-                return;
-            }
-
-            if (_throttle.IsBlocked(channelAccountId, now, out DateTimeOffset blockedUntil))
-            {
-                await this.ReleaseAllAsync(rows, blockedUntil, ct).ConfigureAwait(false);
-                return;
-            }
-
-            await this.FlushAsync(account, session, rows, ct).ConfigureAwait(false);
         }
         finally
         {
             _ = gate.Release();
         }
+    }
+
+    private async Task ProcessClaimedAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        List<ConversationMarkerPush> rows,
+        List<ConversationMarkerPush> open,
+        CancellationToken ct)
+    {
+        ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
+        if (account is null || account.State == ChannelAccountState.Disabled)
+        {
+            foreach (ConversationMarkerPush row in rows)
+            {
+                await this.RevertAsync(row, AccountSuperseded, ct).ConfigureAwait(false);
+            }
+
+            return;
+        }
+
+        rows = await this.DropSupersededAsync(account, rows, ct).ConfigureAwait(false);
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        ZaloSession? session = account.State == ChannelAccountState.Active ? _sessions.GetSession(channelAccountId) : null;
+        if (session is null)
+        {
+            await this.ReleaseAllAsync(rows, now + s_notReadyDelay, ct).ConfigureAwait(false);
+            return;
+        }
+
+        if (_throttle.IsBlocked(channelAccountId, now, out DateTimeOffset blockedUntil))
+        {
+            await this.ReleaseAllAsync(rows, blockedUntil, ct).ConfigureAwait(false);
+            return;
+        }
+
+        await this.FlushAsync(account, session, rows, open, ct).ConfigureAwait(false);
     }
 
     private static string ClassifyFailure(Exception exception) => exception switch
@@ -160,7 +193,12 @@ internal sealed class ZaloConversationMarkerFlusher
         return kept;
     }
 
-    private async Task FlushAsync(ChannelAccountRecord account, ZaloSession session, List<ConversationMarkerPush> rows, CancellationToken ct)
+    private async Task FlushAsync(
+        ChannelAccountRecord account,
+        ZaloSession session,
+        List<ConversationMarkerPush> rows,
+        List<ConversationMarkerPush> open,
+        CancellationToken ct)
     {
         ChannelCapabilities capabilities = ChannelCapabilitiesTable.For(account.Kind);
         bool first = true;
@@ -171,18 +209,21 @@ internal sealed class ZaloConversationMarkerFlusher
             if (ConversationMarkerPolicy.IsExpired(row.CreatedAt, now))
             {
                 await this.RevertAsync(row, IntentExpired, ct).ConfigureAwait(false);
+                _ = open.Remove(row);
                 continue;
             }
 
             if (!IsConsistent(row))
             {
                 await this.RevertAsync(row, InvalidIntent, ct).ConfigureAwait(false);
+                _ = open.Remove(row);
                 continue;
             }
 
             if (!ConversationMarkerPolicy.AcceptsConversation(row.ConversationKind, capabilities))
             {
                 await this.RevertAsync(row, ConversationMarkerPolicy.RejectionCode(row.ConversationKind), ct).ConfigureAwait(false);
+                _ = open.Remove(row);
                 continue;
             }
 
@@ -193,10 +234,13 @@ internal sealed class ZaloConversationMarkerFlusher
             }
 
             first = false;
-            Exception? failure = await this.CallAsync(session, row, threadType, ct).ConfigureAwait(false);
+            Exception? failure = await this.CallAsync(session, row, threadType, () => _ = open.Remove(row), ct).ConfigureAwait(false);
             if (failure is null)
             {
-                await _pushes.CompleteMarkerPushAsync(row.OrganizationId, row.ConversationId, row.Kind, row.IntentVersion, ct).ConfigureAwait(false);
+                await StopBoundedWrite.RunAsync(
+                    write => _pushes.CompleteMarkerPushAsync(row.OrganizationId, row.ConversationId, row.Kind, row.IntentVersion, write),
+                    _time,
+                    ct).ConfigureAwait(false);
                 _throttle.Clear(row.ChannelAccountId);
                 _logger.MarkerFlushed(row.ConversationId, row.Kind);
                 continue;
@@ -204,41 +248,34 @@ internal sealed class ZaloConversationMarkerFlusher
 
             if (ZaloMarkerAccountThrottle.LooksLikeBlock(failure))
             {
-                await this.PauseAsync(row.ChannelAccountId, rows.GetRange(i, rows.Count - i), ct).ConfigureAwait(false);
+                await StopBoundedWrite.RunAsync(write => this.PauseAsync(row.ChannelAccountId, rows.GetRange(i, rows.Count - i), write), _time, ct).ConfigureAwait(false);
+                open.Clear();
                 return;
             }
 
-            await this.FailOrRevertAsync(row, ClassifyFailure(failure), ct).ConfigureAwait(false);
+            await StopBoundedWrite.RunAsync(write => this.FailOrRevertAsync(row, ClassifyFailure(failure), write), _time, ct).ConfigureAwait(false);
         }
     }
 
-    // Returns the provider failure instead of throwing it; caller cancellation propagates untouched and leaves the row claimed.
-    private async Task<Exception?> CallAsync(ZaloSession session, ConversationMarkerPush row, ZaloThreadType threadType, CancellationToken ct)
+    // Returns the provider failure instead of throwing it. A call the drain cut off propagates and leaves the row claimed.
+    // calling runs just before the call leaves; after a stop it never runs.
+    private async Task<Exception?> CallAsync(ZaloSession session, ConversationMarkerPush row, ZaloThreadType threadType, Action calling, CancellationToken ct)
     {
-        using CancellationTokenSource deadline = new(_callTimeout, _time);
-        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
         try
         {
-            switch (row.Kind)
-            {
-                case ConversationMarkerKind.Pin:
-                    await _api.SetPinnedAsync(session, row.ProviderThreadId, threadType, row.DesiredEnabled, linked.Token).ConfigureAwait(false);
-                    break;
-                case ConversationMarkerKind.Mute:
-                    long seconds = row.DesiredEnabled && row.DesiredUntil is DateTimeOffset until
-                        ? ConversationMarkerPolicy.MuteSeconds(until, _time.GetUtcNow())
-                        : -1;
-                    await _api.SetMutedAsync(session, row.ProviderThreadId, threadType, row.DesiredEnabled, seconds, linked.Token).ConfigureAwait(false);
-                    break;
-                case ConversationMarkerKind.ManualUnread:
-                default:
-                    await _api.SetUnreadMarkAsync(session, row.ProviderThreadId, threadType, row.DesiredEnabled, linked.Token).ConfigureAwait(false);
-                    break;
-            }
-
+            _ = await ProviderCall.RunAsync(
+                _callTimeout,
+                _time,
+                async call =>
+                {
+                    calling();
+                    await this.SendAsync(session, row, threadType, call).ConfigureAwait(false);
+                    return true;
+                },
+                ct).ConfigureAwait(false);
             return null;
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested && deadline.IsCancellationRequested)
+        catch (ProviderCallTimedOutException)
         {
             return new TimeoutException();
         }
@@ -246,6 +283,26 @@ internal sealed class ZaloConversationMarkerFlusher
         {
             // Per-row fault barrier: any other provider failure is a bounded, retried failure, never a poison row.
             return ex;
+        }
+    }
+
+    private async Task SendAsync(ZaloSession session, ConversationMarkerPush row, ZaloThreadType threadType, CancellationToken ct)
+    {
+        switch (row.Kind)
+        {
+            case ConversationMarkerKind.Pin:
+                await _api.SetPinnedAsync(session, row.ProviderThreadId, threadType, row.DesiredEnabled, ct).ConfigureAwait(false);
+                break;
+            case ConversationMarkerKind.Mute:
+                long seconds = row.DesiredEnabled && row.DesiredUntil is DateTimeOffset until
+                    ? ConversationMarkerPolicy.MuteSeconds(until, _time.GetUtcNow())
+                    : -1;
+                await _api.SetMutedAsync(session, row.ProviderThreadId, threadType, row.DesiredEnabled, seconds, ct).ConfigureAwait(false);
+                break;
+            case ConversationMarkerKind.ManualUnread:
+            default:
+                await _api.SetUnreadMarkAsync(session, row.ProviderThreadId, threadType, row.DesiredEnabled, ct).ConfigureAwait(false);
+                break;
         }
     }
 

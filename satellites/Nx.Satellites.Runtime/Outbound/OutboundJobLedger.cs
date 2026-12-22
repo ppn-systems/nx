@@ -59,12 +59,9 @@ public sealed class OutboundJobLedger
     public async Task RecordAsync(Func<CancellationToken, Task> write, CancellationToken stop)
     {
         ArgumentNullException.ThrowIfNull(write);
-        using CancellationTokenSource limit = new(Timeout.InfiniteTimeSpan, _time);
-        using CancellationTokenRegistration onStop = stop.Register(
-            static state => ((CancellationTokenSource)state!).CancelAfter(ShutdownTiming.WriteLimit), limit);
         try
         {
-            await write(limit.Token).ConfigureAwait(false);
+            await StopBoundedWrite.RunAsync(write, _time, stop).ConfigureAwait(false);
         }
         catch (Exception ex) when (stop.IsCancellationRequested)
         {

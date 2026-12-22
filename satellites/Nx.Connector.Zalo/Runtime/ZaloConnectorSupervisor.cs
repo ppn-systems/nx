@@ -141,6 +141,8 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         {
             await _markerPump.WhenIdleAsync().ConfigureAwait(false);
         }
+
+        await _commands.WhenIdleAsync().ConfigureAwait(false);
     }
 
     /// <summary>One full pass: restore runtimes, process commands, deliver outbound jobs.</summary>

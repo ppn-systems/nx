@@ -1217,6 +1217,9 @@ public sealed class InMemoryOmnichannelStore :
         CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
+    public Task ReleaseConnectorCommandAsync(OrganizationId organizationId, Guid commandId, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
     public Task UpdateConnectorCommandAsync(
         OrganizationId organizationId,
         Guid commandId,

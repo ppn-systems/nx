@@ -206,6 +206,8 @@ internal sealed class ZaloConversationMarkerPuller
 
     private async Task<T> CallAsync<T>(Func<CancellationToken, Task<T>> call, CancellationToken ct)
     {
+        // After a stop no call starts; a read that is running has nothing to record and ends with it.
+        ct.ThrowIfCancellationRequested();
         using CancellationTokenSource deadline = new(_callTimeout, _time);
         using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
         try
