@@ -11,6 +11,7 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Security;
@@ -107,7 +108,7 @@ public sealed class MessengerOutboundPartsTests : IDisposable
     [Fact]
     public async Task TextPartTooLong_FailsTextTooLong()
     {
-        OutboundJobRecord job = this.Queue(OutboundPart.Text, s_png, "image/png", new string('a', MessengerOutboundSender.MaxTextLength + 1));
+        OutboundJobRecord job = this.Queue(OutboundPart.Text, s_png, "image/png", new string('a', ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).MaxTextChars!.Value + 1));
 
         await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
 

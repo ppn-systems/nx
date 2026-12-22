@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Nx.Web.ViewModels.Screens;
 using Xunit;
 
 namespace Nx.Web.Tests;
@@ -49,6 +50,20 @@ public sealed partial class LocalizationParityTests
             }
         }
 
+    }
+
+    [Fact]
+    public void ChannelPresentationTable_EveryTextKey_ExistsInBothResx()
+    {
+        Dictionary<string, string> vi = Load("Resources/Strings.resx");
+        Dictionary<string, string> en = Load("Resources/Strings.en.resx");
+        ChannelPresentation[] rows = [.. ChannelPresentationTable.All, ChannelPresentationTable.Unknown];
+
+        string[] keys = [.. rows.SelectMany(TextKeys.Of)];
+
+        Assert.Contains(rows, static r => r.QrLogin is not null);
+        Assert.Contains(rows, static r => r.AccessToken is not null);
+        Assert.All(keys, key => Assert.True(vi.ContainsKey(key) && en.ContainsKey(key), $"key '{key}' is missing from a resx file"));
     }
 
     private static Dictionary<string, string> Load(string relative)

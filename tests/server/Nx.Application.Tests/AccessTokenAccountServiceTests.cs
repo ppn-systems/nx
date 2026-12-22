@@ -24,8 +24,8 @@ using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>Shared in-memory harness for the Facebook Page service tests.</summary>
-internal sealed class FacebookPageHarness
+/// <summary>Shared in-memory harness for the access-token account service tests.</summary>
+internal sealed class AccessTokenHarness
 {
     internal static readonly OrganizationId OrganizationA = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"));
     internal static readonly OrganizationId OrganizationB = new(Guid.Parse("01930000-0000-7000-8000-00000000b001"));
@@ -161,9 +161,9 @@ internal sealed class FacebookPageHarness
     }
 }
 
-public sealed class FacebookPageAccountServiceTests
+public sealed class AccessTokenAccountServiceTests
 {
-    private readonly FacebookPageHarness _h = new();
+    private readonly AccessTokenHarness _h = new();
 
     [Fact]
     public async Task Connect_NotAnActiveMember_IsUnauthorized_AndStoresNothing()
@@ -171,11 +171,11 @@ public sealed class FacebookPageAccountServiceTests
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
 
         OpStatus status = await service
-            .ConnectFacebookPageAsync(FacebookPageHarness.Ctx(FacebookPageHarness.OrganizationA, FacebookPageHarness.OutsiderA, Permissions.OmnichannelChannelAccountManage), Guid.Empty, FacebookPageHarness.PageId, FacebookPageHarness.PageName, FacebookPageHarness.Token)
+            .ConnectAccessTokenAccountAsync(AccessTokenHarness.Ctx(AccessTokenHarness.OrganizationA, AccessTokenHarness.OutsiderA, Permissions.OmnichannelChannelAccountManage), ChannelKind.FacebookPage, Guid.Empty, AccessTokenHarness.PageId, AccessTokenHarness.PageName, AccessTokenHarness.Token)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unauthorized, status);
-        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
+        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(AccessTokenHarness.OrganizationA).ConfigureAwait(true));
     }
 
     [Fact]
@@ -184,11 +184,11 @@ public sealed class FacebookPageAccountServiceTests
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
 
         OpStatus status = await service
-            .ConnectFacebookPageAsync(FacebookPageHarness.Ctx(FacebookPageHarness.OrganizationA, FacebookPageHarness.AgentA, Permissions.OmnichannelConversationRead), Guid.Empty, FacebookPageHarness.PageId, FacebookPageHarness.PageName, FacebookPageHarness.Token)
+            .ConnectAccessTokenAccountAsync(AccessTokenHarness.Ctx(AccessTokenHarness.OrganizationA, AccessTokenHarness.AgentA, Permissions.OmnichannelConversationRead), ChannelKind.FacebookPage, Guid.Empty, AccessTokenHarness.PageId, AccessTokenHarness.PageName, AccessTokenHarness.Token)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
-        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
+        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(AccessTokenHarness.OrganizationA).ConfigureAwait(true));
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public sealed class FacebookPageAccountServiceTests
         OpStatus status = await this.Connect(service).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unavailable, status);
-        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
+        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(AccessTokenHarness.OrganizationA).ConfigureAwait(true));
         Assert.Empty(this._h.Store.Audits);
     }
 
@@ -216,10 +216,10 @@ public sealed class FacebookPageAccountServiceTests
     {
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
 
-        OpStatus status = await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, pageId, name, token).ConfigureAwait(true);
+        OpStatus status = await service.ConnectAccessTokenAccountAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, Guid.Empty, pageId, name, token).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, status);
-        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
+        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(AccessTokenHarness.OrganizationA).ConfigureAwait(true));
     }
 
     [Fact]
@@ -227,9 +227,9 @@ public sealed class FacebookPageAccountServiceTests
     {
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Invalid, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, FacebookPageHarness.PageId, "Shop", new string('a', 513)).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, FacebookPageHarness.PageId, new string('n', 101), FacebookPageHarness.Token).ConfigureAwait(true));
-        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.ConnectAccessTokenAccountAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, Guid.Empty, AccessTokenHarness.PageId, "Shop", new string('a', 513)).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.ConnectAccessTokenAccountAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, Guid.Empty, AccessTokenHarness.PageId, new string('n', 101), AccessTokenHarness.Token).ConfigureAwait(true));
+        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(AccessTokenHarness.OrganizationA).ConfigureAwait(true));
     }
 
     [Fact]
@@ -239,16 +239,16 @@ public sealed class FacebookPageAccountServiceTests
 
         Assert.Equal(OpStatus.Ok, await this.Connect(service).ConfigureAwait(true));
 
-        ChannelAccountRecord account = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
+        ChannelAccountRecord account = Assert.Single(await this._h.Store.ListChannelAccountsAsync(AccessTokenHarness.OrganizationA).ConfigureAwait(true));
         Assert.Equal(ChannelKind.FacebookPage, account.Kind);
         Assert.Equal(ChannelAccountState.Active, account.State);
-        Assert.Equal(FacebookPageHarness.PageId, account.ExternalAccountUid);
-        Assert.Equal(FacebookPageHarness.PageName, account.DisplayName);
-        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrganizationA, account.Id).ConfigureAwait(true))!;
-        Assert.True(this._h.Protector.TryUnprotect(FacebookPageHarness.OrganizationA, account.Id, blob, out string? token));
-        Assert.Equal(FacebookPageHarness.Token, token);
-        Assert.False(this._h.Protector.TryUnprotect(FacebookPageHarness.OrganizationB, account.Id, blob, out _));
-        Assert.True(blob.AsSpan().IndexOf(Encoding.UTF8.GetBytes(FacebookPageHarness.Token)) < 0);
+        Assert.Equal(AccessTokenHarness.PageId, account.ExternalAccountUid);
+        Assert.Equal(AccessTokenHarness.PageName, account.DisplayName);
+        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(AccessTokenHarness.OrganizationA, account.Id).ConfigureAwait(true))!;
+        Assert.True(this._h.Protector.TryUnprotect(AccessTokenHarness.OrganizationA, account.Id, blob, out string? token));
+        Assert.Equal(AccessTokenHarness.Token, token);
+        Assert.False(this._h.Protector.TryUnprotect(AccessTokenHarness.OrganizationB, account.Id, blob, out _));
+        Assert.True(blob.AsSpan().IndexOf(Encoding.UTF8.GetBytes(AccessTokenHarness.Token)) < 0);
         Assert.Equal(AuditAction.ChannelAccountConnected, Assert.Single(this._h.Store.Audits).Action);
     }
 
@@ -257,14 +257,14 @@ public sealed class FacebookPageAccountServiceTests
     {
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Ok, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, " 123456789 ", " Shop ", "  " + FacebookPageHarness.Token + "\n").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.ConnectAccessTokenAccountAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, Guid.Empty, " 123456789 ", " Shop ", "  " + AccessTokenHarness.Token + "\n").ConfigureAwait(true));
 
-        ChannelAccountRecord account = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
+        ChannelAccountRecord account = Assert.Single(await this._h.Store.ListChannelAccountsAsync(AccessTokenHarness.OrganizationA).ConfigureAwait(true));
         Assert.Equal("Shop", account.DisplayName);
         Assert.Equal("123456789", account.ExternalAccountUid);
-        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrganizationA, account.Id).ConfigureAwait(true))!;
-        Assert.True(this._h.Protector.TryUnprotect(FacebookPageHarness.OrganizationA, account.Id, blob, out string? token));
-        Assert.Equal(FacebookPageHarness.Token, token);
+        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(AccessTokenHarness.OrganizationA, account.Id).ConfigureAwait(true))!;
+        Assert.True(this._h.Protector.TryUnprotect(AccessTokenHarness.OrganizationA, account.Id, blob, out string? token));
+        Assert.Equal(AccessTokenHarness.Token, token);
     }
 
     [Fact]
@@ -272,15 +272,15 @@ public sealed class FacebookPageAccountServiceTests
     {
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await this.Connect(service).ConfigureAwait(true));
-        ChannelAccountRecord first = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
+        ChannelAccountRecord first = Assert.Single(await this._h.Store.ListChannelAccountsAsync(AccessTokenHarness.OrganizationA).ConfigureAwait(true));
 
-        Assert.Equal(OpStatus.Ok, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, FacebookPageHarness.PageId, "Renamed", "EAAFAKE.second").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.ConnectAccessTokenAccountAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, Guid.Empty, AccessTokenHarness.PageId, "Renamed", "EAAFAKE.second").ConfigureAwait(true));
 
-        ChannelAccountRecord second = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
+        ChannelAccountRecord second = Assert.Single(await this._h.Store.ListChannelAccountsAsync(AccessTokenHarness.OrganizationA).ConfigureAwait(true));
         Assert.Equal(first.Id, second.Id);
         Assert.Equal("Renamed", second.DisplayName);
-        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrganizationA, second.Id).ConfigureAwait(true))!;
-        Assert.True(this._h.Protector.TryUnprotect(FacebookPageHarness.OrganizationA, second.Id, blob, out string? token));
+        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(AccessTokenHarness.OrganizationA, second.Id).ConfigureAwait(true))!;
+        Assert.True(this._h.Protector.TryUnprotect(AccessTokenHarness.OrganizationA, second.Id, blob, out string? token));
         Assert.Equal("EAAFAKE.second", token);
     }
 
@@ -299,9 +299,9 @@ public sealed class FacebookPageAccountServiceTests
     {
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await this.Connect(service).ConfigureAwait(true));
-        ChannelAccountRecord first = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
+        ChannelAccountRecord first = Assert.Single(await this._h.Store.ListChannelAccountsAsync(AccessTokenHarness.OrganizationA).ConfigureAwait(true));
 
-        Assert.Equal(OpStatus.Ok, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), first.Id, string.Empty, string.Empty, "EAAFAKE.fourth").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.ConnectAccessTokenAccountAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, first.Id, string.Empty, string.Empty, "EAAFAKE.fourth").ConfigureAwait(true));
 
         Assert.Equal(2, this._h.Store.Audits.Count);
         Assert.Equal(1, this._h.Store.Audits.Count(static a => a.Action == AuditAction.ChannelAccountTokenUpdated));
@@ -313,14 +313,14 @@ public sealed class FacebookPageAccountServiceTests
     {
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await this.Connect(service).ConfigureAwait(true));
-        ChannelAccountRecord first = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
+        ChannelAccountRecord first = Assert.Single(await this._h.Store.ListChannelAccountsAsync(AccessTokenHarness.OrganizationA).ConfigureAwait(true));
 
-        Assert.Equal(OpStatus.Ok, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), first.Id, string.Empty, string.Empty, "EAAFAKE.third").ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), first.Id, "999", "x", "EAAFAKE.third").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.ConnectAccessTokenAccountAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, first.Id, string.Empty, string.Empty, "EAAFAKE.third").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.ConnectAccessTokenAccountAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, first.Id, "999", "x", "EAAFAKE.third").ConfigureAwait(true));
 
-        ChannelAccountRecord updated = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
-        Assert.Equal(FacebookPageHarness.PageId, updated.ExternalAccountUid);
-        Assert.Equal(FacebookPageHarness.PageName, updated.DisplayName);
+        ChannelAccountRecord updated = Assert.Single(await this._h.Store.ListChannelAccountsAsync(AccessTokenHarness.OrganizationA).ConfigureAwait(true));
+        Assert.Equal(AccessTokenHarness.PageId, updated.ExternalAccountUid);
+        Assert.Equal(AccessTokenHarness.PageName, updated.DisplayName);
     }
 
     [Fact]
@@ -330,21 +330,38 @@ public sealed class FacebookPageAccountServiceTests
         Guid zaloId = Guid.Parse("01930000-0000-7000-8000-00000000a201");
         ChannelAccountRecord zalo = new()
         {
-            OrganizationId = FacebookPageHarness.OrganizationA,
+            OrganizationId = AccessTokenHarness.OrganizationA,
             Id = zaloId,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo",
             ExternalAccountUid = "zalo-uid",
             State = ChannelAccountState.Active,
-            CreatedByMemberId = FacebookPageHarness.ManagerA,
+            CreatedByMemberId = AccessTokenHarness.ManagerA,
         };
         this._h.Store.SeedAccount(zalo);
 
-        OpStatus status = await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), zaloId, string.Empty, "x", FacebookPageHarness.Token).ConfigureAwait(true);
+        OpStatus status = await service.ConnectAccessTokenAccountAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, zaloId, string.Empty, "x", AccessTokenHarness.Token).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, status);
-        Assert.Equal(zalo, await this._h.Store.GetChannelAccountAsync(FacebookPageHarness.OrganizationA, zaloId).ConfigureAwait(true));
-        Assert.Null(await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrganizationA, zaloId).ConfigureAwait(true));
+        Assert.Equal(zalo, await this._h.Store.GetChannelAccountAsync(AccessTokenHarness.OrganizationA, zaloId).ConfigureAwait(true));
+        Assert.Null(await this._h.Store.GetSessionMaterialAsync(AccessTokenHarness.OrganizationA, zaloId).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(ChannelKind.ZaloPersonal)]
+    [InlineData((ChannelKind)0)]
+    [InlineData((ChannelKind)99)]
+    public async Task Connect_KindWithoutTokenLinking_ReturnsInvalid(ChannelKind kind)
+    {
+        OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
+
+        OpStatus status = await service
+            .ConnectAccessTokenAccountAsync(AccessTokenHarness.Manager(), kind, Guid.Empty, AccessTokenHarness.PageId, AccessTokenHarness.PageName, AccessTokenHarness.Token)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, status);
+        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(AccessTokenHarness.OrganizationA).ConfigureAwait(true));
+        Assert.Empty(this._h.Store.Audits);
     }
 
     [Fact]
@@ -354,30 +371,30 @@ public sealed class FacebookPageAccountServiceTests
         Assert.Equal(OpStatus.Ok, await this.Connect(service).ConfigureAwait(true));
 
         OpStatus status = await service
-            .ConnectFacebookPageAsync(FacebookPageHarness.ManagerOfB(), Guid.Empty, FacebookPageHarness.PageId, "Other", "EAAFAKE.other")
+            .ConnectAccessTokenAccountAsync(AccessTokenHarness.ManagerOfB(), ChannelKind.FacebookPage, Guid.Empty, AccessTokenHarness.PageId, "Other", "EAAFAKE.other")
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Conflict, status);
-        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationB).ConfigureAwait(true));
+        Assert.Empty(await this._h.Store.ListChannelAccountsAsync(AccessTokenHarness.OrganizationB).ConfigureAwait(true));
         _ = Assert.Single(this._h.Store.Audits);
     }
 
     [Fact]
-    public async Task Connect_OrganizationComesFromTheContextOnly()
+    public async Task Connect_AccountOfAnotherOrganization_ReturnsNotFound()
     {
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await this.Connect(service).ConfigureAwait(true));
-        ChannelAccountRecord accountOfA = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
+        ChannelAccountRecord accountOfA = Assert.Single(await this._h.Store.ListChannelAccountsAsync(AccessTokenHarness.OrganizationA).ConfigureAwait(true));
 
         OpStatus status = await service
-            .ConnectFacebookPageAsync(FacebookPageHarness.ManagerOfB(), accountOfA.Id, string.Empty, "Hijack", "EAAFAKE.hijack")
+            .ConnectAccessTokenAccountAsync(AccessTokenHarness.ManagerOfB(), ChannelKind.FacebookPage, accountOfA.Id, string.Empty, "Hijack", "EAAFAKE.hijack")
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, status);
-        Assert.Equal(FacebookPageHarness.PageName, (await this._h.Store.GetChannelAccountAsync(FacebookPageHarness.OrganizationA, accountOfA.Id).ConfigureAwait(true))!.DisplayName);
-        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrganizationA, accountOfA.Id).ConfigureAwait(true))!;
-        Assert.True(this._h.Protector.TryUnprotect(FacebookPageHarness.OrganizationA, accountOfA.Id, blob, out string? token));
-        Assert.Equal(FacebookPageHarness.Token, token);
+        Assert.Equal(AccessTokenHarness.PageName, (await this._h.Store.GetChannelAccountAsync(AccessTokenHarness.OrganizationA, accountOfA.Id).ConfigureAwait(true))!.DisplayName);
+        byte[] blob = (await this._h.Store.GetSessionMaterialAsync(AccessTokenHarness.OrganizationA, accountOfA.Id).ConfigureAwait(true))!;
+        Assert.True(this._h.Protector.TryUnprotect(AccessTokenHarness.OrganizationA, accountOfA.Id, blob, out string? token));
+        Assert.Equal(AccessTokenHarness.Token, token);
     }
 
     [Fact]
@@ -386,11 +403,11 @@ public sealed class FacebookPageAccountServiceTests
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await this.Connect(service).ConfigureAwait(true));
 
-        ListChannelAccountsResult list = await service.ListChannelAccountsAsync(FacebookPageHarness.Manager()).ConfigureAwait(true);
+        ListChannelAccountsResult list = await service.ListChannelAccountsAsync(AccessTokenHarness.Manager()).ConfigureAwait(true);
 
-        // The wire mapper (covered over the real socket in FacebookPageConnectWebSocketIntegrationTests) drops the Page id too.
+        // The wire mapper (covered over the real socket in AccessTokenConnectWebSocketIntegrationTests) drops the Page id too.
         string dump = string.Join('|', list.Accounts.Select(static a => a.ToString()));
-        Assert.DoesNotContain(FacebookPageHarness.Token, dump, StringComparison.Ordinal);
+        Assert.DoesNotContain(AccessTokenHarness.Token, dump, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -401,11 +418,11 @@ public sealed class FacebookPageAccountServiceTests
         const string name = "Secret Shop Name";
         const string token = "EAAFAKE.secret_value~9";
 
-        Assert.Equal(OpStatus.Ok, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, pageId, name, token).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, "bad id", name, token).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Conflict, await service.ConnectFacebookPageAsync(FacebookPageHarness.ManagerOfB(), Guid.Empty, pageId, name, token).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.ConnectAccessTokenAccountAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, Guid.Empty, pageId, name, token).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.ConnectAccessTokenAccountAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, Guid.Empty, "bad id", name, token).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Conflict, await service.ConnectAccessTokenAccountAsync(AccessTokenHarness.ManagerOfB(), ChannelKind.FacebookPage, Guid.Empty, pageId, name, token).ConfigureAwait(true));
         OmnichannelService noKey = OmnichannelServiceComposer.Create(this._h.Store, this._h.Identity, new RecordingOmnichannelRealtimeNotifier(), this._h.Time, new InMemoryRoutingStore(this._h.Store, this._h.Time), null, this._h.Logger);
-        Assert.Equal(OpStatus.Unavailable, await noKey.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, pageId, name, token).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Unavailable, await noKey.ConnectAccessTokenAccountAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, Guid.Empty, pageId, name, token).ConfigureAwait(true));
 
         Assert.NotEmpty(this._h.Logger.Messages);
         foreach (string message in this._h.Logger.Messages)
@@ -417,5 +434,5 @@ public sealed class FacebookPageAccountServiceTests
     }
 
     private Task<OpStatus> Connect(OmnichannelService service)
-        => service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, FacebookPageHarness.PageId, FacebookPageHarness.PageName, FacebookPageHarness.Token);
+        => service.ConnectAccessTokenAccountAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, Guid.Empty, AccessTokenHarness.PageId, AccessTokenHarness.PageName, AccessTokenHarness.Token);
 }

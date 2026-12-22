@@ -10,8 +10,8 @@ namespace Nx.Application.Tests;
 /// <summary>Decision table of <see cref="OutboundContentPolicy"/>.</summary>
 public sealed class OutboundContentPolicyTests
 {
-    private const long ZaloMax = ChannelAttachmentCapabilities.ZaloMaxBytes;
-    private const long MessengerMax = ChannelAttachmentCapabilities.MessengerMaxBytes;
+    private const long ZaloMax = 25L * 1024 * 1024;
+    private const long MessengerMax = 20L * 1024 * 1024;
 
     // Columns: channel, contentType, sizeBytes, bodyLength, expected.
     [Theory]

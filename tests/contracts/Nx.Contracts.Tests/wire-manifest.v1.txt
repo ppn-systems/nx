@@ -132,7 +132,7 @@
 0x4006 Nx.Contracts.Omnichannel.C2S.DisconnectChannelAccount | 0:ChannelAccountId:Guid
 0x4008 Nx.Contracts.Omnichannel.C2S.ReconnectChannelAccount | 0:ChannelAccountId:Guid
 0x400A Nx.Contracts.Omnichannel.C2S.SetChannelAccountManager | 0:ChannelAccountId:Guid | 1:ManagerMemberId:Guid
-0x400C Nx.Contracts.Omnichannel.C2S.ConnectFacebookPage | 0:ChannelAccountId:Guid | 1:PageId:String | 2:DisplayName:String | 3:PageAccessToken:String
+0x400C Nx.Contracts.Omnichannel.C2S.ConnectAccessTokenAccount | 0:ChannelAccountId:Guid | 1:Kind:ChannelKind | 2:ExternalAccountId:String | 3:DisplayName:String | 4:AccessToken:String
 0x4010 Nx.Contracts.Omnichannel.C2S.SyncConversations | 0:Limit:Int32
 0x4011 Nx.Contracts.Omnichannel.S2C.SyncConversationsReply | 0:Status:OpStatus | 1:Conversations:ConversationWire[]
 0x4012 Nx.Contracts.Omnichannel.C2S.SyncConversation | 0:ConversationId:Guid | 1:AfterSeq:Int64 | 2:Limit:Int32

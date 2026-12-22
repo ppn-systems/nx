@@ -40,6 +40,7 @@
             {
                 (string modifier, string labelKey) = ChannelAccountsScreen.StateBadge(row.State);
                 string? reasonKey = ChannelAccountsScreen.ReasonKey(row.StateReason);
+                AccessTokenTextKeys? tokenTexts = ChannelPresentationTable.For(row.Kind).AccessToken;
                 <tr @key="row.ChannelAccountId">
                     <td class="channel-name">
                         @row.DisplayName
@@ -77,9 +78,9 @@
                         {
                             <p class="field__help">@L[reasonKey]</p>
                         }
-                        @if (ChannelAccountsScreen.ShowsTokenRejectedHint(row))
+                        @if (ChannelAccountsScreen.ShowsTokenRejectedHint(row) && tokenTexts is not null)
                         {
-                            <p class="field__help">@L["Channels_Fb_TokenRejectedHint"]</p>
+                            <p class="field__help">@L[tokenTexts.TokenRejectedHint]</p>
                         }
                         <p class="field__help">@(row.LastConnectedAtUnixMs == 0 ? L["Channels_NeverConnected"].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_LastConnected"].Value, TimeText.Format(row.LastConnectedAtUnixMs, TimeZoneInfo.Local)))</p>
                     </td>
@@ -92,9 +93,9 @@
                         {
                             <button type="button" class="btn btn--secondary btn--sm act-reconnect" disabled="@Screen.IsBusy" @onclick="() => ReconnectAsync(row)">@L["Channels_Reconnect"]</button>
                         }
-                        @if (Screen.CanManage && ChannelAccountsScreen.CanUpdateToken(row))
+                        @if (Screen.CanManage && ChannelAccountsScreen.CanUpdateToken(row) && tokenTexts is not null)
                         {
-                            <button type="button" class="@((row.State == ChannelAccountState.NeedsRelogin ? "btn btn--primary" : "btn btn--secondary") + " btn--sm act-fb-token")" disabled="@Screen.IsBusy" @onclick="() => OpenUpdateFacebook(row)">@L["Channels_Fb_UpdateToken"]</button>
+                            <button type="button" class="@((row.State == ChannelAccountState.NeedsRelogin ? "btn btn--primary" : "btn btn--secondary") + " btn--sm act-token")" disabled="@Screen.IsBusy" @onclick="() => OpenUpdateToken(row)">@L[tokenTexts.UpdateTokenAction]</button>
                         }
                         <a class="btn btn--secondary btn--sm act-routing" href="@("channels/" + row.ChannelAccountId.ToString("D") + "/routing")">@L["Channels_Routing"]</a>
                         @if (Screen.CanManage && ChannelAccountsScreen.CanDisconnect(row))
@@ -155,7 +156,7 @@
 }
 
 <QrLoginDialog />
-<FacebookPageDialog />
+<AccessTokenDialog />
 <ChannelManagerDialog Picker="_picker" />
 
 @code {
@@ -185,7 +186,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        await Updates.SetBusyAsync("channels", Screen.IsBusy || Screen.QrLogin.IsOpen || Screen.FacebookPage.IsOpen || _picker.IsOpen || _picker.IsBusy);
+        await Updates.SetBusyAsync("channels", Screen.IsBusy || Screen.QrLogin.IsOpen || Screen.TokenConnect.IsOpen || _picker.IsOpen || _picker.IsBusy);
         if (_pickerWasOpen && !_picker.IsOpen)
         {
             // Focus goes back to the button that opened the dialog (the row may be gone after a reload).
@@ -222,11 +223,11 @@
         }
         else if (linking == AccountLinking.AccessToken)
         {
-            Screen.FacebookPage.OpenNew();
+            Screen.TokenConnect.OpenNew(kind);
         }
     }
 
-    private void OpenUpdateFacebook(ChannelAccountSnapshot row) => Screen.FacebookPage.OpenUpdate(row);
+    private void OpenUpdateToken(ChannelAccountSnapshot row) => Screen.TokenConnect.OpenUpdate(row);
 
     private void OpenRelogin(ChannelAccountSnapshot row) => Screen.QrLogin.Open(row.Kind, row.ChannelAccountId, row.DisplayName);
 
@@ -250,7 +251,7 @@
         _picker.Close();
         _picker.Dispose();
         _ = Screen.QrLogin.CloseAsync();
-        Screen.FacebookPage.Close();
+        Screen.TokenConnect.Close();
         _ = Updates.SetBusyAsync("channels", false);
     }
 }

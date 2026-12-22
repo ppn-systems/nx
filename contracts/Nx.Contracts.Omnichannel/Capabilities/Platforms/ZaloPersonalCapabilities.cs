@@ -1,0 +1,32 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+
+namespace Nx.Contracts.Omnichannel;
+
+/// <summary>The capability row of Zalo personal accounts and the limits it carries.</summary>
+internal static class ZaloPersonalCapabilities
+{
+    /// <summary>Largest attachment Zalo accepts: 25 MiB.</summary>
+    private const long MaxAttachmentBytes = 25L * 1024 * 1024;
+
+    internal static readonly ChannelCapabilities Row = new(
+        ChannelKind.ZaloPersonal,
+        new RecallCapability(TimeSpan.FromHours(24)),
+        null,
+        [
+            new ChannelAttachmentRule("image/jpeg", MaxAttachmentBytes, true),
+            new ChannelAttachmentRule("image/png", MaxAttachmentBytes, true),
+            new ChannelAttachmentRule("image/gif", MaxAttachmentBytes, true),
+            new ChannelAttachmentRule("image/webp", MaxAttachmentBytes, true),
+            new ChannelAttachmentRule("application/pdf", MaxAttachmentBytes, false),
+        ],
+        AccountLinking.QrLogin,
+        groups: true,
+        friendRequests: true,
+        threadMarkers: true,
+        mentions: true,
+        historyPaging: ChannelHistoryPaging.Group,
+        externalAccountIdFormat: ExternalAccountIdFormat.Any);
+}

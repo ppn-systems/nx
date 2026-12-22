@@ -335,7 +335,6 @@
   <data name="Channels_Fb_Token" xml:space="preserve"><value>Page access token</value></data>
   <data name="Channels_Fb_Token_Help" xml:space="preserve"><value>Nx only checks the format; Facebook rejects a wrong token on the first send.</value></data>
   <data name="Channels_Fb_Submit" xml:space="preserve"><value>Save</value></data>
-  <data name="Channels_Fb_Sending" xml:space="preserve"><value>Sending…</value></data>
   <data name="Channels_Fb_Connected" xml:space="preserve"><value>Facebook Page connected.</value></data>
   <data name="Channels_Fb_Updated" xml:space="preserve"><value>Page token updated.</value></data>
   <data name="Channels_Fb_UpdateToken" xml:space="preserve"><value>Update token</value></data>

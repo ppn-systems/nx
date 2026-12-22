@@ -13,9 +13,6 @@ namespace Nx.Architecture.Tests;
 /// <summary>Keeps every production assembly that could name a platform free of kind branches, kind imports and stray platform literals.</summary>
 public sealed class ChannelKindProductionGuardTests
 {
-    private const string ZaloLiteral = "ChannelKind.ZaloPersonal";
-    private const string FacebookLiteral = "ChannelKind.FacebookPage";
-
     private static readonly string[] s_comparisonRoots =
     [
         "server/Nx.Infrastructure",
@@ -35,22 +32,14 @@ public sealed class ChannelKindProductionGuardTests
         "server/Nx.Handlers",
     ];
 
-    private static readonly string[] s_literalRoots =
+    private static readonly string[] s_serverRoots =
     [
+        "server/Nx.Abstractions",
         "server/Nx.Domain",
         "server/Nx.Application",
         "server/Nx.Infrastructure",
         "server/Nx.Handlers",
-    ];
-
-    // Server files allowed to name a platform member, each with the reason.
-    private static readonly string[] s_literalAllowList =
-    [
-        // Provider-specific Facebook Page onboarding.
-        "server/Nx.Application/Omnichannel/Accounts/FacebookPageAccountService.cs",
-
-        // Facebook-only ConnectFacebookPageAsync.
-        "server/Nx.Infrastructure/Persistence/Omnichannel/PostgresChannelAccountStore.cs",
+        "server/Nx.Host",
     ];
 
     [Fact]
@@ -87,21 +76,18 @@ public sealed class ChannelKindProductionGuardTests
     }
 
     [Fact]
-    public void ServerAssemblies_NameAPlatformMember_OnlyInTheListedFiles()
+    public void ServerAssemblies_NameNoPlatformMember()
     {
-        string[] actual = [];
-        foreach (string root in s_literalRoots)
+        foreach (string root in s_serverRoots)
         {
             string[] files = ChannelKindUsageScanner.EnumerateSourceFiles(root);
             Assert.NotEmpty(files);
-            actual = [.. actual, .. files
+            string[] offenders = [.. files
                 .Where(static f => NamesAPlatform(File.ReadAllText(f)))
                 .Select(ChannelKindUsageScanner.Relative)];
-        }
 
-        Assert.Equal(
-            [.. s_literalAllowList.OrderBy(static p => p, StringComparer.Ordinal)],
-            [.. actual.OrderBy(static p => p, StringComparer.Ordinal)]);
+            Assert.Empty(offenders);
+        }
     }
 
     [Fact]
@@ -136,24 +122,13 @@ public sealed class ChannelKindProductionGuardTests
         Assert.Equal(typeof(ChannelKind), typeof(ConversationSummary).GetProperty(nameof(ConversationSummary.ChannelKind))!.PropertyType);
     }
 
-    [Fact]
-    public void AllowLists_AreLive()
-    {
-        foreach (string entry in s_literalAllowList)
-        {
-            string path = Path.Combine(RepositoryLayout.Root, entry);
-            Assert.True(File.Exists(path), entry);
-            Assert.True(NamesAPlatform(File.ReadAllText(path)), entry);
-        }
-    }
-
     private static string[] Offenders(string[] files)
         => [.. files
             .Where(static f => ChannelKindUsageScanner.HasComparison(File.ReadAllText(f)))
             .Select(ChannelKindUsageScanner.Relative)];
 
     private static bool NamesAPlatform(string text)
-        => text.Contains(ZaloLiteral, StringComparison.Ordinal) || text.Contains(FacebookLiteral, StringComparison.Ordinal);
+        => Enum.GetNames<ChannelKind>().Any(name => text.Contains("ChannelKind." + name, StringComparison.Ordinal));
 
     private static string ReadInfrastructure(string fileName)
         => File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Infrastructure", "Persistence", "Omnichannel", fileName));

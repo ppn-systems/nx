@@ -75,12 +75,12 @@ public sealed class ChannelLinkingSelectionTests
     }
 
     [Fact]
-    public void FacebookPageConnectFlow_OpenUpdate_IgnoresAnUndefinedKindAndAZaloRow()
+    public void AccessTokenConnectFlow_OpenUpdate_IgnoresAnUndefinedKindAndAZaloRow()
     {
         IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts();
-        _ = client.ConnectFacebookPageAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = client.ConnectAccessTokenAccountAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
-        using FacebookPageConnectFlow flow = new(() => client, () => Task.CompletedTask);
+        using AccessTokenConnectFlow flow = new(() => client, () => Task.CompletedTask);
 
         flow.OpenUpdate(Row(ChannelKind.ZaloPersonal, ChannelAccountState.Active));
         Assert.False(flow.IsOpen);

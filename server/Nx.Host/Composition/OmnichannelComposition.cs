@@ -65,7 +65,7 @@ internal static class OmnichannelComposition
     private static readonly Action<ILogger, Exception?> s_pageTokenKeyMalformed = LoggerMessage.Define(
         LogLevel.Warning,
         new EventId(2211, "PageTokenKeyMalformed"),
-        "NX_PAGE_TOKEN_KEY is set but is not the base64 of exactly 32 bytes: connecting Facebook Pages is unavailable.");
+        "NX_PAGE_TOKEN_KEY is set but is not the base64 of exactly 32 bytes: connecting accounts linked by access token is unavailable.");
 
     /// <summary>
     /// Builds the Page token protector from the base64 master key. Returns <see langword="null"/> when the key is absent or
@@ -100,7 +100,7 @@ internal static class OmnichannelComposition
         ILogger<OmnichannelService> logger,
         RoutingStores routing,
         IPageTokenProtector? pageTokens = null,
-        IFacebookPageAccountStore? facebookPageStore = null)
+        IAccessTokenAccountStore? tokenAccountStore = null)
     {
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(routing);
@@ -108,8 +108,8 @@ internal static class OmnichannelComposition
         CallerAccessGuard guard = new(memberDirectory, stores.Conversations, routing.Settings);
         ConversationEventPublisher publisher = new(stores.Conversations, realtime, logger);
 
-        ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger, facebookPageStore);
-        FacebookPageAccountService facebookPages = new(stores.Accounts, facebookPageStore, pageTokens, guard, time, logger);
+        ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger, tokenAccountStore);
+        AccessTokenAccountService tokenAccounts = new(stores.Accounts, tokenAccountStore, pageTokens, guard, time, logger);
         ConversationSyncService sync = new(stores.Conversations, stores.Messages, stores.GroupParticipants, guard);
         ConversationHistoryService history = new(stores.Conversations, stores.Messages, stores.Accounts, stores.Commands, guard, time);
         ChannelAccountManagerService accountManager = new(stores.Accounts, memberDirectory, guard, time, logger);
@@ -137,7 +137,7 @@ internal static class OmnichannelComposition
             guard,
             time);
 
-        return new OmnichannelService(accounts, accountManager, sync, history, workflow, outbound, actions, facebookPages, markers);
+        return new OmnichannelService(accounts, accountManager, sync, history, workflow, outbound, actions, tokenAccounts, markers);
     }
 
     /// <summary>Creates the routing service.</summary>

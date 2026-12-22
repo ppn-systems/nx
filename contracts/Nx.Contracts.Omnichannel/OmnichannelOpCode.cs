@@ -35,8 +35,8 @@ public static class OmnichannelOpCode
     /// <summary>Client request appointing or clearing the manager of a channel account. Replies with <c>MutationResult</c>.</summary>
     public const ushort SetChannelAccountManager = 0x400A;
 
-    /// <summary>Client request connecting a Facebook Page as a channel account with its Page access token. Replies with <c>MutationResult</c>.</summary>
-    public const ushort ConnectFacebookPage = 0x400C;
+    /// <summary>Client request connecting an account of a platform linked by access token. Replies with <c>MutationResult</c>.</summary>
+    public const ushort ConnectAccessTokenAccount = 0x400C;
 
     /// <summary>Client request listing conversations visible to the caller.</summary>
     public const ushort SyncConversations = 0x4010;
