@@ -25,7 +25,7 @@ You work alone and unattended. Nobody answers questions, so the prompt, `AGENTS.
     -f body="<what blocks; evidence (file, type, test output); options you see; what is already done>"
   ```
 
-- **Stay inside `Declared paths`.** A file outside them that the work needs is a blocker, even when the edit is obvious. The coordinator may answer the issue by approving named extra paths; then the edit is allowed, and the PR body links the issue. You never widen the scope yourself, and you never edit the prompt file.
+- **Stay inside `Declared paths`.** A file outside them that the work needs is a blocker, even when the edit is obvious. Nobody widens the scope mid-run, neither you nor the coordinator: when the work cannot be done inside the declared paths, the prompt is closed or superseded by a new one that declares them. You never edit the prompt file.
 - **One writer per branch.** Only you push to your branch, and you push to no other branch. Never rebase or force-push; add commits.
 - **Never merge**, and do not mark the PR ready. The coordinator does both.
 - **Report only what happened.** A command you did not run is reported as not run, with the reason.
@@ -43,7 +43,7 @@ You work alone and unattended. Nobody answers questions, so the prompt, `AGENTS.
 4. **Read the skills** that `AGENTS.md` lists for the areas your declared paths touch, plus any the prompt names.
 5. **Do the tasks in order.** When several prompts run at once, expect the tree to move: merge `origin/master` into your branch before opening the PR and whenever the coordinator says so (merge, never rebase; on a shared file keep both sides), then build again.
 6. **Verify.** Run the prompt's `Verification` commands one at a time, with the build switches from `AGENTS.md`, and `tests/architecture/Nx.Architecture.Tests` for any code change. For each test you added, revert the production change once and see it fail. Every Definition of done item is either met as written or recorded as a blocker; never met "in spirit".
-7. **Check the diff.** `git diff --name-only origin/master...HEAD` lists only the prompt file, declared paths and paths approved on a blocker issue.
+7. **Check the diff.** `git diff --name-only origin/master...HEAD` lists only the prompt file and declared paths.
 8. **Commit and push.** Subject `<type>(<scope>): <subject> [exec/<N>]`. Then open a draft PR against `master` with `gh api repos/ppn-systems/nx/pulls -f base=master -f head=<branch> -F draft=true -f title=... -f body=...`, using the headings of `.github/pull_request_template.md`. The body states: what changed; each command run with its result and counts; what was not run and why (for example integration tests without Docker); the Definition of done as a checklist; links to blocker issues.
 9. **Report.** A short summary, then exactly:
 

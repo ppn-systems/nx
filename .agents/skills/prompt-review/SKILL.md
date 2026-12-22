@@ -17,7 +17,7 @@ Each PR gets exactly one review. The executor's fix is not reviewed again, so a 
 Only the range `origin/master...<PR head sha>` you were given (`git fetch origin master <branch>` first; unshallow if needed).
 
 1. **Definition of done**, item by item, literally. An item that is met "in spirit" is unmet.
-2. **Declared paths**: `git diff --name-only` of the range against the prompt's list. A path outside it is a finding unless a `blocked` issue for this prompt approved it.
+2. **Declared paths**: `git diff --name-only` of the range against the prompt's list. A path outside it is a finding.
 3. **Owner decisions** in `AGENTS.md` and the skills for the areas touched. Name the decision or rule a finding breaks.
 4. **Tests prove the change.** For the central tests, revert or break the production change locally and see them fail. Look for tests that cannot fail, that assert on source text or counts, or that cover one of several required cases.
 5. **Deleted or loosened tests and guards.** Each needs a named rule and a replacement shown to fail (see `testing`). A guard removed without one is a blocking finding.

@@ -58,7 +58,7 @@ dotnet test tests/wasm/Nx.Web.Tests/Nx.Web.Tests.csproj -c Release --no-build --
 ```
 
 - No workload is needed. CI runs only `Nx.Web.Tests` and the compile; it does not publish the portal or drive a browser.
-- Browser proof is `node wasm/Nx.Web/e2e/smoke.mjs`. It needs Node, Playwright with Chromium, and PostgreSQL server binaries or a running server; it starts the Host, publishes the portal and ends with `SMOKE PASSED`. If your session cannot run it, say so; do not claim browser proof from unit tests.
+- Browser proof is `node wasm/Nx.Web/e2e/smoke.mjs`. It needs Node, Playwright with Chromium, and PostgreSQL server binaries or a running server; it starts the Host, publishes the portal and must print `SMOKE PASSED` before a portal change is reported done. If your session cannot run it, the change is not reported done: say in the PR that the smoke run is outstanding, and do not claim browser proof from unit tests.
 - Publishing with a build id rewrites the tracked `wwwroot/index.html` and `wwwroot/version.json`. Restore both with `git checkout --` before committing.
 - When fetch routing in the service worker changes, raise `REVISION` in `service-worker.published.js`. The framework files keep stable names, so their cache header stays `no-cache`.
 - Deployment is manual only (`.github/workflows/deploy-admin.yml`); the portal is never built or deployed on push. Operator documentation is `docs/deploy/admin-portal.md`.

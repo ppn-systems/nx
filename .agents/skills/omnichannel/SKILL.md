@@ -32,12 +32,14 @@ When a platform differs, add a field to `ChannelCapabilities`, a value in every 
 Allowed, each as its own later prompt, always agent-initiated and rate-limited per account:
 
 - Zalo group chat: receive and reply in groups the connected account already belongs to, and see the participants.
-- Friend requests and find-by-phone: manual, one at a time, with per-account daily caps and cooldowns; never bulk, never scanning.
+- Friend requests and find-by-phone: manual, one at a time (one target per agent action, no UI that accepts a list), with per-account daily caps and cooldowns enforced on the server and recorded in an audit row with ids only; never bulk, never scanning.
 - Conversation pin, mute and labels sync: off by default, enabled per account only after it was verified on a real account.
 
-Still forbidden: bulk or marketing messaging, bots and auto-replies, contact-list scraping, bulk phone-lookup sweeps, and group administration (create, rename, add or remove members, change roles).
+Still forbidden: bulk or marketing messaging, bots and auto-replies, contact-list scraping or import from the phone book, bulk phone-lookup sweeps, and group administration (create, rename, add or remove members, change roles).
 
 These features carry Zalo account-ban risk and Vietnam PDP exposure. Phone numbers and group member data are personal data: no phone number, member name or message text in logs, push payloads or audit payloads; list views mask them by default; PDP export and erase cover them.
+
+**The terms-of-service risk is disclosed.** Connecting a Zalo account shows a warning that cannot be dismissed, every Zalo inbox carries a persistent badge, and an organization admin acknowledges the warning; the acknowledgement is stored with who, when and the version of the text. This applies to every one of the features above, and the prompt that ships the first of them must raise the acknowledgement text version (`ChannelAccountService.QrLoginWarningVersion`, shown by the portal's `QrLoginFlow`). Built today: the warning and its version on connect. Not built: the inbox badge, and no feature prompt has raised the version.
 
 Read [reference/zalo-personal.md](reference/zalo-personal.md) before touching the Zalo connector or any feature above: it holds the limits that are safety measures, the provider calls that must never be used, and library behaviour that cannot be read from this repository.
 
@@ -54,13 +56,13 @@ Read [reference/zalo-personal.md](reference/zalo-personal.md) before touching th
 - **Tags and quick replies belong to Nx.** They are never synchronised with a provider's own labels or quick messages.
 - **Contacts**: merge keeps the current contact as survivor, stays inside one organization, and is logged with ids only. A sender in a Zalo group is never turned into a contact; the group is the contact. Phone detection runs only on a fresh message written by the customer and never overwrites a phone an agent entered.
 - **Account events to agents are filtered per connection**: managers get the full account state, others a redacted one.
-- Permission checks for omnichannel operations sit in the Application service; handlers carry the coarse level only.
+- **Permission is checked twice**: the handler carries `[RequirePermission]` with the operation's node, and the Application service checks again. A handler goes without the attribute only when its reply is a typed `*Reply` and the service returns the refusal inside it; then it is listed with a reason in `s_handlersWithoutRbacNode` of `WireHandlerParityTests` (see `wire-and-handlers`). Never add an entry there to turn the parity test green.
 
-Messenger specifics (signature check, Page token, the unbuilt 24-hour window) are in [reference/messenger.md](reference/messenger.md).
+Messenger specifics (signature check, Page token, the 24-hour window) are in [reference/messenger.md](reference/messenger.md).
 
 ## Where things are
 
-Policies in `server/Nx.Domain/Omnichannel`; services in `server/Nx.Application/Omnichannel`; inbound staging and apply, relay and routing workers in `server/Nx.Host/Omnichannel`; payload records and their JSON context in `server/Nx.Infrastructure/Omnichannel` (register every new payload type there); SQL in `server/Nx.Infrastructure/Persistence/Omnichannel`; client capability policies and the app's presentation table in `ui/Nx.UI.Core/Channels`; the portal's presentation table in `wasm/Nx.Web.ViewModels/Screens`. The two presentation tables are the only client places that may name a platform.
+Policies in `server/Nx.Domain/Omnichannel`; services in `server/Nx.Application/Omnichannel`; inbound staging and apply, relay and routing workers in `server/Nx.Host/Omnichannel`; payload records and their JSON context in `server/Nx.Infrastructure/Omnichannel` (register every new payload type there); SQL in `server/Nx.Infrastructure/Persistence/Omnichannel`; client capability policies and the app's presentation table in `ui/Nx.UI.Core/Channels`; the portal's presentation table in `wasm/Nx.Web.ViewModels/Screens`. Both presentation tables name platforms, and `ClientChannelKindGuardTests` and `PortalChannelKindGuardTests` allow-list them. D15 (a) names the capability table as the only place, so this is a difference between code and decision that the owner knows of through the drift list; it is not a second permitted place. Add no further one.
 
 Tests: `tests/satellites/` (one project per satellite project; the shared contract test is `OutboundDeliveryContractTests` in `Nx.Satellites.TestDoubles`), `tests/server/Nx.Application.Tests`, `tests/server/Nx.Host.Tests`, and the guards in `tests/architecture/Nx.Architecture.Tests`.
 
@@ -68,4 +70,6 @@ A new connector environment variable follows the parity rule in `deploy-and-ci`.
 
 ## Open questions that belong to the owner
 
-Do not settle these inside a task: SaaS webhook topology (one receiver or one per shard), who owns the Meta app in self-host, per-account egress proxies, one Zalo account connected in two organizations, and whether list views must actively mask phone numbers (today a list simply never carries the phone number; there is no masking code).
+Do not settle these inside a task: SaaS webhook topology (one receiver or one per shard), who owns the Meta app in self-host, per-account egress proxies and one Zalo account connected in two organizations.
+
+Masking in list views is not an open question: D17 decides it. Today a list never carries the phone number and there is no masking code, so a list that starts to carry phone numbers or group member data must mask them by default.

@@ -58,6 +58,8 @@ ALLOWED = {
     "act-",
     # the header field of a numbered prompt, and BCL types the instructions forbid
     "Depends", "IConfiguration", "IOptions",
+    # the worker model parameter of a session, and a provider tag the code does not send yet
+    "sonnet", "HUMAN_AGENT",
 }
 
 # File names the instructions name although the tree does not hold them: build output, a file that is
@@ -65,6 +67,8 @@ ALLOWED = {
 ALLOWED_FILES = {"*.g.cs", "*.Designer.cs", "google-services.json", "SKILL.md"}
 
 FILE_NAME = re.compile(r"\.(md|cs|csproj|sln|slnx|props|yml|sh|txt|resx|json|sql|mjs|js|html|py|config|editorconfig|dockerignore|webmanifest)$")
+COMMAND = re.compile(r"(^|[\s;&|(])(dotnet|bash|node|python3)\s")
+PROJECT = re.compile(r"^Nx(\.[A-Za-z0-9]+)+$")
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*")
 HEX = re.compile(r"^0x[0-9A-Fa-f]{4}$")
 
@@ -85,6 +89,7 @@ def repository_words():
     """Every identifier-like word and every file or folder name in the tree, outside the instruction files."""
     words = set()
     names = set()
+    namespaces = set()
     for folder, dirs, files in os.walk(ROOT):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         rel_folder = os.path.relpath(folder, ROOT).replace(os.sep, "/")
@@ -103,7 +108,8 @@ def repository_words():
                 continue
             words.update(IDENT.findall(text))
             words.update(re.findall(r"0x[0-9A-Fa-f]{4}", text))
-    return words, names
+            namespaces.update(re.findall(r"\bNx(?:\.[A-Za-z0-9]+)+", text))
+    return words, names, namespaces
 
 
 def expand(pattern):
@@ -131,11 +137,14 @@ def path_exists(candidate, base):
         full = os.path.join(origin, candidate)
         if os.path.lexists(full) or glob.glob(full, recursive=True):
             return True
+    # A path given relative to "its project" (`Internal/Logging.cs`) must exist under some folder.
+    if not candidate.startswith((".", "/")) and "*" not in candidate:
+        return bool(glob.glob(os.path.join(ROOT, "*", "**", candidate), recursive=True))
     return False
 
 
 def main():
-    words, names = repository_words()
+    words, names, namespaces = repository_words()
     findings = []
     checked = {"paths": 0, "identifiers": 0, "commands": 0, "links": 0, "skills": 0}
 
@@ -163,7 +172,7 @@ def main():
                 in_fence = not in_fence
                 continue
             if in_fence:
-                spans = [line.strip()] if re.match(r"\s*(dotnet|bash|node|python3)\s", line) else []
+                spans = [line.strip()] if COMMAND.search(line) else []
                 for span in spans:
                     checked["commands"] += 1
                     for token in span.split():
@@ -179,9 +188,21 @@ def main():
                     if span not in words:
                         findings.append(f"{rel}:{number}: opcode value not found in the tree: {span}")
                     continue
+                if " " in span and COMMAND.search(span):
+                    checked["commands"] += 1
+                    for token in span.split():
+                        if re.search(r"\.(csproj|sh|mjs|py|slnx|sln)$", token) and "<" not in token:
+                            if not path_exists(token, base):
+                                findings.append(f"{rel}:{number}: command names a missing file: {token}")
+                    continue
+                if " " not in span and PROJECT.match(span):
+                    checked["identifiers"] += 1
+                    if span not in names and span not in namespaces:
+                        findings.append(f"{rel}:{number}: no project, folder or namespace of this name: {span}")
+                    continue
                 if " " not in span and not span.startswith(("-", "@", "http", "/")):
                     first = span.split("/")[0]
-                    if "/" in span and (os.path.lexists(os.path.join(ROOT, first)) or os.path.lexists(os.path.join(base, first))):
+                    if "/" in span and (FILE_NAME.search(span) or os.path.lexists(os.path.join(ROOT, first)) or os.path.lexists(os.path.join(base, first))):
                         options = expand(span)
                         for option in options or []:
                             checked["paths"] += 1
@@ -236,6 +257,11 @@ def main():
     link = os.path.join(ROOT, ".claude", "skills")
     if os.path.islink(link) and os.path.realpath(link) != os.path.realpath(SKILLS):
         findings.append(".claude/skills does not point to .agents/skills")
+
+    # A checker that scanned nothing proves nothing.
+    for kind in ("skills", "paths", "identifiers", "commands"):
+        if checked[kind] == 0:
+            findings.append(f"nothing to check: 0 {kind} found, so the instruction files are missing or empty")
 
     for finding in findings:
         print(finding)

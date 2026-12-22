@@ -41,7 +41,7 @@ One home per rule. Elsewhere, point to it by decision number or skill name; do n
 - If a test enforces the rule, name the test. If nothing enforces it, say so: those are the lines that matter most.
 - Name things that exist: paths, types and commands are checked (below). Prefer a folder or a type over a line number.
 - Mark what you could not verify, especially behaviour of Nalix and `Zalo.Net`, whose source is not in this repository.
-- No model names, no personal data, no secrets, no text copied from other repositories.
+- No model identifier except the worker-model rule in `prompt-orchestrate`; no personal data, no secrets, no text copied from other repositories.
 - The word Organization is never shortened; `NamingTests` scans these files too, and a three-letter top-level domain in a link trips the same test, so write links without one.
 
 ## Format

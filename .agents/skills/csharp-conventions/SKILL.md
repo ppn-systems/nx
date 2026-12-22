@@ -18,8 +18,10 @@ The build is the judge: `TreatWarningsAsErrors`, code style and analyzers all ru
 
   ```csharp
   // Copyright (c) 2026 PPN Systems. All rights reserved.
-  // Licensed under the Apache License, Version 2.0.
+  // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
   ```
+
+  Nx is licensed under BSL 1.1 (`LICENSE`). The second line is being changed tree-wide by its own prompt; until that has landed, the test is the truth, so copy the header of a neighbouring file. Migration scripts keep the header they were committed with, because their checksum is stored.
 
 - Explicit types, never `var`. The build does not catch `var`, but the tree has none; keep it so.
 - Explicit `using` directives (implicit usings are off); an unused one is an error.
@@ -54,7 +56,7 @@ Unused private members, unused parameters and production declarations that nothi
 ## Packages
 
 - Versions live only in `Directory.Packages.props`; a `Version=` in a `.csproj` fails the restore.
-- A new package needs: an AOT publish without new warnings, a licence that allows commercial use, and a line in the PR naming both. `LayerDependencyTests` pins which project may reference which package (Npgsql only in `Nx.Infrastructure`, `Zalo.Net` only in its connector, and so on) and bans EF Core, Dapper, Newtonsoft.Json and FluentAssertions.
+- A new package needs: an AOT publish without new warnings, a licence that allows use in a commercial product under the Business Source License 1.1 (permissive licences such as MIT, BSD or Apache-2.0; no copyleft such as GPL or AGPL, no commercial-only licence), and a line in the PR naming both. `LayerDependencyTests` pins which project may reference which package (Npgsql only in `Nx.Infrastructure`, `Zalo.Net` only in its connector, and so on) and bans EF Core, Dapper, Newtonsoft.Json and FluentAssertions.
 - The Nalix packages move together on one version. Nalix and `Zalo.Net` are separate repositories: never patch around them here; their source is not in this checkout, so learn an API from existing call sites and the package's XML docs, and mark anything you could not confirm.
 
 ## Logging

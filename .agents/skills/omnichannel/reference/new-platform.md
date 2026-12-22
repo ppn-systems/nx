@@ -1,6 +1,6 @@
 # Adding a platform
 
-D15 promises that a new platform needs no change to business logic or to the inbound and outbound tables. The file list is still longer than "one row and one project". Declare all of it in the prompt.
+D15 (c) says: a new platform changes only one table row, one `satellites/Nx.Connector.<Platform>` project on the shared runtime, one subclass of the shared outbound delivery contract test, and zero changes to the `omni_inbound_event` and outbound tables. The code today needs more files than that; the list below is what the tree requires, and every item beyond (c) is a difference between code and decision, reported to the owner in the drift list. Do not read the list as a wider permission: add nothing that names a platform outside these places, and declare all of it in the prompt.
 
 ## Contracts
 

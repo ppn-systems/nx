@@ -68,7 +68,7 @@ Review the golden diff like code: it is the wire change.
 - Nx owns reconnect (`socket/Nx.Socket.Sessions`); the SDK's own reconnect stays off. That project references neither Nalix nor UI.
 - Only idempotent reads are retried. Mutations are sent once; a message send is made safe by its client message id, not by retry.
 - A reply is disposable (`using`); a push callback copies into a snapshot before it returns. UI code sees snapshots and outcomes, never packets.
-- TOFU is switched on only inside `ServerProbeClient` (D2). Normal sessions are created with the pinned key and nothing else.
+- TOFU is switched on only inside `ServerProbeClient` (D2). Trap: Nalix `TransportOptions.AllowTofu` defaults to `true`, so options that set only the pinned key still trust an unknown key on first use. Every normal session sets `AllowTofu = false` explicitly together with the pinned key.
 
 ## Host facts that look like bugs and are not
 

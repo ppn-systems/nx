@@ -47,7 +47,7 @@ Typing Vietnamese with Telex or VNI is a first-class requirement (D11), and the 
 
 ## Choosing a server and trusting its key (D2)
 
-- TOFU is enabled in one place only: `ServerProbeClient` in `socket/Nx.Socket`. Every normal session is created with the pinned key. Do not build transport options by hand.
+- TOFU is enabled in one place only: `ServerProbeClient` in `socket/Nx.Socket`. Every normal session is created with the pinned key and `AllowTofu = false` set explicitly, because the Nalix default is `true`. Do not build transport options by hand.
 - A key mismatch is a hard stop with no override. A deep link, QR code or prefilled address is never trust.
 - Server addresses go through `ServerEndpointNormalizer`.
 

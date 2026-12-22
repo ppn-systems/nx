@@ -1,6 +1,6 @@
 # Session message templates
 
-Fill every `<...>`. The repository is `ppn-systems/nx`. Workers start from `master` on the model tier the owner named. The templates are short on purpose: the rules live in the skills, and a template that repeats them drifts.
+Fill every `<...>`. The repository is `ppn-systems/nx`. Workers start from `master` and run on Sonnet (`model: "sonnet"`), never Haiku, unless the owner named another tier for the task. The templates are short on purpose: the rules live in the skills, and a template that repeats them drifts.
 
 ## Executor (prompt of a new session)
 
@@ -17,7 +17,7 @@ Your branch is <branch>; it holds the prompt commit. Push there and nowhere else
 You are the unattended reviewer of PR #<n> in ppn-systems/nx (prompt <N>, branch <branch>).
 This is the only review of this PR. Read AGENTS.md, then .agents/skills/prompt-review/SKILL.md, and follow it.
 Review only origin/master...<head sha>.
-<Blocked issues of this prompt and the paths approved on them, or "none".>
+<Blocked issues of this prompt and the decisions on them, or "none".>
 ```
 
 ## Fix (message to the executor session)
@@ -31,7 +31,6 @@ Handle them as .agents/skills/prompt-execute/SKILL.md describes under "After the
 
 ```text
 Decision on <issue URL>: <decision and reason>.
-<Extra paths approved, if any.>
 Continue prompt <N> on <branch> with this decision; everything else in the prompt stands.
 ```
 

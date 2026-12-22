@@ -30,7 +30,7 @@ Integration tests connect as a superuser, and a superuser bypasses row-level sec
 
 ## Adding a migration
 
-1. New file `server/Nx.Infrastructure/Migrations/Scripts/NNNN_<slug>.sql`: four digits, the highest number in the folder plus one (do not fill old gaps), two-line header. It is embedded and applied in name order, one transaction per script. When several prompts run in parallel, the number is assigned by the coordinator.
+1. New file `server/Nx.Infrastructure/Migrations/Scripts/NNNN_<slug>.sql`: four digits, the highest number in the folder plus one (do not fill old gaps), two-line header as in `csharp-conventions` (a script already on `master` keeps the header it was committed with). It is embedded and applied in name order, one transaction per script. When several prompts run in parallel, the number is assigned by the coordinator.
 2. Never edit a script that is already on `master`: the runner stores a checksum and refuses a changed script at startup.
 3. Write it idempotently (`IF NOT EXISTS`, `DROP POLICY IF EXISTS`).
 4. A new tenant table needs, in the same script: `organization_id uuid NOT NULL` inside the primary key and every foreign key; `ENABLE` and `FORCE ROW LEVEL SECURITY`; the policy `nx_<table>_organization_isolation` in the same form as the newest script that creates a table; and `GRANT SELECT, INSERT, UPDATE, DELETE ON <table> TO nx_app` (append-only tables get `SELECT, INSERT` only). A forgotten grant works in superuser tests and fails in production.

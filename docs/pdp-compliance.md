@@ -19,7 +19,6 @@ Verify: an operator whose core business is processing personal data is reported 
 - **Erasure anonymises authored messages; it does not delete them** (2026-12-19). The member's profile data, credentials and personal relations are removed and every session is revoked; message rows, bodies and attachments stay, and clients show a placeholder for the author.
 - **Zalo group senders are anonymised the same way**: the sender's provider id is replaced by a random token and the stored name removed; message text and attachments stay.
 - An organization legal hold blocks erasure. It never blocks export. A room-level hold does not block erasure.
-- Operator staff have no access to customer content by default.
 - Push payloads carry ids and counts, never text; logs and audit rows carry ids only.
 
 ## Residual data, for counsel to confirm

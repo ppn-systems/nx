@@ -20,9 +20,11 @@ Scope: messages on Facebook Pages only. No comments, no Instagram (D14).
 - It is stored encrypted. Its key reaches only the Host and the Messenger connector (`MessengerDeploymentWiringTests`); the Host itself makes no HTTP call.
 - When downloading media, never send the token to a CDN host. Downloads go through the guarded downloader in `satellites/Nx.Satellites.Http`.
 
-## Not built: the 24-hour window
+## The 24-hour window
 
-Meta allows free-form replies within 24 hours of the customer's last message, and a human-agent tag for up to 7 days. The owner intends Nx to respect this, but no code enforces it today. A task that touches outbound Messenger delivery should say so in its PR; implementing the window is its own prompt. Retired message tags must not be implemented.
+Outbound to a PSID is allowed only within 24 hours of the customer's last inbound message. After that only the `HUMAN_AGENT` tag may be used, for at most 7 days and only for a reply typed by a human agent; never for automation or a quick reply sent without the agent pressing send. Block the send in the composer and check again on the server before the Send API is called.
+
+Not built today: the connector sends with the response type only, and neither the composer block, the server check nor the tag exists. That is a gap in the code, not in the rule. A task that touches outbound Messenger delivery says so in its PR; implementing the window is its own prompt. Retired message tags must not be implemented.
 
 ## Operations notes
 
