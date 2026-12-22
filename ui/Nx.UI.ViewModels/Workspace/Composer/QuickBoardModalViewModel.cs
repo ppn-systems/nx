@@ -5,10 +5,12 @@ using System;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Abstractions;
+using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.Composer;
 
@@ -51,7 +53,11 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
         _closeMobileTools = closeMobileTools;
         _reloadBoard = reloadBoard;
         _postMessage = postMessage;
+        this.Notice = new ActionNotice(localization);
     }
+
+    /// <summary>Why the item was not stored.</summary>
+    public ActionNotice Notice { get; }
 
     /// <summary>True while the modal is shown.</summary>
     [ObservableProperty]
@@ -86,6 +92,7 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
         this.IsReminder = true;
         this.Title = string.Empty;
         this.Content = string.Empty;
+        this.Notice.Clear();
         this.IsOpen = true;
     }
 
@@ -102,12 +109,17 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
         this.IsReminder = false;
         this.Title = string.Empty;
         this.Content = string.Empty;
+        this.Notice.Clear();
         this.IsOpen = true;
     }
 
     /// <summary>Hides the modal.</summary>
     [RelayCommand]
-    private void Close() => this.IsOpen = false;
+    private void Close()
+    {
+        this.Notice.Clear();
+        this.IsOpen = false;
+    }
 
     /// <summary>Creates the board item and announces it in the room.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -125,14 +137,35 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
             ? Contracts.Chat.Board.RoomBoardItemKind.Reminder
             : Contracts.Chat.Board.RoomBoardItemKind.Note;
         DateTimeOffset? dueAt = this.IsReminder ? _time.GetUtcNow().AddHours(2) : null;
-        (Nx.Contracts.Common.OpStatus status, RoomBoardEntryItem? item) = await _session
-            .UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, kind, title, content, dueAt, isPinned: true)
+        int turn = this.Notice.Turn;
+        (bool done, _) = await this.Notice
+            .RunAsync(
+                () => _session.UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, kind, title, content, dueAt, isPinned: true),
+                static reply => reply.Status == OpStatus.Ok && reply.Item is null ? OpStatus.Fault : reply.Status)
+            .ConfigureAwait(true);
+        if (!done)
+        {
+            return;
+        }
+
+        if (turn == this.Notice.Turn)
+        {
+            this.IsOpen = false;
+        }
+
+        _ = await SaveCall
+            .RunAsync(
+                async () =>
+                {
+                    await _reloadBoard(room.RoomId).ConfigureAwait(true);
+                    return true;
+                },
+                false)
             .ConfigureAwait(true);
 
-        this.IsOpen = false;
-        if (status == Contracts.Common.OpStatus.Ok && item is not null)
+        // The announcement goes to the open room, so it is left out after the member moved to another one.
+        if (_room.ActiveRoom?.RoomId == room.RoomId)
         {
-            await _reloadBoard(room.RoomId).ConfigureAwait(true);
             string summary = string.IsNullOrEmpty(title) ? content : (string.IsNullOrEmpty(content) ? title : $"{title} — {content}");
             await _postMessage(summary).ConfigureAwait(true);
         }

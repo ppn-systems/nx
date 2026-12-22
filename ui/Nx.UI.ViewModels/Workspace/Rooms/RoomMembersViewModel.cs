@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Chat.Rooms;
-using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -63,7 +62,11 @@ public sealed partial class RoomMembersViewModel : ObservableObject
         _tryGetAvatar = tryGetAvatar;
         _requestAvatar = requestAvatar;
         _storeMembers = storeMembers;
+        this.Notice = new ActionNotice(localization);
     }
+
+    /// <summary>Why a role change or a removal was not done.</summary>
+    public ActionNotice Notice { get; }
 
     /// <summary>Room members rendered in the <c>&lt; Members</c> sub-pane.</summary>
     public ObservableRangeList<RoomMemberEntryViewModel> Entries { get; } = [];
@@ -137,29 +140,40 @@ public sealed partial class RoomMembersViewModel : ObservableObject
 
     private async Task SetRoleAsync(Guid targetMemberId, RoomMemberRole role)
     {
-        if (_room.ActiveRoomId == Guid.Empty)
+        Guid roomId = _room.ActiveRoomId;
+        if (roomId == Guid.Empty)
         {
             return;
         }
 
-        OpStatus status = await _session.SetRoomMemberRoleAsync(_room.ActiveRoomId, targetMemberId, role).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
+        if (await this.Notice.RunAsync(() => _session.SetRoomMemberRoleAsync(roomId, targetMemberId, role)).ConfigureAwait(true)
+            && _room.ActiveRoomId == roomId)
         {
-            _ = await this.ReloadAsync().ConfigureAwait(true);
+            // The change is stored: a list that cannot be read again is not a refused change.
+            _ = await SaveCall.RunAsync(() => this.ReloadAsync(), []).ConfigureAwait(true);
         }
     }
 
     private async Task RemoveAsync(Guid targetMemberId)
     {
-        if (_room.ActiveRoomId == Guid.Empty)
+        Guid roomId = _room.ActiveRoomId;
+        if (roomId == Guid.Empty)
         {
             return;
         }
 
-        OpStatus status = await _session.RemoveRoomMemberAsync(_room.ActiveRoomId, targetMemberId).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
+        if (await this.Notice.RunAsync(() => _session.RemoveRoomMemberAsync(roomId, targetMemberId)).ConfigureAwait(true)
+            && _room.ActiveRoomId == roomId)
         {
-            await this.ReloadAndCountAsync().ConfigureAwait(true);
+            _ = await SaveCall
+                .RunAsync(
+                    async () =>
+                    {
+                        await this.ReloadAndCountAsync().ConfigureAwait(true);
+                        return true;
+                    },
+                    false)
+                .ConfigureAwait(true);
         }
     }
 }

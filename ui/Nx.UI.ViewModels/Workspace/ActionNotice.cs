@@ -1,0 +1,105 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.IO;
+using System.Net.Sockets;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
+using Nx.UI.Core.Localization;
+using Nx.UI.ViewModels.Workspace.Rooms;
+
+namespace Nx.UI.ViewModels.Workspace;
+
+/// <summary>
+/// What became of the last action of one place on screen: nothing to say when it was done, the reason when it was
+/// refused, and "not known" when no answer came. A result that arrives after the place was left is raised as
+/// <see cref="Late"/> instead of being shown there.
+/// </summary>
+public sealed partial class ActionNotice : ObservableObject
+{
+    private readonly LocalizationService _loc;
+
+    internal ActionNotice(LocalizationService localization) => _loc = localization;
+
+    /// <summary>Raised with the text of a failure that no longer belongs to what this place shows.</summary>
+    internal event Action<string>? Late;
+
+    /// <summary>Changes with every <see cref="Clear"/>: the same value means the same place is still shown.</summary>
+    internal int Turn { get; private set; }
+
+    /// <summary>The failure to show, or empty.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasText))]
+    public partial string Text { get; set; } = string.Empty;
+
+    /// <summary>True when <see cref="Text"/> has something to show.</summary>
+    public bool HasText => !string.IsNullOrEmpty(this.Text);
+
+    /// <summary>Forgets the failure: the place now shows something else.</summary>
+    internal void Clear()
+    {
+        this.Turn++;
+        this.Text = string.Empty;
+    }
+
+    /// <summary>Shows <paramref name="text"/>.</summary>
+    internal void Show(string text) => this.Text = text;
+
+    [RelayCommand]
+    private void Dismiss() => this.Text = string.Empty;
+
+    /// <summary>Runs an action; true when the server did it.</summary>
+    internal async Task<bool> RunAsync(Func<Task<OpStatus>> action, Func<OpStatus, string>? refusalText = null)
+        => (await this.RunAsync(action, static status => status, refusalText).ConfigureAwait(true)).Done;
+
+    /// <summary>Runs an action whose answer carries more than a status.</summary>
+    internal async Task<(bool Done, T? Value)> RunAsync<T>(Func<Task<T>> action, Func<T, OpStatus> statusOf, Func<OpStatus, string>? refusalText = null)
+    {
+        int turn = this.Turn;
+        this.Text = string.Empty;
+        string failure;
+        T? value = default;
+        try
+        {
+            value = await action().ConfigureAwait(true);
+            OpStatus status = statusOf(value);
+            if (status == OpStatus.Ok)
+            {
+                return (true, value);
+            }
+
+            failure = refusalText?.Invoke(status) ?? this.RefusalText(status);
+        }
+        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        {
+            SaveCall.Record(ex);
+            failure = IsNoAnswer(ex) ? _loc.ActionUnconfirmedNotice : _loc.ActionFailedNotice;
+        }
+
+        if (turn == this.Turn)
+        {
+            this.Text = failure;
+        }
+        else
+        {
+            this.Late?.Invoke(failure);
+        }
+
+        return (false, value);
+    }
+
+    private string RefusalText(OpStatus status)
+        => status switch
+        {
+            OpStatus.Forbidden or OpStatus.Unauthorized => _loc.OmnichannelErrorNoPermission,
+            OpStatus.RateLimited => _loc.RateLimitedNotice,
+            OpStatus.Ok or OpStatus.NotFound or OpStatus.Invalid or OpStatus.Conflict or OpStatus.Unavailable or OpStatus.Fault or _ => _loc.ActionFailedNotice,
+        };
+
+    private static bool IsNoAnswer(Exception exception)
+        => exception is TimeoutException or SocketException or IOException or OperationCanceledException
+            || exception.InnerException is TimeoutException or SocketException;
+}

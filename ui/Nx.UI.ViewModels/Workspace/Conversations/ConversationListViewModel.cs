@@ -175,46 +175,50 @@ public sealed partial class ConversationListViewModel : ObservableObject
         }
 
         // After one call got no answer the rest run together, so a silent server costs one more time limit, not one per room.
-        List<Task> together = [];
+        List<Task<bool>> together = [];
+        bool silent = false;
         for (int i = 0; i < unread.Count; i++)
         {
-            if (this.MarkAllFailed)
+            if (silent)
             {
                 together.Add(this.MarkRoomReadAsync(unread[i], ct));
             }
             else
             {
-                await this.MarkRoomReadAsync(unread[i], ct).ConfigureAwait(true);
+                silent = !await this.MarkRoomReadAsync(unread[i], ct).ConfigureAwait(true);
             }
         }
 
-        await Task.WhenAll(together).ConfigureAwait(true);
+        _ = await Task.WhenAll(together).ConfigureAwait(true);
         this.RefreshConversationList();
     }
 
-    private async Task MarkRoomReadAsync(ConversationRoomItem room, CancellationToken ct)
+    // False only when no answer came.
+    private async Task<bool> MarkRoomReadAsync(ConversationRoomItem room, CancellationToken ct)
     {
         if (room.LastSeq > room.LastReadSeq)
         {
-            bool marked = await SaveCall
-                .RunAsync(
-                    async () =>
-                    {
-                        await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true);
-                        return true;
-                    },
-                    false)
+            OpStatus? status = await SaveCall
+                .RunAsync<OpStatus?>(
+                    async () => await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true),
+                    null)
                 .ConfigureAwait(true);
-            if (!marked)
+            if (status != OpStatus.Ok)
             {
                 this.MarkAllFailed = true;
-                return;
+                return status is not null;
             }
         }
 
         _ = _cache.UpdateRoomReadState(room.RoomId, Math.Max(room.LastReadSeq, room.LastSeq), 0);
         this.RefreshConversationList();
+        return true;
     }
+
+    private ActionNotice? _notice;
+
+    /// <summary>Says that it is not known whether the unread marker changed.</summary>
+    public ActionNotice Notice => _notice ??= new(_loc);
 
     /// <summary>True after "mark all read" left at least one room unmarked.</summary>
     [ObservableProperty]
@@ -251,14 +255,22 @@ public sealed partial class ConversationListViewModel : ObservableObject
             return;
         }
 
-        OpStatus status = await _session.SetOmnichannelManualUnreadAsync(room.RoomId, !room.IsMarkedUnread).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
+        // A refusal shows where the errors of the inbox show; only a missing answer needs words of its own.
+        OpStatus? answer = null;
+        _ = await this.Notice
+            .RunAsync(async () =>
+            {
+                answer = await _session.SetOmnichannelManualUnreadAsync(room.RoomId, !room.IsMarkedUnread).ConfigureAwait(true);
+                return OpStatus.Ok;
+            })
+            .ConfigureAwait(true);
+        if (answer == OpStatus.Ok)
         {
             _omnichannel.ClearError(OmnichannelAction.Unread, room.RoomId);
         }
-        else
+        else if (answer is { } refused)
         {
-            _omnichannel.Fail(OmnichannelAction.Unread, room.RoomId, status);
+            _omnichannel.Fail(OmnichannelAction.Unread, room.RoomId, refused);
         }
     }
 
@@ -284,7 +296,10 @@ public sealed partial class ConversationListViewModel : ObservableObject
     {
         if (room.IsMarkedUnread && ThreadMarkerPolicy.Allows(room, _omnichannel.Permissions, _session.IsChannelAccountManager(room.ChannelAccountId)))
         {
-            _ = await _session.SetOmnichannelManualUnreadAsync(room.RoomId, false, ct).ConfigureAwait(true);
+            // Nobody asked for this: a failure is recorded and the marker stays until the room is opened again.
+            _ = await SaveCall
+                .RunAsync(() => _session.SetOmnichannelManualUnreadAsync(room.RoomId, false, ct), OpStatus.Unavailable)
+                .ConfigureAwait(true);
         }
     }
 

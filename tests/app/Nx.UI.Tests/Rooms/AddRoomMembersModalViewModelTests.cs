@@ -157,7 +157,7 @@ public sealed class AddRoomMembersModalViewModelTests
     }
 
     [Fact]
-    public async Task Confirm_Failure_ClosesAndSkipsOnMembersAdded()
+    public async Task Confirm_Failure_StaysOpenAndSkipsOnMembersAdded()
     {
         Harness h = new();
         _ = h.Session.AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
@@ -167,7 +167,7 @@ public sealed class AddRoomMembersModalViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
 
-        Assert.False(h.Vm.IsOpen);
+        Assert.True(h.Vm.IsOpen);
         Assert.Equal(0, h.MembersAddedCalls);
     }
 

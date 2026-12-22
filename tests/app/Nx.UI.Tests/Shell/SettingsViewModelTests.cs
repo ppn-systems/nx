@@ -581,7 +581,7 @@ public sealed class SettingsViewModelTests
             CancellationToken ct = default)
             => _inner.ToggleReactionAsync(roomId, messageId, emoji, ct);
 
-        public System.Threading.Tasks.Task MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+        public System.Threading.Tasks.Task<Nx.Contracts.Common.OpStatus> MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
             => _inner.MarkReadAsync(roomId, upToRoomSeq, ct);
 
         public Nx.UI.Core.Abstractions.IRoomPresenceSource Presence => _inner.Presence;

@@ -748,16 +748,23 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         }
 
         _marking = mark;
+        OpStatus status;
         try
         {
-            await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true);
+            status = await SaveCall
+                .RunAsync(() => _session.MarkReadAsync(room.RoomId, room.LastSeq, ct), OpStatus.Unavailable)
+                .ConfigureAwait(true);
         }
         finally
         {
             _marking = default;
         }
 
-        this.UpdateRoomReadStateLocal(room.RoomId, room.LastSeq, 0);
+        // Without the server's Ok the room stays unread; the next focus or sync asks again.
+        if (status == OpStatus.Ok)
+        {
+            this.UpdateRoomReadStateLocal(room.RoomId, room.LastSeq, 0);
+        }
     }
 
     /// <summary>Marks the open room read if the member can see it and its messages are there.</summary>

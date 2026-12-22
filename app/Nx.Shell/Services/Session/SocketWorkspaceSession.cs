@@ -250,16 +250,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         => _reactions.ToggleAsync(roomId, messageId, emoji, ct);
 
     /// <inheritdoc />
-    public async Task MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
-    {
-        if (_channelRoomStore.Contains(roomId))
-        {
-            await _omnichannelRooms.MarkReadAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
-            return;
-        }
-
-        _ = await _socket.Messages.MarkRoomReadAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
-    }
+    public Task<OpStatus> MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+        => _channelRoomStore.Contains(roomId)
+            ? _omnichannelRooms.MarkReadAsync(roomId, upToRoomSeq, ct)
+            : SocketCallGuard.RefusableAsync(() => _socket.Messages.MarkRoomReadAsync(roomId, upToRoomSeq, ct), static status => status);
 
     /// <inheritdoc />
     public Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)

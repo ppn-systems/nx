@@ -56,6 +56,9 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         _onStartDirectChat = onStartDirectChat;
         _getRelationship = getRelationship;
         _onSendFriendRequest = onSendFriendRequest;
+        this.Notice = new ActionNotice(localization);
+        this.LateNotice = new ActionNotice(localization);
+        this.Notice.Late += this.LateNotice.Show;
 
         List<int> days = new(32);
         for (int d = 1; d <= 31; d++)
@@ -191,9 +194,11 @@ public sealed partial class ProfileModalViewModel : ObservableObject
     [ObservableProperty]
     public partial bool CanSendFriendRequestToMember { get; set; }
 
-    /// <summary>True after opening the chat or sending the friend request failed.</summary>
-    [ObservableProperty]
-    public partial bool ActionFailed { get; set; }
+    /// <summary>Why the profile, the picture, the chat or the friend request was not done.</summary>
+    public ActionNotice Notice { get; }
+
+    /// <summary>The same, for an answer that came after the dialog was closed or showed another profile.</summary>
+    public ActionNotice LateNotice { get; }
 
     /// <summary>True when a cover banner image is loaded.</summary>
     public bool HasCoverImage => this.CoverBytes is { Length: > 0 };
@@ -259,7 +264,7 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         this.IsOwnProfile = isOwn || memberId is null || memberId == account.MemberId;
         this.IsEditing = false;
         this.StatusBannerText = string.Empty;
-        this.ActionFailed = false;
+        this.Notice.Clear();
         this.AvatarBytes = null;
         this.CoverBytes = null;
         this.IsOpen = true;
@@ -286,6 +291,7 @@ public sealed partial class ProfileModalViewModel : ObservableObject
     [RelayCommand]
     private void Close()
     {
+        this.Notice.Clear();
         this.IsOpen = false;
         this.IsEditing = false;
     }
@@ -308,11 +314,16 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         this.SelectedBirthMonth = this.BirthMonth > 0 ? this.BirthMonth : 1;
         this.SelectedBirthYear = this.BirthYear > 0 ? this.BirthYear : 2000;
         this.StatusBannerText = string.Empty;
+        this.Notice.Clear();
         this.IsEditing = true;
     }
 
     [RelayCommand]
-    private void CancelEdit() => this.IsEditing = false;
+    private void CancelEdit()
+    {
+        this.Notice.Clear();
+        this.IsEditing = false;
+    }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task SaveEditAsync(CancellationToken ct)
@@ -341,23 +352,32 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         this.IsBusy = true;
         try
         {
-            (OpStatus status, MemberProfileModel? updated) = await session.UpdateOwnProfileAsync(
-                trimmedName,
-                (this.EditBioDescription ?? string.Empty).Trim(),
-                selectedGender,
-                day,
-                month,
-                year,
-                (this.EditPhoneNumber ?? string.Empty).Trim(),
-                this.AvatarObjectId,
-                this.CoverObjectId,
-                ct).ConfigureAwait(true);
+            int turn = this.Notice.Turn;
+            (bool done, (OpStatus Status, MemberProfileModel? Profile) reply) = await this.Notice
+                .RunAsync(
+                    () => session.UpdateOwnProfileAsync(
+                        trimmedName,
+                        (this.EditBioDescription ?? string.Empty).Trim(),
+                        selectedGender,
+                        day,
+                        month,
+                        year,
+                        (this.EditPhoneNumber ?? string.Empty).Trim(),
+                        this.AvatarObjectId,
+                        this.CoverObjectId,
+                        ct),
+                    static answer => answer.Status == OpStatus.Ok && answer.Profile is null ? OpStatus.Fault : answer.Status)
+                .ConfigureAwait(true);
 
-            if (status == OpStatus.Ok && updated is not null)
+            if (done && reply.Profile is { } updated)
             {
-                this.ApplyProfile(updated);
-                this.IsEditing = false;
-                this.StatusBannerText = _loc.ProfileSavedBanner;
+                if (turn == this.Notice.Turn)
+                {
+                    this.ApplyProfile(updated);
+                    this.IsEditing = false;
+                    this.StatusBannerText = _loc.ProfileSavedBanner;
+                }
+
                 _onOwnProfileUpdated?.Invoke(updated);
             }
         }
@@ -392,40 +412,28 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         this.IsBusy = true;
         try
         {
-            (OpStatus uploadStatus, Guid objectId) = await session
-                .UploadProfileImageAsync(purpose, file, ct)
+            bool isAvatar = purpose == StorageObjectPurpose.UserAvatar;
+            int turn = this.Notice.Turn;
+            (bool done, (OpStatus Status, MemberProfileModel? Profile) reply) = await this.Notice
+                .RunAsync(
+                    () => this.StoreProfileImageAsync(session, purpose, file, ct),
+                    static answer => answer.Status == OpStatus.Ok && answer.Profile is null ? OpStatus.Fault : answer.Status)
                 .ConfigureAwait(true);
 
-            if (uploadStatus != OpStatus.Ok || objectId == Guid.Empty)
+            if (done && reply.Profile is { } updated)
             {
-                return;
-            }
-
-            bool isAvatar = purpose == StorageObjectPurpose.UserAvatar;
-            Guid nextAvatarId = isAvatar ? objectId : this.AvatarObjectId;
-            Guid nextCoverId = isAvatar ? this.CoverObjectId : objectId;
-
-            (OpStatus saveStatus, MemberProfileModel? updated) = await session.UpdateOwnProfileAsync(
-                this.DisplayName,
-                this.BioDescription,
-                this.Gender,
-                this.BirthDay,
-                this.BirthMonth,
-                this.BirthYear,
-                this.PhoneNumber,
-                nextAvatarId,
-                nextCoverId,
-                ct).ConfigureAwait(true);
-
-            if (saveStatus == OpStatus.Ok && updated is not null)
-            {
+                bool samePlace = turn == this.Notice.Turn;
                 MemberProfileModel withBytes = updated with
                 {
-                    AvatarBytes = isAvatar ? file.Data : this.AvatarBytes,
-                    CoverBytes = isAvatar ? this.CoverBytes : file.Data,
+                    AvatarBytes = isAvatar ? file.Data : (samePlace ? this.AvatarBytes : updated.AvatarBytes),
+                    CoverBytes = isAvatar ? (samePlace ? this.CoverBytes : updated.CoverBytes) : file.Data,
                 };
-                this.ApplyProfile(withBytes);
-                this.StatusBannerText = _loc.ProfileSavedBanner;
+                if (samePlace)
+                {
+                    this.ApplyProfile(withBytes);
+                    this.StatusBannerText = _loc.ProfileSavedBanner;
+                }
+
                 if (isAvatar)
                 {
                     _onOwnProfileUpdated?.Invoke(withBytes);
@@ -438,6 +446,37 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         }
     }
 
+    // Upload, then store the new object on the profile; the first step that is refused ends it.
+    private async Task<(OpStatus Status, MemberProfileModel? Profile)> StoreProfileImageAsync(
+        IProfileWorkspaceSession session,
+        StorageObjectPurpose purpose,
+        PickedMediaFile file,
+        CancellationToken ct)
+    {
+        bool isAvatar = purpose == StorageObjectPurpose.UserAvatar;
+        string name = this.DisplayName;
+        string bio = this.BioDescription;
+        MemberGender gender = this.Gender;
+        byte day = this.BirthDay;
+        byte month = this.BirthMonth;
+        short year = this.BirthYear;
+        string phone = this.PhoneNumber;
+        Guid avatarId = this.AvatarObjectId;
+        Guid coverId = this.CoverObjectId;
+
+        (OpStatus uploadStatus, Guid objectId) = await session
+            .UploadProfileImageAsync(purpose, file, ct)
+            .ConfigureAwait(true);
+        if (uploadStatus != OpStatus.Ok || objectId == Guid.Empty)
+        {
+            return (uploadStatus == OpStatus.Ok ? OpStatus.Fault : uploadStatus, null);
+        }
+
+        return await session
+            .UpdateOwnProfileAsync(name, bio, gender, day, month, year, phone, isAvatar ? objectId : avatarId, isAvatar ? coverId : objectId, ct)
+            .ConfigureAwait(true);
+    }
+
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task SendMessageToMemberAsync()
     {
@@ -447,24 +486,19 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         }
 
         this.StatusBannerText = string.Empty;
-        this.ActionFailed = false;
         Guid memberId = this.TargetMemberId;
-        bool opened = await SaveCall
-            .RunAsync(
-                async () =>
-                {
-                    await _onStartDirectChat(memberId).ConfigureAwait(true);
-                    return true;
-                },
-                false)
+        int turn = this.Notice.Turn;
+        bool opened = await this.Notice
+            .RunAsync(async () =>
+            {
+                await _onStartDirectChat(memberId).ConfigureAwait(true);
+                return OpStatus.Ok;
+            })
             .ConfigureAwait(true);
-        if (this.TargetMemberId != memberId)
+        if (opened && turn == this.Notice.Turn)
         {
-            return;
+            this.IsOpen = false;
         }
-
-        this.IsOpen = !opened && this.IsOpen;
-        this.ActionFailed = !opened;
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -476,31 +510,21 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         }
 
         this.StatusBannerText = string.Empty;
-        this.ActionFailed = false;
         Guid memberId = this.TargetMemberId;
-        bool ran = await SaveCall
-            .RunAsync(
-                async () =>
-                {
-                    await _onSendFriendRequest(memberId).ConfigureAwait(true);
-                    return true;
-                },
-                false)
-            .ConfigureAwait(true);
-        if (this.TargetMemberId != memberId)
-        {
-            return;
-        }
+        int turn = this.Notice.Turn;
 
         // The callback reports nothing: a request that was stored shows up in the refreshed relationship.
-        if (ran && _getRelationship?.Invoke(memberId) != ContactRelationshipKind.None)
+        bool sent = await this.Notice
+            .RunAsync(async () =>
+            {
+                await _onSendFriendRequest(memberId).ConfigureAwait(true);
+                return _getRelationship?.Invoke(memberId) == ContactRelationshipKind.None ? OpStatus.Fault : OpStatus.Ok;
+            })
+            .ConfigureAwait(true);
+        if (sent && turn == this.Notice.Turn)
         {
             this.CanSendFriendRequestToMember = false;
             this.StatusBannerText = _loc.StrangerBannerOutgoingRequest;
-        }
-        else
-        {
-            this.ActionFailed = true;
         }
     }
 

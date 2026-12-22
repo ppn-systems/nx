@@ -121,6 +121,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             contacts.RefreshAsync);
         this.QuickLabels = new RoomQuickLabelsViewModel(
             session,
+            loc,
             () => cache.FindRoom(this.ActiveRoomId),
             labels,
             omnichannelLabels,
@@ -231,6 +232,9 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     internal void ForgetSaveFailures()
     {
         this.RoomActions.ForgetSaveFailures();
+        this.RoomMembers.Notice.Clear();
+        this.Board.Notice.Clear();
+        this.QuickLabels.Notice.Clear();
         this.MuteModal.SaveFailed = false;
         this.Management.SaveFailed = false;
     }
@@ -238,6 +242,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>Forgets the open room: nothing of it stays in the header or the drawer.</summary>
     internal void Clear()
     {
+        this.ForgetSaveFailures();
         this.ActiveRoomId = Guid.Empty;
         this.ActiveRoomTitle = string.Empty;
         this.ActiveRoomSubtitle = string.Empty;

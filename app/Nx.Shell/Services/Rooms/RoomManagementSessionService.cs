@@ -222,7 +222,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         return result;
     }
 
-    public async Task<(OpStatus Status, RoomBoardEntryItem? Item)> UpsertRoomBoardItemAsync(
+    public Task<(OpStatus Status, RoomBoardEntryItem? Item)> UpsertRoomBoardItemAsync(
         Guid itemId,
         Guid roomId,
         RoomBoardItemKind kind,
@@ -231,6 +231,19 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         DateTimeOffset? dueAtUtc,
         bool isPinned,
         CancellationToken ct = default)
+        => SocketCallGuard.RefusableAsync(
+            () => this.SendBoardItemAsync(itemId, roomId, kind, title, content, dueAtUtc, isPinned, ct),
+            static status => (status, (RoomBoardEntryItem?)null));
+
+    private async Task<(OpStatus Status, RoomBoardEntryItem? Item)> SendBoardItemAsync(
+        Guid itemId,
+        Guid roomId,
+        RoomBoardItemKind kind,
+        string title,
+        string content,
+        DateTimeOffset? dueAtUtc,
+        bool isPinned,
+        CancellationToken ct)
     {
         (OpStatus status, RoomBoardItemSnapshot? snapshot) = await _rooms
             .UpsertRoomBoardItemAsync(

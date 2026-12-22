@@ -186,7 +186,7 @@ public sealed class GroupConversationOutboundTests
 
             await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
 
-            await session.Received(1).MarkReadAsync(s_room, 2, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.Received(1).MarkReadAsync(s_room, 2, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.DoesNotContain(session.ReceivedCalls(), c => c.GetMethodInfo().Name.Contains("Seen", StringComparison.Ordinal));
             Assert.DoesNotContain(
                 session.ReceivedCalls(),

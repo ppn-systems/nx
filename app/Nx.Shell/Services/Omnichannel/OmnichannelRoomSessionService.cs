@@ -321,13 +321,15 @@ internal sealed class OmnichannelRoomSessionService(
     }
 
     /// <summary>Marks a conversation read on the server and, on success, in the in-memory room.</summary>
-    public async Task MarkReadAsync(Guid roomId, long upToSeq, CancellationToken ct)
+    public async Task<OpStatus> MarkReadAsync(Guid roomId, long upToSeq, CancellationToken ct)
     {
         OpStatus status = await conversations.MarkConversationReadAsync(roomId, upToSeq, ct).ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
             await channelRooms.UpdateAsync(roomId, r => r with { LastReadSeq = upToSeq, UnreadCount = 0 }, ct).ConfigureAwait(false);
         }
+
+        return status;
     }
 
     /// <summary>Replaces the assignees of a conversation; returns the resolved ids and a display summary.</summary>

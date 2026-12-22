@@ -32,11 +32,20 @@ internal sealed class ContactSessionService : IContactWorkspaceSession
         return outcome.IsOk ? WorkspaceModelMapper.MapContacts(outcome) : ContactsSnapshot.Empty;
     }
 
-    public async Task<(OpStatus Status, Guid RequestId, bool AutoAccepted)> SendFriendRequestAsync(
+    public Task<(OpStatus Status, Guid RequestId, bool AutoAccepted)> SendFriendRequestAsync(
         Guid targetMemberId,
         string greeting,
         string source,
         CancellationToken ct = default)
+        => SocketCallGuard.RefusableAsync(
+            () => this.RequestFriendAsync(targetMemberId, greeting, source, ct),
+            static status => (status, Guid.Empty, false));
+
+    private async Task<(OpStatus Status, Guid RequestId, bool AutoAccepted)> RequestFriendAsync(
+        Guid targetMemberId,
+        string greeting,
+        string source,
+        CancellationToken ct)
     {
         SendFriendRequestOutcome outcome = await _socket
             .SendFriendRequestAsync(targetMemberId, greeting, source, ct)
