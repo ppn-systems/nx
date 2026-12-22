@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -164,6 +165,12 @@ public sealed class SessionLifecycleVaultFailureTests
         {
             _ = Interlocked.Increment(ref _deletes);
             return _inner.DeleteAsync(key, ct);
+        }
+
+        public ValueTask DeleteSessionAsync(SessionVaultKey key, Guid deviceSessionId, IReadOnlyCollection<string> tokens, CancellationToken ct = default)
+        {
+            _ = Interlocked.Increment(ref _deletes);
+            return _inner.DeleteSessionAsync(key, deviceSessionId, tokens, ct);
         }
 
         public ValueTask<Guid> GetOrCreateDeviceIdAsync(CancellationToken ct = default)

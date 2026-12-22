@@ -6,6 +6,7 @@ using Android.App;
 using Android.Runtime;
 using Avalonia;
 using Avalonia.Android;
+using Nx.Android.Push;
 using Nx.Android.Security;
 using Nx.Shell;
 using Nx.Shell.Platform.Protection;
@@ -22,6 +23,15 @@ public sealed class AndroidApplication : AvaloniaAndroidApplication<ShellApplica
     public AndroidApplication(IntPtr javaReference, JniHandleOwnership transfer)
         : base(javaReference, transfer)
     {
+    }
+
+    /// <inheritdoc />
+    public override void OnCreate()
+    {
+        base.OnCreate();
+
+        // Every process start, a push included: not only an activity finishes a sign-out made offline.
+        AndroidFcmTokenSource.ResumePendingDiscard(this);
     }
 
     /// <inheritdoc />

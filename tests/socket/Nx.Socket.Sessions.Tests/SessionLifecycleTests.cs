@@ -415,14 +415,14 @@ public sealed class SessionLifecycleTests
     }
 
     [Fact]
-    public async Task SignOut_SendsSignOutThenDeletesToken_AndDoesNotRaiseEnded()
+    public async Task SignOut_DeletesTokenThenSendsSignOut_AndDoesNotRaiseEnded()
     {
         using Harness h = new();
         await h.SignInAsync().ConfigureAwait(true);
 
         await h.Lifecycle.SignOutAsync().ConfigureAwait(true);
 
-        Assert.Equal(["signout", "delete"], [.. h.Transport.Log]);
+        Assert.Equal(["delete", "signout"], [.. h.Transport.Log]);
         Assert.Null(await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true));
         Assert.Equal(0, h.EndedCount);
         Assert.Equal(SessionState.SignedOut, h.Lifecycle.State);
