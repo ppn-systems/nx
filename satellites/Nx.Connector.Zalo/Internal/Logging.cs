@@ -148,6 +148,9 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5260, Level = LogLevel.Warning, Message = "Runtime of account {ChannelAccountId} ended with an unreported failure ({ErrorType}).")]
     public static partial void RuntimeEndFailed(this ILogger logger, Guid channelAccountId, string errorType);
 
+    [LoggerMessage(EventId = 5263, Level = LogLevel.Warning, Message = "Listener of account {ChannelAccountId} did not end after its stop; its lease stays held until it does.")]
+    public static partial void ListenerAbandoned(this ILogger logger, Guid channelAccountId);
+
     [LoggerMessage(EventId = 5261, Level = LogLevel.Warning, Message = "Releasing a Zalo uid lease failed ({ErrorType}); the lock ends with its connection.")]
     public static partial void LeaseReleaseFailed(this ILogger logger, string errorType);
 }

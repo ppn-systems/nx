@@ -29,9 +29,6 @@ internal sealed class ZaloLoginCommandHandler
 {
     private static readonly TimeSpan s_pollInterval = TimeSpan.FromSeconds(2);
 
-    // A Zalo QR code lives for about 100 s. The expiry the provider states is compared with this machine's clock, so it is not trusted past this.
-    private static readonly TimeSpan s_maxQrValidity = TimeSpan.FromMinutes(5);
-
     private readonly IChannelAccountStore _accounts;
     private readonly IZaloClientFactory _clients;
     private readonly IZaloSessionApi _api;
@@ -82,7 +79,6 @@ internal sealed class ZaloLoginCommandHandler
         using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _inFlight[(command.OrganizationId, command.RequestedByMemberId)] = cts;
         IZaloClient client = _clients.Create(null);
-        bool scanning = false;
         try
         {
             ZaloQrSession qr = await ProviderCall.ReadAsync(_callTimeout, _time, client.StartQrLoginAsync, cts.Token).ConfigureAwait(false);
@@ -96,16 +92,12 @@ internal sealed class ZaloLoginCommandHandler
             string? displayName = null;
             while (true)
             {
-                // A poll waits for a person, so it may last as long as the QR code is valid, and the call limit beyond that.
-                TimeSpan left = qr.ExpiresAt - _time.GetUtcNow();
-                left = TimeSpan.FromTicks(Math.Clamp(left.Ticks, 0, s_maxQrValidity.Ticks));
-                scanning = true;
+                // A poll answers at once with the state the library holds: the wait for the person runs inside the library.
                 ZaloLoginState state = await ProviderCall.ReadAsync(
-                    left + _callTimeout,
+                    _callTimeout,
                     _time,
                     call => client.PollQrStatusAsync(qr.SessionId, call),
                     cts.Token).ConfigureAwait(false);
-                scanning = false;
                 displayName = state.DisplayName ?? displayName;
                 if (state.Status != last && state.Status == ZaloLoginStatus.Scanned)
                 {
@@ -147,11 +139,7 @@ internal sealed class ZaloLoginCommandHandler
         }
         catch (ProviderCallTimedOutException)
         {
-            // A poll gives up only after the QR code ran out.
-            await _results.FinishAsync(
-                command,
-                scanning ? ConnectorCommandState.Expired : ConnectorCommandState.Failed,
-                new ConnectorCommandResultPayload(scanning ? "expired" : "failed", null, 0, null, null, scanning ? null : "login_failed")).ConfigureAwait(false);
+            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "login_failed")).ConfigureAwait(false);
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {

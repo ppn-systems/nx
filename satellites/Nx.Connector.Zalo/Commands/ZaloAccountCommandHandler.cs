@@ -77,6 +77,6 @@ internal sealed class ZaloAccountCommandHandler
         await _results.FinishAsync(
             command,
             started ? ConnectorCommandState.Succeeded : ConnectorCommandState.Failed,
-            new ConnectorCommandResultPayload(started ? "reconnecting" : "failed", null, 0, accountId, null, started ? null : "uid_in_use")).ConfigureAwait(false);
+            new ConnectorCommandResultPayload(started ? "reconnecting" : "failed", null, 0, accountId, null, started ? null : _runtimes.IsAwaitingListenerEnd(accountId) ? "listener_unavailable" : "uid_in_use")).ConfigureAwait(false);
     }
 }

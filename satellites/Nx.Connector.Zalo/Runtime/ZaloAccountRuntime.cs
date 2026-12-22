@@ -69,6 +69,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     private readonly Channel<ZaloConnectionStatus> _statuses = Channel.CreateUnbounded<ZaloConnectionStatus>();
 
     private Task? _runTask;
+    private volatile Task? _listener;
     private volatile ZaloSession? _session;
     private volatile string? _terminalReason;
     private volatile bool _activeStored;
@@ -111,6 +112,12 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
     /// <summary>Completes when the runtime has stopped (terminal state, fault or cancellation) and stored why.</summary>
     public Task Completion => _runTask ?? Task.CompletedTask;
+
+    /// <summary>
+    /// Completes when the library's listener task has really ended. After <see cref="Completion"/> it can still be running,
+    /// when it did not end within the limit of its stop.
+    /// </summary>
+    public Task ListenerEnded => _listener ?? Task.CompletedTask;
 
     public void Start()
     {
@@ -215,7 +222,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 await ProviderCall.RunUntilStoppedAsync(
                     ShutdownTiming.SessionCloseBudget,
                     _services.Time,
-                    call => listener.RunWithReconnectAsync(loggedIn.Material, boot.Proxy, call),
+                    call => _listener = listener.RunWithReconnectAsync(loggedIn.Material, boot.Proxy, call),
                     ct).ConfigureAwait(false);
 
                 // It returns normally on a terminal status (already recorded by OnStatus) or when that event was lost.
@@ -244,6 +251,11 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                     fault = faultReason;
                 }
             }
+        }
+
+        if (_listener is { IsCompleted: false })
+        {
+            _services.Logger.ListenerAbandoned(_channelAccountId);
         }
 
         _listened = _listeningSince == 0 ? TimeSpan.Zero : _services.Time.GetElapsedTime(_listeningSince);

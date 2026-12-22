@@ -60,7 +60,11 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
             _api,
             new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance),
             _time,
-            NullLogger.Instance);
+            NullLogger.Instance)
+        {
+            // These tests move the fake clock freely to pass retry delays; the call limit is not what they are about.
+            CallTimeout = TimeSpan.FromDays(1),
+        };
 
         _ = _accounts.GetSessionMaterialAsync(_organization, _account, Arg.Any<CancellationToken>())
             .Returns(this.Material());

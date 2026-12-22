@@ -92,7 +92,7 @@ public sealed class ZaloCallDeadlineTests : IDisposable
 
     [Theory]
     [InlineData("start", ConnectorCommandState.Failed, "login_failed")]
-    [InlineData("poll", ConnectorCommandState.Expired, "expired")]
+    [InlineData("poll", ConnectorCommandState.Failed, "login_failed")]
     [InlineData("confirm", ConnectorCommandState.Failed, "login_failed")]
     public async Task QrLogin_WithoutAnAnswer_Ends_AndTheNextCommandRuns(string hangs, ConnectorCommandState expected, string code)
     {
@@ -111,17 +111,7 @@ public sealed class ZaloCallDeadlineTests : IDisposable
 
         await processor.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
         await _called.Task.WaitAsync(s_wait).ConfigureAwait(true);
-        if (hangs == "poll")
-        {
-            // A poll waits for the person: the call limit alone does not end it while the QR code is valid.
-            _time.Advance(s_pastTheLimit);
-            Assert.DoesNotContain(this.Writes(login.Id), w => w.State == ConnectorCommandState.Expired);
-            _time.Advance(TimeSpan.FromSeconds(100));
-        }
-        else
-        {
-            _time.Advance(s_pastTheLimit);
-        }
+        _time.Advance(s_pastTheLimit);
 
         await processor.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
         await processor.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
@@ -134,9 +124,9 @@ public sealed class ZaloCallDeadlineTests : IDisposable
     }
 
     [Theory]
-    [InlineData(26 * 365, 5 * 60)]
-    [InlineData(-1, 0)]
-    public async Task QrPoll_WithAnExpiryFarFromThisClock_StillEndsWithinAFixedLimit(int expiresInDays, int validSeconds)
+    [InlineData(26 * 365)]
+    [InlineData(-1)]
+    public async Task QrPoll_WithAnExpiryFarFromThisClock_EndsAtTheCallLimit(int expiresInDays)
     {
         ZaloQrSession qr = new(Guid.NewGuid(), "qr", "code", _time.GetUtcNow().AddDays(expiresInDays));
         _ = _client.StartQrLoginAsync(Arg.Any<CancellationToken>()).Returns(qr);
@@ -146,12 +136,12 @@ public sealed class ZaloCallDeadlineTests : IDisposable
 
         await processor.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
         await _called.Task.WaitAsync(s_wait).ConfigureAwait(true);
-        _time.Advance(TimeSpan.FromSeconds(validSeconds) + s_pastTheLimit);
+        _time.Advance(s_pastTheLimit);
         await processor.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
 
         (ConnectorCommandState state, string json) = this.Writes(login.Id)[^1];
-        Assert.Equal(ConnectorCommandState.Expired, state);
-        Assert.Contains("expired", json, StringComparison.Ordinal);
+        Assert.Equal(ConnectorCommandState.Failed, state);
+        Assert.Contains("login_failed", json, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -263,6 +253,24 @@ public sealed class ZaloCallDeadlineTests : IDisposable
                 _ = listener.TrySetResult();
             }
         }
+    }
+
+    [Theory]
+    [InlineData(true, "listener_unavailable")]
+    [InlineData(false, "uid_in_use")]
+    public async Task RefusedReconnect_NamesItsReason(bool stillStopping, string reason)
+    {
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_organization, _account, ChannelAccountState.Degraded));
+        IZaloRuntimeController runtimes = Substitute.For<IZaloRuntimeController>();
+        _ = runtimes.IsAwaitingListenerEnd(_account).Returns(stillStopping);
+        ZaloAccountCommandHandler handler = new(
+            _accounts, runtimes, new ZaloAccountAuditor(null, _time, NullLogger.Instance), new ZaloCommandResultWriter(_commands, NullLogger.Instance));
+        ConnectorCommandRecord command = this.Command(ConnectorCommandKind.ReconnectAccount, "{}");
+
+        await handler.ReconnectAsync(command, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Contains(reason, Assert.Single(this.Writes(command.Id)).Json, StringComparison.Ordinal);
     }
 
     [Theory]
