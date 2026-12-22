@@ -75,4 +75,7 @@ public sealed record ChannelMessageRecord
 
     /// <summary>Gets the display name of the person who sent the message in a group; empty otherwise.</summary>
     public string SenderDisplayName { get; init; } = string.Empty;
+
+    /// <summary>Gets the change cursor the database stamped on the last insert or visible change of the row.</summary>
+    public long ModSeq { get; init; }
 }

@@ -201,21 +201,66 @@ public sealed class RoomListPushServiceTests
         Assert.Equal(0, r.SyncCalls.Count);
     }
 
-    [Theory]
-    [InlineData(RoomListChangeKind.Joined)]
-    [InlineData(RoomListChangeKind.Left)]
-    [InlineData(RoomListChangeKind.RoomDeleted)]
-    public void OnPush_JoinedLeftAndRoomDeleted_AreIgnored(RoomListChangeKind kind)
+    [Fact]
+    public async Task OnPush_Joined_SyncsTheRooms()
     {
         using Rig r = new();
+
+        r.Service.OnPush(Push(RoomListChangeKind.Joined));
+        r.Time.Advance(RoomListPushService.CoalesceDelay);
+        await r.IdleSignal.WaitAsync(1).ConfigureAwait(true);
+
+        Assert.Equal(1, r.SyncCalls.Count);
+        Assert.Equal(s_room, Assert.Single(Assert.Single(r.Rooms)).RoomId);
+    }
+
+    [Theory]
+    [InlineData(RoomListChangeKind.Left)]
+    [InlineData(RoomListChangeKind.RoomDeleted)]
+    public void OnPush_LeftAndRoomDeleted_RaiseTheRemovalAtOnceWithoutSync(RoomListChangeKind kind)
+    {
+        using Rig r = new();
+        List<(Guid, bool)> removed = [];
+        r.Service.RoomRemoved += (id, own) => removed.Add((id, own));
 
         r.Service.OnPush(Push(kind));
         r.Time.Advance(TimeSpan.FromSeconds(5));
 
-        Assert.Equal(0, r.Time.TimersCreated);
+        Assert.Equal((s_room, false), Assert.Single(removed));
         Assert.Equal(0, r.SyncCalls.Count);
-        Assert.Empty(r.ReadState);
         Assert.Empty(r.Rooms);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Ok, true)]
+    [InlineData(OpStatus.Forbidden, false)]
+    public async Task OnPush_Left_IsMarkedAsOwnOnlyAfterALeaveThatWorked(OpStatus status, bool expected)
+    {
+        using Rig r = new();
+        List<bool> own = [];
+        r.Service.RoomRemoved += (_, byThisDevice) => own.Add(byThisDevice);
+
+        Assert.Equal(status, await r.Service.RunOwnRemovalAsync(s_room, () => Task.FromResult(status)).ConfigureAwait(true));
+        r.Service.OnPush(Push(RoomListChangeKind.Left));
+
+        Assert.Equal(expected, Assert.Single(own));
+    }
+
+    [Fact]
+    public async Task OnPush_RemovalWhileTheSyncRuns_IsNotUndoneByTheOlderReply()
+    {
+        using Rig r = new();
+        TaskCompletionSource<SyncRoomsOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        r.NextSync = () => gate.Task;
+        r.Service.OnPush(Push(RoomListChangeKind.MetadataUpdated));
+        r.Time.Advance(RoomListPushService.CoalesceDelay);
+        await r.SyncCalls.WaitAsync(1).ConfigureAwait(true);
+
+        r.Service.OnPush(Push(RoomListChangeKind.Left));
+        gate.SetResult(Ok());
+        await r.IdleSignal.WaitAsync(1).ConfigureAwait(true);
+
+        Assert.Empty(Assert.Single(r.Rooms));
     }
 
     [Fact]

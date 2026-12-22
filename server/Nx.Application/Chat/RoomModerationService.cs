@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
@@ -28,7 +27,6 @@ public sealed class RoomModerationService : IRoomModerationService
     private readonly IRoomStore _roomStore;
     private readonly IRoomAccessStore _roomAccessStore;
     private readonly IRoomModerationStore _moderationStore;
-    private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly IStorageObjectStore _storageStore;
@@ -39,7 +37,6 @@ public sealed class RoomModerationService : IRoomModerationService
         IRoomStore roomStore,
         IRoomAccessStore roomAccessStore,
         IRoomModerationStore moderationStore,
-        IMemberDirectoryReader memberDirectory,
         IRealtimeGroupManager realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
@@ -47,7 +44,6 @@ public sealed class RoomModerationService : IRoomModerationService
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(moderationStore);
-        ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(realtimeGroups);
         ArgumentNullException.ThrowIfNull(chatNotifier);
         ArgumentNullException.ThrowIfNull(time);
@@ -56,7 +52,6 @@ public sealed class RoomModerationService : IRoomModerationService
         _roomStore = roomStore;
         _roomAccessStore = roomAccessStore;
         _moderationStore = moderationStore;
-        _memberDirectory = memberDirectory;
         _realtimeGroups = realtimeGroups;
         _chatNotifier = chatNotifier;
         _time = time;
@@ -70,7 +65,7 @@ public sealed class RoomModerationService : IRoomModerationService
         CancellationToken ct = default)
     {
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, roomId, ct: ct)
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
         if (!access.IsOk)
         {
@@ -392,7 +387,7 @@ public sealed class RoomModerationService : IRoomModerationService
     }
 
     private Task<RoomAccessCheck> ResolveActorAsync(RequestContext context, RoomId roomId, CancellationToken ct)
-        => CallerRoomAccessGuard.RequireRoomActorAsync(_memberDirectory, _roomAccessStore, context, roomId, ct);
+        => CallerRoomAccessGuard.RequireRoomActorAsync(_roomAccessStore, context, roomId, ct);
 
     private async Task NotifyRoomMembersMetadataUpdatedAsync(
         OrganizationId organizationId,

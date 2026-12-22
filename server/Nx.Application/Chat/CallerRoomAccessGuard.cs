@@ -56,15 +56,11 @@ internal static class CallerRoomAccessGuard
     /// A missing membership is not mapped to a status so callers such as organization Admin/Owner can still be authorized.
     /// </summary>
     public static async Task<RoomAccessCheck> RequireRoomActorAsync(
-        IMemberDirectoryReader memberDirectory,
         IRoomAccessStore roomAccessStore,
         RequestContext context,
         RoomId roomId,
         CancellationToken ct = default)
     {
-        // The store reads the caller itself; the argument stays because callers outside the chat services pass it too.
-        System.ArgumentNullException.ThrowIfNull(memberDirectory);
-
         if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
         {
             return new RoomAccessCheck(OpStatus.Unauthorized, null, null, null);
@@ -90,14 +86,13 @@ internal static class CallerRoomAccessGuard
     }
 
     public static async Task<RoomAccessCheck> RequireRoomMemberAsync(
-        IMemberDirectoryReader memberDirectory,
         IRoomAccessStore roomAccessStore,
         RequestContext context,
         RoomId roomId,
         bool requireActiveRoom = false,
         CancellationToken ct = default)
     {
-        RoomAccessCheck actor = await RequireRoomActorAsync(memberDirectory, roomAccessStore, context, roomId, ct)
+        RoomAccessCheck actor = await RequireRoomActorAsync(roomAccessStore, context, roomId, ct)
             .ConfigureAwait(false);
         if (!actor.IsOk)
         {

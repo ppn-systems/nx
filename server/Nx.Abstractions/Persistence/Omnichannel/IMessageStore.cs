@@ -19,11 +19,11 @@ public interface IMessageStore
     /// <summary>Gets one message by id, or <see langword="null"/>.</summary>
     Task<ChannelMessageRecord?> GetMessageAsync(OrganizationId organizationId, Guid messageId, CancellationToken ct = default);
 
-    /// <summary>Lists messages with <c>seq &gt; afterSeq</c> in ascending order.</summary>
-    Task<IReadOnlyList<ChannelMessageRecord>> GetConversationMessagesAsync(
+    /// <summary>Lists messages that are new or changed after a change cursor (<c>mod_seq &gt; afterModSeq</c>), in cursor order.</summary>
+    Task<IReadOnlyList<ChannelMessageRecord>> GetChangedMessagesAsync(
         OrganizationId organizationId,
         Guid conversationId,
-        long afterSeq,
+        long afterModSeq,
         int limit,
         CancellationToken ct = default);
 

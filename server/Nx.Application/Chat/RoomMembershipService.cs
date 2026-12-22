@@ -131,7 +131,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
         }
 
         RoomAccessCheck actor = await CallerRoomAccessGuard
-            .RequireRoomActorAsync(_memberDirectory, _roomAccessStore, context, roomId, ct)
+            .RequireRoomActorAsync(_roomAccessStore, context, roomId, ct)
             .ConfigureAwait(false);
         if (!actor.IsOk)
         {
@@ -199,7 +199,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
         }
 
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, roomId, ct: ct)
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
         if (!access.IsOk)
         {

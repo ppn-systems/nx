@@ -56,6 +56,9 @@ public sealed record ConversationRecord
     /// <summary>Gets the group member count; <c>0</c> when unknown or not a group.</summary>
     public int GroupMemberCount { get; init; }
 
+    /// <summary>Gets the highest change cursor among the conversation's messages; <c>0</c> when it has none.</summary>
+    public long LastModSeq { get; init; }
+
     /// <summary>UTC creation time.</summary>
     public DateTimeOffset CreatedAt { get; init; }
 

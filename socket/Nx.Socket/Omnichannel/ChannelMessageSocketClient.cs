@@ -52,20 +52,21 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
     /// <inheritdoc />
     public Task<SyncConversationOutcome> SyncConversationAsync(
         Guid conversationId,
-        long afterSeq,
+        long afterModSeq,
         int limit,
         CancellationToken ct = default)
         => _channel.RequestPooledAsync<SyncConversation, SyncConversationReply, SyncConversationOutcome>(
             req =>
             {
                 req.ConversationId = conversationId;
-                req.AfterSeq = afterSeq;
+                req.AfterModSeq = afterModSeq;
                 req.Limit = limit;
             },
             static reply => new SyncConversationOutcome(
                 reply.Status,
                 reply.ConversationId,
                 reply.HasMore,
+                reply.Cursor,
                 CopyChannelMessages(reply.Messages)),
             ct);
 
@@ -175,5 +176,6 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
             w.CustomerReaction,
             w.AgentReaction,
             w.SenderProviderUserId ?? string.Empty,
-            w.SenderDisplayName ?? string.Empty);
+            w.SenderDisplayName ?? string.Empty,
+            w.ModSeq);
 }

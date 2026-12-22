@@ -125,7 +125,7 @@ public sealed class StorageService : IStorageService
         if (roomScoped)
         {
             RoomAccessCheck access = await CallerRoomAccessGuard
-                .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, command.RoomId ?? default, requireActiveRoom: true, ct)
+                .RequireRoomMemberAsync(_roomAccessStore, context, command.RoomId ?? default, requireActiveRoom: true, ct)
                 .ConfigureAwait(false);
             if (!access.IsOk || access.Room is null)
             {

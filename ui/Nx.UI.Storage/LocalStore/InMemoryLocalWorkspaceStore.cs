@@ -225,6 +225,45 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
+    public Task ApplyConversationSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, long cursor, bool replaceRoomMessages, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        lock (_lock)
+        {
+            IReadOnlyList<StoredMessage> applied = messages;
+            if (_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows))
+            {
+                if (replaceRoomMessages)
+                {
+                    foreach (Guid id in this.SavedIdsIn(roomId))
+                    {
+                        _savedRooms[id] = roomId;
+                    }
+
+                    foreach (Guid id in rows.Where(p => p.Value.ModSeq <= cursor).Select(static p => p.Key).ToArray())
+                    {
+                        _ = rows.Remove(id);
+                    }
+                }
+                else
+                {
+                    long[] sequenced = [.. rows.Values.Select(static m => m.Message.RoomSeq).Where(static seq => seq != 0)];
+                    if (sequenced.Length > 0)
+                    {
+                        long floor = sequenced.Min();
+                        applied = [.. messages.Where(m => m.Message.RoomSeq >= floor)];
+                    }
+                }
+            }
+
+            this.UpsertCore(roomId, applied);
+            _modSeq[roomId] = _modSeq.TryGetValue(roomId, out long existing) ? Math.Max(existing, cursor) : cursor;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
     public Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default)
     {
         lock (_lock)

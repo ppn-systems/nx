@@ -42,11 +42,11 @@ public interface IOmnichannelService
     /// <summary>Synchronizes the caller's conversation list.</summary>
     Task<SyncConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default);
 
-    /// <summary>Synchronizes messages of one conversation after a sequence.</summary>
+    /// <summary>Synchronizes the state of one conversation's messages after a change cursor.</summary>
     Task<SyncConversationResult> SyncConversationAsync(
         RequestContext context,
         Guid conversationId,
-        long afterSeq,
+        long afterModSeq,
         int limit,
         CancellationToken ct = default);
 
