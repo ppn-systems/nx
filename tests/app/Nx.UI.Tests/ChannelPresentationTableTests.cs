@@ -2,6 +2,14 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Markup.Xaml;
+using Avalonia.Media;
+using Avalonia.Platform;
+using Avalonia.Styling;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
@@ -11,6 +19,7 @@ using Xunit;
 namespace Nx.UI.Tests;
 
 /// <summary>The client presentation table: one non-neutral row per platform, neutral for everything else.</summary>
+[Collection("Headless")]
 public sealed class ChannelPresentationTableTests
 {
     [Fact]
@@ -56,6 +65,44 @@ public sealed class ChannelPresentationTableTests
 
         Assert.Equal(string.Empty, palette.EmojiOf(Reaction.None));
         Assert.False(palette.TryFromEmoji("x", out _));
+    }
+
+    [Fact]
+    public void BadgeTexts_AreUnique_AndForBadgeFindsEachRow()
+    {
+        Assert.Equal(ChannelPresentationTable.All.Count, ChannelPresentationTable.All.Select(static r => r.BadgeText).Distinct(StringComparer.Ordinal).Count());
+        Assert.All(ChannelPresentationTable.All, static r => Assert.Same(r, ChannelPresentationTable.ForBadge(r.BadgeText)));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("F")]
+    [InlineData("z")]
+    public void ForBadge_UnknownText_IsNeutral(string badgeText)
+        => Assert.Same(ChannelPresentation.Neutral, ChannelPresentationTable.ForBadge(badgeText));
+
+    [Fact]
+    public async Task EveryRow_HasAnExistingLogoAsset_AndBrushKey()
+    {
+        _ = await SharedHeadlessSession.Instance.Dispatch(
+            () =>
+            {
+                Uri themes = new("avares://Nx.UI.Components/Themes/ThemeResources.axaml");
+                ResourceDictionary resources = (ResourceDictionary)AvaloniaXamlLoader.Load(themes);
+                Assert.All(
+                    ChannelPresentationTable.All,
+                    row =>
+                    {
+                        Assert.True(AssetLoader.Exists(new Uri(row.LogoAsset)), row.LogoAsset);
+                        foreach (ThemeVariant theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+                        {
+                            Assert.True(resources.TryGetResource(row.BadgeBrushKey, theme, out object? brush), row.BadgeBrushKey);
+                            _ = Assert.IsType<IBrush>(brush, exactMatch: false);
+                        }
+                    });
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
     }
 
     [Fact]

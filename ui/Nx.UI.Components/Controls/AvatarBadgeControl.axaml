@@ -33,7 +33,7 @@
                 BorderThickness="2"
                 IsVisible="False" />
 
-        <!-- Channel identity badge (Official Zalo / Facebook Messenger Logo) -->
+        <!-- Channel identity badge (official channel logo) -->
         <Border x:Name="ChannelBadgeHost"
                 Width="19"
                 Height="19"

@@ -215,8 +215,8 @@ public sealed class ChatReactionTimelineTests
     }
 
     [Fact]
-    public void AllowlistGlyphs_EqualZaloReactionCatalogChoicesInOrder()
-        => Assert.True(ReactionEmoji.Allowed.SequenceEqual(ZaloReactionCatalog.Choices.Select(static c => c.Emoji)));
+    public void AllowlistGlyphs_EqualReactionCatalogChoicesInOrder()
+        => Assert.True(ReactionEmoji.Allowed.SequenceEqual(ReactionCatalog.Choices.Select(static c => c.Emoji)));
 
     private static ChatMessageSnapshot Snapshot(long seq, IReadOnlyList<ChatReactionSnapshot> reactions)
         => new(

@@ -6,14 +6,14 @@ using Nx.Contracts.Omnichannel;
 
 namespace Nx.UI.Core.Models;
 
-/// <summary>One reaction an agent can pick on a Zalo message: the contract kind, its glyph and its localized name key.</summary>
+/// <summary>One reaction a user can pick on a message: the contract kind, its glyph and its localized name key.</summary>
 /// <param name="Reaction">Contract reaction kind.</param>
 /// <param name="Emoji">Glyph shown in the picker and on the chip.</param>
 /// <param name="NameKey">Resource key of the localized accessible name.</param>
 public sealed record ZaloReactionChoice(Reaction Reaction, string Emoji, string NameKey);
 
-/// <summary>The six reactions Zalo offers, in contract order; the glyph mapping lives on <c>ReactionPalette</c>.</summary>
-public static class ZaloReactionCatalog
+/// <summary>The six reactions of internal chat and Zalo, in contract order; the glyph mapping lives on <c>ReactionPalette</c>.</summary>
+public static class ReactionCatalog
 {
     private static readonly ZaloReactionChoice[] s_choices =
     [

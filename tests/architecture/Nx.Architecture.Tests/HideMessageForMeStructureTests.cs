@@ -110,7 +110,7 @@ public sealed partial class HideMessageForMeStructureTests
     [Fact]
     public void Handler_HasTheSameGateAsClearRoomHistory_ExceptTheRateLimit()
     {
-        string source = Read("server", "Nx.Handlers", "Chat", "ChatManagementHandlers.cs");
+        string source = Read("server", "Nx.Handlers", "Chat", "ChatPreferenceHandlers.cs");
 
         string hide = AttributeBlock(source, "HandleHideMessageForMeAsync");
 

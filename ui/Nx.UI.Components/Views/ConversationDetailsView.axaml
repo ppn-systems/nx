@@ -484,22 +484,12 @@
                                                 Padding="12,10">
                                             <StackPanel Spacing="6">
                                                 <Grid ColumnDefinitions="Auto,8,*" VerticalAlignment="Center">
-                                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                        <Border Width="20"
-                                                                Height="20"
-                                                                CornerRadius="4.5"
-                                                                ClipToBounds="True"
-                                                                IsVisible="{Binding ActiveRoomHasZaloIdentity}">
-                                                            <Image Source="avares://Nx.UI.Components/Assets/zalo.png"
-                                                                   Stretch="UniformToFill"
-                                                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                        </Border>
-                                                        <Image Source="avares://Nx.UI.Components/Assets/facebook.png"
-                                                               Width="20"
-                                                               Height="20"
-                                                               IsVisible="{Binding ActiveRoomHasFacebookIdentity}"
-                                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                    </StackPanel>
+                                                    <controls:ChannelLogoControl Grid.Column="0"
+                                                                                 BadgeText="{Binding ActiveRoomChannelBadge}"
+                                                                                 Width="20"
+                                                                                 Height="20"
+                                                                                 CornerRadius="4.5"
+                                                                                 VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="2"
                                                                Text="{Binding DetailsLinkedChannels}"
                                                                FontSize="12.5"
