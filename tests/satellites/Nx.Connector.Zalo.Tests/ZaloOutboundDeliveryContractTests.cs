@@ -3,6 +3,7 @@
 
 using System;
 using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -83,11 +84,14 @@ public sealed class ZaloOutboundDeliveryContractTests : OutboundDeliveryContract
 
         public void ProviderFailsRetryablyBeforeSend() => throw new NotSupportedException("Not applicable to text jobs.");
 
-        // No Zalo catch clause handles this fault, so the loop's fault barrier fails the job as internal_error, non-retryable
-        // because the fence was taken. The deadline path is covered by ZaloOutboundTimeoutTests.
+        // A transport fault after the fence: the request may have reached Zalo. The deadline path is covered by ZaloOutboundTimeoutTests.
         public void ProviderOutcomeIsAmbiguous()
-            => _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .ThrowsAsync(new InvalidOperationException("unmapped provider fault"));
+        {
+            // With attempts left, so that a wrong retry shows as a retry time.
+            _store.Jobs[0] = _store.Jobs[0] with { Attempts = 1 };
+            _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .ThrowsAsync(new HttpRequestException("transport fault"));
+        }
 
         public Task SeedActiveAccountAndJobAsync() => this.SeedAsync(ChannelAccountState.Active);
 
