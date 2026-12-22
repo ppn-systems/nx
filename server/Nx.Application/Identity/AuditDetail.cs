@@ -117,6 +117,36 @@ internal static class AuditDetail
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
+    /// <summary>Friend lookup, request or withdrawal detail: the channel account and request identifiers only.</summary>
+    public static string FriendRequest(System.Guid channelAccountId, System.Guid requestId)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("channelAccountId", channelAccountId);
+            w.WriteString("requestId", requestId);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>Refused friend attempt detail: the channel account identifier and the refusal code only.</summary>
+    public static string FriendAttemptRefused(System.Guid channelAccountId, int refusal)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("channelAccountId", channelAccountId);
+            w.WriteNumber("refusal", refusal);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
     private static void WriteStrings(Utf8JsonWriter w, string name, IReadOnlyList<string> values)
     {
         w.WriteStartArray(name);

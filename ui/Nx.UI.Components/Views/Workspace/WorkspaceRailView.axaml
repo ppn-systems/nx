@@ -1,0 +1,362 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
+             xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:parts="clr-namespace:Nx.UI.Components.Views.Workspace"
+             x:Class="Nx.UI.Components.Views.Workspace.WorkspaceRailView"
+             x:DataType="shell:AppShellViewModel"
+             ClipToBounds="False">
+    <Border x:Name="DesktopNavigationRail"
+            Width="60"
+            IsVisible="{Binding !IsCompactLayout}"
+            Background="{DynamicResource Nx.RailBg}"
+            BorderBrush="{DynamicResource Nx.Border}"
+            BorderThickness="0,0,1,0"
+            Padding="0,12">
+    <Grid RowDefinitions="Auto,*,Auto">
+        <!-- User Avatar + Account Flyout + Conditional Multi-Server Switcher -->
+        <StackPanel Grid.Row="0" Spacing="10" HorizontalAlignment="Center">
+            <Button x:Name="AvatarMenuButton"
+                    ToolTip.Tip="{Binding ActiveAccountDisplayName}"
+                    AutomationProperties.Name="{Binding ActiveAccountDisplayName}"
+                    Width="44"
+                    Height="44"
+                    Padding="0"
+                    Margin="0,0,0,4"
+                    CornerRadius="999"
+                    Background="Transparent">
+                <controls:AvatarBadgeControl Initials="{Binding ActiveAccountInitials}"
+                                             ColorIndex="{Binding ActiveAccountColorIndex}"
+                                             ImageBytes="{Binding ActiveAccountAvatarBytes}"
+                                             AvatarSize="40"
+                                             InitialsFontSize="14"
+                                             IsOnline="{Binding ShowSelfOnlineStatus}" />
+                <Button.Flyout>
+                    <Flyout Placement="RightEdgeAlignedTop"
+                            HorizontalOffset="8"
+                            VerticalOffset="-4"
+                            FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                        <Border Width="236"
+                                Margin="4"
+                                Background="{DynamicResource Nx.SidebarBg}"
+                                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="6,8"
+                                BoxShadow="0 12 32 0 #66000000">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="{Binding ActiveAccountDisplayName}"
+                                           FontSize="16"
+                                           FontWeight="Bold"
+                                           Margin="12,4,12,8"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                                <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="8,2,8,4" />
+
+                                <Button Command="{Binding OpenOwnProfileCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Padding="12,9"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <TextBlock Text="{Binding L.MenuProfileLabel}"
+                                               FontSize="13.5"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Button>
+
+                                <Button Command="{Binding OpenSettingsSectionCommand}"
+                                        CommandParameter="{x:Static core:SettingsSection.General}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Padding="12,9"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <TextBlock Text="{Binding L.MenuSettingsLabel}"
+                                               FontSize="13.5"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Button>
+
+                                <Button Command="{Binding ShowAddServerCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Padding="12,9"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <TextBlock Text="{Binding L.RailAddServerTooltip}"
+                                               FontSize="13.5"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Button>
+
+                                <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="8,4,8,4" />
+
+                                <Button Command="{Binding SignOutActiveScopeCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Padding="12,9"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <TextBlock Text="{Binding L.MenuLogoutLabel}"
+                                               FontSize="13.5"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+
+            <StackPanel Spacing="10"
+                        HorizontalAlignment="Center"
+                        IsVisible="{Binding HasMultipleServers}">
+                <Border Height="1" Width="28" Background="{DynamicResource Nx.Border}" Margin="0,2" />
+
+                <ItemsControl ItemsSource="{Binding Servers}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="shell:ServerRailItemViewModel">
+                            <Grid Margin="0,2" HorizontalAlignment="Center">
+                                <Border Width="3"
+                                        Height="20"
+                                        CornerRadius="2"
+                                        HorizontalAlignment="Left"
+                                        VerticalAlignment="Center"
+                                        Margin="-8,0,0,0"
+                                        IsVisible="{Binding IsSelected}"
+                                        Background="{DynamicResource Nx.Accent}" />
+
+                                <Button Command="{Binding SelectCommand}"
+                                        ToolTip.Tip="{Binding OrganizationName}"
+                                        AutomationProperties.Name="{Binding OrganizationName}"
+                                        Width="40"
+                                        Height="40"
+                                        Padding="0"
+                                        CornerRadius="10"
+                                        Classes.active="{Binding IsSelected}">
+                                    <Button.Styles>
+                                        <Style Selector="Button">
+                                            <Setter Property="Background" Value="{DynamicResource Nx.RailItemBg}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Nx.RailForeground}" />
+                                        </Style>
+                                        <Style Selector="Button.active">
+                                            <Setter Property="Background" Value="{DynamicResource Nx.RailItemActiveBg}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Nx.RailItemActiveFg}" />
+                                        </Style>
+                                    </Button.Styles>
+                                    <TextBlock Text="{Binding Initials}"
+                                               FontWeight="Bold"
+                                               FontSize="13.5"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                                </Button>
+
+                                <Border IsVisible="{Binding HasBadge}"
+                                        Background="{DynamicResource Nx.UnreadBadge}"
+                                        CornerRadius="999"
+                                        MinWidth="17"
+                                        Height="17"
+                                        Padding="4,0"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Margin="0,-3,-4,0">
+                                    <TextBlock Text="{Binding BadgeText}"
+                                               FontSize="10"
+                                               FontWeight="Bold"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                </Border>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Button Command="{Binding ShowAddServerCommand}"
+                        AutomationProperties.Name="{Binding L.RailAddServerTooltip}"
+                        ToolTip.Tip="{Binding L.RailAddServerTooltip}"
+                        Width="38"
+                        Height="38"
+                        Padding="0"
+                        CornerRadius="10"
+                        Background="{DynamicResource Nx.RailItemBg}"
+                        Foreground="{DynamicResource Nx.RailMuted}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Plus}" Width="15" Height="15" />
+                </Button>
+
+                <Border Height="1" Width="28" Background="{DynamicResource Nx.Border}" Margin="0,4" />
+            </StackPanel>
+
+            <!-- Internal Chat vs Omnichannel Section Switcher -->
+            <parts:RailSectionSwitcherView />
+        </StackPanel>
+
+        <!-- Bottom Rail Settings Gear with Zalo-style Popover Menu -->
+        <StackPanel Grid.Row="2" HorizontalAlignment="Center">
+            <Button x:Name="SettingsGearButton"
+                    AutomationProperties.Name="{Binding L.RailSettingsTooltip}"
+                    ToolTip.Tip="{Binding L.RailSettingsTooltip}"
+                    Width="42"
+                    Height="42"
+                    Padding="0"
+                    CornerRadius="10"
+                    Background="Transparent"
+                    Foreground="{DynamicResource Nx.RailMuted}">
+                <PathIcon Data="{DynamicResource Nx.Icon.Settings}" Width="19" Height="19" />
+                <Button.Flyout>
+                    <Flyout Placement="TopEdgeAlignedLeft"
+                            VerticalOffset="-8"
+                            HorizontalOffset="-2"
+                            FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                        <Border Width="224"
+                                Margin="4"
+                                Background="{DynamicResource Nx.SidebarBg}"
+                                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="6"
+                                BoxShadow="0 10 28 0 #55000000">
+                            <StackPanel Spacing="2">
+                                <!-- Account Information -->
+                                <Button Command="{Binding OpenSettingsSectionCommand}"
+                                        CommandParameter="{x:Static core:SettingsSection.AccountSecurity}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Padding="10,8"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.User}"
+                                                  Width="15"
+                                                  Height="15"
+                                                  VerticalAlignment="Center"
+                                                  Foreground="{DynamicResource Nx.TextSecondary}" />
+                                        <TextBlock Text="{Binding L.MenuAccountInfoLabel}"
+                                                   FontSize="13"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </StackPanel>
+                                </Button>
+
+                                <!-- Settings Modal -->
+                                <Button Command="{Binding OpenSettingsSectionCommand}"
+                                        CommandParameter="{x:Static core:SettingsSection.General}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Padding="10,8"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Settings}"
+                                                  Width="15"
+                                                  Height="15"
+                                                  VerticalAlignment="Center"
+                                                  Foreground="{DynamicResource Nx.TextSecondary}" />
+                                        <TextBlock Text="{Binding L.MenuSettingsLabel}"
+                                                   FontSize="13"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="6,2" />
+
+                                <!-- Data / Storage Management -->
+                                <Button Command="{Binding OpenSettingsSectionCommand}"
+                                        CommandParameter="{x:Static core:SettingsSection.Storage}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Padding="10,8"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <Grid ColumnDefinitions="Auto,10,*,Auto">
+                                        <PathIcon Grid.Column="0"
+                                                  Data="{DynamicResource Nx.Icon.Database}"
+                                                  Width="15"
+                                                  Height="15"
+                                                  VerticalAlignment="Center"
+                                                  Foreground="{DynamicResource Nx.TextSecondary}" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding L.MenuDataLabel}"
+                                                   FontSize="13"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <PathIcon Grid.Column="3"
+                                                  Data="{DynamicResource Nx.Icon.ChevronRight}"
+                                                  Width="14"
+                                                  Height="14"
+                                                  VerticalAlignment="Center"
+                                                  Foreground="{DynamicResource Nx.TextMuted}" />
+                                    </Grid>
+                                </Button>
+
+                                <!-- Language Quick Switch -->
+                                <Button Command="{Binding ToggleLocaleCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Padding="10,8"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <Grid ColumnDefinitions="Auto,10,*,Auto,4,Auto">
+                                        <PathIcon Grid.Column="0"
+                                                  Data="{DynamicResource Nx.Icon.Globe}"
+                                                  Width="15"
+                                                  Height="15"
+                                                  VerticalAlignment="Center"
+                                                  Foreground="{DynamicResource Nx.TextSecondary}" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding L.MenuLanguageLabel}"
+                                                   FontSize="13"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <TextBlock Grid.Column="3"
+                                                   Text="{Binding LocaleDisplayName}"
+                                                   FontSize="12"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                        <PathIcon Grid.Column="5"
+                                                  Data="{DynamicResource Nx.Icon.ChevronRight}"
+                                                  Width="14"
+                                                  Height="14"
+                                                  VerticalAlignment="Center"
+                                                  Foreground="{DynamicResource Nx.TextMuted}" />
+                                    </Grid>
+                                </Button>
+
+                                <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="6,2" />
+
+                                <!-- Sign Out -->
+                                <Button Command="{Binding SignOutActiveScopeCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Padding="35,8,10,8"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <TextBlock Text="{Binding L.RailSignOutTooltip}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Nx.Danger}" />
+                                </Button>
+
+                                <!-- Quit Desktop App -->
+                                <Button Command="{Binding QuitApplicationCommand}"
+                                        IsVisible="{Binding CanQuit}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Padding="35,8,10,8"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <TextBlock Text="{Binding L.MenuQuitLabel}"
+                                               FontSize="13"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+        </StackPanel>
+    </Grid>
+    </Border>
+</UserControl>

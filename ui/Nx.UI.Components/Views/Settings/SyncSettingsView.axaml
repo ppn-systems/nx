@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Settings;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Settings.SyncSettingsView"
+             x:DataType="vm:SettingsViewModel"
+             ClipToBounds="False">
+    <StackPanel Spacing="16">
+        <TextBlock Text="{Binding L.SettingsSyncHeader}"
+                   FontSize="14"
+                   FontWeight="Bold"
+                   Foreground="{DynamicResource Nx.TextPrimary}" />
+
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="16">
+            <StackPanel Spacing="12">
+                <TextBlock Text="{Binding L.SettingsSyncDescription}"
+                           FontSize="13"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextSecondary}" />
+
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding LastSyncedText}"
+                               FontSize="12"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <Button Grid.Column="1"
+                            Command="{Binding SyncNowCommand}"
+                            Content="{Binding L.SettingsSyncNowButton}"
+                            Padding="14,8"
+                            CornerRadius="8"
+                            FontWeight="SemiBold"
+                            Background="{DynamicResource Nx.PrimaryButtonBg}"
+                            Foreground="{DynamicResource Nx.TextOnAccent}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="16,10">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding L.SettingsAutoPreloadMediaLabel}"
+                           FontSize="13.5"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                <ToggleSwitch Grid.Column="1"
+                              IsChecked="{Binding AutoPreloadMediaOnSync, Mode=TwoWay}"
+                              OnContent=""
+                              OffContent="" />
+            </Grid>
+        </Border>
+    </StackPanel>
+</UserControl>

@@ -77,7 +77,7 @@ public sealed partial class WorkspaceView : UserControl
         if (string.Equals(e.PropertyName, nameof(ProfileModalViewModel.IsOpen), StringComparison.Ordinal)
             && _profile?.IsOpen == true)
         {
-            this.HideRailFlyouts();
+            NavigationRail.HideFlyouts();
         }
     }
 
@@ -86,7 +86,7 @@ public sealed partial class WorkspaceView : UserControl
         if (string.Equals(e.PropertyName, nameof(SettingsViewModel.IsOpen), StringComparison.Ordinal)
             && _settings?.IsOpen == true)
         {
-            this.HideRailFlyouts();
+            NavigationRail.HideFlyouts();
         }
     }
 
@@ -108,11 +108,17 @@ public sealed partial class WorkspaceView : UserControl
             _settings.QuickSearchShift,
             _settings.QuickSearchKey))
         {
-            TextBox? searchInput = _workspace?.Navigation.IsContactsSection == true
-                ? ContactsPaneHost.FindControl<TextBox>("ContactsSidebarSearchInput")
-                : ListPaneHost.FindControl<ConversationListView>("ConversationListControl")?
-                    .FindControl<TextBox>("SearchInput");
-            _ = searchInput?.Focus();
+            if (_workspace?.Navigation.IsContactsSection == true)
+            {
+                ContactsPaneHost.FocusSearch();
+            }
+            else
+            {
+                _ = ListPaneHost.FindControl<ConversationListView>("ConversationListControl")?
+                    .FindControl<TextBox>("SearchInput")?
+                    .Focus();
+            }
+
             e.Handled = true;
             return;
         }
@@ -155,7 +161,7 @@ public sealed partial class WorkspaceView : UserControl
     {
         if (string.Equals(e.PropertyName, nameof(AppShellViewModel.ActiveWorkspace), StringComparison.Ordinal))
         {
-            this.HideRailFlyouts();
+            NavigationRail.HideFlyouts();
             this.HookWorkspace(_shell?.ActiveWorkspace);
             this.UpdateResponsiveLayout();
         }
@@ -165,14 +171,8 @@ public sealed partial class WorkspaceView : UserControl
         }
         else if (string.Equals(e.PropertyName, nameof(AppShellViewModel.IsShowingChooseServer), StringComparison.Ordinal))
         {
-            this.HideRailFlyouts();
+            NavigationRail.HideFlyouts();
         }
-    }
-
-    private void HideRailFlyouts()
-    {
-        AvatarMenuButton.Flyout?.Hide();
-        SettingsGearButton.Flyout?.Hide();
     }
 
     private void HookWorkspace(WorkspaceViewModel? workspace)

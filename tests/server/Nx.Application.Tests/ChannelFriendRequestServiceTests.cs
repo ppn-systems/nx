@@ -922,6 +922,122 @@ public sealed class ChannelFriendRequestServiceTests
         Assert.DoesNotContain(_store.Commands, c => c.ResultJson.Contains(PhoneDigits, StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task StartedLookupSendAndWithdrawal_EachCarryOneAuditEntryOfIds()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid lookup = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-audit-1", _time.GetUtcNow());
+
+        ChannelFriendRequestStarted find = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
+        ChannelFriendRequestStarted send = await service.StartSendAsync(Agent(), s_zalo, lookup, "hello-greeting").ConfigureAwait(true);
+        _ = await _friends.SetOutcomeAsync(s_organizationA, send.RequestId, ChannelFriendRequestStatus.Sent, null, null, _time.GetUtcNow()).ConfigureAwait(true);
+        ChannelFriendRequestStarted undo = await service.StartUndoAsync(Agent(), s_zalo, send.RequestId).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, undo.Status);
+        Assert.Equal(
+            [AuditAction.FriendLookupStarted, AuditAction.FriendRequestStarted, AuditAction.FriendRequestWithdrawn],
+            _friends.Audits.Select(static a => a.Action));
+        Assert.Equal(
+            [find.RequestId, send.RequestId, undo.RequestId],
+            _friends.Audits.Select(a => Detail(a).GetProperty("requestId").GetGuid()));
+        Assert.All(_friends.Audits, a =>
+        {
+            Assert.Equal(s_organizationA, a.OrganizationId);
+            Assert.Equal(s_agent, a.ActorMemberId);
+            Assert.Equal(AuditTargetKind.ChannelAccount, a.TargetKind);
+            Assert.Equal(s_zalo, a.TargetId);
+            Assert.Equal(["channelAccountId", "requestId"], Detail(a).EnumerateObject().Select(static p => p.Name));
+        });
+        Assert.Empty(await this.AuditsAsync(AuditAction.FriendAttemptRefused).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task RefusedByDailyCapCooldownAndPause_AuditsTheRefusalCode()
+    {
+        await this.SeedAsync().ConfigureAwait(true);
+        ChannelFriendRequestService service = this.Build(_friends, true, dailyCap: 1);
+        Guid lookup = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-cool", _time.GetUtcNow());
+        // The seeded lookup already fills the lookup cap of one.
+        _ = await service.StartSendAsync(Agent(), s_zalo, lookup, null).ConfigureAwait(true);
+
+        ChannelFriendRequestStarted cooldown = await service.StartSendAsync(Agent(), s_zalo, lookup, null).ConfigureAwait(true);
+        ChannelFriendRequestStarted cap = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
+        _friends.Seed(new ChannelFriendRequestRecord
+        {
+            OrganizationId = s_organizationA,
+            Id = Guid.CreateVersion7(),
+            ChannelAccountId = s_zalo,
+            Kind = ChannelFriendRequestKind.Lookup,
+            Status = ChannelFriendRequestStatus.Blocked,
+            RequestedByMemberId = s_agent,
+            CreatedAt = _time.GetUtcNow(),
+            UpdatedAt = _time.GetUtcNow(),
+        });
+        ChannelFriendRequestStarted paused = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
+
+        Assert.Equal(ChannelFriendRequestRefusal.CooldownActive, cooldown.Refusal);
+        Assert.Equal(ChannelFriendRequestRefusal.DailyCapReached, cap.Refusal);
+        Assert.Equal(ChannelFriendRequestRefusal.AccountPaused, paused.Refusal);
+        AuditLogEntry[] refused = await this.AuditsAsync(AuditAction.FriendAttemptRefused).ConfigureAwait(true);
+        Assert.Equal(
+            new[] { (int)ChannelFriendRequestRefusal.AccountPaused, (int)ChannelFriendRequestRefusal.CooldownActive, (int)ChannelFriendRequestRefusal.DailyCapReached }.Order(),
+            refused.Select(static a => JsonElement.Parse(a.DetailJson!).GetProperty("refusal").GetInt32()).Order());
+        Assert.All(refused, a => Assert.Equal(s_zalo, a.TargetId));
+        Assert.Empty(await this.AuditsAsync(AuditAction.FriendAttemptRefused, s_organizationB).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task AuditRows_ContainNoPhoneNameGreetingOrProviderId()
+    {
+        await this.SeedAsync().ConfigureAwait(true);
+        ChannelFriendRequestService service = this.Build(_friends, true, dailyCap: 2);
+        Guid lookup = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-secret-77", _time.GetUtcNow());
+
+        _ = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
+        ChannelFriendRequestStarted send = await service.StartSendAsync(Agent(), s_zalo, lookup, "hello-greeting").ConfigureAwait(true);
+        _ = await service.StartSendAsync(Agent(), s_zalo, lookup, "hello-greeting").ConfigureAwait(true);
+        _ = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
+        _ = await _friends.SetOutcomeAsync(s_organizationA, send.RequestId, ChannelFriendRequestStatus.Sent, null, null, _time.GetUtcNow()).ConfigureAwait(true);
+        _ = await service.StartUndoAsync(Agent(), s_zalo, send.RequestId).ConfigureAwait(true);
+
+        string[] details =
+        [
+            .. _friends.Audits.Select(static a => a.DetailJson!),
+            .. (await this.AuditsAsync(AuditAction.FriendAttemptRefused).ConfigureAwait(true)).Select(static a => a.DetailJson!),
+        ];
+        Assert.Equal(5, details.Length);
+        foreach (string detail in details)
+        {
+            foreach (string secret in new[] { Phone, PhoneDigits, "912345678", "uid-secret-77", "hello-greeting", "Member" })
+            {
+                Assert.DoesNotContain(secret, detail, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task AuditFailure_FailsTheStart_BeforeAConnectorCommandExists()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        _friends.FailAudit = true;
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => service.StartFindByPhoneAsync(Agent(), s_zalo, Phone)).ConfigureAwait(true);
+
+        Assert.Empty(_friends.Rows);
+        Assert.Empty(_store.Commands);
+    }
+
+    private static JsonElement Detail(AuditLogEntry entry)
+        => JsonElement.Parse(entry.DetailJson!);
+
+    private async Task<AuditLogEntry[]> AuditsAsync(AuditAction action, OrganizationId? organization = null)
+    {
+        IReadOnlyList<AuditLogListItem> items = await _identity
+            .ListAuditLogAsync(organization ?? s_organizationA, new AuditLogQuery { Action = action, Limit = 100 })
+            .ConfigureAwait(false);
+        return [.. items.Select(static i => i.Entry)];
+    }
+
     private async Task<ChannelFriendRequestService> CreateAsync(bool enabled)
     {
         await this.SeedAsync().ConfigureAwait(false);
@@ -935,6 +1051,7 @@ public sealed class ChannelFriendRequestServiceTests
             _store,
             friends,
             _store,
+            _identity,
             guard,
             new ChannelFriendRequestSettings(enabled, dailyCap),
             _time,
@@ -1002,10 +1119,10 @@ public sealed class ChannelFriendRequestServiceTests
 
         private readonly bool _undoOnly;
 
-        public Task<ChannelFriendReservation> TryReserveAsync(ChannelFriendRequestRecord row, int dailyCap, DateTimeOffset nowUtc, System.Threading.CancellationToken ct = default)
+        public Task<ChannelFriendReservation> TryReserveAsync(ChannelFriendRequestRecord row, AuditLogEntry audit, int dailyCap, DateTimeOffset nowUtc, System.Threading.CancellationToken ct = default)
             => throw new InvalidOperationException("store down");
 
-        public Task<ChannelFriendReservation> TryReserveUndoAsync(ChannelFriendRequestRecord undoRow, DateTimeOffset nowUtc, System.Threading.CancellationToken ct = default)
+        public Task<ChannelFriendReservation> TryReserveUndoAsync(ChannelFriendRequestRecord undoRow, AuditLogEntry audit, DateTimeOffset nowUtc, System.Threading.CancellationToken ct = default)
             => throw new InvalidOperationException("store down");
 
         public Task<bool> CompleteUndoAsync(OrganizationId organizationId, Guid undoRequestId, DateTimeOffset nowUtc, System.Threading.CancellationToken ct = default)

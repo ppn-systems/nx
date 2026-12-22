@@ -164,7 +164,7 @@ public sealed class ConversationMarkerReconcilerTests
     [Fact]
     public void Plan_GroupWithoutGroupsCapability_IsSkipped()
     {
-        ChannelCapabilities noGroups = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.QrLogin, groups: false, friendRequests: false, threadMarkers: true, mentions: false, historyPaging: ChannelHistoryPaging.None, externalAccountIdFormat: ExternalAccountIdFormat.Any);
+        ChannelCapabilities noGroups = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.QrLogin, groups: false, friendRequests: false, threadMarkers: true, mentions: false, historyPaging: ChannelHistoryPaging.None, externalAccountIdFormat: ExternalAccountIdFormat.Any, unofficialInterface: false);
         ConversationMarkerLocalState group = State("g1") with { ConversationKind = ChannelConversationKind.Group };
         Assert.Empty(ConversationMarkerReconciler.Plan(Snapshot([group]), Provider(["g1"], null, null), noGroups, s_now));
         _ = Assert.Single(ConversationMarkerReconciler.Plan(Snapshot([group]), Provider(["g1"], null, null), s_zalo, s_now));
