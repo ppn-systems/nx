@@ -25,6 +25,12 @@ public sealed record SessionVaultEntry(
     string Token,
     long LastUsedAtUnixMs)
 {
+    /// <summary>
+    /// The server's id of the device session the token belongs to, stable across rotation; empty in an entry written
+    /// before it was stored.
+    /// </summary>
+    public Guid DeviceSessionId { get; init; }
+
     /// <summary>Never contains the token.</summary>
     public override string ToString()
         => string.Create(CultureInfo.InvariantCulture, $"{nameof(SessionVaultEntry)} {{ MemberId = {this.Key.MemberId} }}");

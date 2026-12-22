@@ -86,6 +86,9 @@ internal sealed class FakeSessionTransport : ISessionTransport
 
     public bool HangSignOut { get; set; }
 
+    /// <summary>A held <see cref="AuthenticateAsync"/> then answers even after its token was cancelled.</summary>
+    public bool AuthIgnoresCancellation { get; set; }
+
     public bool SignOutThrows { get; set; }
 
     public int ConnectCalls => Volatile.Read(ref _connectCalls);
@@ -161,7 +164,7 @@ internal sealed class FakeSessionTransport : ISessionTransport
 
     private async Task<SessionAuthReply> AuthenticateGatedAsync(TaskCompletionSource gate, CancellationToken ct)
     {
-        await gate.Task.WaitAsync(ct).ConfigureAwait(false);
+        await gate.Task.WaitAsync(this.AuthIgnoresCancellation ? CancellationToken.None : ct).ConfigureAwait(false);
         return await Next(_auths, TestData.Reply("tok-rotated")).ConfigureAwait(false);
     }
 
@@ -235,6 +238,11 @@ internal sealed class RecordingVault(FakeSessionTransport? transport = null) : I
 
     public volatile bool FailWrites;
 
+    /// <summary>When set, a write is counted as started and then waits.</summary>
+    public TaskCompletionSource? HoldWrites { get; set; }
+
+    public TaskCompletionSource WriteStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public int Writes => Volatile.Read(ref _writes);
 
     public int Deletes => Volatile.Read(ref _deletes);
@@ -245,7 +253,19 @@ internal sealed class RecordingVault(FakeSessionTransport? transport = null) : I
         _ = Interlocked.Exchange(ref _deletes, 0);
     }
 
-    public ValueTask<SessionVaultEntry?> ReadAsync(SessionVaultKey key, CancellationToken ct = default) => _inner.ReadAsync(key, ct);
+    /// <summary>Runs once, before the next read answers.</summary>
+    public Func<Task>? BeforeNextRead { get; set; }
+
+    public async ValueTask<SessionVaultEntry?> ReadAsync(SessionVaultKey key, CancellationToken ct = default)
+    {
+        if (this.BeforeNextRead is { } before)
+        {
+            this.BeforeNextRead = null;
+            await before().ConfigureAwait(false);
+        }
+
+        return await _inner.ReadAsync(key, CancellationToken.None).ConfigureAwait(false);
+    }
 
     public ValueTask<SessionVaultEntry?> ReadMostRecentAsync(CancellationToken ct = default) => _inner.ReadMostRecentAsync(ct);
 
@@ -257,7 +277,21 @@ internal sealed class RecordingVault(FakeSessionTransport? transport = null) : I
         }
 
         _ = Interlocked.Increment(ref _writes);
-        return _inner.WriteAsync(entry, ct);
+        return this.HoldWrites is { } hold ? this.HeldWriteAsync(entry, hold) : _inner.WriteAsync(entry, ct);
+    }
+
+    private async ValueTask HeldWriteAsync(SessionVaultEntry entry, TaskCompletionSource hold)
+    {
+        _ = this.WriteStarted.TrySetResult();
+        await hold.Task.ConfigureAwait(false);
+        await _inner.WriteAsync(entry).ConfigureAwait(false);
+    }
+
+    public ValueTask DeleteSessionAsync(SessionVaultKey key, Guid deviceSessionId, IReadOnlyCollection<string> tokens, CancellationToken ct = default)
+    {
+        _ = Interlocked.Increment(ref _deletes);
+        transport?.Log.Enqueue("delete");
+        return _inner.DeleteSessionAsync(key, deviceSessionId, tokens, ct);
     }
 
     public ValueTask DeleteAsync(SessionVaultKey key, CancellationToken ct = default)
