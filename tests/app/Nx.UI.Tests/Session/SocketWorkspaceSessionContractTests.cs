@@ -11,6 +11,7 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Session;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Session;

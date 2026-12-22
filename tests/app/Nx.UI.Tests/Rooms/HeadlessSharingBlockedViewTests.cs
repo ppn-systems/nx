@@ -1,0 +1,117 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
+using Nx.UI.Components.Controls;
+using Nx.UI.Components.Views;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Timeline;
+using Xunit;
+
+namespace Nx.UI.Tests.Rooms;
+
+[Collection("Headless")]
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "The shell and the showcase session are disposed via await using.")]
+public sealed class HeadlessSharingBlockedViewTests
+{
+    [Fact]
+    public async Task ConversationTimelineView_ProtectedRoom_HidesShareCopyDownloadAndShowsBanner()
+    {
+        View blocked = await RenderAsync(blockRoom: true).ConfigureAwait(true);
+
+        Assert.True(blocked.MessageRows > 0);
+        Assert.Equal(0, blocked.VisibleShareButtons);
+        Assert.Equal(0, blocked.VisibleCopyButtons);
+        Assert.Equal(0, blocked.VisibleDownloadButtons);
+        Assert.True(blocked.BannerVisible);
+        Assert.True(blocked.AllTextBlocksCopyBlocked);
+    }
+
+    [Fact]
+    public async Task ConversationTimelineView_UnprotectedRoom_ShowsShareAndHidesBanner()
+    {
+        View open = await RenderAsync(blockRoom: false).ConfigureAwait(true);
+
+        Assert.True(open.VisibleShareButtons > 0);
+        Assert.True(open.VisibleCopyButtons > 0);
+        Assert.True(open.VisibleDownloadButtons > 0);
+        Assert.False(open.BannerVisible);
+        Assert.False(open.AllTextBlocksCopyBlocked);
+    }
+
+    private sealed record View(int MessageRows, int VisibleShareButtons, int VisibleCopyButtons, int VisibleDownloadButtons, bool BannerVisible, bool AllTextBlocksCopyBlocked);
+
+    private static async Task<View> RenderAsync(bool blockRoom)
+    {
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
+        return await headless.Dispatch(
+            async () =>
+            {
+                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+                await using (shell.ConfigureAwait(true))
+                {
+                    ShowcaseWorkspaceSession session = new(time);
+                    await using (session.ConfigureAwait(true))
+                    {
+                        IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
+                        Guid room = rooms.First(static r => r.Section == WorkspaceSection.InternalChat).RoomId;
+                        _ = await session.SetRoomSharingBlockedAsync(room, blockRoom).ConfigureAwait(true);
+                        await shell.AttachSessionAsync(session).ConfigureAwait(true);
+                        WorkspaceViewModel vm = shell.ActiveWorkspace!;
+                        await vm.SelectRoomAsync(room).ConfigureAwait(true);
+
+                        ConversationTimelineView view = new() { DataContext = vm };
+                        Window window = HeadlessWindows.Track(new Window { Width = 900, Height = 700, Content = view, RequestedThemeVariant = ThemeVariant.Light });
+                        window.Show();
+                        Dispatcher.UIThread.RunJobs();
+
+                        // The Copy action sits in each message's "more" flyout: open every one so its buttons are really in the tree.
+                        List<Control> flyoutRoots = [];
+                        foreach (Button more in view.GetVisualDescendants().OfType<Button>().Where(static b => b.Flyout is Flyout { Content: Control }).ToList())
+                        {
+                            Flyout flyout = (Flyout)more.Flyout!;
+                            flyout.ShowAt(more);
+                            Dispatcher.UIThread.RunJobs();
+                            flyoutRoots.Add((Control)flyout.Content!);
+                        }
+
+                        List<Button> buttons =
+                        [
+                            .. view.GetVisualDescendants().OfType<Button>(),
+                            .. flyoutRoots.SelectMany(static r => r.GetVisualDescendants().OfType<Button>().Concat(r is Button rb ? [rb] : [])),
+                        ];
+                        List<RichMessageTextControl> texts = [.. view.GetVisualDescendants().OfType<RichMessageTextControl>()];
+                        Border? banner = view.GetVisualDescendants().OfType<Border>().FirstOrDefault(static b => b.Name == "SharingBlockedBanner");
+                        return new View(
+                            texts.Count + buttons.Count(static b => b.Name == "ShareMessageButton"),
+                            buttons.Count(static b => b.Name == "ShareMessageButton" && b.IsEffectivelyVisible),
+                            buttons.Count(static b => b.Name == "CopyMessageTextButton" && b.IsEffectivelyVisible),
+                            buttons.Count(static b => b.DataContext is MessageEntryViewModel { DownloadAttachmentCommand: { } cmd } && ReferenceEquals(b.Command, cmd) && b.IsEffectivelyVisible),
+                            banner?.IsEffectivelyVisible == true,
+                            texts.Count > 0 && texts.All(static t => t.IsCopyBlocked));
+                    }
+                }
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+}

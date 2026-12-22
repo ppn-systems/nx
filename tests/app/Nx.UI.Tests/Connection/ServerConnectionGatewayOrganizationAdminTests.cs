@@ -1,0 +1,179 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Diagnostics.CodeAnalysis;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Identity.Sessions;
+using Nx.Shell.Services.Connection;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Connection;
+using Nx.Socket.Identity;
+using Nx.Socket.Sessions;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+using Nx.UI.Core.Services;
+using Xunit;
+
+namespace Nx.UI.Tests.Connection;
+
+/// <summary>The gateway maps the server-computed organization Admin/Owner flag on sign-in and on resume.</summary>
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "NSubstitute doubles and in-memory stores hold no unmanaged resources; sessions are disposed via await using.")]
+public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
+{
+    private const string ServerKey = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90";
+    private const string HostKey = "chat.example.test:443";
+    private const string Url = "wss://chat.example.test/ws/";
+    private static readonly Guid s_member = Guid.Parse("01930000-0000-7000-8000-0000000000b1");
+    private static readonly Guid s_organization = Guid.Parse("01930000-0000-7000-8000-000000000001");
+    private readonly string? _previousDataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+    private readonly string _dataHome = Path.Combine(Path.GetTempPath(), "nx-gateway-admin-" + Guid.NewGuid().ToString("N"));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SignInWithPasswordAsync_MapsOrganizationAdminFlagToAccount(bool flag)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Environment.SetEnvironmentVariable("XDG_DATA_HOME", this._dataHome);
+        ISocketSession socket = NewSocket();
+        _ = socket.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new SignInWithPasswordOutcome(
+                OpStatus.Ok,
+                IdentityAuthFailure.None,
+                "issued-token",
+                s_organization,
+                s_member,
+                Guid.CreateVersion7(),
+                "Tôi",
+                ["member"],
+                [],
+                false,
+                string.Empty,
+                IsOrganizationAdmin: flag));
+        ServerConnectionGateway gateway = new(Substitute.For<IKnownHostStore>(), (_, _) => socket, new FakeTimeProvider(), sessionVault: new InMemorySessionTokenVault());
+        PinnedServerEndpoint server = new() { HostKey = HostKey, WebSocketUrl = Url, ServerPublicKeyHex = ServerKey };
+
+        PasswordSignInOutcome outcome = await gateway.SignInWithPasswordAsync(server, "acme", "me@example.test", "pw").ConfigureAwait(true);
+
+        Assert.True(outcome.Succeeded);
+        IWorkspaceSession session = outcome.Session!;
+        await using (session.ConfigureAwait(true))
+        {
+            Assert.Equal(flag, session.Account.IsOrganizationAdmin);
+        }
+    }
+
+    [Fact]
+    public async Task RestoreLastSessionAsync_BeforeAuthentication_AccountIsNotOrganizationAdmin()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        TaskCompletionSource<SessionAuthOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IWorkspaceSession? restored = await this.RestoreAsync(gate).ConfigureAwait(true);
+
+        Assert.NotNull(restored);
+        await using (restored.ConfigureAwait(true))
+        {
+            Assert.False(restored.Account.IsOrganizationAdmin);
+            _ = gate.TrySetCanceled();
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RestoreLastSessionAsync_AfterAuthentication_AppliesServerFlag(bool flag)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        TaskCompletionSource<SessionAuthOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IWorkspaceSession? restored = await this.RestoreAsync(gate).ConfigureAwait(true);
+
+        Assert.NotNull(restored);
+        await using (restored.ConfigureAwait(true))
+        {
+            // A restored session starts fail closed (empty grants), so the first authenticated reply must carry a
+            // real grant change for the permissions event to be a legitimate completion signal. ConnectionStateChanged
+            // is not usable here: SessionLifecycle publishes Connected before Authenticated, i.e. before Account is replaced.
+            TaskCompletionSource authenticated = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            restored.OmnichannelPermissionsChanged += _ => authenticated.TrySetResult();
+
+            gate.SetResult(new SessionAuthOutcome(
+                OpStatus.Ok,
+                IdentityAuthFailure.None,
+                "rotated",
+                s_organization,
+                s_member,
+                Guid.CreateVersion7(),
+                "Tôi",
+                ["member"],
+                [OmnichannelPermissions.Read],
+                IsOrganizationAdmin: flag));
+            await authenticated.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+            Assert.Equal(flag, restored.Account.IsOrganizationAdmin);
+            Assert.True(restored.OmnichannelPermissions.CanRead);
+        }
+    }
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable("XDG_DATA_HOME", this._previousDataHome);
+        if (Directory.Exists(_dataHome))
+        {
+            try
+            {
+                Directory.Delete(_dataHome, recursive: true);
+            }
+            catch (IOException)
+            {
+                // A still-closing SQLite handle must not fail the test run.
+            }
+        }
+    }
+
+    private static ISocketSession NewSocket()
+    {
+        ISocketSession socket = Substitute.For<ISocketSession>();
+        _ = socket.IsNegotiated.Returns(true);
+        _ = socket.ConnectAndNegotiateAsync(Arg.Any<CancellationToken>()).Returns(new WireHelloOutcome(WireHelloStatus.Ok, 0));
+        _ = socket.DeviceSessions.SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        return socket;
+    }
+
+    private async Task<IWorkspaceSession?> RestoreAsync(TaskCompletionSource<SessionAuthOutcome> gate)
+    {
+        Environment.SetEnvironmentVariable("XDG_DATA_HOME", this._dataHome);
+        ISocketSession socket = NewSocket();
+        _ = socket.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ => gate.Task);
+        InMemorySessionTokenVault vault = new();
+        SessionVaultKey key = SessionVaultKey.Create(ServerKey, "acme", s_member);
+        await vault.WriteAsync(new SessionVaultEntry(key, HostKey, Url, s_organization, "Tôi", "me@example.test", "stored-token", 1)).ConfigureAwait(true);
+        IKnownHostStore hosts = Substitute.For<IKnownHostStore>();
+        _ = hosts.GetAsync(HostKey, Arg.Any<CancellationToken>())
+            .Returns(new KnownHostRecord(HostKey, Url, ServerKey, DateTimeOffset.UnixEpoch));
+        ServerConnectionGateway gateway = new(hosts, (_, _) => socket, new FakeTimeProvider(), sessionVault: vault);
+        return await gateway.RestoreLastSessionAsync().ConfigureAwait(true);
+    }
+}

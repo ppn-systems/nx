@@ -1,0 +1,530 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.FriendRequests;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Xunit;
+
+namespace Nx.UI.Tests.Omnichannel;
+
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "NSubstitute doubles and the fake clock hold no unmanaged resources.")]
+public sealed class ChannelFriendRequestModalViewModelTests
+{
+    private static readonly Guid s_account = Guid.Parse("01930000-0000-7000-8000-00000000f401");
+    private static readonly Guid s_lookup = Guid.Parse("01930000-0000-7000-8000-00000000f402");
+    private static readonly Guid s_send = Guid.Parse("01930000-0000-7000-8000-00000000f403");
+    private static readonly Guid s_undo = Guid.Parse("01930000-0000-7000-8000-00000000f404");
+
+    private static ChannelFriendRequestStart Ok(Guid id) => new(OpStatus.Ok, ChannelFriendRequestRefusal.None, id);
+
+    private static ChannelFriendRequestStart Refused(OpStatus status, ChannelFriendRequestRefusal refusal) => new(status, refusal, Guid.Empty);
+
+    private static ChannelFriendRequestPoll Poll(ChannelFriendRequestStatus status, string name = "", string code = "") => new(OpStatus.Ok, status, name, code);
+
+    [Fact]
+    public async Task Find_Found_ShowsNameAndInitials_ThenSend_Sent_AddsSentRequest()
+    {
+        using Fixture f = new();
+        f.ScriptFound();
+        f.ScriptSent();
+        f.Open();
+        f.Vm.PhoneInput = "0901 234 567";
+
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal(FriendRequestPhase.Found, f.Vm.Phase);
+        Assert.Equal("Nguyễn An", f.Vm.FoundName);
+        Assert.Equal("NA", f.Vm.FoundInitials);
+        Assert.Equal(string.Empty, f.Vm.PhoneInput);
+
+        f.Vm.GreetingInput = "  Chào bạn  ";
+        await f.Vm.SendCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal(FriendRequestPhase.Sent, f.Vm.Phase);
+        Assert.Equal(f.Loc.FriendRequestSentNotice, f.Vm.StatusText);
+        SentFriendRequest sent = Assert.Single(f.Vm.SentRequests);
+        Assert.Equal(new SentFriendRequest(s_send, s_account, "Nguyễn An"), sent);
+        _ = await f.Client.Received(1).SendAsync(s_account, s_lookup, "Chào bạn", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Send_ClearsPhoneBeforeTheSendCall()
+    {
+        using Fixture f = new();
+        f.ScriptFound();
+        string? seen = null;
+        _ = f.Client.SendAsync(s_account, s_lookup, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            seen = f.Vm.PhoneInput;
+            return Task.FromResult(Refused(OpStatus.RateLimited, ChannelFriendRequestRefusal.CooldownActive));
+        });
+        f.Open();
+        f.Vm.PhoneInput = "0901234567";
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+        f.Vm.PhoneInput = "0901234567";
+
+        await f.Vm.SendCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal(string.Empty, seen);
+        Assert.Equal(string.Empty, f.Vm.PhoneInput);
+    }
+
+    [Fact]
+    public async Task Close_ClearsPhoneLookupGreetingAndCancelsPoll()
+    {
+        using Fixture f = new();
+        f.ScriptPending();
+        f.Open();
+        f.Vm.PhoneInput = "0901234567";
+        f.Vm.GreetingInput = "Chào";
+
+        Task running = f.Vm.FindCommand.ExecuteAsync(null);
+        Assert.False(running.IsCompleted);
+        f.Vm.CloseCommand.Execute(null);
+        int callsAtClose = f.Client.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IChannelFriendRequestClient.GetAsync));
+        f.Time.Advance(ChannelFriendRequestPoller.Window);
+        await running.ConfigureAwait(true);
+
+        Assert.Equal(callsAtClose, f.Client.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IChannelFriendRequestClient.GetAsync)));
+        Assert.False(f.Vm.IsOpen);
+        Assert.Equal(string.Empty, f.Vm.PhoneInput);
+        Assert.Equal(string.Empty, f.Vm.GreetingInput);
+        Assert.Equal(string.Empty, f.Vm.FoundName);
+        Assert.Equal(string.Empty, f.Vm.StatusText);
+        Assert.False(f.Vm.IsBusy);
+        Assert.Equal(FriendRequestPhase.Input, f.Vm.Phase);
+    }
+
+    [Fact]
+    public async Task Dispose_ClearsPhoneAndCancelsPoll()
+    {
+        using Fixture f = new();
+        f.ScriptPending();
+        f.Open();
+        f.Vm.PhoneInput = "0901234567";
+
+        Task running = f.Vm.FindCommand.ExecuteAsync(null);
+        f.Vm.Dispose();
+        f.Vm.Dispose();
+        f.Time.Advance(ChannelFriendRequestPoller.Window);
+        await running.ConfigureAwait(true);
+
+        Assert.Equal(string.Empty, f.Vm.PhoneInput);
+        Assert.Equal(FriendRequestPhase.Input, f.Vm.Phase);
+        Assert.Equal(string.Empty, f.Vm.StatusText);
+    }
+
+    [Fact]
+    public async Task Find_InvalidPhone_KeepsPhoneAndShowsInvalidPhoneText()
+    {
+        using Fixture f = new();
+        _ = f.Client.FindByPhoneAsync(s_account, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Refused(OpStatus.Invalid, ChannelFriendRequestRefusal.InvalidPhone));
+        f.Open();
+        f.Vm.PhoneInput = "12";
+
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal("12", f.Vm.PhoneInput);
+        Assert.Equal(FriendRequestPhase.Input, f.Vm.Phase);
+        Assert.Equal(f.Loc.FriendRequestInvalidPhone, f.Vm.StatusText);
+    }
+
+    [Fact]
+    public async Task Find_NotFound_KeepsPhone_OtherTerminalClearsIt()
+    {
+        using Fixture f = new();
+        _ = f.Client.FindByPhoneAsync(s_account, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Ok(s_lookup));
+        _ = f.Client.GetAsync(s_lookup, Arg.Any<CancellationToken>()).Returns(Poll(ChannelFriendRequestStatus.NotFound));
+        f.Open();
+        f.Vm.PhoneInput = "0901234567";
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+        Assert.Equal("0901234567", f.Vm.PhoneInput);
+        Assert.Equal(FriendRequestPhase.NotFound, f.Vm.Phase);
+        Assert.Equal(f.Loc.FriendRequestNotFound, f.Vm.StatusText);
+
+        _ = f.Client.GetAsync(s_lookup, Arg.Any<CancellationToken>()).Returns(Poll(ChannelFriendRequestStatus.Failed, code: "provider_error"));
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+        Assert.Equal(string.Empty, f.Vm.PhoneInput);
+        Assert.Equal(FriendRequestPhase.Failed, f.Vm.Phase);
+        Assert.Equal(f.Loc.FriendRequestFailedGeneric, f.Vm.StatusText);
+    }
+
+    [Theory]
+    [InlineData(AppLocale.Vietnamese)]
+    [InlineData(AppLocale.English)]
+    public async Task KillSwitch_Unavailable_DisablesFindAndSendAndShowsUnavailableText(AppLocale locale)
+    {
+        using Fixture f = new();
+        f.Loc.Locale = locale;
+        _ = f.Client.FindByPhoneAsync(s_account, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Refused(OpStatus.Unavailable, ChannelFriendRequestRefusal.KillSwitchOff));
+        f.Open();
+        f.Vm.PhoneInput = "0901234567";
+
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.True(f.Vm.IsUnavailable);
+        Assert.False(f.Vm.FindCommand.CanExecute(null));
+        Assert.False(f.Vm.SendCommand.CanExecute(null));
+        Assert.Equal(f.Loc.Get("FriendRequestUnavailable"), f.Vm.StatusText);
+
+        f.Vm.CloseCommand.Execute(null);
+        Assert.False(f.Vm.IsUnavailable);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.RateLimited, ChannelFriendRequestRefusal.CooldownActive, "FriendRequestCooldown", FriendRequestPhase.Found)]
+    [InlineData(OpStatus.RateLimited, ChannelFriendRequestRefusal.DailyCapReached, "FriendRequestDailyCap", FriendRequestPhase.Found)]
+    [InlineData(OpStatus.RateLimited, ChannelFriendRequestRefusal.AccountPaused, "FriendRequestAccountPaused", FriendRequestPhase.Found)]
+    [InlineData(OpStatus.NotFound, ChannelFriendRequestRefusal.LookupMissing, "FriendRequestLookupExpired", FriendRequestPhase.Input)]
+    public async Task Send_Refusal_ShowsTextAndKeepsOrResetsPhase(OpStatus status, ChannelFriendRequestRefusal refusal, string key, FriendRequestPhase phase)
+    {
+        using Fixture f = new();
+        f.ScriptFound();
+        _ = f.Client.SendAsync(s_account, s_lookup, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Refused(status, refusal));
+        f.Open();
+        f.Vm.PhoneInput = "0901234567";
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        await f.Vm.SendCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal(phase, f.Vm.Phase);
+        Assert.Equal(f.Loc.Get(key), f.Vm.StatusText);
+        Assert.Empty(f.Vm.SentRequests);
+    }
+
+    [Theory]
+    [InlineData(ChannelFriendRequestStatus.Blocked, "", "FriendRequestBlocked")]
+    [InlineData(ChannelFriendRequestStatus.Failed, "expired", "FriendRequestExpired")]
+    [InlineData(ChannelFriendRequestStatus.Failed, "already_friends", "FriendRequestAlreadyFriends")]
+    public async Task Send_PollTerminal_ShowsText(ChannelFriendRequestStatus status, string code, string key)
+    {
+        using Fixture f = new();
+        f.ScriptFound();
+        _ = f.Client.SendAsync(s_account, s_lookup, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Ok(s_send));
+        _ = f.Client.GetAsync(s_send, Arg.Any<CancellationToken>()).Returns(Poll(status, code: code));
+        f.Open();
+        f.Vm.PhoneInput = "0901234567";
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        await f.Vm.SendCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal(f.Loc.Get(key), f.Vm.StatusText);
+        Assert.Equal(FriendRequestPhase.Failed, f.Vm.Phase);
+        Assert.Empty(f.Vm.SentRequests);
+    }
+
+    [Fact]
+    public async Task Poll_WindowElapsed_ShowsExpiredText()
+    {
+        using Fixture f = new();
+        f.ScriptPending();
+        f.Open();
+        f.Vm.PhoneInput = "0901234567";
+
+        Task running = f.Vm.FindCommand.ExecuteAsync(null);
+        int guard = 0;
+        while (!running.IsCompleted && guard++ < 200)
+        {
+            f.Time.Advance(ChannelFriendRequestPoller.Interval);
+            await Task.Yield();
+        }
+
+        await running.ConfigureAwait(true);
+        int calls = f.Client.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IChannelFriendRequestClient.GetAsync));
+        Assert.True(calls <= (ChannelFriendRequestPoller.Window / ChannelFriendRequestPoller.Interval) + 2, "calls: " + calls);
+        Assert.Equal(f.Loc.FriendRequestExpired, f.Vm.StatusText);
+        Assert.Equal(FriendRequestPhase.Failed, f.Vm.Phase);
+        Assert.Equal(string.Empty, f.Vm.PhoneInput);
+    }
+
+    [Fact]
+    public async Task Poll_StopsOnTerminalStatus_NoFurtherCalls()
+    {
+        using Fixture f = new();
+        int polls = 0;
+        _ = f.Client.FindByPhoneAsync(s_account, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Ok(s_lookup));
+        _ = f.Client.GetAsync(s_lookup, Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult(++polls < 3
+            ? Poll(ChannelFriendRequestStatus.Pending)
+            : Poll(ChannelFriendRequestStatus.Found, "Lê Bình")));
+        f.Open();
+        f.Vm.PhoneInput = "0901234567";
+
+        Task running = f.Vm.FindCommand.ExecuteAsync(null);
+        while (!running.IsCompleted)
+        {
+            f.Time.Advance(ChannelFriendRequestPoller.Interval);
+            await Task.Yield();
+        }
+
+        await running.ConfigureAwait(true);
+        f.Time.Advance(ChannelFriendRequestPoller.Window);
+        Assert.Equal(3, polls);
+        Assert.Equal(FriendRequestPhase.Found, f.Vm.Phase);
+    }
+
+    [Fact]
+    public async Task Withdraw_PollsTheNewUndoRequestId_AndRemovesTheRow()
+    {
+        using Fixture f = await Fixture.WithSentAsync().ConfigureAwait(true);
+        _ = f.Client.UndoAsync(s_account, s_send, Arg.Any<CancellationToken>()).Returns(Ok(s_undo));
+        _ = f.Client.GetAsync(s_undo, Arg.Any<CancellationToken>()).Returns(Poll(ChannelFriendRequestStatus.Withdrawn));
+        SentFriendRequest row = Assert.Single(f.Vm.SentRequests);
+
+        await f.Vm.WithdrawCommand.ExecuteAsync(row).ConfigureAwait(true);
+
+        Assert.Empty(f.Vm.SentRequests);
+        Assert.Equal(f.Loc.FriendRequestWithdrawnNotice, f.Vm.StatusText);
+        _ = await f.Client.Received(1).UndoAsync(s_account, s_send, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Client.Received().GetAsync(s_undo, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Equal(string.Empty, f.Vm.PhoneInput);
+    }
+
+    [Fact]
+    public async Task Withdraw_Cancelled_DoesNotClearPhoneTypedAfterwards()
+    {
+        using Fixture f = await Fixture.WithSentAsync().ConfigureAwait(true);
+        TaskCompletionSource<ChannelFriendRequestStart> undo = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = f.Client.UndoAsync(s_account, s_send, Arg.Any<CancellationToken>()).Returns(undo.Task);
+        SentFriendRequest row = Assert.Single(f.Vm.SentRequests);
+
+        Task running = f.Vm.WithdrawCommand.ExecuteAsync(row);
+        Assert.False(running.IsCompleted);
+        f.Vm.CloseCommand.Execute(null);
+        f.Open();
+        f.Vm.PhoneInput = "0912345678";
+        undo.SetResult(Ok(s_undo));
+        await running.ConfigureAwait(true);
+
+        Assert.Equal("0912345678", f.Vm.PhoneInput);
+    }
+
+    [Fact]
+    public async Task Withdraw_UndoTargetMissing_RemovesRowAndShowsText()
+    {
+        using Fixture f = await Fixture.WithSentAsync().ConfigureAwait(true);
+        _ = f.Client.UndoAsync(s_account, s_send, Arg.Any<CancellationToken>())
+            .Returns(Refused(OpStatus.NotFound, ChannelFriendRequestRefusal.UndoTargetMissing));
+
+        await f.Vm.WithdrawCommand.ExecuteAsync(f.Vm.SentRequests[0]).ConfigureAwait(true);
+
+        Assert.Empty(f.Vm.SentRequests);
+        Assert.Equal(f.Loc.FriendRequestUndoTargetMissing, f.Vm.StatusText);
+    }
+
+    [Fact]
+    public async Task Withdraw_Blocked_KeepsRow()
+    {
+        using Fixture f = await Fixture.WithSentAsync().ConfigureAwait(true);
+        _ = f.Client.UndoAsync(s_account, s_send, Arg.Any<CancellationToken>()).Returns(Ok(s_undo));
+        _ = f.Client.GetAsync(s_undo, Arg.Any<CancellationToken>()).Returns(Poll(ChannelFriendRequestStatus.Blocked));
+
+        await f.Vm.WithdrawCommand.ExecuteAsync(f.Vm.SentRequests[0]).ConfigureAwait(true);
+
+        _ = Assert.Single(f.Vm.SentRequests);
+        Assert.Equal(f.Loc.FriendRequestBlocked, f.Vm.StatusText);
+    }
+
+    [Fact]
+    public async Task SentRequests_SurviveCloseAndReopen_AndAreCappedAtTwenty()
+    {
+        using Fixture f = new();
+        Dictionary<Guid, ChannelFriendRequestPoll> polls = [];
+        _ = f.Client.FindByPhoneAsync(s_account, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            Guid id = Guid.CreateVersion7();
+            polls[id] = Poll(ChannelFriendRequestStatus.Found, "Người " + polls.Count);
+            return Task.FromResult(Ok(id));
+        });
+        _ = f.Client.SendAsync(s_account, Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            Guid id = Guid.CreateVersion7();
+            polls[id] = Poll(ChannelFriendRequestStatus.Sent);
+            return Task.FromResult(Ok(id));
+        });
+        _ = f.Client.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(ci => Task.FromResult(polls[ci.Arg<Guid>()]));
+        f.Open();
+        for (int i = 0; i < 22; i++)
+        {
+            f.Vm.PhoneInput = "0901234567";
+            await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await f.Vm.SendCommand.ExecuteAsync(null).ConfigureAwait(true);
+        }
+
+        Assert.Equal(20, f.Vm.SentRequests.Count);
+        Assert.Equal("Người 42", f.Vm.SentRequests[0].DisplayName);
+
+        f.Vm.CloseCommand.Execute(null);
+        f.Open();
+        Assert.Equal(20, f.Vm.SentRequests.Count);
+    }
+
+    [Fact]
+    public async Task DoubleFindClick_SendsOnePacket()
+    {
+        using Fixture f = new();
+        f.ScriptPending();
+        f.Open();
+        f.Vm.PhoneInput = "0901234567";
+
+        Task first = f.Vm.FindCommand.ExecuteAsync(null);
+        Task second = f.Vm.FindCommand.ExecuteAsync(null);
+        f.Vm.CloseCommand.Execute(null);
+        await Task.WhenAll(first, second).ConfigureAwait(true);
+
+        _ = await f.Client.Received(1).FindByPhoneAsync(s_account, Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public void CanOpen_FollowsPermissionCapabilityAndClient()
+    {
+        using Fixture f = new();
+        Assert.True(f.Vm.CanOpen);
+
+        f.Permissions = OmnichannelPermissionSet.Create(OmnichannelPermissions.Handle);
+        Assert.False(f.Vm.CanOpen);
+        f.Permissions = OmnichannelPermissionSet.Create(OmnichannelPermissions.FriendRequestSend);
+        Assert.True(f.Vm.CanOpen);
+
+        f.Room.ActiveRoom = f.Room.ActiveRoom! with { ExternalChannel = ChannelKind.FacebookPage };
+        Assert.False(f.Vm.CanOpen);
+        f.Room.ActiveRoom = f.Room.ActiveRoom with { ExternalChannel = ChannelKind.ZaloPersonal };
+        Assert.True(f.Vm.CanOpen);
+
+        _ = f.Session.FriendRequestClient.Returns((IChannelFriendRequestClient?)null);
+        Assert.False(f.Vm.CanOpen);
+        f.Vm.OpenCommand.Execute(null);
+        Assert.False(f.Vm.IsOpen);
+    }
+
+    [Fact]
+    public void CanOpen_WildcardNodes_IsFalse()
+    {
+        using Fixture f = new();
+
+        f.Permissions = OmnichannelPermissionSet.Create("*", "omnichannel.*", "omnichannel.friend_request.*");
+
+        Assert.False(f.Vm.CanOpen);
+    }
+
+    [Fact]
+    public async Task Workspace_WithShowcaseSession_HidesTheEntry()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
+        ShowcaseWorkspaceSession session = new(time);
+        await using (session.ConfigureAwait(true))
+        {
+            WorkspaceViewModel ws = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            await using (ws.ConfigureAwait(true))
+            {
+                await ws.InitializeAsync().ConfigureAwait(true);
+                await ws.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                await ws.SelectRoomAsync(ws.ConversationList.Conversations.First().RoomId).ConfigureAwait(true);
+
+                Assert.True(ws.Room.IsOmnichannelRoom);
+                Assert.Null(session.FriendRequestClient);
+                Assert.False(ws.CustomerInfo.ChannelFriendRequestModal.CanOpen);
+            }
+        }
+    }
+
+    private sealed class Fixture : IDisposable
+    {
+        public Fixture()
+        {
+            this.Client = Substitute.For<IChannelFriendRequestClient>();
+            this.Session = Substitute.For<IOmnichannelWorkspaceSession>();
+            _ = this.Session.FriendRequestClient.Returns(this.Client);
+            this.Time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
+            this.Loc = new LocalizationService();
+            this.Permissions = OmnichannelPermissionSet.Create(OmnichannelPermissions.FriendRequestSend);
+            this.Room = new FakeActiveRoomContext
+            {
+                ActiveRoom = new ConversationRoomItem
+                {
+                    RoomId = Guid.CreateVersion7(),
+                    Section = WorkspaceSection.Omnichannel,
+                    Kind = ConversationKind.ExternalCustomer,
+                    ExternalChannel = ChannelKind.ZaloPersonal,
+                    ChannelAccountId = s_account,
+                    Title = "Khách",
+                },
+            };
+            this.Vm = new ChannelFriendRequestModalViewModel(this.Session, this.Loc, this.Time, this.Room, () => this.Permissions);
+        }
+
+        public IChannelFriendRequestClient Client { get; }
+
+        public IOmnichannelWorkspaceSession Session { get; }
+
+        public FakeTimeProvider Time { get; }
+
+        public LocalizationService Loc { get; }
+
+        public OmnichannelPermissionSet Permissions { get; set; }
+
+        public FakeActiveRoomContext Room { get; }
+
+        public ChannelFriendRequestModalViewModel Vm { get; }
+
+        public static async Task<Fixture> WithSentAsync()
+        {
+            Fixture f = new();
+            f.ScriptFound();
+            f.ScriptSent();
+            f.Open();
+            f.Vm.PhoneInput = "0901234567";
+            await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await f.Vm.SendCommand.ExecuteAsync(null).ConfigureAwait(true);
+            return f;
+        }
+
+        public void Open()
+        {
+            this.Vm.OpenCommand.Execute(null);
+            Assert.True(this.Vm.IsOpen);
+        }
+
+        public void ScriptFound()
+        {
+            _ = this.Client.FindByPhoneAsync(s_account, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Ok(s_lookup));
+            _ = this.Client.GetAsync(s_lookup, Arg.Any<CancellationToken>()).Returns(Poll(ChannelFriendRequestStatus.Found, "Nguyễn An"));
+        }
+
+        public void ScriptSent()
+        {
+            _ = this.Client.SendAsync(s_account, s_lookup, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Ok(s_send));
+            _ = this.Client.GetAsync(s_send, Arg.Any<CancellationToken>()).Returns(Poll(ChannelFriendRequestStatus.Sent));
+        }
+
+        public void ScriptPending()
+        {
+            _ = this.Client.FindByPhoneAsync(s_account, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Ok(s_lookup));
+            _ = this.Client.GetAsync(s_lookup, Arg.Any<CancellationToken>()).Returns(Poll(ChannelFriendRequestStatus.Pending));
+        }
+
+        public void Dispose() => this.Vm.Dispose();
+    }
+}

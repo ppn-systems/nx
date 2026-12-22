@@ -1,0 +1,559 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using NSubstitute;
+using NSubstitute.Core;
+using Nx.Contracts.Chat.Contacts;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Messages;
+using Nx.Contracts.Omnichannel.QuickReplies;
+using Nx.Shell.Services.Abstractions;
+using Nx.Shell.Services.Session;
+using Nx.Shell.Services.Storage;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Chat;
+using Nx.Socket.Identity;
+using Nx.Socket.Omnichannel;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+using Nx.UI.Storage.LocalStore;
+using Xunit;
+
+namespace Nx.UI.Tests.Fixtures;
+
+/// <summary>Reads or clears the calls made on every feature client of a substituted session.</summary>
+internal static class SocketSubstituteCalls
+{
+    public static IEnumerable<ICall> FeatureCalls(this ISocketSession socket)
+        => Clients(socket).SelectMany(static c => c.ReceivedCalls());
+
+    public static void ClearFeatureCalls(this ISocketSession socket)
+    {
+        foreach (object client in Clients(socket))
+        {
+            client.ClearReceivedCalls();
+        }
+    }
+
+    private static IEnumerable<object> Clients(ISocketSession socket)
+        => [.. typeof(ISocketSession).GetProperties()
+            .Where(static p => p.PropertyType.IsInterface)
+            .Select(p => p.GetValue(socket)!)];
+}
+
+/// <summary>Counts <see cref="Post"/> calls so tests can prove no code captured a synchronization context.</summary>
+internal sealed class CountingSynchronizationContext : SynchronizationContext
+{
+    private int _posts;
+
+    public int PostCount => Volatile.Read(ref _posts);
+
+    public override void Post(SendOrPostCallback d, object? state)
+    {
+        _ = Interlocked.Increment(ref _posts);
+        base.Post(d, state);
+    }
+
+    public override void Send(SendOrPostCallback d, object? state)
+    {
+        _ = Interlocked.Increment(ref _posts);
+        base.Send(d, state);
+    }
+}
+
+/// <summary>Mutable stand-in for the session state the collaborators read live.</summary>
+internal sealed class FakeWorkspaceSessionState : IWorkspaceSessionState
+{
+    public ServerAccountDescriptor Account { get; set; } = SessionHarness.NewAccount();
+
+    public OmnichannelPermissionSet OmnichannelPermissions { get; set; } = OmnichannelPermissionSet.Empty;
+
+    public bool IsDisposed { get; set; }
+}
+
+/// <summary>Answers the sidecar presign and PUT calls so attachment uploads succeed without a network.</summary>
+internal sealed class FakeSidecarHandler : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        HttpResponseMessage response = request.Method == HttpMethod.Post
+            ? new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    "{\"url\":\"https://s3.example.test/object\",\"method\":\"PUT\",\"expiresAtUnixMs\":1}",
+                    Encoding.UTF8,
+                    "application/json"),
+            }
+            : new HttpResponseMessage(HttpStatusCode.OK);
+        return Task.FromResult(response);
+    }
+}
+
+/// <summary>
+/// Builds a <see cref="SocketWorkspaceSession"/> over a substituted <see cref="ISocketSession"/> and records the
+/// order of every subscribe, subscription dispose and socket dispose in <see cref="Log"/>.
+/// </summary>
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "NSubstitute doubles and in-memory stores hold no unmanaged resources; sessions are disposed via await using.")]
+internal sealed class SessionHarness : IAsyncDisposable
+{
+    public static readonly Guid Me = Guid.Parse("01930000-0000-7000-8000-00000000f100");
+    public static readonly Guid Room = Guid.Parse("01930000-0000-7000-8000-00000000f201");
+    public static readonly Guid Other = Guid.Parse("01930000-0000-7000-8000-00000000f301");
+
+    public static readonly string[] SubscribeOrder =
+    [
+        "SubscribeRoomTimeline",
+        "SubscribeRoomListChanges",
+        "SubscribeConversationLabelsChanged",
+        "SubscribeContactsChanged",
+        "SubscribeChannelMessages",
+        "SubscribeConversationChanges",
+        "SubscribeChannelAccountStatusChanges",
+        "SubscribeTagsChanged",
+        "SubscribeQuickRepliesChanged",
+        "SubscribeChannelContactChanged",
+        "SubscribeMemberPermissionsChanged",
+        "SubscribeOrganizationAdminChanged",
+    ];
+
+    private readonly Lock _logLock = new();
+    private readonly List<string> _log = [];
+    private Action<ContactsChangedPush>? _contacts;
+    private Action<QuickReplyScope>? _quickReplies;
+    private Action<ChannelMessageSnapshot>? _channelMessage;
+    private Action<ConversationSnapshot>? _conversation;
+    private Action<ChannelAccountSnapshot>? _channelAccount;
+    private Action<IReadOnlyList<TagSnapshot>>? _tags;
+    private Action<ChannelContactSnapshot>? _channelContact;
+    private Action<string[]>? _memberPermissions;
+    private Action<bool>? _organizationAdmin;
+    private Action<ChatTimelinePush>? _timeline;
+
+    public SessionHarness(string[] permissions, HttpClient? http = null, ILocalWorkspaceStore? store = null)
+    {
+        this.Socket = Substitute.For<ISocketSession>();
+        _ = this.Socket.Messages.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>())
+            .Returns(ci =>
+            {
+                _timeline = ci.Arg<Action<ChatTimelinePush>>();
+                return this.Subscribed("SubscribeRoomTimeline");
+            });
+        _ = this.Socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>())
+            .Returns(_ => this.Subscribed("SubscribeRoomListChanges"));
+        _ = this.Socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>())
+            .Returns(_ => this.Subscribed("SubscribeConversationLabelsChanged"));
+        _ = this.Socket.Contacts.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>())
+            .Returns(ci =>
+            {
+                _contacts = ci.Arg<Action<ContactsChangedPush>>();
+                return this.Subscribed("SubscribeContactsChanged");
+            });
+        _ = this.Socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>())
+            .Returns(ci =>
+            {
+                _channelMessage = ci.Arg<Action<ChannelMessageSnapshot>>();
+                return this.Subscribed("SubscribeChannelMessages");
+            });
+        _ = this.Socket.Conversations.SubscribeConversationChanges(Arg.Any<Action<ConversationSnapshot>>())
+            .Returns(ci =>
+            {
+                _conversation = ci.Arg<Action<ConversationSnapshot>>();
+                return this.Subscribed("SubscribeConversationChanges");
+            });
+        _ = this.Socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>())
+            .Returns(ci =>
+            {
+                _channelAccount = ci.Arg<Action<ChannelAccountSnapshot>>();
+                return this.Subscribed("SubscribeChannelAccountStatusChanges");
+            });
+        _ = this.Socket.Tags.SubscribeTagsChanged(Arg.Any<Action<IReadOnlyList<TagSnapshot>>>())
+            .Returns(ci =>
+            {
+                _tags = ci.Arg<Action<IReadOnlyList<TagSnapshot>>>();
+                return this.Subscribed("SubscribeTagsChanged");
+            });
+        _ = this.Socket.QuickReplies.SubscribeQuickRepliesChanged(Arg.Any<Action<QuickReplyScope>>())
+            .Returns(ci =>
+            {
+                _quickReplies = ci.Arg<Action<QuickReplyScope>>();
+                return this.Subscribed("SubscribeQuickRepliesChanged");
+            });
+        _ = this.Socket.ChannelContacts.SubscribeChannelContactChanged(Arg.Any<Action<ChannelContactSnapshot>>())
+            .Returns(ci =>
+            {
+                _channelContact = ci.Arg<Action<ChannelContactSnapshot>>();
+                return this.Subscribed("SubscribeChannelContactChanged");
+            });
+        _ = this.Socket.Roles.SubscribeMemberPermissionsChanged(Arg.Any<Action<string[]>>())
+            .Returns(ci =>
+            {
+                _memberPermissions = ci.Arg<Action<string[]>>();
+                return this.Subscribed("SubscribeMemberPermissionsChanged");
+            });
+        _ = this.Socket.Roles.SubscribeOrganizationAdminChanged(Arg.Any<Action<bool>>())
+            .Returns(ci =>
+            {
+                _organizationAdmin = ci.Arg<Action<bool>>();
+                return this.Subscribed("SubscribeOrganizationAdminChanged");
+            });
+#pragma warning disable CA2012 // NSubstitute configuration call, the ValueTask is never consumed.
+        _ = this.Socket.DisposeAsync().Returns(_ =>
+        {
+            this.Append("SocketDispose");
+            return ValueTask.CompletedTask;
+        });
+#pragma warning restore CA2012
+
+        ILocalWorkspaceStore workspaceStore = store ?? new InMemoryLocalWorkspaceStore("0123456789abcdef");
+        if (workspaceStore is LoggedWorkspaceStore logged)
+        {
+            logged.Sink = this.Append;
+        }
+
+        this.Session = new SocketWorkspaceSession(
+            NewAccount(permissions),
+            this.Socket,
+            localStore: workspaceStore,
+            storageClient: http is null ? null : new SidecarStorageHttpClient(RandomScope(), http));
+    }
+
+    public ISocketSession Socket { get; }
+
+    /// <summary>Gets or sets the organization directory <see cref="SeedChannelRoomsAsync"/> arranges.</summary>
+    public OrganizationMemberSnapshot[] Directory { get; set; } = [];
+
+    public SocketWorkspaceSession Session { get; }
+
+    public IReadOnlyList<string> Log
+    {
+        get
+        {
+            lock (_logLock)
+            {
+                return [.. _log];
+            }
+        }
+    }
+
+    public static ServerAccountDescriptor NewAccount(params string[] permissions)
+        => new()
+        {
+            ScopeKey = "0123456789abcdef",
+            Server = new PinnedServerEndpoint
+            {
+                HostKey = "chat.example.test:443",
+                WebSocketUrl = "wss://chat.example.test/ws/",
+                ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            },
+            OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
+            OrganizationName = "Organization",
+            OrganizationSlug = "organization",
+            MemberId = Me,
+            DisplayName = "Tôi",
+            EffectivePermissions = new HashSet<string>(permissions),
+        };
+
+    public static string RandomScope() => Guid.NewGuid().ToString("N")[..16];
+
+    public void PushContacts() => _contacts!(new ContactsChangedPush(ContactsChangeKind.SnapshotChanged, Guid.Empty));
+
+    public void PushQuickReplies(QuickReplyScope scope) => _quickReplies!(scope);
+
+    public void PushChannelMessage(ChannelMessageSnapshot push) => _channelMessage!(push);
+
+    public void PushConversation(ConversationSnapshot push) => _conversation!(push);
+
+    public void PushChannelAccount(ChannelAccountSnapshot push) => _channelAccount!(push);
+
+    public void PushTags(params TagSnapshot[] tags) => _tags!(tags);
+
+    public void PushChannelContact(ChannelContactSnapshot push) => _channelContact!(push);
+
+    public void PushMemberPermissions(params string[] nodes) => _memberPermissions!(nodes);
+
+    public void PushOrganizationAdmin(bool isOrganizationAdmin) => _organizationAdmin!(isOrganizationAdmin);
+
+    public void PushTimeline(ChatTimelinePush push) => _timeline!(push);
+
+    /// <summary>Appends a free-form entry to <see cref="Log"/> so a test can interleave its own markers.</summary>
+    public void Mark(string entry) => this.Append(entry);
+
+    /// <summary>Loads the given conversations as omnichannel rooms (chat sync ok and empty, conversation sync ok).</summary>
+    public async Task SeedChannelRoomsAsync(params ConversationSnapshot[] conversations)
+    {
+        _ = this.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));
+        _ = this.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncConversationsOutcome(OpStatus.Ok, conversations));
+        _ = this.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
+            .Returns((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)this.Directory));
+        _ = await this.Session.LoadRoomsAsync().ConfigureAwait(false);
+    }
+
+    public ValueTask DisposeAsync() => this.Session.DisposeAsync();
+
+    private IDisposable Subscribed(string name)
+    {
+        this.Append(name);
+        IDisposable subscription = Substitute.For<IDisposable>();
+        subscription.When(s => s.Dispose()).Do(_ => this.Append("Dispose:" + name));
+        return subscription;
+    }
+
+    private void Append(string entry)
+    {
+        lock (_logLock)
+        {
+            _log.Add(entry);
+        }
+    }
+}
+
+/// <summary>In-memory store that logs every room write into the harness log and can be told to fail it.</summary>
+internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
+{
+    private readonly InMemoryLocalWorkspaceStore _inner = new("0123456789abcdef");
+
+    public Action<string>? Sink { get; set; }
+
+    public bool ThrowOnUpsertRoom { get; set; }
+
+    public bool CancelOnUpsertRoom { get; set; }
+
+    public string ScopeKey => _inner.ScopeKey;
+
+    public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default) => _inner.LoadRoomsAsync(ct);
+
+    public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default) => _inner.ReplaceRoomsAsync(rooms, ct);
+
+    public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
+    {
+        this.Sink?.Invoke("UpsertRoom");
+        if (this.CancelOnUpsertRoom)
+        {
+            throw new OperationCanceledException();
+        }
+
+        return this.ThrowOnUpsertRoom ? throw new InvalidOperationException("store failed") : _inner.UpsertRoomAsync(room, ct);
+    }
+
+    public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default) => _inner.RemoveRoomAsync(roomId, ct);
+
+    public Task DeleteMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default) => _inner.DeleteMessageAsync(roomId, messageId, ct);
+
+    public int LoadMessagesCalls { get; private set; }
+
+    public int HighestRoomSeqCalls { get; private set; }
+
+    public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default)
+    {
+        this.LoadMessagesCalls++;
+        return _inner.LoadMessagesAsync(roomId, limit, ct);
+    }
+
+    public Task<long?> GetHighestRoomSeqAsync(Guid roomId, CancellationToken ct = default)
+    {
+        this.HighestRoomSeqCalls++;
+        return _inner.GetHighestRoomSeqAsync(roomId, ct);
+    }
+
+    public Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default) => _inner.UpsertMessagesAsync(roomId, messages, ct);
+
+    public Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default) => _inner.ReplaceRoomMessagesAsync(roomId, messages, ct);
+
+    public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default) => _inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, ct);
+
+    public Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default) => _inner.UpsertPushedMessageAsync(roomId, message, ct);
+
+    public Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default) => _inner.GetHighestModSeqAsync(roomId, ct);
+
+    public Task SetHighestModSeqAsync(Guid roomId, long modSeq, CancellationToken ct = default) => _inner.SetHighestModSeqAsync(roomId, modSeq, ct);
+
+    public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default) => _inner.LoadMembersAsync(roomId, ct);
+
+    public Task ReplaceMembersAsync(Guid roomId, IReadOnlyList<ConversationMemberItem> members, CancellationToken ct = default) => _inner.ReplaceMembersAsync(roomId, members, ct);
+
+    public Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default) => _inner.LoadLabelsAsync(ct);
+
+    public Task ReplaceLabelsAsync(IReadOnlyList<ConversationLabelItem> labels, CancellationToken ct = default) => _inner.ReplaceLabelsAsync(labels, ct);
+
+    public Task<IReadOnlyDictionary<Guid, RoomDraftState>> LoadDraftsAsync(CancellationToken ct = default) => _inner.LoadDraftsAsync(ct);
+
+    public Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default) => _inner.SaveDraftAsync(roomId, draft, ct);
+
+    public Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default) => _inner.LoadSavedAttachmentPathsAsync(ct);
+
+    public Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default) => _inner.SetSavedAttachmentPathAsync(messageId, localPath, ct);
+
+    public ValueTask DisposeAsync() => _inner.DisposeAsync();
+}
+
+/// <summary>Builders for the omnichannel wire snapshots the behaviour tests push.</summary>
+internal static class ChannelSnapshots
+{
+    public static readonly Guid Contact = Guid.Parse("01930000-0000-7000-8000-00000000f401");
+    public static readonly Guid Account = Guid.Parse("01930000-0000-7000-8000-00000000f501");
+
+    public static ConversationSnapshot Conv(
+        Guid id,
+        Guid? contact = null,
+        Guid? account = null,
+        long lastSeq = 3,
+        long lastRead = 0,
+        Guid[]? tags = null,
+        Guid[]? assignees = null)
+        => new(
+            id,
+            account ?? Account,
+            ChannelKind.ZaloPersonal,
+            contact ?? Contact,
+            "Khách",
+            Guid.Empty,
+            lastSeq,
+            lastRead,
+            0,
+            1_700_000_000_000,
+            "preview",
+            assignees ?? [],
+            tags ?? []);
+
+    public static ChannelMessageSnapshot Msg(Guid conversation, long seq, Guid sender = default, MessageDirection direction = MessageDirection.Inbound)
+        => new(
+            Guid.NewGuid(),
+            conversation,
+            seq,
+            direction,
+            sender,
+            Guid.Empty,
+            $"m{seq}",
+            Guid.Empty,
+            string.Empty,
+            string.Empty,
+            0,
+            DeliveryState.Sent,
+            1_700_000_000_000 + seq,
+            Guid.Empty,
+            false,
+            Reaction.None,
+            Reaction.None);
+
+    public static ChannelAccountSnapshot AccountSnap(ChannelAccountState state, Guid? id = null, Guid manager = default, string name = "Zalo A")
+        => new(id ?? Account, ChannelKind.ZaloPersonal, name, state, string.Empty, 0, manager);
+}
+
+/// <summary>One shared body for the ten room-management pass-through methods (facade and collaborator tests).</summary>
+internal static class RoomManagementPassThroughCases
+{
+    public static readonly string[] Names =
+    [
+        "RemoveRoomMemberAsync",
+        "SetRoomMemberRoleAsync",
+        "UpdateRoomProfileAsync",
+        "UpdateRoomManagementAsync",
+        "LeaveRoomAsync",
+        "DeleteRoomAsync",
+        "SetRoomPreferenceAsync",
+        "SetRoomNotifyLevelAsync",
+        "SetRoomSharingBlockedAsync",
+        "ClearRoomHistoryAsync",
+        "SetMessagePinnedAsync",
+        "DeleteRoomBoardItemAsync",
+    ];
+
+    public static TheoryData<string> All() => [.. Names];
+
+    /// <summary>Arranges the matching socket call to return <paramref name="expected"/>, invokes the target, verifies one call with the same arguments.</summary>
+    public static Task<OpStatus> InvokeAndVerify(
+        string name,
+        IRoomManagementWorkspaceSession target,
+        ISocketSession socket,
+        Task<OpStatus> expected)
+    {
+        Guid room = SessionHarness.Room;
+        Guid other = SessionHarness.Other;
+        using CancellationTokenSource cts = new();
+        CancellationToken ct = cts.Token;
+        Task<OpStatus> actual;
+        switch (name)
+        {
+            case "RemoveRoomMemberAsync":
+                _ = socket.Rooms.RemoveRoomMemberAsync(room, other, ct).Returns(expected);
+                actual = target.RemoveRoomMemberAsync(room, other, ct);
+                _ = socket.Rooms.Received(1).RemoveRoomMemberAsync(room, other, ct);
+                break;
+            case "SetRoomMemberRoleAsync":
+                _ = socket.Rooms.SetRoomMemberRoleAsync(room, other, RoomMemberRole.Moderator, ct).Returns(expected);
+                actual = target.SetRoomMemberRoleAsync(room, other, RoomMemberRole.Moderator, ct);
+                _ = socket.Rooms.Received(1).SetRoomMemberRoleAsync(room, other, RoomMemberRole.Moderator, ct);
+                break;
+            case "UpdateRoomProfileAsync":
+                _ = socket.Rooms.UpdateRoomProfileAsync(room, "Tên", "Chủ đề", other, ct).Returns(expected);
+                actual = target.UpdateRoomProfileAsync(room, "Tên", "Chủ đề", other, ct);
+                _ = socket.Rooms.Received(1).UpdateRoomProfileAsync(room, "Tên", "Chủ đề", other, ct);
+                break;
+            case "UpdateRoomManagementAsync":
+                _ = socket.Rooms.UpdateRoomManagementAsync(room, RoomMemberPermissions.SendMessages, true, false, 3600, ct).Returns(expected);
+                actual = target.UpdateRoomManagementAsync(room, RoomMemberPermissions.SendMessages, true, false, 3600, ct);
+                _ = socket.Rooms.Received(1).UpdateRoomManagementAsync(room, RoomMemberPermissions.SendMessages, true, false, 3600, ct);
+                break;
+            case "LeaveRoomAsync":
+                _ = socket.Rooms.LeaveRoomAsync(room, ct).Returns(expected);
+                actual = target.LeaveRoomAsync(room, ct);
+                _ = socket.Rooms.Received(1).LeaveRoomAsync(room, ct);
+                break;
+            case "DeleteRoomAsync":
+                _ = socket.Rooms.DeleteRoomAsync(room, ct).Returns(expected);
+                actual = target.DeleteRoomAsync(room, ct);
+                _ = socket.Rooms.Received(1).DeleteRoomAsync(room, ct);
+                break;
+            case "SetRoomPreferenceAsync":
+                _ = socket.Rooms.SetRoomPreferenceAsync(room, true, 99L, true, ct).Returns(expected);
+                actual = target.SetRoomPreferenceAsync(room, true, 99L, true, ct);
+                _ = socket.Rooms.Received(1).SetRoomPreferenceAsync(room, true, 99L, true, ct);
+                break;
+            case "SetRoomNotifyLevelAsync":
+                _ = socket.Rooms.SetRoomNotifyLevelAsync(room, NotifyLevel.Mentions, ct).Returns(expected);
+                actual = target.SetRoomNotifyLevelAsync(room, NotifyLevel.Mentions, ct);
+                _ = socket.Rooms.Received(1).SetRoomNotifyLevelAsync(room, NotifyLevel.Mentions, ct);
+                break;
+            case "SetRoomSharingBlockedAsync":
+                _ = socket.Rooms.SetRoomSharingBlockedAsync(room, true, ct).Returns(expected);
+                actual = target.SetRoomSharingBlockedAsync(room, true, ct);
+                _ = socket.Rooms.Received(1).SetRoomSharingBlockedAsync(room, true, ct);
+                break;
+            case "ClearRoomHistoryAsync":
+                _ = socket.Rooms.ClearRoomHistoryAsync(room, 42L, ct).Returns(expected);
+                actual = target.ClearRoomHistoryAsync(room, 42L, ct);
+                _ = socket.Rooms.Received(1).ClearRoomHistoryAsync(room, 42L, ct);
+                break;
+            case "SetMessagePinnedAsync":
+                _ = socket.Messages.SetMessagePinnedAsync(room, other, true, ct).Returns(expected);
+                actual = target.SetMessagePinnedAsync(room, other, true, ct);
+                _ = socket.Messages.Received(1).SetMessagePinnedAsync(room, other, true, ct);
+                break;
+            case "DeleteRoomBoardItemAsync":
+                _ = socket.Rooms.DeleteRoomBoardItemAsync(room, other, ct).Returns(expected);
+                actual = target.DeleteRoomBoardItemAsync(room, other, ct);
+                _ = socket.Rooms.Received(1).DeleteRoomBoardItemAsync(room, other, ct);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown pass-through case.");
+        }
+
+        return actual;
+    }
+}

@@ -1,0 +1,118 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace.Timeline;
+using Xunit;
+
+namespace Nx.UI.Tests.Timeline;
+
+public sealed class MessageDetailsModalViewModelTests
+{
+    private static readonly Guid s_roomId = Guid.Parse("01930000-0000-7000-8000-00000000d3a1");
+    private static readonly DateTimeOffset s_sent = new(2026, 12, 18, 12, 34, 56, TimeSpan.Zero);
+
+    private static ChatMessageItem Message(
+        string body = "hello",
+        bool recalled = false,
+        MessageDeliveryState state = MessageDeliveryState.Sent,
+        ChatAttachmentPreview? attachment = null)
+        => new()
+        {
+            MessageId = Guid.CreateVersion7(),
+            RoomId = s_roomId,
+            RoomSeq = 1,
+            SenderId = Guid.CreateVersion7(),
+            SenderName = "An",
+            Body = body,
+            IsRecalled = recalled,
+            DeliveryState = state,
+            Attachment = attachment,
+            CreatedAtUtc = s_sent,
+        };
+
+    [Fact]
+    public void Show_FillsEveryFieldAndOpens()
+    {
+        LocalizationService loc = new();
+        MessageDetailsModalViewModel vm = new(loc, _ => "Team");
+        List<string?> raised = [];
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        vm.Show(Message());
+
+        Assert.True(vm.IsOpen);
+        Assert.Equal("An", vm.SenderName);
+        Assert.Equal("Team", vm.RoomTitle);
+        Assert.Equal(s_sent.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture), vm.SentAt);
+        Assert.Equal(loc.MessageStatusDelivered, vm.Status);
+        Assert.Equal("hello", vm.Body);
+        Assert.Equal(nameof(MessageDetailsModalViewModel.IsOpen), raised[^1]);
+        Assert.Equal(5, raised.IndexOf(nameof(MessageDetailsModalViewModel.IsOpen)));
+    }
+
+    [Fact]
+    public void Show_UsesTheResolverForTheMessageRoom()
+    {
+        List<Guid> asked = [];
+        MessageDetailsModalViewModel vm = new(new LocalizationService(), id =>
+        {
+            asked.Add(id);
+            return "Resolved";
+        });
+
+        vm.Show(Message());
+
+        Assert.Equal([s_roomId], asked);
+        Assert.Equal("Resolved", vm.RoomTitle);
+    }
+
+    [Fact]
+    public void Show_SeenMessage_ShowsSeenStatus()
+    {
+        LocalizationService loc = new();
+        MessageDetailsModalViewModel vm = new(loc, _ => "Team");
+
+        vm.Show(Message(state: MessageDeliveryState.Seen));
+
+        Assert.Equal(loc.MessageStatusSeen, vm.Status);
+    }
+
+    [Fact]
+    public void Show_RecalledMessage_ShowsTheTombstone()
+    {
+        LocalizationService loc = new();
+        MessageDetailsModalViewModel vm = new(loc, _ => "Team");
+
+        vm.Show(Message(body: string.Empty, recalled: true));
+
+        Assert.Equal(loc.Get("MessageRecalledTombstone"), vm.Body);
+    }
+
+    [Fact]
+    public void Show_AttachmentOnlyMessage_ShowsTheFileName()
+    {
+        MessageDetailsModalViewModel vm = new(new LocalizationService(), _ => "Team");
+
+        vm.Show(Message(body: " ", attachment: new ChatAttachmentPreview { FileName = "report.pdf", FileSizeLabel = "1 KB", PreviewTitle = "report", PreviewSummary = "pdf" }));
+
+        Assert.Equal("report.pdf", vm.Body);
+    }
+
+    [Fact]
+    public void Close_HidesTheModalAndKeepsTheFields()
+    {
+        MessageDetailsModalViewModel vm = new(new LocalizationService(), _ => "Team");
+        vm.Show(Message());
+
+        vm.CloseCommand.Execute(null);
+
+        Assert.False(vm.IsOpen);
+        Assert.Equal("An", vm.SenderName);
+        Assert.Equal("hello", vm.Body);
+    }
+}

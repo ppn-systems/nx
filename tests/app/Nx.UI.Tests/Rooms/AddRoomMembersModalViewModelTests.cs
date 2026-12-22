@@ -1,0 +1,187 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using NSubstitute;
+using Nx.Contracts.Common;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Rooms;
+using Xunit;
+
+namespace Nx.UI.Tests.Rooms;
+
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "NSubstitute doubles hold no unmanaged resources.")]
+public sealed class AddRoomMembersModalViewModelTests
+{
+    private static readonly Guid s_self = Guid.Parse("01930000-0000-7000-8000-00000000b001");
+    private static readonly Guid s_joined = Guid.Parse("01930000-0000-7000-8000-00000000b002");
+    private static readonly Guid s_free = Guid.Parse("01930000-0000-7000-8000-00000000b003");
+    private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-00000000b0ff");
+
+    private sealed class Harness
+    {
+        public IWorkspaceSession Session { get; } = Substitute.For<IWorkspaceSession>();
+
+        public bool CanOpen { get; set; } = true;
+
+        public Guid RoomId { get; set; } = s_room;
+
+        public int MembersAddedCalls { get; private set; }
+
+        public AddRoomMembersModalViewModel Vm { get; }
+
+        public Harness()
+        {
+            _ = this.Session.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).Returns(
+                [
+                    new ConversationMemberItem { MemberId = s_self, DisplayName = "Me" },
+                    new ConversationMemberItem { MemberId = s_joined, DisplayName = "Joined Person" },
+                    new ConversationMemberItem { MemberId = s_free, DisplayName = "Nguyễn Văn Tùng" },
+                ]);
+            this.Vm = new AddRoomMembersModalViewModel(
+                this.Session,
+                new LocalizationService(),
+                () => this.CanOpen,
+                () => this.RoomId,
+                () => s_self,
+                () => [new ConversationMemberItem { MemberId = s_joined, DisplayName = "Joined Person" }],
+                _ =>
+                {
+                    this.MembersAddedCalls++;
+                    return Task.CompletedTask;
+                });
+        }
+
+        public async Task OpenAsync() => await this.Vm.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Open_WhenCanOpenIsFalse_DoesNothing()
+    {
+        Harness h = new() { CanOpen = false };
+        await h.OpenAsync();
+
+        Assert.False(h.Vm.IsOpen);
+        _ = await h.Session.DidNotReceive().LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Open_ListsColleaguesWithoutSelfAndMarksJoinedAsNotSelectable()
+    {
+        Harness h = new();
+        await h.OpenAsync();
+
+        Assert.True(h.Vm.IsOpen);
+        Assert.Equal(2, h.Vm.Candidates.Count);
+        AddMemberCandidateViewModel joined = h.Vm.Candidates.Single(c => c.MemberId == s_joined);
+        AddMemberCandidateViewModel free = h.Vm.Candidates.Single(c => c.MemberId == s_free);
+        Assert.True(joined.IsAlreadyJoined);
+        Assert.False(joined.CanSelect);
+        Assert.False(free.IsAlreadyJoined);
+        Assert.True(free.CanSelect);
+        Assert.Equal(0, h.Vm.SelectedCount);
+    }
+
+    [Fact]
+    public async Task SearchQuery_FiltersCandidatesIgnoringDiacritics()
+    {
+        Harness h = new();
+        await h.OpenAsync();
+
+        h.Vm.SearchQuery = "tung";
+
+        _ = Assert.Single(h.Vm.Candidates);
+        Assert.Equal(s_free, h.Vm.Candidates[0].MemberId);
+    }
+
+    [Fact]
+    public async Task SelectingCandidate_UpdatesSelectedCountAndCanConfirm()
+    {
+        Harness h = new();
+        await h.OpenAsync();
+        Assert.False(h.Vm.CanConfirm);
+
+        h.Vm.Candidates.Single(c => c.MemberId == s_free).IsSelected = true;
+
+        Assert.Equal(1, h.Vm.SelectedCount);
+        Assert.True(h.Vm.CanConfirm);
+    }
+
+    [Fact]
+    public async Task Confirm_WithoutSelection_ClosesWithoutServerCall()
+    {
+        Harness h = new();
+        await h.OpenAsync();
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.False(h.Vm.IsOpen);
+        _ = await h.Session.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
+        Assert.Equal(0, h.MembersAddedCalls);
+    }
+
+    [Fact]
+    public async Task Confirm_Success_SendsSelectedIdsThenInvokesOnMembersAdded()
+    {
+        Harness h = new();
+        int callsWhenSessionReturned = -1;
+        _ = h.Session.AddRoomMembersAsync(s_room, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                callsWhenSessionReturned = h.MembersAddedCalls;
+                return Task.FromResult(OpStatus.Ok);
+            });
+        await h.OpenAsync();
+        h.Vm.Candidates.Single(c => c.MemberId == s_free).IsSelected = true;
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, callsWhenSessionReturned);
+        Assert.Equal(1, h.MembersAddedCalls);
+        Assert.False(h.Vm.IsOpen);
+        _ = await h.Session.Received(1).AddRoomMembersAsync(
+            s_room,
+            Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 1 && ids[0] == s_free),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Confirm_Failure_ClosesAndSkipsOnMembersAdded()
+    {
+        Harness h = new();
+        _ = h.Session.AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(OpStatus.Forbidden);
+        await h.OpenAsync();
+        h.Vm.Candidates.Single(c => c.MemberId == s_free).IsSelected = true;
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.False(h.Vm.IsOpen);
+        Assert.Equal(0, h.MembersAddedCalls);
+    }
+
+    [Fact]
+    public async Task Confirm_WithEmptyRoomId_Closes()
+    {
+        Harness h = new();
+        await h.OpenAsync();
+        h.Vm.Candidates.Single(c => c.MemberId == s_free).IsSelected = true;
+        h.RoomId = Guid.Empty;
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.False(h.Vm.IsOpen);
+        _ = await h.Session.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
+    }
+}
