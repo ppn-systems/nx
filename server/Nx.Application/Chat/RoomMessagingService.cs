@@ -17,7 +17,6 @@ using Nx.Application.Internal;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
-using Nx.Contracts.Storage;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -34,7 +33,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
     private readonly IRoomTimelineStore _timelineStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IChatRealtimeNotifier _chatNotifier;
-    private readonly IStorageObjectStore? _storageStore;
+    private readonly MessageAttachmentResolver _attachments;
     private readonly IRoomSendPrecheckStore _sendPrecheckStore;
     private readonly IOrganizationStore? _organizations;
     private readonly IRoomPresenceNotifier? _presence;
@@ -70,7 +69,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
         _chatNotifier = chatNotifier;
         _time = time;
         _logger = logger;
-        _storageStore = storageStore;
+        _attachments = new MessageAttachmentResolver(roomAccessStore, storageStore, time);
         _sendPrecheckStore = sendPrecheckStore;
         _organizations = organizations;
         _presence = presence;
@@ -187,109 +186,13 @@ public sealed class RoomMessagingService : IRoomMessagingService
             }
         }
 
-        StorageObjectRecord? attachmentObj = null;
-        if (command.AttachmentObjectId is { IsEmpty: false } attachmentId)
+        MessageAttachmentResolution attachment = await _attachments.ResolveAsync(context, command, ct).ConfigureAwait(false);
+        if (attachment.Status != OpStatus.Ok)
         {
-            if (_storageStore is null)
-            {
-                return new SendMessageResult { Status = OpStatus.Invalid };
-            }
-
-            StorageObjectRecord? referenced = await _storageStore
-                .GetObjectAsync(context.OrganizationId, attachmentId, ct)
-                .ConfigureAwait(false);
-
-            // A retry of a send that already committed is resolved by the append dedupe; it must never clone or authorize anything again.
-            bool alreadySent = referenced is not null
-                && await _storageStore
-                    .IsClientMessageAlreadySentAsync(context.OrganizationId, context.MemberId, command.ClientMessageId, ct)
-                    .ConfigureAwait(false);
-            bool referencedByMessage = !alreadySent
-                && referenced is { RoomId: { } ownRoomId }
-                && ownRoomId == command.RoomId
-                && await _storageStore.IsObjectReferencedByMessageAsync(context.OrganizationId, referenced.Id, ct).ConfigureAwait(false);
-            if (!alreadySent && referenced is { RoomId: { } sourceRoomId } && (sourceRoomId != command.RoomId || referencedByMessage))
-            {
-                // A different room's object is a forward candidate: authorize against the source room before anything is written.
-                RoomWithMembership? source = await _roomAccessStore
-                    .GetRoomWithMembershipAsync(context.OrganizationId, sourceRoomId, context.MemberId, ct)
-                    .ConfigureAwait(false);
-                RoomRecord? sourceRoom = source?.Room;
-                RoomMemberRecord? sourceMembership = source?.Membership;
-
-                AttachmentForwardDecision decision = AttachmentForwardPolicy.Evaluate(new AttachmentForwardFacts(
-                    context.OrganizationId,
-                    referenced,
-                    command.RoomId,
-                    sourceRoom is not null,
-                    sourceMembership is not null,
-                    sourceRoom?.IsSharingBlocked ?? false,
-                    referencedByMessage));
-                OpStatus? refusal = decision switch
-                {
-                    AttachmentForwardDecision.Allowed => null,
-                    AttachmentForwardDecision.ObjectUnavailable
-                        or AttachmentForwardDecision.SourceRoomUnavailable
-                        or AttachmentForwardDecision.SourceNotMember => OpStatus.NotFound,
-                    AttachmentForwardDecision.SourceSharingBlocked => OpStatus.Forbidden,
-                    AttachmentForwardDecision.NotAForward => OpStatus.Invalid,
-                    AttachmentForwardDecision.WrongPurpose => OpStatus.Invalid,
-                    _ => OpStatus.Invalid,
-                };
-                if (refusal is { } refusedStatus)
-                {
-                    return new SendMessageResult { Status = refusedStatus };
-                }
-
-                // The clone id is the client message id, so an idempotent retry reuses the same clone row.
-                StorageObjectId cloneId = new(command.ClientMessageId);
-                _ = await _storageStore
-                    .CloneCommittedObjectAsync(
-                        context.OrganizationId,
-                        referenced.Id,
-                        cloneId,
-                        command.RoomId,
-                        context.MemberId,
-                        _time.GetUtcNow(),
-                        ct)
-                    .ConfigureAwait(false);
-                StorageObjectRecord? clone = await _storageStore
-                    .GetObjectAsync(context.OrganizationId, cloneId, ct)
-                    .ConfigureAwait(false);
-                if (clone is null
-                    || clone.RoomId != command.RoomId
-                    || clone.Status != StorageObjectStatus.Committed
-                    || clone.Purpose != StorageObjectPurpose.ChatAttachment
-                    || !string.Equals(clone.ObjectKey, referenced.ObjectKey, StringComparison.Ordinal))
-                {
-                    return new SendMessageResult { Status = OpStatus.Invalid };
-                }
-
-                attachmentObj = clone;
-            }
-            else if (alreadySent)
-            {
-                attachmentObj = referenced;
-            }
-            else if (referenced is null)
-            {
-                // A missing row and another organization's row are indistinguishable here (organization-scoped lookup) and never confirm existence.
-                return new SendMessageResult { Status = OpStatus.NotFound };
-            }
-            else
-            {
-                if (referenced.Purpose == StorageObjectPurpose.OmniMedia
-                    || !StorageDomainPolicy.IsValidCommittedObject(
-                        referenced,
-                        StorageObjectPurpose.ChatAttachment,
-                        command.RoomId))
-                {
-                    return new SendMessageResult { Status = OpStatus.Invalid };
-                }
-
-                attachmentObj = referenced;
-            }
+            return new SendMessageResult { Status = attachment.Status };
         }
+
+        StorageObjectRecord? attachmentObj = attachment.Attachment;
 
         string effectiveBody = string.IsNullOrWhiteSpace(command.Body) && attachmentObj is not null
             ? attachmentObj.OriginalFileName
@@ -322,20 +225,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
         if (appendResult.Status != ChatStoreAppendStatus.Appended
             && appendResult.Status != ChatStoreAppendStatus.Duplicate)
         {
-            // Appended and Duplicate never reach this switch (the enclosing guard); the discard arm covers them and any future status.
-#pragma warning disable IDE0072
-            OpStatus mapped = appendResult.Status switch
-            {
-                ChatStoreAppendStatus.RoomNotFound => OpStatus.NotFound,
-                ChatStoreAppendStatus.NotMember => ChatDomainPolicy.ResolveNonMemberStatus(room.Kind),
-                ChatStoreAppendStatus.RoomArchived => OpStatus.Forbidden,
-                ChatStoreAppendStatus.PostForbidden => OpStatus.Forbidden,
-                ChatStoreAppendStatus.InvalidReplyTarget => OpStatus.Invalid,
-                _ => OpStatus.Invalid,
-            };
-#pragma warning restore IDE0072
-
-            return new SendMessageResult { Status = mapped };
+            return new SendMessageResult { Status = MapAppendFailure(appendResult.Status, room.Kind) };
         }
 
         MessageRecord committed = appendResult.Message!;
@@ -427,6 +317,22 @@ public sealed class RoomMessagingService : IRoomMessagingService
         }
 
         return OpStatus.Ok;
+    }
+
+    private static OpStatus MapAppendFailure(ChatStoreAppendStatus status, RoomKind roomKind)
+    {
+        // Appended and Duplicate never reach this switch (the caller's guard); the discard arm covers them and any future status.
+#pragma warning disable IDE0072
+        return status switch
+        {
+            ChatStoreAppendStatus.RoomNotFound => OpStatus.NotFound,
+            ChatStoreAppendStatus.NotMember => ChatDomainPolicy.ResolveNonMemberStatus(roomKind),
+            ChatStoreAppendStatus.RoomArchived => OpStatus.Forbidden,
+            ChatStoreAppendStatus.PostForbidden => OpStatus.Forbidden,
+            ChatStoreAppendStatus.InvalidReplyTarget => OpStatus.Invalid,
+            _ => OpStatus.Invalid,
+        };
+#pragma warning restore IDE0072
     }
 
     private bool CanPublishReadReceipt(RoomRecord room)

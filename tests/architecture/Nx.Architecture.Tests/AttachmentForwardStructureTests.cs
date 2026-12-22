@@ -59,11 +59,11 @@ public sealed class AttachmentForwardStructureTests
     public void ForwardPath_IsNotTextOnlyAndServiceUsesPolicy()
     {
         string timeline = Read("ui", "Nx.UI.ViewModels", "Workspace", "WorkspaceViewModel.Timeline.cs");
-        string messaging = Read("server", "Nx.Application", "Chat", "RoomMessagingService.cs");
+        string resolver = Read("server", "Nx.Application", "Chat", "MessageAttachmentResolver.cs");
 
         Assert.DoesNotContain("sourceMessage.Attachment?.FileName ?? string.Empty", timeline, StringComparison.Ordinal);
         Assert.Contains("ForwardAttachmentMessageAsync", timeline, StringComparison.Ordinal);
-        Assert.Contains("AttachmentForwardPolicy.Evaluate", messaging, StringComparison.Ordinal);
+        Assert.Contains("AttachmentForwardPolicy.Evaluate", resolver, StringComparison.Ordinal);
     }
 
     [Fact]
