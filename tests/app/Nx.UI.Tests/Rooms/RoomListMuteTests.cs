@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Nx.UI.Tests.Rooms;
 
-public sealed class RoomStateCacheMuteTests
+public sealed class RoomListMuteTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 19, 9, 0, 0, TimeSpan.Zero);
 
@@ -27,14 +27,14 @@ public sealed class RoomStateCacheMuteTests
         LastMessagePreview = "xin chao",
     };
 
-    /// <summary>The cache is internal to the view-model assembly; tests reach it through its public store interface plus reflection for seeding.</summary>
+    /// <summary>The room list is internal to the view-model assembly; tests reach it through its public store interface plus reflection for seeding.</summary>
     private sealed class CacheHandle
     {
-        private static readonly Type s_type = typeof(WorkspaceViewModel).Assembly.GetType("Nx.UI.ViewModels.Workspace.RoomStateCache", throwOnError: true)!;
+        private static readonly Type s_type = typeof(WorkspaceViewModel).Assembly.GetType("Nx.UI.ViewModels.Workspace.State.RoomList", throwOnError: true)!;
         private readonly object _cache = Activator.CreateInstance(s_type, nonPublic: true)!;
 
         public CacheHandle(ConversationRoomItem[] rooms)
-            => _ = s_type.GetMethod("ReplaceMetadata")!.Invoke(_cache, [rooms, new List<QuickReplyTemplate>()]);
+            => _ = s_type.GetMethod("Replace")!.Invoke(_cache, [rooms]);
 
         public IReadOnlyList<ConversationRoomItem> Rooms => (IReadOnlyList<ConversationRoomItem>)s_type.GetProperty("Rooms")!.GetValue(_cache)!;
 

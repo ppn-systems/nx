@@ -7,13 +7,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.State;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 
 /// <summary>Saves, reveals and opens attachments; does nothing in a room that blocks sharing.</summary>
 internal sealed class AttachmentActions(
     IWorkspaceSession session,
-    RoomStateCache cache,
+    RoomSideSets cache,
     ActiveRoomViewModel room,
     IFilePickerService filePicker,
     IVideoPlaybackService? videoPlayback)
