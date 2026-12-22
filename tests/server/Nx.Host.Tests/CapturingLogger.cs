@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 
 namespace Nx.Host.Tests;
@@ -20,7 +21,8 @@ internal sealed class CapturingLogger : ILogger
 
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
     {
-        string message = "[" + logLevel + "] " + formatter(state, exception);
+        string message = DateTimeOffset.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)
+            + " [" + logLevel + "] " + formatter(state, exception);
         if (exception is not null)
         {
             message += Environment.NewLine + exception;
