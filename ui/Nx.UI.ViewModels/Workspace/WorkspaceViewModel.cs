@@ -542,11 +542,19 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         return (applied, openBefore);
     }
 
-    // An overseen room is never in the member's own list, so no list can say it is gone.
+    // An overseen room is never in the member's own list, so no list can say it is gone. The viewer can still show one.
     private IReadOnlyList<ConversationRoomItem> WithOverseenRoom(IReadOnlyList<ConversationRoomItem> rooms)
-        => _cache.FindRoom(this.Room.ActiveRoomId) is { IsOverseeReadOnly: true } open && !rooms.Any(r => r.RoomId == open.RoomId)
-            ? [open, .. rooms]
-            : rooms;
+    {
+        foreach (Guid roomId in (ReadOnlySpan<Guid>)[this.Room.ActiveRoomId, this.MessageTimeline.PhotoViewerRoomId])
+        {
+            if (_cache.FindRoom(roomId) is { IsOverseeReadOnly: true } open && !rooms.Any(r => r.RoomId == open.RoomId))
+            {
+                rooms = [open, .. rooms];
+            }
+        }
+
+        return rooms;
+    }
 
     private void OnSessionOmnichannelConversationGone(Guid roomId)
         => _dispatcher.Post(() =>
@@ -756,6 +764,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             }
 
             _cache.SetRoomMessages(roomId, loaded);
+            if (!_session.LastMessageLoadFailed(roomId))
+            {
+                this.MessageTimeline.PhotoViewerPageLoaded(roomId, loaded);
+            }
         }
         else if (cacheOnly)
         {
@@ -830,6 +842,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     private void OnConversationListRefreshed()
     {
+        // Every way a room goes ends here; the viewer of that room closes, whichever room is shown.
+        this.MessageTimeline.RefreshPhotoViewer();
+
         // A phone showing the list has no selected row, or tapping the room left behind would do nothing.
         if (this.Navigation.IsCompactLayout && !this.Navigation.IsMobileConversationOpen)
         {
@@ -1026,7 +1041,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.MessageTimeline.History.SetRoom(null);
         this.MessageTimeline.SharedMedia.Rebuild(Guid.Empty);
         this.MessageTimeline.InChatSearch.Reset();
-        this.MessageTimeline.PhotoViewer.IsOpen = false;
         this.MessageTimeline.TimelineEntries.Clear();
         this.MessageComposer.Autocomplete.ChannelMentionPicker.SetConversation(Guid.Empty);
     }
@@ -1349,6 +1363,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         _cache.DropKept(room.RoomId);
         _cache.SetRoomMessages(room.RoomId, []);
+        this.MessageTimeline.WithdrawPhotos(room.RoomId);
         this.MessageTimeline.RebuildTimeline(room);
         this.MessageTimeline.SharedMedia.Rebuild(room.RoomId);
     }

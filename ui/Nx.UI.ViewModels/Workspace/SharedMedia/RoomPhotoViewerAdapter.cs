@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
@@ -15,8 +16,11 @@ using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 
-/// <summary>Builds the photo-viewer filmstrip of the active room and serves the viewer's download, like, share, copy and save callbacks.</summary>
-public sealed class RoomPhotoViewerAdapter
+/// <summary>
+/// Builds the photo-viewer filmstrip of the active room and serves the viewer's download, like, share, copy and save
+/// callbacks, all of them for the room it was opened from: the viewer can stay open while another room is shown.
+/// </summary>
+public sealed class RoomPhotoViewerAdapter : IDisposable
 {
     private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
@@ -29,7 +33,9 @@ public sealed class RoomPhotoViewerAdapter
     private readonly ActionNotice _notice;
     private readonly Action<ChatMessageItem> _share;
     private readonly Func<Guid, bool> _isRoomBlocked;
-    private Guid _viewerRoomId;
+    private readonly Func<Guid, bool> _isRoomGone;
+    private readonly IUIDispatcher _dispatcher;
+    private ITimer? _expiry;
 
     /// <summary>Creates the adapter and the <see cref="PhotoViewerViewModel"/> wired to its callbacks.</summary>
     public RoomPhotoViewerAdapter(
@@ -43,7 +49,9 @@ public sealed class RoomPhotoViewerAdapter
         Action<Guid, Guid, IReadOnlyList<ReactionSummaryItem>> reactionsToggled,
         Action<ChatMessageItem> share,
         ActionNotice notice,
-        Func<Guid, bool> isRoomBlocked)
+        Func<Guid, bool> isRoomBlocked,
+        Func<Guid, bool> isRoomGone,
+        IUIDispatcher dispatcher)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -55,7 +63,11 @@ public sealed class RoomPhotoViewerAdapter
         ArgumentNullException.ThrowIfNull(share);
         ArgumentNullException.ThrowIfNull(notice);
         ArgumentNullException.ThrowIfNull(isRoomBlocked);
+        ArgumentNullException.ThrowIfNull(isRoomGone);
+        ArgumentNullException.ThrowIfNull(dispatcher);
         _isRoomBlocked = isRoomBlocked;
+        _isRoomGone = isRoomGone;
+        _dispatcher = dispatcher;
         _session = session;
         _loc = localization;
         _time = time;
@@ -68,15 +80,18 @@ public sealed class RoomPhotoViewerAdapter
         _notice = notice;
         this.Viewer = new PhotoViewerViewModel(
             localization,
-            this.DownloadBytesAsync,
+            this.LoadPhotoAsync,
             this.ToggleLikeAsync,
-            this.ShareMessage,
+            this.ShareFromViewer,
             this.CopyFromViewerAsync,
             this.SaveAsync);
     }
 
     /// <summary>Dark Zalo-style Photo Viewer controller for inspecting conversation images.</summary>
     public PhotoViewerViewModel Viewer { get; }
+
+    // The room the pictures of the viewer are of.
+    internal Guid ViewerRoomId { get; private set; }
 
     /// <summary>Opens the Photo Viewer focused on the image attached to <paramref name="targetMessageId"/>.</summary>
     public void Open(Guid targetMessageId)
@@ -87,8 +102,8 @@ public sealed class RoomPhotoViewerAdapter
             return;
         }
 
-        Guid previousRoomId = _viewerRoomId;
-        _viewerRoomId = room.RoomId;
+        Guid previousRoomId = this.ViewerRoomId;
+        this.ViewerRoomId = room.RoomId;
         this.Viewer.IsSharingBlocked = IsBlocked(room);
         DateTimeOffset nowUtc = _time.GetUtcNow();
         DateTime localToday = nowUtc.ToLocalTime().Date;
@@ -97,7 +112,7 @@ public sealed class RoomPhotoViewerAdapter
         for (int i = 0; i < messages.Count; i++)
         {
             ChatMessageItem msg = messages[i];
-            if (msg.IsRecalled || msg.Attachment is not { IsImage: true } att)
+            if (msg.IsRecalled || msg.Attachment is not { IsImage: true } att || this.IsExpired(msg.ExpiresAtUtc))
             {
                 continue;
             }
@@ -137,27 +152,167 @@ public sealed class RoomPhotoViewerAdapter
                 att.ImageBytes,
                 likeCount,
                 likedByMe,
-                this.Viewer.SelectPhotoById));
+                this.Viewer.SelectPhotoById)
+            {
+                RoomSeq = msg.RoomSeq,
+                ExpiresAtUtc = msg.ExpiresAtUtc,
+            });
         }
 
         if (photos.Count > 0)
         {
             this.Viewer.Open(room.Title, photos, targetMessageId);
+            this.WatchExpiry();
         }
         else
         {
             // The viewer, if open, still shows the pictures of the room before.
-            _viewerRoomId = previousRoomId;
+            this.ViewerRoomId = previousRoomId;
             this.RefreshSharingBlocked();
         }
     }
 
     /// <summary>Re-reads the sharing flag of the room the viewer was opened from, which need not be the one shown now.</summary>
-    public void RefreshSharingBlocked() => this.Viewer.IsSharingBlocked = _isRoomBlocked(_viewerRoomId);
+    public void RefreshSharingBlocked() => this.Viewer.IsSharingBlocked = _isRoomBlocked(this.ViewerRoomId);
 
-    private async Task<byte[]?> DownloadBytesAsync(Guid messageId)
+    // What the timeline holds now: recalled and expired pictures leave the viewer; with its room gone it closes.
+    internal void Refresh()
     {
-        if (_messagesOf(_room.ActiveRoomId) is not { } messages)
+        if (!this.Viewer.IsOpen)
+        {
+            return;
+        }
+
+        if (_isRoomGone(this.ViewerRoomId))
+        {
+            this.Viewer.Withdraw(static _ => true);
+            return;
+        }
+
+        List<ChatMessageItem>? messages = _messagesOf(this.ViewerRoomId);
+        this.Viewer.Withdraw(photo => this.IsGone(photo, messages?.Find(m => m.MessageId == photo.MessageId)));
+        this.WatchExpiry();
+    }
+
+    // Removed on this device.
+    internal void Withdraw(Guid roomId, Guid messageId)
+    {
+        if (roomId == this.ViewerRoomId)
+        {
+            this.Viewer.Withdraw(photo => photo.MessageId == messageId);
+        }
+    }
+
+    // The history of the room was cleared.
+    internal void WithdrawAll(Guid roomId)
+    {
+        if (roomId == this.ViewerRoomId)
+        {
+            this.Viewer.Withdraw(static _ => true);
+        }
+    }
+
+    // A page of the room was loaded from the server: what it spans and the room no longer holds is gone.
+    internal void PageLoaded(Guid roomId, IReadOnlyList<ChatMessageItem> page)
+    {
+        if (roomId != this.ViewerRoomId || !this.Viewer.IsOpen)
+        {
+            return;
+        }
+
+        long oldest = long.MaxValue;
+        for (int i = 0; i < page.Count; i++)
+        {
+            if (page[i].RoomSeq != 0)
+            {
+                oldest = Math.Min(oldest, page[i].RoomSeq);
+            }
+        }
+
+        if (_messagesOf(roomId) is { } messages)
+        {
+            this.Viewer.Withdraw(photo => photo.RoomSeq >= oldest && !messages.Exists(m => m.MessageId == photo.MessageId));
+        }
+
+        this.Refresh();
+    }
+
+    /// <summary>Closes the viewer: its workspace ends.</summary>
+    public void Dispose()
+    {
+        _expiry?.Dispose();
+        _expiry = null;
+        this.Viewer.Withdraw(static _ => true);
+        this.Viewer.IsOpen = false;
+    }
+
+    private bool IsExpired(DateTimeOffset? end) => end is { } at && at <= _time.GetUtcNow();
+
+    // A row that is not held says nothing: the cache of a room that is not shown can be dropped.
+    private bool IsGone(PhotoFilmstripItemViewModel photo, ChatMessageItem? row)
+    {
+        photo.ExpiresAtUtc = row?.ExpiresAtUtc ?? photo.ExpiresAtUtc;
+        return photo.IsWithdrawn
+            || this.IsExpired(photo.ExpiresAtUtc)
+            || row is { IsRecalled: true } or { Attachment: not { IsImage: true } };
+    }
+
+    private bool IsGone(PhotoFilmstripItemViewModel photo, Guid roomId)
+        => this.IsGone(photo, _messagesOf(roomId)?.Find(m => m.MessageId == photo.MessageId));
+
+    // No push says that a disappearing message ended: the viewer looks again when the next one does.
+    private void WatchExpiry()
+    {
+        _expiry?.Dispose();
+        _expiry = null;
+        DateTimeOffset? next = null;
+        foreach (PhotoFilmstripItemViewModel photo in this.Viewer.AllPhotos)
+        {
+            if (photo.ExpiresAtUtc is { } end && (next is null || end < next))
+            {
+                next = end;
+            }
+        }
+
+        if (this.Viewer.IsOpen && next is { } at)
+        {
+            TimeSpan due = at - _time.GetUtcNow();
+            due = due < TimeSpan.Zero ? TimeSpan.Zero : due > TimeSpan.FromDays(1) ? TimeSpan.FromDays(1) : due;
+            _expiry = _time.CreateTimer(_ => _dispatcher.Post(this.Refresh), null, due, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private async Task<byte[]?> LoadPhotoAsync(PhotoFilmstripItemViewModel photo)
+    {
+        Guid roomId = this.ViewerRoomId;
+        (byte[]? bytes, string failure) = await AttachmentFetch
+            .RunAsync(
+                async () => await this.DownloadBytesAsync(roomId, photo.MessageId).ConfigureAwait(true)
+                    ?? await this.ObjectBytesAsync(photo.ObjectId).ConfigureAwait(true),
+                -1,
+                _session,
+                _loc)
+            .ConfigureAwait(true);
+        if (this.IsGone(photo, roomId))
+        {
+            return null;
+        }
+
+        if (bytes is null && this.Viewer.IsOpen && ReferenceEquals(this.Viewer.SelectedPhoto, photo))
+        {
+            this.Viewer.Notice.Show(failure);
+        }
+
+        return bytes;
+    }
+
+    private async Task<byte[]?> ObjectBytesAsync(Guid objectId)
+        => await _session.TryReadCachedObjectBytesAsync(objectId).ConfigureAwait(true)
+            ?? await _session.DownloadObjectBytesAsync(objectId).ConfigureAwait(true);
+
+    private async Task<byte[]?> DownloadBytesAsync(Guid roomId, Guid messageId)
+    {
+        if (_messagesOf(roomId) is not { } messages)
         {
             return null;
         }
@@ -180,8 +335,7 @@ public sealed class RoomPhotoViewerAdapter
                 return null;
             }
 
-            byte[]? downloaded = await _session.TryReadCachedObjectBytesAsync(att.ObjectId).ConfigureAwait(true)
-                ?? await _session.DownloadObjectBytesAsync(att.ObjectId).ConfigureAwait(true);
+            byte[]? downloaded = await this.ObjectBytesAsync(att.ObjectId).ConfigureAwait(true);
             if (downloaded is { Length: > 0 })
             {
                 messages[i] = msg with { Attachment = att with { ImageBytes = downloaded } };
@@ -193,28 +347,31 @@ public sealed class RoomPhotoViewerAdapter
         return null;
     }
 
-    private async Task<(int Count, bool LikedByMe)> ToggleLikeAsync(Guid messageId)
+    // Null when the like was not done.
+    private async Task<(int Count, bool LikedByMe)?> ToggleLikeAsync(PhotoFilmstripItemViewModel photo)
     {
-        Guid roomId = _room.ActiveRoomId;
-        if (roomId == Guid.Empty)
+        this.Refresh();
+        Guid roomId = this.ViewerRoomId;
+        if (this.IsGone(photo, roomId))
         {
-            return (0, false);
+            return null;
         }
 
-        (bool done, (OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions) answer) = await _notice
-            .RunAsync(() => _session.ToggleReactionAsync(roomId, messageId, "👍"), static a => a.Status)
+        // Told where the member is when the answer comes, so it is collected apart first.
+        ActionNotice attempt = new(_loc);
+        this.Viewer.Notice.Show(string.Empty);
+        (bool done, (OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions) answer) = await attempt
+            .RunAsync(() => _session.ToggleReactionAsync(roomId, photo.MessageId, "👍"), static a => a.Status)
             .ConfigureAwait(true);
         if (!done)
         {
-            return LikeOf(this.ReactionsOf(roomId, messageId));
+            this.NoticeFor(fromViewer: true).Show(attempt.Text);
+            return null;
         }
 
-        _reactionsToggled(roomId, messageId, answer.Reactions);
+        _reactionsToggled(roomId, photo.MessageId, answer.Reactions);
         return LikeOf(answer.Reactions);
     }
-
-    private IReadOnlyList<ReactionSummaryItem> ReactionsOf(Guid roomId, Guid messageId)
-        => _messagesOf(roomId)?.Find(m => m.MessageId == messageId)?.Reactions ?? [];
 
     private static (int Count, bool LikedByMe) LikeOf(IReadOnlyList<ReactionSummaryItem> reactions)
     {
@@ -232,22 +389,39 @@ public sealed class RoomPhotoViewerAdapter
     private static bool IsBlocked(ConversationRoomItem? room)
         => room is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true };
 
-    /// <summary>Opens the forward flow for the message with <paramref name="messageId"/> unless the room blocks sharing.</summary>
+    /// <summary>Opens the forward flow for a message of the active room unless the room blocks sharing.</summary>
     public void ShareMessage(Guid messageId)
     {
-        if (IsBlocked(_room.ActiveRoom) || _messagesOf(_room.ActiveRoomId) is not { } messages)
+        if (!IsBlocked(_room.ActiveRoom))
+        {
+            _ = this.TryShare(_room.ActiveRoomId, messageId);
+        }
+    }
+
+    private void ShareFromViewer(PhotoFilmstripItemViewModel photo)
+    {
+        this.Refresh();
+        Guid roomId = this.ViewerRoomId;
+        if (this.IsGone(photo, roomId) || _isRoomBlocked(roomId))
         {
             return;
         }
 
-        for (int i = 0; i < messages.Count; i++)
+        if (!this.TryShare(roomId, photo.MessageId))
         {
-            if (messages[i].MessageId == messageId)
-            {
-                _share(messages[i]);
-                break;
-            }
+            this.NoticeFor(fromViewer: true).Show(_loc.AttachmentUnavailableNotice);
         }
+    }
+
+    private bool TryShare(Guid roomId, Guid messageId)
+    {
+        if (_messagesOf(roomId)?.Find(m => m.MessageId == messageId) is not { } message)
+        {
+            return false;
+        }
+
+        _share(message);
+        return true;
     }
 
     /// <summary>Copies the image of a message of the active room to the clipboard (no-op when blocked).</summary>
@@ -261,7 +435,7 @@ public sealed class RoomPhotoViewerAdapter
 
         _notice.Show(string.Empty);
         (byte[]? bytes, string failure) = await AttachmentFetch
-            .RunAsync(() => this.DownloadBytesAsync(messageId), -1, _session, _loc)
+            .RunAsync(() => this.DownloadBytesAsync(roomId, messageId), -1, _session, _loc)
             .ConfigureAwait(true);
         if (bytes is null)
         {
@@ -276,39 +450,41 @@ public sealed class RoomPhotoViewerAdapter
         }
     }
 
-    // The viewer stays open while another room is shown: its picture is found by object, never through the active room.
-    private async Task CopyFromViewerAsync(Guid objectId, byte[]? heldBytes)
+    // A picture can be withdrawn, or sharing blocked, while its bytes are on their way.
+    private async Task CopyFromViewerAsync(PhotoFilmstripItemViewModel photo)
     {
-        Guid roomId = _viewerRoomId;
-        if (_isRoomBlocked(roomId))
+        this.Refresh();
+        Guid roomId = this.ViewerRoomId;
+        if (this.IsGone(photo, roomId) || _isRoomBlocked(roomId))
         {
             return;
         }
 
         this.Viewer.Notice.Show(string.Empty);
-        byte[]? bytes = await this.ViewerBytesAsync(objectId, heldBytes).ConfigureAwait(true);
-        if (bytes is not null && !_isRoomBlocked(roomId))
+        byte[]? bytes = await this.ViewerBytesAsync(photo.ObjectId, photo.ImageBytes).ConfigureAwait(true);
+        if (bytes is not null && !this.IsGone(photo, roomId) && !_isRoomBlocked(roomId))
         {
             await this.WriteClipboardAsync(bytes, fromViewer: true).ConfigureAwait(true);
         }
     }
 
-    private async Task SaveAsync(Guid objectId, string fileName, byte[]? heldBytes)
+    private async Task SaveAsync(PhotoFilmstripItemViewModel photo)
     {
-        Guid roomId = _viewerRoomId;
-        if (_isRoomBlocked(roomId))
+        this.Refresh();
+        Guid roomId = this.ViewerRoomId;
+        if (this.IsGone(photo, roomId) || _isRoomBlocked(roomId))
         {
             return;
         }
 
         this.Viewer.Notice.Show(string.Empty);
-        byte[]? data = await this.ViewerBytesAsync(objectId, heldBytes).ConfigureAwait(true);
-        if (data is null || _isRoomBlocked(roomId))
+        byte[]? data = await this.ViewerBytesAsync(photo.ObjectId, photo.ImageBytes).ConfigureAwait(true);
+        if (data is null || this.IsGone(photo, roomId) || _isRoomBlocked(roomId))
         {
             return;
         }
 
-        if (!await TryAsync(() => _filePicker.SaveFileAsync(fileName, data)).ConfigureAwait(true))
+        if (!await TryAsync(() => _filePicker.SaveFileAsync(photo.FileName, data)).ConfigureAwait(true))
         {
             this.NoticeFor(fromViewer: true).Show(_loc.AttachmentSaveFailedNotice);
         }
@@ -328,8 +504,7 @@ public sealed class RoomPhotoViewerAdapter
         {
             (data, failure) = await AttachmentFetch
                 .RunAsync(
-                    async () => await _session.TryReadCachedObjectBytesAsync(objectId).ConfigureAwait(true)
-                        ?? await _session.DownloadObjectBytesAsync(objectId).ConfigureAwait(true),
+                    () => this.ObjectBytesAsync(objectId),
                     -1,
                     _session,
                     _loc)

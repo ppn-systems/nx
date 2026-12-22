@@ -142,7 +142,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             this.ApplyPhotoReactions,
             _forwarder.Open,
             actionBanner,
-            _room.IsRoomSharingBlocked);
+            _room.IsRoomSharingBlocked,
+            roomId => _cache.FindRoom(roomId) is null,
+            _dispatcher);
         this.PhotoViewer = _photoViewer.Viewer;
         room.TimelineInvalidated += this.RebuildTimeline;
         room.AvatarLoaded += this.ShowWelcomeAvatar;
@@ -165,6 +167,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     {
         _disposed = true;
         this.History.Dispose();
+        _photoViewer.Dispose();
     }
 
     // -1 when the message is no longer held: no local file then counts as whole.
@@ -286,6 +289,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
     internal void RebuildTimeline(ConversationRoomItem room)
     {
+        _photoViewer.Refresh();
+
         if (!_cache.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? messages) || messages is null)
         {
             this.TimelineEntries.Clear();
@@ -496,6 +501,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
         if (_cache.RemoveMessageLocal(roomId, messageId, _loc))
         {
+            _photoViewer.Withdraw(roomId, messageId);
             if (_room.ActiveRoomId == roomId && _cache.FindRoom(roomId) is { } open)
             {
                 this.RebuildTimeline(open);
@@ -624,6 +630,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             this.IsAtBottom,
             _loc);
 
+        _photoViewer.Refresh();
         this.ListInvalidated?.Invoke();
 
         if (isNewMessage && !message.IsMine && !isSuppressed)
@@ -686,6 +693,11 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     {
         // A reader at the end needs only the page; one reading further up keeps what is above it.
         int arrived = _cache.ApplyReloadedMessages(room.RoomId, held, loaded, fromLocalStore || !this.IsAtBottom, fromLocalStore, loadFailed);
+        if (!loadFailed && !fromLocalStore)
+        {
+            _photoViewer.PageLoaded(room.RoomId, loaded);
+        }
+
         this.RebuildTimeline(room);
         for (int i = 0; i < arrived; i++)
         {
@@ -722,6 +734,14 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     public void OpenPhotoViewer(Guid targetMessageId) => _photoViewer.Open(targetMessageId);
 
     internal void RefreshPhotoViewerSharing() => _photoViewer.RefreshSharingBlocked();
+
+    internal Guid PhotoViewerRoomId => _photoViewer.ViewerRoomId;
+
+    internal void RefreshPhotoViewer() => _photoViewer.Refresh();
+
+    internal void PhotoViewerPageLoaded(Guid roomId, IReadOnlyList<ChatMessageItem> page) => _photoViewer.PageLoaded(roomId, page);
+
+    internal void WithdrawPhotos(Guid roomId) => _photoViewer.WithdrawAll(roomId);
 
     /// <summary>Raised when the View should scroll the timeline to the bottom.</summary>
     public event Action? ScrollToBottomRequested;
