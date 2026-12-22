@@ -45,7 +45,7 @@ public sealed class PostgresMessageActionStore : IMessageActionStore
         {
             Guid jobId = Guid.CreateVersion7();
             object? inserted;
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.InsertReactionJob);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageActionSql.InsertReactionJob);
             Add(first, organizationId.Value);
             Add(first, conversationId);
             Add(first, jobId);
@@ -68,7 +68,7 @@ public sealed class PostgresMessageActionStore : IMessageActionStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetActionDispatch);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageActionSql.GetActionDispatch);
             Add(first, organizationId.Value);
             Add(first, jobId);
 
@@ -94,7 +94,7 @@ public sealed class PostgresMessageActionStore : IMessageActionStore
 
     /// <inheritdoc />
     public async Task CompleteActionJobAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
-        => _ = await OmnichannelSessionQueries.ExecuteFlagAsync(_dataSource, OmnichannelSql.CompleteActionJob, organizationId, ct, jobId).ConfigureAwait(false);
+        => _ = await OmnichannelSessionQueries.ExecuteFlagAsync(_dataSource, MessageActionSql.CompleteActionJob, organizationId, ct, jobId).ConfigureAwait(false);
 
     private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);

@@ -361,7 +361,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
                     _ = await pin.ExecuteNonQueryAsync().ConfigureAwait(true);
                 }
 
-                using NpgsqlCommand explain = new("EXPLAIN (COSTS OFF) " + OmnichannelSql.ListConversationsForMember, connection, transaction);
+                using NpgsqlCommand explain = new("EXPLAIN (COSTS OFF) " + ConversationSql.ListConversationsForMember, connection, transaction);
                 _ = explain.Parameters.AddWithValue(organization.Value);
                 _ = explain.Parameters.AddWithValue(s_m1.Value);
                 _ = explain.Parameters.AddWithValue(50);
