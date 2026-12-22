@@ -68,7 +68,7 @@ internal sealed class PushDispatcher
         Task<PushSendResult?>[] sends = new Task<PushSendResult?>[targets.Count];
         for (int i = 0; i < targets.Count; i++)
         {
-            sends[i] = this.SendOneAsync(entry, targets[i], organizationGate, waiting.Token, ct);
+            sends[i] = this.SendOneAsync(entry, targets[i], organizationGate, stop, waiting.Token, ct);
         }
 
         Task all = Task.WhenAll(sends);
@@ -135,7 +135,7 @@ internal sealed class PushDispatcher
     private static string Fingerprint(PushDeviceRecord device) => ProviderHttp.Fingerprint(device.Token);
 
     // Null: the stop came before the send started.
-    private async Task<PushSendResult?> SendOneAsync(NotificationOutboxEntry entry, PushDeviceRecord device, SemaphoreSlim organizationGate, CancellationToken waiting, CancellationToken ct)
+    private async Task<PushSendResult?> SendOneAsync(NotificationOutboxEntry entry, PushDeviceRecord device, SemaphoreSlim organizationGate, CancellationToken stop, CancellationToken waiting, CancellationToken ct)
     {
         PushMessage message = PushPayloadBuilder.Build(entry, device.Locale);
         bool holdsOrganizationSlot = false;
@@ -150,8 +150,9 @@ internal sealed class PushDispatcher
                 holdsSendSlot = true;
                 waiting.ThrowIfCancellationRequested();
             }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {
+                // Also when the drain has ended meanwhile: a send that never started stays known as unsent.
                 return null;
             }
 
