@@ -347,7 +347,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+    public Task<OpStatus> MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
     {
         _ = ct;
         _markedReadHistory.Add((roomId, upToRoomSeq));
@@ -363,7 +363,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
             this.RoomReadStateUpdated?.Invoke(roomId, newLastRead, 0);
         }
 
-        return Task.CompletedTask;
+        return Task.FromResult(OpStatus.Ok);
     }
 
     /// <inheritdoc />

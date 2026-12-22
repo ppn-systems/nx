@@ -39,7 +39,18 @@ internal sealed class ConversationLabelSessionService(IConversationLabelSocketCl
     }
 
     /// <summary>Creates or updates a label.</summary>
-    public async Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertAsync(
+    public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertAsync(
+        Guid labelId,
+        string name,
+        byte colorIndex,
+        int sortOrder,
+        IReadOnlyList<Guid> roomIds,
+        CancellationToken ct)
+        => SocketCallGuard.RefusableAsync(
+            () => this.SendUpsertAsync(labelId, name, colorIndex, sortOrder, roomIds, ct),
+            static status => (status, (ConversationLabelItem?)null));
+
+    private async Task<(OpStatus Status, ConversationLabelItem? Label)> SendUpsertAsync(
         Guid labelId,
         string name,
         byte colorIndex,
@@ -58,13 +69,13 @@ internal sealed class ConversationLabelSessionService(IConversationLabelSocketCl
 
     /// <summary>Deletes a label.</summary>
     public Task<OpStatus> DeleteAsync(Guid labelId, CancellationToken ct)
-        => SocketCallGuard.StatusAsync(() => socket.DeleteConversationLabelAsync(labelId, ct));
+        => SocketCallGuard.RefusableAsync(() => socket.DeleteConversationLabelAsync(labelId, ct), static status => status);
 
     /// <summary>Replaces the labels of a room.</summary>
     public Task<OpStatus> SetRoomLabelsAsync(Guid roomId, IReadOnlyList<Guid> labelIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(labelIds);
         Guid[] rawLabelIds = labelIds.Count == 0 ? [] : [.. labelIds];
-        return SocketCallGuard.StatusAsync(() => socket.SetRoomConversationLabelsAsync(roomId, rawLabelIds, ct));
+        return SocketCallGuard.RefusableAsync(() => socket.SetRoomConversationLabelsAsync(roomId, rawLabelIds, ct), static status => status);
     }
 }

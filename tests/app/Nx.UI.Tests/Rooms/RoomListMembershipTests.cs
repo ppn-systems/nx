@@ -271,7 +271,7 @@ public sealed class RoomListMembershipTests
     private async Task AssertNothingOpenedAsync()
     {
         _ = await this._session.DidNotReceive().LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await this._session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await this._session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     private static void Attach(WorkspaceViewModel vm)

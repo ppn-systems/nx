@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace.Composer;
@@ -30,6 +31,7 @@ public sealed class RoomQuickLabelsViewModel
 
     /// <summary>Initializes a new <see cref="RoomQuickLabelsViewModel"/>.</summary>
     /// <param name="session">Stores the labels of a room.</param>
+    /// <param name="localization">Texts of a refused or unanswered save.</param>
     /// <param name="activeRoom">Returns the open room, if any.</param>
     /// <param name="labels">The personal labels.</param>
     /// <param name="omnichannelLabels">The organization tags of customer conversations.</param>
@@ -39,6 +41,7 @@ public sealed class RoomQuickLabelsViewModel
     /// <param name="failOmnichannelSave">Shows that saving the tags failed.</param>
     public RoomQuickLabelsViewModel(
         IWorkspaceSession session,
+        LocalizationService localization,
         Func<ConversationRoomItem?> activeRoom,
         ConversationLabelManagerViewModel labels,
         ConversationLabelManagerViewModel omnichannelLabels,
@@ -48,6 +51,7 @@ public sealed class RoomQuickLabelsViewModel
         Action<Guid, OpStatus> failOmnichannelSave)
     {
         ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(activeRoom);
         ArgumentNullException.ThrowIfNull(labels);
         ArgumentNullException.ThrowIfNull(omnichannelLabels);
@@ -64,7 +68,11 @@ public sealed class RoomQuickLabelsViewModel
         _clearOmnichannelError = clearOmnichannelError;
         _refuseOmnichannel = refuseOmnichannel;
         _failOmnichannelSave = failOmnichannelSave;
+        this.Notice = new ActionNotice(localization);
     }
+
+    /// <summary>Why the personal labels of the room were not saved.</summary>
+    public ActionNotice Notice { get; }
 
     /// <summary>One toggle for each label that fits the room.</summary>
     public ObservableRangeList<QuickLabelAssignmentItemViewModel> Items { get; } = [];
@@ -156,8 +164,12 @@ public sealed class RoomQuickLabelsViewModel
         }
         else
         {
-            OpStatus status = ComposerLimits.SelectionFits(assignedIds.Count, ComposerLimits.MaxLabelsPerRoom) ? await _session.SetRoomLabelsAsync(room.RoomId, assignedIds).ConfigureAwait(true) : OpStatus.Invalid;
-            if (status == OpStatus.Ok)
+            bool saved = await this.Notice
+                .RunAsync(() => ComposerLimits.SelectionFits(assignedIds.Count, ComposerLimits.MaxLabelsPerRoom)
+                    ? _session.SetRoomLabelsAsync(room.RoomId, assignedIds)
+                    : Task.FromResult(OpStatus.Invalid))
+                .ConfigureAwait(true);
+            if (saved)
             {
                 IReadOnlyList<ConversationLabelItem> refreshed = await _session.LoadLabelsAsync().ConfigureAwait(true);
                 _labels.ApplyLabels(refreshed);

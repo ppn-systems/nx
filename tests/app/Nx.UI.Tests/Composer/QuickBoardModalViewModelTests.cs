@@ -228,7 +228,7 @@ public sealed class QuickBoardModalViewModelTests
     }
 
     [Fact]
-    public async Task Confirm_Failure_ClosesWithoutReloadOrPost()
+    public async Task Confirm_Failure_StaysOpenWithoutReloadOrPost()
     {
         Harness h = new();
         h.ReplyUpsert(OpStatus.Forbidden);
@@ -237,7 +237,8 @@ public sealed class QuickBoardModalViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        Assert.False(h.Vm.IsOpen);
+        Assert.True(h.Vm.IsOpen);
+        Assert.Equal("T", h.Vm.Title);
         Assert.Empty(h.Log);
     }
 }

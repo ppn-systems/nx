@@ -239,12 +239,11 @@ public sealed class ContactAndManagementBehaviourTests
         SessionHarness h = new([]);
         await using (h.ConfigureAwait(true))
         {
-            Task<OpStatus> expected = Task.FromResult(OpStatus.Forbidden);
+            Task<OpStatus> expected = Task.FromResult(OpStatus.Conflict);
 
             Task<OpStatus> actual = RoomManagementPassThroughCases.InvokeAndVerify(name, h.Session, h.Socket, expected);
 
-            Assert.Same(expected, actual);
-            await Task.CompletedTask.ConfigureAwait(true);
+            Assert.Equal(OpStatus.Conflict, await actual.ConfigureAwait(true));
         }
     }
 

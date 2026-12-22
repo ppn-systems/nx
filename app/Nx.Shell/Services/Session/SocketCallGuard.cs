@@ -23,6 +23,22 @@ internal static class SocketCallGuard
         }
     }
 
+    /// <summary>
+    /// Runs a socket call; a rejected request becomes its status, so the caller sees a refusal. A call that got no
+    /// answer still throws, so the caller does not take it for one.
+    /// </summary>
+    internal static async Task<T> RefusableAsync<T>(Func<Task<T>> call, Func<OpStatus, T> refused)
+    {
+        try
+        {
+            return await call().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (Nx.Socket.Connection.RequestRejectionMapper.TryMap(ex, out OpStatus status))
+        {
+            return refused(status);
+        }
+    }
+
     /// <summary>Runs a socket call returning a typed outcome; failures map to <paramref name="fault"/>.</summary>
     internal static async Task<T> OutcomeAsync<T>(Func<Task<T>> call, T fault)
     {

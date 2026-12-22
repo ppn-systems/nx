@@ -1255,6 +1255,7 @@
                             <!-- Danger Actions Card -->
                             <Border Background="{DynamicResource Nx.SidebarBg}" Padding="10,6">
                                 <StackPanel Spacing="4">
+                                    <TextBlock Text="{Binding Room.RoomActions.Notice.Text}" IsVisible="{Binding Room.RoomActions.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                                     <Button Command="{Binding Room.RoomActions.ClearHistoryCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
@@ -1298,6 +1299,7 @@
                         </StackPanel>
                     </Button>
 
+                    <TextBlock Text="{Binding Room.RoomMembers.Notice.Text}" IsVisible="{Binding Room.RoomMembers.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                     <ItemsControl ItemsSource="{Binding Room.RoomMembers.Entries}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="rooms:RoomMemberEntryViewModel">
@@ -1359,6 +1361,7 @@
                     <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupHighlightAdminsLabel}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding Room.Management.HighlightAdminMessages, Mode=TwoWay}" /></Grid>
                     <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupNewMemberHistoryLabel}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding Room.Management.AllowNewMemberHistory, Mode=TwoWay}" /></Grid>
                     <Border Height="1" Background="{DynamicResource Nx.Border}" />
+                    <TextBlock Text="{Binding Room.RoomActions.Notice.Text}" IsVisible="{Binding Room.RoomActions.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                     <Button Command="{Binding Room.RoomActions.DeleteCommand}"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
@@ -1379,6 +1382,7 @@
                             <TextBlock Text="{Binding L.BoardAddNoteButton}" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" />
                         </Button>
                     </Grid>
+                    <TextBlock Text="{Binding Room.Board.Notice.Text}" IsVisible="{Binding Room.Board.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                     <ItemsControl ItemsSource="{Binding Room.Board.Items}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="rooms:RoomBoardEntryViewModel">

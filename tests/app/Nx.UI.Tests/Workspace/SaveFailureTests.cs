@@ -464,7 +464,7 @@ public sealed class SaveFailureTests
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);
-            _ = session.MarkReadAsync(failing.RoomId, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Task.FromException(new TimeoutException()));
+            _ = session.MarkReadAsync(failing.RoomId, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Task.FromException<OpStatus>(new TimeoutException()));
             int before = vm.ConversationList.InternalUnreadTotal;
 
             await vm.ConversationList.MarkAllConversationsReadCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -489,16 +489,16 @@ public sealed class SaveFailureTests
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);
-            TaskCompletionSource silent = new();
+            TaskCompletionSource<OpStatus> silent = new();
             int calls = 0;
             _ = session.MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
-                .Returns(_ => ++calls == 1 ? Task.FromException(new TimeoutException()) : silent.Task);
+                .Returns(_ => ++calls == 1 ? Task.FromException<OpStatus>(new TimeoutException()) : silent.Task);
 
             Task all = vm.ConversationList.MarkAllConversationsReadCommand.ExecuteAsync(null);
             await UntilAsync(() => calls == 3).ConfigureAwait(true);
 
             Assert.True(vm.ConversationList.MarkAllFailed);
-            silent.SetResult();
+            silent.SetResult(OpStatus.Ok);
             await all.ConfigureAwait(true);
         }
     }
@@ -542,7 +542,7 @@ public sealed class SaveFailureTests
         await vm.SendMessageToMemberCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.True(vm.IsOpen);
-        Assert.True(vm.ActionFailed);
+        Assert.True(vm.Notice.HasText);
     }
 
     [Theory]
@@ -559,7 +559,7 @@ public sealed class SaveFailureTests
 
         Assert.True(vm.CanSendFriendRequestToMember);
         Assert.Empty(vm.StatusBannerText);
-        Assert.True(vm.ActionFailed);
+        Assert.True(vm.Notice.HasText);
     }
 
     private static IWorkspaceSession StrangerSession(bool allowed, string name)

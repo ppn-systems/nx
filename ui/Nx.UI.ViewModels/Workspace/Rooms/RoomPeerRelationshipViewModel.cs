@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -27,6 +26,7 @@ public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
     private readonly Func<CancellationToken, Task> _refreshContacts;
     private bool _messageBlocked;
     private Guid? _pendingRequestId;
+    private Guid _noticeRoomId;
 
     /// <summary>Initializes a new <see cref="RoomPeerRelationshipViewModel"/>.</summary>
     /// <param name="session">Sends, answers and cancels friend requests.</param>
@@ -56,7 +56,11 @@ public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
         _isDirectChatOpen = isDirectChatOpen;
         _getRelationship = getRelationship;
         _refreshContacts = refreshContacts;
+        this.Notice = new ActionNotice(localization);
     }
+
+    /// <summary>Why the friend request of the banner was not sent, answered or cancelled.</summary>
+    public ActionNotice Notice { get; }
 
     /// <summary>Relationship state of the active 1-1 direct conversation peer.</summary>
     [ObservableProperty]
@@ -96,6 +100,12 @@ public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
     {
         _messageBlocked = false;
         ConversationRoomItem? room = _activeRoom();
+        if ((room?.RoomId ?? Guid.Empty) != _noticeRoomId)
+        {
+            _noticeRoomId = room?.RoomId ?? Guid.Empty;
+            this.Notice.Clear();
+        }
+
         if (room is null || room.Kind != ConversationKind.Direct || room.Section != WorkspaceSection.InternalChat)
         {
             _pendingRequestId = null;
@@ -123,8 +133,12 @@ public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
     /// <summary>Raises the localized banner text again.</summary>
     internal void NotifyLocaleChanged() => this.OnPropertyChanged(nameof(this.StrangerBannerText));
 
-    /// <summary>Sends a friend request; an empty greeting is replaced by the default one.</summary>
+    /// <summary>
+    /// Sends a friend request; an empty greeting is replaced by the default one. A failure shows in
+    /// <paramref name="notice"/>, the place the member asked from.
+    /// </summary>
     internal async Task SendFriendRequestToPeerAsync(
+        ActionNotice notice,
         Guid targetMemberId,
         string? greeting,
         string source,
@@ -134,11 +148,13 @@ public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
             ? _loc.Format("ContactsDefaultGreetingFormat", _session.Account.DisplayName)
             : greeting.Trim();
 
-        (OpStatus status, _, _) = await _session
-            .SendFriendRequestAsync(targetMemberId, effectiveGreeting, source, ct)
+        (bool done, _) = await notice
+            .RunAsync(
+                () => _session.SendFriendRequestAsync(targetMemberId, effectiveGreeting, source, ct),
+                static reply => reply.Status)
             .ConfigureAwait(true);
 
-        await this.RefreshContactsAfterAsync(status, ct).ConfigureAwait(true);
+        await this.RefreshContactsAfterAsync(done, ct).ConfigureAwait(true);
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -150,7 +166,7 @@ public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
             return;
         }
 
-        await this.SendFriendRequestToPeerAsync(room.PeerMemberId, greeting: null, "chat", ct).ConfigureAwait(true);
+        await this.SendFriendRequestToPeerAsync(this.Notice, room.PeerMemberId, greeting: null, "chat", ct).ConfigureAwait(true);
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -167,8 +183,8 @@ public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
             return;
         }
 
-        OpStatus status = await _session.CancelFriendRequestAsync(requestId, ct).ConfigureAwait(true);
-        await this.RefreshContactsAfterAsync(status, ct).ConfigureAwait(true);
+        bool done = await this.Notice.RunAsync(() => _session.CancelFriendRequestAsync(requestId, ct)).ConfigureAwait(true);
+        await this.RefreshContactsAfterAsync(done, ct).ConfigureAwait(true);
     }
 
     private async Task RespondAsync(bool accept, CancellationToken ct)
@@ -178,15 +194,23 @@ public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
             return;
         }
 
-        OpStatus status = await _session.RespondFriendRequestAsync(requestId, accept, ct).ConfigureAwait(true);
-        await this.RefreshContactsAfterAsync(status, ct).ConfigureAwait(true);
+        bool done = await this.Notice.RunAsync(() => _session.RespondFriendRequestAsync(requestId, accept, ct)).ConfigureAwait(true);
+        await this.RefreshContactsAfterAsync(done, ct).ConfigureAwait(true);
     }
 
-    private async Task RefreshContactsAfterAsync(OpStatus status, CancellationToken ct)
+    private async Task RefreshContactsAfterAsync(bool done, CancellationToken ct)
     {
-        if (status == OpStatus.Ok)
+        if (done)
         {
-            await _refreshContacts(ct).ConfigureAwait(true);
+            _ = await SaveCall
+                .RunAsync(
+                    async () =>
+                    {
+                        await _refreshContacts(ct).ConfigureAwait(true);
+                        return true;
+                    },
+                    false)
+                .ConfigureAwait(true);
         }
     }
 }

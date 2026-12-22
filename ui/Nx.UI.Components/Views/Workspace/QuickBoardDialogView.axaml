@@ -26,6 +26,7 @@
                 </Grid>
                 <TextBox Text="{Binding MessageComposer.QuickBoardModal.Title, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardTitle}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
                 <TextBox Text="{Binding MessageComposer.QuickBoardModal.Content, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="72" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding MessageComposer.QuickBoardModal.Notice.Text}" IsVisible="{Binding MessageComposer.QuickBoardModal.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                     <Button Command="{Binding MessageComposer.QuickBoardModal.CloseCommand}" Content="{Binding L.CancelButton}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}" />
                     <Button Command="{Binding MessageComposer.QuickBoardModal.ConfirmCommand}" Content="{Binding L.BoardAddNoteButton}" Padding="16,8" CornerRadius="8" FontWeight="SemiBold" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}" />

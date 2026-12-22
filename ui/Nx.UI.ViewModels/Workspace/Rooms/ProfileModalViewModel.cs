@@ -32,6 +32,10 @@ public sealed partial class ProfileModalViewModel : ObservableObject
     private readonly Func<Guid, ContactRelationshipKind>? _getRelationship;
     private readonly Func<Guid, Task>? _onSendFriendRequest;
 
+    // What the server last stored of each member who was signed in here, and the order of the calls about it.
+    private readonly Dictionary<Guid, OwnProfile> _ownProfiles = [];
+    private int _openings;
+
     /// <summary>Initializes a new <see cref="ProfileModalViewModel"/>.</summary>
     public ProfileModalViewModel(
         LocalizationService localization,
@@ -56,6 +60,9 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         _onStartDirectChat = onStartDirectChat;
         _getRelationship = getRelationship;
         _onSendFriendRequest = onSendFriendRequest;
+        this.Notice = new ActionNotice(localization);
+        this.LateNotice = new ActionNotice(localization);
+        this.Notice.Late += this.LateNotice.Show;
 
         List<int> days = new(32);
         for (int d = 1; d <= 31; d++)
@@ -191,9 +198,21 @@ public sealed partial class ProfileModalViewModel : ObservableObject
     [ObservableProperty]
     public partial bool CanSendFriendRequestToMember { get; set; }
 
-    /// <summary>True after opening the chat or sending the friend request failed.</summary>
-    [ObservableProperty]
-    public partial bool ActionFailed { get; set; }
+    /// <summary>Why the profile, the picture, the chat or the friend request was not done.</summary>
+    public ActionNotice Notice { get; }
+
+    /// <summary>The same, for an answer that came after the dialog was closed or showed another profile.</summary>
+    public ActionNotice LateNotice { get; }
+
+    // Opening the own profile again shows the previous data until the answer: it may still be a colleague's.
+    private bool HoldsOwnProfile => this.IsOwnProfile && _accountProvider()?.MemberId == this.TargetMemberId;
+
+    /// <summary>Removes every failure text: what follows belongs to another account, or to none.</summary>
+    public void ForgetFailures()
+    {
+        this.Notice.Forget();
+        this.LateNotice.Clear();
+    }
 
     /// <summary>True when a cover banner image is loaded.</summary>
     public bool HasCoverImage => this.CoverBytes is { Length: > 0 };
@@ -259,33 +278,60 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         this.IsOwnProfile = isOwn || memberId is null || memberId == account.MemberId;
         this.IsEditing = false;
         this.StatusBannerText = string.Empty;
-        this.ActionFailed = false;
+        this.Notice.Clear();
         this.AvatarBytes = null;
         this.CoverBytes = null;
         this.IsOpen = true;
+        int opening = ++_openings;
 
-        (OpStatus status, MemberProfileModel? profile) = await session
-            .GetMemberProfileAsync(memberId, ct)
-            .ConfigureAwait(true);
-
-        if (status == OpStatus.Ok && profile is not null)
+        // The own profile is read after the changes already on their way, so it cannot be older than them.
+        OwnProfile? own = this.IsOwnProfile ? this.Own(account.MemberId) : null;
+        if (own is not null)
         {
-            this.ApplyProfile(profile);
+            await own.Order.WaitAsync(ct).ConfigureAwait(true);
         }
-        else if (this.IsOwnProfile)
+
+        try
         {
-            this.ApplyProfile(new MemberProfileModel
+            (OpStatus status, MemberProfileModel? profile) = await session
+                .GetMemberProfileAsync(memberId, ct)
+                .ConfigureAwait(true);
+
+            bool read = status == OpStatus.Ok && profile is not null;
+            if (read)
             {
-                MemberId = account.MemberId,
-                DisplayName = account.DisplayName,
-                Email = account.Email,
-            });
+                _ = own?.Store(profile!);
+            }
+
+            if (opening != _openings)
+            {
+                return;
+            }
+
+            if (read)
+            {
+                this.ApplyProfile(profile!);
+            }
+            else if (this.IsOwnProfile && this.TargetMemberId != account.MemberId)
+            {
+                this.ApplyProfile(new MemberProfileModel
+                {
+                    MemberId = account.MemberId,
+                    DisplayName = account.DisplayName,
+                    Email = account.Email,
+                });
+            }
+        }
+        finally
+        {
+            _ = own?.Order.Release();
         }
     }
 
     [RelayCommand]
     private void Close()
     {
+        this.Notice.Clear();
         this.IsOpen = false;
         this.IsEditing = false;
     }
@@ -293,72 +339,76 @@ public sealed partial class ProfileModalViewModel : ObservableObject
     [RelayCommand]
     private void BeginEdit()
     {
-        if (!this.IsOwnProfile)
+        if (!this.HoldsOwnProfile)
         {
             return;
         }
 
-        this.EditDisplayName = this.DisplayName;
-        this.EditBioDescription = this.BioDescription;
-        this.EditPhoneNumber = this.PhoneNumber;
-        this.IsMaleSelected = this.Gender == MemberGender.Male;
-        this.IsFemaleSelected = this.Gender == MemberGender.Female;
-        this.IsOtherGenderSelected = this.Gender == MemberGender.Other;
-        this.SelectedBirthDay = this.BirthDay > 0 ? this.BirthDay : 1;
-        this.SelectedBirthMonth = this.BirthMonth > 0 ? this.BirthMonth : 1;
-        this.SelectedBirthYear = this.BirthYear > 0 ? this.BirthYear : 2000;
+        this.ShowForm(this.StoredForm());
         this.StatusBannerText = string.Empty;
+        this.Notice.Clear();
         this.IsEditing = true;
     }
 
     [RelayCommand]
-    private void CancelEdit() => this.IsEditing = false;
+    private void CancelEdit()
+    {
+        this.Notice.Clear();
+        this.IsEditing = false;
+    }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task SaveEditAsync(CancellationToken ct)
     {
         IProfileWorkspaceSession? session = _sessionProvider();
-        if (session is null || !this.IsOwnProfile)
+        if (session is null || !this.HoldsOwnProfile)
         {
             return;
         }
 
-        string trimmedName = (this.EditDisplayName ?? string.Empty).Trim();
-        if (string.IsNullOrEmpty(trimmedName))
+        EditForm typed = this.TypedForm();
+        EditForm seeded = this.StoredForm();
+        if (string.IsNullOrEmpty(typed.Name.Trim()))
         {
             return;
         }
-
-        MemberGender selectedGender = this.IsMaleSelected
-            ? MemberGender.Male
-            : (this.IsFemaleSelected ? MemberGender.Female : (this.IsOtherGenderSelected ? MemberGender.Other : this.Gender));
-
-        int maxDays = DateTime.DaysInMonth(Math.Clamp(this.SelectedBirthYear, 1900, 2100), Math.Clamp(this.SelectedBirthMonth, 1, 12));
-        byte day = (byte)Math.Clamp(this.SelectedBirthDay, 1, maxDays);
-        byte month = (byte)Math.Clamp(this.SelectedBirthMonth, 1, 12);
-        short year = (short)Math.Clamp(this.SelectedBirthYear, 1950, 2020);
 
         this.IsBusy = true;
         try
         {
-            (OpStatus status, MemberProfileModel? updated) = await session.UpdateOwnProfileAsync(
-                trimmedName,
-                (this.EditBioDescription ?? string.Empty).Trim(),
-                selectedGender,
-                day,
-                month,
-                year,
-                (this.EditPhoneNumber ?? string.Empty).Trim(),
-                this.AvatarObjectId,
-                this.CoverObjectId,
-                ct).ConfigureAwait(true);
+            Guid accountId = this.TargetMemberId;
+            MemberProfileModel shown = this.ShownProfile();
+            int turn = this.Notice.Turn;
+            bool done = await this.ChangeOwnProfileAsync(
+                    accountId,
+                    shown,
+                    current =>
+                    {
+                        // A field the member did not touch takes what the server holds by now.
+                        EditForm send = EditForm.Merge(typed, seeded, EditForm.Of(current));
+                        int maxDays = DateTime.DaysInMonth(Math.Clamp(send.Year, 1900, 2100), Math.Clamp(send.Month, 1, 12));
+                        return session.UpdateOwnProfileAsync(
+                            send.Name.Trim(),
+                            send.Bio.Trim(),
+                            send.Gender,
+                            (byte)Math.Clamp(send.Day, 1, maxDays),
+                            (byte)Math.Clamp(send.Month, 1, 12),
+                            (short)Math.Clamp(send.Year, 1950, 2020),
+                            send.Phone.Trim(),
+                            current.AvatarObjectId,
+                            current.CoverObjectId,
+                            ct);
+                    },
+                    avatarBytes: null,
+                    coverBytes: null,
+                    announce: true,
+                    ct)
+                .ConfigureAwait(true);
 
-            if (status == OpStatus.Ok && updated is not null)
+            if (done && turn == this.Notice.Turn)
             {
-                this.ApplyProfile(updated);
                 this.IsEditing = false;
                 this.StatusBannerText = _loc.ProfileSavedBanner;
-                _onOwnProfileUpdated?.Invoke(updated);
             }
         }
         finally
@@ -378,11 +428,13 @@ public sealed partial class ProfileModalViewModel : ObservableObject
     private async Task UploadProfileMediaAsync(StorageObjectPurpose purpose, CancellationToken ct)
     {
         IProfileWorkspaceSession? session = _sessionProvider();
-        if (session is null || !this.IsOwnProfile)
+        if (session is null || !this.HoldsOwnProfile)
         {
             return;
         }
 
+        Guid accountId = this.TargetMemberId;
+        MemberProfileModel shown = this.ShownProfile();
         PickedMediaFile? file = await _filePicker.PickImageAsync(ct).ConfigureAwait(true);
         if (file is null)
         {
@@ -392,50 +444,179 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         this.IsBusy = true;
         try
         {
-            (OpStatus uploadStatus, Guid objectId) = await session
-                .UploadProfileImageAsync(purpose, file, ct)
-                .ConfigureAwait(true);
+            bool isAvatar = purpose == StorageObjectPurpose.UserAvatar;
+            int turn = this.Notice.Turn;
+            Guid objectId = Guid.Empty;
 
-            if (uploadStatus != OpStatus.Ok || objectId == Guid.Empty)
+            // The upload itself changes nothing on the profile, so a save does not wait for it.
+            bool uploaded = await this.Notice
+                .RunAsync(async () =>
+                {
+                    (OpStatus status, Guid id) = await session.UploadProfileImageAsync(purpose, file, ct).ConfigureAwait(true);
+                    objectId = id;
+                    return status == OpStatus.Ok && id == Guid.Empty ? OpStatus.Fault : status;
+                })
+                .ConfigureAwait(true);
+            if (!uploaded || _accountProvider()?.MemberId != accountId)
             {
                 return;
             }
 
-            bool isAvatar = purpose == StorageObjectPurpose.UserAvatar;
-            Guid nextAvatarId = isAvatar ? objectId : this.AvatarObjectId;
-            Guid nextCoverId = isAvatar ? this.CoverObjectId : objectId;
+            bool done = await this.ChangeOwnProfileAsync(
+                    accountId,
+                    shown,
+                    current => session.UpdateOwnProfileAsync(
+                        current.DisplayName,
+                        current.BioDescription,
+                        current.Gender,
+                        current.BirthDay,
+                        current.BirthMonth,
+                        current.BirthYear,
+                        current.PhoneNumber,
+                        isAvatar ? objectId : current.AvatarObjectId,
+                        isAvatar ? current.CoverObjectId : objectId,
+                        ct),
+                    isAvatar ? file.Data : null,
+                    isAvatar ? null : file.Data,
+                    announce: isAvatar,
+                    ct,
+                    turn)
+                .ConfigureAwait(true);
 
-            (OpStatus saveStatus, MemberProfileModel? updated) = await session.UpdateOwnProfileAsync(
-                this.DisplayName,
-                this.BioDescription,
-                this.Gender,
-                this.BirthDay,
-                this.BirthMonth,
-                this.BirthYear,
-                this.PhoneNumber,
-                nextAvatarId,
-                nextCoverId,
-                ct).ConfigureAwait(true);
-
-            if (saveStatus == OpStatus.Ok && updated is not null)
+            if (done && turn == this.Notice.Turn)
             {
-                MemberProfileModel withBytes = updated with
-                {
-                    AvatarBytes = isAvatar ? file.Data : this.AvatarBytes,
-                    CoverBytes = isAvatar ? this.CoverBytes : file.Data,
-                };
-                this.ApplyProfile(withBytes);
                 this.StatusBannerText = _loc.ProfileSavedBanner;
-                if (isAvatar)
-                {
-                    _onOwnProfileUpdated?.Invoke(withBytes);
-                }
             }
         }
         finally
         {
             this.IsBusy = false;
         }
+    }
+
+    // One change at a time per account, so each is built on what the one before it stored. A stored change is applied
+    // whatever the dialog did meanwhile; `turn` only decides where a failure is told.
+    private async Task<bool> ChangeOwnProfileAsync(
+        Guid accountId,
+        MemberProfileModel shown,
+        Func<MemberProfileModel, Task<(OpStatus Status, MemberProfileModel? Profile)>> send,
+        byte[]? avatarBytes,
+        byte[]? coverBytes,
+        bool announce,
+        CancellationToken ct,
+        int? turn = null)
+    {
+        OwnProfile own = this.Own(accountId);
+        return await this.Notice
+            .RunAsync(
+                async () =>
+                {
+                    await own.Order.WaitAsync(ct).ConfigureAwait(true);
+                    try
+                    {
+                        (OpStatus status, MemberProfileModel? updated) = await send(own.Stored ?? shown).ConfigureAwait(true);
+                        if (status != OpStatus.Ok || updated is null)
+                        {
+                            return status == OpStatus.Ok ? OpStatus.Fault : status;
+                        }
+
+                        MemberProfileModel stored = own.Store(updated with
+                        {
+                            AvatarBytes = avatarBytes ?? updated.AvatarBytes,
+                            CoverBytes = coverBytes ?? updated.CoverBytes,
+                        });
+                        if (_accountProvider()?.MemberId == accountId)
+                        {
+                            this.ShowStored(stored);
+                            if (announce)
+                            {
+                                _onOwnProfileUpdated?.Invoke(stored);
+                            }
+                        }
+
+                        return OpStatus.Ok;
+                    }
+                    finally
+                    {
+                        _ = own.Order.Release();
+                    }
+                },
+                turn: turn)
+            .ConfigureAwait(true);
+    }
+
+    // An open edit form keeps what the member typed; the other fields follow.
+    private void ShowStored(MemberProfileModel stored)
+    {
+        if (!this.HoldsOwnProfile)
+        {
+            return;
+        }
+
+        if (!this.IsEditing)
+        {
+            this.ApplyProfile(stored);
+            return;
+        }
+
+        EditForm typed = this.TypedForm();
+        EditForm before = this.StoredForm();
+        this.ApplyProfile(stored);
+        this.ShowForm(EditForm.Merge(typed, before, this.StoredForm()));
+    }
+
+    private OwnProfile Own(Guid memberId)
+    {
+        if (!_ownProfiles.TryGetValue(memberId, out OwnProfile? own))
+        {
+            own = new OwnProfile();
+            _ownProfiles.Add(memberId, own);
+        }
+
+        return own;
+    }
+
+    private MemberProfileModel ShownProfile()
+        => new()
+        {
+            MemberId = this.TargetMemberId,
+            DisplayName = this.DisplayName,
+            Email = this.Email,
+            PhoneNumber = this.PhoneNumber,
+            BioDescription = this.BioDescription,
+            Gender = this.Gender,
+            BirthDay = this.BirthDay,
+            BirthMonth = this.BirthMonth,
+            BirthYear = this.BirthYear,
+            AvatarObjectId = this.AvatarObjectId,
+            CoverObjectId = this.CoverObjectId,
+        };
+
+    private EditForm StoredForm() => EditForm.Of(this.ShownProfile());
+
+    private EditForm TypedForm()
+        => new(
+            this.EditDisplayName ?? string.Empty,
+            this.EditBioDescription ?? string.Empty,
+            this.EditPhoneNumber ?? string.Empty,
+            this.IsMaleSelected
+                ? MemberGender.Male
+                : (this.IsFemaleSelected ? MemberGender.Female : (this.IsOtherGenderSelected ? MemberGender.Other : this.Gender)),
+            this.SelectedBirthDay,
+            this.SelectedBirthMonth,
+            this.SelectedBirthYear);
+
+    private void ShowForm(EditForm form)
+    {
+        this.EditDisplayName = form.Name;
+        this.EditBioDescription = form.Bio;
+        this.EditPhoneNumber = form.Phone;
+        this.IsMaleSelected = form.Gender == MemberGender.Male;
+        this.IsFemaleSelected = form.Gender == MemberGender.Female;
+        this.IsOtherGenderSelected = form.Gender == MemberGender.Other;
+        this.SelectedBirthDay = form.Day;
+        this.SelectedBirthMonth = form.Month;
+        this.SelectedBirthYear = form.Year;
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -447,24 +628,19 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         }
 
         this.StatusBannerText = string.Empty;
-        this.ActionFailed = false;
         Guid memberId = this.TargetMemberId;
-        bool opened = await SaveCall
-            .RunAsync(
-                async () =>
-                {
-                    await _onStartDirectChat(memberId).ConfigureAwait(true);
-                    return true;
-                },
-                false)
+        int turn = this.Notice.Turn;
+        bool opened = await this.Notice
+            .RunAsync(async () =>
+            {
+                await _onStartDirectChat(memberId).ConfigureAwait(true);
+                return OpStatus.Ok;
+            })
             .ConfigureAwait(true);
-        if (this.TargetMemberId != memberId)
+        if (opened && turn == this.Notice.Turn)
         {
-            return;
+            this.IsOpen = false;
         }
-
-        this.IsOpen = !opened && this.IsOpen;
-        this.ActionFailed = !opened;
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -476,31 +652,21 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         }
 
         this.StatusBannerText = string.Empty;
-        this.ActionFailed = false;
         Guid memberId = this.TargetMemberId;
-        bool ran = await SaveCall
-            .RunAsync(
-                async () =>
-                {
-                    await _onSendFriendRequest(memberId).ConfigureAwait(true);
-                    return true;
-                },
-                false)
-            .ConfigureAwait(true);
-        if (this.TargetMemberId != memberId)
-        {
-            return;
-        }
+        int turn = this.Notice.Turn;
 
         // The callback reports nothing: a request that was stored shows up in the refreshed relationship.
-        if (ran && _getRelationship?.Invoke(memberId) != ContactRelationshipKind.None)
+        bool sent = await this.Notice
+            .RunAsync(async () =>
+            {
+                await _onSendFriendRequest(memberId).ConfigureAwait(true);
+                return _getRelationship?.Invoke(memberId) == ContactRelationshipKind.None ? OpStatus.Fault : OpStatus.Ok;
+            })
+            .ConfigureAwait(true);
+        if (sent && turn == this.Notice.Turn)
         {
             this.CanSendFriendRequestToMember = false;
             this.StatusBannerText = _loc.StrangerBannerOutgoingRequest;
-        }
-        else
-        {
-            this.ActionFailed = true;
         }
     }
 
@@ -531,5 +697,44 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         {
             this.CoverBytes = profile.CoverBytes;
         }
+    }
+
+    private sealed class OwnProfile
+    {
+        public SemaphoreSlim Order { get; } = new(1, 1);
+
+        public MemberProfileModel? Stored { get; private set; }
+
+        // A reply carries no picture bytes: the ones held stay while the picture is the same.
+        public MemberProfileModel Store(MemberProfileModel profile)
+            => this.Stored = profile with
+            {
+                AvatarBytes = profile.AvatarBytes ?? (this.Stored?.AvatarObjectId == profile.AvatarObjectId ? this.Stored.AvatarBytes : null),
+                CoverBytes = profile.CoverBytes ?? (this.Stored?.CoverObjectId == profile.CoverObjectId ? this.Stored.CoverBytes : null),
+            };
+    }
+
+    private readonly record struct EditForm(string Name, string Bio, string Phone, MemberGender Gender, int Day, int Month, int Year)
+    {
+        public static EditForm Of(MemberProfileModel profile)
+            => new(
+                profile.DisplayName,
+                profile.BioDescription,
+                profile.PhoneNumber,
+                profile.Gender,
+                profile.BirthDay > 0 ? profile.BirthDay : 1,
+                profile.BirthMonth > 0 ? profile.BirthMonth : 1,
+                profile.BirthYear > 0 ? profile.BirthYear : 2000);
+
+        // Field by field: what the member changed from `before` stays, the rest becomes `after`.
+        public static EditForm Merge(EditForm typed, EditForm before, EditForm after)
+            => new(
+                string.Equals(typed.Name, before.Name, StringComparison.Ordinal) ? after.Name : typed.Name,
+                string.Equals(typed.Bio, before.Bio, StringComparison.Ordinal) ? after.Bio : typed.Bio,
+                string.Equals(typed.Phone, before.Phone, StringComparison.Ordinal) ? after.Phone : typed.Phone,
+                typed.Gender == before.Gender ? after.Gender : typed.Gender,
+                typed.Day == before.Day ? after.Day : typed.Day,
+                typed.Month == before.Month ? after.Month : typed.Month,
+                typed.Year == before.Year ? after.Year : typed.Year);
     }
 }

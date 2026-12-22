@@ -2382,6 +2382,9 @@
   <data name="ActionFailedNotice" xml:space="preserve">
     <value>Chưa thực hiện được. Vui lòng thử lại.</value>
   </data>
+  <data name="ActionUnconfirmedNotice" xml:space="preserve">
+    <value>Máy chủ không phản hồi. Chưa rõ thao tác đã có hiệu lực hay chưa; hãy kiểm tra trước khi làm lại.</value>
+  </data>
   <data name="GroupAvatarNotSetNotice" xml:space="preserve">
     <value>Đã tạo nhóm nhưng chưa đặt được ảnh đại diện.</value>
   </data>

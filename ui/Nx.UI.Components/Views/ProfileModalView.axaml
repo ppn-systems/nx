@@ -152,7 +152,7 @@
                                     </Button>
                                 </Grid>
 
-                                <TextBlock Text="{Binding L.ActionFailedNotice}" IsVisible="{Binding ActionFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+                                <TextBlock Text="{Binding Notice.Text}" IsVisible="{Binding Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                                 <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !IsOwnProfile}">
                                     <Button Grid.Column="0"
                                             Command="{Binding SendMessageToMemberCommand}"

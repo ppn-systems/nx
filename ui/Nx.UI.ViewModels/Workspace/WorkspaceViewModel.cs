@@ -140,7 +140,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
                 return list;
             },
-            this.StartDirectChatAsync,
+            peerMemberId => this.ActionBanner.RunAsync(
+                async () => await this.StartDirectChatAsync(peerMemberId).ConfigureAwait(true) ? OpStatus.Ok : OpStatus.Fault),
             id => _onOpenMemberProfile is null ? Task.CompletedTask : _onOpenMemberProfile(id),
             this.OpenGroupFromContactsAsync,
             this.LeaveGroupFromContactsAsync,
@@ -236,7 +237,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.HistoryCleared += this.ApplyRoomHistoryCleared;
         this.Room.RoomLeft += this.RemoveActiveRoomFromListAsync;
         this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync, _ => this.ReloadRoomsAndContactsFromPushAsync());
-        this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
+        this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(this.NewDirectChatModal!.Notice, id, greeting, "directory"), () => this.Contacts.RefreshAsync());
+        this.ForwardLateNotices();
         this.AttachSessionEvents();
     }
 
@@ -655,6 +657,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
 
         this.Room.ShowIdentity(room);
+
+        // Now, not after the load: an answer about the room that was open must not be shown in this one.
+        this.Room.ForgetSaveFailures();
         this.MessageTimeline.History.SetRoom(room);
         this.CustomerInfo.CustomerChannels.Refresh();
         this.Room.ShowSendState(room);
@@ -836,11 +841,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         if (reload)
         {
             this.Room.DetailsDrawer.SubPane = pane;
-        }
-        else
-        {
-            // A reload after a reconnect keeps the notice of a save that the lost connection caused.
-            this.Room.ForgetSaveFailures();
         }
 
         await this.CustomerInfo.LoadDetailsAsync(room, ct).ConfigureAwait(true);
@@ -1039,6 +1039,37 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Gets the rate-limit notice child view model.</summary>
     public RateLimitBannerViewModel RateLimit => _rateLimit ??= new(_session, _dispatcher, _time);
 
+    private ActionNotice? _actionBanner;
+
+    /// <summary>
+    /// The failure of an action that has no place of its own on screen, or whose place was left before the answer came.
+    /// </summary>
+    public ActionNotice ActionBanner => _actionBanner ??= new(_loc);
+
+    private void ForwardLateNotices()
+    {
+        ActionNotice[] notices =
+        [
+            this.Room.RoomActions.Notice,
+            this.Room.RoomMembers.Notice,
+            this.Room.AddMembersModal.Notice,
+            this.Room.Board.Notice,
+            this.Room.QuickLabels.Notice,
+            this.Room.Relationship.Notice,
+            this.MessageComposer.QuickBoardModal.Notice,
+            this.NewDirectChatModal.Notice,
+            this.ConversationList.Notice,
+            this.ConversationList.Labels.FormNotice,
+            this.ConversationList.Labels.ListNotice,
+            this.ConversationList.OmnichannelLabels.FormNotice,
+            this.ConversationList.OmnichannelLabels.ListNotice,
+        ];
+        foreach (ActionNotice notice in notices)
+        {
+            notice.Late += this.ActionBanner.Show;
+        }
+    }
+
     private RemovedRoomNoticeViewModel? _removedRoomNotice;
 
     /// <summary>Gets the notice shown when the open room was taken away.</summary>
@@ -1207,8 +1238,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     private async Task LeaveGroupFromContactsAsync(Guid roomId)
     {
-        OpStatus status = await _session.LeaveRoomAsync(roomId).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
+        if (await this.ActionBanner.RunAsync(() => _session.LeaveRoomAsync(roomId)).ConfigureAwait(true))
         {
             _cache.RemoveRoom(roomId);
             this.MessageComposer.ForgetRoom(roomId);
@@ -1320,10 +1350,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
     }
 
-    private async Task<bool> StartDirectChatAsync(Guid peerMemberId)
+    private async Task<bool> StartDirectChatAsync(Guid peerMemberId, Func<bool>? stillWanted = null)
     {
         ConversationRoomItem? room = await _session.OpenDirectConversationAsync(peerMemberId).ConfigureAwait(true);
-        this.NewDirectChatModal.IsOpen = false;
         if (room is null)
         {
             return false;
@@ -1337,6 +1366,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _cache.InsertRoom(0, room);
         }
 
+        // The dialog that asked was closed meanwhile: the chat joins the list and nobody is moved.
+        if (stillWanted?.Invoke() == false)
+        {
+            this.RefreshConversationList();
+            return true;
+        }
+
+        this.NewDirectChatModal.IsOpen = false;
         this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
         this.ConversationList.ActiveFilter = ConversationFilterKind.All;
         this.ConversationList.IsStrangersFilterActive = isStranger;
