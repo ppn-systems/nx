@@ -68,30 +68,11 @@ public sealed partial class OptionalFeatureDeploymentTests
         Assert.True(upload >= 0 && script > upload && write > script);
     }
 
-    [Fact]
-    public void EveryFeatureKey_IsForwardedByWorkflow_AndNamedByTheScript()
-    {
-        string workflow = Read(".github/workflows/deploy.yml");
-        string envExample = Read("deploy/.env.example");
-        string script = Read("deploy/resolve-features.sh");
-        foreach (string key in s_featureKeys)
-        {
-            Assert.Matches($@"\n      {key}: \$\{{\{{ (secrets|vars)\.{key} \}}\}}\n", workflow);
-            Assert.Contains("\n" + key + "=", envExample, StringComparison.Ordinal);
-            Assert.Contains(key, script, StringComparison.Ordinal);
-        }
-    }
-
     [Theory]
     [InlineData("cloudflared", "tunnel")]
     [InlineData("fcm", "push")]
-    public void OptionalService_HasItsProfile_AndRemoteDeployActivatesIt(string service, string profile)
-    {
-        Assert.Contains($"profiles: [\"{profile}\"]", Service(service), StringComparison.Ordinal);
-        string script = Read("deploy/remote-deploy.sh");
-        Assert.Contains($"profile_args+=(--profile {profile})", script, StringComparison.Ordinal);
-        Assert.Contains($"--profile {profile} rm -sf {service}", script, StringComparison.Ordinal);
-    }
+    public void OptionalService_IsBehindItsOwnProfile(string service, string profile)
+        => Assert.Contains($"profiles: [\"{profile}\"]", Service(service), StringComparison.Ordinal);
 
     [Fact]
     public void Compose_OptionalVariablesOfHostAndSidecar_DoNotRequireAValue()

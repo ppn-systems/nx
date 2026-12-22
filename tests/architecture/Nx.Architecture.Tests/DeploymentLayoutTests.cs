@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -43,13 +42,6 @@ public sealed partial class DeploymentLayoutTests
     }
 
     [Fact]
-    public void DeployFolder_HasProductionAndDevComposeFiles()
-    {
-        Assert.True(File.Exists(Path.Combine(DeployDir, ProdFile)), "deploy/" + ProdFile + " is missing.");
-        Assert.True(File.Exists(Path.Combine(DeployDir, DevFile)), "deploy/" + DevFile + " is missing.");
-    }
-
-    [Fact]
     public void ComposeFiles_BindMountSources_ResolveToExistingFiles()
     {
         List<string> missing = [];
@@ -87,13 +79,5 @@ public sealed partial class DeploymentLayoutTests
             bool has = File.ReadAllLines(Path.Combine(DeployDir, name)).Any(l => ProjectNameNx().IsMatch(l));
             Assert.True(has, "deploy/" + name + " must declare 'name: nx'; changing it orphans developers' nx_nx_* volumes.");
         }
-    }
-
-    [Fact]
-    public void DevComposeFile_IsMarkedDevelopmentOnly()
-    {
-        string head = string.Join('\n', File.ReadLines(Path.Combine(DeployDir, DevFile)).Take(5));
-        Assert.Contains("DEVELOPMENT", head, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("never", head, StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -130,6 +130,27 @@ public sealed class SocketWorkspacePushCursorTests
         }
     }
 
+    [Fact]
+    public async Task LoadMessages_DeltaPage_WritesMessagesAndCursorInOneStoreCall()
+    {
+        ISocketSession socket = CreateSocket(out _);
+        NotifyingStore store = new(new InMemoryLocalWorkspaceStore(ScopeKey));
+        await store.Inner.SetHighestModSeqAsync(s_room, 4).ConfigureAwait(true);
+        _ = socket.SyncRoomAsync(s_room, 4, 200, Arg.Any<CancellationToken>())
+            .Returns(Ok(false, Snap(5, 5, "five")));
+
+        SocketWorkspaceSession session = CreateSession(socket, store);
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+
+            Assert.Equal(1, store.ApplyRoomSyncCalls);
+            Assert.Equal(0, store.UpsertCalls);
+            Assert.Equal(0, store.ReplaceMessagesCalls);
+            Assert.Equal(0, store.SetCursorCalls);
+        }
+    }
+
     private static SocketWorkspaceSession CreateSession(ISocketSession socket, ILocalWorkspaceStore store)
         => new(
             new ServerAccountDescriptor
@@ -198,6 +219,8 @@ public sealed class SocketWorkspacePushCursorTests
         private int _upsertCalls;
         private int _getCursorCalls;
         private int _setCursorCalls;
+        private int _applyRoomSyncCalls;
+        private int _replaceMessagesCalls;
 
         public NotifyingStore(InMemoryLocalWorkspaceStore inner) => this.Inner = inner;
 
@@ -212,6 +235,10 @@ public sealed class SocketWorkspacePushCursorTests
         public int GetCursorCalls => Volatile.Read(ref _getCursorCalls);
 
         public int SetCursorCalls => Volatile.Read(ref _setCursorCalls);
+
+        public int ApplyRoomSyncCalls => Volatile.Read(ref _applyRoomSyncCalls);
+
+        public int ReplaceMessagesCalls => Volatile.Read(ref _replaceMessagesCalls);
 
         public Task ArmPushProcessed()
         {
@@ -270,9 +297,17 @@ public sealed class SocketWorkspacePushCursorTests
             return this.Inner.UpsertMessagesAsync(roomId, messages, ct);
         }
 
-        public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default) => this.Inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, ct);
+        public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default)
+        {
+            _ = Interlocked.Increment(ref _applyRoomSyncCalls);
+            return this.Inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, ct);
+        }
 
-        public Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default) => this.Inner.ReplaceRoomMessagesAsync(roomId, messages, ct);
+        public Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
+        {
+            _ = Interlocked.Increment(ref _replaceMessagesCalls);
+            return this.Inner.ReplaceRoomMessagesAsync(roomId, messages, ct);
+        }
 
         public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default) => this.Inner.LoadMembersAsync(roomId, ct);
 

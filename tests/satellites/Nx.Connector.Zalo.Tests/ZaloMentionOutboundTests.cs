@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -177,6 +178,32 @@ public sealed class ZaloMentionOutboundTests
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "m1", "c1", Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MentionSend_AnyOutcome_LogsNoMentionedIdOrBody(bool providerFails)
+    {
+        OutboundJobRecord job = this.Queue(ChannelConversationKind.Group, GroupThread);
+        _ = _jobs.GetOutboundMentionsAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns([new ChannelMention("uid-secret", 0, 4)]);
+        if (providerFails)
+        {
+            _ = _api.SendMentionTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<IReadOnlyList<ZaloMention>>(), Arg.Any<CancellationToken>())
+                .Returns<Task<ZaloSendResult>>(_ => throw new ZaloApiException("boom", 5));
+        }
+
+        CapturingLogger logger = new();
+        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, logger);
+
+        await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        Assert.NotEmpty(logger.Lines);
+        foreach (string line in logger.Lines)
+        {
+            Assert.DoesNotContain("uid-secret", line, StringComparison.Ordinal);
+            Assert.DoesNotContain(Body, line, StringComparison.Ordinal);
+        }
+    }
+
     private static async Task<ZaloSendResult> HangAsync(TaskCompletionSource began, CancellationToken ct)
     {
         _ = began.TrySetResult();
@@ -219,5 +246,18 @@ public sealed class ZaloMentionOutboundTests
         }
 
         return job;
+    }
+
+    private sealed class CapturingLogger : ILogger
+    {
+        public List<string> Lines { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => this.Lines.Add(formatter(state, exception));
     }
 }

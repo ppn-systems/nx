@@ -23,6 +23,15 @@ public sealed class ChannelLinkingSelectionTests
         => ChannelTestSupport.Account("A", state, kind: kind);
 
     [Fact]
+    public void PresentationTable_EveryDefinedKind_HasItsOwnRow()
+    {
+        foreach (ChannelKind kind in Enum.GetValues<ChannelKind>())
+        {
+            Assert.Equal(kind, ChannelPresentationTable.For(kind).Kind);
+        }
+    }
+
+    [Fact]
     public void QrKind_SelectsQrFlow()
     {
         foreach (ChannelAccountState state in Enum.GetValues<ChannelAccountState>())

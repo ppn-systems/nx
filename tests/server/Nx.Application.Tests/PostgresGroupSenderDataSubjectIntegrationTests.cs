@@ -277,6 +277,24 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
     }
 
     [Fact]
+    public async Task AnonymiseMentions_DirectConversationAndBodies_AreUntouched()
+    {
+        Seed seed = await this.SeedAsync("gs-mention-scope").ConfigureAwait(true);
+        Guid group = await this.AddConversationAsync(seed.Organization, seed.Account, seed.Contact, isGroup: true, "g").ConfigureAwait(true);
+        Guid direct = await this.AddConversationAsync(seed.Organization, seed.Account, seed.Contact, isGroup: false, "d").ConfigureAwait(true);
+        await this.AddMessageAsync(seed.Organization, group, 1, "someone", "Name", "@x").ConfigureAwait(true);
+        await this.AddMessageAsync(seed.Organization, direct, 1, "someone", "Name", "@x").ConfigureAwait(true);
+        await this.AddMentionAsync(seed.Organization, group, 1, 0, ProviderId).ConfigureAwait(true);
+        await this.AddMentionAsync(seed.Organization, direct, 1, 0, ProviderId).ConfigureAwait(true);
+
+        int changed = await seed.Stores.DataSubjects.Erasure.AnonymiseGroupMentionBatchAsync(seed.Organization, seed.Account, ProviderId, "erased-sender:m", 10, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(1, changed);
+        Assert.Equal(ProviderId, await this.ScalarAsync<string>("SELECT provider_user_id FROM omni_message_mention WHERE conversation_id = @c", ("c", direct)).ConfigureAwait(true));
+        Assert.Equal(2L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_message WHERE organization_id = @o AND body = '@x'", ("o", seed.Organization.Value)).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task ListMentions_ReturnsIdsAndOffsetsOfTheSubjectOnly()
     {
         Seed seed = await this.SeedAsync("gs-mention-list").ConfigureAwait(true);

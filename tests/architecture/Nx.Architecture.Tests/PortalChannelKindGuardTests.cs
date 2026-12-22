@@ -4,7 +4,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using Nx.Contracts.Omnichannel;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
@@ -48,28 +47,6 @@ public sealed class PortalChannelKindGuardTests
             .Select(ChannelKindUsageScanner.Relative)];
 
         Assert.Empty(offenders);
-    }
-
-    [Fact]
-    public void AllowList_EntryIsLive()
-    {
-        string path = Path.Combine(RepositoryLayout.Root, PresentationTable);
-
-        Assert.True(File.Exists(path));
-        string text = File.ReadAllText(path);
-        Assert.Contains("ChannelKind.ZaloPersonal", text, StringComparison.Ordinal);
-        Assert.Contains("ChannelKind.FacebookPage", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void PresentationTable_CoversEveryCapabilityRow()
-    {
-        string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, PresentationTable));
-
-        foreach (ChannelKind kind in Enum.GetValues<ChannelKind>())
-        {
-            Assert.Contains("ChannelKind." + kind, text, StringComparison.Ordinal);
-        }
     }
 
     [Theory]

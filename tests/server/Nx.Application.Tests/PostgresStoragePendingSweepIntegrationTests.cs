@@ -130,6 +130,25 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CompleteDeletions_RemovesOnlyPendingDeleteRowsOfTheOrganization()
+    {
+        (OrganizationId organizationA, MemberId memberA) = await this.SeedOrganizationAsync("done-a").ConfigureAwait(true);
+        (OrganizationId organizationB, MemberId memberB) = await this.SeedOrganizationAsync("done-b").ConfigureAwait(true);
+        Guid queuedA = await this.InsertAsync(organizationA, memberA, status: 3, ageHours: 3).ConfigureAwait(true);
+        Guid committedA = await this.InsertAsync(organizationA, memberA, status: 2, ageHours: 3).ConfigureAwait(true);
+        Guid queuedB = await this.InsertAsync(organizationB, memberB, status: 3, ageHours: 3).ConfigureAwait(true);
+
+        int completed = await _store!.CompleteObjectDeletionsAsync(
+            organizationA,
+            [new StorageObjectId(queuedA), new StorageObjectId(committedA), new StorageObjectId(queuedB)]).ConfigureAwait(true);
+
+        Assert.Equal(1, completed);
+        Assert.Equal(0, await this.CountAsync(organizationA, queuedA).ConfigureAwait(true));
+        Assert.Equal(1, await this.CountAsync(organizationA, committedA).ConfigureAwait(true));
+        Assert.Equal(1, await this.CountAsync(organizationB, queuedB).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task ListOrganizationIds_ReturnsAllOrganizations()
     {
         (OrganizationId organizationA, _) = await this.SeedOrganizationAsync("ids-a").ConfigureAwait(true);

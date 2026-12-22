@@ -27,6 +27,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     private readonly ConcurrentQueue<string> _handled = new();
     private readonly ZaloBackfillCoordinator _coordinator;
     private readonly ConcurrentQueue<string> _groupFetches = new();
+    private readonly RecordingLogger _logger = new();
     private Func<string, int, Task<IReadOnlyList<ZaloHistoryMessage>>> _fetchGroup;
     private int _fetches;
     private int _depth;
@@ -52,7 +53,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
                 return Volatile.Read(ref _depth);
             },
             _time,
-            NullLogger.Instance,
+            _logger,
             (g, ct) =>
             {
                 _groupFetches.Enqueue(g);
@@ -418,6 +419,27 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Pass_LogsNeverCarryThreadSenderOrContent()
+    {
+        _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([Entry("secret-msg", 0, "secret-thread")]);
+        _fetchGroup = (_, _) => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([Entry("secret-group-msg", 0, "secret-group", true)]);
+        _coordinator.NoteGroupActivity("secret-group", 1);
+
+        _ = _coordinator.Request(ZaloBackfillTrigger.Login);
+        await this.DrivePassAsync().ConfigureAwait(true);
+
+        Assert.Equal(["secret-msg", "secret-group-msg"], [.. _handled]);
+        Assert.NotEmpty(_logger.Lines);
+        foreach (string line in _logger.Lines)
+        {
+            foreach (string sensitive in new[] { "secret", "peer-1", "Peer", "xin chào" })
+            {
+                Assert.DoesNotContain(sensitive, line, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
     public async Task GroupPhase_OtherFailure_SkipsGroup_ContinuesWithNext()
     {
         _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]);
@@ -572,6 +594,8 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
 
         public int ErrorCount => Volatile.Read(ref _errors);
 
+        public ConcurrentQueue<string> Lines { get; } = new();
+
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull => null;
 
@@ -584,6 +608,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
             Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
+            this.Lines.Enqueue(formatter(state, exception));
             if (logLevel >= Microsoft.Extensions.Logging.LogLevel.Error)
             {
                 _ = Interlocked.Increment(ref _errors);

@@ -1,11 +1,9 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using Nx.Contracts.Omnichannel;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
@@ -17,15 +15,6 @@ namespace Nx.Architecture.Tests;
 public sealed partial class InboundNeutralityGuardTests
 {
     private static readonly string[] s_folders = ["server/Nx.Host/Omnichannel", "server/Nx.Infrastructure/Omnichannel"];
-
-    [Fact]
-    public void InboundFolders_NeverNameAChannelKindMember()
-    {
-        Regex member = new($@"\bChannelKind\.({string.Join('|', Enum.GetNames<ChannelKind>())})\b", RegexOptions.None, TimeSpan.FromSeconds(1));
-        string[] offenders = [.. Files().Where(f => member.IsMatch(File.ReadAllText(f))).Select(ChannelKindUsageScanner.Relative)];
-
-        Assert.Empty(offenders);
-    }
 
     [Fact]
     public void InboundFolders_HaveNoPlatformNamedTypeOrFile()

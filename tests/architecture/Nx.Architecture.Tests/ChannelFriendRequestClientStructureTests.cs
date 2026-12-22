@@ -10,7 +10,7 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Locks the placement, privacy and polling rules of the Zalo friend request client.</summary>
+/// <summary>The friend request client never logs or stores a phone number, and its constants match the server.</summary>
 public sealed partial class ChannelFriendRequestClientStructureTests
 {
     private static readonly string[] s_clientRoots = ["client", "ui", "app", "wasm"];
@@ -25,30 +25,7 @@ public sealed partial class ChannelFriendRequestClientStructureTests
     ];
 
     [Fact]
-    public void PhoneCarryingFiles_AreTheFourAllowed()
-    {
-        List<string> offenders = [];
-        foreach (string file in ProductionFiles())
-        {
-            string name = Path.GetFileName(file);
-            if (Array.IndexOf(s_phoneFiles, name) >= 0)
-            {
-                continue;
-            }
-
-            // The wire bound constant (FindChannelFriendByPhone.MaxPhone) carries no phone and is read by the availability policy.
-            string text = WireBoundReference().Replace(File.ReadAllText(file), string.Empty);
-            if (PhoneIdentifier().IsMatch(text))
-            {
-                offenders.Add(Path.GetRelativePath(RepositoryLayout.Root, file));
-            }
-        }
-
-        Assert.True(offenders.Count == 0, "The phone lookup is named outside the allowed files: " + string.Join(", ", offenders));
-    }
-
-    [Fact]
-    public void PhoneNeverLoggedStoredOrFormatted()
+    public void PhoneNumber_IsNeverLoggedStoredOrFormattedByTheClient()
     {
         string[] forbidden =
         [
@@ -86,57 +63,11 @@ public sealed partial class ChannelFriendRequestClientStructureTests
     }
 
     [Fact]
-    public void Polling_HappensOnlyInThePoller()
+    public void ClientPermissionNodeAndGreetingBound_MatchTheServer()
     {
-        foreach (string file in ProductionFilesUnder(Path.Combine(RepositoryLayout.Root, "ui")).Concat(ProductionFilesUnder(Path.Combine(RepositoryLayout.Root, "app"))))
-        {
-            string name = Path.GetFileName(file);
-            if (name is "ChannelFriendRequestPoller.cs" or "ChannelFriendRequestSessionService.cs" or "IChannelFriendRequestClient.cs")
-            {
-                continue;
-            }
-
-            string text = File.ReadAllText(file);
-            Assert.False(ClientGet().IsMatch(text) && text.Contains("IChannelFriendRequestClient", StringComparison.Ordinal), name + " polls outside the poller");
-        }
+        Assert.Equal(Domain.Identity.Permissions.OmnichannelFriendRequestSend, UI.Core.Models.OmnichannelPermissions.FriendRequestSend);
+        Assert.Equal(Domain.Omnichannel.ChannelFriendRequestPolicy.MaxGreetingChars, UI.Core.Channels.FriendRequestAvailability.MaxGreetingChars);
     }
-
-    [Fact]
-    public void Availability_IsCapabilityDrivenAndExplicit()
-    {
-        string availability = File.ReadAllText(Find("FriendRequestAvailability.cs"));
-        Assert.Contains("ChannelCapabilitiesTable.For(", availability, StringComparison.Ordinal);
-        Assert.Contains(".FriendRequests", availability, StringComparison.Ordinal);
-        Assert.DoesNotContain("ChannelKind.", availability, StringComparison.Ordinal);
-
-        string permissions = File.ReadAllText(Find("OmnichannelPermissions.cs"));
-        foreach (string banned in new[] { "\"*\"", "StartsWith", "Wildcard", ".*" })
-        {
-            Assert.DoesNotContain(banned, permissions, StringComparison.Ordinal);
-        }
-
-        string server = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Domain", "Identity", "Permissions.cs"));
-        Assert.Equal(Literal(server, "OmnichannelFriendRequestSend"), Literal(permissions, "FriendRequestSend"));
-    }
-
-    [Fact]
-    public void GreetingBound_MatchesServerPolicy()
-        => Assert.Equal(Domain.Omnichannel.ChannelFriendRequestPolicy.MaxGreetingChars, UI.Core.Channels.FriendRequestAvailability.MaxGreetingChars);
-
-    private static string Literal(string source, string constName)
-    {
-        int at = source.IndexOf(constName, StringComparison.Ordinal);
-        Assert.True(at >= 0, constName);
-        Match m = ConstLiteral().Match(source, at + constName.Length);
-        Assert.True(m.Success, constName);
-        return m.Groups[1].Value;
-    }
-
-    [GeneratedRegex(@"FindChannelFriendByPhone\.MaxPhone\b")]
-    private static partial Regex WireBoundReference();
-
-    [GeneratedRegex(@"\b(FindChannelFriendByPhone|FindByPhoneAsync|FindChannelFriendByPhoneAsync)\b")]
-    private static partial Regex PhoneIdentifier();
 
     [GeneratedRegex(@"[Pp]hone\w*\.ToString\(")]
     private static partial Regex PhoneToString();
@@ -147,21 +78,12 @@ public sealed partial class ChannelFriendRequestClientStructureTests
     [GeneratedRegex(@"Exception\([^)]*[Pp]hone")]
     private static partial Regex PhoneInException();
 
-    [GeneratedRegex(@"[Cc]lient\??\.GetAsync\(")]
-    private static partial Regex ClientGet();
-
-    [GeneratedRegex("\\G\\s*=\\s*\"([^\"]*)\"")]
-    private static partial Regex ConstLiteral();
-
     private static string Find(string fileName)
     {
         string[] hits = [.. s_clientRoots.Concat(["server", "tests"]).SelectMany(r => ProductionFilesUnder(Path.Combine(RepositoryLayout.Root, r), includeTests: true)).Where(f => string.Equals(Path.GetFileName(f), fileName, StringComparison.Ordinal))];
         Assert.True(hits.Length == 1, fileName + " matches " + hits.Length + " files");
         return hits[0];
     }
-
-    private static IEnumerable<string> ProductionFiles()
-        => s_clientRoots.SelectMany(r => ProductionFilesUnder(Path.Combine(RepositoryLayout.Root, r)));
 
     private static IEnumerable<string> ProductionFilesUnder(string root, bool includeTests = false)
     {

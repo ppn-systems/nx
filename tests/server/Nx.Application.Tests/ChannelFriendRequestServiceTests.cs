@@ -397,6 +397,21 @@ public sealed class ChannelFriendRequestServiceTests
     }
 
     [Fact]
+    public async Task Send_WithoutPermission_ReturnsForbidden_AndWritesNothing()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        Guid lookup = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-f", _time.GetUtcNow());
+
+        ChannelFriendRequestStarted result = await service
+            .StartSendAsync(Ctx(s_agent, "omnichannel.*", Permissions.OmnichannelChannelAccountManage), s_zalo, lookup, "hello")
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, result.Status);
+        _ = Assert.Single(_friends.Rows);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
     public async Task StoreFailure_OnReserve_PropagatesAndQueuesNoCommand()
     {
         await this.SeedAsync().ConfigureAwait(true);

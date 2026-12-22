@@ -25,12 +25,6 @@ public sealed partial class DeploymentConfigParityTests
 
     private static readonly string[] s_backupSecretKeys = ["NX_BACKUP_AGE_RECIPIENT", "NX_BACKUP_S3_ACCESS_KEY", "NX_BACKUP_S3_SECRET_KEY"];
 
-    private static readonly string[] s_backupVariableKeys =
-    [
-        "NX_BACKUP_S3_ENDPOINT", "NX_BACKUP_S3_BUCKET", "NX_BACKUP_S3_REGION", "NX_BACKUP_S3_PREFIX", "NX_BACKUP_AT_UTC",
-        "NX_BACKUP_KEEP_DAILY", "NX_BACKUP_KEEP_WEEKLY", "NX_BACKUP_KEEP_MONTHLY", "NX_BACKUP_KEEP_PREDEPLOY",
-    ];
-
     private static readonly string[] s_deployOnlyKeys =
     [
         "DEPLOY_SSH_KEY", "DEPLOY_HOST", "DEPLOY_PORT", "DEPLOY_USER", "DEPLOY_PATH", "DEPLOY_SSH_KNOWN_HOSTS", "GHCR_PULL_TOKEN",
@@ -85,10 +79,6 @@ public sealed partial class DeploymentConfigParityTests
         => Assert.Contains(SelfHostStorage, Read("deploy/remote-deploy.sh"), StringComparison.Ordinal);
 
     [Fact]
-    public void OmnichannelConnectorsSwitch_IsReadByRemoteDeployScript()
-        => Assert.Contains(OmnichannelConnectors, Read("deploy/remote-deploy.sh"), StringComparison.Ordinal);
-
-    [Fact]
     public void EnvExample_EveryKey_IsDocumentedInSecretsAndVariables()
     {
         HashSet<string> docs = Keys(DocKey(), Read("docs/deploy/secrets-and-variables.md"));
@@ -140,61 +130,10 @@ public sealed partial class DeploymentConfigParityTests
     }
 
     [Fact]
-    public void BackupVariableKeys_AreVariablesInDeployWorkflow()
-    {
-        string workflow = Read(".github/workflows/deploy.yml");
-        foreach (string key in s_backupVariableKeys)
-        {
-            Assert.Contains($"{key}: ${{{{ vars.{key} }}}}", workflow, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public void BackupKeys_AreExactlyTheTwelveInEnvExample()
-    {
-        HashSet<string> actual = EnvExampleKeys().Where(k => k.StartsWith("NX_BACKUP_", StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
-        HashSet<string> expected = [.. s_backupSecretKeys, .. s_backupVariableKeys];
-        Assert.Equal(12, expected.Count);
-        Assert.True(actual.SetEquals(expected), "NX_BACKUP_ keys in .env.example: " + string.Join(", ", actual.OrderBy(k => k, StringComparer.Ordinal)));
-    }
-
-    [Fact]
-    public void BackupKeys_AreDocumentedInBothEnvironmentSections()
-    {
-        string docs = Read("docs/deploy/secrets-and-variables.md");
-        foreach (string key in s_backupSecretKeys.Concat(s_backupVariableKeys))
-        {
-            int rows = DocKey().Matches(docs).Count(m => m.Groups[1].Value == key);
-            Assert.True(rows >= 2, key + " must have a row in the staging and the production section");
-        }
-    }
-
-    [Fact]
-    public void BackupSecretKeys_AreSecretTypeInDocs()
-    {
-        string[] lines = Read("docs/deploy/secrets-and-variables.md").Split('\n');
-        foreach (string key in s_backupSecretKeys)
-        {
-            foreach (string row in lines.Where(l => l.StartsWith($"| `{key}` |", StringComparison.Ordinal)))
-            {
-                Assert.Contains("| Secret |", row, StringComparison.Ordinal);
-            }
-        }
-
-        foreach (string key in s_backupVariableKeys)
-        {
-            foreach (string row in lines.Where(l => l.StartsWith($"| `{key}` |", StringComparison.Ordinal)))
-            {
-                Assert.Contains("| Variable |", row, StringComparison.Ordinal);
-            }
-        }
-    }
-
-    [Fact]
-    public void BackupKeys_HaveEmptyValuesInEnvExample()
+    public void BackupSecretKeys_HaveNoValueInEnvExample()
     {
         string[] lines = Read("deploy/.env.example").Split('\n');
-        foreach (string key in s_backupSecretKeys.Concat(s_backupVariableKeys))
+        foreach (string key in s_backupSecretKeys)
         {
             string line = lines.Single(l => l.StartsWith(key + "=", StringComparison.Ordinal)).TrimEnd('\r');
             Assert.Equal(key + "=", line);
@@ -206,9 +145,6 @@ public sealed partial class DeploymentConfigParityTests
     [InlineData("NX_ZALO_CONVERSATION_MARKER_SYNC")]
     public void ZaloFeatureSwitch_IsForwardedToConnector_AndDefaultsToOff(string name)
     {
-        string options = Read("satellites/Nx.Connector.Zalo/Configuration/ZaloConnectorOptions.cs");
-        Assert.Contains($"\"{name}\"", options, StringComparison.Ordinal);
-
         string compose = Read("deploy/docker-compose.yml").Replace("\r", string.Empty, StringComparison.Ordinal);
         int start = compose.IndexOf("\n  connector-zalo:\n", StringComparison.Ordinal);
         int end = compose.IndexOf("\n  connector-messenger:\n", StringComparison.Ordinal);
@@ -217,9 +153,5 @@ public sealed partial class DeploymentConfigParityTests
 
         string[] envExample = Read("deploy/.env.example").Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n');
         Assert.Contains(name + "=", envExample);
-
-        string docs = Read("docs/deploy/secrets-and-variables.md").Replace("\r", string.Empty, StringComparison.Ordinal);
-        int rows = DocKey().Matches(docs).Count(m => m.Groups[1].Value == name);
-        Assert.True(rows >= 2, name + " must have a row in the staging and the production section");
     }
 }

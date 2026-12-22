@@ -41,6 +41,10 @@ public sealed class HostOptionsIdentityKeyTests
         => Assert.Null(new HostOptions { EnvironmentName = "development" }.ValidateIdentityKeyPath());
 
     [Fact]
+    public void FriendRequests_UnconfiguredOptions_AreDisabled()
+        => Assert.False(new HostOptions().FriendRequests.Enabled);
+
+    [Fact]
     public void MigrateOnly_DefaultsToFalse()
         => Assert.False(new HostOptions().MigrateOnly);
 }

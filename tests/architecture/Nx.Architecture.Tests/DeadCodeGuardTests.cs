@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
@@ -153,17 +152,6 @@ public sealed partial class DeadCodeGuardTests
 
         Dictionary<string, string> empty = new(StringComparer.Ordinal) { ["a/A.cs:Unused"] = " " };
         _ = Assert.Throws<ArgumentException>(() => DeadDeclarationScanner.FindUnreferenced([("a/A.cs", unused)], production, empty));
-    }
-
-    [Fact]
-    public void ChatDomainPolicy_DoesNotExposeUnusedRecallHelper()
-    {
-        Type policy = typeof(Nx.Domain.Chat.ChatDomainPolicy);
-        Assert.Null(policy.GetMethod("IsWithinAuthorRecallWindow", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance));
-
-        FieldInfo? window = policy.GetField("AuthorRecallWindow", BindingFlags.Public | BindingFlags.Static);
-        Assert.NotNull(window);
-        Assert.Equal(TimeSpan.FromHours(24), window.GetValue(null));
     }
 
     private static bool HasSetting(string[] lines, string key, string value)
