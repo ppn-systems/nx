@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 PPN Systems. All rights reserved.
-# Licensed under the Apache License, Version 2.0.
+# Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 # db-backup: encrypted logical PostgreSQL dump (pg_dump -Fc | age) shipped to a dedicated off-site S3 bucket.
 #   backup.sh [loop]            sleep until NX_BACKUP_AT_UTC every day and run a scheduled cycle (default)
 #   backup.sh once <label>      one cycle; label "scheduled" or "predeploy-<version>"

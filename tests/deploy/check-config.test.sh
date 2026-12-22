@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 PPN Systems. All rights reserved.
-# Licensed under the Apache License, Version 2.0.
+# Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 # Table-driven tests for deploy/backup/check-config.sh. Usage: bash tests/deploy/check-config.test.sh
 set -uo pipefail
 # shellcheck source=lib.sh

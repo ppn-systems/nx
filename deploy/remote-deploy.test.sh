@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 PPN Systems. All rights reserved.
-# Licensed under the Apache License, Version 2.0.
+# Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 # Docker-free tests for deploy/remote-deploy.sh, deploy/deploy-lib.sh and deploy/provision-host.sh.
 # Stub executables are placed first on PATH; nothing touches Docker, the network or the real host.
 # Usage: bash deploy/remote-deploy.test.sh

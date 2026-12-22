@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 PPN Systems. All rights reserved.
-# Licensed under the Apache License, Version 2.0.
+# Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 # Tests for deploy/resolve-features.sh. Each run starts from an empty environment (env -i).
 # Usage: bash deploy/resolve-features.test.sh
 set -uo pipefail

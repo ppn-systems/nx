@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 PPN Systems. All rights reserved.
-# Licensed under the Apache License, Version 2.0.
+# Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 # Idempotent host provisioning, run ON the deploy host over stdin by .github/workflows/deploy.yml:
 #   ssh nx-deploy "bash -s -- '<deploy_path>'" < deploy/provision-host.sh
 # Installs Docker / creates swap only when passwordless sudo exists. Receives and prints no secrets.

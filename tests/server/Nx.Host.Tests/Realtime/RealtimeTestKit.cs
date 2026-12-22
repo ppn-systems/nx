@@ -1,5 +1,5 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
-// Licensed under the Apache License, Version 2.0.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 // Recording doubles for Nalix connection types: NSubstitute set-up of ValueTask members and the borrowed buffer lease are intentional.
 #pragma warning disable CA2012, NALIX039
