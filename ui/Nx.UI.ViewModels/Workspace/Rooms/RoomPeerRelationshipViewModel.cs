@@ -117,6 +117,9 @@ public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
         this.OnPropertyChanged(nameof(this.StrangerBannerText));
     }
 
+    /// <summary>Raises the banner visibility again after the open room turned into or out of a 1-1 chat.</summary>
+    internal void NotifyRoomKindChanged() => this.OnPropertyChanged(nameof(this.ShowStrangerBanner));
+
     /// <summary>Raises the localized banner text again.</summary>
     internal void NotifyLocaleChanged() => this.OnPropertyChanged(nameof(this.StrangerBannerText));
 

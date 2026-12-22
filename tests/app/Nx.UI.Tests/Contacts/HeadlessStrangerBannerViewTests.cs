@@ -1,0 +1,84 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
+using Nx.UI.Components.Views;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests.Contacts;
+
+[Collection("Headless")]
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "The shell and the showcase session are disposed via await using.")]
+public sealed class HeadlessStrangerBannerViewTests
+{
+    [Theory]
+    [InlineData(ConversationKind.PrivateChannel)]
+    [InlineData(ConversationKind.ExternalCustomer)]
+    public async Task OpeningAChatWithAStranger_ShowsTheBanner(ConversationKind openFrom)
+    {
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
+        (bool before, bool inStrangerChat, bool after) = await headless.Dispatch(
+            async () =>
+            {
+                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+                await using (shell.ConfigureAwait(true))
+                {
+                    ShowcaseWorkspaceSession session = new(time);
+                    await using (session.ConfigureAwait(true))
+                    {
+                        IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
+                        Guid origin = rooms.First(r => r.Kind == openFrom).RoomId;
+                        Guid stranger = rooms.Single(static r => r.Title == "Vương Bảo").PeerMemberId;
+                        await shell.AttachSessionAsync(session).ConfigureAwait(true);
+                        WorkspaceViewModel vm = shell.ActiveWorkspace!;
+                        await vm.SelectRoomAsync(origin).ConfigureAwait(true);
+
+                        ConversationTimelineView view = new() { DataContext = vm };
+                        Window window = HeadlessWindows.Track(new Window { Width = 900, Height = 700, Content = view, RequestedThemeVariant = ThemeVariant.Light });
+                        window.Show();
+                        Dispatcher.UIThread.RunJobs();
+                        bool shownBefore = IsBannerShown(view, vm);
+
+                        await vm.OpenDirectConversationWithMemberAsync(stranger).ConfigureAwait(true);
+                        Dispatcher.UIThread.RunJobs();
+                        bool shownInStrangerChat = IsBannerShown(view, vm);
+
+                        await vm.SelectRoomAsync(origin).ConfigureAwait(true);
+                        Dispatcher.UIThread.RunJobs();
+                        return (shownBefore, shownInStrangerChat, IsBannerShown(view, vm));
+                    }
+                }
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.False(before);
+        Assert.True(inStrangerChat);
+        Assert.False(after);
+    }
+
+    private static bool IsBannerShown(ConversationTimelineView view, WorkspaceViewModel vm)
+        => view.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Any(t => t.Text == vm.Room.Relationship.StrangerBannerText && t.IsEffectivelyVisible);
+}
