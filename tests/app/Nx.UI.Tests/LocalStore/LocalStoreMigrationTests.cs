@@ -132,6 +132,36 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Migrator_V4Database_GainsTheMemberNames_AndKeepsItsMessages()
+    {
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(this.DbPath)!);
+        await using ((await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(this._dir, "init.db")).ConfigureAwait(true)).ConfigureAwait(true))
+        {
+            // Opening a store initializes the SQLitePCL provider.
+        }
+
+        using (SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadWriteCreate;Pooling=False"))
+        {
+            await raw.OpenAsync().ConfigureAwait(true);
+            await LocalStoreMigrator.MigrateAsync(raw, [LocalStoreSchema.V1, LocalStoreSchema.V2, LocalStoreSchema.V3, LocalStoreSchema.V4], default).ConfigureAwait(true);
+            Exec(raw, "INSERT INTO messages(message_id, room_id, room_seq, mod_seq, expires_at_unix_ms, payload) VALUES('m1', 'r1', 1, 1, 0, '{}')");
+        }
+
+        Guid member = Guid.CreateVersion7();
+        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
+        await using (store.ConfigureAwait(true))
+        {
+            await store.SaveMemberNamesAsync([new MemberNameEntry(member, "Lan", false)]).ConfigureAwait(true);
+            await store.SaveMemberNamesAsync([new MemberNameEntry(member, string.Empty, true)]).ConfigureAwait(true);
+            Assert.Equal([new MemberNameEntry(member, string.Empty, true)], await store.LoadMemberNamesAsync().ConfigureAwait(true));
+        }
+
+        using SqliteConnection check = await this.OpenRawAsync().ConfigureAwait(true);
+        Assert.Equal(5L, Scalar(check, "PRAGMA user_version"));
+        Assert.Equal(1L, Scalar(check, "SELECT count(*) FROM messages"));
+    }
+
+    [Fact]
     public void Schema_StepsCountEqualsCurrentVersion() =>
         Assert.Equal(LocalStoreSchema.CurrentVersion, LocalStoreSchema.Steps.Count);
 
@@ -228,7 +258,7 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
 
         using SqliteConnection check = await this.OpenRawAsync().ConfigureAwait(true);
         Assert.Equal(99L, Scalar(check, "PRAGMA user_version"));
-        Assert.Equal(8L, Scalar(check, "SELECT count(*) FROM sqlite_master WHERE type='table'"));
+        Assert.Equal(9L, Scalar(check, "SELECT count(*) FROM sqlite_master WHERE type='table'"));
         Assert.Equal(1L, Scalar(check, "SELECT count(*) FROM messages"));
     }
 

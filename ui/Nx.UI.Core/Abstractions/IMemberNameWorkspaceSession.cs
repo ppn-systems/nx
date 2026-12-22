@@ -1,0 +1,20 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using Nx.UI.Core.Models;
+
+namespace Nx.UI.Core.Abstractions;
+
+/// <summary>Optional capability: the sender of an internal message is an id, and the session looks its name up.</summary>
+public interface IMemberNameWorkspaceSession
+{
+    /// <summary>Raised, on any thread, when names were learnt or changed after messages may already be on screen.</summary>
+    event Action? MemberNamesChanged;
+
+    /// <summary>
+    /// Returns <paramref name="message"/> under the sender's current name; the same instance when there is nothing to
+    /// change. Never calls the server.
+    /// </summary>
+    ChatMessageItem WithMemberName(ChatMessageItem message);
+}

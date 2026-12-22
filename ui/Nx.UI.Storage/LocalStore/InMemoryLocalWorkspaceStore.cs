@@ -20,6 +20,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     private readonly Lock _lock = new();
     private readonly TimeProvider _time;
     private readonly Dictionary<Guid, ConversationRoomItem> _rooms = [];
+    private readonly Dictionary<Guid, MemberNameEntry> _memberNames = [];
     private readonly Dictionary<Guid, Dictionary<Guid, StoredMessage>> _messages = [];
     private readonly Dictionary<Guid, List<ConversationMemberItem>> _members = [];
     private readonly Dictionary<Guid, long> _modSeq = [];
@@ -290,6 +291,30 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
         lock (_lock)
         {
             _members[roomId] = [.. LastOccurrenceWins.Collapse(members, static m => m.MemberId).Select(static m => m with { AvatarBytes = null })];
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<MemberNameEntry>> LoadMemberNamesAsync(CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            return Task.FromResult<IReadOnlyList<MemberNameEntry>>([.. _memberNames.Values]);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task SaveMemberNamesAsync(IReadOnlyList<MemberNameEntry> names, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        lock (_lock)
+        {
+            foreach (MemberNameEntry entry in names)
+            {
+                _memberNames[entry.MemberId] = entry;
+            }
         }
 
         return Task.CompletedTask;

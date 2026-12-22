@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.State;
@@ -20,6 +21,9 @@ internal sealed class RoomStateCache
     private readonly RoomTimelines _timelines;
 
     public RoomStateCache() => _timelines = new RoomTimelines(_kept);
+
+    /// <summary>Puts the sender's current name on a message; set when the session looks names up.</summary>
+    public Func<ChatMessageItem, ChatMessageItem>? Name { get; set; }
 
     public RoomList RoomList { get; } = new();
 
@@ -117,15 +121,54 @@ internal sealed class RoomStateCache
         bool keepOlder,
         bool keepNewer,
         bool keepAll)
-        => _timelines.ApplyReloadedMessages(roomId, held, loaded, keepOlder, keepNewer, keepAll);
+        => _timelines.ApplyReloadedMessages(roomId, this.Named(held), this.Named(loaded), keepOlder, keepNewer, keepAll);
 
     public bool HasLoadedMessages(Guid roomId) => _timelines.HasLoadedMessages(roomId);
 
-    public void SetRoomMessages(Guid roomId, IReadOnlyList<ChatMessageItem> messages) => _timelines.SetRoomMessages(roomId, messages);
+    public void SetRoomMessages(Guid roomId, IReadOnlyList<ChatMessageItem> messages) => _timelines.SetRoomMessages(roomId, this.Named(messages));
 
     public bool TryGetRoomMessages(Guid roomId, out List<ChatMessageItem>? messages) => _timelines.TryGetRoomMessages(roomId, out messages);
 
-    public bool PrependOlderMessages(Guid roomId, IReadOnlyList<ChatMessageItem> older) => _timelines.PrependOlderMessages(roomId, older);
+    public bool PrependOlderMessages(Guid roomId, IReadOnlyList<ChatMessageItem> older) => _timelines.PrependOlderMessages(roomId, this.Named(older));
+
+    private IReadOnlyList<ChatMessageItem> Named(IReadOnlyList<ChatMessageItem> messages)
+        => this.Name is { } name ? [.. messages.Select(name)] : messages;
+
+    /// <summary>
+    /// Names changed: renames the held rows and the list preview that shows one of them. Returns the rooms whose rows
+    /// changed.
+    /// </summary>
+    public IReadOnlyList<Guid> ApplyMemberNames()
+    {
+        if (this.Name is not { } name)
+        {
+            return [];
+        }
+
+        // A preview belongs to the newest row of its room: it follows only where it shows that row's sender.
+        Dictionary<Guid, ChatMessageItem> previewed = [];
+        foreach (ConversationRoomItem room in this.Rooms)
+        {
+            if (_timelines.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? rows)
+                && rows is { Count: > 0 }
+                && !rows[^1].IsMine
+                && room.LastMessageSenderPrefix == rows[^1].SenderName + ": ")
+            {
+                previewed[room.RoomId] = rows[^1];
+            }
+        }
+
+        IReadOnlyList<Guid> changed = _timelines.Rename(name);
+        foreach ((Guid roomId, ChatMessageItem last) in previewed)
+        {
+            if (this.FindRoom(roomId) is { } room)
+            {
+                this.UpdateRoom(room with { LastMessageSenderPrefix = name(last).SenderName + ": " });
+            }
+        }
+
+        return changed;
+    }
 
     public void UpdateMessageReactions(Guid roomId, Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)
         => _timelines.UpdateMessageReactions(roomId, messageId, updated);
@@ -166,6 +209,7 @@ internal sealed class RoomStateCache
         LocalizationService loc)
     {
         ConversationRoomItem? room = this.FindRoom(roomId);
+        message = this.Name?.Invoke(message) ?? message;
         (List<ChatMessageItem> rows, bool isUnknown, bool isStale) = _timelines.Put(roomId, message, room?.Section == WorkspaceSection.InternalChat);
         bool repliesToMyMessage = room is not null
             && message.QuoteReply is { } quote

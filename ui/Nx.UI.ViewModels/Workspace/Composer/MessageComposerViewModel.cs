@@ -718,6 +718,18 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.FocusComposerRequested?.Invoke();
     }
 
+    /// <summary>The sender of the quoted row got a name: the quote above the composer follows.</summary>
+    internal void RefreshQuoteAuthor()
+    {
+        if (this.ActiveQuoteReply is { } quote
+            && _cache.TryGetRoomMessages(_room.ActiveRoomId, out List<ChatMessageItem>? rows)
+            && rows?.Find(m => m.MessageId == quote.TargetMessageId) is { } target
+            && target.SenderName != quote.AuthorName)
+        {
+            this.ActiveQuoteReply = quote with { AuthorName = target.SenderName };
+        }
+    }
+
     internal void StartQuoteReply(Guid messageId, Guid senderId, string authorName, string body)
     {
         if (!this.IsComposerVisible)

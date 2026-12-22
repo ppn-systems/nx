@@ -80,6 +80,12 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// <summary>Loads all labels in stored order.</summary>
     Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default);
 
+    /// <summary>Loads the member names this account has learnt on this server.</summary>
+    Task<IReadOnlyList<MemberNameEntry>> LoadMemberNamesAsync(CancellationToken ct = default);
+
+    /// <summary>Adds or replaces member names; a name not listed stays, so a member who left keeps theirs.</summary>
+    Task SaveMemberNamesAsync(IReadOnlyList<MemberNameEntry> names, CancellationToken ct = default);
+
     /// <summary>Replaces all labels. Duplicate ids in the input collapse to the last occurrence, kept at that occurrence's position.</summary>
     Task ReplaceLabelsAsync(IReadOnlyList<ConversationLabelItem> labels, CancellationToken ct = default);
 

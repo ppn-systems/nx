@@ -50,6 +50,7 @@ internal static class WorkspaceModelMapper
                 ? currentDisplayName
                 : (s.SenderErased ? loc.Get("ErasedMemberName") : loc.Format("FallbackColleagueNameFormat", s.SenderId.ToString("N")[..4])),
             SenderColorIndex = AvatarPalette.FromId(s.SenderId),
+            IsSenderErased = !isMine && s.SenderErased,
             IsMine = isMine,
             IsSystem = s.Kind == MessageKind.System,
             Body = s.IsRecalled ? string.Empty : s.Body,

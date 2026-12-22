@@ -27,12 +27,16 @@ public sealed partial class SocketWorkspaceSession : ILocalCacheWorkspaceSession
     public Task<IReadOnlyList<ChatMessageItem>> LoadCachedMessagesAsync(Guid roomId, CancellationToken ct = default)
     {
         _omnichannelRooms.NoteOpened(roomId);
-        return _store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct);
+        return this.LoadNamedCachedMessagesAsync(roomId, ct);
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationMemberItem>> LoadCachedMembersAsync(Guid roomId, CancellationToken ct = default)
-        => _store.LoadMembersAsync(roomId, ct);
+    public async Task<IReadOnlyList<ConversationMemberItem>> LoadCachedMembersAsync(Guid roomId, CancellationToken ct = default)
+    {
+        IReadOnlyList<ConversationMemberItem> members = await _store.LoadMembersAsync(roomId, ct).ConfigureAwait(false);
+        _memberDirectory.Learn(members, onlyMissing: true);
+        return members;
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationLabelItem>> LoadCachedLabelsAsync(CancellationToken ct = default)
@@ -65,6 +69,12 @@ public sealed partial class SocketWorkspaceSession : ILocalCacheWorkspaceSession
     /// <inheritdoc />
     public Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default)
         => _store.SetSavedAttachmentPathAsync(messageId, localPath, ct);
+
+    private async Task<IReadOnlyList<ChatMessageItem>> LoadNamedCachedMessagesAsync(Guid roomId, CancellationToken ct)
+    {
+        IReadOnlyList<ChatMessageItem> messages = await _store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct).ConfigureAwait(false);
+        return await this.WithMemberNamesAsync(messages, fromServer: false, ct).ConfigureAwait(false);
+    }
 
     /// <summary>Queues the write-through of a pushed message; pushes persist strictly in arrival order.</summary>
     private Task PersistPushAsync(StoredMessage stored)

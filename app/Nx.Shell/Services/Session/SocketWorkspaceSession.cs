@@ -88,7 +88,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _channelRecall = new ChannelRecallSessionService(socket.ChannelMessages, _channelRoomStore, _time);
         _channelAccounts = new ChannelAccountRegistry(socket.ChannelAccounts, this, _channelRoomStore);
         _markers = new ConversationMarkerSessionService(socket.Conversations, _channelRoomStore, _time);
-        _memberDirectory = new MemberDirectoryService(socket.Members, this);
+        _memberDirectory = new MemberDirectoryService(socket.Members, this, _store);
+        _memberDirectory.Changed += this.RaiseMemberNamesChanged;
+        _ = _memberDirectory.HydrateAsync();
         _messageActions = new MessageActionSessionService(socket.Messages);
         _omnichannelRooms = new OmnichannelRoomSessionService(socket.Conversations, socket.ChannelMessages, _store, _channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
         _channelPush = new OmnichannelPushMapper(_channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
@@ -201,7 +203,11 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
-        => _roomSync.LoadRoomsAsync(ct);
+    {
+        // A list reload is also when a renamed member is picked up: nothing pushes a rename.
+        _memberDirectory.Refresh();
+        return _roomSync.LoadRoomsAsync(ct);
+    }
 
     /// <inheritdoc />
     public Task<OpStatus> ChangeOwnPasswordAsync(
@@ -215,7 +221,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
         => _channelRoomStore.Contains(roomId) || this.Oversee.Contains(roomId)
             ? this.LoadRoutedMessagesAsync(roomId, ct)
-            : _roomSync.LoadMessagesAsync(roomId, ct);
+            : this.NamedFromServerAsync(_roomSync.LoadMessagesAsync(roomId, ct), ct);
 
     /// <inheritdoc />
     public bool LastMessageLoadFailed(Guid roomId)
@@ -227,7 +233,14 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
     {
         _omnichannelRooms.NoteOpened(roomId);
-        return this.Oversee.Contains(roomId) ? Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]) : _roomSync.LoadMembersAsync(roomId, ct);
+        return this.Oversee.Contains(roomId) ? Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]) : this.LoadRoomMembersAsync(roomId, ct);
+    }
+
+    private async Task<IReadOnlyList<ConversationMemberItem>> LoadRoomMembersAsync(Guid roomId, CancellationToken ct)
+    {
+        IReadOnlyList<ConversationMemberItem> members = await _roomSync.LoadMembersAsync(roomId, ct).ConfigureAwait(false);
+        _memberDirectory.Learn(members, onlyMissing: true);
+        return members;
     }
 
     /// <inheritdoc />
@@ -338,6 +351,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         }
 
         await pending.ConfigureAwait(false);
+        await _memberDirectory.FlushAsync().ConfigureAwait(false);
 
         // Closes the connection only; the workspace.db file is kept across sign-out.
         await _store.DisposeAsync().ConfigureAwait(false);
@@ -354,6 +368,18 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             this.Account.DisplayName,
             _loc);
         _ = this.PersistPushAsync(stored);
-        this.MessageReceived?.Invoke(stored.Message);
+
+        // Stored without a looked-up name, shown at once with what is known, and the unknown is asked for afterwards.
+        ChatMessageItem message = stored.Message;
+        if (message.IsSenderErased)
+        {
+            _memberDirectory.Erase(message.SenderId);
+        }
+
+        this.MessageReceived?.Invoke(this.WithMemberName(message));
+        if (!message.IsSystem)
+        {
+            _memberDirectory.Want(message.SenderId);
+        }
     }
 }
