@@ -11,7 +11,7 @@ namespace Nx.UI.Core.Abstractions;
 
 /// <summary>
 /// Segregated workspace session port for the per-scope local cache: disk-only reads (never the network)
-/// and local writes for state that only lives on this device (drafts, saved attachment paths).
+/// and local writes for state that only lives on this device (drafts, kept messages, saved attachment paths).
 /// </summary>
 public interface ILocalCacheWorkspaceSession
 {
@@ -32,6 +32,15 @@ public interface ILocalCacheWorkspaceSession
 
     /// <summary>Persists, or removes when <paramref name="draft"/> is <see langword="null"/>, the draft of a room.</summary>
     Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default);
+
+    /// <summary>Loads the messages only this device holds, in their order.</summary>
+    Task<IReadOnlyList<KeptMessage>> LoadKeptMessagesAsync(CancellationToken ct = default);
+
+    /// <summary>Persists a message only this device holds, replacing the one with the same client message id.</summary>
+    Task SaveKeptMessageAsync(KeptMessage kept, CancellationToken ct = default);
+
+    /// <summary>Forgets a kept message.</summary>
+    Task RemoveKeptMessageAsync(Guid roomId, Guid clientMessageId, CancellationToken ct = default);
 
     /// <summary>Loads the persisted local paths of attachments the user saved to disk.</summary>
     Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default);

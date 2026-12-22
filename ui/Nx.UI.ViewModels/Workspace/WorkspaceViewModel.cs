@@ -14,6 +14,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
+using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -80,6 +81,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _onOpenMemberProfile = onOpenMemberProfile;
         _muteCoordinator = new RoomMuteCoordinator(_session, _cache, _time, _dispatcher.Post, this.OnRoomPreferencesApplied);
 
+        _cache.Held += kept => _ = _session.SaveKeptMessageAsync(kept, CancellationToken.None);
+        _cache.Released += kept => _ = _session.RemoveKeptMessageAsync(kept.Message.RoomId, kept.Message.ClientMessageId, CancellationToken.None);
+        _cache.Time = _time;
         _session.MessageReceived += this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated += this.OnSessionRoomReadStateUpdated;
         _session.LabelsChanged += this.OnSessionLabelsChanged;
@@ -231,7 +235,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.ManagementSaved += this.ApplyRoomManagementSaved;
         this.Room.HistoryCleared += this.ApplyRoomHistoryCleared;
         this.Room.RoomLeft += this.RemoveActiveRoomFromListAsync;
-        this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync);
+        this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync, _ => this.ReloadRoomsAndContactsFromPushAsync());
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
         this.AttachSessionEvents();
     }
@@ -271,6 +275,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Intra-organization Contacts, Joined Groups, Friend Requests &amp; Group Invitations controller.</summary>
     public ContactsViewModel Contacts { get; }
+
+    /// <summary>"Messages from strangers" of this account.</summary>
+    internal StrangerMessagesSetting StrangerMessages => field ??= new StrangerMessagesSetting(_session);
 
     /// <summary>Signed-in account and server descriptor for this scope.</summary>
     public ServerAccountDescriptor Account => _session.Account;
@@ -403,6 +410,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             IReadOnlyList<ConversationLabelItem> cachedLabels = await _session.LoadCachedLabelsAsync(ct).ConfigureAwait(true);
             IReadOnlyDictionary<Guid, string> savedPaths = await _session.LoadSavedAttachmentPathsAsync(ct).ConfigureAwait(true);
             _cache.LoadSavedAttachmentPaths(savedPaths);
+            _cache.Restore(await _session.LoadKeptMessagesAsync(ct).ConfigureAwait(true) ?? []);
             if (_preferences.Current.AutoRestoreDrafts)
             {
                 IReadOnlyDictionary<Guid, RoomDraftState> drafts = await _session.LoadDraftsAsync(ct).ConfigureAwait(true);
@@ -622,6 +630,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         _cache.ClearMessages(this.Room.ActiveRoomId);
         await this.InitializeAsync(ct).ConfigureAwait(true);
+        await this.StrangerMessages.LoadAsync().ConfigureAwait(true);
 
         // Asked for by the member, unlike a reconnect: the drawer and the search of the room start over.
         this.Room.DetailsDrawer.SubPane = DetailsSubPane.Overview;
@@ -676,6 +685,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 _cache.SetActiveMembers(cachedMembers);
                 this.MessageTimeline.RebuildTimeline(room);
                 this.MessageTimeline.RequestScrollToBottom();
+            }
+            else if (_cache.HasKept(roomId) && this.Room.ActiveRoomId == roomId)
+            {
+                // Nothing on disk but what only this device holds: show that, without counting the room as loaded.
+                this.MessageTimeline.RebuildTimeline(room);
             }
 
             if (cacheOnly)
@@ -822,6 +836,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         if (reload)
         {
             this.Room.DetailsDrawer.SubPane = pane;
+        }
+        else
+        {
+            // A reload after a reconnect keeps the notice of a save that the lost connection caused.
+            this.Room.ForgetSaveFailures();
         }
 
         await this.CustomerInfo.LoadDetailsAsync(room, ct).ConfigureAwait(true);
@@ -1212,6 +1231,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         IReadOnlyList<ConversationRoomItem> rooms = await _session.LoadRoomsAsync().ConfigureAwait(true);
         _cache.ReplaceMetadata(this.WithOverseenRoom(_cache.Reconcile(rooms, revision)), _cache.QuickReplies);
         await this.Contacts.RefreshAsync().ConfigureAwait(true);
+        await this.StrangerMessages.LoadAsync().ConfigureAwait(true);
     }
 
     [RelayCommand]
@@ -1226,11 +1246,15 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private void ApplyRoomManagementSaved(ConversationRoomItem updated)
     {
         _cache.UpdateRoom(updated);
-        this.MessageTimeline.RebuildTimeline(updated);
+        if (updated.RoomId == this.Room.ActiveRoomId)
+        {
+            this.MessageTimeline.RebuildTimeline(updated);
+        }
     }
 
     private void ApplyRoomHistoryCleared(ConversationRoomItem room)
     {
+        _cache.DropKept(room.RoomId);
         _cache.SetRoomMessages(room.RoomId, []);
         this.MessageTimeline.RebuildTimeline(room);
         this.MessageTimeline.SharedMedia.Rebuild(room.RoomId);
@@ -1287,15 +1311,22 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     }
 
     /// <summary>Opens or creates a 1-1 direct conversation with <paramref name="peerMemberId"/>.</summary>
-    public Task OpenDirectConversationWithMemberAsync(Guid peerMemberId) => this.StartDirectChatAsync(peerMemberId);
+    /// <exception cref="Exception">The server did not open the conversation.</exception>
+    public async Task OpenDirectConversationWithMemberAsync(Guid peerMemberId)
+    {
+        if (!await this.StartDirectChatAsync(peerMemberId).ConfigureAwait(true))
+        {
+            throw new RefusedException("The direct conversation was not opened.");
+        }
+    }
 
-    private async Task StartDirectChatAsync(Guid peerMemberId)
+    private async Task<bool> StartDirectChatAsync(Guid peerMemberId)
     {
         ConversationRoomItem? room = await _session.OpenDirectConversationAsync(peerMemberId).ConfigureAwait(true);
         this.NewDirectChatModal.IsOpen = false;
         if (room is null)
         {
-            return;
+            return false;
         }
 
         bool isStranger = room.PeerMemberId != Guid.Empty && !this.Contacts.IsFriend(room.PeerMemberId);
@@ -1313,6 +1344,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ConversationList.RebuildFilterTabs();
         this.RefreshConversationList();
         await this.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
+        return true;
     }
 
     private void OnSessionOmnichannelConversationChanged(ConversationRoomItem room)

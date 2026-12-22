@@ -109,6 +109,18 @@ public sealed class TimelineLabels
     /// <summary>Localized <c>DeliveryPartiallySent</c> text.</summary>
     public required string DeliveryPartiallySent { get; init; }
 
+    /// <summary>Localized <c>DeliveryNotConfirmed</c> text.</summary>
+    public required string DeliveryNotConfirmed { get; init; }
+
+    /// <summary>Localized <c>DeliveryFailed</c> text.</summary>
+    public required string DeliveryFailed { get; init; }
+
+    /// <summary>Localized <c>SendAgain</c> text.</summary>
+    public required string SendAgain { get; init; }
+
+    /// <summary>Localized <c>RemoveUnsent</c> text.</summary>
+    public required string RemoveUnsent { get; init; }
+
     /// <summary>Localized names of the reaction choices per palette.</summary>
     public required IReadOnlyDictionary<ReactionPalette, string[]> ReactionChoiceNames { get; init; }
 
@@ -148,6 +160,10 @@ public sealed class TimelineLabels
             DeliverySent = loc.DeliveryPillSentLabel,
             DeliverySending = loc.DeliveryPillSendingLabel,
             DeliveryPartiallySent = loc.DeliveryPillPartiallySentLabel,
+            DeliveryNotConfirmed = loc.Get("DeliveryPillNotConfirmedLabel"),
+            DeliveryFailed = loc.Get("DeliveryPillFailedLabel"),
+            SendAgain = loc.Get("MessageActionSendAgain"),
+            RemoveUnsent = loc.Get("MessageActionRemoveUnsent"),
             ReactionChoiceNames = ResolveReactionNames(loc),
         };
     }

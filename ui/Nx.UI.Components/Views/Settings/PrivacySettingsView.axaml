@@ -56,9 +56,15 @@
                     </StackPanel>
                     <ToggleSwitch Grid.Column="2"
                                   IsChecked="{Binding AllowStrangerMessages, Mode=TwoWay}"
+                                  IsEnabled="{Binding IsStrangerMessagesKnown}"
                                   OnContent=""
                                   OffContent="" />
                 </Grid>
+                <TextBlock Text="{Binding L.SaveFailedNotice}"
+                           IsVisible="{Binding StrangerSaveFailed}"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.Danger}" />
             </StackPanel>
         </Border>
     </StackPanel>

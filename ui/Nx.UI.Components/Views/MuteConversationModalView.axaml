@@ -42,6 +42,7 @@
                         <TextBlock Text="{Binding L.MuteOptionUntilOn}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Button>
                 </StackPanel>
+                <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" Margin="16,0,16,8" />
                 <Border Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,1,0,0">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
                         <Button Command="{Binding CloseCommand}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.Elevated}">

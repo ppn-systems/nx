@@ -58,6 +58,10 @@ public sealed partial class RoomSharingBlockedViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBlocked { get; set; }
 
+    /// <summary>True after the last change was not saved.</summary>
+    [ObservableProperty]
+    public partial bool SaveFailed { get; set; }
+
     /// <summary>False for omnichannel rooms, where the row is hidden.</summary>
     public bool IsApplicable => !_room.IsOmnichannelRoom;
 
@@ -96,11 +100,25 @@ public sealed partial class RoomSharingBlockedViewModel : ObservableObject
         }
 
         bool next = !room.IsSharingBlocked;
-        OpStatus status = await _session.SetRoomSharingBlockedAsync(room.RoomId, next).ConfigureAwait(true);
+        this.SaveFailed = false;
+
+        // The switch already shows the new value; holding it here lets a failure put it back.
+        this.IsBlocked = next;
+        OpStatus status = await SaveCall
+            .RunAsync(() => _session.SetRoomSharingBlockedAsync(room.RoomId, next), OpStatus.Unavailable)
+            .ConfigureAwait(true);
+
+        ConversationRoomItem current = _room.ActiveRoom is { } active && active.RoomId == room.RoomId ? active : room;
+        bool isShown = _room.ActiveRoom?.RoomId == room.RoomId;
         if (status == OpStatus.Ok)
         {
-            _applyRoom(room with { IsSharingBlocked = next });
-            this.IsBlocked = next;
+            _applyRoom(current with { IsSharingBlocked = next });
+        }
+
+        if (isShown)
+        {
+            this.IsBlocked = status == OpStatus.Ok ? next : current.IsSharingBlocked;
+            this.SaveFailed = status != OpStatus.Ok;
         }
     }
 }

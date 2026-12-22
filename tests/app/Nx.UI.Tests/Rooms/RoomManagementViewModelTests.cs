@@ -10,6 +10,7 @@ using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Rooms;
@@ -48,7 +49,7 @@ public sealed class RoomManagementViewModelTests
             _ = this.Session.UpdateRoomManagementAsync(
                     Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(status);
-            this.Vm = new RoomManagementViewModel(this.Session, this.Context, () => this.CanManage, this.Applied.Add);
+            this.Vm = new RoomManagementViewModel(this.Session, this.Context, () => this.CanManage, this.Applied.Add, new LocalizationService());
         }
     }
 

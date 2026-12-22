@@ -145,10 +145,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.ChooseServer,
             this.Toast,
             _scopes,
-            () => this.ActiveWorkspace,
             () => this.ThemePreference,
             theme => this.ThemePreference = theme,
-            () => this.OnPropertyChanged(nameof(this.ShowSelfOnlineStatus)));
+            () => this.OnPropertyChanged(nameof(this.ShowSelfOnlineStatus)),
+            this.Settings);
 
         this.Profile = new ProfileModalViewModel(
             _loc,
@@ -627,6 +627,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     public void NotifyUnexpectedFailure()
         => _toasts.ShowFailure("ToastUnexpectedFailureTitle", "ToastUnexpectedFailureSubtitle");
 
+    /// <summary>Says that the server refused the last action: the member is not allowed to do it.</summary>
+    public void NotifyNotAllowed()
+        => _toasts.ShowFailure("OmnichannelErrorNoPermission", "ToastUnexpectedFailureSubtitle");
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
@@ -662,6 +666,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     }
 
     private void OnPreferencesChanged(UserPreferences prefs) => _preferences.Apply(prefs);
+
+    partial void OnActiveWorkspaceChanged(WorkspaceViewModel? value) => _preferences.ShowStrangerMessages(value);
 
     private void UpdateSettingsAccountSummary(WorkspaceViewModel workspace)
     {

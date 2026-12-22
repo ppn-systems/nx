@@ -24,6 +24,9 @@ public sealed partial class RoomNotifyLevelViewModel : ObservableObject
     private readonly Action<ConversationRoomItem> _applyRoom;
     private readonly Action _refreshConversationList;
 
+    // Changes on every open and close, so a late answer never closes or edits a later dialog.
+    private int _dialog;
+
     /// <summary>Initializes a new <see cref="RoomNotifyLevelViewModel"/>.</summary>
     /// <param name="session">Narrow session port used to store the level.</param>
     /// <param name="localization">Localized resource accessor.</param>
@@ -55,6 +58,10 @@ public sealed partial class RoomNotifyLevelViewModel : ObservableObject
     /// <summary>True when the notification level modal is visible.</summary>
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
+
+    /// <summary>True after the last choice was not saved.</summary>
+    [ObservableProperty]
+    public partial bool SaveFailed { get; set; }
 
     /// <summary>Level currently selected in the modal.</summary>
     [ObservableProperty]
@@ -97,16 +104,25 @@ public sealed partial class RoomNotifyLevelViewModel : ObservableObject
             return;
         }
 
-        // A DM treats Mentions like All and hides that option, so show All as selected.
-        this.SelectedLevel = room.Kind == ConversationKind.Direct && room.NotifyLevel == NotifyLevel.Mentions
-            ? NotifyLevel.All
-            : room.NotifyLevel;
+        this.SaveFailed = false;
+        this.SelectedLevel = Selectable(room);
         this.OnPropertyChanged(nameof(this.IsMentionsOptionVisible));
+        _dialog++;
         this.IsOpen = true;
     }
 
+    // A DM treats Mentions like All and hides that option, so show All as selected.
+    private static NotifyLevel Selectable(ConversationRoomItem room)
+        => room.Kind == ConversationKind.Direct && room.NotifyLevel == NotifyLevel.Mentions
+            ? NotifyLevel.All
+            : room.NotifyLevel;
+
     [RelayCommand]
-    private void Close() => this.IsOpen = false;
+    private void Close()
+    {
+        _dialog++;
+        this.IsOpen = false;
+    }
 
     [RelayCommand]
     private void SelectLevel(NotifyLevel level) => this.SelectedLevel = level;
@@ -116,18 +132,36 @@ public sealed partial class RoomNotifyLevelViewModel : ObservableObject
     {
         ConversationRoomItem? room = _room.ActiveRoom;
         NotifyLevel level = this.SelectedLevel;
-        this.IsOpen = false;
         if (room is null || level == room.NotifyLevel)
         {
+            this.IsOpen = false;
             return;
         }
 
-        OpStatus status = await _session.SetRoomNotifyLevelAsync(room.RoomId, level).ConfigureAwait(true);
+        int dialog = _dialog;
+        this.SaveFailed = false;
+        OpStatus status = await SaveCall
+            .RunAsync(() => _session.SetRoomNotifyLevelAsync(room.RoomId, level), OpStatus.Unavailable)
+            .ConfigureAwait(true);
+
+        ConversationRoomItem current = _room.ActiveRoom is { } active && active.RoomId == room.RoomId ? active : room;
         if (status == OpStatus.Ok)
         {
-            _applyRoom(room with { NotifyLevel = level });
+            _applyRoom(current with { NotifyLevel = level });
             _refreshConversationList();
             this.Refresh();
+            if (dialog == _dialog)
+            {
+                this.IsOpen = false;
+            }
+        }
+        else if (_room.ActiveRoom?.RoomId == room.RoomId)
+        {
+            this.SaveFailed = true;
+            if (dialog == _dialog)
+            {
+                this.SelectedLevel = Selectable(current);
+            }
         }
     }
 }

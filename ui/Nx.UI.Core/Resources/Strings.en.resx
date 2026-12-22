@@ -1782,6 +1782,18 @@
   <data name="DeliveryPillSendingLabel" xml:space="preserve">
     <value>Sending</value>
   </data>
+  <data name="DeliveryPillNotConfirmedLabel" xml:space="preserve">
+    <value>Not confirmed</value>
+  </data>
+  <data name="DeliveryPillFailedLabel" xml:space="preserve">
+    <value>Failed to send</value>
+  </data>
+  <data name="MessageActionSendAgain" xml:space="preserve">
+    <value>Send again</value>
+  </data>
+  <data name="MessageActionRemoveUnsent" xml:space="preserve">
+    <value>Remove</value>
+  </data>
   <data name="DeliveryPillPartiallySentLabel" xml:space="preserve">
     <value>Partially sent</value>
   </data>
@@ -2364,6 +2376,15 @@
   <data name="UnofficialChannelRisk" xml:space="preserve">
     <value>This channel is connected without the platform's official interface, so the connected account can be locked at any time.</value>
   </data>
+  <data name="SaveFailedNotice" xml:space="preserve">
+    <value>Not saved. Please try again.</value>
+  </data>
+  <data name="ActionFailedNotice" xml:space="preserve">
+    <value>That did not work. Please try again.</value>
+  </data>
+  <data name="GroupAvatarNotSetNotice" xml:space="preserve">
+    <value>The group was created, but its picture was not set.</value>
+  </data>
   <data name="ToastConnectionFailureTitle" xml:space="preserve">
     <value>Cannot reach the server</value>
   </data>
@@ -2375,5 +2396,8 @@
   </data>
   <data name="ToastUnexpectedFailureSubtitle" xml:space="preserve">
     <value>The action was not completed.</value>
+  </data>
+  <data name="GroupMayExistNotice" xml:space="preserve">
+    <value>The server did not answer. The group may already exist; check the list before trying again.</value>
   </data>
 </root>

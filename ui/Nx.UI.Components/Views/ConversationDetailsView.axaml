@@ -306,6 +306,8 @@
                             </StackPanel>
                         </Button>
                     </WrapPanel>
+                    <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.MuteModal.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
+                    <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
 
                     <!-- Time left to reply, on a platform with a reply window -->
                     <Border IsVisible="{Binding CustomerInfo.ReplyWindow.HasTimeLeft}"
@@ -444,6 +446,8 @@
                             </StackPanel>
                         </Button>
                     </WrapPanel>
+                    <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.MuteModal.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
+                    <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
                             </StackPanel>
                         </Border>
 
@@ -1167,6 +1171,7 @@
                                 </Button>
                             </Border>
 
+                            <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.NotifyLevel.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" Margin="14,0" />
                             <!-- Privacy Settings Collapsible Card -->
                             <Border Background="{DynamicResource Nx.SidebarBg}">
                                 <StackPanel>
@@ -1223,6 +1228,7 @@
                                                       IsChecked="{Binding Room.RoomActions.IsHidden, Mode=OneWay}" />
                                         </Grid>
 
+                                        <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                                         <!-- Block sharing (internal rooms only) -->
                                         <Grid ColumnDefinitions="Auto,*,Auto"
                                               ColumnSpacing="10"
@@ -1241,6 +1247,7 @@
                                                           Command="{Binding Room.RoomActions.SharingBlocked.ToggleCommand}"
                                                           IsEnabled="{Binding Room.RoomActions.SharingBlocked.CanToggle}" />
                                         </Grid>
+                                        <TextBlock x:Name="SharingBlockedSaveFailed" Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.SharingBlocked.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
@@ -1343,6 +1350,7 @@
                 <!-- 3. < Manage Group Sub-Pane -->
                 <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsManageGroup}" Spacing="12" Margin="14,12">
                     <TextBlock Text="{Binding L.ManageGroupPermissionsHeader}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.Management.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                     <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupPermNameAvatar}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding Room.Management.AllowChangeGroupInfo, Mode=TwoWay}" /></Grid>
                     <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupPermPin}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding Room.Management.AllowPinMessages, Mode=TwoWay}" /></Grid>
                     <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupPermBoard}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding Room.Management.AllowCreateNotes, Mode=TwoWay}" /></Grid>
