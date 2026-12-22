@@ -18,6 +18,7 @@ namespace Nx.Web.ViewModels.Screens;
 public sealed class RolesScreen
 {
     private readonly LoadSequence _loads = new();
+    private readonly ScreenCommand _command = new();
     private readonly Func<IRoleSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private List<OrganizationRoleDefinitionWire> _roles = [];
@@ -61,7 +62,7 @@ public sealed class RolesScreen
     public string? DeleteErrorKey { get; private set; }
 
     /// <summary>Gets a value indicating whether a request is in flight.</summary>
-    public bool IsBusy { get; private set; }
+    public bool IsBusy => _command.IsBusy;
 
     /// <summary>Gets a value indicating whether a dialog with typed input is open (defers silent updates).</summary>
     public bool HasOpenDialog => this.Draft is not null;
@@ -103,7 +104,8 @@ public sealed class RolesScreen
                 {
                     this.ListErrorKey = ScreenErrors.ForStatus(status);
                 }
-            }).ConfigureAwait(false);
+            },
+            ct).ConfigureAwait(false);
     }
 
     /// <summary>Opens the editor for a new custom role.</summary>
@@ -162,39 +164,30 @@ public sealed class RolesScreen
             return false;
         }
 
-        this.IsBusy = true;
-        this.EditorErrorKey = null;
-        try
-        {
-            string[] permissions = [.. draft.Permissions];
-            Array.Sort(permissions, StringComparer.Ordinal);
-            string[] inherits = [.. draft.Inherits];
-            Array.Sort(inherits, StringComparer.Ordinal);
-            (OpStatus status, _) = await client.UpsertOrganizationRoleAsync(
-                draft.Slug.Trim().ToLowerInvariant(),
-                draft.DisplayName.Trim(),
-                draft.Priority,
-                permissions,
-                inherits,
-                ct).ConfigureAwait(false);
-            if (status != OpStatus.Ok)
+        bool saved = await _command.RunAsync(
+            async () =>
             {
-                this.EditorErrorKey = ScreenErrors.ForStatus(status);
-                return false;
-            }
-
-            this.Draft = null;
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+                string[] permissions = [.. draft.Permissions];
+                Array.Sort(permissions, StringComparer.Ordinal);
+                string[] inherits = [.. draft.Inherits];
+                Array.Sort(inherits, StringComparer.Ordinal);
+                (OpStatus status, _) = await client.UpsertOrganizationRoleAsync(
+                    draft.Slug.Trim().ToLowerInvariant(),
+                    draft.DisplayName.Trim(),
+                    draft.Priority,
+                    permissions,
+                    inherits,
+                    ct).ConfigureAwait(false);
+                return status;
+            },
+            k => this.EditorErrorKey = k,
+            ct).ConfigureAwait(false);
+        if (!saved)
         {
-            this.EditorErrorKey = ScreenErrors.Network;
             return false;
         }
-        finally
-        {
-            this.IsBusy = false;
-        }
 
+        this.Draft = null;
         await this.LoadAsync(ct).ConfigureAwait(false);
         return true;
     }
@@ -225,31 +218,18 @@ public sealed class RolesScreen
             return false;
         }
 
-        this.IsBusy = true;
-        this.DeleteErrorKey = null;
-        try
+        if (!await _command.RunAsync(
+            () => client.DeleteOrganizationRoleAsync(slug, ct),
+            k => this.DeleteErrorKey = k,
+            ct).ConfigureAwait(false))
         {
-            OpStatus status = await client.DeleteOrganizationRoleAsync(slug, ct).ConfigureAwait(false);
-            if (status != OpStatus.Ok)
-            {
-                this.DeleteErrorKey = ScreenErrors.ForStatus(status);
-                return false;
-            }
-
-            _ = _roles.RemoveAll(r => string.Equals(r.Slug, slug, StringComparison.Ordinal));
-            this.PendingDeleteSlug = null;
-            this.RebuildCatalog();
-            return true;
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            this.DeleteErrorKey = ScreenErrors.Network;
             return false;
         }
-        finally
-        {
-            this.IsBusy = false;
-        }
+
+        _ = _roles.RemoveAll(r => string.Equals(r.Slug, slug, StringComparison.Ordinal));
+        this.PendingDeleteSlug = null;
+        this.RebuildCatalog();
+        return true;
     }
 
     private void RebuildCatalog()

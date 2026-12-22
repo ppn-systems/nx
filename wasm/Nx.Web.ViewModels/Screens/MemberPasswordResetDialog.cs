@@ -73,7 +73,7 @@ public sealed class MemberPasswordResetDialog(MemberDialogGate gate, Func<IMembe
         this.Password = string.Empty;
         this.PasswordRepeat = string.Empty;
         MemberDialogOutcome outcome = await gate
-            .SendAsync(members, c => c.ResetMemberPasswordAsync(target.MemberId, password, ct))
+            .SendAsync(members, c => c.ResetMemberPasswordAsync(target.MemberId, password, ct), ct: ct)
             .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)

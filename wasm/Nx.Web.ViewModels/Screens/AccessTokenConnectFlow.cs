@@ -186,7 +186,7 @@ public sealed class AccessTokenConnectFlow : IDisposable
         {
             status = await client.ConnectAccessTokenAccountAsync(this.Kind, this.TargetAccountId, id, name, token, CancellationToken.None).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, CancellationToken.None))
         {
             return this.Fail(ScreenErrors.Network);
         }
@@ -204,7 +204,7 @@ public sealed class AccessTokenConnectFlow : IDisposable
             {
                 await _reload().ConfigureAwait(false);
             }
-            catch (Exception ex) when (ScreenErrors.IsTransport(ex) || ex is OperationCanceledException)
+            catch (Exception ex) when (ScreenErrors.IsTransport(ex, CancellationToken.None))
             {
                 // The list keeps its previous rows; the next poll retries.
             }
