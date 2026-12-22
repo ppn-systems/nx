@@ -26,6 +26,17 @@ public interface IOmnichannelRealtimeNotifier
     /// <summary>Publishes a conversation change to the organization's omnichannel group; per-member read fields (last read sequence, unread count) are not meaningful on group events and are sent as zero; clients merge the push without touching their own read state.</summary>
     Task PublishConversationChangedAsync(OrganizationId organizationId, ConversationSummary conversation, CancellationToken ct = default);
 
+    /// <summary>
+    /// Publishes one customer message and then its conversation, resolving the audience once for both. Either part is
+    /// skipped when <see langword="null"/>; a failure of one does not stop the other. Both must belong to the same
+    /// conversation and have been read after the change committed.
+    /// </summary>
+    Task PublishMessageAndConversationAsync(
+        OrganizationId organizationId,
+        ChannelMessageRecord? message,
+        ConversationSummary? conversation,
+        CancellationToken ct = default);
+
     /// <summary>Publishes the pin, mute and manual-unread state of a conversation to the audience of that conversation.</summary>
     Task PublishConversationMarkerChangedAsync(OrganizationId organizationId, Guid conversationId, ConversationMarkerState state, CancellationToken ct = default);
 

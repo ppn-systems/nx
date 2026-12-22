@@ -1863,6 +1863,12 @@
   <data name="AttachmentTooLarge" xml:space="preserve">
     <value>Tệp vượt quá giới hạn 50 MB.</value>
   </data>
+  <data name="AttachmentFolderTooLarge" xml:space="preserve">
+    <value>Thư mục vượt quá giới hạn 50 MB nên không được đính kèm.</value>
+  </data>
+  <data name="AttachmentFolderTooManyFiles" xml:space="preserve">
+    <value>Thư mục có hơn {0} tệp nên không được đính kèm.</value>
+  </data>
   <data name="AttachmentVideoOpening" xml:space="preserve">
     <value>Đang mở video…</value>
   </data>

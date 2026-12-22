@@ -278,6 +278,110 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task List_CapsTheUnreadCountAtOneHundred_AndEventRowsCarryNoReadState()
+    {
+        OrganizationId organization = await this.SeedOrganizationAsync("unread-cap").ConfigureAwait(true);
+        Guid account = await this.NewAccountAsync(organization).ConfigureAwait(true);
+        Guid conversation = Guid.Empty;
+        for (int i = 0; i < 103; i++)
+        {
+            conversation = await this.ReceiveAsync(organization, account, "t1", "u1", "Lan", $"m{i}", "xin chào", At(i)).ConfigureAwait(true);
+        }
+
+        _ = await _stores!.Conversations.MarkConversationReadAsync(organization, conversation, s_m1, 1).ConfigureAwait(true);
+
+        ConversationSummary listed = Assert.Single(await _stores.Conversations.ListConversationsForMemberAsync(organization, s_m1, 10).ConfigureAwait(true));
+        ConversationSummary own = (await _stores.Conversations.GetConversationSummaryAsync(organization, s_m1, conversation).ConfigureAwait(true))!;
+        ConversationSummary row = Assert.Single(await _query!.GetRowsAsync(organization, s_m1, [conversation]).ConfigureAwait(true));
+        Assert.Equal((100, 100, 100), (listed.UnreadCount, own.UnreadCount, row.UnreadCount));
+        Assert.Equal((1L, 1L, 1L), (listed.LastReadSeq, own.LastReadSeq, row.LastReadSeq));
+
+        ConversationSummary single = (await _stores.Conversations.GetConversationSummaryAsync(organization, MemberId.Empty, conversation).ConfigureAwait(true))!;
+        ConversationSummary batch = Assert.Single(await _query.GetRowsAsync(organization, MemberId.Empty, [conversation]).ConfigureAwait(true));
+        foreach (ConversationSummary eventRow in new[] { single, batch })
+        {
+            Assert.Equal(0, eventRow.UnreadCount);
+            Assert.Equal(0L, eventRow.LastReadSeq);
+            Assert.Equal(103L, eventRow.Conversation.LastSeq);
+            Assert.Equal("xin chào", eventRow.LastMessagePreview);
+        }
+    }
+
+    [Fact]
+    public async Task List_KeepsOrderAndVisibility_WhenThePageIsChosenFirst()
+    {
+        Fixture f = await this.SeedFixtureAsync("page-order").ConfigureAwait(true);
+
+        // c1 and c2 tie on the time (the id breaks the tie), c3 has none (sorts last).
+        await this.ExecAsync($"UPDATE omni_conversation SET last_message_at = '{At(1):O}' WHERE organization_id = '{f.Organization.Value}' AND id IN ('{f.C1}', '{f.C2}');").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_conversation SET last_message_at = NULL WHERE organization_id = '{f.Organization.Value}' AND id = '{f.C3}';").ConfigureAwait(true);
+        Guid[] tied = [f.C1, f.C2];
+        Array.Sort(tied, static (a, b) => string.CompareOrdinal(a.ToString("D"), b.ToString("D")));
+
+        IReadOnlyList<ConversationSummary> all = await _stores!.Conversations.ListConversationsForMemberAsync(f.Organization, s_m1, 10).ConfigureAwait(true);
+        Assert.Equal([f.C5, f.C4, tied[0], tied[1], f.C3], all.Select(static r => r.Conversation.Id));
+        Assert.Equal(all.Take(3).Select(static r => r.Conversation.Id), (await _stores.Conversations.ListConversationsForMemberAsync(f.Organization, s_m1, 3).ConfigureAwait(true)).Select(static r => r.Conversation.Id));
+
+        // Account A becomes assigned-only: its conversations are hidden from s_m1 and must not use up the page.
+        _ = await _routing!.SaveSettingsAsync(
+            f.Organization,
+            new RoutingSettings { ChannelAccountId = f.AccountA, Visibility = VisibilityMode.AssignedOnly },
+            [],
+            false,
+            s_m1).ConfigureAwait(true);
+        IReadOnlyList<ConversationSummary> visible = await _stores.Conversations.ListConversationsForMemberAsync(f.Organization, s_m1, 2, applyVisibility: true).ConfigureAwait(true);
+        Assert.Equal([f.C4, f.C3], visible.Select(static r => r.Conversation.Id));
+    }
+
+    [Fact]
+    public async Task List_ReadsThePageAlongTheInboxIndex_OnAFilledTable()
+    {
+        OrganizationId organization = await this.SeedOrganizationAsync("explain").ConfigureAwait(true);
+        Guid account = await this.NewAccountAsync(organization).ConfigureAwait(true);
+        _ = await this.ReceiveAsync(organization, account, "t0", "u0", "Lan", "m0", "xin chào", At(0)).ConfigureAwait(true);
+        await this.ExecAsync(
+            $"""
+            INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state, last_message_at)
+            SELECT c.organization_id, gen_random_uuid(), c.channel_account_id, c.contact_id, 'bulk-' || n, c.state, c.last_message_at - make_interval(secs => n)
+            FROM omni_conversation AS c CROSS JOIN generate_series(1, 20000) AS n
+            WHERE c.organization_id = '{organization.Value}';
+            ANALYZE omni_conversation;
+            """).ConfigureAwait(true);
+
+        List<string> plan = [];
+        NpgsqlConnection connection = await _runtimeDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (connection.ConfigureAwait(true))
+        {
+            NpgsqlTransaction transaction = await connection.BeginTransactionAsync().ConfigureAwait(true);
+            await using (transaction.ConfigureAwait(true))
+            {
+                using (NpgsqlCommand pin = new("SELECT set_config('nx.organization_id', $1, true);", connection, transaction))
+                {
+                    _ = pin.Parameters.AddWithValue(organization.Value.ToString("D"));
+                    _ = await pin.ExecuteNonQueryAsync().ConfigureAwait(true);
+                }
+
+                using NpgsqlCommand explain = new("EXPLAIN (COSTS OFF) " + OmnichannelSql.ListConversationsForMember, connection, transaction);
+                _ = explain.Parameters.AddWithValue(organization.Value);
+                _ = explain.Parameters.AddWithValue(s_m1.Value);
+                _ = explain.Parameters.AddWithValue(50);
+                _ = explain.Parameters.AddWithValue(false);
+                NpgsqlDataReader reader = await explain.ExecuteReaderAsync().ConfigureAwait(true);
+                await using (reader.ConfigureAwait(true))
+                {
+                    while (await reader.ReadAsync().ConfigureAwait(true))
+                    {
+                        plan.Add(reader.GetString(0));
+                    }
+                }
+            }
+        }
+
+        Assert.Contains(plan, static line => line.Contains("using ix_omni_conversation_inbox on omni_conversation", StringComparison.Ordinal));
+        Assert.DoesNotContain(plan, static line => line.Contains("Seq Scan on omni_conversation c", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task GetRows_EqualsGetConversationSummary_ForEveryField_WithAndWithoutRoutingSettings()
     {
         Fixture f = await this.SeedFixtureAsync("rowsparity").ConfigureAwait(true);

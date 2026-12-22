@@ -40,6 +40,9 @@ internal sealed class OmnichannelEventRelay
     /// <summary>Notification channel fired when the connector writes a conversation marker read from the provider (ids only).</summary>
     public const string MarkerChangedChannel = "nx_omni_marker_changed";
 
+    /// <summary>How many organizations are relayed at once.</summary>
+    public const int MaxParallelOrganizations = 4;
+
     private readonly IChannelAccountStore _accounts;
     private readonly IConnectorCommandStore _commands;
     private readonly IMessageStore _messages;
@@ -78,12 +81,13 @@ internal sealed class OmnichannelEventRelay
     /// <summary>Runs until <paramref name="ct"/> is cancelled.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
+        using OrganizationDispatchQueue queue = new(MaxParallelOrganizations);
         try
         {
             await _listener
                 .RunAsync(
                     [CommandResultChannel, AccountChannel, DeliveryChannel, MarkerChangedChannel],
-                    this.OnNotificationAsync,
+                    (channel, payload, token) => this.DispatchAsync(queue, channel, payload, token),
                     static _ => Task.CompletedTask,
                     ct)
                 .ConfigureAwait(false);
@@ -92,6 +96,8 @@ internal sealed class OmnichannelEventRelay
         {
             // Shutdown requested.
         }
+
+        await queue.WhenIdleAsync().ConfigureAwait(false);
     }
 
     /// <summary>Maps a connector status string to a login progress; <see langword="null"/> when it is not a QR login status.</summary>
@@ -122,12 +128,11 @@ internal sealed class OmnichannelEventRelay
         ArgumentNullException.ThrowIfNull(payload);
 
         string[] parts = payload.Split(':');
-        if (parts.Length < 2 || !Guid.TryParse(parts[0], CultureInfo.InvariantCulture, out Guid organizationGuid))
+        if (parts.Length < 2 || !TryReadOrganization(payload, out OrganizationId organizationId))
         {
             return;
         }
 
-        OrganizationId organizationId = new(organizationGuid);
         try
         {
             if (string.Equals(channel, CommandResultChannel, StringComparison.Ordinal)
@@ -157,6 +162,32 @@ internal sealed class OmnichannelEventRelay
         {
             _logger.RelayFailed(ex, channel);
         }
+    }
+
+    // The listener awaits this callback, so it only queues: one organization's notifications are relayed in arrival
+    // order (which keeps the order within a conversation), and a slow organization does not hold back the others.
+    private Task DispatchAsync(OrganizationDispatchQueue queue, string channel, string payload, CancellationToken ct)
+    {
+        if (TryReadOrganization(payload, out OrganizationId organizationId))
+        {
+            queue.Enqueue(organizationId, token => this.OnNotificationAsync(channel, payload, token), ct);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    // Every payload starts with the organization id, followed by ':' and the ids of the changed row.
+    private static bool TryReadOrganization(string payload, out OrganizationId organizationId)
+    {
+        int separator = payload.IndexOf(':', StringComparison.Ordinal);
+        if (separator > 0 && Guid.TryParse(payload.AsSpan(0, separator), CultureInfo.InvariantCulture, out Guid id) && id != Guid.Empty)
+        {
+            organizationId = new OrganizationId(id);
+            return true;
+        }
+
+        organizationId = default;
+        return false;
     }
 
     private async Task RelayCommandResultAsync(OrganizationId organizationId, Guid commandId, CancellationToken ct)

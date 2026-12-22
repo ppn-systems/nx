@@ -1,0 +1,186 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:contacts="clr-namespace:Nx.UI.ViewModels.Workspace.Contacts;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.Contacts.FriendRequestsTabView"
+             x:DataType="vm:WorkspaceViewModel"
+             ClipToBounds="False">
+    <ScrollViewer
+                  VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="18" Margin="20,16,20,24">
+            <TextBlock Text="{Binding Contacts.Requests.RequestsReceivedHeaderText}"
+                       FontSize="13.5"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource Nx.TextPrimary}" />
+
+            <TextBlock Text="{Binding L.ContactsRequestsReceivedEmpty}"
+                       IsVisible="{Binding Contacts.Requests.HasNoIncomingRequests}"
+                       FontSize="13"
+                       Foreground="{DynamicResource Nx.TextMuted}" />
+
+            <ItemsControl ItemsSource="{Binding Contacts.Requests.IncomingRequests}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="contacts:FriendRequestItemViewModel">
+                        <Border Width="310"
+                                Margin="0,0,12,12"
+                                Padding="14"
+                                CornerRadius="10"
+                                Background="{DynamicResource Nx.SidebarBg}"
+                                BorderBrush="{DynamicResource Nx.Border}"
+                                BorderThickness="1">
+                            <StackPanel Spacing="10">
+                                <Grid ColumnDefinitions="Auto,10,*,Auto">
+                                    <controls:AvatarBadgeControl Grid.Column="0"
+                                                                 Initials="{Binding Initials}"
+                                                                 ColorIndex="{Binding ColorIndex}"
+                                                                 AvatarSize="44"
+                                                                 InitialsFontSize="14" />
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock Text="{Binding DisplayName}"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <TextBlock Text="{Binding DateAndSourceText}"
+                                                   FontSize="11.5"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="3"
+                                            Command="{Binding OpenChatCommand}"
+                                            Width="28"
+                                            Height="28"
+                                            Padding="0"
+                                            CornerRadius="6"
+                                            Background="Transparent"
+                                            Foreground="{DynamicResource Nx.TextMuted}">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="14" Height="14" />
+                                    </Button>
+                                </Grid>
+
+                                <Border Background="{DynamicResource Nx.Surface}"
+                                        BorderBrush="{DynamicResource Nx.Border}"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="10,8"
+                                        MinHeight="46">
+                                    <TextBlock Text="{Binding GreetingText}"
+                                               FontSize="12.5"
+                                               TextWrapping="Wrap"
+                                               MaxLines="3"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource Nx.TextSecondary}" />
+                                </Border>
+
+                                <Grid ColumnDefinitions="*,8,*">
+                                    <Button Grid.Column="0"
+                                            Command="{Binding RejectCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            Padding="0,8"
+                                            CornerRadius="6"
+                                            Background="{DynamicResource Nx.SurfacePill}">
+                                        <TextBlock Text="{Binding L.ContactsRejectButton}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </Button>
+                                    <Button Grid.Column="2"
+                                            Command="{Binding AcceptCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            Padding="0,8"
+                                            CornerRadius="6"
+                                            Background="{DynamicResource Nx.PrimaryButtonBg}">
+                                        <TextBlock Text="{Binding L.ContactsAcceptButton}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                    </Button>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="{Binding Contacts.Requests.RequestsSentHeaderText}"
+                       FontSize="13.5"
+                       FontWeight="SemiBold"
+                       Margin="0,6,0,0"
+                       Foreground="{DynamicResource Nx.TextPrimary}" />
+
+            <TextBlock Text="{Binding L.ContactsRequestsSentEmpty}"
+                       IsVisible="{Binding Contacts.Requests.HasNoOutgoingRequests}"
+                       FontSize="13"
+                       Foreground="{DynamicResource Nx.TextMuted}" />
+
+            <ItemsControl ItemsSource="{Binding Contacts.Requests.OutgoingRequests}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="contacts:FriendRequestItemViewModel">
+                        <Border Width="310"
+                                Margin="0,0,12,12"
+                                Padding="14"
+                                CornerRadius="10"
+                                Background="{DynamicResource Nx.SidebarBg}"
+                                BorderBrush="{DynamicResource Nx.Border}"
+                                BorderThickness="1">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="Auto,10,*,Auto">
+                                    <controls:AvatarBadgeControl Grid.Column="0"
+                                                                 Initials="{Binding Initials}"
+                                                                 ColorIndex="{Binding ColorIndex}"
+                                                                 AvatarSize="44"
+                                                                 InitialsFontSize="14" />
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock Text="{Binding DisplayName}"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <TextBlock Text="{Binding DateAndSourceText}"
+                                                   FontSize="11.5"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="3"
+                                            Command="{Binding OpenChatCommand}"
+                                            Width="28"
+                                            Height="28"
+                                            Padding="0"
+                                            CornerRadius="6"
+                                            Background="Transparent"
+                                            Foreground="{DynamicResource Nx.TextMuted}">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="14" Height="14" />
+                                    </Button>
+                                </Grid>
+
+                                <Button Command="{Binding CancelCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        Padding="0,8"
+                                        CornerRadius="6"
+                                        Background="{DynamicResource Nx.SurfacePill}">
+                                    <TextBlock Text="{Binding L.ContactsCancelRequestButton}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

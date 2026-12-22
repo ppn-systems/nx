@@ -84,7 +84,6 @@ public sealed class ComposerFilePickerInvocationTests
         {
             await ws.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.Equal(1, picker.PickAttachmentFilesCalls);
-            Assert.Equal(0, picker.PickAttachmentFileCalls);
             Assert.Empty(ws.MessageComposer.PendingAttachments);
         }).ConfigureAwait(true);
     }

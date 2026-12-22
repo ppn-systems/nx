@@ -1,0 +1,155 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Settings;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Settings.ThemeSettingsView"
+             x:DataType="vm:SettingsViewModel"
+             ClipToBounds="False">
+    <StackPanel Spacing="16">
+        <TextBlock Text="{Binding L.SettingsThemeSetupHeader}"
+                   FontSize="14"
+                   FontWeight="Bold"
+                   Foreground="{DynamicResource Nx.TextPrimary}" />
+
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="18">
+            <StackPanel Orientation="Horizontal" Spacing="18" HorizontalAlignment="Left">
+                <!-- Light Preview Card -->
+                <Button Command="{Binding SelectLightThemeCommand}"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderThickness="0">
+                    <StackPanel Spacing="10" HorizontalAlignment="Center">
+                        <Border Width="116"
+                                Height="76"
+                                CornerRadius="10"
+                                BorderThickness="2"
+                                Padding="10"
+                                Background="#F3F7FC"
+                                Classes.selected="{Binding IsLightThemeSelected}">
+                            <Border.Styles>
+                                <Style Selector="Border">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.Border}" />
+                                </Style>
+                                <Style Selector="Border.selected">
+                                    <Setter Property="BorderBrush" Value="#338BFF" />
+                                </Style>
+                            </Border.Styles>
+                            <Grid RowDefinitions="Auto,*" ColumnDefinitions="Auto,8,*">
+                                <Ellipse Grid.Row="0" Grid.Column="0" Width="10" Height="10" Fill="#8DBBFF" />
+                                <Border Grid.Row="0" Grid.Column="2" Height="16" Width="44" HorizontalAlignment="Left" CornerRadius="4" Background="#FFFFFF" />
+                                <Border Grid.Row="1" Grid.Column="2" Height="18" Width="40" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="4" Background="#9CC4FF" />
+                            </Grid>
+                        </Border>
+                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                            <Ellipse Width="12" Height="12" Stroke="#338BFF" StrokeThickness="2" IsVisible="{Binding IsLightThemeSelected}" Fill="#338BFF" />
+                            <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.TextMuted}" StrokeThickness="1.5" IsVisible="{Binding !IsLightThemeSelected}" />
+                            <TextBlock Text="{Binding L.ThemeLightLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+
+                <!-- Dark Preview Card -->
+                <Button Command="{Binding SelectDarkThemeCommand}"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderThickness="0">
+                    <StackPanel Spacing="10" HorizontalAlignment="Center">
+                        <Border Width="116"
+                                Height="76"
+                                CornerRadius="10"
+                                BorderThickness="2"
+                                Padding="10"
+                                Background="#121417"
+                                Classes.selected="{Binding IsDarkThemeSelected}">
+                            <Border.Styles>
+                                <Style Selector="Border">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.Border}" />
+                                </Style>
+                                <Style Selector="Border.selected">
+                                    <Setter Property="BorderBrush" Value="#338BFF" />
+                                </Style>
+                            </Border.Styles>
+                            <Grid RowDefinitions="Auto,*" ColumnDefinitions="Auto,8,*">
+                                <Ellipse Grid.Row="0" Grid.Column="0" Width="10" Height="10" Fill="#3B82F6" />
+                                <Border Grid.Row="0" Grid.Column="2" Height="16" Width="44" HorizontalAlignment="Left" CornerRadius="4" Background="#3B3F46" />
+                                <Border Grid.Row="1" Grid.Column="2" Height="18" Width="40" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="4" Background="#5E9BFF" />
+                            </Grid>
+                        </Border>
+                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                            <Ellipse Width="12" Height="12" Stroke="#338BFF" StrokeThickness="2" IsVisible="{Binding IsDarkThemeSelected}" Fill="#338BFF" />
+                            <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.TextMuted}" StrokeThickness="1.5" IsVisible="{Binding !IsDarkThemeSelected}" />
+                            <TextBlock Text="{Binding L.ThemeDarkLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+
+                <!-- System Split Preview Card -->
+                <Button Command="{Binding SelectSystemThemeCommand}"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderThickness="0">
+                    <StackPanel Spacing="10" HorizontalAlignment="Center">
+                        <Border Width="116"
+                                Height="76"
+                                CornerRadius="10"
+                                BorderThickness="2"
+                                ClipToBounds="True"
+                                Classes.selected="{Binding IsSystemThemeSelected}">
+                            <Border.Styles>
+                                <Style Selector="Border">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.Border}" />
+                                </Style>
+                                <Style Selector="Border.selected">
+                                    <Setter Property="BorderBrush" Value="#338BFF" />
+                                </Style>
+                            </Border.Styles>
+                            <Grid>
+                                <Grid ColumnDefinitions="*,*">
+                                    <Border Grid.Column="0" Background="#F3F7FC" />
+                                    <Border Grid.Column="1" Background="#16191D" />
+                                </Grid>
+                                <Grid Margin="10" RowDefinitions="Auto,*" ColumnDefinitions="Auto,8,*">
+                                    <Ellipse Grid.Row="0" Grid.Column="0" Width="10" Height="10" Fill="#8DBBFF" />
+                                    <Border Grid.Row="0" Grid.Column="2" Height="16" Width="44" HorizontalAlignment="Left" CornerRadius="4" Background="#6C727D" />
+                                    <Border Grid.Row="1" Grid.Column="2" Height="18" Width="40" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="4" Background="#5E9BFF" />
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                            <Ellipse Width="12" Height="12" Stroke="#338BFF" StrokeThickness="2" IsVisible="{Binding IsSystemThemeSelected}" Fill="#338BFF" />
+                            <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.TextMuted}" StrokeThickness="1.5" IsVisible="{Binding !IsSystemThemeSelected}" />
+                            <TextBlock Text="{Binding L.ThemeSystemLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="{Binding L.SettingsChatBgHeader}"
+                   FontSize="14"
+                   FontWeight="Bold"
+                   Margin="0,4,0,0"
+                   Foreground="{DynamicResource Nx.TextPrimary}" />
+
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="16,10">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding L.SettingsChatBgTintLabel}"
+                           FontSize="13.5"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                <ToggleSwitch Grid.Column="1"
+                              IsChecked="{Binding UseConversationTintBackground, Mode=TwoWay}"
+                              OnContent=""
+                              OffContent="" />
+            </Grid>
+        </Border>
+    </StackPanel>
+</UserControl>

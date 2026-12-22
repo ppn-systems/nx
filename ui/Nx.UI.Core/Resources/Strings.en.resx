@@ -1863,6 +1863,12 @@
   <data name="AttachmentTooLarge" xml:space="preserve">
     <value>The file exceeds the 50 MB limit.</value>
   </data>
+  <data name="AttachmentFolderTooLarge" xml:space="preserve">
+    <value>The folder exceeds the 50 MB limit, so it was not attached.</value>
+  </data>
+  <data name="AttachmentFolderTooManyFiles" xml:space="preserve">
+    <value>The folder has more than {0} files, so it was not attached.</value>
+  </data>
   <data name="AttachmentVideoOpening" xml:space="preserve">
     <value>Opening video…</value>
   </data>

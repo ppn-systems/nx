@@ -143,7 +143,7 @@ public sealed class TagConversationPublishTests
         }
 
         Assert.Contains(published, p => p.Summary.HasPhone);
-        Assert.Contains(published, p => p.Summary.UnreadCount > 0);
+        Assert.All(published, p => Assert.Equal((0, 0L), (p.Summary.UnreadCount, p.Summary.LastReadSeq)));
         Assert.Contains(published, p => p.Summary.LastMessagePreview.Length > 0);
     }
 

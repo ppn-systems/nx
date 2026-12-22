@@ -42,9 +42,6 @@ public sealed class InMemoryFilePickerService : IFilePickerService
     /// <summary>Number of <see cref="PickImagesAsync"/> calls.</summary>
     public int PickImagesCalls { get; private set; }
 
-    /// <summary>Number of <see cref="PickAttachmentFileAsync"/> calls.</summary>
-    public int PickAttachmentFileCalls { get; private set; }
-
     /// <summary>Number of <see cref="PickAttachmentFilesAsync"/> calls.</summary>
     public int PickAttachmentFilesCalls { get; private set; }
 
@@ -79,15 +76,6 @@ public sealed class InMemoryFilePickerService : IFilePickerService
         this.PickImagesCalls++;
         await this.AwaitGateAsync().ConfigureAwait(true);
         return [.. this.NextImages];
-    }
-
-    /// <inheritdoc />
-    public async Task<PickedMediaFile?> PickAttachmentFileAsync(CancellationToken ct = default)
-    {
-        _ = ct;
-        this.PickAttachmentFileCalls++;
-        await this.AwaitGateAsync().ConfigureAwait(true);
-        return this.NextFiles.Count > 0 ? this.NextFiles[0] : null;
     }
 
     /// <inheritdoc />
