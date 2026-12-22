@@ -84,6 +84,7 @@ internal sealed class ChatMessageSendService(
             return this.BuildSent(roomId, clientMessageId, body, quoteReply, isInternalNote, false, Guid.Empty, 0, 0, [], false);
         }
 
+        DateTimeOffset? deadline = channelRooms.ReplyDeadlineOf(roomId);
         SendChannelMessageOutcome outcome = isInternalNote
             ? await channelMessages.AddInternalNoteAsync(roomId, clientMessageId, body, ct).ConfigureAwait(false)
             : await channelMessages.SendChannelMessageAsync(roomId, clientMessageId, body, null, mentions, ct).ConfigureAwait(false);
@@ -91,6 +92,7 @@ internal sealed class ChatMessageSendService(
         ChatMessageItem sent = this.BuildSent(
             roomId, clientMessageId, body, quoteReply, isInternalNote, outcome.IsOk, outcome.MessageId, outcome.Seq,
             outcome.CreatedAtUnixMs, [], false);
+        sent = sent with { IsRefusedAsLate = outcome.ReplyWindowClosed };
 
         if (!isInternalNote && outcome.Status == OpStatus.Unavailable)
         {
@@ -104,7 +106,7 @@ internal sealed class ChatMessageSendService(
 
         if (outcome.ReplyWindowClosed)
         {
-            await channelRooms.MarkReplyRefusedAsLateAsync(roomId, ct).ConfigureAwait(false);
+            await channelRooms.MarkReplyRefusedAsLateAsync(roomId, deadline, ct).ConfigureAwait(false);
         }
 
         if (outcome.IsOk)

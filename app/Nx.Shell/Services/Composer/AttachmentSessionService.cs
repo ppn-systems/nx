@@ -151,7 +151,8 @@ internal sealed class AttachmentSessionService
             || !GroupConversationPolicy.AllowsSend(room)
             || ChannelContentGate.Evaluate(room.ExternalChannel, file.ContentType, file.Data.LongLength, caption.Length) != ChannelContentVerdict.Accepted)
         {
-            return this.Build(room.RoomId, clientMessageId, caption, quoteReply, Guid.Empty, null, false, Guid.Empty, 0, 0, isChannel: true);
+            ChatMessageItem refused = this.Build(room.RoomId, clientMessageId, caption, quoteReply, Guid.Empty, null, false, Guid.Empty, 0, 0, isChannel: true);
+            return refused with { IsRefusedAsLate = room.IsReplyWindowClosed(_time.GetUtcNow()) };
         }
 
         (OpStatus uploadStatus, Guid objectId) = await _objectTransfer
@@ -162,8 +163,10 @@ internal sealed class AttachmentSessionService
             throw new InvalidOperationException("Failed to upload attachment.");
         }
 
+        DateTimeOffset? deadline = _channelRooms.ReplyDeadlineOf(room.RoomId);
         SendChannelMessageOutcome outcome = await _channelMessages.SendChannelMessageAsync(room.RoomId, clientMessageId, caption, objectId, [], ct).ConfigureAwait(false);
         ChatMessageItem sent = this.Build(room.RoomId, clientMessageId, caption, quoteReply, objectId, file, outcome.IsOk, outcome.MessageId, outcome.Seq, outcome.CreatedAtUnixMs, isChannel: true);
+        sent = sent with { IsRefusedAsLate = outcome.ReplyWindowClosed };
         if (outcome.Status == OpStatus.Unavailable)
         {
             await _channelRooms.UpdateAsync(room.RoomId, r => r with { IsExternalSendUnavailable = true }, ct).ConfigureAwait(false);
@@ -175,7 +178,7 @@ internal sealed class AttachmentSessionService
 
         if (outcome.ReplyWindowClosed)
         {
-            await _channelRooms.MarkReplyRefusedAsLateAsync(room.RoomId, ct).ConfigureAwait(false);
+            await _channelRooms.MarkReplyRefusedAsLateAsync(room.RoomId, deadline, ct).ConfigureAwait(false);
         }
 
         if (outcome.IsOk)

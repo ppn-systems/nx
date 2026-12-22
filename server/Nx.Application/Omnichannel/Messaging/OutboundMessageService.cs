@@ -171,7 +171,13 @@ public sealed class OutboundMessageService : IOutboundMessageService
         // A provider that accepts replies only for a while after the customer's last message would fail the job later.
         if (!ReplyWindowPolicy.AllowsReply(ChannelCapabilitiesTable.For(account.Kind), conversation.LastInboundAt, _time.GetUtcNow()))
         {
-            return Failed(OpStatus.Conflict) with { ReplyWindowClosed = true };
+            // A repeat of a send that is already stored (its reply was lost) is answered as stored, not as "nothing was stored".
+            AppendOutboundResult? stored = await _outbound
+                .FindByClientMessageIdAsync(context.OrganizationId, conversation.Id, command.ClientMessageId, ct)
+                .ConfigureAwait(false);
+            return stored is null
+                ? Failed(OpStatus.Conflict) with { ReplyWindowClosed = true }
+                : await this.FinishAppendAsync(context, conversation.Id, stored, ct).ConfigureAwait(false);
         }
 
         // Mentions are refused unless the channel can deliver them, the conversation is a group, the message is plain text whose

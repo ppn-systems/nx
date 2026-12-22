@@ -339,6 +339,8 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         Assert.False(second!.Value.Created);
         Assert.Equal(first.Value.MessageId, second.Value.MessageId);
         Assert.Equal(first.Value.JobId, second.Value.JobId);
+        Assert.Equal(second.Value with { JobId = null }, await _stores.OutboundMessages.FindByClientMessageIdAsync(organization, inbound.ConversationId, clientId).ConfigureAwait(true));
+        Assert.Null(await _stores.OutboundMessages.FindByClientMessageIdAsync(OrganizationId.NewVersion7(), inbound.ConversationId, clientId).ConfigureAwait(true));
 
         IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(organization, account, 10).ConfigureAwait(true);
         OutboundJobRecord job = Assert.Single(claimed);

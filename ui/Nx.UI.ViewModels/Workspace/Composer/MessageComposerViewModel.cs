@@ -365,15 +365,16 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     // timeline. When the agent already started something else there, the failed message stays in the timeline instead.
     private bool TryRestoreLateReply(Guid roomId, ChatMessageItem sent, string text, QuoteReplyPreview? quote, IReadOnlyList<PendingAttachmentItemViewModel> unsent)
     {
-        if (sent.DeliveryState != MessageDeliveryState.Failed
-            || _cache.FindRoom(roomId)?.IsReplyWindowClosed(_time.GetUtcNow()) != true)
+        // The send result says it: the room's own update reaches the cache later, through the dispatcher.
+        if (!sent.IsRefusedAsLate)
         {
             return false;
         }
 
         if (roomId != _room.ActiveRoomId)
         {
-            if (unsent.Count > 0 || _draftStore.TryGet(roomId, out _))
+            // Without draft restore the room would not show a draft on return, so the failed message stays in its timeline.
+            if (!_preferences.Current.AutoRestoreDrafts || unsent.Count > 0 || _draftStore.TryGet(roomId, out _))
             {
                 return false;
             }

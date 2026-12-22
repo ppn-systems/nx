@@ -74,10 +74,17 @@ internal sealed class ChannelRoomStore
         }
     }
 
-    /// <summary>Records that the server refused a reply as too late, and tells the listeners.</summary>
-    internal async Task MarkReplyRefusedAsLateAsync(Guid roomId, CancellationToken ct)
+    /// <summary>The reply deadline the room shows now; a send keeps it to say which deadline a refusal was decided for.</summary>
+    internal DateTimeOffset? ReplyDeadlineOf(Guid roomId)
+        => _rooms.TryGetValue(roomId, out ConversationRoomItem? room) ? room.ReplyDeadlineUtc : null;
+
+    /// <summary>
+    /// Records that the server refused a reply as too late, and tells the listeners. A deadline that moved since
+    /// <paramref name="decidedFor"/> means the customer wrote again, so the room stays open.
+    /// </summary>
+    internal async Task MarkReplyRefusedAsLateAsync(Guid roomId, DateTimeOffset? decidedFor, CancellationToken ct)
     {
-        await this.UpdateAsync(roomId, static r => r with { IsReplyRefusedAsLate = true }, ct).ConfigureAwait(false);
+        await this.UpdateAsync(roomId, r => r.ReplyDeadlineUtc == decidedFor ? r with { IsReplyRefusedAsLate = true } : r, ct).ConfigureAwait(false);
         if (_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
         {
             this.RaiseRoomChanged(room);

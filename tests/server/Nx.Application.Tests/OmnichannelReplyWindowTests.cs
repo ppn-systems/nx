@@ -75,6 +75,22 @@ public sealed class OmnichannelReplyWindowTests
     }
 
     [Fact]
+    public async Task RepeatOfAStoredReply_AfterTheDeadline_IsAnsweredAsStored()
+    {
+        OmnichannelService service = await this.CreateAsync(ChannelKind.FacebookPage, s_customerWrote, [s_agent.Value]).ConfigureAwait(true);
+        Guid clientMessageId = Guid.CreateVersion7();
+        AppendMessageResult first = await this.ReplyAsync(service, clientMessageId).ConfigureAwait(true);
+        this._time.Advance(TimeSpan.FromHours(24));
+
+        AppendMessageResult repeat = await this.ReplyAsync(service, clientMessageId).ConfigureAwait(true);
+
+        Assert.Equal(first, repeat);
+        Assert.Equal(OpStatus.Ok, repeat.Status);
+        _ = Assert.Single(_store.OutboundJobs);
+        _ = Assert.Single(_realtime.Messages);
+    }
+
+    [Fact]
     public async Task Reply_OnAChannelWithoutAWindow_IsNeverRefused()
     {
         OmnichannelService service = await this.CreateAsync(ChannelKind.ZaloPersonal, null, []).ConfigureAwait(true);
@@ -194,6 +210,6 @@ public sealed class OmnichannelReplyWindowTests
         return OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time, routing);
     }
 
-    private Task<AppendMessageResult> ReplyAsync(OmnichannelService service)
-        => service.SendChannelMessageAsync(Agent(), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []));
+    private Task<AppendMessageResult> ReplyAsync(OmnichannelService service, Guid? clientMessageId = null)
+        => service.SendChannelMessageAsync(Agent(), new SendChannelMessageCommand(s_conversationId, clientMessageId ?? Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []));
 }
