@@ -2,22 +2,24 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Concurrent;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 
 namespace Nx.UI.Components.Media;
 
 /// <summary>
-/// Cached official Zalo and Facebook channel logo <see cref="Bitmap"/> assets embedded in <c>Nx.UI.Components</c>.
+/// Cached channel logo <see cref="Bitmap"/> assets, keyed by the asset URI of a presentation row. Each image is decoded once.
 /// </summary>
 internal static class ChannelLogoAssets
 {
-    private static readonly Lazy<Bitmap?> s_zalo = new(() => LoadAsset("avares://Nx.UI.Components/Assets/zalo.png"));
-    private static readonly Lazy<Bitmap?> s_facebook = new(() => LoadAsset("avares://Nx.UI.Components/Assets/facebook.png"));
+    private static readonly ConcurrentDictionary<string, Lazy<Bitmap?>> s_logos = new(StringComparer.Ordinal);
 
-    public static Bitmap? Zalo => s_zalo.Value;
-
-    public static Bitmap? Facebook => s_facebook.Value;
+    /// <summary>Gets the logo at <paramref name="assetUri"/>, or <see langword="null"/> when the URI is empty or cannot be loaded.</summary>
+    public static Bitmap? TryGet(string assetUri)
+        => string.IsNullOrEmpty(assetUri)
+            ? null
+            : s_logos.GetOrAdd(assetUri, static uri => new Lazy<Bitmap?>(() => LoadAsset(uri))).Value;
 
     private static Bitmap? LoadAsset(string uriString)
     {

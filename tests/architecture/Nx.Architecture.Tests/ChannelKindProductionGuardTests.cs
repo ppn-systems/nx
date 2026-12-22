@@ -43,13 +43,6 @@ public sealed class ChannelKindProductionGuardTests
         "server/Nx.Handlers",
     ];
 
-    // Files allowed to compare a kind, each with the reason.
-    private static readonly string[] s_comparisonAllowList =
-    [
-        // The two icon-identity flags (ActiveRoomHasZaloIdentity / ActiveRoomHasFacebookIdentity); same follow-up debt as ClientChannelKindGuardTests.
-        "ui/Nx.UI.ViewModels/Workspace/WorkspaceViewModel.cs",
-    ];
-
     // Server files allowed to name a platform member, each with the reason.
     private static readonly string[] s_literalAllowList =
     [
@@ -146,13 +139,6 @@ public sealed class ChannelKindProductionGuardTests
     [Fact]
     public void AllowLists_AreLive()
     {
-        foreach (string entry in s_comparisonAllowList)
-        {
-            string path = Path.Combine(RepositoryLayout.Root, entry);
-            Assert.True(File.Exists(path), entry);
-            Assert.True(ChannelKindUsageScanner.HasComparison(File.ReadAllText(path)), entry);
-        }
-
         foreach (string entry in s_literalAllowList)
         {
             string path = Path.Combine(RepositoryLayout.Root, entry);
@@ -163,7 +149,6 @@ public sealed class ChannelKindProductionGuardTests
 
     private static string[] Offenders(string[] files)
         => [.. files
-            .Where(static f => !s_comparisonAllowList.Contains(ChannelKindUsageScanner.Relative(f), StringComparer.Ordinal))
             .Where(static f => ChannelKindUsageScanner.HasComparison(File.ReadAllText(f)))
             .Select(ChannelKindUsageScanner.Relative)];
 
