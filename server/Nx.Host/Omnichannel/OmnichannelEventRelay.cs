@@ -43,6 +43,12 @@ internal sealed class OmnichannelEventRelay
     /// <summary>How many organizations are relayed at once.</summary>
     public const int MaxParallelOrganizations = 4;
 
+    /// <summary>How many different notifications of one channel may wait for one organization before more are dropped.</summary>
+    public const int MaxWaitingPerChannel = 256;
+
+    /// <summary>A relay that runs longer than this gives its slot to other organizations, as far as a slow slot is free.</summary>
+    public static readonly TimeSpan SlowAfter = TimeSpan.FromSeconds(2);
+
     private readonly IChannelAccountStore _accounts;
     private readonly IConnectorCommandStore _commands;
     private readonly IMessageStore _messages;
@@ -50,6 +56,7 @@ internal sealed class OmnichannelEventRelay
     private readonly IOmnichannelRealtimeNotifier _realtime;
     private readonly IConversationMarkerStore _markers;
     private readonly ILogger _logger;
+    private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="OmnichannelEventRelay"/>.</summary>
     public OmnichannelEventRelay(
@@ -59,7 +66,8 @@ internal sealed class OmnichannelEventRelay
         IPostgresNotificationListener listener,
         IOmnichannelRealtimeNotifier realtime,
         IConversationMarkerStore markers,
-        ILogger logger)
+        ILogger logger,
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
@@ -76,12 +84,18 @@ internal sealed class OmnichannelEventRelay
         _realtime = realtime;
         _markers = markers;
         _logger = logger;
+        _time = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
-        using OrganizationDispatchQueue queue = new(MaxParallelOrganizations);
+        using OrganizationDispatchQueue queue = new(
+            MaxParallelOrganizations,
+            MaxWaitingPerChannel,
+            SlowAfter,
+            _time,
+            (organizationId, channel, count) => _logger.RelayNotificationsDropped(organizationId.Value, channel, count));
         try
         {
             await _listener
@@ -166,11 +180,13 @@ internal sealed class OmnichannelEventRelay
 
     // The listener awaits this callback, so it only queues: one organization's notifications are relayed in arrival
     // order (which keeps the order within a conversation), and a slow organization does not hold back the others.
+    // Every run re-reads the state, so equal waiting notifications are one, and a dropped one is healed by sync. The
+    // limit is per channel, so that a flood of delivery changes cannot push out a requester's login progress.
     private Task DispatchAsync(OrganizationDispatchQueue queue, string channel, string payload, CancellationToken ct)
     {
         if (TryReadOrganization(payload, out OrganizationId organizationId))
         {
-            queue.Enqueue(organizationId, token => this.OnNotificationAsync(channel, payload, token), ct);
+            queue.Enqueue(organizationId, channel, payload, token => this.OnNotificationAsync(channel, payload, token), ct);
         }
 
         return Task.CompletedTask;
