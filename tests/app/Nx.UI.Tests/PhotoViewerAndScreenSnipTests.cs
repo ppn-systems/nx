@@ -426,7 +426,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         Assert.Equal(zaloName, shell.ActiveWorkspace.CustomerInfo.CustomerChannels.Rows[0].ChannelName);
                         Assert.Contains(details.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == zaloName);
 
-                        ConversationListItemViewModel fbConv = shell.ActiveWorkspace.Conversations.First(static c => c.ChannelBadgeText == "M");
+                        ConversationListItemViewModel fbConv = shell.ActiveWorkspace.ConversationList.Conversations.First(static c => c.ChannelBadgeText == "M");
                         await shell.ActiveWorkspace.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
                         AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 

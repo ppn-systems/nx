@@ -107,8 +107,8 @@ public sealed class OmnichannelSupportStatusRemovedTests
                 session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(pending);
                 session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(resolved);
 
-                Assert.Contains(vm.Conversations, c => c.RoomId == pending.RoomId);
-                Assert.Contains(vm.Conversations, c => c.RoomId == resolved.RoomId);
+                Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == pending.RoomId);
+                Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == resolved.RoomId);
             }
         }
     }

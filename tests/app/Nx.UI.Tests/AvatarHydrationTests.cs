@@ -221,7 +221,7 @@ public sealed class AvatarHydrationTests
         {
             await vm.InitializeAsync().ConfigureAwait(true);
 
-            ConversationListItemViewModel item = vm.Conversations[0].RoomId == s_roomA ? vm.Conversations[0] : vm.Conversations[1];
+            ConversationListItemViewModel item = vm.ConversationList.Conversations[0].RoomId == s_roomA ? vm.ConversationList.Conversations[0] : vm.ConversationList.Conversations[1];
             byte[] bytes = await NextNonNullAsync(item, nameof(item.AvatarBytes), () => item.AvatarBytes).ConfigureAwait(true);
 
             Assert.Equal(s_avatar, item.AvatarObjectId);

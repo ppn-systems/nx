@@ -195,7 +195,7 @@ public sealed class OmnichannelContactWiringTests
             Assert.Equal(handleBefore, vm.CustomerInfo.DetailsCustomerHandle);
             Assert.Equal(loc.Get(expectedKey), vm.CustomerInfo.OmnichannelErrorText);
             Assert.True(vm.CustomerInfo.IsEditingCustomerInfo);
-            Assert.Equal(titleBefore, vm.Conversations.First(c => c.RoomId == ChannelVmFixture.Room).Title);
+            Assert.Equal(titleBefore, vm.ConversationList.Conversations.First(c => c.RoomId == ChannelVmFixture.Room).Title);
         }
     }
 

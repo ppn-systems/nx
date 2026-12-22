@@ -139,9 +139,9 @@ public sealed class WorkspaceMuteExpiryTests
 
             Assert.True(h.Vm.Room.IsActiveRoomMuted);
             Assert.True(raised >= 1);
-            Assert.True(h.Vm.Conversations.Single(c => c.RoomId == s_active).IsPinned);
+            Assert.True(h.Vm.ConversationList.Conversations.Single(c => c.RoomId == s_active).IsPinned);
             Assert.True(h.Vm.Room.RoomActions.IsPinned);
-            Assert.DoesNotContain(h.Vm.Conversations, c => c.RoomId == s_other);
+            Assert.DoesNotContain(h.Vm.ConversationList.Conversations, c => c.RoomId == s_other);
             h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 2));
             Assert.Empty(h.Candidates);
         }

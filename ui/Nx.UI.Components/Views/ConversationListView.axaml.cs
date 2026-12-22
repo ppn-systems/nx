@@ -53,7 +53,7 @@ public sealed partial class ConversationListView : UserControl
         _labels?.PropertyChanged -= this.OnLabelsPropertyChanged;
 
         _workspace = this.DataContext as WorkspaceViewModel;
-        _labels = _workspace?.Labels;
+        _labels = _workspace?.ConversationList.Labels;
         _labels?.PropertyChanged += this.OnLabelsPropertyChanged;
     }
 

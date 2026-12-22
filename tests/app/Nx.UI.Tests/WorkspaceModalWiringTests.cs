@@ -18,11 +18,11 @@ public sealed class WorkspaceModalWiringTests
 {
     private static ConversationListItemViewModel? FindFirst(WorkspaceViewModel vm, bool direct)
     {
-        for (int i = 0; i < vm.Conversations.Count; i++)
+        for (int i = 0; i < vm.ConversationList.Conversations.Count; i++)
         {
-            if (vm.Conversations[i].Kind == ConversationKind.Direct == direct)
+            if (vm.ConversationList.Conversations[i].Kind == ConversationKind.Direct == direct)
             {
-                return vm.Conversations[i];
+                return vm.ConversationList.Conversations[i];
             }
         }
 
@@ -59,7 +59,7 @@ public sealed class WorkspaceModalWiringTests
                 Assert.Equal(VietnameseTextFolder.ExtractInitials("Đội Phát Triển"), vm.Room.ActiveRoomInitials);
                 // The sidebar refreshes items in place (RefreshConversationList keeps Title of an unchanged sequence),
                 // exactly as before the extraction; the room must still be listed and refreshed.
-                Assert.Contains(vm.Conversations, c => c.RoomId == channel.RoomId);
+                Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == channel.RoomId);
             }
         }
     }
@@ -85,7 +85,7 @@ public sealed class WorkspaceModalWiringTests
 
                 Assert.False(vm.NewDirectChatModal.IsOpen);
                 Assert.NotEqual(Guid.Empty, vm.Room.ActiveRoomId);
-                Assert.Contains(vm.Conversations, c => c.RoomId == vm.Room.ActiveRoomId && c.Kind == ConversationKind.Direct);
+                Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == vm.Room.ActiveRoomId && c.Kind == ConversationKind.Direct);
             }
         }
     }

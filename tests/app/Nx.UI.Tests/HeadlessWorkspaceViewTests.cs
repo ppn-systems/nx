@@ -157,11 +157,11 @@ public sealed class HeadlessWorkspaceViewTests
 
                             Guid firstRoomId = shell.ActiveWorkspace!.Room.ActiveRoomId;
                             shell.ActiveWorkspace.ComposerText = "Draft test";
-                            for (int idx = 1; idx < shell.ActiveWorkspace.Conversations.Count; idx++)
+                            for (int idx = 1; idx < shell.ActiveWorkspace.ConversationList.Conversations.Count; idx++)
                             {
                                 convListBox.SelectedIndex = idx;
                                 AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                                Assert.Equal(shell.ActiveWorkspace.Conversations[idx].RoomId, shell.ActiveWorkspace.Room.ActiveRoomId);
+                                Assert.Equal(shell.ActiveWorkspace.ConversationList.Conversations[idx].RoomId, shell.ActiveWorkspace.Room.ActiveRoomId);
                                 Assert.Contains(shell.ActiveWorkspace.Room.ActiveRoomTitle, shell.ActiveWorkspace.ComposerWatermark, StringComparison.Ordinal);
                             }
 
@@ -197,30 +197,30 @@ public sealed class HeadlessWorkspaceViewTests
 
                             // 2a-bis. Simplified 2-tab filter bar, short "Tìm kiếm" placeholder, Labels filter + ManageLabelsModalView
                             Assert.Equal("Tìm kiếm", shell.L.SearchPlaceholder);
-                            Assert.Equal(2, shell.ActiveWorkspace!.FilterTabs.Count);
-                            Assert.Equal(ConversationFilterKind.All, shell.ActiveWorkspace.FilterTabs[0].Kind);
-                            Assert.Equal(ConversationFilterKind.Unread, shell.ActiveWorkspace.FilterTabs[1].Kind);
+                            Assert.Equal(2, shell.ActiveWorkspace!.ConversationList.FilterTabs.Count);
+                            Assert.Equal(ConversationFilterKind.All, shell.ActiveWorkspace.ConversationList.FilterTabs[0].Kind);
+                            Assert.Equal(ConversationFilterKind.Unread, shell.ActiveWorkspace.ConversationList.FilterTabs[1].Kind);
 
-                            int unfilteredCount = shell.ActiveWorkspace.Conversations.Count;
-                            Assert.NotEmpty(shell.ActiveWorkspace.Labels.Items);
-                            shell.ActiveWorkspace.Labels.Items[0].IsFilterChecked = true;
-                            Assert.True(shell.ActiveWorkspace.Labels.HasActiveFilter);
-                            Assert.True(shell.ActiveWorkspace.Conversations.Count < unfilteredCount);
-                            shell.ActiveWorkspace.Labels.ClearFiltersCommand.Execute(null);
-                            Assert.False(shell.ActiveWorkspace.Labels.HasActiveFilter);
-                            Assert.Equal(unfilteredCount, shell.ActiveWorkspace.Conversations.Count);
+                            int unfilteredCount = shell.ActiveWorkspace.ConversationList.Conversations.Count;
+                            Assert.NotEmpty(shell.ActiveWorkspace.ConversationList.Labels.Items);
+                            shell.ActiveWorkspace.ConversationList.Labels.Items[0].IsFilterChecked = true;
+                            Assert.True(shell.ActiveWorkspace.ConversationList.Labels.HasActiveFilter);
+                            Assert.True(shell.ActiveWorkspace.ConversationList.Conversations.Count < unfilteredCount);
+                            shell.ActiveWorkspace.ConversationList.Labels.ClearFiltersCommand.Execute(null);
+                            Assert.False(shell.ActiveWorkspace.ConversationList.Labels.HasActiveFilter);
+                            Assert.Equal(unfilteredCount, shell.ActiveWorkspace.ConversationList.Conversations.Count);
 
-                            shell.ActiveWorkspace.Labels.OpenManageModalCommand.Execute(null);
+                            shell.ActiveWorkspace.ConversationList.Labels.OpenManageModalCommand.Execute(null);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
                             ManageLabelsModalView? manageLabelsModal = view.GetVisualDescendants()
                                 .OfType<ManageLabelsModalView>()
                                 .FirstOrDefault();
                             Assert.NotNull(manageLabelsModal);
-                            shell.ActiveWorkspace.Labels.StartCreateLabelCommand.Execute(null);
-                            shell.ActiveWorkspace.Labels.DraftName = "VIP";
-                            await shell.ActiveWorkspace.Labels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
-                            Assert.Contains(shell.ActiveWorkspace.Labels.Items, l => string.Equals(l.Name, "VIP", StringComparison.Ordinal));
-                            shell.ActiveWorkspace.Labels.CloseModalCommand.Execute(null);
+                            shell.ActiveWorkspace.ConversationList.Labels.StartCreateLabelCommand.Execute(null);
+                            shell.ActiveWorkspace.ConversationList.Labels.DraftName = "VIP";
+                            await shell.ActiveWorkspace.ConversationList.Labels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
+                            Assert.Contains(shell.ActiveWorkspace.ConversationList.Labels.Items, l => string.Equals(l.Name, "VIP", StringComparison.Ordinal));
+                            shell.ActiveWorkspace.ConversationList.Labels.CloseModalCommand.Execute(null);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
                             await shell.ActiveWorkspace.NewDirectChatModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -231,7 +231,7 @@ public sealed class HeadlessWorkspaceViewTests
                             // 2a-ter. Strangers Filter Pill & Contacts 4-tab view render cleanly
                             await shell.ActiveWorkspace.OpenStrangersFilterCommand.ExecuteAsync(null).ConfigureAwait(true);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                            Assert.True(shell.ActiveWorkspace.IsStrangersFilterActive);
+                            Assert.True(shell.ActiveWorkspace.ConversationList.IsStrangersFilterActive);
                             await shell.ActiveWorkspace.ClearStrangersFilterCommand.ExecuteAsync(null).ConfigureAwait(true);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 

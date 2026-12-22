@@ -3,7 +3,6 @@
 
 using System;
 using System.Threading.Tasks;
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Models;
 
@@ -11,20 +10,6 @@ namespace Nx.UI.ViewModels.Workspace;
 
 public sealed partial class WorkspaceViewModel
 {
-    /// <summary>True when hidden conversations are visible in the sidebar.</summary>
-    [ObservableProperty]
-    public partial bool ShowHiddenConversations { get; set; }
-
-    partial void OnShowHiddenConversationsChanged(bool value)
-    {
-        _ = value;
-        this.RefreshConversationList();
-    }
-
-    [RelayCommand]
-    private void ToggleShowHiddenConversations()
-        => this.ShowHiddenConversations = !this.ShowHiddenConversations;
-
     [RelayCommand]
     private async Task OpenMutualGroupAsync(Guid roomId)
     {
@@ -51,9 +36,9 @@ public sealed partial class WorkspaceViewModel
     {
         _cache.RemoveRoom(roomId);
         this.RefreshConversationList();
-        if (this.Conversations.Count > 0)
+        if (this.ConversationList.Conversations.Count > 0)
         {
-            await this.SelectRoomAsync(this.Conversations[0].RoomId).ConfigureAwait(true);
+            await this.SelectRoomAsync(this.ConversationList.Conversations[0].RoomId).ConfigureAwait(true);
         }
         else
         {

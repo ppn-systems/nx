@@ -107,7 +107,7 @@ public sealed class MessageActionsAndMentionTests
 
                 // 5. ShareCommand -> opens ShareModal, forwards message + description into target DM room
                 Guid groupRoomId = ws.Room.ActiveRoomId;
-                Guid dmRoomId = ws.Conversations.First(static c => c.Kind == ConversationKind.Direct).RoomId;
+                Guid dmRoomId = ws.ConversationList.Conversations.First(static c => c.Kind == ConversationKind.Direct).RoomId;
                 await ws.SelectRoomAsync(dmRoomId).ConfigureAwait(true);
                 await ws.SelectRoomAsync(groupRoomId).ConfigureAwait(true);
 

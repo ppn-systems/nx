@@ -39,7 +39,7 @@ public sealed class HeadlessSidebarMessageSearchTests
             box.Text = "dang quoc viet";
             Pump();
             time.Advance(SidebarMessageSearchViewModel.Debounce);
-            await vm.MessageSearch.Settled.ConfigureAwait(true);
+            await vm.ConversationList.MessageSearch.Settled.ConfigureAwait(true);
             Pump();
 
             Control results = view.GetVisualDescendants().OfType<Control>().First(c => c.Name == "SidebarSearchResults");
@@ -69,7 +69,7 @@ public sealed class HeadlessSidebarMessageSearchTests
             TextBox box = view.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "SearchInput");
             box.Text = "dang quoc viet";
             time.Advance(SidebarMessageSearchViewModel.Debounce);
-            await vm.MessageSearch.Settled.ConfigureAwait(true);
+            await vm.ConversationList.MessageSearch.Settled.ConfigureAwait(true);
             Pump();
             Control results = view.GetVisualDescendants().OfType<Control>().First(c => c.Name == "SidebarSearchResults");
             Assert.True(results.IsVisible);
@@ -78,7 +78,7 @@ public sealed class HeadlessSidebarMessageSearchTests
             Pump();
 
             Assert.False(results.IsVisible);
-            Assert.False(vm.MessageSearch.IsActive);
+            Assert.False(vm.ConversationList.MessageSearch.IsActive);
             Control list = view.GetVisualDescendants().OfType<Control>().First(c => c.Name == "ConversationsListBox");
             Assert.True(list.IsVisible);
         }).ConfigureAwait(true);
@@ -93,12 +93,12 @@ public sealed class HeadlessSidebarMessageSearchTests
             TextBox box = view.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "SearchInput");
             box.Text = "d";
             time.Advance(SidebarMessageSearchViewModel.Debounce);
-            await vm.MessageSearch.Settled.ConfigureAwait(true);
+            await vm.ConversationList.MessageSearch.Settled.ConfigureAwait(true);
             Pump();
 
             Control results = view.GetVisualDescendants().OfType<Control>().First(c => c.Name == "SidebarSearchResults");
             Assert.False(results.IsVisible);
-            Assert.Empty(vm.MessageSearch.Results);
+            Assert.Empty(vm.ConversationList.MessageSearch.Results);
         }).ConfigureAwait(true);
     }
 

@@ -45,7 +45,7 @@ public sealed class MentionBadgeTests
             h.Vm.UpdateScrollAtBottom(true);
             h.Raise(Msg(Room, 6, mentionsMe: true));
 
-            Assert.Equal(0, h.Vm.Conversations.Single(static c => c.RoomId == Room).MentionCount);
+            Assert.Equal(0, h.Vm.ConversationList.Conversations.Single(static c => c.RoomId == Room).MentionCount);
         }
     }
 
@@ -106,7 +106,7 @@ public sealed class MentionBadgeTests
     }
 
     private static ConversationListItemViewModel Other(MentionHarness h)
-        => h.Vm.Conversations.Single(static c => c.RoomId == OtherRoom);
+        => h.Vm.ConversationList.Conversations.Single(static c => c.RoomId == OtherRoom);
 
     private static Task<MentionHarness> CreateAsync(bool otherMuted = false)
         => MentionHarness.CreateAsync(

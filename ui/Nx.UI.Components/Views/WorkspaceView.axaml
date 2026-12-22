@@ -221,7 +221,7 @@
                                     <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="19" Height="19" />
                                 </Button>
 
-                                <Border IsVisible="{Binding HasInternalUnread}"
+                                <Border IsVisible="{Binding ConversationList.HasInternalUnread}"
                                         Background="{DynamicResource Nx.UnreadBadge}"
                                         CornerRadius="999"
                                         MinWidth="17"
@@ -230,7 +230,7 @@
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Top"
                                         Margin="0,-2,-3,0">
-                                    <TextBlock Text="{Binding InternalUnreadTotal}"
+                                    <TextBlock Text="{Binding ConversationList.InternalUnreadTotal}"
                                                FontSize="10"
                                                FontWeight="Bold"
                                                HorizontalAlignment="Center"
@@ -303,7 +303,7 @@
                                     <PathIcon Data="{DynamicResource Nx.Icon.Headset}" Width="19" Height="19" />
                                 </Button>
 
-                                <Border IsVisible="{Binding HasOmnichannelUnread}"
+                                <Border IsVisible="{Binding ConversationList.HasOmnichannelUnread}"
                                         Background="{DynamicResource Nx.UnreadBadge}"
                                         CornerRadius="999"
                                         MinWidth="17"
@@ -312,7 +312,7 @@
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Top"
                                         Margin="0,-2,-3,0">
-                                    <TextBlock Text="{Binding OmnichannelUnreadTotal}"
+                                    <TextBlock Text="{Binding ConversationList.OmnichannelUnreadTotal}"
                                                FontSize="10"
                                                FontWeight="Bold"
                                                HorizontalAlignment="Center"
@@ -567,7 +567,7 @@
                                 <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="20" Height="20" HorizontalAlignment="Center" />
                                 <TextBlock Text="{Binding L.MobileTabMessages}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
                             </StackPanel>
-                            <Border IsVisible="{Binding HasInternalUnread}"
+                            <Border IsVisible="{Binding ConversationList.HasInternalUnread}"
                                     Background="{DynamicResource Nx.UnreadBadge}"
                                     CornerRadius="999"
                                     MinWidth="18"
@@ -576,7 +576,7 @@
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Top"
                                     Margin="0,-3,-10,0">
-                                <TextBlock Text="{Binding InternalUnreadBadgeText}"
+                                <TextBlock Text="{Binding ConversationList.InternalUnreadBadgeText}"
                                            FontSize="10"
                                            FontWeight="Bold"
                                            HorizontalAlignment="Center"
@@ -657,7 +657,7 @@
                                 <PathIcon Data="{DynamicResource Nx.Icon.Headset}" Width="20" Height="20" HorizontalAlignment="Center" />
                                 <TextBlock Text="{Binding L.MobileTabSupport}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
                             </StackPanel>
-                            <Border IsVisible="{Binding HasOmnichannelUnread}"
+                            <Border IsVisible="{Binding ConversationList.HasOmnichannelUnread}"
                                     Background="{DynamicResource Nx.UnreadBadge}"
                                     CornerRadius="999"
                                     MinWidth="18"
@@ -666,7 +666,7 @@
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Top"
                                     Margin="0,-3,-10,0">
-                                <TextBlock Text="{Binding OmnichannelUnreadBadgeText}"
+                                <TextBlock Text="{Binding ConversationList.OmnichannelUnreadBadgeText}"
                                            FontSize="10"
                                            FontWeight="Bold"
                                            HorizontalAlignment="Center"
@@ -1031,7 +1031,7 @@
         </Border>
 
         <!-- Manage / Add / Edit Conversation Labels Modal Overlay -->
-        <Border DataContext="{Binding ActiveWorkspace.ActiveLabels}"
+        <Border DataContext="{Binding ActiveWorkspace.ConversationList.ActiveLabels}"
                 x:DataType="vm:ConversationLabelManagerViewModel"
                 IsVisible="{Binding IsModalOpen, FallbackValue=False}"
                 Background="{DynamicResource Nx.BackdropScrim}">

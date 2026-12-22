@@ -66,8 +66,8 @@ public sealed class DetailsPaneWidthHeadlessTests
 
                         WorkspaceViewModel? workspace = shell.ActiveWorkspace;
                         Assert.NotNull(workspace);
-                        Assert.True(workspace.Conversations.Count > 0);
-                        workspace.SelectedConversation ??= workspace.Conversations[0];
+                        Assert.True(workspace.ConversationList.Conversations.Count > 0);
+                        workspace.ConversationList.SelectedConversation ??= workspace.ConversationList.Conversations[0];
                         Settle();
                         Assert.True(workspace.Navigation.IsDetailsPaneOpen);
 

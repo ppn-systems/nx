@@ -38,51 +38,16 @@ public sealed partial class WorkspaceViewModel
         this.IsMobileStickerOpen = false;
         this.Navigation.IsMobileConversationOpen = false;
 
-        _suppressSelectionCallback = true;
-        try
-        {
-            this.SelectedConversation = null;
-        }
-        finally
-        {
-            _suppressSelectionCallback = false;
-        }
+        this.ConversationList.ClearSelection();
     }
 
     private async Task OpenCreatedGroupAsync(ConversationRoomItem created, CancellationToken ct)
     {
         this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
-        this.ActiveFilter = ConversationFilterKind.All;
-        this.RebuildFilterTabs();
+        this.ConversationList.ActiveFilter = ConversationFilterKind.All;
+        this.ConversationList.RebuildFilterTabs();
         this.RefreshConversationList();
         await this.SelectRoomAsync(created.RoomId, ct).ConfigureAwait(true);
-    }
-
-    /// <summary>Marks all unread conversations in the active section as read up to their latest sequence.</summary>
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task MarkAllConversationsReadAsync(CancellationToken ct)
-    {
-        for (int i = 0; i < _cache.Rooms.Count; i++)
-        {
-            ConversationRoomItem room = _cache.Rooms[i];
-            if (room.Section != this.Navigation.ActiveSection || (room.UnreadCount <= 0 && room.MentionCount <= 0))
-            {
-                continue;
-            }
-
-            if (room.LastSeq > room.LastReadSeq)
-            {
-                await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true);
-            }
-
-            _ = _cache.UpdateRoomReadState(
-                room.RoomId,
-                Math.Max(room.LastReadSeq, room.LastSeq),
-                0);
-        }
-
-        this.RefreshConversationList();
-        _onBadgeCountsChanged?.Invoke();
     }
 
     /// <summary>Opens or creates a 1-1 direct conversation with <paramref name="peerMemberId"/>.</summary>
@@ -106,10 +71,10 @@ public sealed partial class WorkspaceViewModel
         }
 
         this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
-        this.ActiveFilter = ConversationFilterKind.All;
-        this.IsStrangersFilterActive = isStranger;
-        this.Labels.ClearFiltersCommand.Execute(null);
-        this.RebuildFilterTabs();
+        this.ConversationList.ActiveFilter = ConversationFilterKind.All;
+        this.ConversationList.IsStrangersFilterActive = isStranger;
+        this.ConversationList.Labels.ClearFiltersCommand.Execute(null);
+        this.ConversationList.RebuildFilterTabs();
         this.RefreshConversationList();
         await this.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
     }

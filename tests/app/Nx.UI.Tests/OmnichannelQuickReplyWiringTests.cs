@@ -436,7 +436,7 @@ public sealed class OmnichannelQuickReplyWiringTests
             session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(Perms(OmnichannelPermissions.Read));
 
             Assert.False(vm.CustomerInfo.CanHandleOmnichannel);
-            Assert.False(vm.OmnichannelLabels.CanManage);
+            Assert.False(vm.ConversationList.OmnichannelLabels.CanManage);
             Assert.False(Assert.Single(vm.QuickReplyLibrary.QuickReplyEntries).CanModify);
         }
     }

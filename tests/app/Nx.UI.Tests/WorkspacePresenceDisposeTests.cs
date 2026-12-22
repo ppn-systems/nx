@@ -27,7 +27,7 @@ public sealed class WorkspacePresenceDisposeTests
             {
                 await shell.AttachSessionAsync(session).ConfigureAwait(true);
                 WorkspaceViewModel vm = shell.ActiveWorkspace!;
-                Guid room = vm.Conversations.First(static c => c.RoomId != Guid.Empty).RoomId;
+                Guid room = vm.ConversationList.Conversations.First(static c => c.RoomId != Guid.Empty).RoomId;
                 await vm.SelectRoomAsync(room).ConfigureAwait(true);
                 Guid peer = vm.Room.RoomMembers.Entries.First(m => m.MemberId != vm.Account.MemberId).MemberId;
 

@@ -60,8 +60,8 @@ public sealed class ConversationSidebarBadgeTests
         await using (h.Vm.ConfigureAwait(true))
         {
             await h.Vm.InitializeAsync().ConfigureAwait(true);
-            Assert.Equal(0, h.Vm.OmnichannelUnreadTotal);
-            Assert.Equal(0, h.Vm.ScopePriorityBadgeCount);
+            Assert.Equal(0, h.Vm.ConversationList.OmnichannelUnreadTotal);
+            Assert.Equal(0, h.Vm.ConversationList.ScopePriorityBadgeCount);
         }
     }
 
@@ -73,8 +73,8 @@ public sealed class ConversationSidebarBadgeTests
         await using (h.Vm.ConfigureAwait(true))
         {
             await h.Vm.InitializeAsync().ConfigureAwait(true);
-            Assert.Equal(5, h.Vm.OmnichannelUnreadTotal);
-            Assert.Equal(5, h.Vm.ScopePriorityBadgeCount);
+            Assert.Equal(5, h.Vm.ConversationList.OmnichannelUnreadTotal);
+            Assert.Equal(5, h.Vm.ConversationList.ScopePriorityBadgeCount);
         }
     }
 
@@ -87,7 +87,7 @@ public sealed class ConversationSidebarBadgeTests
         await using (h.Vm.ConfigureAwait(true))
         {
             await h.Vm.InitializeAsync().ConfigureAwait(true);
-            return (h.Vm.InternalUnreadTotal, h.Vm.ScopePriorityBadgeCount);
+            return (h.Vm.ConversationList.InternalUnreadTotal, h.Vm.ConversationList.ScopePriorityBadgeCount);
         }
     }
 }

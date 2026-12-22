@@ -24,7 +24,7 @@
                               Foreground="{DynamicResource Nx.TextMuted}" />
                     <TextBox x:Name="SearchInput"
                              Grid.Column="1"
-                             Text="{Binding SearchQuery, Mode=TwoWay}"
+                             Text="{Binding ConversationList.SearchQuery, Mode=TwoWay}"
                              PlaceholderText="{Binding L.SearchPlaceholder}"
                              Background="Transparent"
                              BorderThickness="0"
@@ -124,7 +124,7 @@
                                     <TextBlock Text="{Binding L.OverseeEntryLabel}" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 </Button>
                                 <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2" />
-                                <Button Command="{Binding MarkAllConversationsReadCommand}"
+                                <Button Command="{Binding ConversationList.MarkAllConversationsReadCommand}"
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="10,9"
@@ -148,7 +148,7 @@
                 BorderThickness="0,0,0,1"
                 Padding="12,0,8,0">
             <Grid ColumnDefinitions="*,Auto,2,Auto">
-                <ItemsControl Grid.Column="0" ItemsSource="{Binding FilterTabs}">
+                <ItemsControl Grid.Column="0" ItemsSource="{Binding ConversationList.FilterTabs}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Orientation="Horizontal" Spacing="12" />
@@ -189,12 +189,12 @@
 
                 <Button x:Name="LabelsFilterButton"
                         Grid.Column="1"
-                        IsVisible="{Binding !IsStrangersFilterActive}"
+                        IsVisible="{Binding !ConversationList.IsStrangersFilterActive}"
                         Padding="8,4"
                         Margin="0,0,0,3"
                         CornerRadius="999"
                         VerticalAlignment="Center"
-                        Classes.active="{Binding ActiveLabels.HasActiveFilter}">
+                        Classes.active="{Binding ConversationList.ActiveLabels.HasActiveFilter}">
                     <Button.Styles>
                         <Style Selector="Button">
                             <Setter Property="Background" Value="Transparent" />
@@ -228,7 +228,7 @@
                                                Margin="6,2,6,4"
                                                Foreground="{DynamicResource Nx.TextSecondary}" />
 
-                                    <ItemsControl ItemsSource="{Binding ActiveLabels.Items}">
+                                    <ItemsControl ItemsSource="{Binding ConversationList.ActiveLabels.Items}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:ConversationLabelOptionViewModel">
                                                 <CheckBox IsChecked="{Binding IsFilterChecked, Mode=TwoWay}"
@@ -248,14 +248,14 @@
 
                                     <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,4" />
 
-                                    <Button Command="{Binding ActiveLabels.OpenManageModalCommand}"
-                                            IsVisible="{Binding ActiveLabels.CanManage}"
+                                    <Button Command="{Binding ConversationList.ActiveLabels.OpenManageModalCommand}"
+                                            IsVisible="{Binding ConversationList.ActiveLabels.CanManage}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
                                             Padding="8,7"
                                             CornerRadius="6"
                                             Background="Transparent">
-                                        <TextBlock Text="{Binding ActiveLabels.ManageButtonLabel}"
+                                        <TextBlock Text="{Binding ConversationList.ActiveLabels.ManageButtonLabel}"
                                                    FontSize="13"
                                                    FontWeight="SemiBold"
                                                    Foreground="{DynamicResource Nx.Accent}" />
@@ -269,7 +269,7 @@
                 <Button x:Name="StrangersFilterPillButton"
                         Grid.Column="1"
                         Command="{Binding ClearStrangersFilterCommand}"
-                        IsVisible="{Binding IsStrangersFilterActive}"
+                        IsVisible="{Binding ConversationList.IsStrangersFilterActive}"
                         Padding="10,4"
                         Margin="0,0,0,3"
                         CornerRadius="999"
@@ -304,7 +304,7 @@
                                     CornerRadius="8"
                                     Padding="4">
                                 <StackPanel Spacing="2">
-                                    <Button Command="{Binding MarkAllConversationsReadCommand}"
+                                    <Button Command="{Binding ConversationList.MarkAllConversationsReadCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
                                             Padding="10,8"
@@ -314,7 +314,7 @@
                                                    FontSize="13"
                                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </Button>
-                                    <Button Command="{Binding ToggleShowHiddenConversationsCommand}"
+                                    <Button Command="{Binding ConversationList.ToggleShowHiddenConversationsCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
                                             Padding="10,8"
@@ -322,17 +322,17 @@
                                             Background="Transparent">
                                         <Grid>
                                             <TextBlock Text="{Binding L.ShowHiddenConversationsMenu}"
-                                                       IsVisible="{Binding !ShowHiddenConversations}"
+                                                       IsVisible="{Binding !ConversationList.ShowHiddenConversations}"
                                                        FontSize="13"
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <TextBlock Text="{Binding L.HideHiddenConversationsMenu}"
-                                                       IsVisible="{Binding ShowHiddenConversations}"
+                                                       IsVisible="{Binding ConversationList.ShowHiddenConversations}"
                                                        FontSize="13"
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                         </Grid>
                                     </Button>
                                     <Button Command="{Binding OpenStrangersFilterCommand}"
-                                            IsVisible="{Binding HasStrangerConversations}"
+                                            IsVisible="{Binding ConversationList.HasStrangerConversations}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
                                             Padding="10,8"
@@ -342,8 +342,8 @@
                                                    FontSize="13"
                                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </Button>
-                                    <Button Command="{Binding ActiveLabels.ClearFiltersCommand}"
-                                            IsVisible="{Binding ActiveLabels.HasActiveFilter}"
+                                    <Button Command="{Binding ConversationList.ActiveLabels.ClearFiltersCommand}"
+                                            IsVisible="{Binding ConversationList.ActiveLabels.HasActiveFilter}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
                                             Padding="10,8"
@@ -387,7 +387,7 @@
             <Button x:Name="StrangersSummaryRow"
                     Grid.Row="2"
                     Command="{Binding OpenStrangersFilterCommand}"
-                    IsVisible="{Binding ShowStrangersSummaryRow}"
+                    IsVisible="{Binding ConversationList.ShowStrangersSummaryRow}"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch"
                     Padding="16,9"
@@ -416,7 +416,7 @@
                                        TextTrimming="CharacterEllipsis"
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                             <TextBlock Grid.Column="1"
-                                       Text="{Binding StrangersSummaryTimestampText}"
+                                       Text="{Binding ConversationList.StrangersSummaryTimestampText}"
                                        FontSize="11"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nx.TextMuted}" />
@@ -435,13 +435,13 @@
                                            Foreground="{DynamicResource Nx.TextMuted}" />
                             </Grid>
                             <Border Grid.Column="1"
-                                    IsVisible="{Binding HasStrangersSummaryUnread}"
+                                    IsVisible="{Binding ConversationList.HasStrangersSummaryUnread}"
                                     Background="{DynamicResource Nx.UnreadBadge}"
                                     CornerRadius="999"
                                     MinWidth="20"
                                     Padding="6,1"
                                     VerticalAlignment="Center">
-                                <TextBlock Text="{Binding StrangersSummaryUnreadBadgeText}"
+                                <TextBlock Text="{Binding ConversationList.StrangersSummaryUnreadBadgeText}"
                                            FontSize="10.5"
                                            FontWeight="Bold"
                                            HorizontalAlignment="Center"
@@ -454,8 +454,8 @@
 
             <ListBox x:Name="ConversationsListBox"
                      Grid.Row="3"
-                     ItemsSource="{Binding Conversations}"
-                     SelectedItem="{Binding SelectedConversation, Mode=TwoWay}"
+                     ItemsSource="{Binding ConversationList.Conversations}"
+                     SelectedItem="{Binding ConversationList.SelectedConversation, Mode=TwoWay}"
                      SelectionMode="Single"
                      Background="Transparent"
                      BorderThickness="0"
@@ -488,19 +488,19 @@
                             <ContextMenu IsVisible="{Binding OffersMarkers}">
                                 <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.QuickActionPinLabel}"
                                           IsVisible="{Binding !IsPinned}"
-                                          Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ToggleConversationPinCommand}"
+                                          Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ConversationList.ToggleConversationPinCommand}"
                                           CommandParameter="{Binding RoomId}" />
                                 <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.QuickActionUnpinLabel}"
                                           IsVisible="{Binding IsPinned}"
-                                          Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ToggleConversationPinCommand}"
+                                          Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ConversationList.ToggleConversationPinCommand}"
                                           CommandParameter="{Binding RoomId}" />
                                 <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MarkUnreadMenuLabel}"
                                           IsVisible="{Binding !IsMarkedUnread}"
-                                          Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ToggleConversationUnreadCommand}"
+                                          Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ConversationList.ToggleConversationUnreadCommand}"
                                           CommandParameter="{Binding RoomId}" />
                                 <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MarkReadMenuLabel}"
                                           IsVisible="{Binding IsMarkedUnread}"
-                                          Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ToggleConversationUnreadCommand}"
+                                          Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ConversationList.ToggleConversationUnreadCommand}"
                                           CommandParameter="{Binding RoomId}" />
                             </ContextMenu>
                         </Border.ContextMenu>
@@ -646,7 +646,7 @@
                           Grid.RowSpan="4"
                           Background="{DynamicResource Nx.SidebarBg}"
                           HorizontalScrollBarVisibility="Disabled"
-                          IsVisible="{Binding MessageSearch.IsActive}">
+                          IsVisible="{Binding ConversationList.MessageSearch.IsActive}">
                 <StackPanel Margin="6,4,6,10" Spacing="2">
                     <TextBlock Text="{Binding L.SidebarSearchRoomsHeader}"
                                Margin="10,6,10,2"
@@ -654,8 +654,8 @@
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource Nx.TextMuted}" />
                     <ListBox x:Name="SidebarRoomResults"
-                             ItemsSource="{Binding Conversations}"
-                             SelectedItem="{Binding SelectedConversation, Mode=TwoWay}"
+                             ItemsSource="{Binding ConversationList.Conversations}"
+                             SelectedItem="{Binding ConversationList.SelectedConversation, Mode=TwoWay}"
                              SelectionMode="Single"
                              MaxHeight="260"
                              Background="Transparent"
@@ -681,22 +681,22 @@
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
                         <TextBlock Text="{Binding L.SidebarSearchSearching}"
-                                   IsVisible="{Binding MessageSearch.IsSearching}"
+                                   IsVisible="{Binding ConversationList.MessageSearch.IsSearching}"
                                    Margin="10,2"
                                    FontSize="12.5"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
                         <TextBlock Text="{Binding L.SidebarSearchNoMessages}"
-                                   IsVisible="{Binding MessageSearch.HasNoResults}"
+                                   IsVisible="{Binding ConversationList.MessageSearch.HasNoResults}"
                                    Margin="10,2"
                                    FontSize="12.5"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
-                        <TextBlock Text="{Binding MessageSearch.Notice}"
-                                   IsVisible="{Binding MessageSearch.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        <TextBlock Text="{Binding ConversationList.MessageSearch.Notice}"
+                                   IsVisible="{Binding ConversationList.MessageSearch.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                    Margin="10,2"
                                    FontSize="12.5"
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
-                        <ItemsControl ItemsSource="{Binding MessageSearch.Results}">
+                        <ItemsControl ItemsSource="{Binding ConversationList.MessageSearch.Results}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:SidebarMessageHitViewModel">
                                     <Button x:Name="SidebarMessageHitButton"

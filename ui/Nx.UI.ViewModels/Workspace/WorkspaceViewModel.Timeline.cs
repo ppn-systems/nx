@@ -187,10 +187,10 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        List<ConversationLabelItem> labels = new(this.Labels.Items.Count);
-        for (int i = 0; i < this.Labels.Items.Count; i++)
+        List<ConversationLabelItem> labels = new(this.ConversationList.Labels.Items.Count);
+        for (int i = 0; i < this.ConversationList.Labels.Items.Count; i++)
         {
-            ConversationLabelOptionViewModel item = this.Labels.Items[i];
+            ConversationLabelOptionViewModel item = this.ConversationList.Labels.Items[i];
             labels.Add(new ConversationLabelItem
             {
                 LabelId = item.LabelId,

@@ -29,7 +29,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
     private static readonly Guid s_designRoomId = Guid.Parse("01930000-0000-7000-8000-000000001004");
 
     private static ConversationListItemViewModel[] Groups(WorkspaceViewModel vm)
-        => [.. vm.Conversations.Where(static c => c.Kind != ConversationKind.Direct)];
+        => [.. vm.ConversationList.Conversations.Where(static c => c.Kind != ConversationKind.Direct)];
 
     private static async Task RunShowcaseAsync(Func<WorkspaceViewModel, LocalizationService, Task> body)
     {
@@ -213,7 +213,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
             Assert.Equal(loc.GroupInfoHeaderTitle, vm.Room.DetailsDrawer.HeaderTitle);
 
             raised = 0;
-            ConversationListItemViewModel direct = vm.Conversations.First(static c => c.Kind == ConversationKind.Direct);
+            ConversationListItemViewModel direct = vm.ConversationList.Conversations.First(static c => c.Kind == ConversationKind.Direct);
             await vm.SelectRoomAsync(direct.RoomId).ConfigureAwait(true);
             Assert.Equal(loc.ConversationInfoHeaderTitle, vm.Room.DetailsDrawer.HeaderTitle);
             Assert.Equal(1, raised);

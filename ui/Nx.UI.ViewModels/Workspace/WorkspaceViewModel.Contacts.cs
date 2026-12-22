@@ -22,34 +22,6 @@ public sealed partial class WorkspaceViewModel
     /// <summary>True when there are pending friend requests or group invitations.</summary>
     public bool HasPendingContactsBadge => this.PendingContactsBadgeCount > 0;
 
-    /// <summary>True when the sidebar is currently filtering to Stranger 1-1 direct conversations.</summary>
-    [ObservableProperty]
-    public partial bool IsStrangersFilterActive { get; set; }
-
-    /// <summary>True when at least one Stranger 1-1 conversation exists in Internal Chat.</summary>
-    [ObservableProperty]
-    public partial bool HasStrangerConversations { get; set; }
-
-    /// <summary>True when the virtual <c>Messages from strangers</c> row should be shown in the sidebar.</summary>
-    [ObservableProperty]
-    public partial bool ShowStrangersSummaryRow { get; set; }
-
-    /// <summary>Short timestamp of the most recent Stranger 1-1 conversation activity.</summary>
-    [ObservableProperty]
-    public partial string StrangersSummaryTimestampText { get; set; } = string.Empty;
-
-    /// <summary>Total unread count across all Stranger 1-1 conversations.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasStrangersSummaryUnread))]
-    [NotifyPropertyChangedFor(nameof(StrangersSummaryUnreadBadgeText))]
-    public partial int StrangersSummaryUnreadCount { get; set; }
-
-    /// <summary>True when unread stranger messages exist.</summary>
-    public bool HasStrangersSummaryUnread => this.StrangersSummaryUnreadCount > 0;
-
-    /// <summary>Formatted unread badge text for the <c>Messages from strangers</c> row.</summary>
-    public string StrangersSummaryUnreadBadgeText => Core.Text.BadgeTextFormatter.FormatUnread(this.StrangersSummaryUnreadCount);
-
     /// <summary>Updates whether non-friend colleagues may send direct messages to the signed-in user.</summary>
     public Task<OpStatus> SetAllowStrangerMessagesPreferenceAsync(bool allowStrangerMessages, CancellationToken ct = default)
         => _session.SetStrangerMessagingPrivacyAsync(allowStrangerMessages, ct);
@@ -59,14 +31,14 @@ public sealed partial class WorkspaceViewModel
     private async Task OpenStrangersFilterAsync()
     {
         this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
-        this.ActiveFilter = ConversationFilterKind.All;
-        this.IsStrangersFilterActive = true;
-        this.RebuildFilterTabs();
+        this.ConversationList.ActiveFilter = ConversationFilterKind.All;
+        this.ConversationList.IsStrangersFilterActive = true;
+        this.ConversationList.RebuildFilterTabs();
         this.RefreshConversationList();
 
-        if (this.Conversations.Count > 0)
+        if (this.ConversationList.Conversations.Count > 0)
         {
-            await this.SelectRoomAsync(this.Conversations[0].RoomId).ConfigureAwait(true);
+            await this.SelectRoomAsync(this.ConversationList.Conversations[0].RoomId).ConfigureAwait(true);
         }
     }
 
@@ -74,18 +46,18 @@ public sealed partial class WorkspaceViewModel
     [RelayCommand]
     private async Task ClearStrangersFilterAsync()
     {
-        if (!this.IsStrangersFilterActive)
+        if (!this.ConversationList.IsStrangersFilterActive)
         {
             return;
         }
 
-        this.IsStrangersFilterActive = false;
+        this.ConversationList.IsStrangersFilterActive = false;
         this.RefreshConversationList();
 
-        if (this.Conversations.Count > 0
-            && (this.Room.ActiveRoomId == Guid.Empty || this.FindConversationItem(this.Room.ActiveRoomId) is null))
+        if (this.ConversationList.Conversations.Count > 0
+            && (this.Room.ActiveRoomId == Guid.Empty || this.ConversationList.FindConversationItem(this.Room.ActiveRoomId) is null))
         {
-            await this.SelectRoomAsync(this.Conversations[0].RoomId).ConfigureAwait(true);
+            await this.SelectRoomAsync(this.ConversationList.Conversations[0].RoomId).ConfigureAwait(true);
         }
     }
 
@@ -93,7 +65,7 @@ public sealed partial class WorkspaceViewModel
     {
         this.PendingContactsBadgeCount = this.Contacts.PendingTotalCount;
         this.SyncRoomStrangerFlags();
-        _contactsInputSignature = ContactsInputSignature.Compute(_cache.Rooms, this.Labels.Items, _time.GetUtcNow());
+        this.ConversationList.MarkContactsInputsApplied();
         this.RefreshConversationList();
         this.Room.RefreshActivePeerRelationship();
         this.NewDirectChatModal.Refresh();
@@ -128,9 +100,9 @@ public sealed partial class WorkspaceViewModel
     private async Task OpenGroupFromContactsAsync(Guid roomId)
     {
         this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
-        this.ActiveFilter = ConversationFilterKind.All;
-        this.IsStrangersFilterActive = false;
-        this.RebuildFilterTabs();
+        this.ConversationList.ActiveFilter = ConversationFilterKind.All;
+        this.ConversationList.IsStrangersFilterActive = false;
+        this.ConversationList.RebuildFilterTabs();
         this.RefreshConversationList();
         await this.SelectRoomAsync(roomId).ConfigureAwait(true);
     }

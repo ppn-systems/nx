@@ -39,24 +39,24 @@ public sealed class ConversationListReconcileTests
         NotifyLevelWorkspaceHarness h = await StartAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Dictionary<Guid, ConversationListItemViewModel> before = h.Vm.Conversations.ToDictionary(c => c.RoomId);
+            Dictionary<Guid, ConversationListItemViewModel> before = h.Vm.ConversationList.Conversations.ToDictionary(c => c.RoomId);
             Assert.Equal(3, before.Count);
             Assert.NotEqual(s_bottom, h.Vm.Room.ActiveRoomId);
             List<NotifyCollectionChangedEventArgs> events = [];
-            h.Vm.Conversations.CollectionChanged += (_, e) => events.Add(e);
+            h.Vm.ConversationList.Conversations.CollectionChanged += (_, e) => events.Add(e);
 
             h.Push(NotifyLevelWorkspaceHarness.Incoming(s_bottom, 2));
 
             NotifyCollectionChangedEventArgs only = Assert.Single(events);
             Assert.Equal(NotifyCollectionChangedAction.Move, only.Action);
-            Assert.Equal(3, h.Vm.Conversations.Count);
-            foreach (ConversationListItemViewModel row in h.Vm.Conversations)
+            Assert.Equal(3, h.Vm.ConversationList.Conversations.Count);
+            foreach (ConversationListItemViewModel row in h.Vm.ConversationList.Conversations)
             {
                 Assert.Same(before[row.RoomId], row);
             }
 
-            Assert.Equal(s_bottom, h.Vm.Conversations[0].RoomId);
-            Assert.Equal(1, h.Vm.Conversations[0].UnreadCount);
+            Assert.Equal(s_bottom, h.Vm.ConversationList.Conversations[0].RoomId);
+            Assert.Equal(1, h.Vm.ConversationList.Conversations[0].UnreadCount);
         }
     }
 
@@ -66,18 +66,18 @@ public sealed class ConversationListReconcileTests
         NotifyLevelWorkspaceHarness h = await StartAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Dictionary<Guid, ConversationListItemViewModel> before = h.Vm.Conversations.ToDictionary(c => c.RoomId);
+            Dictionary<Guid, ConversationListItemViewModel> before = h.Vm.ConversationList.Conversations.ToDictionary(c => c.RoomId);
             Assert.False(before[s_middle].IsPinned);
 
             // RoomPreferencesChanged (IWorkspaceSession) -> RoomMuteCoordinator.OnPreferencesChanged -> RefreshConversationList.
             IReadOnlyList<ConversationRoomItem> fresh = [Make(s_middle, 2) with { IsPinned = true }];
             h.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(fresh);
 
-            ConversationListItemViewModel middle = h.Vm.Conversations.Single(c => c.RoomId == s_middle);
+            ConversationListItemViewModel middle = h.Vm.ConversationList.Conversations.Single(c => c.RoomId == s_middle);
             Assert.NotSame(before[s_middle], middle);
             Assert.True(middle.IsPinned);
-            Assert.Same(before[s_top], h.Vm.Conversations.Single(c => c.RoomId == s_top));
-            Assert.Same(before[s_bottom], h.Vm.Conversations.Single(c => c.RoomId == s_bottom));
+            Assert.Same(before[s_top], h.Vm.ConversationList.Conversations.Single(c => c.RoomId == s_top));
+            Assert.Same(before[s_bottom], h.Vm.ConversationList.Conversations.Single(c => c.RoomId == s_bottom));
         }
     }
 
@@ -88,14 +88,14 @@ public sealed class ConversationListReconcileTests
         await using (h.Vm.ConfigureAwait(true))
         {
             Guid active = h.Vm.Room.ActiveRoomId;
-            Assert.NotNull(h.Vm.SelectedConversation);
-            Assert.Equal(active, h.Vm.SelectedConversation!.RoomId);
+            Assert.NotNull(h.Vm.ConversationList.SelectedConversation);
+            Assert.Equal(active, h.Vm.ConversationList.SelectedConversation!.RoomId);
 
             h.Push(NotifyLevelWorkspaceHarness.Incoming(s_bottom, 2));
 
-            Assert.NotNull(h.Vm.SelectedConversation);
-            Assert.Equal(active, h.Vm.SelectedConversation!.RoomId);
-            Assert.True(h.Vm.SelectedConversation.IsSelected);
+            Assert.NotNull(h.Vm.ConversationList.SelectedConversation);
+            Assert.Equal(active, h.Vm.ConversationList.SelectedConversation!.RoomId);
+            Assert.True(h.Vm.ConversationList.SelectedConversation.IsSelected);
         }
     }
 }

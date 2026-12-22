@@ -87,7 +87,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Incoming(Guid.Parse("01930000-0000-7000-8000-00000000f5a3"), Token, seq: 2));
-            string preview = h.Vm.Conversations.Single().PreviewText;
+            string preview = h.Vm.ConversationList.Conversations.Single().PreviewText;
             Assert.Equal(Shown(h.Loc), preview);
             Assert.DoesNotContain(Token, preview, StringComparison.Ordinal);
         }
@@ -242,7 +242,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Incoming(Guid.Parse("01930000-0000-7000-8000-00000000f5a3"), Token, seq: 2));
-            Assert.Equal(Token, h.Vm.Conversations.Single().PreviewText);
+            Assert.Equal(Token, h.Vm.ConversationList.Conversations.Single().PreviewText);
         }
     }
 

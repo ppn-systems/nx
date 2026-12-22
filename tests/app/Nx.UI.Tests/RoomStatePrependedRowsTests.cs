@@ -152,7 +152,7 @@ public sealed class RoomStatePrependedRowsTests
             h.Raise(Peer(-1));
 
             Assert.Equal(0, h.Vm.FloatingNewMessageCount);
-            Assert.Equal(0, h.Vm.Conversations.Single().UnreadCount);
+            Assert.Equal(0, h.Vm.ConversationList.Conversations.Single().UnreadCount);
         }
     }
 

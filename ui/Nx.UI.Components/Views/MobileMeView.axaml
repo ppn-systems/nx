@@ -159,7 +159,7 @@
 
                         <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="56,0,0,0" />
 
-                        <Button Command="{Binding ActiveWorkspace.Labels.OpenManageModalCommand}"
+                        <Button Command="{Binding ActiveWorkspace.ConversationList.Labels.OpenManageModalCommand}"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Stretch"
                                 Padding="16,14"

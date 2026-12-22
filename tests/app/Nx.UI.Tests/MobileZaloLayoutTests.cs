@@ -197,16 +197,16 @@ public sealed class MobileZaloLayoutTests
 
                         WorkspaceViewModel? workspace = shell.ActiveWorkspace;
                         Assert.NotNull(workspace);
-                        Assert.True(workspace.Conversations.Count > 0);
+                        Assert.True(workspace.ConversationList.Conversations.Count > 0);
                         Guid initialRoomId = workspace.Room.ActiveRoomId;
 
                         workspace.BackToConversationListCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
                         Assert.False(workspace.Navigation.IsMobileConversationOpen);
-                        Assert.Null(workspace.SelectedConversation);
+                        Assert.Null(workspace.ConversationList.SelectedConversation);
 
-                        ConversationListItemViewModel firstItem = workspace.Conversations.First(c => c.RoomId == initialRoomId);
-                        workspace.SelectedConversation = firstItem;
+                        ConversationListItemViewModel firstItem = workspace.ConversationList.Conversations.First(c => c.RoomId == initialRoomId);
+                        workspace.ConversationList.SelectedConversation = firstItem;
                         Dispatcher.UIThread.RunJobs();
                         Assert.True(workspace.Navigation.IsMobileConversationOpen);
 

@@ -100,7 +100,7 @@ public sealed class RoomSharingBlockedLivePushTests
                 vm.CreateGroupModal.Candidates[0].IsSelected = true;
                 vm.CreateGroupModal.Name = "Nhóm kiểm thử";
                 await vm.CreateGroupModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.NotNull(vm.SelectedConversation);
+                Assert.NotNull(vm.ConversationList.SelectedConversation);
 
                 // The caller is not a room moderator; only the organization flag can enable the toggle.
                 vm.Room.CanManageActiveRoom = false;

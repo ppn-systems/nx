@@ -146,13 +146,13 @@
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
                                             <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2" />
-                                            <Button Command="{Binding ActiveLabels.OpenManageModalCommand}"
+                                            <Button Command="{Binding ConversationList.ActiveLabels.OpenManageModalCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left"
                                                     Padding="8,6"
                                                     CornerRadius="6"
                                                     Background="Transparent">
-                                                <TextBlock Text="{Binding ActiveLabels.ManageButtonLabel}"
+                                                <TextBlock Text="{Binding ConversationList.ActiveLabels.ManageButtonLabel}"
                                                            FontSize="12.5"
                                                            FontWeight="SemiBold"
                                                            Foreground="{DynamicResource Nx.Accent}" />

@@ -36,7 +36,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
 
     private static ConversationListItemViewModel[] Groups(WorkspaceViewModel vm)
-        => [.. vm.Conversations.Where(static c => c.Kind != ConversationKind.Direct)];
+        => [.. vm.ConversationList.Conversations.Where(static c => c.Kind != ConversationKind.Direct)];
 
     private static IWorkspaceSession CreateBlockedSession(bool sendUnavailable)
     {
@@ -255,7 +255,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
             await vm.Room.RoomActions.TogglePinCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.True(vm.Room.RoomActions.IsPinned);
-            Assert.True(vm.Conversations.First(c => c.RoomId == group.RoomId).IsPinned);
+            Assert.True(vm.ConversationList.Conversations.First(c => c.RoomId == group.RoomId).IsPinned);
         }).ConfigureAwait(true);
     }
 

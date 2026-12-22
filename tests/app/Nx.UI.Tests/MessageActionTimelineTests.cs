@@ -60,7 +60,7 @@ public sealed class MessageActionTimelineTests
             MessageEntryViewModel entry = h.Entry(2);
             Assert.Equal("đã chỉnh", entry.Body);
             Assert.True(entry.IsEdited);
-            Assert.Equal(0, h.Vm.Conversations.Single().UnreadCount);
+            Assert.Equal(0, h.Vm.ConversationList.Conversations.Single().UnreadCount);
             Assert.Equal(4, h.Bodies().Count);
         }
     }
@@ -102,7 +102,7 @@ public sealed class MessageActionTimelineTests
         {
             h.Raise(Msg(4) with { Body = string.Empty, IsRecalled = true, ModSeq = 7 });
 
-            Assert.Equal(h.Loc.Get("MessageRecalledShort"), h.Vm.Conversations.Single().PreviewText);
+            Assert.Equal(h.Loc.Get("MessageRecalledShort"), h.Vm.ConversationList.Conversations.Single().PreviewText);
         }
     }
 
@@ -115,7 +115,7 @@ public sealed class MessageActionTimelineTests
             h.Raise(Msg(5));
             h.Raise(Msg(2, "old edited") with { IsEdited = true, ModSeq = 5 });
 
-            Assert.Equal("m5", h.Vm.Conversations.Single().PreviewText);
+            Assert.Equal("m5", h.Vm.ConversationList.Conversations.Single().PreviewText);
         }
     }
 

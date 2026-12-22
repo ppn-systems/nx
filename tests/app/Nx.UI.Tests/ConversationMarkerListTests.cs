@@ -64,12 +64,12 @@ public sealed class ConversationMarkerListTests
         NotifyLevelWorkspaceHarness h = await StartAsync([], false, Omni(s_zaloOld, 5), Omni(s_zaloNew, 1)).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Assert.Equal([s_dummy, s_zaloNew, s_zaloOld], h.Vm.Conversations.Select(c => c.RoomId));
+            Assert.Equal([s_dummy, s_zaloNew, s_zaloOld], h.Vm.ConversationList.Conversations.Select(c => c.RoomId));
 
             PushRoom(h, Omni(s_zaloOld, 5) with { IsPinned = true });
 
-            Assert.Equal([s_zaloOld, s_dummy, s_zaloNew], h.Vm.Conversations.Select(c => c.RoomId));
-            Assert.True(h.Vm.Conversations[0].IsPinned);
+            Assert.Equal([s_zaloOld, s_dummy, s_zaloNew], h.Vm.ConversationList.Conversations.Select(c => c.RoomId));
+            Assert.True(h.Vm.ConversationList.Conversations[0].IsPinned);
         }
     }
 
@@ -79,14 +79,14 @@ public sealed class ConversationMarkerListTests
         NotifyLevelWorkspaceHarness h = await StartAsync([], false, Omni(s_zaloOld, 5, unread: 4), Omni(s_zaloNew, 1, unread: 2)).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Assert.Equal(6, h.Vm.OmnichannelUnreadTotal);
+            Assert.Equal(6, h.Vm.ConversationList.OmnichannelUnreadTotal);
 
             PushRoom(h, Omni(s_zaloOld, 5, unread: 4) with { IsMuted = true, MutedUntilUtc = DateTimeOffset.MaxValue });
 
-            Assert.True(h.Vm.Conversations.Single(c => c.RoomId == s_zaloOld).IsMuted);
-            Assert.False(h.Vm.Conversations.Single(c => c.RoomId == s_zaloNew).IsMuted);
-            Assert.Equal(2, h.Vm.OmnichannelUnreadTotal);
-            Assert.Equal(2, h.Vm.ScopePriorityBadgeCount);
+            Assert.True(h.Vm.ConversationList.Conversations.Single(c => c.RoomId == s_zaloOld).IsMuted);
+            Assert.False(h.Vm.ConversationList.Conversations.Single(c => c.RoomId == s_zaloNew).IsMuted);
+            Assert.Equal(2, h.Vm.ConversationList.OmnichannelUnreadTotal);
+            Assert.Equal(2, h.Vm.ConversationList.ScopePriorityBadgeCount);
         }
     }
 
@@ -97,8 +97,8 @@ public sealed class ConversationMarkerListTests
         NotifyLevelWorkspaceHarness h = await StartAsync([], false, Omni(s_zaloOld, 5, unread: 4) with { IsMuted = true, MutedUntilUtc = past }).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Assert.Equal(4, h.Vm.OmnichannelUnreadTotal);
-            Assert.False(h.Vm.Conversations.Single(c => c.RoomId == s_zaloOld).IsMuted);
+            Assert.Equal(4, h.Vm.ConversationList.OmnichannelUnreadTotal);
+            Assert.False(h.Vm.ConversationList.Conversations.Single(c => c.RoomId == s_zaloOld).IsMuted);
         }
     }
 
@@ -108,8 +108,8 @@ public sealed class ConversationMarkerListTests
         NotifyLevelWorkspaceHarness h = await StartAsync([], false, Omni(s_zaloOld, 5) with { IsMarkedUnread = true }, Omni(s_zaloNew, 1, unread: 3) with { IsMarkedUnread = true }).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Assert.True(h.Vm.Conversations.Single(c => c.RoomId == s_zaloOld).ShowsUnreadDot);
-            ConversationListItemViewModel counted = h.Vm.Conversations.Single(c => c.RoomId == s_zaloNew);
+            Assert.True(h.Vm.ConversationList.Conversations.Single(c => c.RoomId == s_zaloOld).ShowsUnreadDot);
+            ConversationListItemViewModel counted = h.Vm.ConversationList.Conversations.Single(c => c.RoomId == s_zaloNew);
             Assert.True(counted.HasUnread);
             Assert.False(counted.ShowsUnreadDot);
         }
@@ -121,9 +121,9 @@ public sealed class ConversationMarkerListTests
         NotifyLevelWorkspaceHarness h = await StartAsync([], false, Omni(s_zaloOld, 5) with { IsMarkedUnread = true }, Omni(s_zaloNew, 1)).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.FilterTabs.Single(t => t.Kind == ConversationFilterKind.Unread).SelectCommand.Execute(null);
+            h.Vm.ConversationList.FilterTabs.Single(t => t.Kind == ConversationFilterKind.Unread).SelectCommand.Execute(null);
 
-            Assert.Equal(s_zaloOld, Assert.Single(h.Vm.Conversations).RoomId);
+            Assert.Equal(s_zaloOld, Assert.Single(h.Vm.ConversationList.Conversations).RoomId);
         }
     }
 
@@ -133,7 +133,7 @@ public sealed class ConversationMarkerListTests
         NotifyLevelWorkspaceHarness h = await StartAsync([OmnichannelPermissions.Read], false, Omni(s_zaloOld, 5)).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            await h.Vm.ToggleConversationPinCommand.ExecuteAsync(s_zaloOld).ConfigureAwait(true);
+            await h.Vm.ConversationList.ToggleConversationPinCommand.ExecuteAsync(s_zaloOld).ConfigureAwait(true);
 
             Assert.True(h.Vm.CustomerInfo.HasOmnichannelError);
             _ = await h.Session.DidNotReceive().SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -146,7 +146,7 @@ public sealed class ConversationMarkerListTests
         NotifyLevelWorkspaceHarness h = await StartAsync([OmnichannelPermissions.Assign], false, Omni(s_zaloOld, 5)).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            await h.Vm.ToggleConversationPinCommand.ExecuteAsync(s_zaloOld).ConfigureAwait(true);
+            await h.Vm.ConversationList.ToggleConversationPinCommand.ExecuteAsync(s_zaloOld).ConfigureAwait(true);
 
             _ = await h.Session.Received(1).SetRoomPreferenceAsync(s_zaloOld, true, 0, false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.False(h.Vm.CustomerInfo.HasOmnichannelError);
@@ -159,7 +159,7 @@ public sealed class ConversationMarkerListTests
         NotifyLevelWorkspaceHarness h = await StartAsync([OmnichannelPermissions.Read], true, Omni(s_zaloOld, 5)).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            await h.Vm.ToggleConversationUnreadCommand.ExecuteAsync(s_zaloOld).ConfigureAwait(true);
+            await h.Vm.ConversationList.ToggleConversationUnreadCommand.ExecuteAsync(s_zaloOld).ConfigureAwait(true);
 
             _ = await h.Session.Received(1).SetOmnichannelManualUnreadAsync(s_zaloOld, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
@@ -188,7 +188,7 @@ public sealed class ConversationMarkerListTests
         {
             await h.Vm.SelectRoomAsync(s_facebook).ConfigureAwait(true);
 
-            Assert.False(h.Vm.Conversations.Single(c => c.RoomId == s_facebook).OffersMarkers);
+            Assert.False(h.Vm.ConversationList.Conversations.Single(c => c.RoomId == s_facebook).OffersMarkers);
             Assert.False(h.Vm.Room.ActiveRoomOffersMarkers);
         }
     }

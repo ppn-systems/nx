@@ -44,11 +44,11 @@ public sealed class WorkspaceViewModelTests
                 // Save draft in room 1, switch to DM room 2, switch back -> draft restored.
                 Guid backendId = vm.Room.ActiveRoomId;
                 vm.ComposerText = "Nháp chưa gửi".Normalize(NormalizationForm.FormD);
-                Guid dmId = vm.Conversations.First(c => c.Kind == ConversationKind.Direct).RoomId;
+                Guid dmId = vm.ConversationList.Conversations.First(c => c.Kind == ConversationKind.Direct).RoomId;
 
                 await vm.SelectRoomAsync(dmId).ConfigureAwait(true);
                 Assert.Equal(string.Empty, vm.ComposerText);
-                Assert.True(vm.Conversations.First(c => c.RoomId == backendId).HasDraft);
+                Assert.True(vm.ConversationList.Conversations.First(c => c.RoomId == backendId).HasDraft);
 
                 await vm.SelectRoomAsync(backendId).ConfigureAwait(true);
                 Assert.False(string.IsNullOrEmpty(vm.ComposerText));
@@ -61,12 +61,12 @@ public sealed class WorkspaceViewModelTests
                 Assert.Equal("Nháp chưa gửi", lastSent.Body);
 
                 // Diacritic-insensitive search finds #điều-phối-dự-án for "dieu phoi".
-                vm.SearchQuery = "dieu phoi";
-                _ = Assert.Single(vm.Conversations);
-                vm.SearchQuery = string.Empty;
+                vm.ConversationList.SearchQuery = "dieu phoi";
+                _ = Assert.Single(vm.ConversationList.Conversations);
+                vm.ConversationList.SearchQuery = string.Empty;
 
                 // Audited Oversee room hides composer.
-                Guid overseeId = vm.Conversations.First(c => c.IsOverseeReadOnly).RoomId;
+                Guid overseeId = vm.ConversationList.Conversations.First(c => c.IsOverseeReadOnly).RoomId;
                 await vm.SelectRoomAsync(overseeId).ConfigureAwait(true);
                 Assert.True(vm.Room.IsOverseeReadOnly);
                 Assert.False(vm.IsComposerVisible);

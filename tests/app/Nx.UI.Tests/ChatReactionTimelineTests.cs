@@ -146,11 +146,11 @@ public sealed class ChatReactionTimelineTests
         Harness h = await Harness.CreateAsync(messages: [Msg(8), Msg(9)]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Assert.Equal(0, h.Vm.Conversations.Single().UnreadCount);
+            Assert.Equal(0, h.Vm.ConversationList.Conversations.Single().UnreadCount);
 
             h.Raise(Msg(2) with { Reactions = [new ReactionSummaryItem(Like, 1, false)], ModSeq = 12 });
 
-            Assert.Equal(0, h.Vm.Conversations.Single().UnreadCount);
+            Assert.Equal(0, h.Vm.ConversationList.Conversations.Single().UnreadCount);
             Assert.Empty(h.Notifications);
         }
     }
@@ -163,7 +163,7 @@ public sealed class ChatReactionTimelineTests
         {
             h.Raise(Msg(10));
 
-            Assert.Equal(1, h.Vm.Conversations.Single().UnreadCount);
+            Assert.Equal(1, h.Vm.ConversationList.Conversations.Single().UnreadCount);
             _ = Assert.Single(h.Notifications);
         }
     }
@@ -177,7 +177,7 @@ public sealed class ChatReactionTimelineTests
             // Older RoomSeq than the head, but never mutated (ModSeq == RoomSeq): delivered late, still new.
             h.Raise(Msg(5) with { ModSeq = 5 });
 
-            Assert.Equal(1, h.Vm.Conversations.Single().UnreadCount);
+            Assert.Equal(1, h.Vm.ConversationList.Conversations.Single().UnreadCount);
             _ = Assert.Single(h.Notifications);
         }
     }

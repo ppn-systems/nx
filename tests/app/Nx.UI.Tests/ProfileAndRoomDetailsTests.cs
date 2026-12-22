@@ -98,11 +98,11 @@ public sealed class ProfileAndRoomDetailsTests
                 await vm.InitializeAsync().ConfigureAwait(true);
 
                 ConversationListItemViewModel? channel = null;
-                for (int i = 0; i < vm.Conversations.Count; i++)
+                for (int i = 0; i < vm.ConversationList.Conversations.Count; i++)
                 {
-                    if (vm.Conversations[i].Kind != ConversationKind.Direct)
+                    if (vm.ConversationList.Conversations[i].Kind != ConversationKind.Direct)
                     {
-                        channel = vm.Conversations[i];
+                        channel = vm.ConversationList.Conversations[i];
                         break;
                     }
                 }
@@ -132,11 +132,11 @@ public sealed class ProfileAndRoomDetailsTests
                 // Hide conversation + ShowHiddenConversations toggle
                 await vm.Room.RoomActions.ToggleHideCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.True(vm.Room.RoomActions.IsHidden);
-                Assert.DoesNotContain(vm.Conversations, c => c.RoomId == channel.RoomId);
+                Assert.DoesNotContain(vm.ConversationList.Conversations, c => c.RoomId == channel.RoomId);
 
-                vm.ToggleShowHiddenConversationsCommand.Execute(null);
-                Assert.True(vm.ShowHiddenConversations);
-                Assert.Contains(vm.Conversations, c => c.RoomId == channel.RoomId);
+                vm.ConversationList.ToggleShowHiddenConversationsCommand.Execute(null);
+                Assert.True(vm.ConversationList.ShowHiddenConversations);
+                Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == channel.RoomId);
 
                 // Board create & delete
                 vm.Room.DetailsDrawer.OpenBoardCommand.Execute(null);
@@ -229,7 +229,7 @@ public sealed class ProfileAndRoomDetailsTests
 
                 Assert.False(vm.CreateGroupModal.IsOpen);
                 Assert.Equal("Nhóm Dự án mới", vm.Room.ActiveRoomTitle);
-                Assert.Contains(vm.Conversations, c => c.Title == "Nhóm Dự án mới" && c.IsPrivateChannel);
+                Assert.Contains(vm.ConversationList.Conversations, c => c.Title == "Nhóm Dự án mới" && c.IsPrivateChannel);
                 Assert.True(vm.Room.RoomMembers.Entries.Count >= 2);
             }
         }

@@ -172,7 +172,7 @@ public sealed class RoomOpenAfterPushTests
             await vm.InitializeAsync().ConfigureAwait(true);
             session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(push);
 
-            ConversationListItemViewModel item = vm.Conversations.Single(c => c.RoomId == s_roomB);
+            ConversationListItemViewModel item = vm.ConversationList.Conversations.Single(c => c.RoomId == s_roomB);
             Assert.Equal(1, item.UnreadCount);
             Assert.Contains("đẩy", item.PreviewText, StringComparison.Ordinal);
         }

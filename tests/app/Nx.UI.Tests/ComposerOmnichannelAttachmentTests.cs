@@ -37,7 +37,7 @@ public sealed class ComposerOmnichannelAttachmentTests
                     await ws.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
                     if (messenger)
                     {
-                        ConversationListItemViewModel fb = ws.Conversations.First(c => c.ChannelBadgeText == "M");
+                        ConversationListItemViewModel fb = ws.ConversationList.Conversations.First(c => c.ChannelBadgeText == "M");
                         await ws.SelectRoomAsync(fb.RoomId).ConfigureAwait(true);
                     }
 

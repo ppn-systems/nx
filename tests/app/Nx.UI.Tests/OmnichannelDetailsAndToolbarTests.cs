@@ -58,7 +58,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 Assert.False(vm.CustomerInfo.OmnichannelAssignment.CanAssignToSelf);
 
                 // Select Anh Tuan Kiet (initially assigned to 1 colleague) -> claim adds self as 2nd co-assignee.
-                ConversationListItemViewModel fbConv = vm.Conversations.First(c => c.ChannelBadgeText == "M");
+                ConversationListItemViewModel fbConv = vm.ConversationList.Conversations.First(c => c.ChannelBadgeText == "M");
                 await vm.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
                 _ = Assert.Single(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents);
                 Assert.True(vm.CustomerInfo.OmnichannelAssignment.CanAssignToSelf);
@@ -106,18 +106,18 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 await vm.InitializeAsync().ConfigureAwait(true);
 
                 // Internal Chat uses personal labels.
-                Assert.Same(vm.Labels, vm.ActiveLabels);
-                Assert.False(vm.ActiveLabels.IsOrganizationScoped);
+                Assert.Same(vm.ConversationList.Labels, vm.ConversationList.ActiveLabels);
+                Assert.False(vm.ConversationList.ActiveLabels.IsOrganizationScoped);
 
                 // Switch to Omnichannel -> ActiveLabels switches to organization-shared labels.
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                Assert.Same(vm.OmnichannelLabels, vm.ActiveLabels);
-                Assert.True(vm.ActiveLabels.IsOrganizationScoped);
-                Assert.Contains(vm.OmnichannelLabels.Items, l => l.Name == "VIP");
-                Assert.DoesNotContain(vm.OmnichannelLabels.Items, l => l.Name == "Communicate");
+                Assert.Same(vm.ConversationList.OmnichannelLabels, vm.ConversationList.ActiveLabels);
+                Assert.True(vm.ConversationList.ActiveLabels.IsOrganizationScoped);
+                Assert.Contains(vm.ConversationList.OmnichannelLabels.Items, l => l.Name == "VIP");
+                Assert.DoesNotContain(vm.ConversationList.OmnichannelLabels.Items, l => l.Name == "Communicate");
 
                 // Select Anh Tuan Kiet and toggle "VIP" via QuickRoomLabels (header label picker).
-                ConversationListItemViewModel fbConv = vm.Conversations.First(c => c.ChannelBadgeText == "M");
+                ConversationListItemViewModel fbConv = vm.ConversationList.Conversations.First(c => c.ChannelBadgeText == "M");
                 await vm.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
                 int initialAssigned = vm.Room.QuickRoomLabels.Count(q => q.IsAssigned);
 
@@ -128,18 +128,18 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 // Verify QuickRoomLabels, OmnichannelLabels, and sidebar list row all synced.
                 Assert.Equal(initialAssigned + 1, vm.Room.QuickRoomLabels.Count(q => q.IsAssigned));
                 Assert.True(vm.Room.QuickRoomLabels.First(q => q.Name == "VIP").IsAssigned);
-                Assert.Contains(fbConv.RoomId, vm.OmnichannelLabels.Items.First(l => l.Name == "VIP").RoomIds);
+                Assert.Contains(fbConv.RoomId, vm.ConversationList.OmnichannelLabels.Items.First(l => l.Name == "VIP").RoomIds);
 
                 // Create a brand new organization label via ActiveLabels -> immediately appears in QuickRoomLabels.
-                vm.ActiveLabels.StartCreateLabelCommand.Execute(null);
-                vm.ActiveLabels.DraftName = "Enterprise Plus";
-                await vm.ActiveLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
+                vm.ConversationList.ActiveLabels.StartCreateLabelCommand.Execute(null);
+                vm.ConversationList.ActiveLabels.DraftName = "Enterprise Plus";
+                await vm.ConversationList.ActiveLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.Contains(vm.Room.QuickRoomLabels, q => q.Name == "Enterprise Plus");
 
                 // Filtering by VIP shows both Omnichannel customers.
-                vm.OmnichannelLabels.Items.First(l => l.Name == "VIP").IsFilterChecked = true;
-                Assert.True(vm.ActiveLabels.HasActiveFilter);
-                Assert.Equal(2, vm.Conversations.Count);
+                vm.ConversationList.OmnichannelLabels.Items.First(l => l.Name == "VIP").IsFilterChecked = true;
+                Assert.True(vm.ConversationList.ActiveLabels.HasActiveFilter);
+                Assert.Equal(2, vm.ConversationList.Conversations.Count);
             }
         }
     }
@@ -287,9 +287,9 @@ public sealed class OmnichannelDetailsAndToolbarTests
                             Assert.NotNull(noteFrame);
                             Assert.True(shell.ActiveWorkspace.IsInternalNoteMode);
 
-                            shell.ActiveWorkspace.ActiveLabels.OpenManageModalCommand.Execute(null);
+                            shell.ActiveWorkspace.ConversationList.ActiveLabels.OpenManageModalCommand.Execute(null);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                            Assert.True(shell.ActiveWorkspace.OmnichannelLabels.IsModalOpen);
+                            Assert.True(shell.ActiveWorkspace.ConversationList.OmnichannelLabels.IsModalOpen);
                         }
                         finally
                         {
@@ -320,7 +320,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                int before = vm.Conversations.Count;
+                int before = vm.ConversationList.Conversations.Count;
 
                 ConversationRoomItem fresh = new()
                 {
@@ -335,8 +335,8 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 };
                 session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(fresh);
 
-                Assert.Equal(before + 1, vm.Conversations.Count);
-                Assert.Contains(vm.Conversations, c => c.RoomId == fresh.RoomId);
+                Assert.Equal(before + 1, vm.ConversationList.Conversations.Count);
+                Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == fresh.RoomId);
             }
         }
     }

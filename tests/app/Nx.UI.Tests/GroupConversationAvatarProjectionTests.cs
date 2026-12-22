@@ -65,7 +65,7 @@ public sealed class GroupConversationAvatarProjectionTests
         {
             await vm.InitializeAsync().ConfigureAwait(true);
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-            ConversationListItemViewModel item = vm.Conversations.Single(c => c.RoomId == s_group);
+            ConversationListItemViewModel item = vm.ConversationList.Conversations.Single(c => c.RoomId == s_group);
 
             byte[] listBytes = await NextNonNullAsync(item, nameof(item.AvatarBytes), () => item.AvatarBytes).ConfigureAwait(true);
             await vm.SelectRoomAsync(s_group).ConfigureAwait(true);
@@ -87,7 +87,7 @@ public sealed class GroupConversationAvatarProjectionTests
             await vm.InitializeAsync().ConfigureAwait(true);
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
             await vm.SelectRoomAsync(s_group).ConfigureAwait(true);
-            ConversationListItemViewModel item = vm.Conversations.Single(c => c.RoomId == s_group);
+            ConversationListItemViewModel item = vm.ConversationList.Conversations.Single(c => c.RoomId == s_group);
 
             Assert.Null(item.AvatarBytes);
             Assert.Null(vm.Room.ActiveRoomAvatarBytes);
