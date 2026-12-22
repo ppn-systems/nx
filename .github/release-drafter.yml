@@ -2,80 +2,86 @@ name-template: 'v$RESOLVED_VERSION'
 tag-template: 'v$RESOLVED_VERSION'
 categories:
   - title: '🚀 Features'
-    labels:
-      - 'feature'
-      - 'enhancement'
+    exclusive: true
+    semver-increment: minor
+    when:
+      - labels:
+          - 'feature'
+          - 'enhancement'
+      - conventional:
+          type: 'feat'
   - title: '🔒 Security'
-    labels:
-      - 'security'
-    exclude-labels:
-      - 'feature'
-      - 'enhancement'
+    exclusive: true
+    semver-increment: patch
+    when:
+      - labels:
+          - 'security'
   - title: '🐛 Bug Fixes'
-    labels:
-      - 'bug'
-    exclude-labels:
-      - 'feature'
-      - 'enhancement'
-      - 'security'
+    exclusive: true
+    semver-increment: patch
+    when:
+      - labels:
+          - 'bug'
+          - 'fix'
+      - conventional:
+          type: 'fix'
   - title: '⚡ Performance'
-    labels:
-      - 'performance'
-    exclude-labels:
-      - 'feature'
-      - 'enhancement'
-      - 'security'
-      - 'bug'
+    exclusive: true
+    semver-increment: patch
+    when:
+      - labels:
+          - 'performance'
+      - conventional:
+          type: 'perf'
   - title: '🛠️ Refactors'
-    labels:
-      - 'refactor'
-    exclude-labels:
-      - 'feature'
-      - 'enhancement'
-      - 'security'
-      - 'bug'
-      - 'performance'
+    exclusive: true
+    semver-increment: patch
+    when:
+      - labels:
+          - 'refactor'
+      - conventional:
+          type: 'refactor'
   - title: '📚 Documentation'
-    labels:
-      - 'documentation'
-    exclude-labels:
-      - 'feature'
-      - 'enhancement'
-      - 'security'
-      - 'bug'
-      - 'performance'
-      - 'refactor'
+    exclusive: true
+    when:
+      - labels:
+          - 'documentation'
+      - conventional:
+          type: 'docs'
   - title: '🧪 Tests'
-    labels:
-      - 'test'
-    exclude-labels:
-      - 'feature'
-      - 'enhancement'
-      - 'security'
-      - 'bug'
-      - 'performance'
-      - 'refactor'
-      - 'documentation'
+    exclusive: true
+    when:
+      - labels:
+          - 'test'
+      - conventional:
+          type: 'test'
+  - title: '🧰 Maintenance'
+    exclusive: true
+    when:
+      - labels:
+          - 'chore'
+      - conventional:
+          type: 'chore'
   - title: '📦 Dependencies'
-    labels:
-      - 'dependencies'
-change-template: '- $TITLE @$AUTHOR (#$NUMBER)'
+    exclusive: true
+    when:
+      - labels:
+          - 'dependencies'
+  - type: pre-exclude
+    when:
+      - labels:
+          - 'skip-changelog'
+  - type: version-resolver
+    semver-increment: major
+    when:
+      - labels:
+          - 'breaking-change'
+      - conventional:
+          breaking: true
+  - type: version-resolver
+    semver-increment: patch
+change-template: '- $CHANGE_TITLE @$CHANGE_AUTHOR ($CHANGE_REFERENCE)'
 change-title-escapes: '\<*_&'
-version-resolver:
-  major:
-    labels:
-      - 'breaking-change'
-  minor:
-    labels:
-      - 'feature'
-      - 'enhancement'
-  patch:
-    labels:
-      - 'bug'
-      - 'security'
-      - 'performance'
-      - 'refactor'
-  default: patch
 template: |
   ## Changes
 
