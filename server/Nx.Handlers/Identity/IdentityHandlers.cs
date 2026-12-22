@@ -15,13 +15,13 @@ using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Contracts.Identity.Sessions.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Realtime;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -45,6 +45,11 @@ public sealed class IdentityHandlers
     private static readonly AuthenticateSessionOutcome s_authenticateRejected = new() { Succeeded = false, Failure = IdentityAuthFailure.InvalidRequest };
 
     private static readonly AuthenticateSessionOutcome s_authenticateBusy = new() { Succeeded = false, Failure = IdentityAuthFailure.RateLimited };
+
+    // A session that ended while it was being authenticated, and one that could not be judged and has to be retried.
+    private static readonly SignInWithPasswordOutcome s_signInRevoked = new() { Succeeded = false, Failure = IdentityAuthFailure.SessionRevoked };
+    private static readonly AuthenticateSessionOutcome s_authenticateRevoked = new() { Succeeded = false, Failure = IdentityAuthFailure.SessionRevoked };
+    private static readonly SignInWithPasswordOutcome s_signInBusy = new() { Succeeded = false, Failure = IdentityAuthFailure.RateLimited };
 
     // Static because the handler factory may build one instance per dispatch. Production assigns it from Startup using ResumeAdmissionSizing (derived from the node); this initializer is the fallback, and tests can shrink the gate.
     internal static ResumeAdmissionGate ResumeGate { get; set; } = new(ResumeAdmissionGate.DefaultMaxConcurrent, ResumeAdmissionGate.DefaultQueueWait, TimeProvider.System);
@@ -82,6 +87,7 @@ public sealed class IdentityHandlers
         SignInWithPasswordCommand command = BuildPasswordSignInCommand(connection.ConnectionId, context.Packet);
 
         OpStatus rejectedStatus = OpStatus.Ok;
+        BindResult bound = default;
         SignInWithPasswordOutcome outcome;
         if (!_registry.TryGetAuthGate(connection.ConnectionId, out SemaphoreSlim? gate))
         {
@@ -101,23 +107,30 @@ public sealed class IdentityHandlers
                 }
                 else
                 {
-                    outcome = await _identityService
-                        .SignInWithPasswordAsync(command, ct)
-                        .ConfigureAwait(false);
-
-                    if (outcome.Succeeded)
+                    // Opened before the service reads or writes the session, so no revocation can slip between.
+                    PendingAuthentication pending = _registry.BeginAuthentication();
+                    try
                     {
-                        await this.BindAuthenticatedConnectionAsync(
-                            connection,
-                            outcome.OrganizationId,
-                            outcome.MemberId,
-                            outcome.DeviceSessionId,
-                            outcome.DeviceId,
-                            outcome.Role,
-                            outcome.Capabilities,
-                            outcome.Permissions,
-                            outcome.RevocationEpoch,
-                            ct).ConfigureAwait(false);
+                        outcome = await _identityService
+                            .SignInWithPasswordAsync(command, ct)
+                            .ConfigureAwait(false);
+
+                        if (outcome.Succeeded)
+                        {
+                            bound = await this.BindAuthenticatedConnectionAsync(
+                                connection,
+                                PrincipalOf(outcome),
+                                pending,
+                                ct).ConfigureAwait(false);
+                            if (bound.Permissions is null)
+                            {
+                                outcome = bound.Revoked ? s_signInRevoked : s_signInBusy;
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        _registry.EndAuthentication(pending);
                     }
                 }
             }
@@ -127,6 +140,11 @@ public sealed class IdentityHandlers
             }
         }
 
+        if (bound.Revoked)
+        {
+            await SessionRevokedNotice.SendAsync(connection, bound.RevokedSessionId, bound.Reason, ct).ConfigureAwait(false);
+        }
+
         PacketScope<SignInWithPasswordReply> lease = PacketFactory<SignInWithPasswordReply>.Acquire();
         try
         {
@@ -134,7 +152,7 @@ public sealed class IdentityHandlers
             reply.Status = outcome.Succeeded ? OpStatus.Ok : rejectedStatus != OpStatus.Ok ? rejectedStatus : MapFailureToOpStatus(outcome.Failure);
             reply.Failure = outcome.Failure;
             reply.SessionToken = outcome.SessionToken;
-            reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, outcome.Succeeded ? outcome.Permissions : EffectivePermissionSet.Empty);
+            reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, bound.Permissions ?? EffectivePermissionSet.Empty);
             reply.MustChangePassword = outcome.MustChangePassword;
             reply.HomeNodeWebSocketUrl = outcome.HomeWebSocketUrl;
             await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
@@ -145,7 +163,11 @@ public sealed class IdentityHandlers
             throw;
         }
 
-        if (outcome.ShouldDisconnect)
+        if (bound.Revoked)
+        {
+            connection.Disconnect(SessionRevokedNotice.CloseReason);
+        }
+        else if (outcome.ShouldDisconnect)
         {
             connection.Disconnect("too many failed sign-in attempts");
         }
@@ -168,6 +190,7 @@ public sealed class IdentityHandlers
         Guid deviceId = context.Packet.DeviceId;
 
         OpStatus rejectedStatus = OpStatus.Ok;
+        BindResult bound = default;
         AuthenticateSessionOutcome outcome;
         if (!_registry.TryGetAuthGate(connection.ConnectionId, out SemaphoreSlim? gate))
         {
@@ -195,6 +218,7 @@ public sealed class IdentityHandlers
                     }
                     else
                     {
+                        PendingAuthentication pending = _registry.BeginAuthentication();
                         try
                         {
                             outcome = await _identityService
@@ -203,21 +227,20 @@ public sealed class IdentityHandlers
 
                             if (outcome.Succeeded)
                             {
-                                await this.BindAuthenticatedConnectionAsync(
+                                bound = await this.BindAuthenticatedConnectionAsync(
                                     connection,
-                                    outcome.OrganizationId,
-                                    outcome.MemberId,
-                                    outcome.DeviceSessionId,
-                                    outcome.DeviceId,
-                                    outcome.Role,
-                                    outcome.Capabilities,
-                                    outcome.Permissions,
-                                    outcome.RevocationEpoch,
+                                    PrincipalOf(outcome),
+                                    pending,
                                     ct).ConfigureAwait(false);
+                                if (bound.Permissions is null)
+                                {
+                                    outcome = bound.Revoked ? s_authenticateRevoked : s_authenticateBusy;
+                                }
                             }
                         }
                         finally
                         {
+                            _registry.EndAuthentication(pending);
                             gateOfNode.Release();
                         }
                     }
@@ -229,6 +252,11 @@ public sealed class IdentityHandlers
             }
         }
 
+        if (bound.Revoked)
+        {
+            await SessionRevokedNotice.SendAsync(connection, bound.RevokedSessionId, bound.Reason, ct).ConfigureAwait(false);
+        }
+
         PacketScope<AuthenticateSessionReply> lease = PacketFactory<AuthenticateSessionReply>.Acquire();
         try
         {
@@ -236,13 +264,18 @@ public sealed class IdentityHandlers
             reply.Status = outcome.Succeeded ? OpStatus.Ok : rejectedStatus != OpStatus.Ok ? rejectedStatus : MapFailureToOpStatus(outcome.Failure);
             reply.Failure = outcome.Failure;
             reply.RotatedSessionToken = outcome.RotatedSessionToken;
-            reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, outcome.Succeeded ? outcome.Permissions : EffectivePermissionSet.Empty);
+            reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, bound.Permissions ?? EffectivePermissionSet.Empty);
             await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
         }
         catch
         {
             lease.Dispose();
             throw;
+        }
+
+        if (bound.Revoked)
+        {
+            connection.Disconnect(SessionRevokedNotice.CloseReason);
         }
     }
 
@@ -289,39 +322,80 @@ public sealed class IdentityHandlers
             static (rc, state, ct) => state._identityService.RevokeDeviceSessionAsync(rc, state.targetMemberId, state.targetSessionId, ct));
     }
 
-    private async Task BindAuthenticatedConnectionAsync(
+    // Binds the connection and joins its groups, unless the session ended while it was being authenticated.
+    private async Task<BindResult> BindAuthenticatedConnectionAsync(
         IConnection connection,
-        OrganizationId organizationId,
-        MemberId memberId,
-        DeviceSessionId deviceSessionId,
-        Guid deviceId,
-        OrganizationRole role,
-        OrganizationCapabilities capabilities,
-        EffectivePermissionSet permissions,
-        int revocationEpoch,
+        AuthenticatedPrincipal principal,
+        PendingAuthentication pending,
         CancellationToken ct)
     {
-        _registry.BindPrincipal(
-            connection,
-            new AuthenticatedPrincipal(
-                organizationId,
-                memberId,
-                deviceSessionId,
-                deviceId,
-                role,
-                capabilities,
-                permissions,
-                revocationEpoch));
+        AuthenticationCheck check = _registry.TryBindPrincipal(connection, principal, pending);
+        if (check.Verdict != AuthenticationVerdict.Live)
+        {
+            return BindResult.Refused(check);
+        }
 
         await _realtimeGroups
-            .JoinAuthenticatedGroupsAsync(connection.ConnectionId, organizationId, memberId, ct)
+            .JoinAuthenticatedGroupsAsync(connection.ConnectionId, principal.OrganizationId, principal.MemberId, ct)
             .ConfigureAwait(false);
 
         if (_roomBinder is not null && _registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
             await _roomBinder.BindConnectionRoomsAsync(rc, ct).ConfigureAwait(false);
         }
+
+        // A revocation during the joins has found the bound connection and is closing it: the reply must not be "Ok".
+        check = _registry.CheckAuthentication(pending, principal.OrganizationId, principal.MemberId, principal.DeviceSessionId);
+        if (check.Verdict == AuthenticationVerdict.Revoked)
+        {
+            _registry.ClearPrincipal(connection.ConnectionId);
+            return BindResult.Refused(check);
+        }
+
+        return new BindResult { Permissions = check.Permissions ?? principal.Permissions };
     }
+
+    // What became of a bind: the permissions the connection holds, or why it holds none.
+    private readonly record struct BindResult
+    {
+        public EffectivePermissionSet? Permissions { get; init; }
+
+        public bool Revoked { get; init; }
+
+        public DeviceSessionId RevokedSessionId { get; init; }
+
+        public SessionRevokeReason Reason { get; init; }
+
+        public static BindResult Refused(AuthenticationCheck check)
+            => new()
+            {
+                Revoked = check.Verdict == AuthenticationVerdict.Revoked,
+                RevokedSessionId = check.RevokedSessionId,
+                Reason = check.Reason,
+            };
+    }
+
+    private static AuthenticatedPrincipal PrincipalOf(SignInWithPasswordOutcome outcome)
+        => new(
+            outcome.OrganizationId,
+            outcome.MemberId,
+            outcome.DeviceSessionId,
+            outcome.DeviceId,
+            outcome.Role,
+            outcome.Capabilities,
+            outcome.Permissions,
+            outcome.RevocationEpoch);
+
+    private static AuthenticatedPrincipal PrincipalOf(AuthenticateSessionOutcome outcome)
+        => new(
+            outcome.OrganizationId,
+            outcome.MemberId,
+            outcome.DeviceSessionId,
+            outcome.DeviceId,
+            outcome.Role,
+            outcome.Capabilities,
+            outcome.Permissions,
+            outcome.RevocationEpoch);
 
     private static SignInWithPasswordCommand BuildPasswordSignInCommand(ulong connectionId, SignInWithPassword packet)
         => new()

@@ -9,7 +9,7 @@ using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
-using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -25,11 +25,15 @@ internal sealed class ConnectionRegistry : IDisposable
     private readonly Lock _indexGate = new();
     private readonly Dictionary<MemberKey, MemberConnections> _byMember = [];
 
-    public ConnectionRegistry(IConnectionHub hub, Action<ulong>? onConnectionRemoved = null)
+    // Guarded by _indexGate, so a bind and a revocation are seen in one order.
+    private readonly AuthenticationJournal _journal;
+
+    public ConnectionRegistry(IConnectionHub hub, Action<ulong>? onConnectionRemoved = null, AuthenticationJournal? journal = null)
     {
         ArgumentNullException.ThrowIfNull(hub);
         _hub = hub;
         _onConnectionRemoved = onConnectionRemoved;
+        _journal = journal ?? new AuthenticationJournal(TimeProvider.System);
         _hub.ConnectionUnregistered += this.OnConnectionUnregistered;
     }
 
@@ -59,53 +63,107 @@ internal sealed class ConnectionRegistry : IDisposable
 
     public bool HasNegotiated(ulong connectionId) => _states.ContainsKey(connectionId);
 
+    /// <summary>Starts watching for what happens to a session before it is bound. Call before the session is read or written.</summary>
+    public PendingAuthentication BeginAuthentication()
+    {
+        lock (this._indexGate)
+        {
+            return _journal.Begin();
+        }
+    }
+
+    public void EndAuthentication(PendingAuthentication pending)
+    {
+        lock (this._indexGate)
+        {
+            _journal.End(pending);
+        }
+    }
+
+    public void RecordRevocation(
+        OrganizationId organizationId,
+        MemberId memberId,
+        DeviceSessionId sessionId,
+        SessionRevokeReason reason)
+    {
+        lock (this._indexGate)
+        {
+            _journal.RecordRevocation(organizationId, memberId, sessionId, reason);
+        }
+    }
+
+    public AuthenticationCheck CheckAuthentication(
+        PendingAuthentication pending,
+        OrganizationId organizationId,
+        MemberId memberId,
+        DeviceSessionId sessionId)
+    {
+        lock (this._indexGate)
+        {
+            return _journal.Check(pending, organizationId, memberId, sessionId);
+        }
+    }
+
+    /// <summary>
+    /// Binds <paramref name="principal"/> unless its session was revoked since <paramref name="pending"/> began, with the
+    /// permissions as changed since then. One lock covers the check and the bind: a revocation either finds the bound
+    /// connection or is found here.
+    /// </summary>
+    public AuthenticationCheck TryBindPrincipal(IConnection connection, AuthenticatedPrincipal principal, PendingAuthentication pending)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(principal);
+
+        lock (this._indexGate)
+        {
+            AuthenticationCheck check = _journal.Check(pending, principal.OrganizationId, principal.MemberId, principal.DeviceSessionId);
+            if (check.Verdict == AuthenticationVerdict.Live)
+            {
+                this.BindPrincipal(connection, check.Permissions is { } changed ? WithPermissions(principal, changed) : principal);
+            }
+
+            return check;
+        }
+    }
+
     public void BindPrincipal(IConnection connection, AuthenticatedPrincipal principal)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(principal);
 
-        if (_states.TryGetValue(connection.ConnectionId, out ConnectionState? state))
+        lock (this._indexGate)
         {
-            lock (this._indexGate)
+            // Bind only while the registry still maps this connection id to a state, so a bind racing
+            // OnConnectionUnregistered cannot leave a stale index entry.
+            if (_states.TryGetValue(connection.ConnectionId, out ConnectionState? state))
             {
-                // Bind only while the registry still maps this connection id to this very state, so a bind racing
-                // OnConnectionUnregistered cannot leave a stale index entry.
-                if (_states.TryGetValue(connection.ConnectionId, out ConnectionState? current)
-                    && ReferenceEquals(current, state))
+                AuthenticatedPrincipal? previous = state.Principal;
+                if (previous is not null)
                 {
-                    AuthenticatedPrincipal? previous = state.Principal;
-                    if (previous is not null)
-                    {
-                        this.RemoveFromIndex(new MemberKey(previous.OrganizationId, previous.MemberId), state);
-                    }
-
-                    state.Principal = principal;
-                    this.AddToIndex(new MemberKey(principal.OrganizationId, principal.MemberId), state);
+                    this.RemoveFromIndex(new MemberKey(previous.OrganizationId, previous.MemberId), state);
                 }
-            }
-        }
 
-        connection.Level = principal.Permissions.AuthorityTier < PermissionLevel.GUEST
-            ? PermissionLevel.GUEST
-            : principal.Permissions.AuthorityTier;
-        connection.UserId = principal.MemberId.Value.ToString("N");
+                state.Principal = principal;
+                this.AddToIndex(new MemberKey(principal.OrganizationId, principal.MemberId), state);
+            }
+
+            connection.Level = LevelOf(principal.Permissions);
+            connection.UserId = principal.MemberId.Value.ToString("N");
+        }
     }
 
     public void UpdateMemberPermissions(
         OrganizationId organizationId,
         MemberId memberId,
-        EffectivePermissionSet permissions)
+        EffectivePermissionSet permissions,
+        int permissionEpoch)
     {
         ArgumentNullException.ThrowIfNull(permissions);
 
-        PermissionLevel newLevel = permissions.AuthorityTier < PermissionLevel.GUEST
-            ? PermissionLevel.GUEST
-            : permissions.AuthorityTier;
-        OrganizationRole summaryRole = permissions.ToSummaryRole();
-        OrganizationCapabilities summaryCapabilities = permissions.ToSummaryCapabilities();
-
         lock (this._indexGate)
         {
+            _journal.RecordPermissions(organizationId, memberId, permissions, permissionEpoch);
+
             if (!this._byMember.TryGetValue(new MemberKey(organizationId, memberId), out MemberConnections? member))
             {
                 return;
@@ -119,16 +177,11 @@ internal sealed class ConnectionRegistry : IDisposable
                     continue;
                 }
 
-                state.Principal = principal with
-                {
-                    Role = summaryRole,
-                    Capabilities = summaryCapabilities,
-                    Permissions = permissions,
-                };
+                state.Principal = WithPermissions(principal, permissions);
 
                 if (!state.Connection.IsDisposed)
                 {
-                    state.Connection.Level = newLevel;
+                    state.Connection.Level = LevelOf(permissions);
                 }
             }
         }
@@ -187,12 +240,12 @@ internal sealed class ConnectionRegistry : IDisposable
                 }
 
                 state.Principal = null;
-            }
 
-            if (!state.Connection.IsDisposed)
-            {
-                state.Connection.Level = PermissionLevel.ESTABLISHED;
-                state.Connection.UserId = string.Empty;
+                if (!state.Connection.IsDisposed)
+                {
+                    state.Connection.Level = PermissionLevel.ESTABLISHED;
+                    state.Connection.UserId = string.Empty;
+                }
             }
         }
     }
@@ -312,6 +365,17 @@ internal sealed class ConnectionRegistry : IDisposable
 
         _onConnectionRemoved?.Invoke(connection.ConnectionId);
     }
+
+    private static PermissionLevel LevelOf(EffectivePermissionSet permissions)
+        => permissions.AuthorityTier < PermissionLevel.GUEST ? PermissionLevel.GUEST : permissions.AuthorityTier;
+
+    private static AuthenticatedPrincipal WithPermissions(AuthenticatedPrincipal principal, EffectivePermissionSet permissions)
+        => principal with
+        {
+            Role = permissions.ToSummaryRole(),
+            Capabilities = permissions.ToSummaryCapabilities(),
+            Permissions = permissions,
+        };
 
     // Callers hold _indexGate. Copy-on-write: published arrays are never mutated.
     private void AddToIndex(MemberKey key, ConnectionState state)

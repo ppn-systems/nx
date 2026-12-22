@@ -222,10 +222,18 @@ internal sealed class RecordingGroupRegistry : IConnectionGroupRegistry
             .Where(o => o.Operation == "add" && o.ConnectionId == connectionId && !o.Group.StartsWith("__user_:", StringComparison.Ordinal))
             .Select(o => o.Group)];
 
-    public Task AddToGroupAsync(string groupName, IConnection connection, CancellationToken cancellationToken = default)
+    /// <summary>Gets or sets what runs before an add takes effect.</summary>
+    public Func<string, Task>? BeforeAdd { get; set; }
+
+    public async Task AddToGroupAsync(string groupName, IConnection connection, CancellationToken cancellationToken = default)
     {
+        if (this.BeforeAdd is { } before)
+        {
+            await before(groupName).ConfigureAwait(false);
+        }
+
         this.Note("add", groupName, connection);
-        return _inner.AddToGroupAsync(groupName, connection, cancellationToken);
+        await _inner.AddToGroupAsync(groupName, connection, cancellationToken).ConfigureAwait(false);
     }
 
     public Task RemoveFromGroupAsync(string groupName, IConnection connection, CancellationToken cancellationToken = default)
