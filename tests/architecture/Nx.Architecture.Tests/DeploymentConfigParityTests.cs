@@ -200,4 +200,26 @@ public sealed partial class DeploymentConfigParityTests
             Assert.Equal(key + "=", line);
         }
     }
+
+    [Theory]
+    [InlineData("NX_ZALO_HISTORY_LOAD")]
+    [InlineData("NX_ZALO_CONVERSATION_MARKER_SYNC")]
+    public void ZaloFeatureSwitch_IsForwardedToConnector_AndDefaultsToOff(string name)
+    {
+        string options = Read("satellites/Nx.Connector.Zalo/Configuration/ZaloConnectorOptions.cs");
+        Assert.Contains($"\"{name}\"", options, StringComparison.Ordinal);
+
+        string compose = Read("deploy/docker-compose.yml").Replace("\r", string.Empty, StringComparison.Ordinal);
+        int start = compose.IndexOf("\n  connector-zalo:\n", StringComparison.Ordinal);
+        int end = compose.IndexOf("\n  connector-messenger:\n", StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start, "connector-zalo must precede connector-messenger in compose");
+        Assert.Contains($"{name}: ${{{name}:-}}\n", compose[start..end], StringComparison.Ordinal);
+
+        string[] envExample = Read("deploy/.env.example").Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n');
+        Assert.Contains(name + "=", envExample);
+
+        string docs = Read("docs/deploy/secrets-and-variables.md").Replace("\r", string.Empty, StringComparison.Ordinal);
+        int rows = DocKey().Matches(docs).Count(m => m.Groups[1].Value == name);
+        Assert.True(rows >= 2, name + " must have a row in the staging and the production section");
+    }
 }

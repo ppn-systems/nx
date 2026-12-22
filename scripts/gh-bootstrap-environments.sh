@@ -55,6 +55,8 @@ CATALOG=(
   "variable|NX_S3_SSE|optional"
   "variable|NX_ZALO_MEDIA_MAX_BYTES|optional"
   "variable|NX_ZALO_MEDIA_HOST_SUFFIXES|optional"
+  "variable|NX_ZALO_HISTORY_LOAD|optional"
+  "variable|NX_ZALO_CONVERSATION_MARKER_SYNC|optional"
   "variable|NX_MESSENGER_MEDIA_MAX_BYTES|optional"
   "variable|NX_MESSENGER_MEDIA_HOST_SUFFIXES|optional"
   "variable|NX_MESSENGER_MEDIA_TIMEOUT_SECONDS|optional"
