@@ -42,7 +42,7 @@ internal sealed class ConnectedSessionProbe
         _ = this.Session.DisposeAsync().Returns(_ =>
         {
             this.Disposals++;
-            return ValueTask.CompletedTask;
+            return new ValueTask(this.DisposalGate);
         });
 #pragma warning restore CA2012
         _ = connection.ConnectionState.Returns(state);
@@ -58,6 +58,9 @@ internal sealed class ConnectedSessionProbe
     public IWorkspaceSession Session { get; }
 
     public int Disposals { get; private set; }
+
+    /// <summary>A disposal counts at once but finishes only when this task does.</summary>
+    public Task DisposalGate { get; set; } = Task.CompletedTask;
 
     /// <summary>Number of live connection subscriptions.</summary>
     public int Subscriptions => _ended.Count + _stateChanged.Count;

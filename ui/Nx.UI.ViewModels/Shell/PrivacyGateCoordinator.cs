@@ -51,27 +51,53 @@ internal sealed class PrivacyGateCoordinator
         LocalizationService loc, IPrivacyAckStore? ackStore, IPrivacyNoticeClientSource? clients, TimeProvider time, int noticeVersion)
         => new(loc, ackStore ?? NullPrivacyAckStore.Instance, clients ?? NullPrivacyNoticeClientSource.Instance, time, noticeVersion);
 
-    /// <summary>Evaluates the gate for a freshly signed-in session and attaches it, or holds it back.</summary>
+    /// <summary>Evaluates the gate for a freshly signed-in session and attaches it, or holds it back. Takes over the session.</summary>
     public async Task OnSignedInAsync(IWorkspaceSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
 
-        if (await _gate.EvaluateAsync(session.Account.ScopeKey, mayBlockOnTransportFailure: true).ConfigureAwait(true))
+        bool mayShow;
+        try
         {
-            await _attach(session).ConfigureAwait(true);
-            return;
+            mayShow = await _gate.EvaluateAsync(session.Account.ScopeKey, mayBlockOnTransportFailure: true).ConfigureAwait(true);
+            if (!mayShow)
+            {
+                await this.DiscardPendingGateSessionAsync().ConfigureAwait(true);
+            }
+        }
+        catch (Exception)
+        {
+            await this.ReleaseAsync(session).ConfigureAwait(true);
+            throw;
         }
 
-        await this.DiscardPendingGateSessionAsync().ConfigureAwait(true);
-        _pendingGateSession = session;
+        if (mayShow)
+        {
+            await _attach(session).ConfigureAwait(true);
+        }
+        else
+        {
+            _pendingGateSession = session;
+        }
     }
 
-    /// <summary>Restores a session: attaches it when the notice is acknowledged locally, otherwise holds it out of the workspace until the server confirms the acknowledgement.</summary>
+    /// <summary>Restores a session: attaches it when the notice is acknowledged locally, otherwise holds it out of the workspace until the server confirms the acknowledgement. Takes over the session.</summary>
     public async Task AttachOrHoldRestoredAsync(IWorkspaceSession session, CancellationToken ct)
     {
         string restoredScope = session.Account.ScopeKey;
-        if (!_gate.HasClient(restoredScope)
-            || await _gate.IsLocallyAcknowledgedAsync(restoredScope, ct).ConfigureAwait(true))
+        bool mayShow;
+        try
+        {
+            mayShow = !_gate.HasClient(restoredScope)
+                || await _gate.IsLocallyAcknowledgedAsync(restoredScope, ct).ConfigureAwait(true);
+        }
+        catch (Exception)
+        {
+            await this.ReleaseAsync(session).ConfigureAwait(true);
+            throw;
+        }
+
+        if (mayShow)
         {
             await _attach(session).ConfigureAwait(true);
         }
@@ -189,7 +215,7 @@ internal sealed class PrivacyGateCoordinator
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await this.ReleaseAsync(session).ConfigureAwait(true);
+            // The attach owns the session and has disposed it; the choose-server screen stays.
         }
     }
 
