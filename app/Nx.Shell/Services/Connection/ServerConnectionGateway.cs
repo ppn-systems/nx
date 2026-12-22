@@ -1,0 +1,402 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Contracts.Common.Server;
+using Nx.Contracts.Identity.Sessions;
+using Nx.Shell.Services.Session;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Connection;
+using Nx.Socket.Sessions;
+using Nx.Socket.Sessions.Abstractions;
+using Nx.Socket.Trust;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Core.Services;
+using Nx.UI.Storage.LocalStore;
+
+namespace Nx.Shell.Services.Connection;
+
+/// <summary>
+/// Production <see cref="IServerConnectionGateway"/> backed by <see cref="ServerProbeClient"/> and <see cref="IKnownHostStore"/>.
+/// </summary>
+public sealed class ServerConnectionGateway : IServerConnectionGateway, ISessionRestoreGateway, IPrivacyNoticeClientSource
+{
+    private readonly ConcurrentDictionary<string, (IWorkspaceSession Session, SocketPrivacyNoticeClient Client)> _privacyClients = new(StringComparer.Ordinal);
+    private readonly IKnownHostStore _knownHosts;
+    private readonly LocalizationService _loc;
+    private readonly TimeProvider _time;
+    private readonly IScopeKeyStore? _scopeKeyStore;
+    private readonly ISessionTokenVault _vault;
+
+    private readonly Func<string, string, ISocketSession> _socketFactory;
+
+    /// <summary>Initializes a new <see cref="ServerConnectionGateway"/>.</summary>
+    public ServerConnectionGateway(
+        IKnownHostStore knownHosts,
+        TimeProvider? time = null,
+        LocalizationService? localization = null,
+        IScopeKeyStore? scopeKeyStore = null,
+        ISessionTokenVault? sessionVault = null)
+        : this(knownHosts, static (url, key) => CreateSocket(url, key), time, localization, scopeKeyStore, sessionVault)
+    {
+    }
+
+    /// <summary>Initializes a new <see cref="ServerConnectionGateway"/> with an explicit socket factory (test seam).</summary>
+    internal ServerConnectionGateway(
+        IKnownHostStore knownHosts,
+        Func<string, string, ISocketSession> socketFactory,
+        TimeProvider? time = null,
+        LocalizationService? localization = null,
+        IScopeKeyStore? scopeKeyStore = null,
+        ISessionTokenVault? sessionVault = null)
+    {
+        ArgumentNullException.ThrowIfNull(knownHosts);
+        ArgumentNullException.ThrowIfNull(socketFactory);
+        _knownHosts = knownHosts;
+        _socketFactory = socketFactory;
+        _loc = localization ?? new LocalizationService();
+        _time = time ?? TimeProvider.System;
+        _scopeKeyStore = scopeKeyStore;
+        _vault = sessionVault ?? new InMemorySessionTokenVault();
+    }
+
+    /// <inheritdoc />
+    public async Task<ServerConnectionOutcome> ProbeServerAsync(string rawServerInput, CancellationToken ct = default)
+    {
+        if (!ServerEndpointNormalizer.TryNormalize(rawServerInput, out NormalizedServerEndpoint normalized))
+        {
+            bool looksInsecureRemote = !string.IsNullOrWhiteSpace(rawServerInput)
+                && rawServerInput.Trim().StartsWith("ws://", StringComparison.OrdinalIgnoreCase);
+
+            return new ServerConnectionOutcome(
+                false,
+                looksInsecureRemote ? ServerProbeStatus.TlsRequired : ServerProbeStatus.InvalidEndpoint,
+                null,
+                null);
+        }
+
+        KnownHostRecord? pinned = await _knownHosts.GetAsync(normalized.HostKey, ct).ConfigureAwait(false);
+        ServerProbeOutcome probe = await ServerProbeClient.ProbeAsync(
+            normalized.WebSocketUri.ToString(),
+            pinned?.PublicKeyHex,
+            ResolveClientPlatform(),
+            ClientBuildInfo.Version,
+            ct).ConfigureAwait(false);
+
+        return probe.Status switch
+        {
+            ServerProbeStatus.TrustedPinned => new ServerConnectionOutcome(
+                true,
+                ServerProbeStatus.TrustedPinned,
+                new PinnedServerEndpoint
+                {
+                    HostKey = probe.HostKey,
+                    WebSocketUrl = probe.WebSocketUri?.ToString() ?? normalized.WebSocketUri.ToString(),
+                    ServerPublicKeyHex = probe.ServerPublicKeyHex,
+                },
+                null),
+            ServerProbeStatus.TofuConfirmationRequired => new ServerConnectionOutcome(
+                false,
+                ServerProbeStatus.TofuConfirmationRequired,
+                null,
+                new PinnedServerEndpoint
+                {
+                    HostKey = probe.HostKey,
+                    WebSocketUrl = probe.WebSocketUri?.ToString() ?? normalized.WebSocketUri.ToString(),
+                    ServerPublicKeyHex = probe.ServerPublicKeyHex,
+                }),
+            ServerProbeStatus.HostKeyMismatch => new ServerConnectionOutcome(
+                false,
+                ServerProbeStatus.HostKeyMismatch,
+                null,
+                null,
+                Detail: probe.Detail),
+            ServerProbeStatus.ProtocolVersionMismatch => new ServerConnectionOutcome(
+                false,
+                ServerProbeStatus.ProtocolVersionMismatch,
+                null,
+                null,
+                RequiredProtocolVersion: probe.RequiredProtocolVersion),
+            ServerProbeStatus.TlsRequired => new ServerConnectionOutcome(false, ServerProbeStatus.TlsRequired, null, null),
+            ServerProbeStatus.InvalidEndpoint => new ServerConnectionOutcome(false, ServerProbeStatus.InvalidEndpoint, null, null),
+            ServerProbeStatus.NetworkError or _ => new ServerConnectionOutcome(
+                false,
+                ServerProbeStatus.NetworkError,
+                null,
+                null,
+                Detail: probe.Detail),
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<PinnedServerEndpoint> TrustAndPinHostAsync(
+        PinnedServerEndpoint pendingServer,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(pendingServer);
+
+        KnownHostRecord record = new(
+            pendingServer.HostKey,
+            pendingServer.WebSocketUrl,
+            pendingServer.ServerPublicKeyHex,
+            _time.GetUtcNow());
+
+        await _knownHosts.SaveAsync(record, ct).ConfigureAwait(false);
+        return pendingServer;
+    }
+
+    /// <inheritdoc />
+    [SuppressMessage(
+        "Reliability",
+        "CA2000:Dispose objects before losing scope",
+        Justification = "Ownership of SocketSession and SocketWorkspaceSession transfers to PasswordSignInOutcome.Session on success; disposed in finally on failure.")]
+    public async Task<PasswordSignInOutcome> SignInWithPasswordAsync(
+        PinnedServerEndpoint server,
+        string organizationSlug,
+        string email,
+        string password,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+        ArgumentNullException.ThrowIfNull(organizationSlug);
+        ArgumentNullException.ThrowIfNull(email);
+        ArgumentNullException.ThrowIfNull(password);
+
+        ISocketSession? session = _socketFactory(server.WebSocketUrl, server.ServerPublicKeyHex);
+        SessionLifecycle? lifecycle = null;
+        ILocalWorkspaceStore? localStore = null;
+
+        try
+        {
+            lifecycle = new SessionLifecycle(
+                new SocketSessionTransport(session),
+                _vault,
+                new SessionServer(server.ServerPublicKeyHex, server.HostKey, server.WebSocketUrl),
+                _time);
+
+            SessionSignInResult result = await lifecycle
+                .SignInAsync(organizationSlug, email, password, Environment.MachineName, ct)
+                .ConfigureAwait(false);
+
+            if (result.Status == SessionSignInStatus.Rejected)
+            {
+                IdentityAuthFailure failure = result.Failure != IdentityAuthFailure.None
+                    ? result.Failure
+                    : IdentityAuthFailure.InvalidRequest;
+                return new PasswordSignInOutcome(false, failure, null, result.MustChangePassword);
+            }
+
+            SessionPrincipal? principal = lifecycle.Principal;
+            if (result.Status != SessionSignInStatus.SignedIn || principal is null)
+            {
+                return new PasswordSignInOutcome(false, IdentityAuthFailure.InvalidRequest, null);
+            }
+
+            ServerAccountDescriptor descriptor = new()
+            {
+                ScopeKey = ServerScopeKey.Compute(server.HostKey, principal.OrganizationId, principal.MemberId),
+                Server = server,
+                OrganizationId = principal.OrganizationId,
+                OrganizationName = organizationSlug.Trim(),
+                OrganizationSlug = organizationSlug.Trim(),
+                MemberId = principal.MemberId,
+                DisplayName = principal.DisplayName,
+                Email = email.Trim(),
+                EffectivePermissions = new HashSet<string>(principal.EffectivePermissions, StringComparer.OrdinalIgnoreCase),
+                IsOrganizationAdmin = principal.IsOrganizationAdmin,
+            };
+
+            localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, ct).ConfigureAwait(false);
+            IWorkspaceSession workspaceSession = new SocketWorkspaceSession(
+                descriptor,
+                session,
+                _loc,
+                _time,
+                localStore: localStore,
+                lifecycle: lifecycle);
+            _privacyClients[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance));
+            session = null;
+            localStore = null;
+            lifecycle = null;
+            return new PasswordSignInOutcome(true, IdentityAuthFailure.None, workspaceSession, result.MustChangePassword);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return new PasswordSignInOutcome(false, IdentityAuthFailure.InvalidRequest, null);
+        }
+        finally
+        {
+            await DisposeAllAsync(lifecycle, session, localStore).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    [SuppressMessage(
+        "Reliability",
+        "CA2000:Dispose objects before losing scope",
+        Justification = "Ownership of SocketSession, SessionLifecycle and the local store transfers to the returned SocketWorkspaceSession; disposed in finally on failure.")]
+    public async Task<IWorkspaceSession?> RestoreLastSessionAsync(CancellationToken ct = default)
+    {
+        SessionVaultEntry? entry = await _vault.ReadMostRecentAsync(ct).ConfigureAwait(false);
+        if (entry is null)
+        {
+            return null;
+        }
+
+        ISocketSession? session = null;
+        SessionLifecycle? lifecycle = null;
+        ILocalWorkspaceStore? localStore = null;
+        try
+        {
+            KnownHostRecord? pinned = await _knownHosts.GetAsync(entry.HostKey, ct).ConfigureAwait(false);
+            if (pinned is null
+                || !string.Equals(pinned.PublicKeyHex, entry.Key.ServerPublicKeyHex, StringComparison.OrdinalIgnoreCase))
+            {
+                // Never connect to a host that is not pinned with the same key.
+                await _vault.DeleteAsync(entry.Key, ct).ConfigureAwait(false);
+                return null;
+            }
+
+            PinnedServerEndpoint server = new()
+            {
+                HostKey = pinned.HostKey,
+                WebSocketUrl = pinned.WebSocketUrl,
+                ServerPublicKeyHex = pinned.PublicKeyHex,
+            };
+
+            ServerAccountDescriptor descriptor = new()
+            {
+                ScopeKey = ServerScopeKey.Compute(entry.HostKey, entry.OrganizationId, entry.Key.MemberId),
+                Server = server,
+                OrganizationId = entry.OrganizationId,
+                OrganizationName = entry.Key.OrganizationSlug,
+                OrganizationSlug = entry.Key.OrganizationSlug,
+                MemberId = entry.Key.MemberId,
+                DisplayName = entry.DisplayName,
+                Email = entry.Email,
+
+                // Empty permissions and IsOrganizationAdmin = false (default) = fail closed until the first successful authentication.
+                EffectivePermissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            };
+
+            session = _socketFactory(server.WebSocketUrl, server.ServerPublicKeyHex);
+            localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, ct).ConfigureAwait(false);
+            lifecycle = new SessionLifecycle(
+                new SocketSessionTransport(session),
+                _vault,
+                new SessionServer(server.ServerPublicKeyHex, server.HostKey, server.WebSocketUrl),
+                _time);
+
+            IWorkspaceSession workspaceSession = new SocketWorkspaceSession(
+                descriptor,
+                session,
+                _loc,
+                _time,
+                localStore: localStore,
+                lifecycle: lifecycle);
+            _privacyClients[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance));
+            SessionLifecycle started = lifecycle;
+            session = null;
+            localStore = null;
+            lifecycle = null;
+
+            // Resume only after the workspace session is subscribed to the lifecycle events; no network call is awaited here.
+            started.Resume(entry);
+            return workspaceSession;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The vault entry is kept: a failure here must not sign the user out.
+            return null;
+        }
+        finally
+        {
+            await DisposeAllAsync(lifecycle, session, localStore).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public IPrivacyNoticeClient? Find(string scopeKey)
+        => scopeKey is not null && _privacyClients.TryGetValue(scopeKey, out (IWorkspaceSession Session, SocketPrivacyNoticeClient Client) entry) ? entry.Client : null;
+
+    /// <inheritdoc />
+    public void Release(IWorkspaceSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        string scopeKey = session.Account.ScopeKey;
+        if (_privacyClients.TryGetValue(scopeKey, out (IWorkspaceSession Session, SocketPrivacyNoticeClient Client) entry)
+            && ReferenceEquals(entry.Session, session))
+        {
+            _ = _privacyClients.TryRemove(new KeyValuePair<string, (IWorkspaceSession Session, SocketPrivacyNoticeClient Client)>(scopeKey, entry));
+        }
+    }
+
+    private static SocketSession CreateSocket(string webSocketUrl, string serverPublicKeyHex)
+        => new(new SocketSessionOptions
+        {
+            WebSocketUri = new Uri(webSocketUrl),
+            ServerPublicKeyHex = serverPublicKeyHex,
+            AllowTofuProbe = false,
+            Platform = ResolveClientPlatform(),
+            Build = ClientBuildInfo.Version,
+        });
+
+    private static async ValueTask DisposeAllAsync(SessionLifecycle? lifecycle, ISocketSession? session, ILocalWorkspaceStore? localStore)
+    {
+        if (lifecycle is not null)
+        {
+            await lifecycle.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (session is not null)
+        {
+            await session.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (localStore is not null)
+        {
+            await localStore.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async Task<ILocalWorkspaceStore> OpenLocalStoreAsync(string scopeKey, CancellationToken ct)
+    {
+        byte[]? key = null;
+        try
+        {
+            if (_scopeKeyStore is not null)
+            {
+                key = await _scopeKeyStore.GetOrCreateDatabaseKeyAsync(scopeKey, ct).ConfigureAwait(false);
+            }
+
+            return await SqliteLocalWorkspaceStore.OpenAsync(scopeKey, databaseKey: key, ct: ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A corrupt or locked cache file must never block sign-in.
+            return new InMemoryLocalWorkspaceStore(scopeKey);
+        }
+        finally
+        {
+            if (key is not null)
+            {
+                System.Security.Cryptography.CryptographicOperations.ZeroMemory(key);
+            }
+        }
+    }
+
+    private static ClientPlatform ResolveClientPlatform()
+        => OperatingSystem.IsWindows() ? ClientPlatform.Windows
+            : OperatingSystem.IsMacOS() ? ClientPlatform.MacOs
+            : OperatingSystem.IsAndroid() ? ClientPlatform.Android
+            : OperatingSystem.IsIOS() ? ClientPlatform.Ios
+            : ClientPlatform.Unknown;
+}

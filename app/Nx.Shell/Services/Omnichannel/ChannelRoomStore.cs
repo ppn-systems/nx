@@ -1,0 +1,113 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+
+namespace Nx.Shell.Services.Omnichannel;
+
+/// <summary>
+/// Single owner of the in-memory omnichannel rooms and of their write-through to the local store. The dictionary is
+/// never guarded by a lock: every caller relies on its own thread safety, exactly as before the split.
+/// </summary>
+internal sealed class ChannelRoomStore
+{
+    private readonly ILocalWorkspaceStore _store;
+    private readonly ConcurrentDictionary<Guid, ConversationRoomItem> _rooms = new();
+
+    /// <summary>Initializes a new store; the caller keeps ownership of <paramref name="store"/> and disposes it.</summary>
+    public ChannelRoomStore(ILocalWorkspaceStore store)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        _store = store;
+    }
+
+    /// <summary>Raised after a room was replaced by a push (the sender decides when).</summary>
+    internal event Action<ConversationRoomItem>? RoomChanged;
+
+    /// <summary>Gets the live room dictionary for enumeration; callers may write the same dictionary while looping.</summary>
+    internal IEnumerable<KeyValuePair<Guid, ConversationRoomItem>> Entries => _rooms;
+
+    /// <summary>Gets or sets a room; reading a missing id throws <see cref="KeyNotFoundException"/>.</summary>
+    internal ConversationRoomItem this[Guid roomId]
+    {
+        get => _rooms[roomId];
+        set => _rooms[roomId] = value;
+    }
+
+    /// <summary>Returns whether the id is a known omnichannel room.</summary>
+    internal bool Contains(Guid roomId) => _rooms.ContainsKey(roomId);
+
+    /// <summary>Looks a room up without throwing.</summary>
+    internal bool TryGet(Guid roomId, [NotNullWhen(true)] out ConversationRoomItem? room) => _rooms.TryGetValue(roomId, out room);
+
+    /// <summary>Forgets every room.</summary>
+    internal void Clear() => _rooms.Clear();
+
+    /// <summary>Raises <see cref="RoomChanged"/> on the calling thread.</summary>
+    internal void RaiseRoomChanged(ConversationRoomItem room) => this.RoomChanged?.Invoke(room);
+
+    /// <summary>Applies <paramref name="update"/> to a known room and writes it through to the local store.</summary>
+    internal async Task UpdateAsync(Guid roomId, Func<ConversationRoomItem, ConversationRoomItem> update, CancellationToken ct)
+    {
+        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+        {
+            return;
+        }
+
+        ConversationRoomItem updated = update(room);
+        _rooms[roomId] = updated;
+        try
+        {
+            await _store.UpsertRoomAsync(updated, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Best-effort cache write.
+        }
+    }
+
+    /// <summary>Writes a room to the local store without a cancellation token.</summary>
+    internal async Task PersistAsync(ConversationRoomItem room)
+    {
+        try
+        {
+            await _store.UpsertRoomAsync(room, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Best-effort cache write.
+        }
+    }
+
+    /// <summary>Rewrites the tag list of a known room (read-modify-write on the dictionary, as before).</summary>
+    internal void ApplyTags(Guid roomId, Func<IReadOnlyList<Guid>, IReadOnlyList<Guid>> update)
+    {
+        if (_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+        {
+            _rooms[roomId] = room with { ChannelTagIds = update(room.ChannelTagIds) };
+        }
+    }
+
+    /// <summary>Returns the ids of the rooms carrying <paramref name="tagId"/>.</summary>
+    internal HashSet<Guid> RoomIdsOfTag(Guid tagId)
+    {
+        HashSet<Guid> ids = [];
+        foreach (KeyValuePair<Guid, ConversationRoomItem> pair in _rooms)
+        {
+            if (pair.Value.ChannelTagIds.Contains(tagId))
+            {
+                _ = ids.Add(pair.Key);
+            }
+        }
+
+        return ids;
+    }
+}

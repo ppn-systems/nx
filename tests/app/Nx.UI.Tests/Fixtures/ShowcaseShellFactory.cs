@@ -1,0 +1,61 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.ViewModels.Shell;
+
+namespace Nx.UI.Tests.Fixtures;
+
+/// <summary>Builds <see cref="AppShellViewModel"/> instances backed by the offline showcase doubles for tests.</summary>
+internal static class ShowcaseShellFactory
+{
+    /// <summary>Creates a ready-to-use shell with an optional pre-loaded Showcase workspace.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Reliability",
+        "CA2000:Dispose objects before losing scope",
+        Justification = "Ownership of ShowcaseWorkspaceSession transfers to AttachSessionAsync and WorkspaceViewModel.DisposeAsync.")]
+    public static AppShellViewModel Create(
+        IUIDispatcher dispatcher,
+        TimeProvider? time = null,
+        bool startInWorkspace = true,
+        IServerConnectionGateway? connectionGateway = null,
+        LocalizationService? localization = null,
+        IUserPreferencesStore? preferencesStore = null,
+        IStorageUsageService? storageService = null,
+        IStartupRegistrationService? startupService = null,
+        INotificationService? notificationService = null,
+        IScreenCaptureService? screenCaptureService = null,
+        IClipboardService? clipboardService = null,
+        TimeSpan? idleLockTimeout = null,
+        IFilePickerService? filePickerService = null,
+        IVideoPlaybackFactory? videoPlayback = null)
+    {
+        AppShellViewModel shell = new(
+            dispatcher,
+            connectionGateway ?? new ShowcaseServerConnectionGateway(),
+            localization ?? new(),
+            preferencesStore ?? new InMemoryUserPreferencesStore(),
+            storageService ?? new SimulatedStorageUsageService(time),
+            startupService ?? new InMemoryStartupRegistrationService(),
+            notificationService ?? new InMemoryNotificationService(),
+            screenCaptureService ?? new InMemoryScreenCaptureService(),
+            clipboardService ?? new InMemoryClipboardService(),
+            filePickerService ?? new InMemoryFilePickerService(),
+            time,
+            idleLockTimeout,
+            () => new ShowcaseWorkspaceSession(time),
+            videoPlayback: videoPlayback);
+
+        if (startInWorkspace)
+        {
+            IWorkspaceSession showcase = new ShowcaseWorkspaceSession(time);
+            _ = shell.AttachSessionAsync(showcase);
+        }
+
+        return shell;
+    }
+}
