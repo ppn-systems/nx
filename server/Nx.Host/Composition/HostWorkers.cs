@@ -12,17 +12,19 @@ using Nx.Application.Retention;
 using Nx.Application.Storage;
 using Nx.Domain.Identity;
 using Nx.Domain.Storage;
+using Nx.Handlers.Session;
 using Nx.Host.Configuration;
 using Nx.Host.DataSubjects;
 using Nx.Host.Omnichannel;
 using Nx.Host.Retention;
+using Nx.Host.Sessions;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Persistence.Retention;
 
 namespace Nx.Host.Composition;
 
-/// <summary>Starts and owns the six background workers of the PostgreSQL-backed host.</summary>
+/// <summary>Starts and owns the seven background workers of the PostgreSQL-backed host.</summary>
 internal sealed class HostWorkers : IDisposable
 {
     private readonly OmnichannelInboundWorker _inboundWorker;
@@ -32,6 +34,7 @@ internal sealed class HostWorkers : IDisposable
     private readonly Task _storageSweepTask;
     private readonly Task _retentionTask;
     private readonly Task _dataSubjectTask;
+    private readonly Task _openSessionTask;
 
     private HostWorkers(
         OmnichannelInboundWorker inboundWorker,
@@ -40,7 +43,8 @@ internal sealed class HostWorkers : IDisposable
         Task routingTask,
         Task storageSweepTask,
         Task retentionTask,
-        Task dataSubjectTask)
+        Task dataSubjectTask,
+        Task openSessionTask)
     {
         _inboundWorker = inboundWorker;
         _inboundTask = inboundTask;
@@ -49,9 +53,10 @@ internal sealed class HostWorkers : IDisposable
         _storageSweepTask = storageSweepTask;
         _retentionTask = retentionTask;
         _dataSubjectTask = dataSubjectTask;
+        _openSessionTask = openSessionTask;
     }
 
-    /// <summary>Creates and starts the workers in the order inbound, relay, routing, storage sweep, retention, data subject.</summary>
+    /// <summary>Creates and starts the workers in the order inbound, relay, routing, storage sweep, retention, data subject, open session.</summary>
     /// <param name="options">The host options.</param>
     /// <param name="loggerFactory">The logger factory.</param>
     /// <param name="dataSource">The PostgreSQL data source.</param>
@@ -155,12 +160,20 @@ internal sealed class HostWorkers : IDisposable
             TimeProvider.System,
             loggerFactory.CreateLogger<DataSubjectWorker>()).RunAsync(ct);
 
-        return new HostWorkers(inboundWorker, inboundTask, relayTask, routingTask, storageSweepTask, retentionTask, dataSubjectTask);
+        Task openSessionTask = new OpenSessionWorker(
+            new OpenSessionPass(
+                identity.Sessions,
+                new OpenSessionConnections(runtime.ConnectionRegistry),
+                TimeProvider.System,
+                loggerFactory.CreateLogger<OpenSessionPass>()),
+            TimeProvider.System).RunAsync(ct);
+
+        return new HostWorkers(inboundWorker, inboundTask, relayTask, routingTask, storageSweepTask, retentionTask, dataSubjectTask, openSessionTask);
     }
 
-    /// <summary>Awaits every worker task in the order inbound, relay, routing, storage sweep, retention, data subject.</summary>
+    /// <summary>Awaits every worker task in the order inbound, relay, routing, storage sweep, retention, data subject, open session.</summary>
     internal Task WhenAllAsync()
-        => Task.WhenAll(_inboundTask, _relayTask, _routingTask, _storageSweepTask, _retentionTask, _dataSubjectTask);
+        => Task.WhenAll(_inboundTask, _relayTask, _routingTask, _storageSweepTask, _retentionTask, _dataSubjectTask, _openSessionTask);
 
     /// <inheritdoc />
     public void Dispose() => _inboundWorker.Dispose();

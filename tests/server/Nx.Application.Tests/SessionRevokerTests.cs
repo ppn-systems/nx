@@ -103,6 +103,9 @@ public sealed class SessionRevokerTests
             return Task.FromResult(revokes);
         }
 
+        public Task<IReadOnlyList<DeviceSessionId>> RenewOpenSessionsAsync(OrganizationId organizationId, IReadOnlyList<DeviceSessionId> sessionIds, DateTimeOffset nowUtc, DateTimeOffset newIdleExpiresAt, DateTimeOffset renewIfExpiringBefore, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
         public Task<IReadOnlyList<DeviceSessionId>> RevokeAllMemberSessionsAsync(OrganizationId organizationId, MemberId memberId, SessionRevokeReason reason, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
         {
             Assert.Equal(s_organizationId, organizationId);

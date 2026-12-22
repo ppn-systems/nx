@@ -14,6 +14,9 @@
         <!-- Native AOT & Trimming Compatibility -->
         <IsAotCompatible>true</IsAotCompatible>
         <IsTrimmable>true</IsTrimmable>
+        <!-- A method the AOT compiler cannot compile fails the publish (IL1005). ILC's resilient mode, the SDK default,
+             replaces its body with a throw and succeeds. tests/deploy/aot-guard.test.sh proves that this still works. -->
+        <IlcResilient>false</IlcResilient>
 
         <!-- Centralized build output: all bin/ and obj/ route to root artifacts/ -->
         <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>

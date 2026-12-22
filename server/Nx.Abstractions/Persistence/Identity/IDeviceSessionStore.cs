@@ -56,6 +56,20 @@ public interface IDeviceSessionStore
         DateTimeOffset newIdleExpiresAt,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// In one statement, returns which of <paramref name="sessionIds"/> are live at <paramref name="nowUtc"/> (not revoked,
+    /// not past idle or absolute expiry) and moves the idle expiry of the live ones that would end before
+    /// <paramref name="renewIfExpiringBefore"/> to <paramref name="newIdleExpiresAt"/>. Both times are clamped to the
+    /// absolute expiry of each session.
+    /// </summary>
+    Task<IReadOnlyList<DeviceSessionId>> RenewOpenSessionsAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<DeviceSessionId> sessionIds,
+        DateTimeOffset nowUtc,
+        DateTimeOffset newIdleExpiresAt,
+        DateTimeOffset renewIfExpiringBefore,
+        CancellationToken ct = default);
+
     /// <summary>Revokes a single device session strictly inside <paramref name="organizationId"/> and records an audit entry.</summary>
     Task<bool> RevokeDeviceSessionAsync(
         OrganizationId organizationId,
