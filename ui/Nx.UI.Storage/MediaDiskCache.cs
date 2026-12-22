@@ -48,11 +48,8 @@ public sealed class MediaDiskCache
     /// <summary>What <see cref="Contains"/> answers from. An id that is not listed is looked up on disk once.</summary>
     private readonly ConcurrentDictionary<Guid, bool> _present = new();
 
-    /// <summary>Guards <see cref="_approxBytes"/>, <see cref="_recordedDuringSweep"/> and every change of <see cref="_present"/> that must not cross the end of a sweep.</summary>
-    private readonly Lock _stateLock = new();
-
-    /// <summary>Ids that a read or a write recorded since the running sweep began, so its listing is older; null between sweeps.</summary>
-    private HashSet<Guid>? _recordedDuringSweep;
+    /// <summary>Orders recording "present" against dropping an entry after a delete, so a deleted file is not recorded.</summary>
+    private readonly Lock _presentLock = new();
     private long _approxBytes;
     private int _startupSweepStarted;
     private volatile Task _startupSweep = Task.CompletedTask;
@@ -132,7 +129,7 @@ public sealed class MediaDiskCache
     /// <summary>Test seam: runs after a read has looked at the disk and before it records what it saw.</summary>
     internal Action? ReadLookedAtDisk { get; set; }
 
-    /// <summary>Test seam: runs after a sweep has listed the files and before it evicts by size and records what it saw.</summary>
+    /// <summary>Test seam: runs after a sweep has listed the files and before it evicts by size and ends.</summary>
     internal Action? SweepListedFiles { get; set; }
 
     /// <summary>Reads cached bytes, or <c>null</c> when absent, empty, unreadable or failing authentication.</summary>
@@ -155,11 +152,11 @@ public sealed class MediaDiskCache
         if (!exists)
         {
             // Forgotten, not remembered as absent: a write may have finished since the look above.
-            this.Forget(objectId);
+            _ = _present.TryRemove(objectId, out _);
             return null;
         }
 
-        _ = this.RecordPresent(objectId, addedBytes: 0);
+        this.RecordIfOnDisk(objectId);
 
         string path = this.GetPath(objectId);
         byte[]? key = await this.TryGetKeyAsync(ct).ConfigureAwait(false);
@@ -190,12 +187,12 @@ public sealed class MediaDiskCache
         }
         catch (IOException)
         {
-            this.Forget(objectId);
+            _ = _present.TryRemove(objectId, out _);
             return null;
         }
         catch (UnauthorizedAccessException)
         {
-            this.Forget(objectId);
+            _ = _present.TryRemove(objectId, out _);
             return null;
         }
         finally
@@ -206,7 +203,7 @@ public sealed class MediaDiskCache
         if (corrupt)
         {
             _ = TryDelete(path);
-            this.Forget(objectId);
+            this.DropAfterDelete(objectId);
             return null;
         }
 
@@ -233,7 +230,6 @@ public sealed class MediaDiskCache
 
         long written;
         long replaced = 0;
-        long approx;
         try
         {
             DirectoryInfo dir = Directory.CreateDirectory(_directory);
@@ -278,12 +274,12 @@ public sealed class MediaDiskCache
                 }
 
                 File.Move(tmp, path, overwrite: true);
-                approx = this.RecordPresent(objectId, written - replaced);
+                this.RecordIfOnDisk(objectId);
             }
             catch
             {
                 _ = TryDelete(tmp);
-                this.Forget(objectId);
+                _ = _present.TryRemove(objectId, out _);
                 throw;
             }
         }
@@ -292,6 +288,7 @@ public sealed class MediaDiskCache
             CryptographicOperations.ZeroMemory(key);
         }
 
+        long approx = Interlocked.Add(ref _approxBytes, written - replaced);
         if (approx > _maxBytes)
         {
             await this.SweepAsync(ct).ConfigureAwait(false);
@@ -318,30 +315,13 @@ public sealed class MediaDiskCache
 
     private void SweepCore(CancellationToken ct)
     {
-        lock (_stateLock)
-        {
-            _recordedDuringSweep = [];
-        }
-
-        try
-        {
-            this.Remember(this.EvictAndList(ct));
-        }
-        finally
-        {
-            lock (_stateLock)
-            {
-                _recordedDuringSweep = null;
-            }
-        }
-    }
-
-    /// <summary>Deletes what has to go and returns the files that stay.</summary>
-    private List<FileInfo> EvictAndList(CancellationToken ct)
-    {
+        // What writes add from here on is not in the listing below, so it stays on top of the sweep's total.
+        long before = Interlocked.Read(ref _approxBytes);
         if (!Directory.Exists(_directory))
         {
-            return [];
+            _present.Clear();
+            _ = Interlocked.Add(ref _approxBytes, -before);
+            return;
         }
 
         DateTime now = _time.GetUtcNow().UtcDateTime;
@@ -377,7 +357,9 @@ public sealed class MediaDiskCache
         }
         catch (DirectoryNotFoundException)
         {
-            return [];
+            _present.Clear();
+            _ = Interlocked.Add(ref _approxBytes, -before);
+            return;
         }
 
         this.SweepListedFiles?.Invoke();
@@ -409,82 +391,58 @@ public sealed class MediaDiskCache
             }
         }
 
-        return kept;
+        this.Remember(kept);
+        _ = Interlocked.Add(ref _approxBytes, total - before);
     }
 
     /// <summary>
-    /// Takes over what a sweep saw. An id it did not see is forgotten, so the next question looks at the disk again. What a
-    /// read or a write recorded since the sweep began is newer than the listing and stays.
+    /// Forgets every id a sweep did not see, so the next question looks at the disk again. A sweep never records an answer:
+    /// its listing may be older than what a read or a write has found since.
     /// </summary>
     private void Remember(List<FileInfo> files)
     {
-        Dictionary<Guid, FileInfo> seen = new(files.Count);
+        HashSet<Guid> seen = new(files.Count);
         foreach (FileInfo file in files)
         {
             if (Guid.TryParseExact(file.Name, "N", out Guid objectId))
             {
-                seen[objectId] = file;
+                _ = seen.Add(objectId);
             }
         }
 
-        lock (_stateLock)
+        foreach (KeyValuePair<Guid, bool> entry in _present)
         {
-            HashSet<Guid> recorded = _recordedDuringSweep!;
-            foreach (KeyValuePair<Guid, bool> entry in _present)
+            if (!seen.Contains(entry.Key))
             {
-                if (!seen.ContainsKey(entry.Key) && !recorded.Contains(entry.Key))
-                {
-                    _ = _present.TryRemove(entry.Key, out _);
-                }
+                _ = _present.TryRemove(entry.Key, out _);
             }
-
-            long total = 0;
-            foreach (KeyValuePair<Guid, FileInfo> entry in seen)
-            {
-                if (!recorded.Contains(entry.Key))
-                {
-                    _present[entry.Key] = IsLargeEnough(entry.Value.Length);
-                    total += entry.Value.Length;
-                }
-            }
-
-            // The listing may hold an old size for these, or none at all: ask the disk.
-            foreach (Guid objectId in recorded)
-            {
-                FileInfo current = new(this.GetPath(objectId));
-                if (current.Exists)
-                {
-                    total += current.Length;
-                }
-            }
-
-            _approxBytes = total;
         }
     }
 
-    /// <summary>Records that a read or a write found or put the file of <paramref name="objectId"/>; returns the new size estimate.</summary>
-    private long RecordPresent(Guid objectId, long addedBytes)
+    /// <summary>Records "present" only while the file is still there: an eviction may have come since it was found or moved in.</summary>
+    private void RecordIfOnDisk(Guid objectId)
     {
-        lock (_stateLock)
+        lock (_presentLock)
         {
-            _present[objectId] = true;
-            _ = _recordedDuringSweep?.Add(objectId);
-            _approxBytes += addedBytes;
-            return _approxBytes;
+            if (this.ExistsOnDisk(objectId))
+            {
+                _present[objectId] = true;
+            }
+            else
+            {
+                _ = _present.TryRemove(objectId, out _);
+            }
         }
     }
 
-    /// <summary>Drops the remembered answer after a read or a write found it unsafe; the next question looks at the disk.</summary>
-    private void Forget(Guid objectId)
+    private void DropAfterDelete(Guid objectId)
     {
-        lock (_stateLock)
+        lock (_presentLock)
         {
             _ = _present.TryRemove(objectId, out _);
-            _ = _recordedDuringSweep?.Add(objectId);
         }
     }
 
-    /// <summary>A sweep's own delete. It is newer than any answer recorded for the id before it, so that answer goes now.</summary>
     private bool TryEvict(FileInfo file)
     {
         if (!TryDelete(file.FullName))
@@ -494,10 +452,7 @@ public sealed class MediaDiskCache
 
         if (Guid.TryParseExact(file.Name, "N", out Guid objectId))
         {
-            lock (_stateLock)
-            {
-                _ = _present.TryRemove(objectId, out _);
-            }
+            this.DropAfterDelete(objectId);
         }
 
         return true;
