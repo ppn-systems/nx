@@ -1397,6 +1397,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 return;
             }
 
+            this.CustomerInfo.NoteConversationPush(room.RoomId);
             _cache.UpsertRoom(room);
             this.RefreshConversationList();
             if (room.RoomId == this.Room.ActiveRoomId)

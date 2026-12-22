@@ -7,6 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Protocols;
 using Nalix.SDK.Options;
+using Nx.Shell.Services.Omnichannel;
+using Nx.UI.Tests.Omnichannel;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Contracts.Common;
@@ -87,6 +89,7 @@ public sealed class RefusedRequestTests
             _ = socket.Contacts.RemoveFriendAsync(default, default).ThrowsAsyncForAnyArgs(failure);
             _ = socket.Contacts.RespondRoomInvitationAsync(default, default, default).ThrowsAsyncForAnyArgs(failure);
             _ = socket.Conversations.SetConversationAssigneesAsync(default, default!, default).ThrowsAsyncForAnyArgs(failure);
+            _ = socket.Oversee.ListOverseeRoomsAsync(default, default, default).ThrowsAsyncForAnyArgs(failure);
             SocketWorkspaceSession session = harness.Session;
             Guid room = SessionHarness.Room;
             Guid message = Guid.CreateVersion7();
@@ -99,6 +102,7 @@ public sealed class RefusedRequestTests
                 () => session.RemoveFriendAsync(SessionHarness.Other),
                 () => session.RespondRoomInvitationAsync(message, true),
                 async () => (await session.SetOmnichannelAssigneesAsync(room, []).ConfigureAwait(true)).Status,
+                async () => (await session.ListOverseeRoomsAsync(Guid.Empty).ConfigureAwait(true)).Status,
             ];
 
             foreach (Func<Task<OpStatus>> call in calls)
@@ -112,6 +116,36 @@ public sealed class RefusedRequestTests
                     Assert.Equal(OpStatus.Forbidden, await call().ConfigureAwait(true));
                 }
             }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARejectedMerge_IsARefusal_AndAnUnansweredOneThrows(bool timesOut)
+    {
+        ISocketSession socket = Substitute.For<ISocketSession>();
+        Exception failure = timesOut
+            ? new TimeoutException()
+            : new RequestRejectedException(ProtocolReason.FORBIDDEN, ProtocolAdvice.NONE, 0x2010, 7, TimeSpan.Zero, 0);
+        _ = socket.ChannelContacts.MergeChannelContactsAsync(default, default!, default).ThrowsAsyncForAnyArgs(failure);
+        ChannelRoomStore rooms = new(new LoggedWorkspaceStore());
+        Guid room = SessionHarness.Room;
+        rooms[room] = ChannelRoomStoreTests.Room(room) with { ChannelContactId = SessionHarness.Other };
+        FakeWorkspaceSessionState state = new()
+        {
+            OmnichannelPermissions = OmnichannelPermissionSet.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign),
+        };
+        ChannelContactMergeService service = new(socket.ChannelContacts, state, rooms);
+        Task<OpStatus> Merge() => service.MergeAsync(room, [Guid.CreateVersion7()], CancellationToken.None);
+
+        if (timesOut)
+        {
+            _ = await Assert.ThrowsAsync<TimeoutException>(Merge).ConfigureAwait(true);
+        }
+        else
+        {
+            Assert.Equal(OpStatus.Forbidden, await Merge().ConfigureAwait(true));
         }
     }
 

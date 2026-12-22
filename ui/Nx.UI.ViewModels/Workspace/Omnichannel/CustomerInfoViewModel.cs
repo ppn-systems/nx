@@ -32,6 +32,8 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     private readonly ActiveRoomViewModel _room;
     private readonly Func<string, Task>? _clipboardTextWriter;
     private readonly ActionNotice _actionBanner;
+    private readonly Dictionary<Guid, int> _conversationPushes = [];
+    private readonly Dictionary<Guid, string> _loadedPhones = [];
 
     internal CustomerInfoViewModel(
         IWorkspaceSession session,
@@ -338,6 +340,10 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.IsEditingCustomerInfo = false;
     }
 
+    /// <summary>Records that the server sent this conversation, so a failed save does not put older values over it.</summary>
+    internal void NoteConversationPush(Guid roomId)
+        => _conversationPushes[roomId] = _conversationPushes.GetValueOrDefault(roomId) + 1;
+
     [RelayCommand(AllowConcurrentExecutions = false, CanExecute = nameof(CanSaveCustomerInfo))]
     private async Task SaveCustomerInfoAsync()
     {
@@ -349,10 +355,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
         string nextName = this.EditCustomerNameInput.Trim();
         string nextPhone = (this.EditCustomerHandleInput ?? string.Empty).Trim();
-        string previousTitle = _room.ActiveRoomTitle;
-        string previousInitials = _room.ActiveRoomInitials;
-        string previousHandle = this.DetailsCustomerHandle;
         Guid roomId = room.RoomId;
+        int pushesBefore = _conversationPushes.GetValueOrDefault(roomId);
+        _ = _loadedPhones.Remove(roomId);
 
         // Optimistic: header, cache and details show the new values while the server call is in flight.
         this.ClearError(OmnichannelAction.Contact, roomId);
@@ -387,21 +392,23 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             return;
         }
 
-        // Only what this save wrote is put back: a newer value from the server stays.
-        if (_cache.FindRoom(roomId) is { } now)
+        // What the server holds stays: a pushed conversation replaced the optimistic one, even with the same values.
+        if (_conversationPushes.GetValueOrDefault(roomId) == pushesBefore && _cache.FindRoom(roomId) is { } now)
         {
             _cache.UpdateRoom(now with
             {
                 Title = now.Title == nextName ? room.Title : now.Title,
-                CustomerHandle = now.CustomerHandle == nextPhone ? room.CustomerHandle : now.CustomerHandle,
+                CustomerHandle = _loadedPhones.TryGetValue(roomId, out string? loaded)
+                    ? loaded
+                    : now.CustomerHandle == nextPhone ? room.CustomerHandle : now.CustomerHandle,
             });
         }
 
-        if (open)
+        if (open && _cache.FindRoom(roomId) is { } held)
         {
-            _room.ActiveRoomTitle = previousTitle;
-            _room.ActiveRoomInitials = previousInitials;
-            this.DetailsCustomerHandle = previousHandle;
+            _room.ActiveRoomTitle = held.Title;
+            _room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(held.Title);
+            this.DetailsCustomerHandle = held.CustomerHandle;
         }
 
         this.ListInvalidated?.Invoke();
@@ -441,6 +448,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             .ConfigureAwait(true);
         if (contactStatus == OpStatus.Ok && phone is not null)
         {
+            _loadedPhones[room.RoomId] = phone;
             ConversationRoomItem withPhone = _cache.FindRoom(room.RoomId) ?? room;
             if (!string.Equals(withPhone.CustomerHandle, phone, StringComparison.Ordinal))
             {

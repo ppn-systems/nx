@@ -306,6 +306,36 @@ public sealed class RefusedElsewhereTests
     }
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task CustomerInfo_FailedAfterAPush_EndsOnWhatTheServerSent(bool timesOut, bool pushedTheSavedValues)
+    {
+        Guid contact = Guid.CreateVersion7();
+        IWorkspaceSession session = Session(Customer(s_room, contact, "Lan"));
+        TaskCompletionSource<OpStatus> answer = new();
+        _ = session.UpdateOmnichannelCustomerInfoAsync(default, default!, default!).ReturnsForAnyArgs(answer.Task);
+        WorkspaceViewModel vm = await OpenInboxAsync(session).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
+        vm.CustomerInfo.EditCustomerNameInput = "Draft";
+        vm.CustomerInfo.EditCustomerHandleInput = "0900000002";
+        Task sent = vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null);
+        string name = pushedTheSavedValues ? "Draft" : "Server";
+        string handle = pushedTheSavedValues ? "0900000002" : "0900000003";
+
+        session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
+            Customer(s_room, contact, name) with { CustomerHandle = handle });
+        Settle(answer, timesOut);
+        await sent.ConfigureAwait(true);
+
+        Assert.Equal(name, vm.ConversationList.Conversations.Single(c => c.RoomId == s_room).Title);
+        Assert.Equal(name, vm.Room.ActiveRoomTitle);
+        Assert.Equal(handle, vm.CustomerInfo.DetailsCustomerHandle);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task AssigningAndPinningAConversation_RefusedOrUnanswered_SaySo(bool timesOut)
