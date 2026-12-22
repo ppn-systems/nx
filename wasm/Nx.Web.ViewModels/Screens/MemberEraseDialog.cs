@@ -81,7 +81,8 @@ public sealed class MemberEraseDialog
                         .ConfigureAwait(false);
                     return status;
                 },
-                "Dsr_Erase_Blocked_LegalHold")
+                "Dsr_Erase_Blocked_LegalHold",
+                ct)
             .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)
