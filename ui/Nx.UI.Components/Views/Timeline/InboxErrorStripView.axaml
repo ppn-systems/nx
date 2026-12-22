@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Timeline.InboxErrorStripView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border x:Name="InboxErrorStrip"
+            IsVisible="{Binding CustomerInfo.HasOmnichannelError}"
+            Background="{DynamicResource Nx.SidebarBg}"
+            BorderBrush="{DynamicResource Nx.Border}"
+            BorderThickness="0,1,0,0"
+            Padding="16,2,8,2">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Text="{Binding CustomerInfo.OmnichannelErrorText}"
+                       AutomationProperties.LiveSetting="Polite"
+                       TextWrapping="Wrap"
+                       FontSize="12"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource Nx.Danger}" />
+            <Button x:Name="DismissInboxErrorButton"
+                    Grid.Column="1"
+                    Command="{Binding CustomerInfo.DismissOmnichannelErrorCommand}"
+                    AutomationProperties.Name="{Binding L.CloseButton}"
+                    ToolTip.Tip="{Binding L.CloseButton}"
+                    Width="32"
+                    Height="32"
+                    Padding="0"
+                    CornerRadius="8"
+                    Background="Transparent">
+                <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="10" Height="10" Foreground="{DynamicResource Nx.TextSecondary}" />
+            </Button>
+        </Grid>
+    </Border>
+</UserControl>
