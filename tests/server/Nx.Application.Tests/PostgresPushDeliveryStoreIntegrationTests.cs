@@ -12,6 +12,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence.Push;
+using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
@@ -137,7 +138,8 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organizationA, MemberId memberA, RoomId roomA) = await this.SeedOrganizationAsync("iso-a").ConfigureAwait(true);
         (OrganizationId organizationB, _, _) = await this.SeedOrganizationAsync("iso-b").ConfigureAwait(true);
 
-        PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(organizationA, memberA, PushProvider.Fcm, PushPlatform.Android, "tok-a")).ConfigureAwait(true);
+        Guid session = await this.InsertSessionAsync(organizationA, memberA).ConfigureAwait(true);
+        PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(organizationA, memberA, PushProvider.Fcm, PushPlatform.Android, "tok-a") with { DeviceSessionId = session }).ConfigureAwait(true);
         Guid jobId = await this.InsertOutboxAsync(organizationA, memberA, roomA, seq: 1).ConfigureAwait(true);
 
         Assert.Empty(await this.ActiveDevicesAsync(organizationB, memberA).ConfigureAwait(true));
@@ -375,6 +377,131 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         _ = Assert.Single(await this.ActiveDevicesAsync(otherOrganization, otherMember).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task ClaimPushJobs_ReturnsOnlyDevicesOfALiveSessionOfThatMemberAndOrganization()
+    {
+        (OrganizationId organization, MemberId member, RoomId room) = await this.SeedOrganizationAsync("live-a").ConfigureAwait(true);
+        (OrganizationId other, MemberId otherOrganizationMember, _) = await this.SeedOrganizationAsync("live-b").ConfigureAwait(true);
+        MemberId colleague = await this.InsertMemberAsync(organization).ConfigureAwait(true);
+
+        // Whole seconds, so that "expires exactly now" survives the microsecond precision of timestamptz; a minute ahead, so that
+        // the outbox row written below is already due on this clock.
+        DateTimeOffset now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60);
+        PostgresPushDeliveryStore clocked = new(_runtimeDataSource!, new FakeTimeProvider(now));
+
+        Guid active = await this.InsertSessionAsync(organization, member).ConfigureAwait(true);
+        Guid almostIdle = await this.InsertSessionAsync(organization, member, idleExpiresAt: now.AddSeconds(1)).ConfigureAwait(true);
+        Guid revoked = await this.InsertSessionAsync(organization, member, revokedAt: now.AddMinutes(-1)).ConfigureAwait(true);
+        Guid idleExpired = await this.InsertSessionAsync(organization, member, idleExpiresAt: now).ConfigureAwait(true);
+        Guid absolutelyExpired = await this.InsertSessionAsync(organization, member, absoluteExpiresAt: now).ConfigureAwait(true);
+        Guid ofColleague = await this.InsertSessionAsync(organization, colleague).ConfigureAwait(true);
+        Guid ofOtherOrganization = await this.InsertSessionAsync(other, otherOrganizationMember).ConfigureAwait(true);
+
+        List<Guid> expected = [];
+        foreach ((string token, Guid? session, bool delivered) in new (string, Guid?, bool)[]
+        {
+            ("active", active, true),
+            ("almost-idle", almostIdle, true),
+            ("revoked", revoked, false),
+            ("idle-expired", idleExpired, false),
+            ("absolutely-expired", absolutelyExpired, false),
+            ("missing", Guid.CreateVersion7(), false),
+            ("none", null, false),
+            ("colleague", ofColleague, false),
+            ("other-organization", ofOtherOrganization, false),
+        })
+        {
+            PushDeviceRecord device = await clocked.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, token) with { DeviceSessionId = session }).ConfigureAwait(true);
+            if (delivered)
+            {
+                expected.Add(device.Id);
+            }
+        }
+
+        _ = await this.InsertOutboxAsync(organization, member, room, seq: 1).ConfigureAwait(true);
+
+        PushJob job = Assert.Single(await clocked.ClaimPushJobsAsync(organization, 100).ConfigureAwait(true));
+
+        Assert.Equal(expected.Order(), job.Devices.Select(static d => d.Id).Order());
+    }
+
+    [Fact]
+    public async Task PurgeDeviceSessions_InvalidatesDevicesOfEndedSessionsOfThatOrganizationOnly()
+    {
+        (OrganizationId organization, MemberId member, _) = await this.SeedOrganizationAsync("sweep-a").ConfigureAwait(true);
+        (OrganizationId other, MemberId otherMember, _) = await this.SeedOrganizationAsync("sweep-b").ConfigureAwait(true);
+        // A minute ahead, so that the sweep sees the device rows written below as older than itself.
+        DateTimeOffset now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60);
+        PostgresRetentionStore retention = new(_runtimeDataSource!, new FakeTimeProvider(now));
+
+        Guid active = await this.InsertSessionAsync(organization, member).ConfigureAwait(true);
+        Guid idleExpired = await this.InsertSessionAsync(organization, member, idleExpiresAt: now).ConfigureAwait(true);
+        Guid revoked = await this.InsertSessionAsync(organization, member, revokedAt: now.AddMinutes(-1)).ConfigureAwait(true);
+        Guid purged = await this.InsertSessionAsync(organization, member, absoluteExpiresAt: now.AddDays(-200)).ConfigureAwait(true);
+
+        List<Guid> ids = [];
+        foreach ((string token, Guid? session) in new (string, Guid?)[]
+        {
+            ("active", active),
+            ("idle-expired", idleExpired),
+            ("revoked", revoked),
+            ("purged", purged),
+            ("missing", Guid.CreateVersion7()),
+        })
+        {
+            PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, token) with { DeviceSessionId = session }).ConfigureAwait(true);
+            ids.Add(device.Id);
+        }
+
+        PushDeviceRecord elsewhere = await _store!.UpsertDeviceAsync(NewDevice(other, otherMember, PushProvider.Fcm, PushPlatform.Android, "elsewhere") with { DeviceSessionId = Guid.CreateVersion7() }).ConfigureAwait(true);
+
+        Assert.Equal(1, await retention.PurgeDeviceSessionsAsync(organization, now.AddDays(-180), 100).ConfigureAwait(true));
+
+        Assert.Equal(ids[0], Assert.Single(await this.ActiveDevicesAsync(organization, member).ConfigureAwait(true)).Id);
+        Assert.Equal(elsewhere.Id, Assert.Single(await this.ActiveDevicesAsync(other, otherMember).ConfigureAwait(true)).Id);
+    }
+
+    [Fact]
+    public async Task PurgeDeviceSessions_KeepsADeviceThatANewSessionRegistersAgainWhileTheSweepRuns()
+    {
+        (OrganizationId organization, MemberId member, _) = await this.SeedOrganizationAsync("sweep-race").ConfigureAwait(true);
+        Guid ended = await this.InsertSessionAsync(organization, member, idleExpiresAt: DateTimeOffset.UtcNow.AddMinutes(-1)).ConfigureAwait(true);
+
+        // The blocker comes first both in insertion and in id order, so the sweep reaches it before the other row.
+        PushDeviceRecord blocker = await _store!.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, "blocker") with { Id = new Guid("00000000-0000-7000-8000-000000000001"), DeviceSessionId = ended }).ConfigureAwait(true);
+        PushDeviceRecord returning = await _store.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, "returning") with { Id = new Guid("00000000-0000-7000-8000-000000000002"), DeviceSessionId = ended }).ConfigureAwait(true);
+
+        Task<int> sweep;
+        NpgsqlConnection holder = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (holder.ConfigureAwait(true))
+        {
+            NpgsqlTransaction transaction = await holder.BeginTransactionAsync().ConfigureAwait(true);
+            await using (transaction.ConfigureAwait(true))
+            {
+                using (NpgsqlCommand hold = new($"SELECT 1 FROM push_device WHERE id = '{blocker.Id}' FOR UPDATE;", holder, transaction))
+                {
+                    _ = await hold.ExecuteScalarAsync().ConfigureAwait(true);
+                }
+
+                sweep = new PostgresRetentionStore(_runtimeDataSource!).PurgeDeviceSessionsAsync(organization, DateTimeOffset.UtcNow.AddDays(-180), 100);
+                using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+                while (await this.ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime';").ConfigureAwait(true) == 0)
+                {
+                    await Task.Delay(20, timeout.Token).ConfigureAwait(true);
+                }
+
+                Guid signedInAgain = await this.InsertSessionAsync(organization, member).ConfigureAwait(true);
+                _ = await _store.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, "returning") with { DeviceSessionId = signedInAgain }).ConfigureAwait(true);
+                await transaction.CommitAsync().ConfigureAwait(true);
+            }
+        }
+
+        _ = await sweep.ConfigureAwait(true);
+
+        // The blocker shows that the sweep did run over these rows.
+        Assert.Equal(returning.Id, Assert.Single(await this.ActiveDevicesAsync(organization, member).ConfigureAwait(true)).Id);
+    }
+
     private Task<IReadOnlyList<(Guid Id, string Token)>> ActiveDevicesAsync(OrganizationId organization, MemberId member)
         => TenantScopedReader.QueryAsync(
             _runtimeDataSource!,
@@ -405,6 +532,39 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
             INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{organization.Value}', '{room.Value}', 2, 'general', '{member.Value}');
             """).ConfigureAwait(false);
         return (organization, member, room);
+    }
+
+    private async Task<MemberId> InsertMemberAsync(OrganizationId organization)
+    {
+        MemberId member = MemberId.NewVersion7();
+        await this.ExecAsync($"INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{member.Value}', 'Other', 1, 1);").ConfigureAwait(false);
+        return member;
+    }
+
+    private async Task<Guid> InsertSessionAsync(
+        OrganizationId organization,
+        MemberId member,
+        DateTimeOffset? idleExpiresAt = null,
+        DateTimeOffset? absoluteExpiresAt = null,
+        DateTimeOffset? revokedAt = null)
+    {
+        Guid id = Guid.CreateVersion7();
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (conn.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(
+                "INSERT INTO device_session (organization_id, id, member_id, device_id, device_name, token_hash, idle_expires_at, absolute_expires_at, revoked_at) VALUES ($1, $2, $3, gen_random_uuid(), 'Phone', '\\x00', $4, $5, $6);",
+                conn);
+            _ = cmd.Parameters.AddWithValue(organization.Value);
+            _ = cmd.Parameters.AddWithValue(id);
+            _ = cmd.Parameters.AddWithValue(member.Value);
+            _ = cmd.Parameters.AddWithValue(idleExpiresAt ?? DateTimeOffset.UtcNow.AddDays(30));
+            _ = cmd.Parameters.AddWithValue(absoluteExpiresAt ?? DateTimeOffset.UtcNow.AddDays(90));
+            _ = cmd.Parameters.AddWithValue(revokedAt is { } at ? at : DBNull.Value);
+            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+        }
+
+        return id;
     }
 
     private async Task<Guid> InsertOutboxAsync(OrganizationId organization, MemberId member, RoomId room, long seq)

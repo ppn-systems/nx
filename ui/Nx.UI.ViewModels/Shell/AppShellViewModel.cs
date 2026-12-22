@@ -619,6 +619,14 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     public void NotifyFileRejected(string message)
         => _toasts.ShowFileRejected(message);
 
+    /// <summary>Says that the server did not answer or the connection is gone.</summary>
+    public void NotifyConnectionFailure()
+        => _toasts.ShowFailure("ToastConnectionFailureTitle", "ToastConnectionFailureSubtitle");
+
+    /// <summary>Says that the last action failed for an unexpected reason.</summary>
+    public void NotifyUnexpectedFailure()
+        => _toasts.ShowFailure("ToastUnexpectedFailureTitle", "ToastUnexpectedFailureSubtitle");
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {

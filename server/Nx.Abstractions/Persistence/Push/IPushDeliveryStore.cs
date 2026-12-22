@@ -22,7 +22,8 @@ public interface IPushDeliveryStore
 
     /// <summary>
     /// Claims up to <paramref name="limit"/> due pending rows (<c>FOR UPDATE SKIP LOCKED</c>), moves them to
-    /// <see cref="PushDeliveryState.Sending"/>, increments attempts, and returns each with its active devices.
+    /// <see cref="PushDeliveryState.Sending"/>, increments attempts, and returns each with its active devices: not invalidated, and
+    /// registered from a session of that member that exists, is not revoked and has not expired.
     /// </summary>
     Task<IReadOnlyList<PushJob>> ClaimPushJobsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default);
 
