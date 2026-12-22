@@ -55,7 +55,7 @@ public sealed class HideMessageForMeTests
             await using (sqlite.ConfigureAwait(true))
             {
                 await sqlite.UpsertMessagesAsync(room, rows).ConfigureAwait(true);
-                await sqlite.SetHighestModSeqAsync(room, 3).ConfigureAwait(true);
+                await sqlite.SeedCursorAsync(room, 3).ConfigureAwait(true);
                 await sqlite.SetSavedAttachmentPathAsync(ids[1], "/tmp/x").ConfigureAwait(true);
                 await sqlite.DeleteMessageAsync(room, ids[1]).ConfigureAwait(true);
                 await sqlite.DeleteMessageAsync(room, Guid.NewGuid()).ConfigureAwait(true);
@@ -73,7 +73,7 @@ public sealed class HideMessageForMeTests
             await using (memory.ConfigureAwait(true))
             {
                 await memory.UpsertMessagesAsync(room, rows).ConfigureAwait(true);
-                await memory.SetHighestModSeqAsync(room, 3).ConfigureAwait(true);
+                await memory.SeedCursorAsync(room, 3).ConfigureAwait(true);
                 await memory.DeleteMessageAsync(room, ids[1]).ConfigureAwait(true);
                 await memory.DeleteMessageAsync(room, Guid.NewGuid()).ConfigureAwait(true);
                 Assert.Equal([ids[0], ids[2]], (await memory.LoadMessagesAsync(room, 50).ConfigureAwait(true)).Select(static m => m.MessageId));

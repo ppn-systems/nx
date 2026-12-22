@@ -1,0 +1,246 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
+using Nx.UI.Core.Models;
+
+namespace Nx.UI.Storage.LocalStore;
+
+/// <content>Messages and the per-room sync cursor.</content>
+public sealed partial class SqliteLocalWorkspaceStore
+{
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        return _queue.RunAsync<IReadOnlyList<ChatMessageItem>>(async workerCt =>
+        {
+            List<ChatMessageItem> result = [];
+            using SqliteCommand cmd = this.Command(
+                """
+                SELECT payload FROM messages
+                WHERE room_id = $room AND NOT (expires_at_unix_ms > 0 AND expires_at_unix_ms <= $now)
+                ORDER BY room_seq DESC LIMIT $limit
+                """);
+            _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
+            _ = cmd.Parameters.AddWithValue("$now", _time.GetUtcNow().ToUnixTimeMilliseconds());
+            _ = cmd.Parameters.AddWithValue("$limit", limit);
+            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(workerCt).ConfigureAwait(false);
+            while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
+            {
+                ChatMessageItem? message = JsonSerializer.Deserialize(reader.GetString(0), LocalStoreJsonContext.Default.ChatMessageItem);
+                if (message is not null)
+                {
+                    result.Add(message);
+                }
+            }
+
+            result.Reverse();
+            return result;
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task<long?> GetHighestRoomSeqAsync(Guid roomId, CancellationToken ct = default)
+    {
+        return _queue.RunAsync<long?>(async workerCt =>
+        {
+            using SqliteCommand cmd = this.Command(
+                """
+                SELECT room_seq FROM messages
+                WHERE room_id = $room AND NOT (expires_at_unix_ms > 0 AND expires_at_unix_ms <= $now)
+                ORDER BY room_seq DESC LIMIT 1
+                """);
+            _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
+            _ = cmd.Parameters.AddWithValue("$now", _time.GetUtcNow().ToUnixTimeMilliseconds());
+            object? value = await cmd.ExecuteScalarAsync(workerCt).ConfigureAwait(false);
+            return value is long l ? l : null;
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return _queue.RunAsync(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            await this.UpsertMessagesCoreAsync(roomId, messages, tx, workerCt).ConfigureAwait(false);
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+            await this.PurgeIfDueAsync(workerCt).ConfigureAwait(false);
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        return _queue.RunAsync<bool>(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            await this.UpsertMessagesCoreAsync(roomId, [message], tx, workerCt).ConfigureAwait(false);
+
+            long current;
+            using (SqliteCommand read = this.Command("SELECT highest_mod_seq FROM room_sync_state WHERE room_id = $room", tx))
+            {
+                _ = read.Parameters.AddWithValue("$room", Id(roomId));
+                object? value = await read.ExecuteScalarAsync(workerCt).ConfigureAwait(false);
+                current = value is long l ? l : 0L;
+            }
+
+            bool advanced = message.ModSeq == current + 1;
+            if (advanced)
+            {
+                using SqliteCommand write = this.Command(
+                    """
+                    INSERT INTO room_sync_state(room_id, highest_mod_seq) VALUES($room, $seq)
+                    ON CONFLICT(room_id) DO UPDATE SET highest_mod_seq = max(highest_mod_seq, excluded.highest_mod_seq)
+                    """,
+                    tx);
+                _ = write.Parameters.AddWithValue("$room", Id(roomId));
+                _ = write.Parameters.AddWithValue("$seq", message.ModSeq);
+                _ = await write.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+            }
+
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+            await this.PurgeIfDueAsync(workerCt).ConfigureAwait(false);
+            return advanced;
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return _queue.RunAsync(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            if (replaceRoomMessages)
+            {
+                // The rows that link a saved path to this room are about to go: note the room on the saved path first.
+                using (SqliteCommand stamp = this.Command(
+                    "UPDATE saved_attachments SET room_id = $room WHERE message_id IN (SELECT message_id FROM messages WHERE room_id = $room)",
+                    tx))
+                {
+                    _ = stamp.Parameters.AddWithValue("$room", Id(roomId));
+                    _ = await stamp.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+                }
+
+                using SqliteCommand delete = this.Command("DELETE FROM messages WHERE room_id = $room", tx);
+                _ = delete.Parameters.AddWithValue("$room", Id(roomId));
+                _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+            }
+
+            await this.UpsertMessagesCoreAsync(roomId, messages, tx, workerCt).ConfigureAwait(false);
+
+            if (messages.Count > 0)
+            {
+                long maxModSeq = messages[0].ModSeq;
+                for (int i = 1; i < messages.Count; i++)
+                {
+                    if (messages[i].ModSeq > maxModSeq)
+                    {
+                        maxModSeq = messages[i].ModSeq;
+                    }
+                }
+
+                using SqliteCommand cursor = this.Command(
+                    """
+                    INSERT INTO room_sync_state(room_id, highest_mod_seq) VALUES($room, $seq)
+                    ON CONFLICT(room_id) DO UPDATE SET highest_mod_seq = max(highest_mod_seq, excluded.highest_mod_seq)
+                    """,
+                    tx);
+                _ = cursor.Parameters.AddWithValue("$room", Id(roomId));
+                _ = cursor.Parameters.AddWithValue("$seq", maxModSeq);
+                _ = await cursor.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+            }
+
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+            await this.PurgeIfDueAsync(workerCt).ConfigureAwait(false);
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default)
+    {
+        return _queue.RunAsync<long>(async workerCt =>
+        {
+            using SqliteCommand cmd = this.Command("SELECT highest_mod_seq FROM room_sync_state WHERE room_id = $room");
+            _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
+            object? value = await cmd.ExecuteScalarAsync(workerCt).ConfigureAwait(false);
+            return value is long l ? l : 0L;
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task DeleteMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+    {
+        return _queue.RunAsync(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            using (SqliteCommand attachments = this.Command("DELETE FROM saved_attachments WHERE message_id = $message", tx))
+            {
+                _ = attachments.Parameters.AddWithValue("$message", Id(messageId));
+                _ = await attachments.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+            }
+
+            using (SqliteCommand delete = this.Command("DELETE FROM messages WHERE message_id = $message AND room_id = $room", tx))
+            {
+                _ = delete.Parameters.AddWithValue("$message", Id(messageId));
+                _ = delete.Parameters.AddWithValue("$room", Id(roomId));
+                _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+            }
+
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+        }, ct);
+    }
+
+    private async Task UpsertMessagesCoreAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, SqliteTransaction tx, CancellationToken ct)
+    {
+        using SqliteCommand cmd = this.Command(
+            """
+            INSERT INTO messages(message_id, room_id, room_seq, mod_seq, expires_at_unix_ms, payload)
+            VALUES($message, $room, $seq, $mod, $exp, $payload)
+            ON CONFLICT(message_id) DO UPDATE SET
+                room_id = excluded.room_id, room_seq = excluded.room_seq, mod_seq = excluded.mod_seq,
+                expires_at_unix_ms = excluded.expires_at_unix_ms, payload = excluded.payload
+            WHERE excluded.mod_seq >= messages.mod_seq
+                AND (excluded.payload <> messages.payload OR excluded.mod_seq <> messages.mod_seq
+                    OR excluded.room_seq <> messages.room_seq OR excluded.expires_at_unix_ms <> messages.expires_at_unix_ms
+                    OR excluded.room_id <> messages.room_id)
+            """,
+            tx);
+        SqliteParameter message = cmd.Parameters.Add("$message", SqliteType.Text);
+        SqliteParameter room = cmd.Parameters.Add("$room", SqliteType.Text);
+        SqliteParameter seq = cmd.Parameters.Add("$seq", SqliteType.Integer);
+        SqliteParameter mod = cmd.Parameters.Add("$mod", SqliteType.Integer);
+        SqliteParameter exp = cmd.Parameters.Add("$exp", SqliteType.Integer);
+        SqliteParameter payload = cmd.Parameters.Add("$payload", SqliteType.Text);
+        room.Value = Id(roomId);
+        foreach (StoredMessage stored in messages)
+        {
+            ChatMessageItem item = stored.Message;
+            message.Value = Id(item.MessageId);
+            seq.Value = item.RoomSeq;
+            mod.Value = stored.ModSeq;
+            exp.Value = stored.ExpiresAtUnixMs;
+            payload.Value = JsonSerializer.Serialize(StripBytes(item), LocalStoreJsonContext.Default.ChatMessageItem);
+            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    internal static ChatMessageItem StripBytes(ChatMessageItem item)
+        => item.Attachment is { ImageBytes: not null } attachment
+            ? item with { Attachment = attachment with { ImageBytes = null } }
+            : item;
+}
