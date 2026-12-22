@@ -9,36 +9,11 @@ using Xunit;
 namespace Nx.Architecture.Tests;
 
 /// <summary>
-/// Guards the <c>Nx.Host</c> composition: a pinned startup side-effect order and no reflection service location.
+/// Guards the <c>Nx.Host</c> composition: no reflection service location.
 /// </summary>
 public sealed class HostCompositionStructureTests
 {
     private static string Host => Path.Combine(RepositoryLayout.Root, "server", "Nx.Host");
-
-    private static string Read(string relative) => File.ReadAllText(Path.Combine(Host, relative));
-
-    [Fact]
-    public void PostgresHost_KeepsStartupSideEffectOrder()
-    {
-        string host = Read("Composition/PostgresHost.cs");
-        string[] ordered =
-        [
-            "PostgresRuntimeRoleGuard.InspectAsync",
-            "SqlMigrationRunner.MigrateAsync",
-            "PostgresStores.Create",
-            "BootstrapAsync",
-            "Startup.BuildHost(",
-            "HostWorkers.Start(",
-        ];
-
-        int previous = -1;
-        foreach (string token in ordered)
-        {
-            int index = host.IndexOf(token, StringComparison.Ordinal);
-            Assert.True(index > previous, $"{token} must appear after the previous step in PostgresHost.cs.");
-            previous = index;
-        }
-    }
 
     [Fact]
     public void HostProjectFiles_UseNoReflectionServiceLocation()

@@ -289,9 +289,19 @@ public sealed class ZaloFriendCommandTests : IDisposable
         _ = _api.FindUserByPhoneAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new ZaloUserProfile(ProviderUid, "Lan", null));
 
         await _handler.FindAsync(this.Command(ConnectorCommandKind.FindUserByPhone, $"{{\"phone\":\"{Digits}\"}}"), CancellationToken.None);
+        _ = _api.FindUserByPhoneAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new TimeoutException($"no answer for {Digits} {ProviderUid}"));
+        ConnectorCommandRecord failedFind = this.Command(ConnectorCommandKind.FindUserByPhone, $"{{\"phone\":\"{Digits}\"}}");
+        await _handler.FindAsync(failedFind, CancellationToken.None);
         await _handler.SendAsync(this.Command(ConnectorCommandKind.SendFriendRequest, $"{{\"providerUserId\":\"{ProviderUid}\",\"greeting\":\"hello-greeting\"}}"), CancellationToken.None);
         await _handler.SendAsync(this.Command(ConnectorCommandKind.SendFriendRequest, $"{{\"providerUserId\":\"{ProviderUid}\"}}"), CancellationToken.None);
 
+        // The blocked send paused the account, so this find is refused before any provider call.
+        ConnectorCommandRecord refusedFind = this.Command(ConnectorCommandKind.FindUserByPhone, $"{{\"phone\":\"{Digits}\"}}");
+        await _handler.FindAsync(refusedFind, CancellationToken.None);
+
+        Assert.Equal(ChannelFriendRequestStatus.Failed, _friends.Row(failedFind.Id).Status);
+        Assert.Contains(_logger.Messages, m => m.Contains(refusedFind.Id.ToString(), StringComparison.Ordinal) && m.Contains("account_paused", StringComparison.Ordinal));
         Assert.NotEmpty(_logger.Messages);
         foreach (string message in _logger.Messages)
         {
@@ -712,7 +722,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             ArgumentNullException.ThrowIfNull(formatter);
-            _messages.Add(formatter(state, exception));
+            _messages.Add(formatter(state, exception) + exception);
         }
     }
 }

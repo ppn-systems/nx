@@ -94,6 +94,29 @@ public sealed class AttachmentForwardStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Clone_NonAttachmentSource_ReturnsFalse()
+    {
+        (OrganizationId organization, _, RoomId destination, MemberId member, Guid sourceId) = await this.ArrangeAsync("avatar", 2).ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE storage_object SET purpose = 1 WHERE organization_id = '{organization.Value}' AND id = '{sourceId}';").ConfigureAwait(true);
+
+        bool cloned = await _store.CloneCommittedObjectAsync(organization, new StorageObjectId(sourceId), StorageObjectId.NewVersion7(), destination, member, _db.Now).ConfigureAwait(true);
+
+        Assert.False(cloned);
+    }
+
+    [Fact]
+    public async Task ListObjectsPendingDeletion_OtherOrganization_ReturnsNothing()
+    {
+        (OrganizationId organization, _, _, _, Guid sourceId) = await this.ArrangeAsync("owner", 2).ConfigureAwait(true);
+        (OrganizationId other, _, _, _, _) = await this.ArrangeAsync("stranger", 2).ConfigureAwait(true);
+        await this.QueueAsync(organization, sourceId).ConfigureAwait(true);
+
+        IReadOnlyList<PendingObjectDeletion> due = await _store.ListObjectsPendingDeletionAsync(other, _db.Now, 10).ConfigureAwait(true);
+
+        Assert.Empty(due);
+    }
+
+    [Fact]
     public async Task ListObjectsPendingDeletion_SharedKey_ReportsBlobShared()
     {
         (OrganizationId organization, _, RoomId destination, MemberId member, Guid sourceId) = await this.ArrangeAsync("shared", 2).ConfigureAwait(true);

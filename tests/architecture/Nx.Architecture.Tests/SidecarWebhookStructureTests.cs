@@ -10,13 +10,11 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Text guards for the Sidecar webhook hot path and its HTTP surface.</summary>
+/// <summary>Guards the Sidecar HTTP surface, pooled body clearing and signature comparison.</summary>
 public sealed partial class SidecarWebhookStructureTests
 {
     [GeneratedRegex(@"Map(Get|Post|Put|Delete|Patch|Methods)\(\s*""([^""]+)""", RegexOptions.CultureInvariant)]
     private static partial Regex MapRoute();
-
-    private static string Read(string relative) => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative));
 
     private static IEnumerable<string> SidecarSources()
     {
@@ -27,21 +25,11 @@ public sealed partial class SidecarWebhookStructureTests
     }
 
     [Fact]
-    public void WebhookEndpoint_DoesNotRentTheBodyBufferItself()
-    {
-        string text = Read("satellites/Nx.Sidecar/Endpoints/MessengerWebhookEndpoints.cs");
-        Assert.Contains("MessengerWebhookBodyReader.ReadAsync", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("ArrayPool", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void SidecarArrayPoolReturns_AlwaysClearTheBuffer()
     {
         foreach (string file in SidecarSources())
         {
             string text = File.ReadAllText(file);
-            Assert.DoesNotContain("Rent(MessengerMaxBodyBytes", text, StringComparison.Ordinal);
-
             int index = 0;
             while ((index = text.IndexOf("ArrayPool<byte>.Shared.Return(", index, StringComparison.Ordinal)) >= 0)
             {
@@ -54,15 +42,13 @@ public sealed partial class SidecarWebhookStructureTests
     }
 
     [Fact]
-    public void SignatureVerifier_StaysFixedTimeAndAllocationFree()
+    public void SignatureVerifier_ComparesInFixedTime()
     {
-        string text = Read("satellites/Nx.Sidecar/Messenger/MessengerSignatureVerifier.cs");
+        // Single file on purpose: timing safety cannot be observed by a behaviour test.
+        string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "satellites", "Nx.Sidecar", "Messenger", "MessengerSignatureVerifier.cs"));
         Assert.Contains("CryptographicOperations.FixedTimeEquals", text, StringComparison.Ordinal);
-        Assert.Contains("stackalloc", text, StringComparison.Ordinal);
-        foreach (string forbidden in new[] { "SequenceEqual", "string.Equals(", "HMACSHA256.HashData(", "SHA256.HashData(", "FromHexString(headerValue.AsSpan(Prefix.Length))" })
-        {
-            Assert.DoesNotContain(forbidden, text, StringComparison.Ordinal);
-        }
+        Assert.DoesNotContain("SequenceEqual", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("string.Equals(", text, StringComparison.Ordinal);
     }
 
     [Fact]

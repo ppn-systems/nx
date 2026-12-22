@@ -3,15 +3,18 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Xunit;
 
 namespace Nx.Application.Tests;
 
-public sealed class SqlTenantIsolationGuardTests
+public sealed partial class SqlTenantIsolationGuardTests
 {
     private static readonly Dictionary<string, string> s_globalSqlAllowlist = new(StringComparer.Ordinal)
     {
@@ -73,6 +76,178 @@ public sealed class SqlTenantIsolationGuardTests
         Assert.True(
             violations.Count == 0,
             $"SQL statements missing organization_id scope or allowlist justification: {string.Join(", ", violations)}");
+    }
+
+    // The account registry is a global id-only lookup that satellites read before any organization is known.
+    private static readonly HashSet<string> s_preTenantTables = new(StringComparer.Ordinal)
+    {
+        "omni_channel_account_registry",
+    };
+
+    private const string CtidDelete =
+        "The outer DELETE only removes the ctids returned by its own subquery, which filters the same table by organization_id = $1.";
+
+    // Key: "Class.Constant|table".
+    private static readonly Dictionary<string, string> s_tenantReferenceExceptions = new(StringComparer.Ordinal)
+    {
+        ["IdentitySql.ResolveSessionByTokenHash|device_session_token_lookup"] = "Pre-authentication lookup: the organization is its result.",
+        ["DataSubjectSql.DeleteMemberFriendships|friendship"] = CtidDelete,
+        ["DataSubjectSql.DeleteMemberFriendRequests|friend_request"] = CtidDelete,
+        ["DataSubjectSql.DeleteMemberRoomInvitations|room_invitation"] = CtidDelete,
+        ["DataSubjectSql.DeleteMemberConversationLabels|conversation_label"] = CtidDelete,
+        ["DataSubjectSql.DeleteMemberNotificationOutbox|notification_outbox"] = CtidDelete,
+    };
+
+    private static readonly HashSet<string> s_notAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "where", "on", "set", "left", "right", "inner", "join", "group", "order", "limit", "for", "returning", "values",
+        "select", "using", "union", "and", "as", "cross", "lateral", "full", "do", "offset", "having", "window",
+    };
+
+    [Fact]
+    public void AllSqlConstants_EveryTenantTableReference_CarriesItsOwnOrganizationPredicate()
+    {
+        HashSet<string> tenantTables = LoadTenantTables();
+        Assert.Contains("omni_conversation_marker", tenantTables);
+        Assert.Contains("organization_unit_member", tenantTables);
+        Assert.Contains("device_session_token_lookup", tenantTables);
+
+        HashSet<string> found = new(StringComparer.Ordinal);
+        foreach (Type sqlType in typeof(PostgresOrganizationStore).Assembly.GetTypes()
+            .Where(static t => t.IsClass && t.IsAbstract && t.IsSealed && t.Name.EndsWith("Sql", StringComparison.Ordinal)))
+        {
+            foreach (FieldInfo field in sqlType.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static))
+            {
+                if (!field.IsLiteral || field.FieldType != typeof(string))
+                {
+                    continue;
+                }
+
+                string fullName = $"{sqlType.Name}.{field.Name}";
+                if (s_globalSqlAllowlist.ContainsKey(fullName))
+                {
+                    continue;
+                }
+
+                foreach (string table in UnscopedTables((string)field.GetValue(null)!, tenantTables))
+                {
+                    _ = found.Add($"{fullName}|{table}");
+                }
+            }
+        }
+
+        string[] violations = [.. found.Where(static v => !s_tenantReferenceExceptions.ContainsKey(v)).Order(StringComparer.Ordinal)];
+        Assert.True(violations.Length == 0, $"Tenant tables joined or queried without their own organization_id predicate: {string.Join(", ", violations)}");
+        string[] stale = [.. s_tenantReferenceExceptions.Keys.Where(k => !found.Contains(k))];
+        Assert.True(stale.Length == 0, $"Exceptions that no longer apply: {string.Join(", ", stale)}");
+    }
+
+    [Theory]
+    [InlineData("SELECT 1 FROM omni_conversation AS c LEFT JOIN omni_conversation_marker AS mk ON mk.conversation_id = c.id WHERE c.organization_id = $1", "omni_conversation_marker")]
+    [InlineData("SELECT 1 FROM room AS r WHERE r.organization_id = $1 AND EXISTS (SELECT 1 FROM room_member AS m WHERE m.room_id = r.id)", "room_member")]
+    public void UnscopedTables_ReferenceWithoutItsOwnPredicate_IsReported(string sql, string expected)
+    {
+        string table = Assert.Single(UnscopedTables(sql, LoadTenantTables()));
+
+        Assert.Equal(expected, table);
+    }
+
+    private static HashSet<string> LoadTenantTables()
+    {
+        Assembly assembly = typeof(PostgresOrganizationStore).Assembly;
+        StringBuilder all = new();
+        foreach (string name in assembly.GetManifestResourceNames().Where(static n => n.EndsWith(".sql", StringComparison.Ordinal)).Order(StringComparer.Ordinal))
+        {
+            using StreamReader reader = new(assembly.GetManifestResourceStream(name)!);
+            _ = all.AppendLine(reader.ReadToEnd());
+        }
+
+        string script = LineComment().Replace(all.ToString(), string.Empty);
+        HashSet<string> tables = new(StringComparer.Ordinal);
+        foreach (Match match in CreateTable().Matches(script))
+        {
+            if (OrganizationColumn().IsMatch(match.Groups[2].Value) && !s_preTenantTables.Contains(match.Groups[1].Value))
+            {
+                _ = tables.Add(match.Groups[1].Value);
+            }
+        }
+
+        foreach (Match match in RenameTable().Matches(script))
+        {
+            if (tables.Remove(match.Groups[1].Value))
+            {
+                _ = tables.Add(match.Groups[2].Value);
+            }
+        }
+
+        return tables;
+    }
+
+    private static List<string> UnscopedTables(string sql, HashSet<string> tenantTables)
+    {
+        string text = StringLiteral().Replace(LineComment().Replace(sql, string.Empty), "''");
+        List<string> scopes = [];
+        int position = 0;
+        scopes.Add(ReadScope(text, ref position, scopes));
+
+        List<string> unscoped = [];
+        foreach (string scope in scopes.SelectMany(static s => StatementSeparator().Split(s)))
+        {
+            foreach (Match match in TableReference().Matches(scope))
+            {
+                string table = match.Groups[1].Value;
+                if (!tenantTables.Contains(table))
+                {
+                    continue;
+                }
+
+                string alias = match.Groups[2].Value;
+                string column = alias.Length == 0 || s_notAliases.Contains(alias)
+                    ? $@"(?:(?<![\w.])|\b{table}\.)organization_id"
+                    : $@"\b{alias}\.organization_id";
+                string predicate = $@"{column}\b(\s*::\s*uuid)?\s*(=|IN\b)|=\s*{column}\b|\(\s*{column}\b[^()]*\)\s*(=|IN\b)";
+                if (!Regex.IsMatch(scope, predicate, RegexOptions.IgnoreCase))
+                {
+                    unscoped.Add(table);
+                }
+            }
+        }
+
+        return unscoped;
+    }
+
+    // Returns the text of one query level; every parenthesised subquery becomes its own entry in scopes.
+    private static string ReadScope(string sql, ref int position, List<string> scopes)
+    {
+        StringBuilder own = new();
+        while (position < sql.Length)
+        {
+            char c = sql[position++];
+            if (c == ')')
+            {
+                break;
+            }
+
+            if (c != '(')
+            {
+                _ = own.Append(c);
+                continue;
+            }
+
+            bool isQuery = QueryStart().IsMatch(sql[position..]);
+            string inner = ReadScope(sql, ref position, scopes);
+            if (isQuery)
+            {
+                scopes.Add(inner);
+                _ = own.Append("(subquery)");
+            }
+            else
+            {
+                _ = own.Append('(').Append(inner).Append(')');
+            }
+        }
+
+        return own.ToString();
     }
 
     [Fact]
@@ -152,6 +327,11 @@ public sealed class SqlTenantIsolationGuardTests
         }
     }
 
+    // The join to omni_routing_settings also names c.organization_id, so only the WHERE predicate binds the sweep to one organization.
+    [Fact]
+    public void ListEscalationCandidates_FiltersConversationsByTheCallersOrganization()
+        => Assert.Contains("WHERE c.organization_id = $1", RoutingSql.ListEscalationCandidates, StringComparison.Ordinal);
+
     [Fact]
     public void OmniRoutingStatements_AreScopedByOrganizationAndNotAllowlistedExceptTheLockKey()
     {
@@ -210,4 +390,28 @@ public sealed class SqlTenantIsolationGuardTests
             }
         }
     }
+
+    [GeneratedRegex(@"\b(?:FROM|JOIN|UPDATE|USING)\s+(?:ONLY\s+)?(\w+)(?:\s+(?:AS\s+)?(\w+))?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TableReference();
+
+    [GeneratedRegex(@"--[^\n]*", RegexOptions.CultureInvariant)]
+    private static partial Regex LineComment();
+
+    [GeneratedRegex(@"CREATE TABLE (?:IF NOT EXISTS )?(\w+)\s*\((.*?)\n\s*\)[^;]*;", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
+    private static partial Regex CreateTable();
+
+    [GeneratedRegex(@"\borganization_id\b", RegexOptions.CultureInvariant)]
+    private static partial Regex OrganizationColumn();
+
+    [GeneratedRegex(@"ALTER TABLE (?:IF EXISTS )?(\w+)\s+RENAME TO (\w+)", RegexOptions.CultureInvariant)]
+    private static partial Regex RenameTable();
+
+    [GeneratedRegex(@"'(?:[^']|'')*'", RegexOptions.CultureInvariant)]
+    private static partial Regex StringLiteral();
+
+    [GeneratedRegex(@";|\bUNION(?:\s+ALL)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex StatementSeparator();
+
+    [GeneratedRegex(@"^\s*(SELECT|WITH|DELETE|UPDATE|INSERT)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex QueryStart();
 }

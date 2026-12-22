@@ -67,6 +67,14 @@ public sealed class SessionScriptTests
     }
 
     [Fact]
+    public void ServerKey_IsWrittenOnlyBySetServerKey()
+    {
+        string outside = Script.Replace(Body(Script, "setServerKey: function"), string.Empty, StringComparison.Ordinal);
+
+        Assert.DoesNotContain("set(local(), SERVER_KEY_PREFIX", outside, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Clear_DoesNotRemoveServerKey()
     {
         string clear = Body(Script, "clear: function");
