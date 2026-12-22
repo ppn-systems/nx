@@ -1,0 +1,179 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Conversations;
+
+namespace Nx.UI.ViewModels.Workspace.Rooms;
+
+/// <summary>
+/// The quick-assign label toggles of the active room: personal labels for an internal room, organization tags for a
+/// customer conversation.
+/// </summary>
+public sealed class RoomQuickLabelsViewModel
+{
+    private readonly IWorkspaceSession _session;
+    private readonly Func<ConversationRoomItem?> _activeRoom;
+    private readonly ConversationLabelManagerViewModel _labels;
+    private readonly ConversationLabelManagerViewModel _omnichannelLabels;
+    private readonly Func<bool> _canHandleOmnichannel;
+    private readonly Action _clearOmnichannelError;
+    private readonly Action _refuseOmnichannel;
+    private readonly Action<OpStatus> _failOmnichannelSave;
+
+    /// <summary>Initializes a new <see cref="RoomQuickLabelsViewModel"/>.</summary>
+    /// <param name="session">Stores the labels of a room.</param>
+    /// <param name="activeRoom">Returns the open room, if any.</param>
+    /// <param name="labels">The personal labels.</param>
+    /// <param name="omnichannelLabels">The organization tags of customer conversations.</param>
+    /// <param name="canHandleOmnichannel">True when the member may handle customer conversations.</param>
+    /// <param name="clearOmnichannelError">Clears the omnichannel error notice.</param>
+    /// <param name="refuseOmnichannel">Shows that the member may not change the tags.</param>
+    /// <param name="failOmnichannelSave">Shows that saving the tags failed.</param>
+    public RoomQuickLabelsViewModel(
+        IWorkspaceSession session,
+        Func<ConversationRoomItem?> activeRoom,
+        ConversationLabelManagerViewModel labels,
+        ConversationLabelManagerViewModel omnichannelLabels,
+        Func<bool> canHandleOmnichannel,
+        Action clearOmnichannelError,
+        Action refuseOmnichannel,
+        Action<OpStatus> failOmnichannelSave)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(activeRoom);
+        ArgumentNullException.ThrowIfNull(labels);
+        ArgumentNullException.ThrowIfNull(omnichannelLabels);
+        ArgumentNullException.ThrowIfNull(canHandleOmnichannel);
+        ArgumentNullException.ThrowIfNull(clearOmnichannelError);
+        ArgumentNullException.ThrowIfNull(refuseOmnichannel);
+        ArgumentNullException.ThrowIfNull(failOmnichannelSave);
+
+        _session = session;
+        _activeRoom = activeRoom;
+        _labels = labels;
+        _omnichannelLabels = omnichannelLabels;
+        _canHandleOmnichannel = canHandleOmnichannel;
+        _clearOmnichannelError = clearOmnichannelError;
+        _refuseOmnichannel = refuseOmnichannel;
+        _failOmnichannelSave = failOmnichannelSave;
+    }
+
+    /// <summary>One toggle for each label that fits the room.</summary>
+    public ObservableRangeList<QuickLabelAssignmentItemViewModel> Items { get; } = [];
+
+    /// <summary>Builds the toggles of <paramref name="room"/>.</summary>
+    public void Rebuild(ConversationRoomItem room)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        ConversationLabelManagerViewModel manager = room.Section == WorkspaceSection.Omnichannel
+            ? _omnichannelLabels
+            : _labels;
+
+        List<QuickLabelAssignmentItemViewModel> allOptions = new(manager.Items.Count);
+        for (int i = 0; i < manager.Items.Count; i++)
+        {
+            ConversationLabelOptionViewModel label = manager.Items[i];
+            bool assigned = ContainsGuid(label.RoomIds, room.RoomId);
+            allOptions.Add(new QuickLabelAssignmentItemViewModel(
+                label.LabelId,
+                label.Name,
+                label.ColorIndex,
+                assigned,
+                this.ToggleAsync));
+        }
+
+        this.Items.ReplaceAll(allOptions);
+    }
+
+    private static bool ContainsGuid(IReadOnlyList<Guid> list, Guid target)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (list[i] == target)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private async Task ToggleAsync(Guid labelId)
+    {
+        ConversationRoomItem? room = _activeRoom();
+        if (room is null)
+        {
+            return;
+        }
+
+        bool isOmnichannel = room.Section == WorkspaceSection.Omnichannel;
+        if (isOmnichannel && !_canHandleOmnichannel())
+        {
+            _refuseOmnichannel();
+            this.Rebuild(room);
+            return;
+        }
+
+        List<Guid> assignedIds = [];
+        List<(QuickLabelAssignmentItemViewModel Item, bool WasAssigned)> previous = new(this.Items.Count);
+        for (int i = 0; i < this.Items.Count; i++)
+        {
+            QuickLabelAssignmentItemViewModel item = this.Items[i];
+            previous.Add((item, item.IsAssigned));
+            if (item.LabelId == labelId)
+            {
+                item.IsAssigned = !item.IsAssigned;
+            }
+
+            if (item.IsAssigned)
+            {
+                assignedIds.Add(item.LabelId);
+            }
+        }
+
+        if (isOmnichannel)
+        {
+            _clearOmnichannelError();
+            OpStatus status = await _session.SetOmnichannelRoomLabelsAsync(room.RoomId, assignedIds).ConfigureAwait(true);
+            if (status == OpStatus.Ok)
+            {
+                IReadOnlyList<ConversationLabelItem> refreshed = await _session.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
+                _omnichannelLabels.ApplyLabels(refreshed);
+            }
+            else
+            {
+                RestoreAssignments(previous);
+                _failOmnichannelSave(status);
+            }
+        }
+        else
+        {
+            OpStatus status = ComposerLimits.SelectionFits(assignedIds.Count, ComposerLimits.MaxLabelsPerRoom) ? await _session.SetRoomLabelsAsync(room.RoomId, assignedIds).ConfigureAwait(true) : OpStatus.Invalid;
+            if (status == OpStatus.Ok)
+            {
+                IReadOnlyList<ConversationLabelItem> refreshed = await _session.LoadLabelsAsync().ConfigureAwait(true);
+                _labels.ApplyLabels(refreshed);
+            }
+            else
+            {
+                RestoreAssignments(previous);
+            }
+        }
+    }
+
+    private static void RestoreAssignments(List<(QuickLabelAssignmentItemViewModel Item, bool WasAssigned)> previous)
+    {
+        for (int i = 0; i < previous.Count; i++)
+        {
+            previous[i].Item.IsAssigned = previous[i].WasAssigned;
+        }
+    }
+}

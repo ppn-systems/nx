@@ -17,6 +17,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -122,7 +123,7 @@ public sealed class ChatReadPathCostIntegrationTests : IAsyncLifetime
         RecordingPresence notifier = new();
         RoomPresenceService presence = new(_db.Rooms, _db.RoomAccess, _db.Identity.Members, notifier);
         RoomMessagingService messaging = new(
-            _db.RoomAccess, _db.Timeline, _db.Identity.Members, new SendPathHarness.NoopNotifier(), _db.Time, NullLogger.Instance, null, _db.Precheck, notifier);
+            _db.RoomAccess, _db.Timeline, _db.Identity.Members, new SendPathHarness.NoopNotifier(), _db.Time, NullLogger.Instance, new InMemoryStorageObjectStore(), _db.Precheck, notifier);
 
         foreach (bool enabled in new[] { true, false, true })
         {

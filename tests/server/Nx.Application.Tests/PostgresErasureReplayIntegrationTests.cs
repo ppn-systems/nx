@@ -44,7 +44,7 @@ public sealed class PostgresErasureReplayIntegrationTests : IAsyncLifetime
 
     /// <summary>Loads backup.sh as the service runs it and stands a directory in for the bucket.</summary>
     private const string BackupShell = """
-        export NX_BACKUP_SOURCE_ONLY=1 NX_BACKUP_S3_BUCKET=bucket
+        export NX_BACKUP_SOURCE_ONLY=1 NX_BACKUP_S3_BUCKET=bucket NX_BACKUP_SPOOL=/tmp/spool
         export NX_BACKUP_AGE_RECIPIENT="$(age-keygen -y /tmp/age.key)"
         . /usr/local/bin/backup.sh
         s3cli() {
@@ -86,7 +86,10 @@ public sealed class PostgresErasureReplayIntegrationTests : IAsyncLifetime
             builder = builder.WithImage(image);
         }
 
+        // This container also serves PostgreSQL, so it runs as the base image's `postgres` user: initdb needs a passwd
+        // entry and its own data directory. The service user is covered by tests/deploy/identity-volume.test.sh.
         _container = builder
+            .WithCreateParameterModifier(parameters => parameters.User = "postgres")
             .WithEntrypoint("docker-entrypoint.sh")
             .WithCommand("postgres")
             .WithEnvironment("POSTGRES_USER", "nx")

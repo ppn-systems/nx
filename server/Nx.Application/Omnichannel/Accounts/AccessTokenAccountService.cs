@@ -25,22 +25,23 @@ namespace Nx.Application.Omnichannel.Accounts;
 public sealed class AccessTokenAccountService : IAccessTokenAccountService
 {
     private readonly IChannelAccountStore _accounts;
-    private readonly IAccessTokenAccountStore? _tokenAccounts;
+    private readonly IAccessTokenAccountStore _tokenAccounts;
     private readonly IPageTokenProtector? _protector;
     private readonly CallerAccessGuard _guard;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
-    /// <summary>Initializes a new <see cref="AccessTokenAccountService"/>; a <see langword="null"/> protector or store makes connect unavailable.</summary>
+    /// <summary>Initializes a new <see cref="AccessTokenAccountService"/>; a <see langword="null"/> protector (no Messenger key) makes connect unavailable.</summary>
     public AccessTokenAccountService(
         IChannelAccountStore accounts,
-        IAccessTokenAccountStore? tokenAccounts,
+        IAccessTokenAccountStore tokenAccounts,
         IPageTokenProtector? protector,
         CallerAccessGuard guard,
         TimeProvider time,
         ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(tokenAccounts);
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
@@ -75,7 +76,7 @@ public sealed class AccessTokenAccountService : IAccessTokenAccountService
             return OpStatus.Invalid;
         }
 
-        if (_protector is null || _tokenAccounts is null)
+        if (_protector is null)
         {
             _logger.PageTokenKeyUnavailable();
             return OpStatus.Unavailable;

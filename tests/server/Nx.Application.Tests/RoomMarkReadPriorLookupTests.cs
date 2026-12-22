@@ -53,7 +53,7 @@ public sealed class RoomMarkReadPriorLookupTests
             _realtime,
             _time,
             NullLogger.Instance,
-            null,
+            new InMemoryStorageObjectStore(),
             new InMemorySendPrecheckStore(_chat, _chat, _identity),
             _presence);
     }
@@ -98,7 +98,7 @@ public sealed class RoomMarkReadPriorLookupTests
             _realtime,
             _time,
             NullLogger.Instance,
-            null,
+            new InMemoryStorageObjectStore(),
             new InMemorySendPrecheckStore(_chat, _chat, _identity),
             _presence);
 

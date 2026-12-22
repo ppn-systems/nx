@@ -74,7 +74,7 @@ public sealed class StorageAndManagementTests
             _identityStore,
             _ticketSigner,
             _time,
-            "http://127.0.0.1:8080");
+            "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
 
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
         RequestContext malloryCtx = CreateContext(_organizationB, _malloryB, OrganizationRole.Owner, 201);
@@ -115,7 +115,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task StorageService_RequestDownload_DataExportPurpose_IsNotFound()
     {
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
         StorageObjectId id = StorageObjectId.NewVersion7();
         await _storageStore.CreatePendingObjectAsync(
@@ -143,7 +143,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task StorageService_RequestUpload_DataExportPurpose_IsInvalid()
     {
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
 
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
@@ -164,7 +164,7 @@ public sealed class StorageAndManagementTests
             _identityStore,
             _realtime,
             _time,
-            _storageStore);
+            _storageStore, new InMemoryPushDeviceRegistry());
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
 
         UpdateOwnProfileCommand cmd = new()
@@ -301,7 +301,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task MemberAccountService_RejectsOmniMediaAsAvatarOrCover()
     {
-        MemberAccountService accounts = new(_identityStore, _identityStore, _identityStore, _identityStore, _realtime, _time, _storageStore);
+        MemberAccountService accounts = new(_identityStore, _identityStore, _identityStore, _identityStore, _realtime, _time, _storageStore, new InMemoryPushDeviceRegistry());
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
         StorageObjectId media = await this.SeedCommittedOmniMediaAsync().ConfigureAwait(true);
 
@@ -347,7 +347,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task StorageService_OmniMediaUpload_IsRefusedForEveryone()
     {
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
 
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
@@ -362,7 +362,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task StorageService_RoomlessChatAttachment_RequiresTheOmnichannelHandlePermission()
     {
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
         RequestObjectUploadCommand command = new() { Purpose = StorageObjectPurpose.ChatAttachment, OriginalFileName = "a.png", ContentType = "image/png", SizeBytes = 10 };
 
         RequestObjectUploadOutcome allowed = await storage
@@ -394,8 +394,7 @@ public sealed class StorageAndManagementTests
             resetCycle: false,
             _alice).ConfigureAwait(true);
         StorageService storage = new(
-            _storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni, routing));
-        StorageService withoutAccess = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
+            _storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni, routing), null);
         MemberId stranger = MemberId.NewVersion7();
         this.SeedMember(_organizationA, stranger, "Stranger", OrganizationRole.Member);
 
@@ -408,9 +407,6 @@ public sealed class StorageAndManagementTests
         RequestObjectDownloadOutcome otherOrganization = await storage
             .RequestDownloadAsync(WithPermissions(_organizationB, _malloryB, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo)
             .ConfigureAwait(true);
-        RequestObjectDownloadOutcome notWired = await withoutAccess
-            .RequestDownloadAsync(WithPermissions(_organizationA, _bob, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo)
-            .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, assignee.Status);
         Assert.Equal("image/png", assignee.ContentType);
@@ -418,7 +414,6 @@ public sealed class StorageAndManagementTests
         Assert.Equal(OpStatus.Ok, supervisor.Status);
         Assert.Equal(OpStatus.NotFound, noReadPermission.Status);
         Assert.Equal(OpStatus.NotFound, otherOrganization.Status);
-        Assert.Equal(OpStatus.NotFound, notWired.Status);
     }
 
     [Fact]
@@ -428,7 +423,7 @@ public sealed class StorageAndManagementTests
         StorageObjectId orphan = StorageObjectId.NewVersion7();
         omni.SeedMediaObject(this.NewOmniMedia(orphan));
         StorageService storage = new(
-            _storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni, new InMemoryRoutingStore(omni, _time)));
+            _storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni, new InMemoryRoutingStore(omni, _time)), null);
 
         RequestObjectDownloadOutcome outcome = await storage
             .RequestDownloadAsync(WithPermissions(_organizationA, _bob, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan)

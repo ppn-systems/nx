@@ -68,14 +68,21 @@ internal static class OmnichannelComposition
         new EventId(2211, "PageTokenKeyMalformed"),
         "NX_PAGE_TOKEN_KEY is set but is not the base64 of exactly 32 bytes: connecting accounts linked by access token is unavailable.");
 
+    private static readonly Action<ILogger, Exception?> s_pageTokenKeyMissing = LoggerMessage.Define(
+        LogLevel.Information,
+        new EventId(2230, "PageTokenKeyMissing"),
+        "NX_PAGE_TOKEN_KEY is not set: connecting accounts linked by access token is unavailable.");
+
     /// <summary>
     /// Builds the Page token protector from the base64 master key. Returns <see langword="null"/> when the key is absent or
-    /// malformed (connect then answers <c>Unavailable</c>); a malformed value logs one warning without the value.
+    /// malformed (connect then answers <c>Unavailable</c>) and logs that once, without the value.
     /// </summary>
-    internal static IPageTokenProtector? CreatePageTokenProtector(string? base64Key, ILogger? logger = null)
+    internal static IPageTokenProtector? CreatePageTokenProtector(string? base64Key, ILogger logger)
     {
+        ArgumentNullException.ThrowIfNull(logger);
         if (string.IsNullOrWhiteSpace(base64Key))
         {
+            s_pageTokenKeyMissing(logger, null);
             return null;
         }
 
@@ -84,11 +91,7 @@ internal static class OmnichannelComposition
             return protector;
         }
 
-        if (logger is not null)
-        {
-            s_pageTokenKeyMalformed(logger, null);
-        }
-
+        s_pageTokenKeyMalformed(logger, null);
         return null;
     }
 
@@ -100,8 +103,8 @@ internal static class OmnichannelComposition
         TimeProvider time,
         ILogger<OmnichannelService> logger,
         RoutingStores routing,
-        IPageTokenProtector? pageTokens = null,
-        IAccessTokenAccountStore? tokenAccountStore = null)
+        IPageTokenProtector? pageTokens,
+        IAccessTokenAccountStore tokenAccountStore)
     {
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(routing);

@@ -51,8 +51,8 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         TimeProvider time,
         TimeSpan sweepInterval,
         ILogger logger,
-        IRoutingService? routing = null,
-        IInboxQueryStore? inbox = null)
+        IRoutingService routing,
+        IInboxQueryStore inbox)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(inboundEvents);
@@ -69,7 +69,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         _time = time;
         _sweepInterval = sweepInterval;
         _logger = logger;
-        _processor = new InboundEventProcessor(inboundEvents, new InboundEventApplier(inboundMessages, media, time, logger), logger, new InboundMessageFanOut(conversations, messages, realtime, logger, routing, inbox));
+        _processor = new InboundEventProcessor(inboundEvents, new InboundEventApplier(inboundMessages, media, time, logger), logger, new InboundMessageFanOut(conversations, messages, realtime, logger, routing, inbox), InboundRetryPolicy.Default);
     }
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled.</summary>

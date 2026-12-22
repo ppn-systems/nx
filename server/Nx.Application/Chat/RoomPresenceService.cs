@@ -18,24 +18,25 @@ namespace Nx.Application.Chat;
 
 /// <summary>
 /// Ephemeral typing fan-out and read-position queries. Holds no state: typing is never persisted and receivers expire entries themselves.
-/// Without a notifier no signal is published; the organization's chat-receipt setting comes with the guard read.
+/// The organization's chat-receipt setting comes with the guard read; when it is off, nothing is published or exposed.
 /// </summary>
 public sealed class RoomPresenceService : IRoomPresenceService
 {
     private readonly IRoomStore _roomStore;
     private readonly IRoomAccessStore _roomAccessStore;
     private readonly IMemberDirectoryReader _memberDirectory;
-    private readonly IRoomPresenceNotifier? _notifier;
+    private readonly IRoomPresenceNotifier _notifier;
 
     /// <summary>Initializes a new <see cref="RoomPresenceService"/>.</summary>
     public RoomPresenceService(
         IRoomStore roomStore,
         IRoomAccessStore roomAccessStore,
         IMemberDirectoryReader memberDirectory,
-        IRoomPresenceNotifier? notifier)
+        IRoomPresenceNotifier notifier)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
+        ArgumentNullException.ThrowIfNull(notifier);
 
         _roomStore = roomStore;
         _roomAccessStore = roomAccessStore;
@@ -66,7 +67,7 @@ public sealed class RoomPresenceService : IRoomPresenceService
             return OpStatus.Ok;
         }
 
-        if (_notifier is null || !access.ChatReceiptsEnabled)
+        if (!access.ChatReceiptsEnabled)
         {
             return OpStatus.Ok;
         }

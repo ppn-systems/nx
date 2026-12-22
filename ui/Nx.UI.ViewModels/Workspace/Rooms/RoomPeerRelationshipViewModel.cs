@@ -1,0 +1,189 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+
+namespace Nx.UI.ViewModels.Workspace.Rooms;
+
+/// <summary>
+/// The relationship with the other person of the active internal 1-1 chat: the friend request state and the stranger banner
+/// with its actions.
+/// </summary>
+public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
+{
+    private readonly IWorkspaceSession _session;
+    private readonly LocalizationService _loc;
+    private readonly Func<ConversationRoomItem?> _activeRoom;
+    private readonly Func<bool> _isDirectChatOpen;
+    private readonly Func<Guid, (ContactRelationshipKind Kind, Guid? RequestId)> _getRelationship;
+    private readonly Func<CancellationToken, Task> _refreshContacts;
+    private bool _messageBlocked;
+    private Guid? _pendingRequestId;
+
+    /// <summary>Initializes a new <see cref="RoomPeerRelationshipViewModel"/>.</summary>
+    /// <param name="session">Sends, answers and cancels friend requests.</param>
+    /// <param name="localization">Banner texts and the default greeting.</param>
+    /// <param name="activeRoom">Returns the open room, if any.</param>
+    /// <param name="isDirectChatOpen">True while the open room is an internal 1-1 chat.</param>
+    /// <param name="getRelationship">Returns the relationship with a member and the pending request, if any.</param>
+    /// <param name="refreshContacts">Reloads the contacts after a friend request changed.</param>
+    public RoomPeerRelationshipViewModel(
+        IWorkspaceSession session,
+        LocalizationService localization,
+        Func<ConversationRoomItem?> activeRoom,
+        Func<bool> isDirectChatOpen,
+        Func<Guid, (ContactRelationshipKind Kind, Guid? RequestId)> getRelationship,
+        Func<CancellationToken, Task> refreshContacts)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(activeRoom);
+        ArgumentNullException.ThrowIfNull(isDirectChatOpen);
+        ArgumentNullException.ThrowIfNull(getRelationship);
+        ArgumentNullException.ThrowIfNull(refreshContacts);
+
+        _session = session;
+        _loc = localization;
+        _activeRoom = activeRoom;
+        _isDirectChatOpen = isDirectChatOpen;
+        _getRelationship = getRelationship;
+        _refreshContacts = refreshContacts;
+    }
+
+    /// <summary>Relationship state of the active 1-1 direct conversation peer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStrangerBanner))]
+    [NotifyPropertyChangedFor(nameof(IsActivePeerUnconnected))]
+    [NotifyPropertyChangedFor(nameof(IsActivePeerPendingIncoming))]
+    [NotifyPropertyChangedFor(nameof(IsActivePeerPendingOutgoing))]
+    [NotifyPropertyChangedFor(nameof(StrangerBannerText))]
+    public partial ContactRelationshipKind ActivePeerRelationship { get; set; } = ContactRelationshipKind.Friend;
+
+    /// <summary>True when the active room is an internal 1-1 direct chat with a non-friend colleague.</summary>
+    public bool ShowStrangerBanner
+        => _isDirectChatOpen() && this.ActivePeerRelationship != ContactRelationshipKind.Friend;
+
+    /// <summary>True when the active stranger has no pending friend request.</summary>
+    public bool IsActivePeerUnconnected => this.ActivePeerRelationship == ContactRelationshipKind.None;
+
+    /// <summary>True when the active stranger sent us a pending friend request.</summary>
+    public bool IsActivePeerPendingIncoming => this.ActivePeerRelationship == ContactRelationshipKind.PendingIncoming;
+
+    /// <summary>True when we already sent a pending friend request to the active stranger.</summary>
+    public bool IsActivePeerPendingOutgoing => this.ActivePeerRelationship == ContactRelationshipKind.PendingOutgoing;
+
+    /// <summary>Localized banner message for the active 1-1 stranger conversation.</summary>
+    public string StrangerBannerText
+        => _messageBlocked
+            ? _loc.StrangerMessageBlockedNotice
+            : this.ActivePeerRelationship switch
+            {
+                ContactRelationshipKind.PendingIncoming => _loc.StrangerBannerIncomingRequest,
+                ContactRelationshipKind.PendingOutgoing => _loc.StrangerBannerOutgoingRequest,
+                ContactRelationshipKind.Friend or ContactRelationshipKind.None or _ => _loc.StrangerBannerNotInContacts,
+            };
+
+    /// <summary>Reads the relationship of the open room again and clears the refused-message notice.</summary>
+    public void Refresh()
+    {
+        _messageBlocked = false;
+        ConversationRoomItem? room = _activeRoom();
+        if (room is null || room.Kind != ConversationKind.Direct || room.Section != WorkspaceSection.InternalChat)
+        {
+            _pendingRequestId = null;
+            this.ActivePeerRelationship = ContactRelationshipKind.Friend;
+            return;
+        }
+
+        (ContactRelationshipKind relationship, Guid? requestId) = _getRelationship(room.PeerMemberId);
+        _pendingRequestId = requestId;
+        this.ActivePeerRelationship = relationship;
+        this.OnPropertyChanged(nameof(this.ShowStrangerBanner));
+        this.OnPropertyChanged(nameof(this.StrangerBannerText));
+    }
+
+    /// <summary>Records that the server refused a message to a stranger.</summary>
+    public void MarkMessageBlocked()
+    {
+        _messageBlocked = true;
+        this.OnPropertyChanged(nameof(this.StrangerBannerText));
+    }
+
+    /// <summary>Raises the localized banner text again.</summary>
+    internal void NotifyLocaleChanged() => this.OnPropertyChanged(nameof(this.StrangerBannerText));
+
+    /// <summary>Sends a friend request; an empty greeting is replaced by the default one.</summary>
+    internal async Task SendFriendRequestToPeerAsync(
+        Guid targetMemberId,
+        string? greeting,
+        string source,
+        CancellationToken ct = default)
+    {
+        string effectiveGreeting = string.IsNullOrWhiteSpace(greeting)
+            ? _loc.Format("ContactsDefaultGreetingFormat", _session.Account.DisplayName)
+            : greeting.Trim();
+
+        (OpStatus status, _, _) = await _session
+            .SendFriendRequestAsync(targetMemberId, effectiveGreeting, source, ct)
+            .ConfigureAwait(true);
+
+        await this.RefreshContactsAfterAsync(status, ct).ConfigureAwait(true);
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task SendStrangerFriendRequestAsync(CancellationToken ct)
+    {
+        ConversationRoomItem? room = _activeRoom();
+        if (room is null || room.Kind != ConversationKind.Direct || room.PeerMemberId == Guid.Empty)
+        {
+            return;
+        }
+
+        await this.SendFriendRequestToPeerAsync(room.PeerMemberId, greeting: null, "chat", ct).ConfigureAwait(true);
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private Task AcceptStrangerRequestAsync(CancellationToken ct) => this.RespondAsync(accept: true, ct);
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private Task RejectStrangerRequestAsync(CancellationToken ct) => this.RespondAsync(accept: false, ct);
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task CancelStrangerRequestAsync(CancellationToken ct)
+    {
+        if (_pendingRequestId is not { } requestId)
+        {
+            return;
+        }
+
+        OpStatus status = await _session.CancelFriendRequestAsync(requestId, ct).ConfigureAwait(true);
+        await this.RefreshContactsAfterAsync(status, ct).ConfigureAwait(true);
+    }
+
+    private async Task RespondAsync(bool accept, CancellationToken ct)
+    {
+        if (_pendingRequestId is not { } requestId)
+        {
+            return;
+        }
+
+        OpStatus status = await _session.RespondFriendRequestAsync(requestId, accept, ct).ConfigureAwait(true);
+        await this.RefreshContactsAfterAsync(status, ct).ConfigureAwait(true);
+    }
+
+    private async Task RefreshContactsAfterAsync(OpStatus status, CancellationToken ct)
+    {
+        if (status == OpStatus.Ok)
+        {
+            await _refreshContacts(ct).ConfigureAwait(true);
+        }
+    }
+}

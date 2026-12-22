@@ -83,7 +83,7 @@ public sealed class StandaloneAuthAndRbacTests
         InMemoryIdentityStore store = new();
         RecordingRealtimePublisher realtime = new();
         MemberPermissionResolver permissionResolver = new(store, store, store, realtime, time);
-        MemberAccountService accounts = new(store, store, store, store, realtime, time);
+        MemberAccountService accounts = new(store, store, store, store, realtime, time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
         IdentitySessionService identity = new(
             store,
             store,
@@ -92,7 +92,7 @@ public sealed class StandaloneAuthAndRbacTests
             permissionResolver,
             realtime,
             time,
-            NullLogger<IdentitySessionService>.Instance);
+            NullLogger<IdentitySessionService>.Instance, new InMemoryPushDeviceRegistry(), store);
 
         ServerBootstrapService bootstrap = new(store, store, store, store, time);
         (OrganizationId organizationId, MemberId ownerId) = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
@@ -257,7 +257,7 @@ public sealed class StandaloneAuthAndRbacTests
         MemberPermissionResolver permissionResolver = new(store, store, store, realtime, time);
         OrganizationRbacService rbac = new(store, store, permissionResolver, realtime, time);
         ServerBootstrapService bootstrap = new(store, store, store, store, time);
-        MemberAccountService accounts = new(store, store, store, store, realtime, time);
+        MemberAccountService accounts = new(store, store, store, store, realtime, time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
 
         (OrganizationId organizationId, MemberId ownerId) = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
         {
@@ -410,7 +410,7 @@ public sealed class StandaloneAuthAndRbacTests
         MemberPermissionResolver permissionResolver = new(store, store, store, realtime, time);
         OrganizationRbacService rbac = new(store, store, permissionResolver, realtime, time);
         ServerBootstrapService bootstrap = new(store, store, store, store, time);
-        MemberAccountService accounts = new(store, store, store, store, realtime, time);
+        MemberAccountService accounts = new(store, store, store, store, realtime, time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
 
         (OrganizationId organizationId, MemberId ownerId) = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
         {

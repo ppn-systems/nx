@@ -22,6 +22,8 @@ internal static class ChatRoomServiceComposer
         IStorageObjectStore? storageStore = null,
         IRoomPresenceNotifier? presence = null)
     {
+        storageStore ??= new InMemoryStorageObjectStore();
+        presence ??= new SilentPresenceNotifier();
         RoomCreationService creation = new(chatStore, memberDirectory, realtime, realtime, time, NullLogger.Instance);
         RoomMembershipService membership = new(chatStore, chatStore, memberDirectory, realtime, realtime, time, chatStore);
         ConnectionRoomBinder binder = new(chatStore, realtime);

@@ -125,14 +125,6 @@ public sealed class RoomInvitationAcceptServiceTests
     }
 
     [Fact]
-    public async Task Accept_PreferenceStoreNull_DoesNotThrow()
-    {
-        Fixture f = Fixture.Create(Fixture.Accepted(memberAdded: true, allowHistory: false, lastSeq: 5, metaVer: 1), withPreferences: false);
-
-        Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
-    }
-
-    [Fact]
     public async Task Accept_InviterEmpty_PublishesUpdatedToCallerOnly()
     {
         RoomInvitationAcceptResult result = Fixture.Accepted(memberAdded: true, allowHistory: true, lastSeq: 1, metaVer: 1) with { InviterId = MemberId.Empty };
@@ -172,7 +164,7 @@ public sealed class RoomInvitationAcceptServiceTests
 
         IRealtimeGroupManager groups = Substitute.For<IRealtimeGroupManager>();
         _ = groups.AddMemberToRoomGroupAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("group down")));
-        RoomInvitationService service = new(chat, chat, chat, Fixture.ActiveDirectory(), groups, new RecordingNotifier(), time);
+        RoomInvitationService service = new(chat, chat, chat, Fixture.ActiveDirectory(), groups, new RecordingNotifier(), time, chat);
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.RespondRoomInvitationAsync(Fixture.Ctx(), invitationId, accept: true)).ConfigureAwait(true);
@@ -285,7 +277,7 @@ public sealed class RoomInvitationAcceptServiceTests
             return directory;
         }
 
-        public static Fixture Create(RoomInvitationAcceptResult result, bool withPreferences = true, MemberStatus callerStatus = MemberStatus.Active)
+        public static Fixture Create(RoomInvitationAcceptResult result, MemberStatus callerStatus = MemberStatus.Active)
         {
             ScriptedInvitationStore store = new(result);
             IRoomStore rooms = Substitute.For<IRoomStore>();
@@ -300,7 +292,7 @@ public sealed class RoomInvitationAcceptServiceTests
                 groups,
                 notifier,
                 new FakeTimeProvider(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero)),
-                withPreferences ? preferences : null);
+                preferences);
             return new Fixture { Service = service, Store = store, Rooms = rooms, Preferences = preferences, Groups = groups, Notifier = notifier };
         }
 

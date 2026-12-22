@@ -124,22 +124,22 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 // Select Anh Tuan Kiet and toggle "VIP" via QuickRoomLabels (header label picker).
                 ConversationListItemViewModel fbConv = vm.ConversationList.Conversations.First(c => c.ChannelBadgeText == "M");
                 await vm.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
-                int initialAssigned = vm.Room.QuickRoomLabels.Count(q => q.IsAssigned);
+                int initialAssigned = vm.Room.QuickLabels.Items.Count(q => q.IsAssigned);
 
-                QuickLabelAssignmentItemViewModel vipToggle = vm.Room.QuickRoomLabels.First(q => q.Name == "VIP");
+                QuickLabelAssignmentItemViewModel vipToggle = vm.Room.QuickLabels.Items.First(q => q.Name == "VIP");
                 Assert.False(vipToggle.IsAssigned);
                 await vipToggle.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
 
                 // Verify QuickRoomLabels, OmnichannelLabels, and sidebar list row all synced.
-                Assert.Equal(initialAssigned + 1, vm.Room.QuickRoomLabels.Count(q => q.IsAssigned));
-                Assert.True(vm.Room.QuickRoomLabels.First(q => q.Name == "VIP").IsAssigned);
+                Assert.Equal(initialAssigned + 1, vm.Room.QuickLabels.Items.Count(q => q.IsAssigned));
+                Assert.True(vm.Room.QuickLabels.Items.First(q => q.Name == "VIP").IsAssigned);
                 Assert.Contains(fbConv.RoomId, vm.ConversationList.OmnichannelLabels.Items.First(l => l.Name == "VIP").RoomIds);
 
                 // Create a brand new organization label via ActiveLabels -> immediately appears in QuickRoomLabels.
                 vm.ConversationList.ActiveLabels.StartCreateLabelCommand.Execute(null);
                 vm.ConversationList.ActiveLabels.DraftName = "Enterprise Plus";
                 await vm.ConversationList.ActiveLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Contains(vm.Room.QuickRoomLabels, q => q.Name == "Enterprise Plus");
+                Assert.Contains(vm.Room.QuickLabels.Items, q => q.Name == "Enterprise Plus");
 
                 // Filtering by VIP shows both Omnichannel customers.
                 vm.ConversationList.OmnichannelLabels.Items.First(l => l.Name == "VIP").IsFilterChecked = true;

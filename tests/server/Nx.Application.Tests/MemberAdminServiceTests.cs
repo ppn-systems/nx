@@ -517,7 +517,7 @@ public sealed class MemberAdminServiceTests
                 }).ConfigureAwait(false);
 
             MemberPermissionResolver resolver = new(store, store, store, realtime, time);
-            MemberAdminService service = new(store, store, store, resolver, realtime, time, pushDevices);
+            MemberAdminService service = new(store, store, store, resolver, realtime, time, pushDevices ?? new InMemoryPushDeviceRegistry(), new InMemoryDataSubjectStore());
             Fixture fixture = new(store, service, realtime, default);
             RequestContext owner = await fixture.ContextForAsync(organizationId, ownerId, SystemRoleCatalog.OwnerSlug).ConfigureAwait(false);
             return new Fixture(store, service, realtime, owner);

@@ -34,7 +34,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly MessageAttachmentResolver _attachments;
     private readonly IRoomSendPrecheckStore _sendPrecheckStore;
-    private readonly IRoomPresenceNotifier? _presence;
+    private readonly IRoomPresenceNotifier _presence;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
@@ -46,9 +46,9 @@ public sealed class RoomMessagingService : IRoomMessagingService
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
         ILogger logger,
-        IStorageObjectStore? storageStore,
+        IStorageObjectStore storageStore,
         IRoomSendPrecheckStore sendPrecheckStore,
-        IRoomPresenceNotifier? presence = null)
+        IRoomPresenceNotifier presence)
     {
         ArgumentNullException.ThrowIfNull(roomAccessStore);
         ArgumentNullException.ThrowIfNull(timelineStore);
@@ -57,6 +57,8 @@ public sealed class RoomMessagingService : IRoomMessagingService
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(sendPrecheckStore);
+        ArgumentNullException.ThrowIfNull(storageStore);
+        ArgumentNullException.ThrowIfNull(presence);
 
         _roomAccessStore = roomAccessStore;
         _timelineStore = timelineStore;
@@ -321,12 +323,12 @@ public sealed class RoomMessagingService : IRoomMessagingService
 #pragma warning restore IDE0072
     }
 
-    private bool CanPublishReadReceipt(RoomRecord room)
-        => _presence is not null && ChatReceiptPolicy.IsSmallRoom(room.MemberCount);
+    private static bool CanPublishReadReceipt(RoomRecord room)
+        => ChatReceiptPolicy.IsSmallRoom(room.MemberCount);
 
     private async Task PublishReadReceiptAsync(RequestContext context, RoomRecord room, long lastReadSeq, bool receiptsEnabled, CancellationToken ct)
     {
-        if (!this.CanPublishReadReceipt(room) || _presence is null)
+        if (!CanPublishReadReceipt(room))
         {
             return;
         }

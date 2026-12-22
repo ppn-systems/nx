@@ -95,7 +95,7 @@ public sealed class InputCapsServiceTests
             permissionResolver,
             realtime,
             _time,
-            NullLogger<IdentitySessionService>.Instance);
+            NullLogger<IdentitySessionService>.Instance, new InMemoryPushDeviceRegistry(), store);
 
         SignInWithPasswordOutcome outcome = await service.SignInWithPasswordAsync(new SignInWithPasswordCommand
         {

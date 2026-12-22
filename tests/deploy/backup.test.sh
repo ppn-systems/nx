@@ -269,6 +269,62 @@ t_identity_archive_is_encrypted_and_uploaded_on_scheduled_only() {
   assert_not_contains "$(s3_objects)" "/identity/"
 }
 
+t_identity_volume_that_cannot_be_listed_is_a_failure() {
+  new_sandbox; backup_env
+  printf 'SENTINEL-IDENTITY' > "$SANDBOX/identity/host.cert"
+  # A stub, because these tests may run as root, whom no directory mode stops.
+  cat > "$SANDBOX/bin/ls" <<'STUB'
+#!/bin/sh
+for last in "$@"; do :; done
+[ "$last" != "$NX_BACKUP_IDENTITY_DIR" ] || exit 2
+PATH=/usr/bin:/bin exec ls "$@"
+STUB
+  chmod +x "$SANDBOX/bin/ls"
+  run_backup once scheduled
+  assert_eq "$RC" 1 "the cycle fails"
+  assert_contains "$OUT" "backup: FAILURE identity volume not readable"
+  assert_not_contains "$OUT" "identity volume empty"
+  assert_contains "$OUT" "SUCCESS kind=db-scheduled"
+}
+
+t_identity_is_archived_when_the_dump_fails() {
+  new_sandbox; backup_env
+  printf 'SENTINEL-IDENTITY' > "$SANDBOX/identity/host.cert"
+  STUB_PG_DUMP_RC=3 run_backup once scheduled
+  assert_eq "$RC" 1 "the cycle still fails"
+  assert_contains "$OUT" "SUCCESS kind=identity-scheduled"
+  assert_not_contains "$(s3_objects)" "/db/"
+}
+
+t_identity_is_archived_when_the_dump_upload_fails() {
+  new_sandbox; backup_env
+  printf 'SENTINEL-IDENTITY' > "$SANDBOX/identity/host.cert"
+  # Only the dump's upload fails.
+  mv "$SANDBOX/bin/aws" "$SANDBOX/bin/aws.real"
+  cat > "$SANDBOX/bin/aws" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in *"s3 cp "*.dump.age*) exit 1 ;; esac
+exec "$SANDBOX/bin/aws.real" "$@"
+STUB
+  chmod +x "$SANDBOX/bin/aws"
+  run_backup once scheduled
+  assert_eq "$RC" 1 "the cycle still fails"
+  assert_contains "$OUT" "SUCCESS kind=identity-scheduled"
+  assert_not_contains "$(s3_objects)" "/db/"
+}
+
+t_loop_logs_the_exit_code_of_a_failed_cycle() {
+  load_journal
+  local out waits=0
+  out="$(
+    journal_upload() { :; }
+    run_cycle() { return 3; }
+    wait_for_cycle() { waits=$((waits + 1)); [ "$waits" -lt 2 ] || exit 0; }
+    main loop 2>&1
+  )" || fail "loop: $out"
+  assert_contains "$out" "FAILURE cycle rc=3;"
+}
+
 # ---- Erasure journal ----
 
 ROW_A=$'11111111-1111-1111-1111-111111111111\t22222222-2222-2222-2222-222222222222\t5\t\\N\t\\N\t33333333-3333-3333-3333-333333333333\tSENTINEL-PROVIDER-ID\t44444444-4444-4444-4444-444444444444\t2026-12-20 09:00:00+00\t2027-01-04 09:00:00+00'

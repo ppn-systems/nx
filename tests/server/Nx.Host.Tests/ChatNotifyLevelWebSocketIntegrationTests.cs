@@ -114,7 +114,7 @@ public sealed class ChatNotifyLevelWebSocketIntegrationTests : IAsyncLifetime
             {
                 TestPbkdf2Config.EnsureFastIterations();
                 MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime, _time);
-                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time);
+                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
                 OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _identityStore,
@@ -124,7 +124,9 @@ public sealed class ChatNotifyLevelWebSocketIntegrationTests : IAsyncLifetime
                     permissionResolver,
                     realtime,
                     _time,
-                    NullLogger<IdentitySessionService>.Instance);
+                    NullLogger<IdentitySessionService>.Instance,
+                    new InMemoryPushDeviceRegistry(),
+                    _identityStore);
                 return new IdentityServices
                 {
                     Sessions = service,
@@ -134,7 +136,7 @@ public sealed class ChatNotifyLevelWebSocketIntegrationTests : IAsyncLifetime
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            chatFactory: realtime => ChatComposition.CreateChatServices(
+            chatFactory: (realtime, presence) => ChatComposition.CreateChatServices(
                 new ChatStores
                 {
                     Rooms = _chatStore,
@@ -156,7 +158,9 @@ public sealed class ChatNotifyLevelWebSocketIntegrationTests : IAsyncLifetime
                 _identityStore,
                 realtime,
                 _time,
-                NullLogger.Instance),
+                NullLogger.Instance,
+                new InMemoryStorageObjectStore(),
+                presence),
             storageService: new Nx.Application.Storage.StorageService(
                 _storageStore,
                 _chatStore,
@@ -164,7 +168,9 @@ public sealed class ChatNotifyLevelWebSocketIntegrationTests : IAsyncLifetime
                 _identityStore,
                 new Nx.Infrastructure.Storage.HmacKeccakStorageTicketSigner("ws-test-storage-secret-2026"),
                 _time,
-                "http://127.0.0.1:8080"));
+                "http://127.0.0.1:8080",
+                new Nx.Application.Storage.MediaAccess(new InMemoryOmnichannelStore(), new InMemoryRoutingStore(new InMemoryOmnichannelStore(), _time)),
+                null));
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();

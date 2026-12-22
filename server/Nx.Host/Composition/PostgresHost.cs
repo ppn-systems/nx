@@ -69,7 +69,7 @@ internal static class PostgresHost
                 options,
                 logger,
                 realtime => IdentityComposition.CreateIdentityServices(stores, authThrottle, realtime, loggerFactory),
-                chatPresenceFactory: (realtime, presence) => ChatComposition.CreateChatServices(
+                chatFactory: (realtime, presence) => ChatComposition.CreateChatServices(
                     stores.Chat,
                     stores.Members,
                     realtime,

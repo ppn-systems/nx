@@ -87,7 +87,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
             {
                 TestPbkdf2Config.EnsureFastIterations();
                 MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
-                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time);
+                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
                 OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _store,
@@ -98,7 +98,8 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
                     realtime,
                     _time,
                     NullLogger<IdentitySessionService>.Instance,
-                    auditWriter: _store);
+                    new InMemoryPushDeviceRegistry(),
+                    _store);
                 return new IdentityServices
                 {
                     Sessions = service,

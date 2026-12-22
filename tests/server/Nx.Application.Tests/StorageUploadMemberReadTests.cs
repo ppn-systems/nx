@@ -43,7 +43,7 @@ public sealed class StorageUploadMemberReadTests
     {
         _directory = new CountingMemberDirectory(_identityStore);
         _chatStore = new InMemoryChatStore(_time, _directory, _identityStore);
-        _storage = new StorageService(_storageStore, _chatStore, _chatStore, _directory, _ticketSigner, _time, "http://127.0.0.1:8080");
+        _storage = new StorageService(_storageStore, _chatStore, _chatStore, _directory, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
         this.SeedMember(_organization, _alice, "Alice", OrganizationRole.Owner, MemberStatus.Active);
     }
 
