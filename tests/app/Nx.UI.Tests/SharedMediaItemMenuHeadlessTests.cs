@@ -18,6 +18,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -36,15 +37,15 @@ public sealed class SharedMediaItemMenuHeadlessTests
     public async Task Menu_NotBlocked_ShowsAllItemsPerKind()
         => await RunAsync((vm, view, _) =>
         {
-            OpenTab(vm, vm.DetailsDrawer.OpenPhotosVideosCommand);
+            OpenTab(vm, vm.Room.DetailsDrawer.OpenPhotosVideosCommand);
             Border photo = Row(view, e => e.IsImage);
             AssertVisible(OpenMenu(photo), s_allItems);
 
-            OpenTab(vm, vm.DetailsDrawer.OpenFilesCommand);
+            OpenTab(vm, vm.Room.DetailsDrawer.OpenFilesCommand);
             Border file = Row(view, e => e.FileName == PdfName);
             AssertVisible(OpenMenu(file), s_allItems.Where(n => n != "MediaItemCopy"));
 
-            OpenTab(vm, vm.DetailsDrawer.OpenLinksCommand);
+            OpenTab(vm, vm.Room.DetailsDrawer.OpenLinksCommand);
             Border link = Row(view, e => e.FileName == LinkUrl);
             ContextMenu menu = OpenMenu(link);
             AssertVisible(menu, s_allItems.Where(n => n is not ("MediaItemSaveToDevice" or "MediaItemDownload")));
@@ -66,23 +67,23 @@ public sealed class SharedMediaItemMenuHeadlessTests
             string[] kept = ["MediaItemJumpToMessage", "MediaItemDeleteForMe"];
 
             // Open while not blocked, then block, then reopen: visibility must update live.
-            OpenTab(vm, vm.DetailsDrawer.OpenFilesCommand);
+            OpenTab(vm, vm.Room.DetailsDrawer.OpenFilesCommand);
             Border file = Row(view, e => e.FileName == PdfName);
             AssertVisible(OpenMenu(file), s_allItems.Where(n => n != "MediaItemCopy"));
             file.ContextMenu!.Close();
 
-            vm.CanManageActiveRoom = true;
-            await vm.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.Room.CanManageActiveRoom = true;
+            await vm.Room.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
-            Assert.True(vm.IsActiveRoomSharingBlocked);
+            Assert.True(vm.Room.IsActiveRoomSharingBlocked);
 
             AssertVisible(OpenMenu(file), kept);
             file.ContextMenu!.Close();
 
-            OpenTab(vm, vm.DetailsDrawer.OpenPhotosVideosCommand);
+            OpenTab(vm, vm.Room.DetailsDrawer.OpenPhotosVideosCommand);
             AssertVisible(OpenMenu(Row(view, e => e.IsImage)), kept);
 
-            OpenTab(vm, vm.DetailsDrawer.OpenLinksCommand);
+            OpenTab(vm, vm.Room.DetailsDrawer.OpenLinksCommand);
             AssertVisible(OpenMenu(Row(view, e => e.FileName == LinkUrl)), kept);
         });
 
@@ -90,7 +91,7 @@ public sealed class SharedMediaItemMenuHeadlessTests
     public async Task Menu_Blocked_FileRow_RightClickStillOpensTheMenu()
         => await RunAsync(async (vm, view, _) =>
         {
-            OpenTab(vm, vm.DetailsDrawer.OpenFilesCommand);
+            OpenTab(vm, vm.Room.DetailsDrawer.OpenFilesCommand);
 
             // Control: a real right-click opens the menu while the room is not blocked (proves the harness gesture works).
             Border file = Row(view, e => e.FileName == PdfName);
@@ -100,10 +101,10 @@ public sealed class SharedMediaItemMenuHeadlessTests
             Pump();
             Assert.False(file.ContextMenu.IsOpen);
 
-            vm.CanManageActiveRoom = true;
-            await vm.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.Room.CanManageActiveRoom = true;
+            await vm.Room.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
-            Assert.True(vm.IsActiveRoomSharingBlocked);
+            Assert.True(vm.Room.IsActiveRoomSharingBlocked);
 
             file = Row(view, e => e.FileName == PdfName);
             RightClick(file);
@@ -114,7 +115,7 @@ public sealed class SharedMediaItemMenuHeadlessTests
     public async Task Menu_Forward_ItemOpensShareModal()
         => await RunAsync((vm, view, _) =>
         {
-            OpenTab(vm, vm.DetailsDrawer.OpenFilesCommand);
+            OpenTab(vm, vm.Room.DetailsDrawer.OpenFilesCommand);
             ContextMenu menu = OpenMenu(Row(view, e => e.FileName == PdfName));
             MenuItem forward = Item(menu, "MediaItemForward");
             Assert.True(forward.IsVisible);
@@ -122,7 +123,7 @@ public sealed class SharedMediaItemMenuHeadlessTests
             forward.Command!.Execute(null);
             Pump();
 
-            Assert.True(vm.ShareModal.IsOpen);
+            Assert.True(vm.MessageTimeline.ShareModal.IsOpen);
         });
 
     private static void OpenTab(WorkspaceViewModel vm, System.Windows.Input.ICommand open)

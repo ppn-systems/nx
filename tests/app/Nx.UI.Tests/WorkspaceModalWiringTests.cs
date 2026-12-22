@@ -10,6 +10,7 @@ using Nx.UI.Core.Text;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -18,11 +19,11 @@ public sealed class WorkspaceModalWiringTests
 {
     private static ConversationListItemViewModel? FindFirst(WorkspaceViewModel vm, bool direct)
     {
-        for (int i = 0; i < vm.Conversations.Count; i++)
+        for (int i = 0; i < vm.ConversationList.Conversations.Count; i++)
         {
-            if (vm.Conversations[i].Kind == ConversationKind.Direct == direct)
+            if (vm.ConversationList.Conversations[i].Kind == ConversationKind.Direct == direct)
             {
-                return vm.Conversations[i];
+                return vm.ConversationList.Conversations[i];
             }
         }
 
@@ -46,20 +47,20 @@ public sealed class WorkspaceModalWiringTests
 
                 await vm.HeaderEditOrProfileCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                Assert.True(vm.EditRoomProfileModal.IsOpen);
-                Assert.Equal(channel.Title, vm.EditRoomProfileModal.Name);
-                Assert.Equal(vm.ActiveRoomInitials, vm.EditRoomProfileModal.Initials);
-                Assert.Equal(vm.ActiveRoomColorIndex, vm.EditRoomProfileModal.ColorIndex);
+                Assert.True(vm.Room.EditRoomProfileModal.IsOpen);
+                Assert.Equal(channel.Title, vm.Room.EditRoomProfileModal.Name);
+                Assert.Equal(vm.Room.ActiveRoomInitials, vm.Room.EditRoomProfileModal.Initials);
+                Assert.Equal(vm.Room.ActiveRoomColorIndex, vm.Room.EditRoomProfileModal.ColorIndex);
 
-                vm.EditRoomProfileModal.Name = "Đội Phát Triển";
-                await vm.EditRoomProfileModal.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+                vm.Room.EditRoomProfileModal.Name = "Đội Phát Triển";
+                await vm.Room.EditRoomProfileModal.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                Assert.False(vm.EditRoomProfileModal.IsOpen);
-                Assert.Equal("Đội Phát Triển", vm.ActiveRoomTitle);
-                Assert.Equal(VietnameseTextFolder.ExtractInitials("Đội Phát Triển"), vm.ActiveRoomInitials);
+                Assert.False(vm.Room.EditRoomProfileModal.IsOpen);
+                Assert.Equal("Đội Phát Triển", vm.Room.ActiveRoomTitle);
+                Assert.Equal(VietnameseTextFolder.ExtractInitials("Đội Phát Triển"), vm.Room.ActiveRoomInitials);
                 // The sidebar refreshes items in place (RefreshConversationList keeps Title of an unchanged sequence),
                 // exactly as before the extraction; the room must still be listed and refreshed.
-                Assert.Contains(vm.Conversations, c => c.RoomId == channel.RoomId);
+                Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == channel.RoomId);
             }
         }
     }
@@ -84,8 +85,8 @@ public sealed class WorkspaceModalWiringTests
                 await colleague.StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
 
                 Assert.False(vm.NewDirectChatModal.IsOpen);
-                Assert.NotEqual(Guid.Empty, vm.ActiveRoomId);
-                Assert.Contains(vm.Conversations, c => c.RoomId == vm.ActiveRoomId && c.Kind == ConversationKind.Direct);
+                Assert.NotEqual(Guid.Empty, vm.Room.ActiveRoomId);
+                Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == vm.Room.ActiveRoomId && c.Kind == ConversationKind.Direct);
             }
         }
     }

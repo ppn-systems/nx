@@ -15,8 +15,10 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -69,10 +71,10 @@ public sealed class SharingBlockedActionsTests
         Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ShareModal.Open(h.Message(1), [.. h.Rooms], []);
-            h.Vm.ShareModal.FilteredTargets.First(t => t.RoomId == s_roomB).IsSelected = true;
+            h.Vm.MessageTimeline.ShareModal.Open(h.Message(1), [.. h.Rooms], []);
+            h.Vm.MessageTimeline.ShareModal.FilteredTargets.First(t => t.RoomId == s_roomB).IsSelected = true;
 
-            await h.Vm.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = h.Session.DidNotReceive().SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>());
@@ -85,10 +87,10 @@ public sealed class SharingBlockedActionsTests
         Harness h = await Harness.CreateAsync(blocked: false).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ShareModal.Open(h.Message(1), [.. h.Rooms], []);
-            h.Vm.ShareModal.FilteredTargets.First(t => t.RoomId == s_roomB).IsSelected = true;
+            h.Vm.MessageTimeline.ShareModal.Open(h.Message(1), [.. h.Rooms], []);
+            h.Vm.MessageTimeline.ShareModal.FilteredTargets.First(t => t.RoomId == s_roomB).IsSelected = true;
 
-            await h.Vm.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = h.Session.Received(1).SendMessageAsync(
                 s_roomB, Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>());
@@ -101,10 +103,10 @@ public sealed class SharingBlockedActionsTests
         Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ShareModal.Open(h.Message(2), [.. h.Rooms], []);
-            h.Vm.ShareModal.FilteredTargets.First(t => t.RoomId == s_roomB).IsSelected = true;
+            h.Vm.MessageTimeline.ShareModal.Open(h.Message(2), [.. h.Rooms], []);
+            h.Vm.MessageTimeline.ShareModal.FilteredTargets.First(t => t.RoomId == s_roomB).IsSelected = true;
 
-            await h.Vm.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = h.Session.DidNotReceive().SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>());
@@ -121,7 +123,7 @@ public sealed class SharingBlockedActionsTests
         {
             h.Entry(2).ShareCommand!.Execute(null);
 
-            Assert.False(h.Vm.ShareModal.IsOpen);
+            Assert.False(h.Vm.MessageTimeline.ShareModal.IsOpen);
         }
     }
 
@@ -131,13 +133,13 @@ public sealed class SharingBlockedActionsTests
         Harness blocked = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
         await using (blocked.Vm.ConfigureAwait(true))
         {
-            Assert.False(blocked.Vm.SharedMedia.Files.First().CanForward);
+            Assert.False(blocked.Vm.MessageTimeline.SharedMedia.Files.First().CanForward);
         }
 
         Harness open = await Harness.CreateAsync(blocked: false).ConfigureAwait(true);
         await using (open.Vm.ConfigureAwait(true))
         {
-            Assert.True(open.Vm.SharedMedia.Files.First().CanForward);
+            Assert.True(open.Vm.MessageTimeline.SharedMedia.Files.First().CanForward);
         }
     }
 
@@ -149,7 +151,7 @@ public sealed class SharingBlockedActionsTests
         {
             h.Entry(1).ShareCommand!.Execute(null);
 
-            Assert.False(h.Vm.ShareModal.IsOpen);
+            Assert.False(h.Vm.MessageTimeline.ShareModal.IsOpen);
         }
     }
 
@@ -184,12 +186,12 @@ public sealed class SharingBlockedActionsTests
         await using (h.Vm.ConfigureAwait(true))
         {
             await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)h.Entry(2).DownloadAttachmentCommand!).ExecuteAsync(null).ConfigureAwait(true);
-            await h.Vm.SharedMedia.Files.First().DownloadCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.SharedMedia.Files.First().DownloadCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = h.FilePicker.DidNotReceive().SaveFileAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
             _ = h.FilePicker.DidNotReceive().SaveFileWithPathAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
             _ = h.Session.DidNotReceive().DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-            Assert.False(h.Vm.SharedMedia.Files.First().CanDownload);
+            Assert.False(h.Vm.MessageTimeline.SharedMedia.Files.First().CanDownload);
         }
     }
 
@@ -199,10 +201,10 @@ public sealed class SharingBlockedActionsTests
         Harness h = await Harness.CreateAsync(blocked: false).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            await h.Vm.SharedMedia.Files.First().DownloadCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.SharedMedia.Files.First().DownloadCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = h.FilePicker.Received(1).SaveFileAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
-            Assert.True(h.Vm.SharedMedia.Files.First().CanDownload);
+            Assert.True(h.Vm.MessageTimeline.SharedMedia.Files.First().CanDownload);
         }
     }
 
@@ -212,17 +214,17 @@ public sealed class SharingBlockedActionsTests
         Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.OpenPhotoViewer(h.Message(3).MessageId);
-            Assert.True(h.Vm.PhotoViewer.IsOpen);
-            Assert.True(h.Vm.PhotoViewer.IsSharingBlocked);
+            h.Vm.MessageTimeline.OpenPhotoViewer(h.Message(3).MessageId);
+            Assert.True(h.Vm.MessageTimeline.PhotoViewer.IsOpen);
+            Assert.True(h.Vm.MessageTimeline.PhotoViewer.IsSharingBlocked);
 
-            await h.Vm.PhotoViewer.SaveImageCommand.ExecuteAsync(null).ConfigureAwait(true);
-            await h.Vm.PhotoViewer.CopyImageCommand.ExecuteAsync(null).ConfigureAwait(true);
-            h.Vm.PhotoViewer.SharePhotoCommand.Execute(null);
+            await h.Vm.MessageTimeline.PhotoViewer.SaveImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.PhotoViewer.CopyImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            h.Vm.MessageTimeline.PhotoViewer.SharePhotoCommand.Execute(null);
 
             _ = h.FilePicker.DidNotReceive().SaveFileAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
             Assert.Empty(h.ImageWrites);
-            Assert.False(h.Vm.ShareModal.IsOpen);
+            Assert.False(h.Vm.MessageTimeline.ShareModal.IsOpen);
         }
     }
 
@@ -232,11 +234,11 @@ public sealed class SharingBlockedActionsTests
         Harness h = await Harness.CreateAsync(blocked: false).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.OpenPhotoViewer(h.Message(3).MessageId);
-            Assert.False(h.Vm.PhotoViewer.IsSharingBlocked);
+            h.Vm.MessageTimeline.OpenPhotoViewer(h.Message(3).MessageId);
+            Assert.False(h.Vm.MessageTimeline.PhotoViewer.IsSharingBlocked);
 
-            await h.Vm.PhotoViewer.SaveImageCommand.ExecuteAsync(null).ConfigureAwait(true);
-            await h.Vm.PhotoViewer.CopyImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.PhotoViewer.SaveImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.PhotoViewer.CopyImageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = h.FilePicker.Received(1).SaveFileAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
             _ = Assert.Single(h.ImageWrites);
@@ -250,23 +252,23 @@ public sealed class SharingBlockedActionsTests
         await using (h.Vm.ConfigureAwait(true))
         {
             List<string> changed = [];
-            h.Vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName ?? string.Empty);
-            Assert.False(h.Vm.IsActiveRoomSharingBlocked);
+            h.Vm.Room.PropertyChanged += (_, e) => changed.Add(e.PropertyName ?? string.Empty);
+            Assert.False(h.Vm.Room.IsActiveRoomSharingBlocked);
             Assert.True(h.Entry(1).CanShare);
 
             IReadOnlyList<ConversationRoomItem> pushTrue = [h.Rooms[0] with { IsSharingBlocked = true }];
-            h.Session.RoomPreferencesChanged += NSubstitute.Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(pushTrue);
+            h.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(pushTrue);
 
-            Assert.True(h.Vm.IsActiveRoomSharingBlocked);
-            Assert.Contains(nameof(WorkspaceViewModel.IsActiveRoomSharingBlocked), changed);
+            Assert.True(h.Vm.Room.IsActiveRoomSharingBlocked);
+            Assert.Contains(nameof(ActiveRoomViewModel.IsActiveRoomSharingBlocked), changed);
             Assert.False(h.Entry(1).CanShare);
             Assert.False(h.Entry(1).HasCopyableText);
             Assert.False(h.Entry(2).HasDownloadAttachmentAction);
 
             IReadOnlyList<ConversationRoomItem> pushFalse = [h.Rooms[0] with { IsSharingBlocked = false }];
-            h.Session.RoomPreferencesChanged += NSubstitute.Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(pushFalse);
+            h.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(pushFalse);
 
-            Assert.False(h.Vm.IsActiveRoomSharingBlocked);
+            Assert.False(h.Vm.Room.IsActiveRoomSharingBlocked);
             Assert.True(h.Entry(1).CanShare);
             Assert.True(h.Entry(1).HasCopyableText);
             Assert.True(h.Entry(2).HasDownloadAttachmentAction);
@@ -279,20 +281,20 @@ public sealed class SharingBlockedActionsTests
         Harness h = await Harness.CreateAsync(blocked: false).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            SharedMediaEntryViewModel file = h.Vm.SharedMedia.Files.First();
+            SharedMediaEntryViewModel file = h.Vm.MessageTimeline.SharedMedia.Files.First();
             List<string> raised = [];
             file.PropertyChanged += (_, e) => raised.Add(e.PropertyName ?? string.Empty);
             Assert.True(file.CanDownload);
 
             IReadOnlyList<ConversationRoomItem> block = [h.Rooms[0] with { IsSharingBlocked = true }];
-            h.Session.RoomPreferencesChanged += NSubstitute.Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(block);
+            h.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(block);
 
             Assert.False(file.CanDownload);
             Assert.Contains(nameof(SharedMediaEntryViewModel.CanDownload), raised);
 
             raised.Clear();
             IReadOnlyList<ConversationRoomItem> unblock = [h.Rooms[0] with { IsSharingBlocked = false }];
-            h.Session.RoomPreferencesChanged += NSubstitute.Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(unblock);
+            h.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(unblock);
 
             Assert.True(file.CanDownload);
             Assert.Contains(nameof(SharedMediaEntryViewModel.CanDownload), raised);
@@ -305,7 +307,7 @@ public sealed class SharingBlockedActionsTests
         Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Assert.True(h.Vm.IsActiveRoomSharingBlocked);
+            Assert.True(h.Vm.Room.IsActiveRoomSharingBlocked);
         }
     }
 
@@ -315,8 +317,8 @@ public sealed class SharingBlockedActionsTests
         Harness h = await Harness.CreateAsync(blocked: true, section: WorkspaceSection.Omnichannel).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Assert.True(h.Vm.IsOmnichannelRoom);
-            Assert.False(h.Vm.IsActiveRoomSharingBlocked);
+            Assert.True(h.Vm.Room.IsOmnichannelRoom);
+            Assert.False(h.Vm.Room.IsActiveRoomSharingBlocked);
             Assert.False(h.Entry(1).IsSharingBlocked);
         }
     }
@@ -328,11 +330,11 @@ public sealed class SharingBlockedActionsTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Vm.SetCompactLayout(true);
-            h.Vm.IsMobileConversationOpen = false;
-            Assert.False(h.Vm.IsActiveRoomSharingBlocked);
+            h.Vm.Navigation.IsMobileConversationOpen = false;
+            Assert.False(h.Vm.Room.IsActiveRoomSharingBlocked);
 
-            h.Vm.IsMobileConversationOpen = true;
-            Assert.True(h.Vm.IsActiveRoomSharingBlocked);
+            h.Vm.Navigation.IsMobileConversationOpen = true;
+            Assert.True(h.Vm.Room.IsActiveRoomSharingBlocked);
         }
     }
 
@@ -343,11 +345,11 @@ public sealed class SharingBlockedActionsTests
         await using (h.Vm.ConfigureAwait(true))
         {
             LocalizationService loc = h.Loc;
-            h.Vm.ContentProtection = ContentProtectionLevel.Enforced;
-            Assert.Equal(loc.SharingBlockedBanner, h.Vm.SharingBlockedBannerText);
+            h.Vm.Room.ContentProtection = ContentProtectionLevel.Enforced;
+            Assert.Equal(loc.SharingBlockedBanner, h.Vm.Room.SharingBlockedBannerText);
 
-            h.Vm.ContentProtection = ContentProtectionLevel.Partial;
-            Assert.Equal(loc.SharingBlockedBanner + " " + loc.SharingBlockedBannerPartial, h.Vm.SharingBlockedBannerText);
+            h.Vm.Room.ContentProtection = ContentProtectionLevel.Partial;
+            Assert.Equal(loc.SharingBlockedBanner + " " + loc.SharingBlockedBannerPartial, h.Vm.Room.SharingBlockedBannerText);
         }
     }
 
@@ -392,14 +394,14 @@ public sealed class SharingBlockedActionsTests
 
         public List<byte[]> ImageWrites { get; }
 
-        public ChatMessageItem Message(long seq) => this.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Count() >= 0
+        public ChatMessageItem Message(long seq) => this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count() >= 0
             ? Msg(seq, s_roomA, string.Empty) with { MessageId = this.Entry(seq).MessageId, RoomId = s_roomA, Body = this.Entry(seq).Body, Attachment = this.AttachmentOf(seq) }
             : throw new InvalidOperationException();
 
         public MessageEntryViewModel Entry(long seq)
         {
             Guid id = Msg(seq, s_roomA, string.Empty).MessageId;
-            return this.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == id);
+            return this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == id);
         }
 
         private ChatAttachmentPreview? AttachmentOf(long seq) => seq switch
@@ -512,7 +514,7 @@ public sealed class SharingBlockedActionsTests
                 });
             await vm.InitializeAsync().ConfigureAwait(true);
             await vm.SelectRoomAsync(s_roomA).ConfigureAwait(true);
-            vm.UpdateScrollAtBottom(false);
+            vm.MessageTimeline.UpdateScrollAtBottom(false);
             return new Harness(session, vm, loc, filePicker, rooms, clipboard, images);
         }
     }

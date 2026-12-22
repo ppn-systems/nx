@@ -23,8 +23,8 @@ using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -179,7 +179,7 @@ public sealed class ZaloReactionPickerTests
                     new LocalizationService()).ConfigureAwait(true);
                 await using (vm.ConfigureAwait(true))
                 {
-                    MessageEntryViewModel entry = Assert.Single(vm.TimelineEntries.OfType<MessageEntryViewModel>());
+                    MessageEntryViewModel entry = Assert.Single(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>());
                     ReactionPickerControl picker = new() { DataContext = entry };
                     Window window = HeadlessWindows.Track(new Window
                     {
@@ -230,7 +230,7 @@ public sealed class ZaloReactionPickerTests
                 WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
                 await using (vm.ConfigureAwait(true))
                 {
-                    MessageEntryViewModel entry = Assert.Single(vm.TimelineEntries.OfType<MessageEntryViewModel>());
+                    MessageEntryViewModel entry = Assert.Single(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>());
                     ReactionPickerControl picker = new() { DataContext = entry };
                     Window window = HeadlessWindows.Track(new Window
                     {
@@ -327,7 +327,7 @@ public sealed class ZaloReactionPickerTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            MessageEntryViewModel entry = Assert.Single(vm.TimelineEntries.OfType<MessageEntryViewModel>());
+            MessageEntryViewModel entry = Assert.Single(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>());
             await assert(entry).ConfigureAwait(true);
         }
     }

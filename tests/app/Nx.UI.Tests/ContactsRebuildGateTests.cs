@@ -9,7 +9,7 @@ using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Contacts;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -110,10 +110,10 @@ public sealed class ContactsRebuildGateTests
         {
             _ = h.Session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult(OpStatus.Ok));
-            Guid active = h.Vm.ActiveRoomId;
+            Guid active = h.Vm.Room.ActiveRoomId;
             Assert.Contains(h.Vm.Contacts.Groups.JoinedGroups, g => g.RoomId == active);
-            h.Vm.EditRoomProfileModal.Name = "Ten moi rat dac biet";
-            await h.Vm.EditRoomProfileModal.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+            h.Vm.Room.EditRoomProfileModal.Name = "Ten moi rat dac biet";
+            await h.Vm.Room.EditRoomProfileModal.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.True(counter.Count >= 1);
             bool found = false;
             for (int i = 0; i < h.Vm.Contacts.Groups.JoinedGroups.Count; i++)

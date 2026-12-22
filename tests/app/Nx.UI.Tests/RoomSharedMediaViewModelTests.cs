@@ -9,7 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
 
 namespace Nx.UI.Tests;

@@ -9,6 +9,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
 
 namespace Nx.UI.Components.Views;
 
@@ -53,7 +54,7 @@ public sealed partial class ConversationListView : UserControl
         _labels?.PropertyChanged -= this.OnLabelsPropertyChanged;
 
         _workspace = this.DataContext as WorkspaceViewModel;
-        _labels = _workspace?.Labels;
+        _labels = _workspace?.ConversationList.Labels;
         _labels?.PropertyChanged += this.OnLabelsPropertyChanged;
     }
 

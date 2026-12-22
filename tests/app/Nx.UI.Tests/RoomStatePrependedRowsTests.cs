@@ -10,8 +10,8 @@ using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -105,18 +105,18 @@ public sealed class RoomStatePrependedRowsTests
             .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.UpdateScrollAtBottom(true);
+            h.Vm.MessageTimeline.UpdateScrollAtBottom(true);
             int bottom = 0;
             List<Guid> anchors = [];
-            h.Vm.ScrollToBottomRequested += () => bottom++;
-            h.Vm.ScrollToEntryRequested += e => anchors.Add(((MessageEntryViewModel)e).MessageId);
+            h.Vm.MessageTimeline.ScrollToBottomRequested += () => bottom++;
+            h.Vm.MessageTimeline.ScrollToEntryRequested += e => anchors.Add(((MessageEntryViewModel)e).MessageId);
 
             h.Raise(Peer(-1));
 
             Assert.Equal(0, bottom);
-            Assert.Equal(0, h.Vm.FloatingNewMessageCount);
+            Assert.Equal(0, h.Vm.MessageTimeline.FloatingNewMessageCount);
             Assert.Equal([ChannelRecallMenuTimelineTests.Own().MessageId], anchors);
-            Assert.Equal(Peer(-1).MessageId, h.Vm.TimelineEntries.OfType<MessageEntryViewModel>().First().MessageId);
+            Assert.Equal(Peer(-1).MessageId, h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().First().MessageId);
         }
     }
 
@@ -127,16 +127,16 @@ public sealed class RoomStatePrependedRowsTests
             .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.UpdateScrollAtBottom(true);
+            h.Vm.MessageTimeline.UpdateScrollAtBottom(true);
             h.Raise(Peer(-1));
             int scrolls = 0;
-            h.Vm.ScrollToBottomRequested += () => scrolls++;
-            h.Vm.ScrollToEntryRequested += _ => scrolls++;
+            h.Vm.MessageTimeline.ScrollToBottomRequested += () => scrolls++;
+            h.Vm.MessageTimeline.ScrollToEntryRequested += _ => scrolls++;
 
             h.Raise(Peer(-1) with { Body = "edited" });
 
             Assert.Equal(0, scrolls);
-            Assert.Equal(0, h.Vm.FloatingNewMessageCount);
+            Assert.Equal(0, h.Vm.MessageTimeline.FloatingNewMessageCount);
         }
     }
 
@@ -147,12 +147,12 @@ public sealed class RoomStatePrependedRowsTests
             .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.UpdateScrollAtBottom(false);
+            h.Vm.MessageTimeline.UpdateScrollAtBottom(false);
 
             h.Raise(Peer(-1));
 
-            Assert.Equal(0, h.Vm.FloatingNewMessageCount);
-            Assert.Equal(0, h.Vm.Conversations.Single().UnreadCount);
+            Assert.Equal(0, h.Vm.MessageTimeline.FloatingNewMessageCount);
+            Assert.Equal(0, h.Vm.ConversationList.Conversations.Single().UnreadCount);
         }
     }
 

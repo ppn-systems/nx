@@ -16,7 +16,7 @@ using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Contracts.Omnichannel.Tags.C2S;
-using Nx.UI.ViewModels.Composer;
+using Nx.UI.ViewModels.Workspace.Composer;
 using Xunit;
 
 namespace Nx.UI.Tests;

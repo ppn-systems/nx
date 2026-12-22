@@ -41,7 +41,7 @@ public sealed class WorkspaceReconnectTests
         {
             await vm.InitializeAsync().ConfigureAwait(true);
 
-            _ = Assert.Single(vm.Conversations);
+            _ = Assert.Single(vm.ConversationList.Conversations);
             Assert.True(vm.IsReconnecting);
             _ = await session.DidNotReceive().LoadRoomsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }

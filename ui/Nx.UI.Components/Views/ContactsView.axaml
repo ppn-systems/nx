@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:contacts="clr-namespace:Nx.UI.ViewModels.Workspace.Contacts;assembly=Nx.UI.ViewModels"
              xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.ContactsView"
@@ -59,7 +60,7 @@
         <!-- Left Contacts Category Sidebar (Desktop Only) -->
         <Border Grid.Column="0"
                 Width="268"
-                IsVisible="{Binding !IsCompactLayout}"
+                IsVisible="{Binding !Navigation.IsCompactLayout}"
                 Background="{DynamicResource Nx.SidebarBg}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="0,0,1,0">
@@ -254,7 +255,7 @@
             <!-- Desktop Header Bar -->
             <Border Grid.Row="0"
                     Height="58"
-                    IsVisible="{Binding !IsCompactLayout}"
+                    IsVisible="{Binding !Navigation.IsCompactLayout}"
                     Background="{DynamicResource Nx.SidebarBg}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="0,0,0,1"
@@ -290,7 +291,7 @@
 
             <!-- Mobile Header Bar + Sub-Tab Bar -->
             <StackPanel Grid.Row="1"
-                        IsVisible="{Binding IsCompactLayout}"
+                        IsVisible="{Binding Navigation.IsCompactLayout}"
                         Background="{DynamicResource Nx.SidebarBg}">
                 <Grid ColumnDefinitions="*,8,Auto,6,Auto" Margin="14,10,12,8" MinHeight="40">
                     <Border Grid.Column="0"
@@ -446,7 +447,7 @@
                                Foreground="{DynamicResource Nx.TextPrimary}" />
 
                     <Grid Grid.Row="1"
-                          IsVisible="{Binding !IsCompactLayout}"
+                          IsVisible="{Binding !Navigation.IsCompactLayout}"
                           ColumnDefinitions="*,10,200,10,180"
                           Margin="0,0,0,12">
                         <Border Grid.Column="0"
@@ -485,7 +486,7 @@
                         </Button>
 
                         <Button Grid.Column="2"
-                                IsVisible="{Binding !IsCompactLayout}"
+                                IsVisible="{Binding !Navigation.IsCompactLayout}"
                                 Width="180"
                                 Background="{DynamicResource Nx.SidebarBg}"
                                 BorderBrush="{DynamicResource Nx.Border}"
@@ -586,7 +587,7 @@
                                     </Style>
                                 </ListBox.Styles>
                                 <ListBox.DataTemplates>
-                                    <DataTemplate x:DataType="vm:ContactAlphaHeaderRowViewModel">
+                                    <DataTemplate x:DataType="contacts:ContactAlphaHeaderRowViewModel">
                                         <Border Margin="0,4,0,0">
                                             <TextBlock Text="{Binding Letter}"
                                                        FontSize="13.5"
@@ -595,7 +596,7 @@
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                         </Border>
                                     </DataTemplate>
-                                    <DataTemplate x:DataType="vm:FriendContactItemViewModel">
+                                    <DataTemplate x:DataType="contacts:FriendContactItemViewModel">
                 <Border CornerRadius="8" Padding="8,8" Background="Transparent">
                     <Grid ColumnDefinitions="*,Auto">
                         <Button Grid.Column="0"
@@ -667,7 +668,7 @@
 
                         <!-- Mobile Right-Edge Alphabet Quick-Jump Index -->
                         <Border Grid.Column="1"
-                                IsVisible="{Binding IsCompactLayout}"
+                                IsVisible="{Binding Navigation.IsCompactLayout}"
                                 VerticalAlignment="Center"
                                 Margin="2,0,2,0"
                                 Padding="2,4"
@@ -702,7 +703,7 @@
 
                     <Grid x:Name="GroupsToolbar"
                           Grid.Row="1"
-                          IsVisible="{Binding !IsCompactLayout}"
+                          IsVisible="{Binding !Navigation.IsCompactLayout}"
                           ColumnDefinitions="*,Auto,Auto"
                           ColumnSpacing="10"
                           Margin="0,0,0,12">
@@ -726,7 +727,7 @@
                         </Border>
 
                         <Button Grid.Column="1"
-                                IsVisible="{Binding !IsCompactLayout}"
+                                IsVisible="{Binding !Navigation.IsCompactLayout}"
                                 Width="220"
                                 Command="{Binding Contacts.Groups.ToggleGroupsSortCommand}"
                                 Background="{DynamicResource Nx.SidebarBg}"
@@ -744,7 +745,7 @@
                         </Button>
 
                         <Button Grid.Column="2"
-                                IsVisible="{Binding !IsCompactLayout}"
+                                IsVisible="{Binding !Navigation.IsCompactLayout}"
                                 Width="180"
                                 Background="{DynamicResource Nx.SidebarBg}"
                                 BorderBrush="{DynamicResource Nx.Border}"
@@ -815,7 +816,7 @@
 
                             <ItemsControl ItemsSource="{Binding Contacts.Groups.JoinedGroups}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:JoinedGroupContactItemViewModel">
+                                    <DataTemplate x:DataType="contacts:JoinedGroupContactItemViewModel">
                                         <Border CornerRadius="8" Padding="8,9" Background="Transparent">
                                             <Grid ColumnDefinitions="*,Auto">
                                                 <Button Grid.Column="0"
@@ -915,7 +916,7 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:FriendRequestItemViewModel">
+                                <DataTemplate x:DataType="contacts:FriendRequestItemViewModel">
                                     <Border Width="310"
                                             Margin="0,0,12,12"
                                             Padding="14"
@@ -1017,7 +1018,7 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:FriendRequestItemViewModel">
+                                <DataTemplate x:DataType="contacts:FriendRequestItemViewModel">
                                     <Border Width="310"
                                             Margin="0,0,12,12"
                                             Padding="14"
@@ -1095,7 +1096,7 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:RoomInvitationItemViewModel">
+                                <DataTemplate x:DataType="contacts:RoomInvitationItemViewModel">
                                     <Border Width="310"
                                             Margin="0,0,12,12"
                                             Padding="14"

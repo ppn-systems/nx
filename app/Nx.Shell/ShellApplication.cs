@@ -151,7 +151,7 @@ public sealed class ShellApplication : Application
     {
         if (_shellViewModel?.ActiveWorkspace is { } workspace)
         {
-            workspace.ContentProtection = ContentProtectionHost.Service.Level;
+            workspace.Room.ContentProtection = ContentProtectionHost.Service.Level;
         }
     }
 

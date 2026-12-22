@@ -12,9 +12,9 @@ public sealed class ChannelMentionComposerStructureTests
 {
     private static readonly string[] s_mentionViewModelFiles =
     [
-        "ui/Nx.UI.ViewModels/Workspace/ComposerMentionDraft.cs",
-        "ui/Nx.UI.ViewModels/Workspace/ChannelMentionPickerViewModel.cs",
-        "ui/Nx.UI.ViewModels/Workspace/ChannelMentionCandidateViewModel.cs",
+        "ui/Nx.UI.ViewModels/Workspace/Composer/ComposerMentionDraft.cs",
+        "ui/Nx.UI.ViewModels/Workspace/Composer/ChannelMentionPickerViewModel.cs",
+        "ui/Nx.UI.ViewModels/Workspace/Composer/ChannelMentionCandidateViewModel.cs",
     ];
 
     private static readonly string[] s_forbiddenForNames =

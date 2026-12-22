@@ -17,6 +17,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -35,7 +36,7 @@ public sealed class RoomDisappearingModalHeadlessTests
             Button row = RowButton(details, vm);
             List<string?> texts = [.. row.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)];
             Assert.Contains(vm.L.DisappearingMessagesLabel, texts);
-            Assert.Contains(vm.RoomActions.DisappearingText, texts);
+            Assert.Contains(vm.Room.RoomActions.DisappearingText, texts);
             Assert.DoesNotContain(
                 details.GetVisualDescendants().OfType<Button>(),
                 b => b.CommandParameter is int seconds && seconds is 86400 or 604800 or 2592000);
@@ -52,18 +53,18 @@ public sealed class RoomDisappearingModalHeadlessTests
             RowButton(details, vm).Command!.Execute(null);
             Pump();
 
-            Assert.True(vm.RoomActions.Disappearing.IsOpen);
+            Assert.True(vm.Room.RoomActions.Disappearing.IsOpen);
             List<RadioButton> radios = [.. modal.GetVisualDescendants().OfType<RadioButton>()];
             Assert.Equal(4, radios.Count);
             RadioButton checkedRadio = Assert.Single(radios, r => r.IsChecked == true);
-            Assert.Equal(vm.RoomActions.DisappearingText, checkedRadio.Content);
+            Assert.Equal(vm.Room.RoomActions.DisappearingText, checkedRadio.Content);
 
             Button cancel = modal.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == vm.L.CancelButton));
             cancel.Command!.Execute(null);
             Pump();
 
-            Assert.False(vm.RoomActions.Disappearing.IsOpen);
-            Assert.Equal(0, vm.RoomActions.DisappearingSeconds);
+            Assert.False(vm.Room.RoomActions.Disappearing.IsOpen);
+            Assert.Equal(0, vm.Room.RoomActions.DisappearingSeconds);
             Assert.Equal(0, (await StoredAsync(showcase, vm).ConfigureAwait(true)).DisappearingSeconds);
         }).ConfigureAwait(true);
     }
@@ -74,30 +75,30 @@ public sealed class RoomDisappearingModalHeadlessTests
         await RunAsync(async (vm, details, modal, showcase) =>
         {
             _ = details;
-            vm.RoomActions.Disappearing.OpenCommand.Execute(null);
+            vm.Room.RoomActions.Disappearing.OpenCommand.Execute(null);
             Pump();
-            DisappearingOptionViewModel target = vm.RoomActions.Disappearing.Options.First(o => o.Seconds == 86400 && !o.IsSelected);
+            DisappearingOptionViewModel target = vm.Room.RoomActions.Disappearing.Options.First(o => o.Seconds == 86400 && !o.IsSelected);
             RadioButton radio = modal.GetVisualDescendants().OfType<RadioButton>().First(r => ReferenceEquals(r.DataContext, target));
             radio.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Pump();
-            Assert.Equal(86400, vm.RoomActions.Disappearing.SelectedSeconds);
+            Assert.Equal(86400, vm.Room.RoomActions.Disappearing.SelectedSeconds);
             Assert.Equal(0, (await StoredAsync(showcase, vm).ConfigureAwait(true)).DisappearingSeconds);
 
             Button confirm = modal.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == vm.L.ConfirmAcceptButton));
-            await vm.RoomActions.Disappearing.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.Disappearing.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
             _ = confirm;
             Pump();
 
             Assert.Equal(86400, (await StoredAsync(showcase, vm).ConfigureAwait(true)).DisappearingSeconds);
-            Assert.Equal(86400, vm.RoomActions.DisappearingSeconds);
+            Assert.Equal(86400, vm.Room.RoomActions.DisappearingSeconds);
         }).ConfigureAwait(true);
     }
 
     private static async Task<ConversationRoomItem> StoredAsync(ShowcaseWorkspaceSession showcase, WorkspaceViewModel vm)
-        => (await showcase.LoadRoomsAsync().ConfigureAwait(true)).First(r => r.RoomId == vm.ActiveRoomId);
+        => (await showcase.LoadRoomsAsync().ConfigureAwait(true)).First(r => r.RoomId == vm.Room.ActiveRoomId);
 
     private static Button RowButton(ConversationDetailsView details, WorkspaceViewModel vm)
-        => details.GetVisualDescendants().OfType<Button>().Single(b => ReferenceEquals(b.Command, vm.RoomActions.Disappearing.OpenCommand));
+        => details.GetVisualDescendants().OfType<Button>().Single(b => ReferenceEquals(b.Command, vm.Room.RoomActions.Disappearing.OpenCommand));
 
     private static void Pump()
     {
@@ -126,7 +127,7 @@ public sealed class RoomDisappearingModalHeadlessTests
                         ConversationRoomItem room = rooms.First(r => r.Section == WorkspaceSection.InternalChat && r.Kind != ConversationKind.Direct);
                         await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
                         ConversationDetailsView details = new() { DataContext = vm };
-                        RoomDisappearingModalView modal = new() { DataContext = vm.RoomActions.Disappearing };
+                        RoomDisappearingModalView modal = new() { DataContext = vm.Room.RoomActions.Disappearing };
                         Grid host = new();
                         host.Children.Add(details);
                         host.Children.Add(modal);

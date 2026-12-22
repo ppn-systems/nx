@@ -66,10 +66,10 @@ public sealed class DetailsPaneWidthHeadlessTests
 
                         WorkspaceViewModel? workspace = shell.ActiveWorkspace;
                         Assert.NotNull(workspace);
-                        Assert.True(workspace.Conversations.Count > 0);
-                        workspace.SelectedConversation ??= workspace.Conversations[0];
+                        Assert.True(workspace.ConversationList.Conversations.Count > 0);
+                        workspace.ConversationList.SelectedConversation ??= workspace.ConversationList.Conversations[0];
                         Settle();
-                        Assert.True(workspace.IsDetailsPaneOpen);
+                        Assert.True(workspace.Navigation.IsDetailsPaneOpen);
 
                         Control? details = view.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "DetailsPaneHost");
                         Control? timeline = view.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "TimelinePaneHost");
@@ -80,9 +80,9 @@ public sealed class DetailsPaneWidthHeadlessTests
                         Action[] pages =
                         [
                             () => { },
-                            () => workspace.DetailsDrawer.OpenPhotosVideosCommand.Execute(null),
-                            () => workspace.DetailsDrawer.OpenFilesCommand.Execute(null),
-                            () => workspace.DetailsDrawer.OpenLinksCommand.Execute(null),
+                            () => workspace.Room.DetailsDrawer.OpenPhotosVideosCommand.Execute(null),
+                            () => workspace.Room.DetailsDrawer.OpenFilesCommand.Execute(null),
+                            () => workspace.Room.DetailsDrawer.OpenLinksCommand.Execute(null),
                         ];
 
                         double overviewX = 0;

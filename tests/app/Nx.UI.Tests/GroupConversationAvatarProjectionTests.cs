@@ -15,6 +15,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -65,11 +66,11 @@ public sealed class GroupConversationAvatarProjectionTests
         {
             await vm.InitializeAsync().ConfigureAwait(true);
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-            ConversationListItemViewModel item = vm.Conversations.Single(c => c.RoomId == s_group);
+            ConversationListItemViewModel item = vm.ConversationList.Conversations.Single(c => c.RoomId == s_group);
 
             byte[] listBytes = await NextNonNullAsync(item, nameof(item.AvatarBytes), () => item.AvatarBytes).ConfigureAwait(true);
             await vm.SelectRoomAsync(s_group).ConfigureAwait(true);
-            byte[] headerBytes = await NextNonNullAsync(vm, nameof(vm.ActiveRoomAvatarBytes), () => vm.ActiveRoomAvatarBytes).ConfigureAwait(true);
+            byte[] headerBytes = await NextNonNullAsync(vm, nameof(vm.Room.ActiveRoomAvatarBytes), () => vm.Room.ActiveRoomAvatarBytes).ConfigureAwait(true);
 
             Assert.Equal<byte>([7, 7, 7], listBytes);
             Assert.Equal<byte>([7, 7, 7], headerBytes);
@@ -87,10 +88,10 @@ public sealed class GroupConversationAvatarProjectionTests
             await vm.InitializeAsync().ConfigureAwait(true);
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
             await vm.SelectRoomAsync(s_group).ConfigureAwait(true);
-            ConversationListItemViewModel item = vm.Conversations.Single(c => c.RoomId == s_group);
+            ConversationListItemViewModel item = vm.ConversationList.Conversations.Single(c => c.RoomId == s_group);
 
             Assert.Null(item.AvatarBytes);
-            Assert.Null(vm.ActiveRoomAvatarBytes);
+            Assert.Null(vm.Room.ActiveRoomAvatarBytes);
             Assert.False(string.IsNullOrEmpty(item.AvatarInitials));
             Assert.Equal(0, Volatile.Read(ref _downloadCalls));
         }
@@ -105,7 +106,7 @@ public sealed class GroupConversationAvatarProjectionTests
                 RoomId = s_group,
                 Section = WorkspaceSection.Omnichannel,
                 Kind = ConversationKind.ExternalCustomer,
-                ExternalChannel = Nx.Contracts.Omnichannel.ChannelKind.ZaloPersonal,
+                ExternalChannel = Contracts.Omnichannel.ChannelKind.ZaloPersonal,
                 Title = "Nhóm bán hàng",
                 ChannelContactId = s_contact,
                 IsGroup = true,
@@ -149,7 +150,7 @@ public sealed class GroupConversationAvatarProjectionTests
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
         _ = session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
         _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
-        _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new LoadQuickRepliesResult(Nx.Contracts.Common.OpStatus.Ok, [])));
+        _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new LoadQuickRepliesResult(Contracts.Common.OpStatus.Ok, [])));
         _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         return session;

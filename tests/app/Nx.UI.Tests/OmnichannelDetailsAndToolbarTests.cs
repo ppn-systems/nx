@@ -20,6 +20,10 @@ using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -38,51 +42,51 @@ public sealed class OmnichannelDetailsAndToolbarTests
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
-                Assert.True(vm.IsGroupOrChannel);
-                _ = Assert.IsType<Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel>(vm.TimelineEntries[0]);
+                Assert.True(vm.Room.IsGroupOrChannel);
+                _ = Assert.IsType<Nx.UI.ViewModels.Workspace.Timeline.GroupWelcomeEntryViewModel>(vm.MessageTimeline.TimelineEntries[0]);
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
-                Assert.True(vm.IsOmnichannelRoom);
-                Assert.DoesNotContain(vm.TimelineEntries, e => e is Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel);
-                Assert.True(vm.DetailsDrawer.IsAssigneeExpanded);
-                Assert.True(vm.DetailsDrawer.IsCustomerChannelsExpanded);
-                vm.DetailsDrawer.ToggleAssigneeCommand.Execute(null);
-                Assert.False(vm.DetailsDrawer.IsAssigneeExpanded);
-                vm.DetailsDrawer.ToggleAssigneeCommand.Execute(null);
-                Assert.True(vm.DetailsDrawer.IsAssigneeExpanded);
-                Assert.True(vm.OmnichannelAssignment.Candidates.Count >= 4);
+                Assert.True(vm.Room.IsOmnichannelRoom);
+                Assert.DoesNotContain(vm.MessageTimeline.TimelineEntries, e => e is Nx.UI.ViewModels.Workspace.Timeline.GroupWelcomeEntryViewModel);
+                Assert.True(vm.Room.DetailsDrawer.IsAssigneeExpanded);
+                Assert.True(vm.Room.DetailsDrawer.IsCustomerChannelsExpanded);
+                vm.Room.DetailsDrawer.ToggleAssigneeCommand.Execute(null);
+                Assert.False(vm.Room.DetailsDrawer.IsAssigneeExpanded);
+                vm.Room.DetailsDrawer.ToggleAssigneeCommand.Execute(null);
+                Assert.True(vm.Room.DetailsDrawer.IsAssigneeExpanded);
+                Assert.True(vm.CustomerInfo.OmnichannelAssignment.Candidates.Count >= 4);
 
                 // First conversation (Zalo) starts with 2 co-assignees.
-                Assert.Equal(2, vm.OmnichannelAssignment.AssignedAgents.Count);
-                Assert.False(vm.OmnichannelAssignment.CanAssignToSelf);
+                Assert.Equal(2, vm.CustomerInfo.OmnichannelAssignment.AssignedAgents.Count);
+                Assert.False(vm.CustomerInfo.OmnichannelAssignment.CanAssignToSelf);
 
                 // Select Anh Tuan Kiet (initially assigned to 1 colleague) -> claim adds self as 2nd co-assignee.
-                ConversationListItemViewModel fbConv = vm.Conversations.First(c => c.ChannelBadgeText == "M");
+                ConversationListItemViewModel fbConv = vm.ConversationList.Conversations.First(c => c.ChannelBadgeText == "M");
                 await vm.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
-                _ = Assert.Single(vm.OmnichannelAssignment.AssignedAgents);
-                Assert.True(vm.OmnichannelAssignment.CanAssignToSelf);
+                _ = Assert.Single(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents);
+                Assert.True(vm.CustomerInfo.OmnichannelAssignment.CanAssignToSelf);
 
-                await vm.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(2, vm.OmnichannelAssignment.AssignedAgents.Count);
-                Assert.Contains(vm.OmnichannelAssignment.AssignedAgents, a => a.MemberId == session.Account.MemberId);
-                Assert.False(vm.OmnichannelAssignment.CanAssignToSelf);
+                await vm.CustomerInfo.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Equal(2, vm.CustomerInfo.OmnichannelAssignment.AssignedAgents.Count);
+                Assert.Contains(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents, a => a.MemberId == session.Account.MemberId);
+                Assert.False(vm.CustomerInfo.OmnichannelAssignment.CanAssignToSelf);
 
                 // Toggle a 3rd colleague from multi-select picker.
-                OmnichannelAssigneeOptionViewModel thirdCandidate = vm.OmnichannelAssignment.Candidates.First(c => !c.IsSelected);
+                OmnichannelAssigneeOptionViewModel thirdCandidate = vm.CustomerInfo.OmnichannelAssignment.Candidates.First(c => !c.IsSelected);
                 await thirdCandidate.SelectCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(3, vm.OmnichannelAssignment.AssignedAgents.Count);
+                Assert.Equal(3, vm.CustomerInfo.OmnichannelAssignment.AssignedAgents.Count);
 
                 // Remove one individual assignee via X button.
-                Guid removedId = vm.OmnichannelAssignment.AssignedAgents[0].MemberId;
-                await vm.OmnichannelAssignment.AssignedAgents[0].RemoveCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(2, vm.OmnichannelAssignment.AssignedAgents.Count);
-                Assert.DoesNotContain(vm.OmnichannelAssignment.AssignedAgents, a => a.MemberId == removedId);
+                Guid removedId = vm.CustomerInfo.OmnichannelAssignment.AssignedAgents[0].MemberId;
+                await vm.CustomerInfo.OmnichannelAssignment.AssignedAgents[0].RemoveCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Equal(2, vm.CustomerInfo.OmnichannelAssignment.AssignedAgents.Count);
+                Assert.DoesNotContain(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents, a => a.MemberId == removedId);
 
                 // Unassign all.
-                await vm.OmnichannelAssignment.UnassignAllCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Empty(vm.OmnichannelAssignment.AssignedAgents);
-                Assert.False(vm.OmnichannelAssignment.HasAssignee);
+                await vm.CustomerInfo.OmnichannelAssignment.UnassignAllCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Empty(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents);
+                Assert.False(vm.CustomerInfo.OmnichannelAssignment.HasAssignee);
 
                 // Verify persistence in session catalog.
                 IReadOnlyList<ConversationRoomItem> reloaded = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -106,40 +110,40 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 await vm.InitializeAsync().ConfigureAwait(true);
 
                 // Internal Chat uses personal labels.
-                Assert.Same(vm.Labels, vm.ActiveLabels);
-                Assert.False(vm.ActiveLabels.IsOrganizationScoped);
+                Assert.Same(vm.ConversationList.Labels, vm.ConversationList.ActiveLabels);
+                Assert.False(vm.ConversationList.ActiveLabels.IsOrganizationScoped);
 
                 // Switch to Omnichannel -> ActiveLabels switches to organization-shared labels.
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                Assert.Same(vm.OmnichannelLabels, vm.ActiveLabels);
-                Assert.True(vm.ActiveLabels.IsOrganizationScoped);
-                Assert.Contains(vm.OmnichannelLabels.Items, l => l.Name == "VIP");
-                Assert.DoesNotContain(vm.OmnichannelLabels.Items, l => l.Name == "Communicate");
+                Assert.Same(vm.ConversationList.OmnichannelLabels, vm.ConversationList.ActiveLabels);
+                Assert.True(vm.ConversationList.ActiveLabels.IsOrganizationScoped);
+                Assert.Contains(vm.ConversationList.OmnichannelLabels.Items, l => l.Name == "VIP");
+                Assert.DoesNotContain(vm.ConversationList.OmnichannelLabels.Items, l => l.Name == "Communicate");
 
                 // Select Anh Tuan Kiet and toggle "VIP" via QuickRoomLabels (header label picker).
-                ConversationListItemViewModel fbConv = vm.Conversations.First(c => c.ChannelBadgeText == "M");
+                ConversationListItemViewModel fbConv = vm.ConversationList.Conversations.First(c => c.ChannelBadgeText == "M");
                 await vm.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
-                int initialAssigned = vm.QuickRoomLabels.Count(q => q.IsAssigned);
+                int initialAssigned = vm.Room.QuickRoomLabels.Count(q => q.IsAssigned);
 
-                QuickLabelAssignmentItemViewModel vipToggle = vm.QuickRoomLabels.First(q => q.Name == "VIP");
+                QuickLabelAssignmentItemViewModel vipToggle = vm.Room.QuickRoomLabels.First(q => q.Name == "VIP");
                 Assert.False(vipToggle.IsAssigned);
                 await vipToggle.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
 
                 // Verify QuickRoomLabels, OmnichannelLabels, and sidebar list row all synced.
-                Assert.Equal(initialAssigned + 1, vm.QuickRoomLabels.Count(q => q.IsAssigned));
-                Assert.True(vm.QuickRoomLabels.First(q => q.Name == "VIP").IsAssigned);
-                Assert.Contains(fbConv.RoomId, vm.OmnichannelLabels.Items.First(l => l.Name == "VIP").RoomIds);
+                Assert.Equal(initialAssigned + 1, vm.Room.QuickRoomLabels.Count(q => q.IsAssigned));
+                Assert.True(vm.Room.QuickRoomLabels.First(q => q.Name == "VIP").IsAssigned);
+                Assert.Contains(fbConv.RoomId, vm.ConversationList.OmnichannelLabels.Items.First(l => l.Name == "VIP").RoomIds);
 
                 // Create a brand new organization label via ActiveLabels -> immediately appears in QuickRoomLabels.
-                vm.ActiveLabels.StartCreateLabelCommand.Execute(null);
-                vm.ActiveLabels.DraftName = "Enterprise Plus";
-                await vm.ActiveLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Contains(vm.QuickRoomLabels, q => q.Name == "Enterprise Plus");
+                vm.ConversationList.ActiveLabels.StartCreateLabelCommand.Execute(null);
+                vm.ConversationList.ActiveLabels.DraftName = "Enterprise Plus";
+                await vm.ConversationList.ActiveLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Contains(vm.Room.QuickRoomLabels, q => q.Name == "Enterprise Plus");
 
                 // Filtering by VIP shows both Omnichannel customers.
-                vm.OmnichannelLabels.Items.First(l => l.Name == "VIP").IsFilterChecked = true;
-                Assert.True(vm.ActiveLabels.HasActiveFilter);
-                Assert.Equal(2, vm.Conversations.Count);
+                vm.ConversationList.OmnichannelLabels.Items.First(l => l.Name == "VIP").IsFilterChecked = true;
+                Assert.True(vm.ConversationList.ActiveLabels.HasActiveFilter);
+                Assert.Equal(2, vm.ConversationList.Conversations.Count);
             }
         }
     }
@@ -162,24 +166,24 @@ public sealed class OmnichannelDetailsAndToolbarTests
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
-                Assert.True(vm.IsGroupOrChannel);
-                _ = Assert.IsType<Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel>(vm.TimelineEntries[0]);
+                Assert.True(vm.Room.IsGroupOrChannel);
+                _ = Assert.IsType<Nx.UI.ViewModels.Workspace.Timeline.GroupWelcomeEntryViewModel>(vm.MessageTimeline.TimelineEntries[0]);
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
-                await vm.CopyCustomerHandleCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(vm.IsCustomerHandleCopied);
-                Assert.Equal(vm.DetailsCustomerHandle, clipboard.ClipboardText);
+                await vm.CustomerInfo.CopyCustomerHandleCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(vm.CustomerInfo.IsCustomerHandleCopied);
+                Assert.Equal(vm.CustomerInfo.DetailsCustomerHandle, clipboard.ClipboardText);
 
-                vm.BeginEditCustomerInfoCommand.Execute(null);
-                Assert.True(vm.IsEditingCustomerInfo);
-                vm.EditCustomerNameInput = "Minh Tam Co.";
-                vm.EditCustomerHandleInput = "Zalo: 0909 111 222";
-                await vm.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
+                vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
+                Assert.True(vm.CustomerInfo.IsEditingCustomerInfo);
+                vm.CustomerInfo.EditCustomerNameInput = "Minh Tam Co.";
+                vm.CustomerInfo.EditCustomerHandleInput = "Zalo: 0909 111 222";
+                await vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                Assert.False(vm.IsEditingCustomerInfo);
-                Assert.Equal("Minh Tam Co.", vm.ActiveRoomTitle);
-                Assert.Equal("Zalo: 0909 111 222", vm.DetailsCustomerHandle);
+                Assert.False(vm.CustomerInfo.IsEditingCustomerInfo);
+                Assert.Equal("Minh Tam Co.", vm.Room.ActiveRoomTitle);
+                Assert.Equal("Zalo: 0909 111 222", vm.CustomerInfo.DetailsCustomerHandle);
             }
         }
     }
@@ -195,48 +199,48 @@ public sealed class OmnichannelDetailsAndToolbarTests
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
-                Assert.True(vm.IsGroupOrChannel);
-                _ = Assert.IsType<Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel>(vm.TimelineEntries[0]);
+                Assert.True(vm.Room.IsGroupOrChannel);
+                _ = Assert.IsType<Nx.UI.ViewModels.Workspace.Timeline.GroupWelcomeEntryViewModel>(vm.MessageTimeline.TimelineEntries[0]);
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
-                int originalCount = vm.QuickReplyLibrary.QuickReplyEntries.Count;
-                vm.QuickReplyLibrary.OpenNewQuickReplyEditorCommand.Execute(null);
-                Assert.True(vm.QuickReplyLibrary.IsQuickReplyEditorOpen);
+                int originalCount = vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Count;
+                vm.MessageComposer.QuickReplyLibrary.OpenNewQuickReplyEditorCommand.Execute(null);
+                Assert.True(vm.MessageComposer.QuickReplyLibrary.IsQuickReplyEditorOpen);
 
-                vm.QuickReplyLibrary.QuickReplyShortcutInput = "lichhen";
-                vm.QuickReplyLibrary.QuickReplyTitleInput = "Appointment";
-                vm.QuickReplyLibrary.QuickReplyContentInput = "We confirmed your demo slot at 14:00.";
-                await vm.QuickReplyLibrary.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
+                vm.MessageComposer.QuickReplyLibrary.QuickReplyShortcutInput = "lichhen";
+                vm.MessageComposer.QuickReplyLibrary.QuickReplyTitleInput = "Appointment";
+                vm.MessageComposer.QuickReplyLibrary.QuickReplyContentInput = "We confirmed your demo slot at 14:00.";
+                await vm.MessageComposer.QuickReplyLibrary.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                Assert.False(vm.QuickReplyLibrary.IsQuickReplyEditorOpen);
-                Assert.Equal(originalCount + 1, vm.QuickReplyLibrary.QuickReplyEntries.Count);
+                Assert.False(vm.MessageComposer.QuickReplyLibrary.IsQuickReplyEditorOpen);
+                Assert.Equal(originalCount + 1, vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Count);
 
                 // Search filter inside toolbar flyout.
-                vm.QuickReplyLibrary.QuickReplySearchQuery = "lichhen";
-                _ = Assert.Single(vm.QuickReplyLibrary.FilteredQuickReplyEntries);
-                Assert.True(vm.QuickReplyLibrary.HasFilteredQuickReplies);
-                vm.QuickReplyLibrary.QuickReplySearchQuery = string.Empty;
+                vm.MessageComposer.QuickReplyLibrary.QuickReplySearchQuery = "lichhen";
+                _ = Assert.Single(vm.MessageComposer.QuickReplyLibrary.FilteredQuickReplyEntries);
+                Assert.True(vm.MessageComposer.QuickReplyLibrary.HasFilteredQuickReplies);
+                vm.MessageComposer.QuickReplyLibrary.QuickReplySearchQuery = string.Empty;
 
                 // Slash autocomplete picks up the new quick reply immediately.
-                vm.ComposerText = "/lich";
-                Assert.True(vm.HasSuggestions);
-                Assert.Contains(vm.Suggestions, s => string.Equals(s.TriggerToken, "/lichhen", StringComparison.Ordinal));
+                vm.MessageComposer.ComposerText = "/lich";
+                Assert.True(vm.MessageComposer.HasSuggestions);
+                Assert.Contains(vm.MessageComposer.Suggestions, s => string.Equals(s.TriggerToken, "/lichhen", StringComparison.Ordinal));
 
                 // Edit and insert into composer.
-                QuickReplyEntryViewModel added = vm.QuickReplyLibrary.QuickReplyEntries.First(q => q.Shortcut == "/lichhen");
+                QuickReplyEntryViewModel added = vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.First(q => q.Shortcut == "/lichhen");
                 added.EditCommand.Execute(null);
-                Assert.True(vm.QuickReplyLibrary.IsQuickReplyEditorOpen);
-                vm.QuickReplyLibrary.QuickReplyContentInput = "Updated demo slot at 15:30.";
-                await vm.QuickReplyLibrary.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(vm.MessageComposer.QuickReplyLibrary.IsQuickReplyEditorOpen);
+                vm.MessageComposer.QuickReplyLibrary.QuickReplyContentInput = "Updated demo slot at 15:30.";
+                await vm.MessageComposer.QuickReplyLibrary.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                QuickReplyEntryViewModel edited = vm.QuickReplyLibrary.QuickReplyEntries.First(q => q.Shortcut == "/lichhen");
+                QuickReplyEntryViewModel edited = vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.First(q => q.Shortcut == "/lichhen");
                 edited.InsertCommand.Execute(null);
-                Assert.Equal("Updated demo slot at 15:30.", vm.ComposerText);
+                Assert.Equal("Updated demo slot at 15:30.", vm.MessageComposer.ComposerText);
 
                 // Delete template.
                 await edited.DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(originalCount, vm.QuickReplyLibrary.QuickReplyEntries.Count);
+                Assert.Equal(originalCount, vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Count);
             }
         }
     }
@@ -280,16 +284,16 @@ public sealed class OmnichannelDetailsAndToolbarTests
                             using WriteableBitmap? replyFrame = window.CaptureRenderedFrame();
                             Assert.NotNull(replyFrame);
 
-                            shell.ActiveWorkspace.SetInternalNoteModeCommand.Execute(null);
+                            shell.ActiveWorkspace.MessageComposer.SetInternalNoteModeCommand.Execute(null);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
 
                             using WriteableBitmap? noteFrame = window.CaptureRenderedFrame();
                             Assert.NotNull(noteFrame);
-                            Assert.True(shell.ActiveWorkspace.IsInternalNoteMode);
+                            Assert.True(shell.ActiveWorkspace.MessageComposer.IsInternalNoteMode);
 
-                            shell.ActiveWorkspace.ActiveLabels.OpenManageModalCommand.Execute(null);
+                            shell.ActiveWorkspace.ConversationList.ActiveLabels.OpenManageModalCommand.Execute(null);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                            Assert.True(shell.ActiveWorkspace.OmnichannelLabels.IsModalOpen);
+                            Assert.True(shell.ActiveWorkspace.ConversationList.OmnichannelLabels.IsModalOpen);
                         }
                         finally
                         {
@@ -320,7 +324,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                int before = vm.Conversations.Count;
+                int before = vm.ConversationList.Conversations.Count;
 
                 ConversationRoomItem fresh = new()
                 {
@@ -335,8 +339,8 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 };
                 session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(fresh);
 
-                Assert.Equal(before + 1, vm.Conversations.Count);
-                Assert.Contains(vm.Conversations, c => c.RoomId == fresh.RoomId);
+                Assert.Equal(before + 1, vm.ConversationList.Conversations.Count);
+                Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == fresh.RoomId);
             }
         }
     }

@@ -17,8 +17,8 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -92,7 +92,7 @@ public sealed class ChatReactionTimelineTests
             Assert.True(h.Entry(1).HasReactionPicker);
             Assert.False(h.Entry(2).HasReactionPicker);
             Assert.All(
-                h.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Where(m => m.MessageId == system.MessageId || m.MessageId == note.MessageId),
+                h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Where(m => m.MessageId == system.MessageId || m.MessageId == note.MessageId),
                 static m => Assert.False(m.HasReactionPicker));
         }
     }
@@ -146,11 +146,11 @@ public sealed class ChatReactionTimelineTests
         Harness h = await Harness.CreateAsync(messages: [Msg(8), Msg(9)]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Assert.Equal(0, h.Vm.Conversations.Single().UnreadCount);
+            Assert.Equal(0, h.Vm.ConversationList.Conversations.Single().UnreadCount);
 
             h.Raise(Msg(2) with { Reactions = [new ReactionSummaryItem(Like, 1, false)], ModSeq = 12 });
 
-            Assert.Equal(0, h.Vm.Conversations.Single().UnreadCount);
+            Assert.Equal(0, h.Vm.ConversationList.Conversations.Single().UnreadCount);
             Assert.Empty(h.Notifications);
         }
     }
@@ -163,7 +163,7 @@ public sealed class ChatReactionTimelineTests
         {
             h.Raise(Msg(10));
 
-            Assert.Equal(1, h.Vm.Conversations.Single().UnreadCount);
+            Assert.Equal(1, h.Vm.ConversationList.Conversations.Single().UnreadCount);
             _ = Assert.Single(h.Notifications);
         }
     }
@@ -177,7 +177,7 @@ public sealed class ChatReactionTimelineTests
             // Older RoomSeq than the head, but never mutated (ModSeq == RoomSeq): delivered late, still new.
             h.Raise(Msg(5) with { ModSeq = 5 });
 
-            Assert.Equal(1, h.Vm.Conversations.Single().UnreadCount);
+            Assert.Equal(1, h.Vm.ConversationList.Conversations.Single().UnreadCount);
             _ = Assert.Single(h.Notifications);
         }
     }
@@ -271,7 +271,7 @@ public sealed class ChatReactionTimelineTests
         public MessageEntryViewModel Entry(long seq)
         {
             Guid id = Msg(seq).MessageId;
-            return this.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == id);
+            return this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == id);
         }
 
         public static async Task<Harness> CreateAsync(IReadOnlyList<ChatMessageItem>? messages = null, bool oversee = false)
@@ -319,7 +319,7 @@ public sealed class ChatReactionTimelineTests
                 new FakeTimeProvider(s_now),
                 onIncomingNotificationCandidate: (r, t, s) => notifications.Add((r, t, s)));
             await vm.InitializeAsync().ConfigureAwait(true);
-            vm.UpdateScrollAtBottom(false);
+            vm.MessageTimeline.UpdateScrollAtBottom(false);
             return new Harness(vm, notifications, m => session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(m));
         }
     }

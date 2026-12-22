@@ -14,8 +14,9 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -54,7 +55,7 @@ public sealed class TimelinePushOrderingTests
             h.Raise(Msg(6));
             h.Raise(Msg(5));
 
-            Assert.Equal("m6", h.Vm.Conversations.Single().PreviewText);
+            Assert.Equal("m6", h.Vm.ConversationList.Conversations.Single().PreviewText);
         }
     }
 
@@ -67,10 +68,10 @@ public sealed class TimelinePushOrderingTests
             h.Raise(Msg(6));
             h.Raise(Msg(5));
 
-            Assert.Equal(2, h.Vm.Conversations.Single().UnreadCount);
+            Assert.Equal(2, h.Vm.ConversationList.Conversations.Single().UnreadCount);
 
             // Marking the room read reports the room's LastSeq to the session.
-            await h.Vm.ScrollToBottomCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.ScrollToBottomCommand.ExecuteAsync(null).ConfigureAwait(true);
             await h.Session.Received(1).MarkReadAsync(s_room, 6, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
@@ -94,8 +95,8 @@ public sealed class TimelinePushOrderingTests
                 .Returns(ci => Task.FromResult(Msg(5, "mine", isMine: true, clientMessageId: ci.ArgAt<Guid>(1))));
             h.Raise(Msg(6));
 
-            h.Vm.ComposerText = "mine";
-            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            h.Vm.MessageComposer.ComposerText = "mine";
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Equal(["m1", "m2", "m3", "m4", "mine", "m6"], h.Bodies());
         }
@@ -109,11 +110,11 @@ public sealed class TimelinePushOrderingTests
         {
             h.Raise(Msg(5));
             h.Raise(Msg(6));
-            Assert.Equal(2, h.Vm.Conversations.Single().UnreadCount);
+            Assert.Equal(2, h.Vm.ConversationList.Conversations.Single().UnreadCount);
 
             h.Raise(Msg(3));
 
-            ConversationListItemViewModel item = h.Vm.Conversations.Single();
+            ConversationListItemViewModel item = h.Vm.ConversationList.Conversations.Single();
             Assert.Equal(2, item.UnreadCount);
             Assert.Equal("m6", item.PreviewText);
             Assert.Equal(6, h.Bodies().Count);
@@ -184,7 +185,7 @@ public sealed class TimelinePushOrderingTests
         public void Raise(ChatMessageItem message) => _raise(message);
 
         public List<string> Bodies()
-            => [.. this.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.Body)];
+            => [.. this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.Body)];
 
         public static async Task<Harness> CreateAsync()
         {
@@ -222,7 +223,7 @@ public sealed class TimelinePushOrderingTests
             _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
             WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
             await vm.InitializeAsync().ConfigureAwait(true);
-            vm.UpdateScrollAtBottom(false);
+            vm.MessageTimeline.UpdateScrollAtBottom(false);
             return new Harness(session, vm, m => session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(m));
         }
     }

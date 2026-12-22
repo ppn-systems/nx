@@ -1,8 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:lim="clr-namespace:Nx.UI.ViewModels.Composer;assembly=Nx.UI.ViewModels"
-             xmlns:tl="clr-namespace:Nx.UI.ViewModels.Timeline;assembly=Nx.UI.ViewModels"
+             xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
+             xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
+             xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
@@ -35,17 +36,17 @@
                 </Button>
 
                 <Button Grid.Column="1"
-                        IsVisible="{Binding !IsCompactLayout}"
+                        IsVisible="{Binding !Navigation.IsCompactLayout}"
                         Command="{Binding HeaderEditOrProfileCommand}"
                         Padding="0"
                         Margin="0,0,12,0"
                         CornerRadius="999"
                         Background="Transparent">
-                    <controls:AvatarBadgeControl Initials="{Binding ActiveRoomInitials}"
-                                                 ColorIndex="{Binding ActiveRoomColorIndex}"
-                                                 ImageBytes="{Binding ActiveRoomAvatarBytes}"
-                                                 IsOnline="{Binding ActiveRoomIsOnline}"
-                                                 ChannelBadgeText="{Binding ActiveRoomChannelBadge}"
+                    <controls:AvatarBadgeControl Initials="{Binding Room.ActiveRoomInitials}"
+                                                 ColorIndex="{Binding Room.ActiveRoomColorIndex}"
+                                                 ImageBytes="{Binding Room.ActiveRoomAvatarBytes}"
+                                                 IsOnline="{Binding Room.ActiveRoomIsOnline}"
+                                                 ChannelBadgeText="{Binding Room.ActiveRoomChannelBadge}"
                                                  AvatarSize="38"
                                                  InitialsFontSize="13" />
                 </Button>
@@ -53,7 +54,7 @@
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
                     <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left" ColumnSpacing="6">
                         <TextBlock Grid.Column="0"
-                                   Text="{Binding ActiveRoomTitle}"
+                                   Text="{Binding Room.ActiveRoomTitle}"
                                    FontSize="15"
                                    FontWeight="Bold"
                                    TextTrimming="CharacterEllipsis"
@@ -61,7 +62,7 @@
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                         <Button Grid.Column="1"
                                 Command="{Binding HeaderEditOrProfileCommand}"
-                                IsVisible="{Binding CanEditActiveRoomInfo}"
+                                IsVisible="{Binding Room.CanEditActiveRoomInfo}"
                                 Width="24"
                                 Height="24"
                                 Padding="0"
@@ -75,23 +76,23 @@
                     </Grid>
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto" HorizontalAlignment="Left" ColumnSpacing="5">
                         <controls:ChannelLogoControl Grid.Column="0"
-                                                     BadgeText="{Binding ActiveRoomChannelBadge}"
+                                                     BadgeText="{Binding Room.ActiveRoomChannelBadge}"
                                                      Width="15"
                                                      Height="15"
                                                      CornerRadius="4"
                                                      VerticalAlignment="Center" />
                         <Button Grid.Column="2"
-                                Command="{Binding DetailsDrawer.OpenMembersCommand}"
-                                IsVisible="{Binding IsGroupOrChannel}"
+                                Command="{Binding Room.DetailsDrawer.OpenMembersCommand}"
+                                IsVisible="{Binding Room.IsGroupOrChannel}"
                                 Padding="0"
                                 Background="Transparent">
-                            <TextBlock Text="{Binding RoomMembers.CountText}"
+                            <TextBlock Text="{Binding Room.RoomMembers.CountText}"
                                        FontSize="12"
                                        Foreground="{DynamicResource Nx.TextMuted}" />
                         </Button>
                         <TextBlock Grid.Column="2"
-                                   Text="{Binding ActiveRoomSubtitle}"
-                                   IsVisible="{Binding !IsGroupOrChannel}"
+                                   Text="{Binding Room.ActiveRoomSubtitle}"
+                                   IsVisible="{Binding !Room.IsGroupOrChannel}"
                                    FontSize="12"
                                    TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center"
@@ -116,9 +117,9 @@
                                             CornerRadius="8"
                                             Padding="6">
                                         <StackPanel Spacing="4">
-                                            <ItemsControl ItemsSource="{Binding QuickRoomLabels}">
+                                            <ItemsControl ItemsSource="{Binding Room.QuickRoomLabels}">
                                                 <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:QuickLabelAssignmentItemViewModel">
+                                                    <DataTemplate x:DataType="rooms:QuickLabelAssignmentItemViewModel">
                                                         <Button Command="{Binding ToggleCommand}"
                                                                 HorizontalAlignment="Stretch"
                                                                 HorizontalContentAlignment="Left"
@@ -146,13 +147,13 @@
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
                                             <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2" />
-                                            <Button Command="{Binding ActiveLabels.OpenManageModalCommand}"
+                                            <Button Command="{Binding ConversationList.ActiveLabels.OpenManageModalCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left"
                                                     Padding="8,6"
                                                     CornerRadius="6"
                                                     Background="Transparent">
-                                                <TextBlock Text="{Binding ActiveLabels.ManageButtonLabel}"
+                                                <TextBlock Text="{Binding ConversationList.ActiveLabels.ManageButtonLabel}"
                                                            FontSize="12.5"
                                                            FontWeight="SemiBold"
                                                            Foreground="{DynamicResource Nx.Accent}" />
@@ -167,8 +168,8 @@
 
                 <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <!-- Desktop Header Buttons -->
-                    <Button Command="{Binding AddMembersModal.OpenCommand}"
-                            IsVisible="{Binding !IsCompactLayout}"
+                    <Button Command="{Binding Room.AddMembersModal.OpenCommand}"
+                            IsVisible="{Binding !Navigation.IsCompactLayout}"
                             AutomationProperties.Name="{Binding L.QuickActionAddMembersLabel}"
                             ToolTip.Tip="{Binding L.QuickActionAddMembersLabel}"
                             Width="34"
@@ -179,8 +180,8 @@
                             Foreground="{DynamicResource Nx.TextSecondary}">
                         <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="16" Height="16" />
                     </Button>
-                    <Button Command="{Binding DetailsDrawer.OpenSearchInChatCommand}"
-                            IsVisible="{Binding !IsCompactLayout}"
+                    <Button Command="{Binding Room.DetailsDrawer.OpenSearchInChatCommand}"
+                            IsVisible="{Binding !Navigation.IsCompactLayout}"
                             AutomationProperties.Name="{Binding L.HeaderSearchInChatTooltip}"
                             ToolTip.Tip="{Binding L.HeaderSearchInChatTooltip}"
                             Width="34"
@@ -192,14 +193,14 @@
                         <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="15" Height="15" />
                     </Button>
                     <Button Command="{Binding ToggleDetailsPaneCommand}"
-                            IsVisible="{Binding !IsCompactLayout}"
+                            IsVisible="{Binding !Navigation.IsCompactLayout}"
                             AutomationProperties.Name="{Binding L.DetailsTooltip}"
                             ToolTip.Tip="{Binding L.DetailsTooltip}"
                             Width="34"
                             Height="34"
                             Padding="0"
                             CornerRadius="8"
-                            Classes.active="{Binding IsDetailsPaneOpen}">
+                            Classes.active="{Binding Navigation.IsDetailsPaneOpen}">
                         <Button.Styles>
                             <Style Selector="Button">
                                 <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
@@ -214,8 +215,8 @@
                     </Button>
 
                     <!-- Mobile Header Buttons (Search + List Info) -->
-                    <Button Command="{Binding DetailsDrawer.OpenSearchInChatCommand}"
-                            IsVisible="{Binding IsCompactLayout}"
+                    <Button Command="{Binding Room.DetailsDrawer.OpenSearchInChatCommand}"
+                            IsVisible="{Binding Navigation.IsCompactLayout}"
                             AutomationProperties.Name="{Binding L.HeaderSearchInChatTooltip}"
                             Width="34"
                             Height="34"
@@ -227,7 +228,7 @@
                     </Button>
                     <Button x:Name="MobileInfoButton"
                             Command="{Binding ToggleDetailsPaneCommand}"
-                            IsVisible="{Binding IsCompactLayout}"
+                            IsVisible="{Binding Navigation.IsCompactLayout}"
                             AutomationProperties.Name="{Binding L.DetailsTooltip}"
                             Width="34"
                             Height="34"
@@ -243,12 +244,12 @@
 
         <!-- Pinned Message Banner -->
         <Border Grid.Row="1"
-                IsVisible="{Binding HasPinnedBanner}"
+                IsVisible="{Binding Room.HasPinnedBanner}"
                 Background="{DynamicResource Nx.PinnedBannerBg}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="0,0,0,1"
                 Padding="16,8">
-            <Button Command="{Binding JumpToPinnedMessageCommand}"
+            <Button Command="{Binding MessageTimeline.JumpToPinnedMessageCommand}"
                     Background="Transparent"
                     BorderThickness="0"
                     Padding="0"
@@ -265,7 +266,7 @@
                                TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource Nx.TextSecondary}">
                         <Run Text="{Binding L.PinnedBannerPrefix}" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
-                        <Run Text="{Binding PinnedBannerText}" />
+                        <Run Text="{Binding Room.PinnedBannerText}" />
                     </TextBlock>
                 </Grid>
             </Button>
@@ -274,17 +275,17 @@
         <!-- Audited Read-Only Oversee Banner + Stranger Relationship Banner -->
         <StackPanel Grid.Row="2">
             <Border x:Name="SharingBlockedBanner"
-                    IsVisible="{Binding IsActiveRoomSharingBlocked}"
+                    IsVisible="{Binding Room.IsActiveRoomSharingBlocked}"
                     Background="{DynamicResource Nx.PinnedBannerBg}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="0,0,0,1"
                     Padding="16,8">
-                <TextBlock Text="{Binding SharingBlockedBannerText}"
+                <TextBlock Text="{Binding Room.SharingBlockedBannerText}"
                            FontSize="12.5"
                            TextWrapping="Wrap"
                            Foreground="{DynamicResource Nx.TextSecondary}" />
             </Border>
-            <Border IsVisible="{Binding IsOverseeReadOnly}"
+            <Border IsVisible="{Binding Room.IsOverseeReadOnly}"
                     Background="{DynamicResource Nx.OverseeBannerBg}"
                     BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
                     BorderThickness="0,0,0,1"
@@ -294,7 +295,7 @@
                               Width="16"
                               Height="16"
                               Foreground="{DynamicResource Nx.OverseeText}" />
-                    <TextBlock Text="{Binding OverseeBannerText}"
+                    <TextBlock Text="{Binding Room.OverseeBannerText}"
                                FontSize="12.5"
                                FontWeight="SemiBold"
                                TextWrapping="Wrap"
@@ -303,34 +304,34 @@
             </Border>
 
             <Border x:Name="HistoryStrip"
-                    IsVisible="{Binding History.IsVisible}"
+                    IsVisible="{Binding MessageTimeline.History.IsVisible}"
                     Background="{DynamicResource Nx.PinnedBannerBg}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="0,0,0,1"
                     Padding="16,8">
                 <StackPanel Spacing="6">
                     <TextBlock x:Name="HistoryStatusText"
-                               Text="{Binding History.StatusText}"
-                               IsVisible="{Binding History.StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Text="{Binding MessageTimeline.History.StatusText}"
+                               IsVisible="{Binding MessageTimeline.History.StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                FontSize="12.5"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource Nx.TextSecondary}" />
                     <ProgressBar IsIndeterminate="True"
-                                 IsVisible="{Binding History.IsLoading}" />
+                                 IsVisible="{Binding MessageTimeline.History.IsLoading}" />
                     <Button x:Name="HistoryLoadOlderButton"
-                            Command="{Binding History.LoadOlderCommand}"
-                            IsVisible="{Binding History.ShowAction}"
-                            AutomationProperties.Name="{Binding History.ActionText}"
+                            Command="{Binding MessageTimeline.History.LoadOlderCommand}"
+                            IsVisible="{Binding MessageTimeline.History.ShowAction}"
+                            AutomationProperties.Name="{Binding MessageTimeline.History.ActionText}"
                             HorizontalAlignment="Left"
                             Padding="12,5"
                             CornerRadius="6">
-                        <TextBlock Text="{Binding History.ActionText}"
+                        <TextBlock Text="{Binding MessageTimeline.History.ActionText}"
                                    FontSize="12.5" />
                     </Button>
                 </StackPanel>
             </Border>
 
-            <Border IsVisible="{Binding ShowStrangerBanner}"
+            <Border IsVisible="{Binding Room.ShowStrangerBanner}"
                     Background="{DynamicResource Nx.SidebarBg}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="0,0,0,1"
@@ -343,14 +344,14 @@
                               VerticalAlignment="Center"
                               Foreground="{DynamicResource Nx.Accent}" />
                     <TextBlock Grid.Column="2"
-                               Text="{Binding StrangerBannerText}"
+                               Text="{Binding Room.StrangerBannerText}"
                                FontSize="12.5"
                                TextWrapping="Wrap"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextSecondary}" />
                     <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <Button Command="{Binding SendStrangerFriendRequestCommand}"
-                                IsVisible="{Binding IsActivePeerUnconnected}"
+                        <Button Command="{Binding Room.SendStrangerFriendRequestCommand}"
+                                IsVisible="{Binding Room.IsActivePeerUnconnected}"
                                 Padding="12,5"
                                 CornerRadius="6"
                                 Background="{DynamicResource Nx.PrimaryButtonBg}">
@@ -359,8 +360,8 @@
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource Nx.TextOnAccent}" />
                         </Button>
-                        <Button Command="{Binding RejectStrangerRequestCommand}"
-                                IsVisible="{Binding IsActivePeerPendingIncoming}"
+                        <Button Command="{Binding Room.RejectStrangerRequestCommand}"
+                                IsVisible="{Binding Room.IsActivePeerPendingIncoming}"
                                 Padding="10,5"
                                 CornerRadius="6"
                                 Background="{DynamicResource Nx.SurfacePill}">
@@ -369,8 +370,8 @@
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                         </Button>
-                        <Button Command="{Binding AcceptStrangerRequestCommand}"
-                                IsVisible="{Binding IsActivePeerPendingIncoming}"
+                        <Button Command="{Binding Room.AcceptStrangerRequestCommand}"
+                                IsVisible="{Binding Room.IsActivePeerPendingIncoming}"
                                 Padding="12,5"
                                 CornerRadius="6"
                                 Background="{DynamicResource Nx.PrimaryButtonBg}">
@@ -379,8 +380,8 @@
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource Nx.TextOnAccent}" />
                         </Button>
-                        <Button Command="{Binding CancelStrangerRequestCommand}"
-                                IsVisible="{Binding IsActivePeerPendingOutgoing}"
+                        <Button Command="{Binding Room.CancelStrangerRequestCommand}"
+                                IsVisible="{Binding Room.IsActivePeerPendingOutgoing}"
                                 Padding="12,5"
                                 CornerRadius="6"
                                 Background="{DynamicResource Nx.SurfacePill}">
@@ -401,7 +402,7 @@
                     Background="{DynamicResource Nx.AccentSoft}"
                     Opacity="0.22" />
             <ListBox x:Name="TimelineListBox"
-                     ItemsSource="{Binding TimelineEntries}"
+                     ItemsSource="{Binding MessageTimeline.TimelineEntries}"
                      SelectionMode="Single"
                      Background="Transparent"
                      BorderThickness="0"
@@ -449,7 +450,7 @@
                 </ListBox.Styles>
                 <ListBox.DataTemplates>
                     <!-- 0. Group Welcome Card (Scrolls with timeline at top of channel) -->
-                    <DataTemplate x:DataType="tl:GroupWelcomeEntryViewModel">
+                    <DataTemplate x:DataType="timeline:GroupWelcomeEntryViewModel">
                         <Border HorizontalAlignment="Center"
                                 MinWidth="320"
                                 MaxWidth="440"
@@ -498,7 +499,7 @@
                     </DataTemplate>
 
                     <!-- 1. Date Separator Pill -->
-                    <DataTemplate x:DataType="tl:DateSeparatorEntryViewModel">
+                    <DataTemplate x:DataType="timeline:DateSeparatorEntryViewModel">
                         <Border HorizontalAlignment="Center"
                                 Margin="0,12,0,8"
                                 Padding="14,5"
@@ -514,7 +515,7 @@
                     </DataTemplate>
 
                     <!-- 2. Unread Messages Divider -->
-                    <DataTemplate x:DataType="tl:UnreadDividerEntryViewModel">
+                    <DataTemplate x:DataType="timeline:UnreadDividerEntryViewModel">
                         <Grid ColumnDefinitions="*,Auto,*" Margin="0,10">
                             <Border Grid.Column="0" Height="1" Background="{DynamicResource Nx.UnreadBadge}" VerticalAlignment="Center" Opacity="0.55" />
                             <Border Grid.Column="1"
@@ -532,7 +533,7 @@
                     </DataTemplate>
 
                     <!-- 3. System Event -->
-                    <DataTemplate x:DataType="tl:SystemEventEntryViewModel">
+                    <DataTemplate x:DataType="timeline:SystemEventEntryViewModel">
                         <Border HorizontalAlignment="Center"
                                 Margin="0,6"
                                 Padding="12,4"
@@ -549,7 +550,7 @@
                     <!-- 4. Partitioned Message Bubble Templates (Incoming / Outgoing / Internal Note) -->
                     <views:MessageEntryTemplateSelector>
                         <views:MessageEntryTemplateSelector.IncomingTemplate>
-                            <DataTemplate x:DataType="tl:MessageEntryViewModel">
+                            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                                 <Border Margin="0,2"
                                         Padding="6,2"
                                         CornerRadius="12"
@@ -834,7 +835,7 @@
                         </views:MessageEntryTemplateSelector.IncomingTemplate>
 
                         <views:MessageEntryTemplateSelector.OutgoingTemplate>
-                            <DataTemplate x:DataType="tl:MessageEntryViewModel">
+                            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                                 <Border Margin="0,2"
                                         Padding="6,2"
                                         CornerRadius="12"
@@ -1104,7 +1105,7 @@
                         </views:MessageEntryTemplateSelector.OutgoingTemplate>
 
                         <views:MessageEntryTemplateSelector.InternalNoteTemplate>
-                            <DataTemplate x:DataType="tl:MessageEntryViewModel">
+                            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                                 <Border Margin="38,4"
                                         HorizontalAlignment="Stretch"
                                         MaxWidth="640"
@@ -1152,20 +1153,20 @@
             </ListBox>
 
             <!-- Floating "N tin nhắn mới" Pill when scrolled up -->
-            <Border IsVisible="{Binding HasFloatingNewMessages}"
+            <Border IsVisible="{Binding MessageTimeline.HasFloatingNewMessages}"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Bottom"
                     Margin="0,0,0,14"
                     CornerRadius="999"
                     BoxShadow="0 6 20 0 #44000000">
-                <Button Command="{Binding ScrollToBottomCommand}"
+                <Button Command="{Binding MessageTimeline.ScrollToBottomCommand}"
                         Padding="14,7"
                         CornerRadius="999"
                         Background="{DynamicResource Nx.Accent}"
                         Foreground="{DynamicResource Nx.TextOnAccent}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <PathIcon Data="{DynamicResource Nx.Icon.ChevronDown}" Width="14" Height="14" />
-                        <TextBlock Text="{Binding FloatingNewMessagesText}" FontSize="12.5" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding MessageTimeline.FloatingNewMessagesText}" FontSize="12.5" FontWeight="SemiBold" />
                     </StackPanel>
                 </Button>
             </Border>
@@ -1173,7 +1174,7 @@
 
         <!-- Composer Dock (Hidden in Read-Only Review Mode) -->
         <Border Grid.Row="4"
-                IsVisible="{Binding IsComposerVisible}"
+                IsVisible="{Binding MessageComposer.IsComposerVisible}"
                 Background="{DynamicResource Nx.SidebarBg}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="0,1,0,0">
@@ -1182,15 +1183,15 @@
                 <StackPanel Spacing="6">
                     <!-- Typing indicator (ephemeral, receiver-expired) -->
                     <TextBlock x:Name="TypingIndicatorLabel"
-                               IsVisible="{Binding Presence.TypingLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                               Text="{Binding Presence.TypingLabel}"
-                               AutomationProperties.Name="{Binding Presence.TypingLabel}"
+                               IsVisible="{Binding Room.Presence.TypingLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Text="{Binding Room.Presence.TypingLabel}"
+                               AutomationProperties.Name="{Binding Room.Presence.TypingLabel}"
                                Margin="16,6,16,0"
                                FontSize="12"
                                FontStyle="Italic"
                                Foreground="{DynamicResource Nx.TextSecondary}" />
                     <!-- Active Quote-Reply Preview Bar -->
-                    <Border IsVisible="{Binding HasActiveQuoteReply}"
+                    <Border IsVisible="{Binding MessageComposer.HasActiveQuoteReply}"
                             Margin="14,8,14,0"
                             Background="{DynamicResource Nx.Surface}"
                             BorderBrush="{DynamicResource Nx.Border}"
@@ -1208,16 +1209,16 @@
                                               Foreground="{DynamicResource Nx.Accent}" />
                                     <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}">
                                         <Run Text="{Binding L.QuotingPrefix}" />
-                                        <Run Text="{Binding QuoteReplyAuthor}" />
+                                        <Run Text="{Binding MessageComposer.QuoteReplyAuthor}" />
                                     </TextBlock>
                                 </StackPanel>
-                                <TextBlock Text="{Binding QuoteReplySnippet}"
+                                <TextBlock Text="{Binding MessageComposer.QuoteReplySnippet}"
                                            FontSize="12"
                                            TextTrimming="CharacterEllipsis"
                                            Foreground="{DynamicResource Nx.TextMuted}" />
                             </StackPanel>
                             <Button Grid.Column="3"
-                                    Command="{Binding CancelQuoteReplyCommand}"
+                                    Command="{Binding MessageComposer.CancelQuoteReplyCommand}"
                                     AutomationProperties.Name="{Binding L.CancelQuoteTooltip}"
                                     Width="28"
                                     Height="28"
@@ -1231,17 +1232,17 @@
                     </Border>
 
                     <!-- @Mention & /Quick-Reply Autocomplete Popup -->
-                    <Border IsVisible="{Binding HasSuggestions}"
+                    <Border IsVisible="{Binding MessageComposer.HasSuggestions}"
                             Background="{DynamicResource Nx.SurfaceRaised}"
                             BorderBrush="{DynamicResource Nx.BorderStrong}"
                             BorderThickness="1"
                             CornerRadius="12"
                             Padding="6"
                             MaxHeight="180">
-                        <ItemsControl ItemsSource="{Binding Suggestions}">
+                        <ItemsControl ItemsSource="{Binding MessageComposer.Suggestions}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:ComposerSuggestionItemViewModel">
-                                    <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ApplySuggestionCommand}"
+                                <DataTemplate x:DataType="composer:ComposerSuggestionItemViewModel">
+                                    <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).MessageComposer.ApplySuggestionCommand}"
                                             CommandParameter="{Binding}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
@@ -1273,8 +1274,8 @@
 
                     <!-- Channel group @mention picker -->
                     <Border x:Name="ChannelMentionPopup"
-                            DataContext="{Binding ChannelMentionPicker}"
-                            x:DataType="vm:ChannelMentionPickerViewModel"
+                            DataContext="{Binding MessageComposer.ChannelMentionPicker}"
+                            x:DataType="composer:ChannelMentionPickerViewModel"
                             IsVisible="{Binding IsOpen}"
                             AutomationProperties.Name="{Binding AccessibleName}"
                             Background="{DynamicResource Nx.SurfaceRaised}"
@@ -1300,7 +1301,7 @@
                                     </Style>
                                 </ListBox.Styles>
                                 <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:ChannelMentionCandidateViewModel">
+                                    <DataTemplate x:DataType="composer:ChannelMentionCandidateViewModel">
                                         <Grid ColumnDefinitions="Auto,10,*">
                                             <controls:AvatarBadgeControl Grid.Column="0"
                                                                          Initials="{Binding Initials}"
@@ -1343,20 +1344,20 @@
                     </Border>
 
                     <Border x:Name="ChannelMentionLimitNotice"
-                            IsVisible="{Binding ChannelMentionPicker.LimitReached}"
+                            IsVisible="{Binding MessageComposer.ChannelMentionPicker.LimitReached}"
                             Background="{DynamicResource Nx.SurfaceRaised}"
                             BorderBrush="{DynamicResource Nx.BorderStrong}"
                             BorderThickness="1"
                             CornerRadius="12"
                             Padding="10,6">
-                        <TextBlock Text="{Binding ChannelMentionPicker.LimitText}"
+                        <TextBlock Text="{Binding MessageComposer.ChannelMentionPicker.LimitText}"
                                    FontSize="12"
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
                     </Border>
 
                     <!-- Suggested Link from Clipboard -->
-                    <Border IsVisible="{Binding HasSuggestedClipboardLink}"
+                    <Border IsVisible="{Binding MessageComposer.HasSuggestedClipboardLink}"
                             Background="{DynamicResource Nx.Surface}"
                             BorderBrush="{DynamicResource Nx.BorderStrong}"
                             BorderThickness="1"
@@ -1370,13 +1371,13 @@
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nx.Accent}" />
                             <TextBlock Grid.Column="2"
-                                       Text="{Binding SuggestedClipboardLink}"
+                                       Text="{Binding MessageComposer.SuggestedClipboardLink}"
                                        FontSize="12"
                                        TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nx.TextSecondary}" />
                             <Button Grid.Column="4"
-                                    Command="{Binding InsertSuggestedClipboardLinkCommand}"
+                                    Command="{Binding MessageComposer.InsertSuggestedClipboardLinkCommand}"
                                     Content="{Binding L.ClipboardInsertLinkButton}"
                                     Padding="10,4"
                                     CornerRadius="6"
@@ -1385,7 +1386,7 @@
                                     Background="{DynamicResource Nx.AccentSoft}"
                                     Foreground="{DynamicResource Nx.Accent}" />
                             <Button Grid.Column="6"
-                                    Command="{Binding DismissSuggestedClipboardLinkCommand}"
+                                    Command="{Binding MessageComposer.DismissSuggestedClipboardLinkCommand}"
                                     AutomationProperties.Name="{Binding L.CloseButton}"
                                     Width="24"
                                     Height="24"
@@ -1400,20 +1401,20 @@
                 </StackPanel>
 
                 <!-- Zalo Composer Top Action Toolbar (Desktop Only) -->
-                <Border IsVisible="{Binding !IsCompactLayout}"
+                <Border IsVisible="{Binding !Navigation.IsCompactLayout}"
                         BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="0,0,0,1"
                         Padding="10,5">
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2">
                             <!-- 0. Omnichannel Customer Reply vs Internal Note Compact SVG Switcher -->
-                            <StackPanel IsVisible="{Binding IsOmnichannelRoom}"
+                            <StackPanel IsVisible="{Binding Room.IsOmnichannelRoom}"
                                         Orientation="Horizontal"
                                         Spacing="2">
-                                <Button Command="{Binding SetPublicReplyModeCommand}"
+                                <Button Command="{Binding MessageComposer.SetPublicReplyModeCommand}"
                                         ToolTip.Tip="{Binding L.PublicReplyModeTooltip}"
                                         AutomationProperties.Name="{Binding L.PublicReplyModeTooltip}"
-                                        Classes.active="{Binding !IsInternalNoteMode}"
+                                        Classes.active="{Binding !MessageComposer.IsInternalNoteMode}"
                                         Width="32"
                                         Height="30"
                                         Padding="0"
@@ -1431,10 +1432,10 @@
                                     <PathIcon Data="{DynamicResource Nx.Icon.CustomerReply}" Width="17" Height="17" />
                                 </Button>
 
-                                <Button Command="{Binding SetInternalNoteModeCommand}"
+                                <Button Command="{Binding MessageComposer.SetInternalNoteModeCommand}"
                                         ToolTip.Tip="{Binding L.InternalNoteModeTooltip}"
                                         AutomationProperties.Name="{Binding L.InternalNoteModeTooltip}"
-                                        Classes.note="{Binding IsInternalNoteMode}"
+                                        Classes.note="{Binding MessageComposer.IsInternalNoteMode}"
                                         Width="32"
                                         Height="30"
                                         Padding="0"
@@ -1480,8 +1481,8 @@
                                             BorderThickness="1"
                                             CornerRadius="12"
                                             BoxShadow="0 12 32 0 #66000000"
-                                            DataContext="{Binding StickerEmojiPicker}"
-                                            x:DataType="vm:ComposerEmojiPickerViewModel">
+                                            DataContext="{Binding MessageComposer.StickerEmojiPicker}"
+                                            x:DataType="composer:ComposerEmojiPickerViewModel">
                                         <Grid RowDefinitions="Auto,Auto,*">
                                             <Border Grid.Row="0"
                                                     BorderBrush="{DynamicResource Nx.Border}"
@@ -1533,7 +1534,7 @@
                                                             </ItemsPanelTemplate>
                                                         </ItemsControl.ItemsPanel>
                                                         <ItemsControl.ItemTemplate>
-                                                            <DataTemplate x:DataType="vm:StickerOptionViewModel">
+                                                            <DataTemplate x:DataType="composer:StickerOptionViewModel">
                                                                 <Button Command="{Binding SelectCommand}"
                                                                         Width="72"
                                                                         Height="74"
@@ -1558,7 +1559,7 @@
                                                         </ItemsControl.ItemsPanel>
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate x:DataType="x:String">
-                                                                <Button Command="{Binding $parent[ItemsControl].((vm:ComposerEmojiPickerViewModel)DataContext).InsertEmojiCommand}"
+                                                                <Button Command="{Binding $parent[ItemsControl].((composer:ComposerEmojiPickerViewModel)DataContext).InsertEmojiCommand}"
                                                                         CommandParameter="{Binding}"
                                                                         Width="36"
                                                                         Height="36"
@@ -1579,7 +1580,7 @@
                         </Button>
 
                         <!-- 2. Pick Photos (Multi-Select) -->
-                        <Button Command="{Binding PickAndSendImageCommand}"
+                        <Button Command="{Binding MessageComposer.PickAndSendImageCommand}"
                                 ToolTip.Tip="{Binding L.ComposerAttachImageTooltip}"
                                 AutomationProperties.Name="{Binding L.ComposerAttachImageTooltip}"
                                 Width="32"
@@ -1613,7 +1614,7 @@
                                             Padding="6"
                                             BoxShadow="0 12 32 0 #66000000">
                                         <StackPanel Spacing="2">
-                                            <Button Command="{Binding PickAndSendFileCommand}"
+                                            <Button Command="{Binding MessageComposer.PickAndSendFileCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left"
                                                     Padding="10,8"
@@ -1624,7 +1625,7 @@
                                                     <TextBlock Text="{Binding L.ComposerChooseFileMenu}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                                                 </StackPanel>
                                             </Button>
-                                            <Button Command="{Binding PickAndSendFolderCommand}"
+                                            <Button Command="{Binding MessageComposer.PickAndSendFolderCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left"
                                                     Padding="10,8"
@@ -1642,7 +1643,7 @@
                         </Button>
 
                         <!-- 4. Send Contact Card -->
-                        <Button Command="{Binding SendContactModal.OpenCommand}"
+                        <Button Command="{Binding MessageComposer.SendContactModal.OpenCommand}"
                                 ToolTip.Tip="{Binding L.ComposerSendContactTooltip}"
                                 AutomationProperties.Name="{Binding L.ComposerSendContactTooltip}"
                                 Width="32"
@@ -1656,7 +1657,7 @@
 
                         <!-- 5. Screenshot Split Button -->
                         <StackPanel Orientation="Horizontal" Spacing="0">
-                            <Button Command="{Binding CapturePreferredScreenCommand}"
+                            <Button Command="{Binding MessageComposer.CapturePreferredScreenCommand}"
                                     ToolTip.Tip="{Binding L.ComposerScreenshotTooltip}"
                                     AutomationProperties.Name="{Binding L.ComposerScreenshotTooltip}"
                                     Width="28"
@@ -1686,7 +1687,7 @@
                                                 Padding="6"
                                                 BoxShadow="0 12 32 0 #66000000">
                                             <StackPanel Spacing="2">
-                                                <Button Command="{Binding SelectAndCaptureScreenCommand}"
+                                                <Button Command="{Binding MessageComposer.SelectAndCaptureScreenCommand}"
                                                         HorizontalAlignment="Stretch"
                                                         HorizontalContentAlignment="Stretch"
                                                         Padding="10,8"
@@ -1696,10 +1697,10 @@
                                                     <Grid ColumnDefinitions="Auto,10,*,Auto">
                                                         <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.CropCapture}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
                                                         <TextBlock Grid.Column="2" Text="{Binding L.ComposerScreenshotWithWindowMenu}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                                        <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.Check}" IsVisible="{Binding PreferScreenshotWithWindow}" Width="13" Height="13" Foreground="{DynamicResource Nx.Accent}" />
+                                                        <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.Check}" IsVisible="{Binding MessageComposer.PreferScreenshotWithWindow}" Width="13" Height="13" Foreground="{DynamicResource Nx.Accent}" />
                                                     </Grid>
                                                 </Button>
-                                                <Button Command="{Binding SelectAndCaptureScreenCommand}"
+                                                <Button Command="{Binding MessageComposer.SelectAndCaptureScreenCommand}"
                                                         HorizontalAlignment="Stretch"
                                                         HorizontalContentAlignment="Stretch"
                                                         Padding="10,8"
@@ -1709,7 +1710,7 @@
                                                     <Grid ColumnDefinitions="Auto,10,*,Auto">
                                                         <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.CropCapture}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
                                                         <TextBlock Grid.Column="2" Text="{Binding L.ComposerScreenshotWithoutWindowMenu}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                                        <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.Check}" IsVisible="{Binding !PreferScreenshotWithWindow}" Width="13" Height="13" Foreground="{DynamicResource Nx.Accent}" />
+                                                        <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.Check}" IsVisible="{Binding !MessageComposer.PreferScreenshotWithWindow}" Width="13" Height="13" Foreground="{DynamicResource Nx.Accent}" />
                                                     </Grid>
                                                 </Button>
                                             </StackPanel>
@@ -1720,10 +1721,10 @@
                         </StackPanel>
 
                         <!-- 6. Text Formatting Toggle (Ctrl+Shift+X) -->
-                        <Button Command="{Binding ToggleFormattingToolbarCommand}"
+                        <Button Command="{Binding MessageComposer.ToggleFormattingToolbarCommand}"
                                 ToolTip.Tip="{Binding L.ComposerFormatTextTooltip}"
                                 AutomationProperties.Name="{Binding L.ComposerFormatTextTooltip}"
-                                Classes.active="{Binding IsFormattingToolbarOpen}"
+                                Classes.active="{Binding MessageComposer.IsFormattingToolbarOpen}"
                                 Width="32"
                                 Height="30"
                                 Padding="0"
@@ -1768,8 +1769,8 @@
                                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.QuickBolt}" Width="14" Height="14" VerticalAlignment="Center" Foreground="{DynamicResource Nx.Accent}" />
                                                 <TextBlock Grid.Column="2" Text="{Binding L.QuickReplyFlyoutTitle}" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                                 <Button Grid.Column="3"
-                                                        Command="{Binding QuickReplyLibrary.OpenNewQuickReplyEditorCommand}"
-                                                        IsVisible="{Binding CanHandleOmnichannel}"
+                                                        Command="{Binding MessageComposer.QuickReplyLibrary.OpenNewQuickReplyEditorCommand}"
+                                                        IsVisible="{Binding CustomerInfo.CanHandleOmnichannel}"
                                                         ToolTip.Tip="{Binding L.OmnichannelAddQuickReplyTooltip}"
                                                         AutomationProperties.Name="{Binding L.OmnichannelAddQuickReplyTooltip}"
                                                         Width="26"
@@ -1791,7 +1792,7 @@
                                                 <Grid ColumnDefinitions="Auto,6,*">
                                                     <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Search}" Width="12" Height="12" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                                                     <TextBox Grid.Column="2"
-                                                             Text="{Binding QuickReplyLibrary.QuickReplySearchQuery, Mode=TwoWay}"
+                                                             Text="{Binding MessageComposer.QuickReplyLibrary.QuickReplySearchQuery, Mode=TwoWay}"
                                                              PlaceholderText="{Binding L.QuickReplySearchPlaceholder}"
                                                              Background="Transparent"
                                                              BorderThickness="0"
@@ -1802,7 +1803,7 @@
                                             </Border>
 
                                             <Border Grid.Row="2"
-                                                    IsVisible="{Binding QuickReplyLibrary.IsQuickReplyEditorOpen}"
+                                                    IsVisible="{Binding MessageComposer.QuickReplyLibrary.IsQuickReplyEditorOpen}"
                                                     Margin="0,0,0,8"
                                                     Background="{DynamicResource Nx.Surface}"
                                                     BorderBrush="{DynamicResource Nx.BorderStrong}"
@@ -1810,33 +1811,33 @@
                                                     CornerRadius="10"
                                                     Padding="8">
                                                 <StackPanel Spacing="6">
-                                                    <TextBox Text="{Binding QuickReplyLibrary.QuickReplyShortcutInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.QuickReplyShortcut}"
+                                                    <TextBox Text="{Binding MessageComposer.QuickReplyLibrary.QuickReplyShortcutInput, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.QuickReplyShortcut}"
                                                              PlaceholderText="{Binding L.OmnichannelQuickReplyShortcutPlaceholder}"
                                                              FontSize="12"
                                                              Padding="8,5" />
-                                                    <TextBox Text="{Binding QuickReplyLibrary.QuickReplyTitleInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.QuickReplyTitle}"
+                                                    <TextBox Text="{Binding MessageComposer.QuickReplyLibrary.QuickReplyTitleInput, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.QuickReplyTitle}"
                                                              PlaceholderText="{Binding L.OmnichannelQuickReplyTitlePlaceholder}"
                                                              FontSize="12"
                                                              Padding="8,5" />
-                                                    <TextBox Text="{Binding QuickReplyLibrary.QuickReplyContentInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.QuickReplyBody}"
+                                                    <TextBox Text="{Binding MessageComposer.QuickReplyLibrary.QuickReplyContentInput, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.QuickReplyBody}"
                                                              PlaceholderText="{Binding L.OmnichannelQuickReplyContentPlaceholder}"
                                                              AcceptsReturn="True"
                                                              TextWrapping="Wrap"
                                                              MinHeight="50"
                                                              FontSize="12"
                                                              Padding="8,5" />
-                                                    <CheckBox IsChecked="{Binding QuickReplyLibrary.IsQuickReplyShared, Mode=TwoWay}"
-                                                              IsVisible="{Binding QuickReplyLibrary.ShowQuickReplyScopeToggle}"
+                                                    <CheckBox IsChecked="{Binding MessageComposer.QuickReplyLibrary.IsQuickReplyShared, Mode=TwoWay}"
+                                                              IsVisible="{Binding MessageComposer.QuickReplyLibrary.ShowQuickReplyScopeToggle}"
                                                               Content="{Binding L.OmnichannelQuickReplySharedToggle}"
                                                               FontSize="12" />
-                                                    <TextBlock Text="{Binding OmnichannelErrorText}"
-                                                               IsVisible="{Binding HasOmnichannelError}"
+                                                    <TextBlock Text="{Binding CustomerInfo.OmnichannelErrorText}"
+                                                               IsVisible="{Binding CustomerInfo.HasOmnichannelError}"
                                                                TextWrapping="Wrap"
                                                                FontSize="11.5"
                                                                Foreground="{DynamicResource Nx.Danger}" />
                                                     <Grid ColumnDefinitions="*,6,*">
                                                         <Button Grid.Column="0"
-                                                                Command="{Binding QuickReplyLibrary.CancelQuickReplyEditorCommand}"
+                                                                Command="{Binding MessageComposer.QuickReplyLibrary.CancelQuickReplyEditorCommand}"
                                                                 HorizontalAlignment="Stretch"
                                                                 HorizontalContentAlignment="Center"
                                                                 Padding="8,5"
@@ -1845,8 +1846,8 @@
                                                             <TextBlock Text="{Binding L.CancelButton}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
                                                         </Button>
                                                         <Button Grid.Column="2"
-                                                                Command="{Binding QuickReplyLibrary.SaveQuickReplyCommand}"
-                                                                IsEnabled="{Binding QuickReplyLibrary.CanSaveQuickReply}"
+                                                                Command="{Binding MessageComposer.QuickReplyLibrary.SaveQuickReplyCommand}"
+                                                                IsEnabled="{Binding MessageComposer.QuickReplyLibrary.CanSaveQuickReply}"
                                                                 HorizontalAlignment="Stretch"
                                                                 HorizontalContentAlignment="Center"
                                                                 Padding="8,5"
@@ -1861,15 +1862,15 @@
                                             <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding L.QuickReplyEmptyHint}"
-                                                               IsVisible="{Binding !QuickReplyLibrary.HasFilteredQuickReplies}"
+                                                               IsVisible="{Binding !MessageComposer.QuickReplyLibrary.HasFilteredQuickReplies}"
                                                                FontSize="12"
                                                                Margin="4,8"
                                                                HorizontalAlignment="Center"
                                                                Foreground="{DynamicResource Nx.TextMuted}" />
-                                                    <ItemsControl ItemsSource="{Binding QuickReplyLibrary.FilteredQuickReplyEntries}"
-                                                                  IsVisible="{Binding QuickReplyLibrary.HasFilteredQuickReplies}">
+                                                    <ItemsControl ItemsSource="{Binding MessageComposer.QuickReplyLibrary.FilteredQuickReplyEntries}"
+                                                                  IsVisible="{Binding MessageComposer.QuickReplyLibrary.HasFilteredQuickReplies}">
                                                         <ItemsControl.ItemTemplate>
-                                                            <DataTemplate x:DataType="vm:QuickReplyEntryViewModel">
+                                                            <DataTemplate x:DataType="composer:QuickReplyEntryViewModel">
                                                                 <Border Margin="0,0,0,6"
                                                                         Background="{DynamicResource Nx.Surface}"
                                                                         BorderBrush="{DynamicResource Nx.Border}"
@@ -1954,7 +1955,7 @@
                                             Padding="6"
                                             BoxShadow="0 12 32 0 #66000000">
                                         <StackPanel Spacing="2">
-                                            <Button Command="{Binding OpenCreatePollCommand}"
+                                            <Button Command="{Binding MessageComposer.OpenCreatePollCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left"
                                                     Padding="10,8"
@@ -1965,7 +1966,7 @@
                                                     <TextBlock Text="{Binding L.ComposerCreatePollMenu}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                                                 </StackPanel>
                                             </Button>
-                                            <Button Command="{Binding QuickBoardModal.OpenReminderCommand}"
+                                            <Button Command="{Binding MessageComposer.QuickBoardModal.OpenReminderCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left"
                                                     Padding="10,8"
@@ -1976,7 +1977,7 @@
                                                     <TextBlock Text="{Binding L.ComposerCreateReminderMenu}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                                                 </StackPanel>
                                             </Button>
-                                            <Button Command="{Binding QuickBoardModal.OpenNoteCommand}"
+                                            <Button Command="{Binding MessageComposer.QuickBoardModal.OpenNoteCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left"
                                                     Padding="10,8"
@@ -1996,7 +1997,7 @@
 
                         <!-- Compact Amber Indicator Pill when Internal Note Mode is Active -->
                         <Border Grid.Column="1"
-                                IsVisible="{Binding IsInternalNoteMode}"
+                                IsVisible="{Binding MessageComposer.IsInternalNoteMode}"
                                 VerticalAlignment="Center"
                                 Background="{DynamicResource Nx.InternalNoteBackground}"
                                 BorderBrush="{DynamicResource Nx.InternalNoteBorder}"
@@ -2020,12 +2021,12 @@
                 </Border>
 
                 <!-- Neutral line when replies cannot be sent; names no state and no reason -->
-                <Border IsVisible="{Binding IsSendBlocked}"
+                <Border IsVisible="{Binding MessageComposer.IsSendBlocked}"
                         Background="{DynamicResource Nx.OverseeBannerBg}"
                         BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
                         BorderThickness="0,1,0,0"
                         Padding="16,8">
-                    <TextBlock Text="{Binding SendUnavailableText}"
+                    <TextBlock Text="{Binding MessageComposer.SendUnavailableText}"
                                FontSize="12.5"
                                FontWeight="SemiBold"
                                TextWrapping="Wrap"
@@ -2033,8 +2034,8 @@
                 </Border>
 
                 <!-- Refusal notice: the draft resolves to more mentions than one message may carry -->
-                <TextBlock Text="{Binding MentionLimitText}"
-                           IsVisible="{Binding MentionLimitText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                <TextBlock Text="{Binding MessageComposer.MentionLimitText}"
+                           IsVisible="{Binding MessageComposer.MentionLimitText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Margin="16,4,16,0"
                            FontSize="12"
                            TextWrapping="Wrap"
@@ -2043,7 +2044,7 @@
 
                 <!-- Multiline IME-Safe Composer Input + Mobile Inline Actions / Desktop Send Button -->
                 <Border Padding="12,6,12,8"
-                        Classes.note="{Binding IsInternalNoteMode}">
+                        Classes.note="{Binding MessageComposer.IsInternalNoteMode}">
                     <Border.Styles>
                         <Style Selector="Border">
                             <Setter Property="Background" Value="Transparent" />
@@ -2055,18 +2056,18 @@
                     <Grid ColumnDefinitions="Auto,*,Auto">
                         <!-- Mobile Left Inline Controls (Omnichannel Mode + Sticker) -->
                         <StackPanel Grid.Column="0"
-                                    IsVisible="{Binding IsCompactLayout}"
+                                    IsVisible="{Binding Navigation.IsCompactLayout}"
                                     Orientation="Horizontal"
                                     Spacing="4"
                                     Margin="0,0,6,0"
                                     VerticalAlignment="Bottom">
-                            <Button Command="{Binding ToggleOmnichannelComposerModeCommand}"
-                                    IsVisible="{Binding IsOmnichannelRoom}"
+                            <Button Command="{Binding MessageComposer.ToggleOmnichannelComposerModeCommand}"
+                                    IsVisible="{Binding Room.IsOmnichannelRoom}"
                                     Width="32"
                                     Height="32"
                                     Padding="0"
                                     CornerRadius="8"
-                                    Classes.note="{Binding IsInternalNoteMode}">
+                                    Classes.note="{Binding MessageComposer.IsInternalNoteMode}">
                                 <Button.Styles>
                                     <Style Selector="Button">
                                         <Setter Property="Background" Value="Transparent" />
@@ -2078,18 +2079,18 @@
                                     </Style>
                                 </Button.Styles>
                                 <Grid>
-                                    <PathIcon Data="{DynamicResource Nx.Icon.CustomerReply}" IsVisible="{Binding !IsInternalNoteMode}" Width="17" Height="17" />
-                                    <PathIcon Data="{DynamicResource Nx.Icon.InternalNote}" IsVisible="{Binding IsInternalNoteMode}" Width="17" Height="17" />
+                                    <PathIcon Data="{DynamicResource Nx.Icon.CustomerReply}" IsVisible="{Binding !MessageComposer.IsInternalNoteMode}" Width="17" Height="17" />
+                                    <PathIcon Data="{DynamicResource Nx.Icon.InternalNote}" IsVisible="{Binding MessageComposer.IsInternalNoteMode}" Width="17" Height="17" />
                                 </Grid>
                             </Button>
 
-                            <Button Command="{Binding ToggleMobileStickerCommand}"
+                            <Button Command="{Binding MessageComposer.ToggleMobileStickerCommand}"
                                     AutomationProperties.Name="{Binding L.ComposerStickerTooltip}"
                                     Width="32"
                                     Height="32"
                                     Padding="0"
                                     CornerRadius="8"
-                                    Classes.active="{Binding IsMobileStickerOpen}">
+                                    Classes.active="{Binding MessageComposer.IsMobileStickerOpen}">
                                 <Button.Styles>
                                     <Style Selector="Button">
                                         <Setter Property="Background" Value="Transparent" />
@@ -2106,9 +2107,9 @@
 
                         <TextBox x:Name="ComposerInput"
                                  Grid.Column="1"
-                                 Text="{Binding ComposerText, Mode=TwoWay}"
-                                 IsEnabled="{Binding IsComposerInputEnabled}"
-                                 PlaceholderText="{Binding ComposerWatermark}"
+                                 Text="{Binding MessageComposer.ComposerText, Mode=TwoWay}"
+                                 IsEnabled="{Binding MessageComposer.IsComposerInputEnabled}"
+                                 PlaceholderText="{Binding MessageComposer.ComposerWatermark}"
                                  AcceptsReturn="True"
                                  TextWrapping="Wrap"
                                  MaxHeight="130"
@@ -2123,12 +2124,12 @@
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Bottom" Margin="6,0,0,0">
                             <!-- Desktop Send Button -->
                             <Button x:Name="DesktopSendButton"
-                                    Command="{Binding SendMessageCommand}"
+                                    Command="{Binding MessageComposer.SendMessageCommand}"
                                     Click="OnSendClick"
-                                    IsVisible="{Binding !IsCompactLayout}"
-                                    IsEnabled="{Binding CanSubmitComposer}"
+                                    IsVisible="{Binding !Navigation.IsCompactLayout}"
+                                    IsEnabled="{Binding MessageComposer.CanSubmitComposer}"
                                     AutomationProperties.Name="{Binding L.SendButtonAccessibleName}"
-                                    Classes.note="{Binding IsInternalNoteMode}"
+                                    Classes.note="{Binding MessageComposer.IsInternalNoteMode}"
                                     Padding="14,8"
                                     CornerRadius="8">
                                 <Button.Styles>
@@ -2143,26 +2144,26 @@
                                 </Button.Styles>
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <Grid VerticalAlignment="Center">
-                                        <PathIcon Data="{DynamicResource Nx.Icon.Send}" IsVisible="{Binding !IsInternalNoteMode}" Width="15" Height="15" />
-                                        <PathIcon Data="{DynamicResource Nx.Icon.Lock}" IsVisible="{Binding IsInternalNoteMode}" Width="14" Height="14" />
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Send}" IsVisible="{Binding !MessageComposer.IsInternalNoteMode}" Width="15" Height="15" />
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Lock}" IsVisible="{Binding MessageComposer.IsInternalNoteMode}" Width="14" Height="14" />
                                     </Grid>
-                                    <TextBlock Text="{Binding SendButtonLabel}" FontWeight="SemiBold" FontSize="13" />
+                                    <TextBlock Text="{Binding MessageComposer.SendButtonLabel}" FontWeight="SemiBold" FontSize="13" />
                                 </StackPanel>
                             </Button>
 
                             <!-- Mobile Right Inline Controls (••• More and Photo, or Send once there is content) -->
-                            <StackPanel IsVisible="{Binding IsCompactLayout}"
+                            <StackPanel IsVisible="{Binding Navigation.IsCompactLayout}"
                                         Orientation="Horizontal"
                                         Spacing="4">
                                 <Button x:Name="MobileMoreToolsButton"
-                                        Command="{Binding ToggleMobileToolsCommand}"
-                                        IsVisible="{Binding !HasComposerContent}"
+                                        Command="{Binding MessageComposer.ToggleMobileToolsCommand}"
+                                        IsVisible="{Binding !MessageComposer.HasComposerContent}"
                                         AutomationProperties.Name="{Binding L.ComposerMoreToolsTooltip}"
                                         Width="32"
                                         Height="32"
                                         Padding="0"
                                         CornerRadius="8"
-                                        Classes.active="{Binding IsMobileToolsOpen}">
+                                        Classes.active="{Binding MessageComposer.IsMobileToolsOpen}">
                                     <Button.Styles>
                                         <Style Selector="Button">
                                             <Setter Property="Background" Value="Transparent" />
@@ -2177,8 +2178,8 @@
                                 </Button>
 
                                 <Button x:Name="CompactPhotoButton"
-                                        Command="{Binding PickAndSendImageCommand}"
-                                        IsVisible="{Binding !HasComposerContent}"
+                                        Command="{Binding MessageComposer.PickAndSendImageCommand}"
+                                        IsVisible="{Binding !MessageComposer.HasComposerContent}"
                                         AutomationProperties.Name="{Binding L.ComposerAttachImageTooltip}"
                                         Width="32"
                                         Height="32"
@@ -2190,16 +2191,16 @@
                                 </Button>
 
                                 <Button x:Name="CompactSendButton"
-                                        Command="{Binding SendMessageCommand}"
+                                        Command="{Binding MessageComposer.SendMessageCommand}"
                                         Click="OnSendClick"
-                                        IsVisible="{Binding HasComposerContent}"
-                                        IsEnabled="{Binding CanSubmitComposer}"
+                                        IsVisible="{Binding MessageComposer.HasComposerContent}"
+                                        IsEnabled="{Binding MessageComposer.CanSubmitComposer}"
                                         AutomationProperties.Name="{Binding L.SendButtonAccessibleName}"
                                         Width="34"
                                         Height="34"
                                         Padding="0"
                                         CornerRadius="999"
-                                        Classes.note="{Binding IsInternalNoteMode}">
+                                        Classes.note="{Binding MessageComposer.IsInternalNoteMode}">
                                     <Button.Styles>
                                         <Style Selector="Button">
                                             <Setter Property="Background" Value="{DynamicResource Nx.PrimaryButtonBg}" />
@@ -2219,14 +2220,14 @@
 
                 <!-- Expandable Mobile 4x2 Colorful Circular Tool Grid -->
                 <Border x:Name="MobileToolsGrid"
-                        IsVisible="{Binding IsMobileToolsPanelVisible}"
+                        IsVisible="{Binding MessageComposer.IsMobileToolsPanelVisible}"
                         Background="{DynamicResource Nx.RailBg}"
                         BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="0,1,0,0"
                         Padding="12,14">
                     <UniformGrid Columns="4" RowSpacing="14">
                         <!-- 1. Document -->
-                        <Button Command="{Binding PickAndSendFileCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                        <Button Command="{Binding MessageComposer.PickAndSendFileCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
                             <StackPanel Spacing="6" HorizontalAlignment="Center">
                                 <Border Width="48" Height="48" CornerRadius="999" Background="#3B5BDB" HorizontalAlignment="Center">
                                     <PathIcon Data="{DynamicResource Nx.Icon.File}" Width="21" Height="21" Foreground="#FFFFFF" />
@@ -2236,7 +2237,7 @@
                         </Button>
 
                         <!-- 2. Folder -->
-                        <Button Command="{Binding PickAndSendFolderCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                        <Button Command="{Binding MessageComposer.PickAndSendFolderCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
                             <StackPanel Spacing="6" HorizontalAlignment="Center">
                                 <Border Width="48" Height="48" CornerRadius="999" Background="#0EA5E9" HorizontalAlignment="Center">
                                     <PathIcon Data="{DynamicResource Nx.Icon.Folder}" Width="21" Height="21" Foreground="#FFFFFF" />
@@ -2246,7 +2247,7 @@
                         </Button>
 
                         <!-- 3. Reminder -->
-                        <Button Command="{Binding QuickBoardModal.OpenReminderCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                        <Button Command="{Binding MessageComposer.QuickBoardModal.OpenReminderCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
                             <StackPanel Spacing="6" HorizontalAlignment="Center">
                                 <Border Width="48" Height="48" CornerRadius="999" Background="#E11D48" HorizontalAlignment="Center">
                                     <PathIcon Data="{DynamicResource Nx.Icon.Clock}" Width="21" Height="21" Foreground="#FFFFFF" />
@@ -2256,7 +2257,7 @@
                         </Button>
 
                         <!-- 4. Poll -->
-                        <Button Command="{Binding OpenCreatePollCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                        <Button Command="{Binding MessageComposer.OpenCreatePollCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
                             <StackPanel Spacing="6" HorizontalAlignment="Center">
                                 <Border Width="48" Height="48" CornerRadius="999" Background="#16A34A" HorizontalAlignment="Center">
                                     <PathIcon Data="{DynamicResource Nx.Icon.Poll}" Width="21" Height="21" Foreground="#FFFFFF" />
@@ -2266,7 +2267,7 @@
                         </Button>
 
                         <!-- 5. Contact Card -->
-                        <Button Command="{Binding SendContactModal.OpenCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                        <Button Command="{Binding MessageComposer.SendContactModal.OpenCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
                             <StackPanel Spacing="6" HorizontalAlignment="Center">
                                 <Border Width="48" Height="48" CornerRadius="999" Background="#0284C7" HorizontalAlignment="Center">
                                     <PathIcon Data="{DynamicResource Nx.Icon.ContactCard}" Width="21" Height="21" Foreground="#FFFFFF" />
@@ -2276,7 +2277,7 @@
                         </Button>
 
                         <!-- 6. Note -->
-                        <Button Command="{Binding QuickBoardModal.OpenNoteCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                        <Button Command="{Binding MessageComposer.QuickBoardModal.OpenNoteCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
                             <StackPanel Spacing="6" HorizontalAlignment="Center">
                                 <Border Width="48" Height="48" CornerRadius="999" Background="#7C3AED" HorizontalAlignment="Center">
                                     <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="21" Height="21" Foreground="#FFFFFF" />
@@ -2286,7 +2287,7 @@
                         </Button>
 
                         <!-- 7. Quick Replies -->
-                        <Button Command="{Binding ToggleMobileQuickRepliesCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                        <Button Command="{Binding MessageComposer.ToggleMobileQuickRepliesCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
                             <StackPanel Spacing="6" HorizontalAlignment="Center">
                                 <Border Width="48" Height="48" CornerRadius="999" Background="#0068FF" HorizontalAlignment="Center">
                                     <PathIcon Data="{DynamicResource Nx.Icon.QuickBolt}" Width="21" Height="21" Foreground="#FFFFFF" />
@@ -2296,7 +2297,7 @@
                         </Button>
 
                         <!-- 8. Text Formatting -->
-                        <Button Command="{Binding ToggleFormattingToolbarCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                        <Button Command="{Binding MessageComposer.ToggleFormattingToolbarCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
                             <StackPanel Spacing="6" HorizontalAlignment="Center">
                                 <Border Width="48" Height="48" CornerRadius="999" Background="#D97706" HorizontalAlignment="Center">
                                     <PathIcon Data="{DynamicResource Nx.Icon.TextFormat}" Width="21" Height="21" Foreground="#FFFFFF" />
@@ -2308,14 +2309,14 @@
                 </Border>
 
                 <!-- Inline Mobile Sticker / Emoji Drawer -->
-                <Border IsVisible="{Binding IsMobileStickerPanelVisible}"
+                <Border IsVisible="{Binding MessageComposer.IsMobileStickerPanelVisible}"
                         Background="{DynamicResource Nx.RailBg}"
                         BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="0,1,0,0"
                         MaxHeight="180"
                         Padding="12,10">
-                    <ScrollViewer DataContext="{Binding StickerEmojiPicker}"
-                                  x:DataType="vm:ComposerEmojiPickerViewModel"
+                    <ScrollViewer DataContext="{Binding MessageComposer.StickerEmojiPicker}"
+                                  x:DataType="composer:ComposerEmojiPickerViewModel"
                                   VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding Emojis}">
                             <ItemsControl.ItemsPanel>
@@ -2325,7 +2326,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="x:String">
-                                    <Button Command="{Binding $parent[ItemsControl].((vm:ComposerEmojiPickerViewModel)DataContext).InsertEmojiCommand}"
+                                    <Button Command="{Binding $parent[ItemsControl].((composer:ComposerEmojiPickerViewModel)DataContext).InsertEmojiCommand}"
                                             CommandParameter="{Binding}"
                                             Width="40"
                                             Height="40"
@@ -2341,16 +2342,16 @@
                 </Border>
 
                 <!-- Inline Mobile Quick Replies Drawer -->
-                <Border IsVisible="{Binding IsMobileQuickRepliesPanelVisible}"
+                <Border IsVisible="{Binding MessageComposer.IsMobileQuickRepliesPanelVisible}"
                         Background="{DynamicResource Nx.RailBg}"
                         BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="0,1,0,0"
                         MaxHeight="200"
                         Padding="12,10">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding QuickReplyLibrary.QuickReplyEntries}">
+                        <ItemsControl ItemsSource="{Binding MessageComposer.QuickReplyLibrary.QuickReplyEntries}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:QuickReplyEntryViewModel">
+                                <DataTemplate x:DataType="composer:QuickReplyEntryViewModel">
                                     <Button Command="{Binding InsertCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
@@ -2370,38 +2371,38 @@
                 </Border>
 
                 <!-- Collapsible Rich Text Formatting Toolbar (Ctrl+Shift+X) -->
-                <Border IsVisible="{Binding IsFormattingToolbarOpen}"
+                <Border IsVisible="{Binding MessageComposer.IsFormattingToolbarOpen}"
                         BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="0,1,0,0"
                         Padding="12,5">
                     <WrapPanel Orientation="Horizontal">
-                        <Button Command="{Binding FormatBoldCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="B" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
-                        <Button Command="{Binding FormatItalicCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="I" FontStyle="Italic" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
-                        <Button Command="{Binding FormatUnderlineCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="U" TextDecorations="Underline" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
-                        <Button Command="{Binding FormatStrikethroughCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="S" TextDecorations="Strikethrough" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
-                        <Button Command="{Binding FormatHeadingCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="H" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
-                        <Button Command="{Binding FormatBulletListCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="•≡" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
-                        <Button Command="{Binding FormatNumberedListCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="1≡" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
-                        <Button Command="{Binding FormatCodeCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="&lt;/&gt;" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
-                        <Button Command="{Binding ClearFormattingCommand}" Padding="8,4" CornerRadius="5" Background="Transparent"><TextBlock Text="Tx" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" /></Button>
+                        <Button Command="{Binding MessageComposer.FormatBoldCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="B" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
+                        <Button Command="{Binding MessageComposer.FormatItalicCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="I" FontStyle="Italic" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
+                        <Button Command="{Binding MessageComposer.FormatUnderlineCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="U" TextDecorations="Underline" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
+                        <Button Command="{Binding MessageComposer.FormatStrikethroughCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="S" TextDecorations="Strikethrough" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
+                        <Button Command="{Binding MessageComposer.FormatHeadingCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="H" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
+                        <Button Command="{Binding MessageComposer.FormatBulletListCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="•≡" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
+                        <Button Command="{Binding MessageComposer.FormatNumberedListCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="1≡" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
+                        <Button Command="{Binding MessageComposer.FormatCodeCommand}" Padding="8,4" Margin="0,0,2,0" CornerRadius="5" Background="Transparent"><TextBlock Text="&lt;/&gt;" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" /></Button>
+                        <Button Command="{Binding MessageComposer.ClearFormattingCommand}" Padding="8,4" CornerRadius="5" Background="Transparent"><TextBlock Text="Tx" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" /></Button>
                     </WrapPanel>
                 </Border>
 
                 <!-- Pending Multi-Photo / File Attachments Strip ("1 photo ... Remove all" + [ + ]) -->
-                <Border IsVisible="{Binding HasPendingAttachment}"
+                <Border IsVisible="{Binding MessageComposer.HasPendingAttachment}"
                         BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="0,1,0,0"
                         Padding="14,8,14,10">
                     <StackPanel Spacing="8">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Grid.Column="0"
-                                       Text="{Binding PendingAttachmentsHeaderText}"
+                                       Text="{Binding MessageComposer.PendingAttachmentsHeaderText}"
                                        FontSize="12.5"
                                        FontWeight="Bold"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                             <Button Grid.Column="1"
-                                    Command="{Binding ClearPendingAttachmentCommand}"
+                                    Command="{Binding MessageComposer.ClearPendingAttachmentCommand}"
                                     Padding="6,2"
                                     Background="Transparent">
                                 <TextBlock Text="{Binding L.ComposerRemoveAllAttachments}"
@@ -2410,14 +2411,14 @@
                             </Button>
                         </Grid>
                         <WrapPanel Orientation="Horizontal">
-                            <ItemsControl ItemsSource="{Binding PendingAttachments}">
+                            <ItemsControl ItemsSource="{Binding MessageComposer.PendingAttachments}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <WrapPanel Orientation="Horizontal" />
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:PendingAttachmentItemViewModel">
+                                    <DataTemplate x:DataType="composer:PendingAttachmentItemViewModel">
                                         <Grid Width="64" Height="64" Margin="0,0,8,6">
                                             <Border CornerRadius="6"
                                                     ClipToBounds="True"
@@ -2453,7 +2454,7 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <Button Command="{Binding PickAndSendImageCommand}"
+                            <Button Command="{Binding MessageComposer.PickAndSendImageCommand}"
                                     Width="64"
                                     Height="64"
                                     Margin="0,0,0,6"
@@ -2474,7 +2475,7 @@
         </Border>
         <!-- Edit / recall message dialogs -->
         <Border Grid.RowSpan="5"
-                IsVisible="{Binding MessageActions.IsEditOpen}"
+                IsVisible="{Binding MessageTimeline.MessageActions.IsEditOpen}"
                 Background="#99000000"
                 ZIndex="50">
             <Border HorizontalAlignment="Center"
@@ -2488,17 +2489,17 @@
                     BorderThickness="1">
                 <StackPanel Spacing="10">
                     <TextBlock Text="{Binding L.MessageEditDialogTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <TextBox Text="{Binding MessageActions.EditDraft, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxHeight="240" />
-                    <TextBlock Text="{Binding MessageActions.Error}" IsVisible="{Binding MessageActions.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource Nx.TextMuted}" FontSize="12" />
+                    <TextBox Text="{Binding MessageTimeline.MessageActions.EditDraft, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxHeight="240" />
+                    <TextBlock Text="{Binding MessageTimeline.MessageActions.Error}" IsVisible="{Binding MessageTimeline.MessageActions.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource Nx.TextMuted}" FontSize="12" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                        <Button Content="{Binding L.MessageEditCancel}" Command="{Binding MessageActions.CancelCommand}" />
-                        <Button Content="{Binding L.MessageEditSave}" Command="{Binding MessageActions.SaveEditCommand}" />
+                        <Button Content="{Binding L.MessageEditCancel}" Command="{Binding MessageTimeline.MessageActions.CancelCommand}" />
+                        <Button Content="{Binding L.MessageEditSave}" Command="{Binding MessageTimeline.MessageActions.SaveEditCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
         </Border>
         <Border Grid.RowSpan="5"
-                IsVisible="{Binding MessageActions.IsRecallOpen}"
+                IsVisible="{Binding MessageTimeline.MessageActions.IsRecallOpen}"
                 Background="#99000000"
                 ZIndex="50">
             <Border HorizontalAlignment="Center"
@@ -2513,10 +2514,10 @@
                 <StackPanel Spacing="10">
                     <TextBlock Text="{Binding L.MessageRecallConfirmTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                     <TextBlock Text="{Binding L.MessageRecallConfirmBody}" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
-                    <TextBlock Text="{Binding MessageActions.Error}" IsVisible="{Binding MessageActions.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource Nx.TextMuted}" FontSize="12" />
+                    <TextBlock Text="{Binding MessageTimeline.MessageActions.Error}" IsVisible="{Binding MessageTimeline.MessageActions.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource Nx.TextMuted}" FontSize="12" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                        <Button Content="{Binding L.MessageEditCancel}" Command="{Binding MessageActions.CancelCommand}" />
-                        <Button Content="{Binding L.MessageActionRecall}" Command="{Binding MessageActions.ConfirmRecallCommand}" />
+                        <Button Content="{Binding L.MessageEditCancel}" Command="{Binding MessageTimeline.MessageActions.CancelCommand}" />
+                        <Button Content="{Binding L.MessageActionRecall}" Command="{Binding MessageTimeline.MessageActions.ConfirmRecallCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -2532,10 +2533,10 @@
                 Background="{DynamicResource Nx.Surface}"
                 BorderBrush="{DynamicResource Nx.BorderStrong}"
                 BorderThickness="1"
-                IsVisible="{Binding MessageActions.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                IsVisible="{Binding MessageTimeline.MessageActions.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
             <StackPanel Orientation="Horizontal" Spacing="12">
-                <TextBlock Text="{Binding MessageActions.Notice}" TextWrapping="Wrap" MaxWidth="340" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                <Button Content="{Binding L.CloseButton}" Command="{Binding MessageActions.DismissNoticeCommand}" />
+                <TextBlock Text="{Binding MessageTimeline.MessageActions.Notice}" TextWrapping="Wrap" MaxWidth="340" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                <Button Content="{Binding L.CloseButton}" Command="{Binding MessageTimeline.MessageActions.DismissNoticeCommand}" />
             </StackPanel>
         </Border>
     </Grid>

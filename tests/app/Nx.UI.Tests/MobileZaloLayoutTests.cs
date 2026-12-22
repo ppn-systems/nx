@@ -18,6 +18,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -64,25 +65,25 @@ public sealed class MobileZaloLayoutTests
                         Assert.NotNull(desktopRail);
                         Assert.NotNull(bottomTabBar);
                         Assert.True(shell.IsCompactLayout);
-                        Assert.True(workspace.IsCompactLayout);
+                        Assert.True(workspace.Navigation.IsCompactLayout);
                         Assert.False(desktopRail.IsVisible);
                         Assert.True(bottomTabBar.IsVisible);
 
                         await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.IsContactsSection);
+                        Assert.True(workspace.Navigation.IsContactsSection);
                         Assert.True(workspace.Contacts.Friends.AlphabetIndexLetters.Count > 0);
                         Assert.True(bottomTabBar.IsVisible);
 
                         await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.IsOmnichannelSection);
-                        Assert.False(workspace.IsMobileConversationOpen);
+                        Assert.True(workspace.Navigation.IsOmnichannelSection);
+                        Assert.False(workspace.Navigation.IsMobileConversationOpen);
                         Assert.True(bottomTabBar.IsVisible);
 
                         await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.PersonalMe).ConfigureAwait(true);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.IsPersonalMeSection);
+                        Assert.True(workspace.Navigation.IsPersonalMeSection);
                         Assert.True(bottomTabBar.IsVisible);
                         Control? mobileMePane = view.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "MobileMePaneHost");
                         Assert.NotNull(mobileMePane);
@@ -197,18 +198,18 @@ public sealed class MobileZaloLayoutTests
 
                         WorkspaceViewModel? workspace = shell.ActiveWorkspace;
                         Assert.NotNull(workspace);
-                        Assert.True(workspace.Conversations.Count > 0);
-                        Guid initialRoomId = workspace.ActiveRoomId;
+                        Assert.True(workspace.ConversationList.Conversations.Count > 0);
+                        Guid initialRoomId = workspace.Room.ActiveRoomId;
 
                         workspace.BackToConversationListCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.False(workspace.IsMobileConversationOpen);
-                        Assert.Null(workspace.SelectedConversation);
+                        Assert.False(workspace.Navigation.IsMobileConversationOpen);
+                        Assert.Null(workspace.ConversationList.SelectedConversation);
 
-                        ConversationListItemViewModel firstItem = workspace.Conversations.First(c => c.RoomId == initialRoomId);
-                        workspace.SelectedConversation = firstItem;
+                        ConversationListItemViewModel firstItem = workspace.ConversationList.Conversations.First(c => c.RoomId == initialRoomId);
+                        workspace.ConversationList.SelectedConversation = firstItem;
                         Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.IsMobileConversationOpen);
+                        Assert.True(workspace.Navigation.IsMobileConversationOpen);
 
                         Border? bottomTabBar = view.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "MobileBottomTabBar");
                         Assert.NotNull(bottomTabBar);
@@ -218,24 +219,24 @@ public sealed class MobileZaloLayoutTests
                         Assert.NotNull(composerInput);
                         Assert.NotNull(composerInput.FindDescendantOfType<TextPresenter>());
 
-                        workspace.ToggleMobileToolsCommand.Execute(null);
+                        workspace.MessageComposer.ToggleMobileToolsCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.IsMobileToolsPanelVisible);
+                        Assert.True(workspace.MessageComposer.IsMobileToolsPanelVisible);
 
                         workspace.ToggleDetailsPaneCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.IsMobileDetailsOpen);
+                        Assert.True(workspace.Navigation.IsMobileDetailsOpen);
                         Control? detailsHost = view.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "DetailsPaneHost");
                         Assert.NotNull(detailsHost);
                         Assert.True(detailsHost.IsVisible);
 
-                        workspace.DetailsDrawer.BackCommand.Execute(null);
+                        workspace.Room.DetailsDrawer.BackCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.False(workspace.IsMobileDetailsOpen);
+                        Assert.False(workspace.Navigation.IsMobileDetailsOpen);
 
                         workspace.BackToConversationListCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.False(workspace.IsMobileConversationOpen);
+                        Assert.False(workspace.Navigation.IsMobileConversationOpen);
                         Assert.True(bottomTabBar.IsVisible);
                     }
                     finally
@@ -282,8 +283,8 @@ public sealed class MobileZaloLayoutTests
                         Assert.NotNull(workspace);
                         for (int i = 0; i < 20; i++)
                         {
-                            workspace.ComposerText = $"Smooth scroll line {i}";
-                            await workspace.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                            workspace.MessageComposer.ComposerText = $"Smooth scroll line {i}";
+                            await workspace.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
                         }
 
                         Dispatcher.UIThread.RunJobs();

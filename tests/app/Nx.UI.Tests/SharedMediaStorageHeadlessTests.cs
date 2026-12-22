@@ -18,6 +18,7 @@ using Nx.UI.Core.Text;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -34,7 +35,7 @@ public sealed class SharedMediaStorageHeadlessTests
     public async Task ViewAll_Files_ShowsThreeTabsSearchBoxFiltersAndDateGroupedRow()
         => await RunAsync((vm, view, time) =>
         {
-            vm.DetailsDrawer.OpenFilesCommand.Execute(null);
+            vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
             Pump();
 
             Assert.True(Named<StackPanel>(view, "MediaStoragePane").IsEffectivelyVisible);
@@ -46,12 +47,12 @@ public sealed class SharedMediaStorageHeadlessTests
             _ = Named<ComboBox>(view, "MediaStorageTypeFilter", visibleOnly: true);
             _ = Named<ComboBox>(view, "MediaStorageTimeFilter", visibleOnly: true);
 
-            string header = RelativeTimeFormatter.FormatDateHeader(vm.SharedMedia.Files[0].CreatedAtUtc, time.GetUtcNow(), vm.L);
+            string header = RelativeTimeFormatter.FormatDateHeader(vm.MessageTimeline.SharedMedia.Files[0].CreatedAtUtc, time.GetUtcNow(), vm.L);
             Assert.Contains(Texts(view), t => t == header);
             Assert.Contains(Texts(view), t => t == PdfName);
-            Assert.Equal(vm.L.DetailsMediaStorageHeaderTitle, vm.DetailsDrawer.HeaderTitle);
+            Assert.Equal(vm.L.DetailsMediaStorageHeaderTitle, vm.Room.DetailsDrawer.HeaderTitle);
 
-            vm.SharedMedia.FilesTab.Query = "khong-co-gi";
+            vm.MessageTimeline.SharedMedia.FilesTab.Query = "khong-co-gi";
             Pump();
 
             Assert.Contains(Texts(view), t => t == vm.L.MediaStorageNoMatchesText);
@@ -62,7 +63,7 @@ public sealed class SharedMediaStorageHeadlessTests
     public async Task PhotosTab_HasNoSearchBox_AndShowsTheSeededImageTile()
         => await RunAsync((vm, view, time) =>
         {
-            vm.DetailsDrawer.OpenPhotosVideosCommand.Execute(null);
+            vm.Room.DetailsDrawer.OpenPhotosVideosCommand.Execute(null);
             Pump();
 
             Assert.DoesNotContain(view.GetVisualDescendants().OfType<TextBox>(), t => t.Name == "MediaStorageSearchBox" && t.IsEffectivelyVisible);
@@ -75,7 +76,7 @@ public sealed class SharedMediaStorageHeadlessTests
     public async Task LinksTab_ShowsUrlAndHost()
         => await RunAsync((vm, view, time) =>
         {
-            vm.DetailsDrawer.OpenLinksCommand.Execute(null);
+            vm.Room.DetailsDrawer.OpenLinksCommand.Execute(null);
             Pump();
 
             List<string?> texts = Texts(view);
@@ -92,10 +93,10 @@ public sealed class SharedMediaStorageHeadlessTests
         picker.NextFiles.Add(new PickedMediaFile { FileName = SentName, ContentType = "application/pdf", Data = new byte[256], ImageWidth = 10, ImageHeight = 10 });
         await RunAsync(async (vm, view, time) =>
         {
-            await vm.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
-            await vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-            vm.SharedMedia.Rebuild(s_room);
-            vm.DetailsDrawer.OpenFilesCommand.Execute(null);
+            await vm.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.MessageTimeline.SharedMedia.Rebuild(s_room);
+            vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
             Pump();
             Button FileRow() => view.GetVisualDescendants().OfType<Button>()
                 .Single(b => b.IsEffectivelyVisible && b.DataContext is SharedMediaEntryViewModel { FileName: SentName });
@@ -107,11 +108,11 @@ public sealed class SharedMediaStorageHeadlessTests
             Assert.Contains(SentName, picker.SavedFiles);
             int saved = picker.SavedFiles.Count;
 
-            vm.CanManageActiveRoom = true;
-            await vm.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.Room.CanManageActiveRoom = true;
+            await vm.Room.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
 
-            Assert.True(vm.IsActiveRoomSharingBlocked);
+            Assert.True(vm.Room.IsActiveRoomSharingBlocked);
             Assert.False(((SharedMediaEntryViewModel)FileRow().DataContext!).CanDownload);
             Assert.True(FileRow().Opacity < 1);
             await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)FileRow().Command!).ExecuteAsync(null).ConfigureAwait(true);
@@ -126,11 +127,11 @@ public sealed class SharedMediaStorageHeadlessTests
     public async Task PhotosAndLinksTabs_HaveNoTypeFilter()
         => await RunAsync((vm, view, time) =>
         {
-            vm.DetailsDrawer.OpenPhotosVideosCommand.Execute(null);
+            vm.Room.DetailsDrawer.OpenPhotosVideosCommand.Execute(null);
             Pump();
             Assert.DoesNotContain(view.GetVisualDescendants().OfType<ComboBox>(), c => c.Name == "MediaStorageTypeFilter" && c.IsEffectivelyVisible);
 
-            vm.DetailsDrawer.OpenLinksCommand.Execute(null);
+            vm.Room.DetailsDrawer.OpenLinksCommand.Execute(null);
             Pump();
             Assert.DoesNotContain(view.GetVisualDescendants().OfType<ComboBox>(), c => c.Name == "MediaStorageTypeFilter" && c.IsEffectivelyVisible);
         });
@@ -139,9 +140,9 @@ public sealed class SharedMediaStorageHeadlessTests
     public async Task FilesTab_TypeFilter_PdfKeepsTheSeededPdf_WordShowsTheNoMatchesText()
         => await RunAsync((vm, view, time) =>
         {
-            vm.DetailsDrawer.OpenFilesCommand.Execute(null);
+            vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
             Pump();
-            SharedMediaTabViewModel tab = vm.SharedMedia.FilesTab;
+            SharedMediaTabViewModel tab = vm.MessageTimeline.SharedMedia.FilesTab;
 
             tab.SelectedType = tab.TypeOptions.Single(o => o.Kind == SharedMediaKind.Pdf);
             Pump();
@@ -157,9 +158,9 @@ public sealed class SharedMediaStorageHeadlessTests
     public async Task FilesTab_CustomRange_ShowsTwoDatePickers_AndFiltersByLocalDay()
         => await RunAsync((vm, view, time) =>
         {
-            vm.DetailsDrawer.OpenFilesCommand.Execute(null);
+            vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
             Pump();
-            SharedMediaTabViewModel tab = vm.SharedMedia.FilesTab;
+            SharedMediaTabViewModel tab = vm.MessageTimeline.SharedMedia.FilesTab;
             Assert.False(Named<Grid>(view, "MediaStorageCustomRange").IsEffectivelyVisible || tab.IsCustomRange);
 
             tab.SelectedTime = tab.TimeOptions.Single(o => o.Range == SharedMediaTimeRange.Custom);
@@ -168,7 +169,7 @@ public sealed class SharedMediaStorageHeadlessTests
             CalendarDatePicker from = Named<CalendarDatePicker>(view, "MediaStorageCustomFrom", visibleOnly: true);
             _ = Named<CalendarDatePicker>(view, "MediaStorageCustomTo", visibleOnly: true);
 
-            DateTime pdfDay = TimeZoneInfo.ConvertTime(vm.SharedMedia.Files[0].CreatedAtUtc, time.LocalTimeZone).Date;
+            DateTime pdfDay = TimeZoneInfo.ConvertTime(vm.MessageTimeline.SharedMedia.Files[0].CreatedAtUtc, time.LocalTimeZone).Date;
             tab.CustomFrom = pdfDay.AddDays(1);
             Pump();
             Assert.Contains(Texts(view), t => t == vm.L.MediaStorageNoMatchesText);
@@ -184,9 +185,9 @@ public sealed class SharedMediaStorageHeadlessTests
     public async Task SenderFilterButton_ShowsTheSelectedSenderLabel()
         => await RunAsync((vm, view, time) =>
         {
-            vm.DetailsDrawer.OpenFilesCommand.Execute(null);
+            vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
             Pump();
-            SharedMediaTabViewModel tab = vm.SharedMedia.FilesTab;
+            SharedMediaTabViewModel tab = vm.MessageTimeline.SharedMedia.FilesTab;
             SharedMediaSenderOption sender = tab.SenderOptions.First(o => o.SenderId is not null);
 
             tab.SelectedSender = sender;

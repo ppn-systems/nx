@@ -3,8 +3,7 @@
 
 using System;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.UI.ViewModels.Composer;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Composer;
 using Xunit;
 
 namespace Nx.UI.Tests;

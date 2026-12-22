@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -35,9 +35,9 @@ public sealed class ConversationListLabelColorTests
         NotifyLevelWorkspaceHarness h = await StartAsync(PublicRoom(s_room)).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.Labels.ApplyLabels([Label("A", 2, 0, [s_room]), Label("B", 5, 1, [s_room])]);
+            h.Vm.ConversationList.Labels.ApplyLabels([Label("A", 2, 0, [s_room]), Label("B", 5, 1, [s_room])]);
 
-            ConversationListItemViewModel row = Assert.Single(h.Vm.Conversations);
+            ConversationListItemViewModel row = Assert.Single(h.Vm.ConversationList.Conversations);
             Assert.True(row.HasPrimaryLabel);
             Assert.Equal(2, row.PrimaryLabelColorIndex);
         }
@@ -49,9 +49,9 @@ public sealed class ConversationListLabelColorTests
         NotifyLevelWorkspaceHarness h = await StartAsync(PublicRoom(s_room)).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.Labels.ApplyLabels([Label("A", 2, 0, [Guid.CreateVersion7()])]);
+            h.Vm.ConversationList.Labels.ApplyLabels([Label("A", 2, 0, [Guid.CreateVersion7()])]);
 
-            ConversationListItemViewModel row = Assert.Single(h.Vm.Conversations);
+            ConversationListItemViewModel row = Assert.Single(h.Vm.ConversationList.Conversations);
             Assert.False(row.HasPrimaryLabel);
         }
     }
@@ -69,11 +69,11 @@ public sealed class ConversationListLabelColorTests
                 labels.Add(Label("L" + i, (byte)(i % 8), i, ids));
             }
 
-            h.Vm.Labels.ApplyLabels(labels);
+            h.Vm.ConversationList.Labels.ApplyLabels(labels);
 
-            int expected = h.Vm.Labels.Items[0].ColorIndex;
-            Assert.Equal(1200, h.Vm.Conversations.Count);
-            foreach (ConversationListItemViewModel row in h.Vm.Conversations)
+            int expected = h.Vm.ConversationList.Labels.Items[0].ColorIndex;
+            Assert.Equal(1200, h.Vm.ConversationList.Conversations.Count);
+            foreach (ConversationListItemViewModel row in h.Vm.ConversationList.Conversations)
             {
                 Assert.True(row.HasPrimaryLabel);
                 Assert.Equal(expected, row.PrimaryLabelColorIndex);
@@ -88,12 +88,12 @@ public sealed class ConversationListLabelColorTests
         NotifyLevelWorkspaceHarness h = await StartAsync(room).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.Labels.ApplyLabels([Label("Personal", 1, 0, [s_room])]);
-            h.Vm.OmnichannelLabels.ApplyLabels([Label("Organization", 6, 0, [s_room])]);
+            h.Vm.ConversationList.Labels.ApplyLabels([Label("Personal", 1, 0, [s_room])]);
+            h.Vm.ConversationList.OmnichannelLabels.ApplyLabels([Label("Organization", 6, 0, [s_room])]);
 
             await h.Vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
-            ConversationListItemViewModel row = Assert.Single(h.Vm.Conversations);
+            ConversationListItemViewModel row = Assert.Single(h.Vm.ConversationList.Conversations);
             Assert.True(row.HasPrimaryLabel);
             Assert.Equal(6, row.PrimaryLabelColorIndex);
         }
@@ -105,13 +105,13 @@ public sealed class ConversationListLabelColorTests
         NotifyLevelWorkspaceHarness h = await StartAsync(PublicRoom(s_room)).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.Labels.ApplyLabels([Label("A", 2, 0, [s_room])]);
-            Assert.Equal(2, Assert.Single(h.Vm.Conversations).PrimaryLabelColorIndex);
+            h.Vm.ConversationList.Labels.ApplyLabels([Label("A", 2, 0, [s_room])]);
+            Assert.Equal(2, Assert.Single(h.Vm.ConversationList.Conversations).PrimaryLabelColorIndex);
 
-            h.Vm.Labels.Items[0].ColorIndex = 7;
+            h.Vm.ConversationList.Labels.Items[0].ColorIndex = 7;
             h.Push(NotifyLevelWorkspaceHarness.Incoming(s_room, 2));
 
-            Assert.Equal(7, Assert.Single(h.Vm.Conversations).PrimaryLabelColorIndex);
+            Assert.Equal(7, Assert.Single(h.Vm.ConversationList.Conversations).PrimaryLabelColorIndex);
         }
     }
 }

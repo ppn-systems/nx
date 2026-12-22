@@ -19,8 +19,10 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.ViewModels.Composer;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -197,13 +199,13 @@ public sealed class ComposerLimitsTests
             ("ProfileModalView.axaml", "Text=\"{Binding EditBioDescription}\"", nameof(ComposerLimits.BioDescription)),
             ("ProfileModalView.axaml", "Text=\"{Binding EditPhoneNumber}\"", nameof(ComposerLimits.PhoneNumber)),
             ("ManageLabelsModalView.axaml", "Text=\"{Binding DraftName, Mode=TwoWay}\"", nameof(ComposerLimits.LabelName)),
-            ("ConversationDetailsView.axaml", "Text=\"{Binding Board.NewItemTitle, Mode=TwoWay}\"", nameof(ComposerLimits.BoardTitle)),
-            ("ConversationDetailsView.axaml", "Text=\"{Binding Board.NewItemContent, Mode=TwoWay}\"", nameof(ComposerLimits.BoardContent)),
-            ("ConversationDetailsView.axaml", "Text=\"{Binding InChatSearch.Query, Mode=TwoWay}\"", nameof(ComposerLimits.SearchQuery)),
-            ("ConversationDetailsView.axaml", "Text=\"{Binding EditCustomerNameInput, Mode=TwoWay}\"", nameof(ComposerLimits.ContactDisplayName)),
-            ("ConversationTimelineView.axaml", "Text=\"{Binding QuickReplyLibrary.QuickReplyShortcutInput, Mode=TwoWay}\"", nameof(ComposerLimits.QuickReplyShortcut)),
-            ("ConversationTimelineView.axaml", "Text=\"{Binding QuickReplyLibrary.QuickReplyTitleInput, Mode=TwoWay}\"", nameof(ComposerLimits.QuickReplyTitle)),
-            ("ConversationTimelineView.axaml", "Text=\"{Binding QuickReplyLibrary.QuickReplyContentInput, Mode=TwoWay}\"", nameof(ComposerLimits.QuickReplyBody)),
+            ("ConversationDetailsView.axaml", "Text=\"{Binding Room.Board.NewItemTitle, Mode=TwoWay}\"", nameof(ComposerLimits.BoardTitle)),
+            ("ConversationDetailsView.axaml", "Text=\"{Binding Room.Board.NewItemContent, Mode=TwoWay}\"", nameof(ComposerLimits.BoardContent)),
+            ("ConversationDetailsView.axaml", "Text=\"{Binding MessageTimeline.InChatSearch.Query, Mode=TwoWay}\"", nameof(ComposerLimits.SearchQuery)),
+            ("ConversationDetailsView.axaml", "Text=\"{Binding CustomerInfo.EditCustomerNameInput, Mode=TwoWay}\"", nameof(ComposerLimits.ContactDisplayName)),
+            ("ConversationTimelineView.axaml", "Text=\"{Binding MessageComposer.QuickReplyLibrary.QuickReplyShortcutInput, Mode=TwoWay}\"", nameof(ComposerLimits.QuickReplyShortcut)),
+            ("ConversationTimelineView.axaml", "Text=\"{Binding MessageComposer.QuickReplyLibrary.QuickReplyTitleInput, Mode=TwoWay}\"", nameof(ComposerLimits.QuickReplyTitle)),
+            ("ConversationTimelineView.axaml", "Text=\"{Binding MessageComposer.QuickReplyLibrary.QuickReplyContentInput, Mode=TwoWay}\"", nameof(ComposerLimits.QuickReplyBody)),
             ("ChooseServerView.axaml", "Text=\"{Binding OrganizationSlugInput, Mode=TwoWay}\"", nameof(ComposerLimits.OrganizationSlug)),
             ("ChooseServerView.axaml", "Text=\"{Binding EmailInput, Mode=TwoWay}\"", nameof(ComposerLimits.Email)),
             ("ChooseServerView.axaml", "Text=\"{Binding PasswordInput, Mode=TwoWay}\"", nameof(ComposerLimits.Password)),
@@ -215,7 +217,7 @@ public sealed class ComposerLimitsTests
         foreach ((string file, string binding, string constant) in bound)
         {
             string text = File.ReadAllText(Path.Combine(views, file));
-            Assert.Contains($"{binding} MaxLength=\"{{x:Static lim:ComposerLimits.{constant}}}\"", text, StringComparison.Ordinal);
+            Assert.Contains($"{binding} MaxLength=\"{{x:Static composer:ComposerLimits.{constant}}}\"", text, StringComparison.Ordinal);
         }
     }
 

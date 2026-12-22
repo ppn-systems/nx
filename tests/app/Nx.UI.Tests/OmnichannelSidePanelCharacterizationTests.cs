@@ -31,12 +31,12 @@ public sealed class OmnichannelSidePanelCharacterizationTests
                 await vm.InitializeAsync().ConfigureAwait(true);
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
-                Assert.True(vm.IsOmnichannelRoom);
-                Assert.NotNull(vm.DetailsDrawer.ToggleCustomerChannelsCommand);
-                Assert.NotNull(vm.DetailsDrawer.ToggleAssigneeCommand);
-                Assert.NotNull(vm.CopyCustomerHandleCommand);
-                Assert.NotNull(vm.BeginEditCustomerInfoCommand);
-                Assert.NotNull(vm.OmnichannelAssignment);
+                Assert.True(vm.Room.IsOmnichannelRoom);
+                Assert.NotNull(vm.Room.DetailsDrawer.ToggleCustomerChannelsCommand);
+                Assert.NotNull(vm.Room.DetailsDrawer.ToggleAssigneeCommand);
+                Assert.NotNull(vm.CustomerInfo.CopyCustomerHandleCommand);
+                Assert.NotNull(vm.CustomerInfo.BeginEditCustomerInfoCommand);
+                Assert.NotNull(vm.CustomerInfo.OmnichannelAssignment);
 
                 foreach (AppLocale locale in new[] { AppLocale.Vietnamese, AppLocale.English })
                 {

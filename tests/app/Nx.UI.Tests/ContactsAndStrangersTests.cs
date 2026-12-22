@@ -10,6 +10,8 @@ using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Contacts;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -32,14 +34,14 @@ public sealed class ContactsAndStrangersTests
                 await vm.InitializeAsync().ConfigureAwait(true);
 
                 // 1. Default InternalChat sidebar hides stranger 1-1 rooms behind StrangersSummaryRow.
-                Assert.True(vm.ShowStrangersSummaryRow);
-                Assert.Equal(1, vm.StrangersSummaryUnreadCount);
-                Assert.DoesNotContain(vm.Conversations, c => c.Title == "Vương Bảo");
-                Assert.DoesNotContain(vm.Conversations, c => c.Title == "Thảo Hiền");
+                Assert.True(vm.ConversationList.ShowStrangersSummaryRow);
+                Assert.Equal(1, vm.ConversationList.StrangersSummaryUnreadCount);
+                Assert.DoesNotContain(vm.ConversationList.Conversations, c => c.Title == "Vương Bảo");
+                Assert.DoesNotContain(vm.ConversationList.Conversations, c => c.Title == "Thảo Hiền");
 
                 // 2. Contacts section: 6 friends grouped alphabetically, 2 incoming requests, 1 group invitation.
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
-                Assert.True(vm.IsContactsSection);
+                Assert.True(vm.Navigation.IsContactsSection);
                 Assert.Equal(6, vm.Contacts.Friends.TotalFriendsCount);
                 Assert.Equal(2, vm.Contacts.Requests.IncomingRequestsCount);
                 Assert.Equal(1, vm.Contacts.Requests.OutgoingRequestsCount);
@@ -60,31 +62,31 @@ public sealed class ContactsAndStrangersTests
 
                 // 3. Strangers filter pill shows Vương Bảo & Thảo Hiền; accepting Vương Bảo's request promotes him out of Strangers.
                 await vm.OpenStrangersFilterCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(vm.IsStrangersFilterActive);
-                Assert.Equal(2, vm.Conversations.Count);
-                Assert.Equal("Vương Bảo", vm.ActiveRoomTitle);
-                Assert.True(vm.ShowStrangerBanner);
-                Assert.True(vm.IsActivePeerPendingIncoming);
+                Assert.True(vm.ConversationList.IsStrangersFilterActive);
+                Assert.Equal(2, vm.ConversationList.Conversations.Count);
+                Assert.Equal("Vương Bảo", vm.Room.ActiveRoomTitle);
+                Assert.True(vm.Room.ShowStrangerBanner);
+                Assert.True(vm.Room.IsActivePeerPendingIncoming);
 
-                await vm.AcceptStrangerRequestCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(vm.ShowStrangerBanner);
+                await vm.Room.AcceptStrangerRequestCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(vm.Room.ShowStrangerBanner);
                 Assert.Equal(7, vm.Contacts.Friends.TotalFriendsCount);
                 Assert.Equal(2, vm.PendingContactsBadgeCount);
 
                 await vm.ClearStrangersFilterCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(vm.IsStrangersFilterActive);
-                Assert.Contains(vm.Conversations, c => c.Title == "Vương Bảo");
-                Assert.DoesNotContain(vm.Conversations, c => c.Title == "Thảo Hiền");
+                Assert.False(vm.ConversationList.IsStrangersFilterActive);
+                Assert.Contains(vm.ConversationList.Conversations, c => c.Title == "Vương Bảo");
+                Assert.DoesNotContain(vm.ConversationList.Conversations, c => c.Title == "Thảo Hiền");
 
                 // 4. Blocked stranger message shows localized notice banner.
                 await vm.OpenStrangersFilterCommand.ExecuteAsync(null).ConfigureAwait(true);
-                ConversationListItemViewModel thaoHienRow = Assert.Single(vm.Conversations, c => c.Title == "Thảo Hiền");
+                ConversationListItemViewModel thaoHienRow = Assert.Single(vm.ConversationList.Conversations, c => c.Title == "Thảo Hiền");
                 await vm.SelectRoomAsync(thaoHienRow.RoomId).ConfigureAwait(true);
                 Guid thaoHienPeerId = Guid.Parse("01930000-0000-7000-8000-000000000108");
                 session.SetColleagueAllowStrangerMessages(thaoHienPeerId, false);
-                vm.ComposerText = "Xin chào Thảo Hiền";
-                await vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(_loc.StrangerMessageBlockedNotice, vm.StrangerBannerText);
+                vm.MessageComposer.ComposerText = "Xin chào Thảo Hiền";
+                await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Equal(_loc.StrangerMessageBlockedNotice, vm.Room.StrangerBannerText);
 
                 // 5. Accept pending group invitation adds room to workspace.
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
@@ -92,7 +94,7 @@ public sealed class ContactsAndStrangersTests
                 await vm.Contacts.Requests.GroupInvitations[0].AcceptCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.Equal(0, vm.Contacts.Requests.GroupInvitationsCount);
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
-                Assert.Contains(vm.Conversations, c => c.Title == "Kế hoạch Quý mới");
+                Assert.Contains(vm.ConversationList.Conversations, c => c.Title == "Kế hoạch Quý mới");
 
                 // 6. Privacy setting AllowStrangerMessages syncs with workspace session.
                 InMemoryUserPreferencesStore prefsStore = new();

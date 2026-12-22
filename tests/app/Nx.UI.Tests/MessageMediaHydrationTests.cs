@@ -12,8 +12,8 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -165,10 +165,10 @@ public sealed class MessageMediaHydrationTests
                     ImageWidth = 10,
                     ImageHeight = 10,
                 });
-                await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                await ws.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await ws.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await ws.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                MessageEntryViewModel img = ws.TimelineEntries.OfType<MessageEntryViewModel>().Last();
+                MessageEntryViewModel img = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
                 Assert.True(img.IsAttachmentCachedOnDevice);
                 Assert.Equal(loc.Get("AttachmentOnDeviceStatus"), img.AttachmentStorageStatusText);
             }
