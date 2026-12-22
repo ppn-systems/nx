@@ -73,7 +73,7 @@ public sealed class ZaloOutboundSenderTests
     }
 
     [Fact]
-    public async Task TransportFailure_SchedulesRetry_AndDoesNotStrandTheBatch()
+    public async Task TransportFailure_FailsAsOutcomeUnknown_AndDoesNotStrandTheBatch()
     {
         OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: null);
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -81,7 +81,7 @@ public sealed class ZaloOutboundSenderTests
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "transport_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
