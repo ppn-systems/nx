@@ -269,6 +269,62 @@ public sealed class ThumbnailDecodingTests
             CancellationToken.None).ConfigureAwait(true);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Failure_IsRecordedOnlyInTheDispatcherStepThatReportsIt(bool superseded)
+    {
+        _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                using ManualResetEventSlim attempted = new();
+                byte[] broken = Png(8, 8);
+                List<byte[]> reported = [];
+                ThumbnailImage image = new()
+                {
+                    DecodeFailedCommand = new RelayCommand<byte[]>(b => reported.Add(b!)),
+                    Codec = (_, _) =>
+                    {
+                        attempted.Set();
+                        throw new ArgumentException("broken");
+                    },
+                };
+                Window window = new() { Content = image };
+                window.Show();
+                try
+                {
+                    image.Bytes = broken;
+
+                    // This thread is the dispatcher, so nothing posted can run until it yields. The bounded spin
+                    // gives the pool thread time to finish: there is no signal for "did not write".
+                    Assert.True(attempted.Wait(TimeSpan.FromSeconds(10)));
+                    Assert.False(SpinWait.SpinUntil(() => UndecodableImages.Contains(broken), TimeSpan.FromMilliseconds(500)));
+
+                    if (superseded)
+                    {
+                        image.Codec = null;
+                        image.Bytes = Png(9, 9);
+                        await WaitAsync(() => image.Source is not null).ConfigureAwait(true);
+                        Assert.False(UndecodableImages.Contains(broken));
+                        Assert.Empty(reported);
+                    }
+                    else
+                    {
+                        await WaitAsync(() => reported.Count > 0).ConfigureAwait(true);
+                        Assert.True(UndecodableImages.Contains(broken));
+                        Assert.Same(broken, Assert.Single(reported));
+                    }
+                }
+                finally
+                {
+                    window.Close();
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
     private static Task<PixelSize> DecodedSizeAsync(int width, int height, Stretch stretch, Guid objectId = default)
         => SharedHeadlessSession.Instance.Dispatch(
             async () =>

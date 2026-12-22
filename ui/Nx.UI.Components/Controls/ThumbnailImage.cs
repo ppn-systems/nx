@@ -197,12 +197,7 @@ public sealed class ThumbnailImage : Image
                 return;
             }
 
-            // A lack of resources is not recorded: the next attach, with no Source, decodes again.
-            if (unreadable)
-            {
-                UndecodableImages.Add(bytes);
-            }
-            else if (decoded is not null && key.ObjectId != Guid.Empty)
+            if (decoded is not null && key.ObjectId != Guid.Empty)
             {
                 ThumbnailCache.Shared.Add(key, decoded);
             }
@@ -214,7 +209,18 @@ public sealed class ThumbnailImage : Image
                     {
                         // A failure also clears the picture of an earlier item on a recycled control.
                         this.Source = decoded;
-                        if (unreadable && this.DecodeFailedCommand is { } failed && failed.CanExecute(bytes))
+
+                        // A lack of resources is not recorded: the next attach, with no Source, decodes again.
+                        if (!unreadable)
+                        {
+                            return;
+                        }
+
+                        // Recorded here, in the same dispatcher step as the command: views read the record
+                        // directly and must not see it before they are told. A superseded decode records
+                        // nothing, so whoever shows these bytes next decodes them and is told.
+                        UndecodableImages.Add(bytes);
+                        if (this.DecodeFailedCommand is { } failed && failed.CanExecute(bytes))
                         {
                             failed.Execute(bytes);
                         }
