@@ -57,10 +57,6 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
         _failures = failures ?? RealtimeFailureLog.Disabled;
     }
 
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Best-effort omnichannel push; clients converge via SyncConversations/SyncConversation.")]
     public async Task PublishChannelMessageAsync(
         OrganizationId organizationId,
         ChannelMessageRecord message,
@@ -68,9 +64,86 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
     {
         ArgumentNullException.ThrowIfNull(message);
 
+        Audience audience;
         try
         {
-            Audience audience = await _fanOut.ResolveAudienceAsync(organizationId, message.ConversationId, ct).ConfigureAwait(false);
+            audience = await _fanOut.ResolveAudienceAsync(organizationId, message.ConversationId, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex)
+        {
+            // Best effort: a cancelled push is dropped, never thrown to the caller.
+            _failures.Report(RealtimeOperation.ChannelMessage, organizationId, ex);
+            return;
+        }
+
+        await this.SendMessageAsync(organizationId, audience, message, ct).ConfigureAwait(false);
+    }
+
+    public async Task PublishConversationChangedAsync(
+        OrganizationId organizationId,
+        ConversationSummary conversation,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(conversation);
+
+        Audience audience;
+        try
+        {
+            audience = await _fanOut.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex)
+        {
+            _failures.Report(RealtimeOperation.ConversationChanged, organizationId, ex);
+            return;
+        }
+
+        await this.SendConversationAsync(organizationId, audience, conversation, ct).ConfigureAwait(false);
+    }
+
+    public async Task PublishMessageAndConversationAsync(
+        OrganizationId organizationId,
+        ChannelMessageRecord? message,
+        ConversationSummary? conversation,
+        CancellationToken ct = default)
+    {
+        if (message is null && conversation is null)
+        {
+            return;
+        }
+
+        Audience audience;
+        try
+        {
+            // The summary carries account and assignees, so the conversation is not read again.
+            audience = conversation is not null
+                ? (await _fanOut.ResolveAudiencesAsync(organizationId, [conversation.Conversation], ct).ConfigureAwait(false))[0]
+                : await _fanOut.ResolveAudienceAsync(organizationId, message!.ConversationId, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex)
+        {
+            _failures.Report(RealtimeOperation.ChannelMessage, organizationId, ex);
+            return;
+        }
+
+        if (message is not null)
+        {
+            await this.SendMessageAsync(organizationId, audience, message, ct).ConfigureAwait(false);
+        }
+
+        if (conversation is not null)
+        {
+            await this.SendConversationAsync(organizationId, audience, conversation, ct).ConfigureAwait(false);
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via SyncConversations/SyncConversation.")]
+    private async Task SendMessageAsync(OrganizationId organizationId, Audience audience, ChannelMessageRecord message, CancellationToken ct)
+    {
+        try
+        {
             using PacketScope<ChannelMessageEvent> lease = PacketFactory<ChannelMessageEvent>.Acquire();
             lease.Value.Message = OmnichannelWireMapper.ToWire(message);
             await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
@@ -85,16 +158,10 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "Best-effort omnichannel push; clients converge via SyncConversations.")]
-    public async Task PublishConversationChangedAsync(
-        OrganizationId organizationId,
-        ConversationSummary conversation,
-        CancellationToken ct = default)
+    private async Task SendConversationAsync(OrganizationId organizationId, Audience audience, ConversationSummary conversation, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(conversation);
-
         try
         {
-            Audience audience = await _fanOut.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
             using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
             lease.Value.Conversation = OmnichannelWireMapper.ToGroupEventWire(conversation);
             await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
@@ -373,9 +440,16 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
                 await _fanOut.FanOutAsync(organizationId, new Audience(VisibilityMode.AssignedOnly, []), contactLease.Value, ct).ConfigureAwait(false);
             }
 
+            ConversationRecord[] records = new ConversationRecord[conversations.Count];
+            for (int i = 0; i < records.Length; i++)
+            {
+                records[i] = conversations[i].Conversation;
+            }
+
+            IReadOnlyList<Audience> audiences = await _fanOut.ResolveAudiencesAsync(organizationId, records, ct).ConfigureAwait(false);
             for (int i = 0; i < conversations.Count; i++)
             {
-                Audience audience = await _fanOut.ResolveAudienceAsync(organizationId, conversations[i].Conversation.Id, ct).ConfigureAwait(false);
+                Audience audience = audiences[i];
                 await _fanOut.FanOutAsync(organizationId, audience, contactLease.Value, ct).ConfigureAwait(false);
 
                 using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();

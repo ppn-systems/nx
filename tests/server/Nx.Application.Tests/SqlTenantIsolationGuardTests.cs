@@ -307,6 +307,7 @@ public sealed partial class SqlTenantIsolationGuardTests
         (Type Owner, string Name)[] inboxStatements =
         [
             (typeof(InboxQuerySql), nameof(InboxQuerySql.GetRows)),
+            (typeof(InboxQuerySql), nameof(InboxQuerySql.GetEventRows)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.ResolveContact)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.ResolveContacts)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.MoveSourcesToSurvivor)),

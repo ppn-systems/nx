@@ -1360,6 +1360,7 @@ index | CREATE INDEX ix_omni_contact_merged_into ON public.omni_contact USING bt
 index | CREATE INDEX ix_omni_contact_name_trgm ON public.omni_contact USING gin (display_name_folded gin_trgm_ops)
 index | CREATE INDEX ix_omni_contact_phone_digits ON public.omni_contact USING btree (organization_id, phone_digits)
 index | CREATE INDEX ix_omni_conversation_assignees ON public.omni_conversation USING gin (assignee_member_ids)
+index | CREATE INDEX ix_omni_conversation_inbox ON public.omni_conversation USING btree (organization_id, last_message_at DESC NULLS LAST, id)
 index | CREATE INDEX ix_omni_conversation_keyset ON public.omni_conversation USING btree (organization_id, last_message_at DESC, id DESC)
 index | CREATE INDEX ix_omni_conversation_marker_push_due ON public.omni_conversation_marker_push USING btree (organization_id, channel_account_id, next_attempt_at)
 index | CREATE INDEX ix_omni_conversation_recent ON public.omni_conversation USING btree (organization_id, last_message_at DESC)
