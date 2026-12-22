@@ -36,7 +36,7 @@ public sealed class WorkspaceModelMapperNotifyLevelTests
             0,
             NotifyLevel: NotifyLevel.Mentions);
 
-        ConversationRoomItem item = WorkspaceModelMapper.MapRoomSummary(summary, new LocalizationService(), s_now);
+        ConversationRoomItem item = WorkspaceModelMapper.MapRoomSummary(summary, Guid.Empty, new LocalizationService(), s_now);
 
         Assert.Equal(NotifyLevel.Mentions, item.NotifyLevel);
     }

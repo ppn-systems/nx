@@ -116,4 +116,36 @@ public sealed partial class RoomSummaryWire
     /// <summary>Whether the room's "block sharing" deterrence flag is on (honest-client enforcement only).</summary>
     [SerializeOrder(24)]
     public bool IsSharingBlocked { get; set; }
+
+    /// <summary>Sequence of the newest message the caller may see, or <c>0</c> when there is none.</summary>
+    [SerializeOrder(25)]
+    public long LastMessageSeq { get; set; }
+
+    /// <summary>Sender of that message, or <see cref="Guid.Empty"/>.</summary>
+    [SerializeOrder(26)]
+    public Guid LastMessageSenderId { get; set; }
+
+    /// <summary>Whether that sender's personal data was erased.</summary>
+    [SerializeOrder(27)]
+    public bool IsLastMessageSenderErased { get; set; }
+
+    /// <summary>Its text, cut by <see cref="RoomPreviewRules.Cut"/>; empty when it has none or was recalled.</summary>
+    [SerializeOrder(28)]
+    public string LastMessagePreview { get; set; } = string.Empty;
+
+    /// <summary>Its attachment, or <see cref="LastMessageAttachmentKind.None"/> when it has none or was recalled.</summary>
+    [SerializeOrder(29)]
+    public LastMessageAttachmentKind LastMessageAttachment { get; set; } = LastMessageAttachmentKind.None;
+
+    /// <summary>Whether that message was recalled.</summary>
+    [SerializeOrder(30)]
+    public bool IsLastMessageRecalled { get; set; }
+
+    /// <summary>Time of that message; without one, the time the caller joined the room. UTC Unix milliseconds.</summary>
+    [SerializeOrder(31)]
+    public long LastActivityAtUnixMs { get; set; }
+
+    /// <summary>When that message disappears, UTC Unix milliseconds; 0 when it never does or there is none.</summary>
+    [SerializeOrder(32)]
+    public long LastMessageExpiresAtUnixMs { get; set; }
 }

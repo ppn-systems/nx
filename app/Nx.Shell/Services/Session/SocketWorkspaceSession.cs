@@ -98,7 +98,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         ConversationHistorySessionService history = new(socket.ChannelMessages, _channelRoomStore, _memberDirectory, _store, _loc, this, _time);
 
         _subscriptions.Add(_socket.Messages.SubscribeRoomTimeline(this.OnTimelinePush));
-        _roomList = new RoomListPushService(socket.Rooms, _loc, _time, (id, seq, mentions) => this.RoomReadStateUpdated?.Invoke(id, seq, mentions));
+        _roomList = new RoomListPushService(socket.Rooms, _loc, _time, () => this.Account.MemberId, (id, seq, mentions) => this.RoomReadStateUpdated?.Invoke(id, seq, mentions));
         _subscriptions.Add(_socket.Rooms.SubscribeRoomListChanges(new RoomCacheEviction(_store, _roomList.OnPush).OnPush));
         _subscriptions.Add(_socket.Labels.SubscribeConversationLabelsChanged(this.OnLabelsPush));
         _subscriptions.Add(_socket.Contacts.SubscribeContactsChanged(_contacts.OnPush));

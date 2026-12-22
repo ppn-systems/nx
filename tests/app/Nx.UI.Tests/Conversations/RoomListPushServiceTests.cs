@@ -29,7 +29,7 @@ public sealed class RoomListPushServiceTests
     {
         public Rig()
         {
-            this.Service = new RoomListPushService(this.Socket, new LocalizationService(), this.Time, (id, seq, mentions) => this.ReadState.Add((id, seq, mentions)));
+            this.Service = new RoomListPushService(this.Socket, new LocalizationService(), this.Time, static () => Guid.Empty, (id, seq, mentions) => this.ReadState.Add((id, seq, mentions)));
             this.Service.PreferencesChanged += rooms =>
             {
                 this.Rooms.Add(rooms);

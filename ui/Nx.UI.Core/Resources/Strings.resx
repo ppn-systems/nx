@@ -519,6 +519,15 @@
   <data name="PreviewInternalNotePrefix" xml:space="preserve">
     <value>Ghi chú: </value>
   </data>
+  <data name="PreviewImageAttachment" xml:space="preserve">
+    <value>[Hình ảnh]</value>
+  </data>
+  <data name="PreviewVideoAttachment" xml:space="preserve">
+    <value>[Video]</value>
+  </data>
+  <data name="PreviewFileAttachment" xml:space="preserve">
+    <value>[Tệp đính kèm]</value>
+  </data>
   <data name="PreviewSelfPrefix" xml:space="preserve">
     <value>Bạn: </value>
   </data>

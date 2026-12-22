@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Text;
 
 namespace Nx.UI.Core.Models;
@@ -89,16 +90,5 @@ public sealed record ChatAttachmentPreview
 
     /// <summary>True for <c>video/*</c> content types and for <c>.mp4</c>, <c>.mov</c>, <c>.webm</c> and <c>.mkv</c> file names.</summary>
     public static bool IsVideoAttachment(string? contentType, string? fileName)
-    {
-        if (contentType?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true)
-        {
-            return true;
-        }
-
-        string extension = System.IO.Path.GetExtension(fileName ?? string.Empty);
-        return extension.Equals(".mp4", StringComparison.OrdinalIgnoreCase)
-            || extension.Equals(".mov", StringComparison.OrdinalIgnoreCase)
-            || extension.Equals(".webm", StringComparison.OrdinalIgnoreCase)
-            || extension.Equals(".mkv", StringComparison.OrdinalIgnoreCase);
-    }
+        => RoomPreviewRules.IsVideo(contentType, fileName);
 }

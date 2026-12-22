@@ -54,7 +54,7 @@ public sealed class OrganizationUnitBadgeTests
             roomId, RoomKind.PrivateChannel, "Lớp 10A", string.Empty, Guid.Empty, 0, 3,
             RoomMemberRole.Member, 0, 0, 0, 0, ManagedUnitKind: OrganizationUnitKind.Class);
 
-        ConversationRoomItem item = WorkspaceModelMapper.MapRoomSummary(snapshot, new LocalizationService(), DateTimeOffset.UnixEpoch);
+        ConversationRoomItem item = WorkspaceModelMapper.MapRoomSummary(snapshot, Guid.Empty, new LocalizationService(), DateTimeOffset.UnixEpoch);
 
         Assert.Equal(OrganizationUnitKind.Class, item.ManagedUnitKind);
     }

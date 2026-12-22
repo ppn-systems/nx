@@ -62,7 +62,7 @@ internal sealed class RoomSyncSessionService(
             List<ConversationRoomItem> rooms = new(outcome.Rooms.Count);
             for (int i = 0; i < outcome.Rooms.Count; i++)
             {
-                rooms.Add(WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], loc, nowUtc));
+                rooms.Add(WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], state.Account.MemberId, loc, nowUtc));
                 if (rooms[i].ExternalChannel is null)
                 {
                     _internalRooms[rooms[i].RoomId] = true;

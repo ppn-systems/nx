@@ -148,8 +148,16 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     public Task<OpStatus> SetRoomSharingBlockedAsync(Guid roomId, bool isBlocked, CancellationToken ct = default)
         => _rooms.SetRoomSharingBlockedAsync(roomId, isBlocked, ct);
 
-    public Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
-        => Refusable(() => _rooms.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct));
+    public async Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+    {
+        OpStatus status = await Refusable(() => _rooms.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct)).ConfigureAwait(false);
+        if (status == OpStatus.Ok)
+        {
+            await _store.ClearRoomMessagesAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
+        }
+
+        return status;
+    }
 
     public async Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
     {
