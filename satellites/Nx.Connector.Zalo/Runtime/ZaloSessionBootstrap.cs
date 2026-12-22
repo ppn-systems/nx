@@ -24,6 +24,9 @@ internal sealed class ZaloSessionBootstrap
 {
     private const int ThrottledCode = 429;
 
+    // Zalo.Net's code for an answer that carries no error_code.
+    private const int NoAnswerCode = -1;
+
     private readonly ZaloRuntimeServices _services;
     private readonly OrganizationId _organizationId;
     private readonly Guid _channelAccountId;
@@ -38,10 +41,10 @@ internal sealed class ZaloSessionBootstrap
 
     /// <summary>
     /// Whether the provider refused the session itself. Zalo.Net gives a refusal its provider error code; a failed
-    /// HTTP status or an unreadable answer has none, and a throttle is not a refusal.
+    /// HTTP status or an unreadable answer has none (or -1), and a throttle is not a refusal.
     /// </summary>
     public static bool IsRefusedLogin(Exception exception)
-        => exception is ZaloApiException { Code: { } code } && code != ThrottledCode;
+        => exception is ZaloApiException { Code: { } code } && code is not (ThrottledCode or NoAnswerCode);
 
     public async Task<ZaloBootstrapResult> RunAsync(CancellationToken ct)
     {

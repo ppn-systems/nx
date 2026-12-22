@@ -166,6 +166,7 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
     [InlineData("network")]
     [InlineData("http status")]
     [InlineData("throttle")]
+    [InlineData("no error_code")]
     [InlineData("timeout")]
     public async Task PassingLoginFault_IsNotTerminal(string fault)
     {
@@ -174,6 +175,7 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
             "network" => new HttpRequestException("unreachable"),
             "http status" => new ZaloApiException("HTTP 502 Bad Gateway", null),
             "throttle" => new ZaloApiException("slow down", 429),
+            "no error_code" => new ZaloApiException("unreadable answer", -1),
             _ => new TimeoutException(),
         });
 
@@ -306,6 +308,41 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
         Assert.Equal((ChannelAccountState.Degraded, "listener_stopped"), _states.Last());
         Assert.False(await _registry.ResumeAsync(_organization, _account, default).ConfigureAwait(true));
         await this.ResumeAfterAsync(ZaloRestartState.FirstDelay).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task LostLease_StopsEveryListenerBeforeAnyStateWrite()
+    {
+        Guid second = Guid.CreateVersion7();
+        _ = _accounts.GetSessionMaterialAsync(_organization, second, Arg.Any<CancellationToken>())
+            .Returns(_protector.Protect(_organization, second, TestData.Material()));
+        _ = _accounts.GetChannelAccountAsync(_organization, second, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_organization, second, uid: "uid-2"));
+        _ = _leases.TryAcquireAsync("uid-2", Arg.Any<CancellationToken>()).Returns(true);
+        ConcurrentQueue<CancellationToken> listeners = new();
+        _ = _client.RunWithReconnectAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                listeners.Enqueue(call.Arg<CancellationToken>());
+                return Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>());
+            });
+        TaskCompletionSource hanging = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _accounts.SetChannelAccountStateAsync(_organization, Arg.Any<Guid>(), ChannelAccountState.Degraded, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(hanging.Task);
+        Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        Assert.True(await _registry.StartAsync(_organization, second, false, default).ConfigureAwait(true));
+        await WaitForAsync(() => listeners.Count == 2).ConfigureAwait(true);
+
+        _leases.Lost += Raise.Event<Action>();
+
+        try
+        {
+            await WaitForAsync(() => listeners.All(static l => l.IsCancellationRequested)).ConfigureAwait(true);
+        }
+        finally
+        {
+            hanging.SetResult();
+        }
     }
 
     private static InvalidOperationException DatabaseFault() => new("database unavailable");

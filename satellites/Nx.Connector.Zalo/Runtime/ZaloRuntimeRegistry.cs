@@ -53,6 +53,9 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
         _leases.Lost += this.OnLeasesLost;
     }
 
+    /// <summary>Raised when an account's <see cref="CanSend"/> turns true, so its pending jobs need not wait for a sweep.</summary>
+    public event Action<OrganizationId, Guid>? BecameSendable;
+
     /// <summary>Accounts with a running runtime in this process, for outbound sweeps. A runtime that ended is removed.</summary>
     public IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> ManagedAccounts
         => [.. _entries.Values.Select(static e => (e.Runtime.OrganizationId, e.Runtime.ChannelAccountId))];
@@ -64,6 +67,10 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
     }
 
     public bool IsManaged(Guid channelAccountId) => _entries.ContainsKey(channelAccountId);
+
+    /// <summary>Whether the account's outbound jobs may be claimed now; see <see cref="ZaloAccountRuntime.CanSend"/>.</summary>
+    public bool CanSend(Guid channelAccountId)
+        => _entries.TryGetValue(channelAccountId, out Entry? entry) && entry.Runtime.CanSend;
 
     public ZaloSession? GetSession(Guid channelAccountId)
         => _entries.TryGetValue(channelAccountId, out Entry? entry) ? entry.Runtime.Session : null;
@@ -152,7 +159,7 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
 
         // Ownership moves to the registry entry; StopCoreAsync disposes it.
 #pragma warning disable CA2000
-        ZaloAccountRuntime runtime = new(_services, organizationId, channelAccountId, backfill, restart);
+        ZaloAccountRuntime runtime = new(_services, organizationId, channelAccountId, backfill, restart, this.OnBecameSendable);
         Entry entry = new(runtime, uid);
         _entries[channelAccountId] = entry;
         runtime.Start();
@@ -160,6 +167,9 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
         _ = this.ObserveCompletionAsync(entry);
         return true;
     }
+
+    private void OnBecameSendable(OrganizationId organizationId, Guid channelAccountId)
+        => this.BecameSendable?.Invoke(organizationId, channelAccountId);
 
     private ZaloRestartState RestartStateFor(Guid channelAccountId)
     {
@@ -299,7 +309,12 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
 
             try
             {
-                foreach (Entry entry in _entries.Values.ToArray())
+                Entry[] lost = [.. _entries.Values];
+
+                // Every lease is gone and another replica may connect any of these uids: each listener is cancelled
+                // before anything is awaited, and no database write comes in between.
+                await Task.WhenAll(lost.Select(static e => e.Runtime.StopAsync())).ConfigureAwait(false);
+                foreach (Entry entry in lost)
                 {
                     await entry.Runtime.InterruptAsync().ConfigureAwait(false);
                     await entry.Runtime.DisposeAsync().ConfigureAwait(false);

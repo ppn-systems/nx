@@ -45,6 +45,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     private readonly Guid _channelAccountId;
     private readonly bool _backfill;
     private readonly ZaloRestartState _restart;
+    private readonly Action<OrganizationId, Guid>? _becameSendable;
     private readonly CancellationTokenSource _cts = new();
 
     // Ends the listener and the state writes of its run: cancelled by a stop, a terminal status or the listener's end.
@@ -63,8 +64,10 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     private Task? _runTask;
     private volatile ZaloSession? _session;
     private volatile string? _terminalReason;
+    private volatile bool _activeStored;
     private ZaloBackfillCoordinator? _coordinator;
     private long _listeningSince;
+    private TimeSpan _listened;
     private bool _wasDown;
     private int _faultRecorded;
 
@@ -73,7 +76,8 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         OrganizationId organizationId,
         Guid channelAccountId,
         bool backfill,
-        ZaloRestartState? restart = null)
+        ZaloRestartState? restart = null,
+        Action<OrganizationId, Guid>? becameSendable = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
@@ -81,6 +85,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         _channelAccountId = channelAccountId;
         _restart = restart ?? new ZaloRestartState();
         _backfill = backfill || _restart.Backfill;
+        _becameSendable = becameSendable;
         _listening = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
     }
 
@@ -90,6 +95,12 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
     /// <summary>The logged-in session while the account is usable for sending; <see langword="null"/> otherwise.</summary>
     public ZaloSession? Session => _terminalReason is null ? _session : null;
+
+    /// <summary>
+    /// Whether outbound jobs may be handed to the sender, which fails a job of an account without a session or not
+    /// stored as active. Until then, and while restarting or reconnecting, the jobs stay pending.
+    /// </summary>
+    public bool CanSend => _activeStored && this.Session is not null;
 
     /// <summary>Completes when the runtime has stopped (terminal state, fault or cancellation) and stored why.</summary>
     public Task Completion => _runTask ?? Task.CompletedTask;
@@ -122,14 +133,13 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: the supervisor restarts the account whether or not the state was stored.")]
     public async Task InterruptAsync()
     {
-        TimeSpan listened = this.Listened();
         await this.StopAsync().ConfigureAwait(false);
         if (_terminalReason is not null)
         {
             return;
         }
 
-        this.RecordFault(listened);
+        this.RecordFault(_listened);
         try
         {
             await this.SetStateAsync(ChannelAccountState.Degraded, "listener_stopped", CancellationToken.None).ConfigureAwait(false);
@@ -234,7 +244,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             }
         }
 
-        TimeSpan listened = this.Listened();
+        _listened = _listeningSince == 0 ? TimeSpan.Zero : _services.Time.GetElapsedTime(_listeningSince);
         try
         {
             if (client is not null)
@@ -256,7 +266,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             (client as IDisposable)?.Dispose();
             _session = null;
 
-            await this.StoreOutcomeAsync(fault, listened).ConfigureAwait(false);
+            await this.StoreOutcomeAsync(fault).ConfigureAwait(false);
         }
         finally
         {
@@ -265,7 +275,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     }
 
     // The final state of the run. A terminal status is written even during a stop; a fault is not.
-    private async Task StoreOutcomeAsync(string? fault, TimeSpan listened)
+    private async Task StoreOutcomeAsync(string? fault)
     {
         if (_terminalReason is { } reason)
         {
@@ -276,7 +286,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         }
         else if (fault is not null && !_cts.IsCancellationRequested)
         {
-            this.RecordFault(listened);
+            this.RecordFault(_listened);
             _ = await this.StoreStateAsync(ChannelAccountState.Degraded, fault).ConfigureAwait(false);
         }
     }
@@ -319,9 +329,6 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         _restart.Backfill = _backfill || _listeningSince != 0;
         _restart.RecordFault(_services.Time.GetUtcNow(), listened);
     }
-
-    private TimeSpan Listened()
-        => _listeningSince == 0 ? TimeSpan.Zero : _services.Time.GetElapsedTime(_listeningSince);
 
     // No I/O: a terminal status is kept in memory at once, so no failed or cancelled write can lose it.
     private void EnterTerminal(string reason)
@@ -461,9 +468,17 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
     private async Task SetStateAsync(ChannelAccountState state, string reason, CancellationToken ct)
     {
+        // Not sendable from before the write of another state until after a stored Active.
+        _activeStored &= state == ChannelAccountState.Active;
         await _services.Accounts
             .SetChannelAccountStateAsync(_organizationId, _channelAccountId, state, reason, ct)
             .ConfigureAwait(false);
+        bool couldSend = _activeStored;
+        _activeStored = state == ChannelAccountState.Active;
+        if (!couldSend && this.CanSend)
+        {
+            _becameSendable?.Invoke(_organizationId, _channelAccountId);
+        }
         if (state != ChannelAccountState.Active)
         {
             _services.Logger.AccountStateChanged(_channelAccountId, state, reason);
