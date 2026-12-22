@@ -31,7 +31,7 @@ public sealed partial class GroupAvatarStructureTests
             .Select(f => Path.GetRelativePath(RepositoryLayout.Root, f))];
 
         Assert.Empty(offenders);
-        Assert.Contains("GroupIdentityKey.For(", Read("server/Nx.Host/Omnichannel/ZaloInboundTranslator.cs"), StringComparison.Ordinal);
+        Assert.Contains("GroupIdentityKey.For(", Read("server/Nx.Host/Omnichannel/InboundMessageMapper.cs"), StringComparison.Ordinal);
         Assert.Contains("GroupIdentityKey.For(", Read("satellites/Nx.Connector.Zalo/Media/ZaloAvatarRefresher.cs"), StringComparison.Ordinal);
     }
 
@@ -54,7 +54,7 @@ public sealed partial class GroupAvatarStructureTests
         Assert.Equal(1, RehostDeclaration().Count(Read("satellites/Nx.Connector.Zalo/Media/ZaloMediaRehoster.cs")));
 
         Assert.DoesNotContain("avatar_url", string.Concat(SourceFiles("satellites/Nx.Connector.Zalo").Select(File.ReadAllText)), StringComparison.Ordinal);
-        Assert.DoesNotContain("AvatarUrl", Read("server/Nx.Infrastructure/Omnichannel/ZaloInboundPayload.cs"), StringComparison.Ordinal);
+        Assert.DoesNotContain("AvatarUrl", Read("server/Nx.Infrastructure/Omnichannel/InboundEventPayload.cs"), StringComparison.Ordinal);
         Assert.DoesNotContain("AvatarUrl", string.Concat(SourceFiles("contracts").Select(File.ReadAllText)), StringComparison.Ordinal);
     }
 

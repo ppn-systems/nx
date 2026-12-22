@@ -384,8 +384,8 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
     private async Task<Guid> IngestInboundAsync(string thread, string providerMessageId, string text)
     {
         string payload = JsonSerializer.Serialize(
-            new ZaloInboundPayload(1, thread, "uid-" + thread, "Khách Hàng", providerMessageId, "c-" + providerMessageId, "chat.text", 1_800_000_000_000, false, text, []),
-            OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
+            new InboundEventPayload(InboundEventPayload.CurrentVersion, thread, providerMessageId, ClientMessageId: "c-" + providerMessageId, ContactName: "Khách Hàng", TimestampMs: 1_800_000_000_000, Text: text),
+            OmnichannelPayloadJsonContext.Default.InboundEventPayload);
         Assert.True(await _omniStore.TryEnqueueInboundEventAsync(_organization, _accountId, "msg:" + providerMessageId, payload).ConfigureAwait(false));
         IRoutingService routing = OmnichannelComposition.CreateRoutingService(
             AllStores(_omniStore),

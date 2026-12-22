@@ -33,7 +33,7 @@ public sealed class OmnichannelInboundWorkerStructureTests
         string text = File.ReadAllText(file);
         string[] forbidden =
         [
-            "ZaloInboundTranslator",
+            "InboundMessageMapper",
             "ApplyInboundMessageAsync",
             "PublishChannelMessageAsync",
             "GetMediaObjectAsync",
@@ -125,7 +125,7 @@ public sealed class OmnichannelInboundWorkerStructureTests
         Assert.True(File.Exists(file), "InboundMessageFanOut.cs must exist in Nx.Application.");
 
         string text = File.ReadAllText(file);
-        foreach (string word in new[] { "Nalix", "Npgsql", "ZaloInboundTranslator", "PostgresNotification", "System.Security.Cryptography", "TimeProvider" })
+        foreach (string word in new[] { "Nalix", "Npgsql", "InboundMessageMapper", "PostgresNotification", "System.Security.Cryptography", "TimeProvider" })
         {
             Assert.DoesNotContain(word, text, StringComparison.Ordinal);
         }

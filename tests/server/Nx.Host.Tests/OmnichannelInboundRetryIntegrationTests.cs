@@ -86,7 +86,7 @@ public sealed class OmnichannelInboundRetryIntegrationTests : IAsyncLifetime
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("transient").ConfigureAwait(true);
         FlakyInboundMessageStore flaky = new(_stores!.InboundMessages, failures: 3);
         using OmnichannelInboundWorker worker = this.CreateWorker(flaky, new RecordingLogger());
-        await this.EnqueueAsync(organization, account, "m1", Payload(1, "m1", 0)).ConfigureAwait(true);
+        await this.EnqueueAsync(organization, account, "m1", Payload(InboundEventPayload.CurrentVersion, "m1", 0)).ConfigureAwait(true);
 
         for (int round = 1; round <= 3; round++)
         {
@@ -147,11 +147,11 @@ public sealed class OmnichannelInboundRetryIntegrationTests : IAsyncLifetime
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("replayed").ConfigureAwait(true);
         FlakyInboundMessageStore flaky = new(_stores!.InboundMessages, failures: 0);
         using OmnichannelInboundWorker worker = this.CreateWorker(flaky, new RecordingLogger());
-        await this.EnqueueAsync(organization, account, "m1", Payload(1, "m1", 0)).ConfigureAwait(true);
+        await this.EnqueueAsync(organization, account, "m1", Payload(InboundEventPayload.CurrentVersion, "m1", 0)).ConfigureAwait(true);
         Assert.Equal(1, await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true));
 
         flaky.FailNext(1);
-        await this.EnqueueAsync(organization, account, "history:m1", Payload(1, "m1", 0)).ConfigureAwait(true);
+        await this.EnqueueAsync(organization, account, "history:m1", Payload(InboundEventPayload.CurrentVersion, "m1", 0)).ConfigureAwait(true);
         Assert.Equal(0, await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true));
         await this.MakeDueAsync(organization).ConfigureAwait(true);
         int created = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
@@ -168,7 +168,7 @@ public sealed class OmnichannelInboundRetryIntegrationTests : IAsyncLifetime
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("two-workers").ConfigureAwait(true);
         for (int i = 0; i < 10; i++)
         {
-            await this.EnqueueAsync(organization, account, "m" + i, Payload(1, "m" + i, i)).ConfigureAwait(true);
+            await this.EnqueueAsync(organization, account, "m" + i, Payload(InboundEventPayload.CurrentVersion, "m" + i, i)).ConfigureAwait(true);
         }
 
         using OmnichannelInboundWorker first = this.CreateWorker(_stores!.InboundMessages, new RecordingLogger());
@@ -189,7 +189,7 @@ public sealed class OmnichannelInboundRetryIntegrationTests : IAsyncLifetime
         (OrganizationId organizationA, Guid accountA) = await this.SeedAccountAsync("iso-a").ConfigureAwait(true);
         (OrganizationId organizationB, Guid accountB) = await this.SeedAccountAsync("iso-b").ConfigureAwait(true);
         await this.EnqueueAsync(organizationA, accountA, "v99", Payload(99, "m1", 0)).ConfigureAwait(true);
-        await this.EnqueueAsync(organizationB, accountB, "m1", Payload(1, "m1", 0)).ConfigureAwait(true);
+        await this.EnqueueAsync(organizationB, accountB, "m1", Payload(InboundEventPayload.CurrentVersion, "m1", 0)).ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker(_stores!.InboundMessages, new RecordingLogger());
 
         Assert.Equal(1, await worker.ProcessOrganizationAsync(organizationB, CancellationToken.None).ConfigureAwait(true));
@@ -227,19 +227,15 @@ public sealed class OmnichannelInboundRetryIntegrationTests : IAsyncLifetime
 
     private static string Payload(int version, string messageId, int customer)
         => JsonSerializer.Serialize(
-            new ZaloInboundPayload(
+            new InboundEventPayload(
                 version,
                 "thread-" + customer.ToString(CultureInfo.InvariantCulture),
-                "uid-" + customer.ToString(CultureInfo.InvariantCulture),
-                "Khách Hàng",
                 messageId,
-                "cli-" + messageId,
-                "chat.text",
-                1_800_000_000_000,
-                false,
-                "xin chào",
-                []),
-            OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
+                ClientMessageId: "cli-" + messageId,
+                ContactName: "Khách Hàng",
+                TimestampMs: 1_800_000_000_000,
+                Text: "xin chào"),
+            OmnichannelPayloadJsonContext.Default.InboundEventPayload);
 
     private OmnichannelInboundWorker CreateWorker(IInboundMessageStore inboundMessages, ILogger logger)
         => new(

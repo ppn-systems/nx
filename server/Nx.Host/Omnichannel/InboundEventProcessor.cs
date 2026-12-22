@@ -23,33 +23,33 @@ internal enum InboundEventOutcome
     Dropped,
 }
 
-/// <summary>Turns one claimed <c>omni_inbound_event</c> row into a conversation message (or recall/reaction); the post-commit fan-out is <see cref="IInboundMessageFanOut"/>.</summary>
+/// <summary>Turns one claimed <c>omni_inbound_event</c> row into a conversation message; the post-commit fan-out is <see cref="IInboundMessageFanOut"/>.</summary>
 internal sealed class InboundEventProcessor
 {
     private readonly IInboundEventStore _inboundEvents;
-    private readonly InboundChannelHandlerRegistry _handlers;
+    private readonly InboundEventApplier _applier;
     private readonly ILogger _logger;
     private readonly IInboundMessageFanOut _fanOut;
     private readonly InboundRetryPolicy _policy;
 
-    /// <summary>Failure code recorded when the channel account kind has no inbound handler.</summary>
+    /// <summary>Failure code recorded when the channel account kind has no capability row.</summary>
     public const string UnsupportedChannelKindError = "unsupported_channel_kind";
 
     /// <summary>Initializes a new <see cref="InboundEventProcessor"/>.</summary>
     public InboundEventProcessor(
         IInboundEventStore inboundEvents,
-        InboundChannelHandlerRegistry handlers,
+        InboundEventApplier applier,
         ILogger logger,
         IInboundMessageFanOut fanOut,
         InboundRetryPolicy? policy = null)
     {
         ArgumentNullException.ThrowIfNull(inboundEvents);
-        ArgumentNullException.ThrowIfNull(handlers);
+        ArgumentNullException.ThrowIfNull(applier);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(fanOut);
 
         _inboundEvents = inboundEvents;
-        _handlers = handlers;
+        _applier = applier;
         _logger = logger;
         _fanOut = fanOut;
         _policy = policy ?? InboundRetryPolicy.Default;
@@ -68,16 +68,10 @@ internal sealed class InboundEventProcessor
             return InboundEventOutcome.DeadLettered;
         }
 
-        if (!_handlers.TryGet(inbound.ChannelKind, out InboundChannelHandler? handler))
-        {
-            await this.DeadLetterAsync(organizationId, inbound, UnsupportedChannelKindError, ct).ConfigureAwait(false);
-            return InboundEventOutcome.DeadLettered;
-        }
-
         InboundHandling handling;
         try
         {
-            handling = await handler.HandleAsync(organizationId, inbound, ct).ConfigureAwait(false);
+            handling = await _applier.ApplyAsync(organizationId, inbound, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
@@ -100,11 +94,6 @@ internal sealed class InboundEventProcessor
 
         // The row is committed; mark the event processed before fanning out so a push failure never replays the apply.
         await _inboundEvents.MarkInboundEventProcessedAsync(organizationId, inbound.Id, ct).ConfigureAwait(false);
-        if (handling.IsAction)
-        {
-            return handling.ActionChanged ? InboundEventOutcome.Created : InboundEventOutcome.Replayed;
-        }
-
         ApplyInboundResult result = handling.Result!.Value;
         if (!result.Created)
         {

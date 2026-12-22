@@ -239,7 +239,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     }
 
     [Fact]
-    public async Task CustomerRecallAndReaction_ByProviderId_UpdateTheMessage_AndUnknownIdsChangeNothing()
+    public async Task RecallByProviderId_UpdatesTheMessage_AndUnknownIdsChangeNothing()
     {
         Seeded s = await this.SeedConversationAsync("byprovider").ConfigureAwait(true);
 
@@ -247,12 +247,9 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         Assert.False(await _stores.MessageStates.MarkRecalledByProviderIdAsync(s.Organization, s.AccountId, "other-thread", "prov-in-1", DateTimeOffset.UtcNow).ConfigureAwait(true));
         Assert.True(await _stores.MessageStates.MarkRecalledByProviderIdAsync(s.Organization, s.AccountId, "thread-1", "prov-in-1", DateTimeOffset.UtcNow).ConfigureAwait(true));
         Assert.False(await _stores.MessageStates.MarkRecalledByProviderIdAsync(s.Organization, s.AccountId, "thread-1", "prov-in-1", DateTimeOffset.UtcNow).ConfigureAwait(true));
-        Assert.True(await _stores.MessageStates.SetReactionByProviderIdAsync(s.Organization, s.AccountId, "thread-1", "prov-in-1", Reaction.Cry).ConfigureAwait(true));
-        Assert.False(await _stores.MessageStates.SetReactionByProviderIdAsync(s.Organization, s.AccountId, "thread-1", "prov-in-1", Reaction.Cry).ConfigureAwait(true));
 
         ChannelMessageRecord message = (await _stores.Messages.GetMessageAsync(s.Organization, s.InboundMessageId).ConfigureAwait(true))!;
         _ = Assert.NotNull(message.RecalledAt);
-        Assert.Equal(Reaction.Cry, message.CustomerReaction);
     }
 
     [Fact]

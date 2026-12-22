@@ -33,24 +33,24 @@ public sealed class ZaloInboundMapperTests
     [Fact]
     public void GroupFrame_IsKept_WithSenderAndGroupFlag()
     {
-        ZaloInboundPayload? payload = ZaloInboundMapper.ToPayload(TestData.Message(type: ZaloThreadType.Group, uidFrom: "u-7", displayName: "Lan"));
+        InboundEventPayload? payload = ZaloInboundMapper.ToPayload(TestData.Message(type: ZaloThreadType.Group, uidFrom: "u-7", displayName: "Lan"));
 
         Assert.NotNull(payload);
         Assert.True(payload.IsGroup);
-        Assert.Equal("u-7", payload.UidFrom);
-        Assert.Equal("Lan", payload.DisplayName);
+        Assert.Equal("u-7", payload.SenderId);
+        Assert.Equal("Lan", payload.SenderName);
         Assert.Equal("thread-1", payload.ThreadId);
     }
 
     [Fact]
     public void DirectPayload_HasNoGroupFields()
     {
-        ZaloInboundPayload payload = ZaloInboundMapper.ToPayload(TestData.Message())!;
+        InboundEventPayload payload = ZaloInboundMapper.ToPayload(TestData.Message())!;
 
         Assert.False(payload.IsGroup);
         Assert.True(string.IsNullOrEmpty(payload.GroupName));
         Assert.Equal(0, payload.GroupMemberCount);
-        string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
+        string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.InboundEventPayload);
         Assert.DoesNotContain("isGroup", json, StringComparison.Ordinal);
         Assert.DoesNotContain("groupName", json, StringComparison.Ordinal);
         Assert.DoesNotContain("groupMemberCount", json, StringComparison.Ordinal);
@@ -61,33 +61,33 @@ public sealed class ZaloInboundMapperTests
     {
         ZaloMessageEvent message = TestData.Message("m-42", content: "chào bạn");
 
-        ZaloInboundPayload? payload = ZaloInboundMapper.ToPayload(message);
+        InboundEventPayload? payload = ZaloInboundMapper.ToPayload(message);
 
         Assert.NotNull(payload);
         Assert.Equal("chào bạn", payload.Text);
-        Assert.Equal(2, payload.V);
-        Assert.Equal("m-42", payload.MsgId);
+        Assert.Equal(InboundEventPayload.CurrentVersion, payload.V);
+        Assert.Equal("m-42", payload.MessageId);
         Assert.Equal(1700000000000L, payload.TimestampMs);
         Assert.Equal("msg:m-42", ZaloInboundMapper.ProviderEventKey(message));
-        Assert.Equal("chat.photo", Assert.Single(payload.Attachments).Type);
+        Assert.Equal("chat.photo", Assert.Single(payload.Attachments!).Type);
     }
 
     [Fact]
-    public void ObjectContent_OfTextType_GivesUnsupportedPlaceholder_ButKeepsMsgType()
+    public void ObjectContent_OfTextType_GivesUnsupportedPlaceholder_AndTheMsgTypePlaceholder()
     {
         using JsonDocument node = JsonDocument.Parse("{\"href\":\"x\"}");
 
-        ZaloInboundPayload? payload = ZaloInboundMapper.ToPayload(TestData.Message(content: node.RootElement.Clone()));
+        InboundEventPayload? payload = ZaloInboundMapper.ToPayload(TestData.Message(content: node.RootElement.Clone()));
 
         Assert.NotNull(payload);
         Assert.Equal(ZaloContentClassifier.Unsupported, payload.Text);
-        Assert.Equal("webchat", payload.MsgType);
+        Assert.Equal("[webchat]", payload.Placeholder);
     }
 
     [Fact]
     public void LiveJsonValueText_IsKept()
     {
-        ZaloInboundPayload? payload = ZaloInboundMapper.ToPayload(TestData.Message(content: JsonNode.Parse("\"xin chào\"")));
+        InboundEventPayload? payload = ZaloInboundMapper.ToPayload(TestData.Message(content: JsonNode.Parse("\"xin chào\"")));
 
         Assert.NotNull(payload);
         Assert.Equal("xin chào", payload.Text);
@@ -141,7 +141,7 @@ public sealed class ZaloInboundMapperTests
             .ConfigureAwait(true);
 
         Assert.Equal(InboundOutcome.Enqueued, outcome);
-        ZaloInboundPayload payload = JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!;
+        InboundEventPayload payload = JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!;
         Assert.Equal("xin chào", payload.Text);
     }
 
@@ -153,18 +153,18 @@ public sealed class ZaloInboundMapperTests
         ZaloMessageEvent live = TestData.Message("g-1", ZaloThreadType.Group, uidFrom: "u-7", displayName: "Lan");
         ZaloHistoryMessage history = new("g-1", "cli-g-1", "thread-1", true, "u-7", "Lan", "xin chào", "webchat", 1700000000000L, false);
 
-        (string liveKey, ZaloInboundPayload livePayload) = await StoreAsync(live).ConfigureAwait(true);
-        (string historyKey, ZaloInboundPayload historyPayload) = await StoreAsync(ZaloInboundMapper.FromHistory(history)).ConfigureAwait(true);
+        (string liveKey, InboundEventPayload livePayload) = await StoreAsync(live).ConfigureAwait(true);
+        (string historyKey, InboundEventPayload historyPayload) = await StoreAsync(ZaloInboundMapper.FromHistory(history)).ConfigureAwait(true);
 
         Assert.Equal("msg:g-1", liveKey);
         Assert.Equal(liveKey, historyKey);
         Assert.True(historyPayload.IsGroup);
         Assert.Equal(livePayload.ThreadId, historyPayload.ThreadId);
-        Assert.Equal(livePayload.UidFrom, historyPayload.UidFrom);
-        Assert.Equal(livePayload.DisplayName, historyPayload.DisplayName);
-        Assert.Equal(livePayload.MsgId, historyPayload.MsgId);
+        Assert.Equal(livePayload.SenderId, historyPayload.SenderId);
+        Assert.Equal(livePayload.SenderName, historyPayload.SenderName);
+        Assert.Equal(livePayload.MessageId, historyPayload.MessageId);
 
-        async Task<(string, ZaloInboundPayload)> StoreAsync(ZaloMessageEvent message)
+        async Task<(string, InboundEventPayload)> StoreAsync(ZaloMessageEvent message)
         {
             IInboundEventStore store = Substitute.For<IInboundEventStore>();
             string? key = null;
@@ -172,7 +172,7 @@ public sealed class ZaloInboundMapperTests
             _ = store.TryEnqueueInboundEventAsync(organization, account, Arg.Do<string>(k => key = k), Arg.Do<string>(j => json = j), Arg.Any<CancellationToken>()).Returns(true);
             ZaloInboundMapper mapper = new(store, NullLogger.Instance);
             Assert.Equal(InboundOutcome.Enqueued, await mapper.HandleAsync(organization, account, message, default).ConfigureAwait(true));
-            return (key!, JsonSerializer.Deserialize(json!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!);
+            return (key!, JsonSerializer.Deserialize(json!, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!);
         }
     }
 
@@ -193,12 +193,14 @@ public sealed class ZaloInboundMapperTests
 
         Assert.Equal(InboundOutcome.Enqueued, outcome);
         Assert.DoesNotContain("zadn.vn", captured(), StringComparison.Ordinal);
-        ZaloInboundPayload payload = JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!;
-        ZaloInboundAttachment attachment = Assert.Single(payload.Attachments);
+        InboundEventPayload payload = JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!;
+        InboundEventAttachment attachment = Assert.Single(payload.Attachments!);
         Assert.Equal("chat.sticker", attachment.Type);
         Assert.NotEqual(Guid.Empty, attachment.ObjectId);
-        Assert.Equal(string.Empty, attachment.Url);
+        Assert.Null(attachment.SourceUrl);
         Assert.Null(payload.Text);
+        Assert.Equal("[chat.sticker]", payload.Placeholder);
+        Assert.DoesNotContain("sourceUrl", captured(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -206,12 +208,12 @@ public sealed class ZaloInboundMapperTests
     {
         ZaloMessageEvent message = ZaloContentClassifierTests.Event("chat.sticker", JsonNode.Parse("{\"thumb\":\"https://cdn.example.invalid/s.png\"}"));
 
-        ZaloInboundPayload? payload = ZaloInboundMapper.ToPayload(message);
+        InboundEventPayload? payload = ZaloInboundMapper.ToPayload(message);
 
         Assert.NotNull(payload);
-        ZaloInboundAttachment attachment = Assert.Single(payload.Attachments);
+        InboundEventAttachment attachment = Assert.Single(payload.Attachments!);
         Assert.Equal("chat.sticker", attachment.Type);
-        Assert.Equal(string.Empty, attachment.Url);
+        Assert.Null(attachment.SourceUrl);
         Assert.Equal(Guid.Empty, attachment.ObjectId);
     }
 
@@ -230,7 +232,7 @@ public sealed class ZaloInboundMapperTests
         Assert.Equal(InboundOutcome.Enqueued, outcome);
         Assert.DoesNotContain("SENTINEL-CONTENT", captured(), StringComparison.Ordinal);
         Assert.DoesNotContain("RAW-JSON-SENTINEL", captured(), StringComparison.Ordinal);
-        Assert.Equal(ZaloContentClassifier.Unsupported, JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!.Text);
+        Assert.Equal(ZaloContentClassifier.Unsupported, JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!.Text);
     }
 
     [Fact]
@@ -267,7 +269,7 @@ public sealed class ZaloInboundMapperTests
             .ConfigureAwait(true);
 
         Assert.Equal(InboundOutcome.Enqueued, outcome);
-        ZaloInboundPayload payload = JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!;
+        InboundEventPayload payload = JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!;
         Assert.True(payload.IsGroup);
         Assert.Equal("Nhóm bán hàng", payload.GroupName);
         Assert.Equal(42, payload.GroupMemberCount);
@@ -285,7 +287,7 @@ public sealed class ZaloInboundMapperTests
             .ConfigureAwait(true);
 
         Assert.Equal(InboundOutcome.Enqueued, outcome);
-        ZaloInboundPayload payload = JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!;
+        InboundEventPayload payload = JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!;
         Assert.True(payload.IsGroup);
         Assert.True(string.IsNullOrEmpty(payload.GroupName));
         Assert.Equal(0, payload.GroupMemberCount);

@@ -44,7 +44,7 @@ public sealed class ZaloMediaSnifferSelectionTests
     {
         ZaloAttachment attachment = new(VideoUrl, "clip.mp4", "chat.video.msg");
 
-        ZaloInboundAttachment result = await this.Rehoster(VideoUrl, MediaBytes.Mp4).RehostAttachmentAsync(_organization, attachment, default).ConfigureAwait(true);
+        InboundEventAttachment result = await this.Rehoster(VideoUrl, MediaBytes.Mp4).RehostAttachmentAsync(_organization, attachment, default).ConfigureAwait(true);
 
         Assert.Equal("video/mp4", result.ContentType);
         Assert.Equal("video/mp4", Assert.Single(_blobs.Objects.Values).ContentType);

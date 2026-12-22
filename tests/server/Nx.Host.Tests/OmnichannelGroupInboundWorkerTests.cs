@@ -100,7 +100,7 @@ public sealed class OmnichannelGroupInboundWorkerTests
         _ = await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
         _ = await routing.DidNotReceiveWithAnyArgs().RouteConversationAsync(default, default, default).ConfigureAwait(true);
 
-        await this.EnqueueAsync(new ZaloInboundPayload(1, "thread-1", "uid-1", "Khách", "d1", "cd1", "chat.text", 1_800_000_000_000, false, "xin chào", [])).ConfigureAwait(true);
+        await this.EnqueueAsync(new InboundEventPayload(InboundEventPayload.CurrentVersion, "thread-1", "d1", ClientMessageId: "cd1", ContactName: "Khách", TimestampMs: 1_800_000_000_000, Text: "xin chào")).ConfigureAwait(true);
         _ = await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
         _ = await routing.Received(1).RouteConversationAsync(_organization, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
@@ -110,7 +110,7 @@ public sealed class OmnichannelGroupInboundWorkerTests
     {
         using OmnichannelInboundWorker worker = this.CreateWorker(null);
         await this.EnqueueGroupAsync("m1", "u-7", "Lan", "một").ConfigureAwait(true);
-        await this.EnqueueAsync(new ZaloInboundPayload(2, "g-1", "u-8", "Mai", "m2", "cm2", "chat.text", 1_800_000_000_000, false, "hai", [], IsGroup: true)).ConfigureAwait(true);
+        await this.EnqueueAsync(new InboundEventPayload(InboundEventPayload.CurrentVersion, "g-1", "m2", ClientMessageId: "cm2", TimestampMs: 1_800_000_000_000, Text: "hai", IsGroup: true, SenderId: "u-8", SenderName: "Mai")).ConfigureAwait(true);
 
         Assert.Equal(2, await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true));
 
@@ -121,7 +121,7 @@ public sealed class OmnichannelGroupInboundWorkerTests
     public async Task NewGroupWithoutMeta_DoesNotGetTheThreadIdAsName()
     {
         using OmnichannelInboundWorker worker = this.CreateWorker(null);
-        await this.EnqueueAsync(new ZaloInboundPayload(2, "g-1", "u-8", "Mai", "m1", "cm1", "chat.text", 1_800_000_000_000, false, "hai", [], IsGroup: true)).ConfigureAwait(true);
+        await this.EnqueueAsync(new InboundEventPayload(InboundEventPayload.CurrentVersion, "g-1", "m1", ClientMessageId: "cm1", TimestampMs: 1_800_000_000_000, Text: "hai", IsGroup: true, SenderId: "u-8", SenderName: "Mai")).ConfigureAwait(true);
 
         _ = await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
 
@@ -138,14 +138,14 @@ public sealed class OmnichannelGroupInboundWorkerTests
     }
 
     private Task EnqueueGroupAsync(string messageId, string uidFrom, string displayName, string body)
-        => this.EnqueueAsync(new ZaloInboundPayload(
-            2, "g-1", uidFrom, displayName, messageId, "c" + messageId, "chat.text", 1_800_000_000_000, false, body, [],
-            IsGroup: true, GroupName: "Nhóm bán hàng", GroupMemberCount: 42));
+        => this.EnqueueAsync(new InboundEventPayload(
+            InboundEventPayload.CurrentVersion, "g-1", messageId, ClientMessageId: "c" + messageId, TimestampMs: 1_800_000_000_000, Text: body,
+            IsGroup: true, GroupName: "Nhóm bán hàng", GroupMemberCount: 42, SenderId: uidFrom, SenderName: displayName));
 
-    private async Task EnqueueAsync(ZaloInboundPayload payload)
+    private async Task EnqueueAsync(InboundEventPayload payload)
     {
-        string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
-        Assert.True(await _store.TryEnqueueInboundEventAsync(_organization, _account, "msg:" + payload.MsgId, json).ConfigureAwait(true));
+        string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.InboundEventPayload);
+        Assert.True(await _store.TryEnqueueInboundEventAsync(_organization, _account, "msg:" + payload.MessageId, json).ConfigureAwait(true));
     }
 
     private OmnichannelInboundWorker CreateWorker(IRoutingService? routing)

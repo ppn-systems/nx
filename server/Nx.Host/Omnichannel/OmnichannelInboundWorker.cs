@@ -57,6 +57,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(inboundEvents);
+        ArgumentNullException.ThrowIfNull(messageStates);
         ArgumentNullException.ThrowIfNull(listener);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
@@ -70,7 +71,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         _time = time;
         _sweepInterval = sweepInterval;
         _logger = logger;
-        _processor = new InboundEventProcessor(inboundEvents, InboundChannelHandlerRegistry.CreateDefault(inboundMessages, media, messageStates, time, logger), logger, new InboundMessageFanOut(conversations, messages, realtime, logger, routing, inbox));
+        _processor = new InboundEventProcessor(inboundEvents, new InboundEventApplier(inboundMessages, media, time, logger), logger, new InboundMessageFanOut(conversations, messages, realtime, logger, routing, inbox));
     }
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled.</summary>

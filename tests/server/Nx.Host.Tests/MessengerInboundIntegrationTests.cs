@@ -101,7 +101,7 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
     public async Task Worker_MessengerMessage_CreatesConversationContactIdentityAndMessage()
     {
         (OrganizationId organization, Guid account) = await this.SeedAsync("create", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
-        MessengerInboundPayload payload = Payload("psid-1", "mid-1");
+        InboundEventPayload payload = Payload("psid-1", "mid-1");
         await this.StageAsync(organization, account, payload).ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
 
@@ -178,11 +178,11 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
     public async Task Worker_MessengerAttachmentOnly_StoresTypedPlaceholderAndNoUrl()
     {
         (OrganizationId organization, Guid account) = await this.SeedAsync("attach", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
-        MessengerInboundPayload payload = Payload("psid-1", "mid-1") with { Text = null, Attachments = [new MessengerInboundAttachment("image", "https://cdn.example.com/token/a.jpg")] };
+        InboundEventPayload payload = Payload("psid-1", "mid-1") with { Text = null, Placeholder = "[image]", Attachments = [new InboundEventAttachment("image", SourceUrl: "https://cdn.example.com/token/a.jpg")] };
         await this.StageAsync(organization, account, payload).ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
 
-        // A fresh v1 event that still carries a provider URL is held for the connector's media re-hosting ...
+        // A fresh event that still carries a source URL is held for the connector's media re-hosting ...
         Assert.Equal(0, await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true));
         Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
 
@@ -202,7 +202,7 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
         using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
         await this.StageAsync(organization, account, Payload("psid-1", "mid-1")).ConfigureAwait(true);
         _ = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
-        await this.StageAsync(organization, account, Payload("psid-1", "mid-2") with { ReplyToMid = "mid-1" }).ConfigureAwait(true);
+        await this.StageAsync(organization, account, Payload("psid-1", "mid-2") with { QuotedMessageId = "mid-1" }).ConfigureAwait(true);
         _ = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
         Assert.True(await this.ScalarAsync<bool>(
@@ -214,7 +214,7 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, Guid account) = await this.SeedAsync("quote-unknown", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
-        await this.StageAsync(organization, account, Payload("psid-1", "mid-2") with { ReplyToMid = "never-staged" }).ConfigureAwait(true);
+        await this.StageAsync(organization, account, Payload("psid-1", "mid-2") with { QuotedMessageId = "never-staged" }).ConfigureAwait(true);
 
         Assert.Equal(1, await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true));
 
@@ -228,7 +228,7 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
         using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
         await this.StageAsync(organization, account, Payload("psid-1", "mid-1")).ConfigureAwait(true);
         _ = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
-        await this.StageAsync(organization, account, Payload("psid-2", "mid-2") with { ReplyToMid = "mid-1" }).ConfigureAwait(true);
+        await this.StageAsync(organization, account, Payload("psid-2", "mid-2") with { QuotedMessageId = "mid-1" }).ConfigureAwait(true);
         _ = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
@@ -240,7 +240,7 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, Guid account) = await this.SeedAsync("dup", ChannelKind.FacebookPage, "page-1").ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
-        MessengerInboundPayload payload = Payload("psid-1", "mid-1");
+        InboundEventPayload payload = Payload("psid-1", "mid-1");
         Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "mid-1", Serialize(payload)).ConfigureAwait(true));
         Assert.False(await _stores.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "mid-1", Serialize(payload)).ConfigureAwait(true));
         Assert.Equal(1, await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true));
@@ -276,7 +276,7 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
         (OrganizationId organizationA, Guid pageA) = await this.SeedAsync("x-a", ChannelKind.FacebookPage, "page-xa").ConfigureAwait(true);
         (OrganizationId organizationB, Guid pageB) = await this.SeedAsync("x-b", ChannelKind.FacebookPage, "page-xb").ConfigureAwait(true);
         await this.StageAsync(organizationA, pageA, Payload("psid-1", "mid-1")).ConfigureAwait(true);
-        await this.StageAsync(organizationB, pageB, Payload("psid-1", "mid-1") with { ReplyToMid = "mid-1" }).ConfigureAwait(true);
+        await this.StageAsync(organizationB, pageB, Payload("psid-1", "mid-1") with { QuotedMessageId = "mid-1" }).ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
 
         Assert.Equal(1, await worker.ProcessOrganizationAsync(organizationB, CancellationToken.None).ConfigureAwait(true));
@@ -308,14 +308,14 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
         Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
     }
 
-    private static MessengerInboundPayload Payload(string psid, string mid)
-        => new(MessengerInboundPayload.Version1, "page-1", psid, mid, 1_800_000_000_000, MessengerInboundPayload.KindMessage, "hello", []);
+    private static InboundEventPayload Payload(string psid, string mid)
+        => new(InboundEventPayload.CurrentVersion, psid, mid, TimestampMs: 1_800_000_000_000, Text: "hello", Placeholder: "[message]");
 
-    private static string Serialize(MessengerInboundPayload payload)
-        => JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.MessengerInboundPayload);
+    private static string Serialize(InboundEventPayload payload)
+        => JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.InboundEventPayload);
 
-    private async Task StageAsync(OrganizationId organization, Guid account, MessengerInboundPayload payload)
-        => Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, payload.Mid, Serialize(payload)).ConfigureAwait(false));
+    private async Task StageAsync(OrganizationId organization, Guid account, InboundEventPayload payload)
+        => Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, payload.MessageId, Serialize(payload)).ConfigureAwait(false));
 
     private async Task<(OrganizationId Organization, Guid AccountId)> SeedAsync(string slug, ChannelKind kind, string externalUid)
     {

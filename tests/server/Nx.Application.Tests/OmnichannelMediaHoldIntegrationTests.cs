@@ -21,9 +21,9 @@ using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>Store-level tests of the Messenger media hold, the connector claim and the completion of an awaiting-media event (PostgreSQL, forced RLS).</summary>
+/// <summary>Store-level tests of the media hold, the connector claim and the completion of an awaiting-media event (PostgreSQL, forced RLS).</summary>
 [Trait("Category", "Integration")]
-public sealed class OmnichannelMessengerMediaHoldIntegrationTests : IAsyncLifetime
+public sealed class OmnichannelMediaHoldIntegrationTests : IAsyncLifetime
 {
     private const string Url = "https://scontent.xx.fbcdn.net/v/t1/a.jpg?sig=SECRET";
 
@@ -82,7 +82,7 @@ public sealed class OmnichannelMessengerMediaHoldIntegrationTests : IAsyncLifeti
         Assert.Equal("mid-text", Assert.Single(held).ProviderEventKey);
 
         // The same kind of event received 11 minutes ago (the clock of the store is the receive time) is applied by the Host.
-        FakeTimeProvider past = new(DateTimeOffset.UtcNow - IMessengerMediaEventStore.MessengerMediaHold - TimeSpan.FromMinutes(1));
+        FakeTimeProvider past = new(DateTimeOffset.UtcNow - IInboundMediaStore.MediaHold - TimeSpan.FromMinutes(1));
         PostgresInboundEventStore old = new(_runtimeDataSource!, past);
         Assert.True(await old.TryEnqueueInboundEventAsync(organization, account, "mid-old", MediaPayload("mid-old")).ConfigureAwait(true));
 
@@ -92,46 +92,46 @@ public sealed class OmnichannelMessengerMediaHoldIntegrationTests : IAsyncLifeti
     }
 
     [Fact]
-    public async Task ClaimMessengerMedia_ReturnsOnlyAwaitingEventsOfTheNamedAccountAndOrganization()
+    public async Task ClaimMedia_ReturnsOnlyAwaitingEventsOfTheNamedAccountAndOrganization()
     {
         (OrganizationId organizationA, Guid accountA) = await this.SeedAccountAsync("media-a").ConfigureAwait(true);
         (OrganizationId organizationB, Guid accountB) = await this.SeedAccountAsync("media-b").ConfigureAwait(true);
         Guid accountA2 = await this.AddAccountAsync(organizationA, ChannelKind.FacebookPage, "page-a2-" + organizationA.Value.ToString("N")).ConfigureAwait(true);
         Guid zalo = await this.AddAccountAsync(organizationA, ChannelKind.ZaloPersonal, "zalo-" + organizationA.Value.ToString("N")).ConfigureAwait(true);
         PostgresInboundEventStore hostStore = new(_runtimeDataSource!);
-        PostgresMessengerMediaEventStore store = new(_runtimeDataSource!);
+        PostgresInboundMediaStore store = new(_runtimeDataSource!);
         Assert.True(await hostStore.TryEnqueueInboundEventAsync(organizationA, accountA, "a-media", MediaPayload("a-media")).ConfigureAwait(true));
         Assert.True(await hostStore.TryEnqueueInboundEventAsync(organizationA, accountA, "a-text", TextPayload("a-text")).ConfigureAwait(true));
         Assert.True(await hostStore.TryEnqueueInboundEventAsync(organizationA, accountA2, "a2-media", MediaPayload("a2-media")).ConfigureAwait(true));
         Assert.True(await hostStore.TryEnqueueInboundEventAsync(organizationB, accountB, "b-media", MediaPayload("b-media")).ConfigureAwait(true));
         string zaloPayload = JsonSerializer.Serialize(
-            new ZaloInboundPayload(1, "t", "u", "n", "m1", "c1", "chat.photo", 1, false, null, [new ZaloInboundAttachment(Url, "a.jpg", "chat.photo")]),
-            OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
+            new InboundEventPayload(InboundEventPayload.CurrentVersion, "t", "m1", Attachments: [new InboundEventAttachment("chat.photo", "a.jpg")]),
+            OmnichannelPayloadJsonContext.Default.InboundEventPayload);
         Assert.True(await hostStore.TryEnqueueInboundEventAsync(organizationA, zalo, "zalo-media", zaloPayload).ConfigureAwait(true));
 
-        IReadOnlyList<InboundEventRecord> claimed = await store.ClaimMessengerMediaEventsAsync(organizationA, accountA, 10).ConfigureAwait(true);
+        IReadOnlyList<InboundEventRecord> claimed = await store.ClaimMediaEventsAsync(organizationA, accountA, 10).ConfigureAwait(true);
 
         InboundEventRecord only = Assert.Single(claimed);
         Assert.Equal("a-media", only.ProviderEventKey);
         Assert.Equal(1, only.Attempts);
         Assert.Equal(ChannelKind.FacebookPage, only.ChannelKind);
-        Assert.Empty(await store.ClaimMessengerMediaEventsAsync(organizationB, accountA, 10).ConfigureAwait(true));
-        Assert.Empty(await store.ClaimMessengerMediaEventsAsync(organizationA, zalo, 10).ConfigureAwait(true));
-        Assert.Empty(await store.ClaimMessengerMediaEventsAsync(organizationA, accountA, 10).ConfigureAwait(true));
-        Assert.Equal("b-media", Assert.Single(await store.ClaimMessengerMediaEventsAsync(organizationB, accountB, 10).ConfigureAwait(true)).ProviderEventKey);
+        Assert.Empty(await store.ClaimMediaEventsAsync(organizationB, accountA, 10).ConfigureAwait(true));
+        Assert.Empty(await store.ClaimMediaEventsAsync(organizationA, zalo, 10).ConfigureAwait(true));
+        Assert.Empty(await store.ClaimMediaEventsAsync(organizationA, accountA, 10).ConfigureAwait(true));
+        Assert.Equal("b-media", Assert.Single(await store.ClaimMediaEventsAsync(organizationB, accountB, 10).ConfigureAwait(true)).ProviderEventKey);
     }
 
     [Fact]
-    public async Task CompleteMessengerMedia_RewritesPayload_ResetsAttempts_AndNotifiesHost()
+    public async Task CompleteMedia_RewritesPayload_ResetsAttempts_AndNotifiesHost()
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("complete").ConfigureAwait(true);
         PostgresInboundEventStore hostStore = new(_runtimeDataSource!);
-        PostgresMessengerMediaEventStore store = new(_runtimeDataSource!);
+        PostgresInboundMediaStore store = new(_runtimeDataSource!);
         Assert.True(await hostStore.TryEnqueueInboundEventAsync(organization, account, "mid-1", MediaPayload("mid-1")).ConfigureAwait(true));
-        InboundEventRecord claimed = Assert.Single(await store.ClaimMessengerMediaEventsAsync(organization, account, 10).ConfigureAwait(true));
+        InboundEventRecord claimed = Assert.Single(await store.ClaimMediaEventsAsync(organization, account, 10).ConfigureAwait(true));
         string rewritten = JsonSerializer.Serialize(
-            new MessengerInboundPayload(2, "page-1", "psid-1", "mid-1", 1, MessengerInboundPayload.KindMessage, null, [new MessengerInboundAttachment("image", null, "image.jpg", Guid.CreateVersion7(), "image/jpeg", 10)]),
-            OmnichannelPayloadJsonContext.Default.MessengerInboundPayload);
+            new InboundEventPayload(InboundEventPayload.CurrentVersion, "psid-1", "mid-1", Attachments: [new InboundEventAttachment("image", "image.jpg", Guid.CreateVersion7(), "image/jpeg", 10)]),
+            OmnichannelPayloadJsonContext.Default.InboundEventPayload);
 
         string? notification = null;
         NpgsqlConnection listener = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
@@ -144,7 +144,7 @@ public sealed class OmnichannelMessengerMediaHoldIntegrationTests : IAsyncLifeti
                 _ = await listen.ExecuteNonQueryAsync().ConfigureAwait(true);
             }
 
-            Assert.True(await store.CompleteMessengerMediaAsync(organization, claimed.Id, rewritten, "media_dead_letter:Transport").ConfigureAwait(true));
+            Assert.True(await store.CompleteMediaAsync(organization, claimed.Id, rewritten, "media_dead_letter:Transport").ConfigureAwait(true));
 
             using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
             while (!received.Task.IsCompleted && !timeout.IsCancellationRequested)
@@ -157,64 +157,64 @@ public sealed class OmnichannelMessengerMediaHoldIntegrationTests : IAsyncLifeti
 
         Assert.Equal($"{organization.Value}:{claimed.Id}", notification);
         Assert.Equal((short)0, await this.ScalarAsync<short>($"SELECT attempts FROM omni_inbound_event WHERE organization_id = '{organization.Value}' AND id = '{claimed.Id}';").ConfigureAwait(true));
-        Assert.False(await this.ScalarAsync<bool>($"SELECT payload ? 'url' OR jsonb_path_exists(payload, '$.attachments[*].url') FROM omni_inbound_event WHERE organization_id = '{organization.Value}' AND id = '{claimed.Id}';").ConfigureAwait(true));
+        Assert.False(await this.ScalarAsync<bool>($"SELECT jsonb_path_exists(payload, '$.attachments[*].sourceUrl') FROM omni_inbound_event WHERE organization_id = '{organization.Value}' AND id = '{claimed.Id}';").ConfigureAwait(true));
         Assert.Equal("media_dead_letter:Transport", await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{organization.Value}' AND id = '{claimed.Id}';").ConfigureAwait(true));
         Assert.True(await this.ScalarAsync<bool>($"SELECT claimed_at IS NULL AND next_attempt_at IS NULL FROM omni_inbound_event WHERE organization_id = '{organization.Value}' AND id = '{claimed.Id}';").ConfigureAwait(true));
 
-        // The Host now claims it at once, as a version 2 payload.
+        // The Host now claims it at once, without any source URL.
         Assert.Equal(claimed.Id, Assert.Single(await hostStore.ClaimInboundEventsAsync(organization, 10).ConfigureAwait(true)).Id);
     }
 
     [Fact]
-    public async Task CompleteMessengerMedia_IsNoOp_WhenAlreadyProcessedOrRewritten()
+    public async Task CompleteMedia_IsNoOp_WhenAlreadyProcessedOrRewritten()
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("noop").ConfigureAwait(true);
         PostgresInboundEventStore hostStore = new(_runtimeDataSource!);
-        PostgresMessengerMediaEventStore store = new(_runtimeDataSource!);
+        PostgresInboundMediaStore store = new(_runtimeDataSource!);
         Assert.True(await hostStore.TryEnqueueInboundEventAsync(organization, account, "mid-1", MediaPayload("mid-1")).ConfigureAwait(true));
         Assert.True(await hostStore.TryEnqueueInboundEventAsync(organization, account, "mid-2", MediaPayload("mid-2")).ConfigureAwait(true));
-        IReadOnlyList<InboundEventRecord> claimed = await store.ClaimMessengerMediaEventsAsync(organization, account, 10).ConfigureAwait(true);
+        IReadOnlyList<InboundEventRecord> claimed = await store.ClaimMediaEventsAsync(organization, account, 10).ConfigureAwait(true);
         InboundEventRecord first = claimed[0];
         InboundEventRecord second = claimed[1];
         await hostStore.MarkInboundEventProcessedAsync(organization, first.Id).ConfigureAwait(true);
-        string v2 = "{\"v\":2,\"psid\":\"psid-1\",\"attachments\":[{\"type\":\"image\"}]}";
+        string rehosted = "{\"v\":4,\"threadId\":\"psid-1\",\"attachments\":[{\"type\":\"image\"}]}";
 
-        Assert.False(await store.CompleteMessengerMediaAsync(organization, first.Id, v2, null).ConfigureAwait(true));
-        Assert.True(await store.CompleteMessengerMediaAsync(organization, second.Id, v2, null).ConfigureAwait(true));
-        Assert.False(await store.CompleteMessengerMediaAsync(organization, second.Id, v2, null).ConfigureAwait(true));
-        Assert.False(await store.CompleteMessengerMediaAsync(OrganizationId.NewVersion7(), second.Id, v2, null).ConfigureAwait(true));
+        Assert.False(await store.CompleteMediaAsync(organization, first.Id, rehosted, null).ConfigureAwait(true));
+        Assert.True(await store.CompleteMediaAsync(organization, second.Id, rehosted, null).ConfigureAwait(true));
+        Assert.False(await store.CompleteMediaAsync(organization, second.Id, rehosted, null).ConfigureAwait(true));
+        Assert.False(await store.CompleteMediaAsync(OrganizationId.NewVersion7(), second.Id, rehosted, null).ConfigureAwait(true));
     }
 
     [Fact]
-    public async Task ReleaseMessengerMedia_SchedulesRetry_AndRejectsNegativeDelay()
+    public async Task ReleaseMedia_SchedulesRetry_AndRejectsNegativeDelay()
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("release").ConfigureAwait(true);
         PostgresInboundEventStore hostStore = new(_runtimeDataSource!);
-        PostgresMessengerMediaEventStore store = new(_runtimeDataSource!);
+        PostgresInboundMediaStore store = new(_runtimeDataSource!);
         Assert.True(await hostStore.TryEnqueueInboundEventAsync(organization, account, "mid-1", MediaPayload("mid-1")).ConfigureAwait(true));
-        InboundEventRecord claimed = Assert.Single(await store.ClaimMessengerMediaEventsAsync(organization, account, 10).ConfigureAwait(true));
+        InboundEventRecord claimed = Assert.Single(await store.ClaimMediaEventsAsync(organization, account, 10).ConfigureAwait(true));
 
         _ = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => store.ReleaseMessengerMediaAsync(organization, claimed.Id, "media_transient:Timeout", TimeSpan.FromSeconds(-1))).ConfigureAwait(true);
-        Assert.True(await store.ReleaseMessengerMediaAsync(organization, claimed.Id, "media_transient:Timeout", TimeSpan.FromSeconds(3600)).ConfigureAwait(true));
+            () => store.ReleaseMediaAsync(organization, claimed.Id, "media_transient:Timeout", TimeSpan.FromSeconds(-1))).ConfigureAwait(true);
+        Assert.True(await store.ReleaseMediaAsync(organization, claimed.Id, "media_transient:Timeout", TimeSpan.FromSeconds(3600)).ConfigureAwait(true));
 
-        Assert.Empty(await store.ClaimMessengerMediaEventsAsync(organization, account, 10).ConfigureAwait(true));
+        Assert.Empty(await store.ClaimMediaEventsAsync(organization, account, 10).ConfigureAwait(true));
         Assert.Equal("media_transient:Timeout", await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{organization.Value}' AND id = '{claimed.Id}';").ConfigureAwait(true));
         await this.ExecAsync($"UPDATE omni_inbound_event SET next_attempt_at = now() - interval '1 second' WHERE organization_id = '{organization.Value}' AND id = '{claimed.Id}';").ConfigureAwait(true);
-        InboundEventRecord again = Assert.Single(await store.ClaimMessengerMediaEventsAsync(organization, account, 10).ConfigureAwait(true));
+        InboundEventRecord again = Assert.Single(await store.ClaimMediaEventsAsync(organization, account, 10).ConfigureAwait(true));
         Assert.Equal(2, again.Attempts);
-        Assert.False(await store.ReleaseMessengerMediaAsync(OrganizationId.NewVersion7(), claimed.Id, "x", TimeSpan.Zero).ConfigureAwait(true));
+        Assert.False(await store.ReleaseMediaAsync(OrganizationId.NewVersion7(), claimed.Id, "x", TimeSpan.Zero).ConfigureAwait(true));
     }
 
     private static string MediaPayload(string mid)
         => JsonSerializer.Serialize(
-            new MessengerInboundPayload(1, "page-1", "psid-1", mid, 1_800_000_000_000, MessengerInboundPayload.KindMessage, null, [new MessengerInboundAttachment("image", Url)]),
-            OmnichannelPayloadJsonContext.Default.MessengerInboundPayload);
+            new InboundEventPayload(InboundEventPayload.CurrentVersion, "psid-1", mid, TimestampMs: 1_800_000_000_000, Attachments: [new InboundEventAttachment("image", SourceUrl: Url)]),
+            OmnichannelPayloadJsonContext.Default.InboundEventPayload);
 
     private static string TextPayload(string mid)
         => JsonSerializer.Serialize(
-            new MessengerInboundPayload(1, "page-1", "psid-1", mid, 1_800_000_000_000, MessengerInboundPayload.KindMessage, "hello", []),
-            OmnichannelPayloadJsonContext.Default.MessengerInboundPayload);
+            new InboundEventPayload(InboundEventPayload.CurrentVersion, "psid-1", mid, TimestampMs: 1_800_000_000_000, Text: "hello"),
+            OmnichannelPayloadJsonContext.Default.InboundEventPayload);
 
     private async Task<(OrganizationId Organization, Guid AccountId)> SeedAccountAsync(string slug)
     {

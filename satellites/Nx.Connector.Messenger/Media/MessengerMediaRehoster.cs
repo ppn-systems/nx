@@ -16,8 +16,8 @@ using Nx.Satellites.Media;
 
 namespace Nx.Connector.Messenger.Media;
 
-/// <summary>Outcome of re-hosting one attachment: the version 2 payload entry, or a failure code with its retry class.</summary>
-internal sealed record MessengerRehostResult(MessengerInboundAttachment? Attachment, MediaDownloadFailure Failure, bool IsTransient)
+/// <summary>Outcome of re-hosting one attachment: the payload entry, or a failure code with its retry class.</summary>
+internal sealed record MessengerRehostResult(InboundEventAttachment? Attachment, MediaDownloadFailure Failure, bool IsTransient)
 {
     public bool IsSuccess => this.Attachment is not null;
 
@@ -107,7 +107,7 @@ internal sealed class MessengerMediaRehoster
 
         _logger.MediaRehosted(type, contentType, download.Bytes.Length);
         return new MessengerRehostResult(
-            new MessengerInboundAttachment(type, null, fileName, objectId.Value, contentType, download.Bytes.Length),
+            new InboundEventAttachment(type, fileName, objectId.Value, contentType, download.Bytes.Length),
             MediaDownloadFailure.None,
             IsTransient: false);
     }

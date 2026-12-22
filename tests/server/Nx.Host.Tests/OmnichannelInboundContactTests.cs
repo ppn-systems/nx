@@ -115,8 +115,8 @@ public sealed class OmnichannelInboundContactTests
     private async Task EnqueueAsync(string messageId, string body, bool isSelf)
     {
         string payload = JsonSerializer.Serialize(
-            new ZaloInboundPayload(1, "thread-1", "uid-1", "Khách Hàng", messageId, "c" + messageId, "chat.text", 1_800_000_000_000, isSelf, body, []),
-            OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
+            new InboundEventPayload(InboundEventPayload.CurrentVersion, "thread-1", messageId, ClientMessageId: "c" + messageId, ContactName: isSelf ? string.Empty : "Khách Hàng", TimestampMs: 1_800_000_000_000, IsSelf: isSelf, Text: body),
+            OmnichannelPayloadJsonContext.Default.InboundEventPayload);
         Assert.True(await _store.TryEnqueueInboundEventAsync(_organization, _account, "msg:" + messageId, payload).ConfigureAwait(true));
     }
 

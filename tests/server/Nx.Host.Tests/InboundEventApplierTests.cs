@@ -14,6 +14,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Storage;
 using Nx.Host.Omnichannel;
 using Nx.Host.Tests.Realtime;
 using Nx.Infrastructure.Omnichannel;
@@ -21,11 +22,11 @@ using Xunit;
 
 namespace Nx.Host.Tests;
 
-/// <summary>Dispatch of claimed events by channel kind in <see cref="InboundEventProcessor"/> (no database).</summary>
-public sealed class InboundEventProcessorChannelDispatchTests
+/// <summary><see cref="InboundEventApplier"/> behind the processor: capability-driven rules of every platform (no database).</summary>
+public sealed class InboundEventApplierTests
 {
     private const string Text = "secret customer text";
-    private const string Psid = "psid-7781";
+    private const string ThreadId = "thread-7781";
     private const string Mid = "mid-9913";
     private const string Url = "https://cdn.example.com/token-4455/a.jpg";
 
@@ -33,29 +34,17 @@ public sealed class InboundEventProcessorChannelDispatchTests
     private readonly IInboundEventStore _events = Substitute.For<IInboundEventStore>();
     private readonly IInboundMessageStore _inboundMessages = Substitute.For<IInboundMessageStore>();
     private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
-    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
     private readonly IInboundMessageFanOut _fanOut = Substitute.For<IInboundMessageFanOut>();
     private readonly RecordingLogger _logger = new();
 
-    [Fact]
-    public async Task Process_ZaloKindRecord_DispatchesToZaloHandler()
-    {
-        InboundEventRecord inbound = Record(ZaloPayload(), ChannelKind.ZaloPersonal);
-        _ = this._inboundMessages.ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(true));
-
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Equal(InboundEventOutcome.Created, outcome);
-        _ = await this._inboundMessages.Received(1).ApplyInboundMessageAsync(
-            this._organization, Arg.Is<InboundMessageInput>(i => i.ProviderThreadId == "thread-1" && i.ProviderMessageId == "m1"), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task Process_MessengerKind_AppliesInboundWithPsidAsThreadAndMidAsMessageId()
+    [Theory]
+    [InlineData(ChannelKind.ZaloPersonal)]
+    [InlineData(ChannelKind.FacebookPage)]
+    public async Task Process_EveryPlatform_AppliesTheSamePayloadAndFansOut(ChannelKind kind)
     {
         ApplyInboundResult applied = Applied(true);
         _ = this._inboundMessages.ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(applied);
-        InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.FacebookPage);
+        InboundEventRecord inbound = Record(PayloadJson(), kind);
 
         InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
@@ -64,8 +53,8 @@ public sealed class InboundEventProcessorChannelDispatchTests
             this._organization,
             Arg.Is<InboundMessageInput>(i =>
                 i.ChannelAccountId == inbound.ChannelAccountId
-                && i.ProviderThreadId == Psid
-                && i.ProviderUserId == Psid
+                && i.ProviderThreadId == ThreadId
+                && i.ProviderUserId == ThreadId
                 && i.ProviderMessageId == Mid
                 && i.Body == Text
                 && !i.IsSelf
@@ -77,11 +66,53 @@ public sealed class InboundEventProcessorChannelDispatchTests
     }
 
     [Fact]
-    public async Task Process_MessengerKindReplay_DoesNotFanOut()
+    public async Task Process_MediaOfAnotherOrganization_IsIgnored()
+    {
+        OrganizationId other = OrganizationId.NewVersion7();
+        StorageObjectRecord foreign = InboundMessageMapperTests.Media(other);
+        _ = this._media.GetMediaObjectAsync(other, foreign.Id.Value, Arg.Any<CancellationToken>()).Returns(foreign);
+        _ = this._inboundMessages.ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(true));
+        string json = Serialize(Payload() with { Text = null, Attachments = [new InboundEventAttachment("image", ObjectId: foreign.Id.Value)] });
+
+        _ = await this.Processor().ProcessAsync(this._organization, Record(json, ChannelKind.FacebookPage), CancellationToken.None).ConfigureAwait(true);
+
+        _ = await this._media.Received(1).GetMediaObjectAsync(this._organization, foreign.Id.Value, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await this._inboundMessages.Received(1).ApplyInboundMessageAsync(
+            this._organization, Arg.Is<InboundMessageInput>(i => i.AttachmentObjectId == null && i.Body == "[image]"), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Process_DisabledQrLoginAccount_StillApplies()
+    {
+        _ = this._inboundMessages.ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(true));
+        InboundEventRecord inbound = Record(PayloadJson(), ChannelKind.ZaloPersonal) with { AccountState = ChannelAccountState.Disabled };
+
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(InboundEventOutcome.Created, outcome);
+    }
+
+    [Fact]
+    public async Task Process_SourceUrlStillPresent_LogsOnlyTheEventId_AndApplies()
+    {
+        _ = this._inboundMessages.ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(true));
+        string json = Serialize(Payload() with { Text = null, Attachments = [new InboundEventAttachment("image", SourceUrl: Url)] });
+        InboundEventRecord inbound = Record(json, ChannelKind.FacebookPage);
+
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(InboundEventOutcome.Created, outcome);
+        LogEntry entry = Assert.Single(this._logger.Entries);
+        Assert.Contains(inbound.Id.ToString(), entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Url, entry.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Process_TokenAccountReplay_DoesNotFanOut()
     {
         _ = this._inboundMessages.ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(false));
 
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, Record(MessengerPayload(), ChannelKind.FacebookPage), CancellationToken.None).ConfigureAwait(true);
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, Record(PayloadJson(), ChannelKind.FacebookPage), CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(InboundEventOutcome.Replayed, outcome);
         Assert.Empty(this._fanOut.ReceivedCalls());
@@ -90,7 +121,7 @@ public sealed class InboundEventProcessorChannelDispatchTests
     [Fact]
     public async Task Process_UnknownKind_DeadLettersWithUnsupportedChannelKind()
     {
-        InboundEventRecord inbound = Record(MessengerPayload(), (ChannelKind)99);
+        InboundEventRecord inbound = Record(PayloadJson(), (ChannelKind)99);
 
         InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
@@ -101,55 +132,19 @@ public sealed class InboundEventProcessorChannelDispatchTests
     }
 
     [Fact]
-    public async Task Process_MessengerKindWithZaloShapedPayload_DeadLettersInvalidPayload()
-    {
-        InboundEventRecord inbound = Record(ZaloPayload(), ChannelKind.FacebookPage);
-
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Equal(InboundEventOutcome.DeadLettered, outcome);
-        await this._events.Received(1).DeadLetterInboundEventAsync(this._organization, inbound.Id, "invalid_payload", Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        Assert.Empty(this._inboundMessages.ReceivedCalls());
-    }
-
-    [Fact]
-    public async Task Process_ZaloKindWithMessengerShapedPayload_DeadLettersInvalidPayload()
-    {
-        InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.ZaloPersonal);
-
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Equal(InboundEventOutcome.DeadLettered, outcome);
-        await this._events.Received(1).DeadLetterInboundEventAsync(this._organization, inbound.Id, "invalid_payload", Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        Assert.Empty(this._inboundMessages.ReceivedCalls());
-    }
-
-    [Fact]
-    public async Task Process_MessengerKindUnsupportedVersion_DeadLettersWithParserCode()
-    {
-        string json = JsonSerializer.Serialize(Payload() with { V = 3 }, OmnichannelPayloadJsonContext.Default.MessengerInboundPayload);
-        InboundEventRecord inbound = Record(json, ChannelKind.FacebookPage);
-
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Equal(InboundEventOutcome.DeadLettered, outcome);
-        await this._events.Received(1).DeadLetterInboundEventAsync(this._organization, inbound.Id, "unsupported_payload_version", Arg.Any<CancellationToken>()).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task Process_MessengerKindTransientApplyFailure_ReleasesWithTypeNameOnly()
+    public async Task Process_TokenAccountTransientApplyFailure_ReleasesWithTypeNameOnly()
     {
         _ = this._inboundMessages
             .ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException(Text + Psid + Mid + Url));
-        InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.FacebookPage, attempts: 1);
+            .ThrowsAsync(new InvalidOperationException(Text + ThreadId + Mid + Url));
+        InboundEventRecord inbound = Record(PayloadJson(), ChannelKind.FacebookPage, attempts: 1);
 
         InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(InboundEventOutcome.Failed, outcome);
         await this._events.Received(1).ReleaseInboundEventAsync(
             this._organization, inbound.Id, nameof(InvalidOperationException), TimeSpan.FromSeconds(30), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        string[] secrets = [Text, Psid, Mid, Url];
+        string[] secrets = [Text, ThreadId, Mid, Url];
         IEnumerable<string> sent = this._events.ReceivedCalls().SelectMany(c => c.GetArguments()).OfType<string>();
         foreach (string secret in secrets)
         {
@@ -159,12 +154,12 @@ public sealed class InboundEventProcessorChannelDispatchTests
     }
 
     [Fact]
-    public async Task Process_MessengerKindOnLastAttempt_DeadLettersRetryExhausted()
+    public async Task Process_TokenAccountOnLastAttempt_DeadLettersRetryExhausted()
     {
         _ = this._inboundMessages
             .ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException(Text));
-        InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.FacebookPage, attempts: 50);
+        InboundEventRecord inbound = Record(PayloadJson(), ChannelKind.FacebookPage, attempts: 50);
 
         InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
@@ -173,9 +168,9 @@ public sealed class InboundEventProcessorChannelDispatchTests
     }
 
     [Fact]
-    public async Task Process_MessengerDisabledAccount_DropsWithoutApplyDeadLetterOrRetry()
+    public async Task Process_TokenDisabledAccount_DropsWithoutApplyDeadLetterOrRetry()
     {
-        InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.Disabled };
+        InboundEventRecord inbound = Record(PayloadJson(), ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.Disabled };
 
         InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
@@ -188,7 +183,7 @@ public sealed class InboundEventProcessorChannelDispatchTests
     }
 
     [Fact]
-    public async Task Process_MessengerDisabledAccountMalformedPayload_DropsInsteadOfDeadLettering()
+    public async Task Process_TokenDisabledAccountMalformedPayload_DropsInsteadOfDeadLettering()
     {
         InboundEventRecord inbound = Record("{not json", ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.Disabled };
 
@@ -199,25 +194,25 @@ public sealed class InboundEventProcessorChannelDispatchTests
     }
 
     [Fact]
-    public async Task Process_MessengerDisabledAccount_LogsOnlyEventIdAndChannelAccountId()
+    public async Task Process_TokenDisabledAccount_LogsOnlyEventIdAndChannelAccountId()
     {
-        InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.Disabled };
+        InboundEventRecord inbound = Record(PayloadJson(), ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.Disabled };
 
         _ = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
         LogEntry entry = Assert.Single(this._logger.Entries);
         Assert.Contains(inbound.Id.ToString(), entry.Message, StringComparison.Ordinal);
         Assert.Contains(inbound.ChannelAccountId.ToString(), entry.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain(Psid, entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(ThreadId, entry.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(Mid, entry.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(Text, entry.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Process_MessengerNeedsReloginAccount_StillApplies()
+    public async Task Process_TokenNeedsReloginAccount_StillApplies()
     {
         _ = this._inboundMessages.ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(true));
-        InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.NeedsRelogin };
+        InboundEventRecord inbound = Record(PayloadJson(), ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.NeedsRelogin };
 
         InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
@@ -226,23 +221,20 @@ public sealed class InboundEventProcessorChannelDispatchTests
 
     private static ApplyInboundResult Applied(bool created) => new(created, Guid.CreateVersion7(), 3, Guid.CreateVersion7(), Nx.Domain.Omnichannel.InboundPlacement.Appended);
 
-    private static MessengerInboundPayload Payload()
+    private static InboundEventPayload Payload()
         => new(
-            MessengerInboundPayload.Version1,
-            "page-1",
-            Psid,
+            InboundEventPayload.CurrentVersion,
+            ThreadId,
             Mid,
-            1_800_000_000_000,
-            MessengerInboundPayload.KindMessage,
-            Text,
-            [new MessengerInboundAttachment("image", Url)]);
+            TimestampMs: 1_800_000_000_000,
+            Text: Text,
+            Placeholder: "[image]",
+            Attachments: [new InboundEventAttachment("image")]);
 
-    private static string MessengerPayload() => JsonSerializer.Serialize(Payload(), OmnichannelPayloadJsonContext.Default.MessengerInboundPayload);
+    private static string Serialize(InboundEventPayload payload)
+        => JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.InboundEventPayload);
 
-    private static string ZaloPayload()
-        => JsonSerializer.Serialize(
-            new ZaloInboundPayload(1, "thread-1", "uid-1", "Khach", "m1", "c1", "chat.text", 1_800_000_000_000, false, Text, []),
-            OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
+    private static string PayloadJson() => Serialize(Payload());
 
     private static InboundEventRecord Record(string json, ChannelKind kind, int attempts = 0)
         => new()
@@ -257,5 +249,5 @@ public sealed class InboundEventProcessorChannelDispatchTests
         };
 
     private InboundEventProcessor Processor()
-        => new(this._events, InboundChannelHandlerRegistry.CreateDefault(this._inboundMessages, this._media, this._states, TimeProvider.System, this._logger), this._logger, this._fanOut);
+        => new(this._events, new InboundEventApplier(this._inboundMessages, this._media, TimeProvider.System, this._logger), this._logger, this._fanOut);
 }

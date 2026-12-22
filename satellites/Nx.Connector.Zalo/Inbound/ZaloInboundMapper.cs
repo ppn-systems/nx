@@ -64,12 +64,12 @@ internal sealed class ZaloInboundMapper
     }
 
     /// <summary>
-    /// Maps a message to its version 2 payload; <see langword="null"/> for skipped history entries. A group frame keeps the group id in
-    /// <c>ThreadId</c> and the sender in <c>UidFrom</c>/<c>DisplayName</c>; <paramref name="group"/> supplies its title and member count. Never copies <c>RawJson</c>
+    /// Maps a message to the neutral inbound payload; <see langword="null"/> for skipped history entries. A group frame keeps the group id in
+    /// <c>ThreadId</c> and the sender in <c>SenderId</c>/<c>SenderName</c>; <paramref name="group"/> supplies its title and member count. Never copies <c>RawJson</c>
     /// and never carries a provider URL: <paramref name="rehosted"/> holds the already re-hosted attachments (empty ids when re-hosting
     /// was skipped or failed).
     /// </summary>
-    public static ZaloInboundPayload? ToPayload(ZaloMessageEvent message, IReadOnlyList<ZaloInboundAttachment>? rehosted = null, ZaloGroupMeta? group = null)
+    public static InboundEventPayload? ToPayload(ZaloMessageEvent message, IReadOnlyList<InboundEventAttachment>? rehosted = null, ZaloGroupMeta? group = null)
     {
         ArgumentNullException.ThrowIfNull(message);
 
@@ -79,32 +79,34 @@ internal sealed class ZaloInboundMapper
             return null;
         }
 
-        IReadOnlyList<ZaloInboundAttachment> attachments = rehosted ?? PlaceholderAttachments(classified.Attachments);
+        IReadOnlyList<InboundEventAttachment> attachments = rehosted ?? PlaceholderAttachments(classified.Attachments);
 
         _ = long.TryParse(message.TimestampMs, NumberStyles.None, CultureInfo.InvariantCulture, out long timestamp);
-        return new ZaloInboundPayload(
-            2,
+        bool isGroup = ZaloThreadTypes.IsGroup(message.ThreadType);
+        return new InboundEventPayload(
+            InboundEventPayload.CurrentVersion,
             message.ThreadId ?? string.Empty,
-            message.UidFrom ?? string.Empty,
-            message.DisplayName ?? string.Empty,
             message.MsgId ?? string.Empty,
-            message.CliMsgId ?? string.Empty,
-            classified.MsgType,
-            timestamp,
-            message.IsSelf,
-            classified.Text,
-            attachments,
-            IsGroup: ZaloThreadTypes.IsGroup(message.ThreadType),
+            ClientMessageId: message.CliMsgId ?? string.Empty,
+            ContactName: isGroup || message.IsSelf ? string.Empty : message.DisplayName ?? string.Empty,
+            TimestampMs: timestamp,
+            IsSelf: message.IsSelf,
+            Text: classified.Text,
+            Placeholder: string.Concat("[", classified.MsgType, "]"),
+            Attachments: attachments,
+            IsGroup: isGroup,
             GroupName: group?.Name,
-            GroupMemberCount: group?.MemberCount ?? 0);
+            GroupMemberCount: group?.MemberCount ?? 0,
+            SenderId: isGroup ? message.UidFrom ?? string.Empty : string.Empty,
+            SenderName: isGroup ? message.DisplayName ?? string.Empty : string.Empty);
     }
 
-    private static List<ZaloInboundAttachment> PlaceholderAttachments(IReadOnlyList<ZaloAttachment> provided)
+    private static List<InboundEventAttachment> PlaceholderAttachments(IReadOnlyList<ZaloAttachment> provided)
     {
-        List<ZaloInboundAttachment> attachments = [];
+        List<InboundEventAttachment> attachments = [];
         foreach (ZaloAttachment attachment in provided)
         {
-            attachments.Add(new ZaloInboundAttachment(string.Empty, attachment.FileName ?? string.Empty, attachment.Type ?? string.Empty));
+            attachments.Add(new InboundEventAttachment(attachment.Type ?? string.Empty, attachment.FileName ?? string.Empty));
         }
 
         return attachments;
@@ -151,10 +153,10 @@ internal sealed class ZaloInboundMapper
         }
 
         // Media work happens before the event insert; a duplicate insert may leave an orphan object, which is acceptable.
-        IReadOnlyList<ZaloInboundAttachment>? rehosted = null;
+        IReadOnlyList<InboundEventAttachment>? rehosted = null;
         if (_media is not null && classified.Attachments is { Count: > 0 } provided)
         {
-            List<ZaloInboundAttachment> stored = new(provided.Count);
+            List<InboundEventAttachment> stored = new(provided.Count);
             foreach (ZaloAttachment attachment in provided)
             {
                 stored.Add(await _media.RehostAttachmentAsync(organizationId, attachment, ct).ConfigureAwait(false));
@@ -167,9 +169,9 @@ internal sealed class ZaloInboundMapper
         ZaloGroupMeta? meta = isGroup && _groups is not null && session is not null
             ? await _groups.GetAsync(channelAccountId, message.ThreadId ?? string.Empty, session, ct).ConfigureAwait(false)
             : null;
-        ZaloInboundPayload payload = ToPayload(message, rehosted, meta)!;
+        InboundEventPayload payload = ToPayload(message, rehosted, meta)!;
 
-        string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
+        string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.InboundEventPayload);
         bool created = await _inboundEvents
             .TryEnqueueInboundEventAsync(organizationId, channelAccountId, ProviderEventKey(message), json, ct)
             .ConfigureAwait(false);

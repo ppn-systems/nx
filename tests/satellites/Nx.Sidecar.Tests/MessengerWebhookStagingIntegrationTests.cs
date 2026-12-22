@@ -91,19 +91,38 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
         Assert.Equal(1L, await this.CountAsync(organization).ConfigureAwait(true));
         Assert.Equal("mid.1", await this.ScalarAsync<string>($"SELECT min(provider_event_key) FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
         string json = await this.ScalarAsync<string>($"SELECT payload::text FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true);
-        MessengerInboundPayload payload = JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.MessengerInboundPayload)!;
-        Assert.Equal(1, payload.V);
-        Assert.Equal("PAGE-1", payload.PageId);
-        Assert.Equal("PSID-1", payload.Psid);
-        Assert.Equal("mid.1", payload.Mid);
+        InboundEventPayload payload = JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!;
+        Assert.Equal(InboundEventPayload.CurrentVersion, payload.V);
+        Assert.Equal("PSID-1", payload.ThreadId);
+        Assert.Equal("mid.1", payload.MessageId);
         Assert.Equal(1700000000000L, payload.TimestampMs);
-        Assert.Equal("message", payload.Kind);
+        Assert.Equal("[message]", payload.Placeholder);
         Assert.Equal("xin chào", payload.Text);
         using JsonDocument doc = JsonDocument.Parse(json);
         Assert.False(doc.RootElement.TryGetProperty("object", out _));
         Assert.False(doc.RootElement.TryGetProperty("entry", out _));
         Assert.False(doc.RootElement.TryGetProperty("messaging", out _));
-        Assert.Equal("1", await this.ScalarAsync<string>($"SELECT payload ->> 'v' FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal("4", await this.ScalarAsync<string>($"SELECT payload ->> 'v' FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData("image", "[image]")]
+    [InlineData("", "[attachment]")]
+    public async Task AttachmentMessage_StagesPlaceholderAndSourceUrlForTheConnector(string type, string placeholder)
+    {
+        OrganizationId organization = await this.SeedPageAsync("PAGE-1").ConfigureAwait(true);
+        MessengerWebhookTestHost host = await MessengerWebhookTestHost.StartAsync(this.NewProcessor(_events!)).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable disposeHost = host.ConfigureAwait(true);
+        string item = "{\"sender\":{\"id\":\"PSID-1\"},\"recipient\":{\"id\":\"PAGE\"},\"timestamp\":1700000000000,\"message\":{\"mid\":\"mid.a\","
+            + "\"attachments\":[{\"type\":\"" + type + "\",\"payload\":{\"url\":\"https://scontent.xx.fbcdn.net/a.jpg\"}}]}}";
+
+        using HttpResponseMessage response = await host.PostSignedAsync(Body(EntryJson("PAGE-1", item))).ConfigureAwait(true);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        string json = await this.ScalarAsync<string>($"SELECT payload::text FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true);
+        InboundEventPayload payload = JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!;
+        Assert.Equal(placeholder, payload.Placeholder);
+        Assert.Equal("https://scontent.xx.fbcdn.net/a.jpg", Assert.Single(payload.Attachments!).SourceUrl);
     }
 
     [Fact]

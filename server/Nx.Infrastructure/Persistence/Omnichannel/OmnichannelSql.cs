@@ -128,13 +128,16 @@ internal static class OmnichannelSql
 
     // ---- Inbound events ----
 
+    // A row awaits media while an attachment still carries a provider URL; the connector re-hosts it within the hold.
+    private const string AwaitsMedia = "jsonb_path_exists(c.payload, '$.attachments[*].sourceUrl')";
+
     internal const string TryEnqueueInboundEvent = """
         INSERT INTO omni_inbound_event (organization_id, id, channel_account_id, provider_event_key, payload, received_at)
         VALUES ($1, $2, $3, $4, $5::jsonb, $6)
         ON CONFLICT (organization_id, channel_account_id, provider_event_key) DO NOTHING;
         """;
 
-    internal const string ClaimInboundEvents = """
+    internal const string ClaimInboundEvents = $"""
         UPDATE omni_inbound_event AS e
         SET claimed_at = now(), attempts = e.attempts + 1
         WHERE e.organization_id = $1
@@ -146,7 +149,7 @@ internal static class OmnichannelSql
                 AND c.dead_lettered_at IS NULL
                 AND (c.next_attempt_at IS NULL OR c.next_attempt_at <= now())
                 AND (c.claimed_at IS NULL OR c.claimed_at < now() - interval '5 minutes')
-                AND NOT (((c.payload ->> 'v') = '1' AND c.payload ? 'psid' AND jsonb_path_exists(c.payload, '$.attachments[*].url'))
+                AND NOT ({AwaitsMedia}
                          AND c.received_at > now() - interval '10 minutes')
               ORDER BY c.received_at, c.id
               LIMIT $2
@@ -156,8 +159,7 @@ internal static class OmnichannelSql
             (SELECT a.state FROM omni_channel_account AS a WHERE a.organization_id = e.organization_id AND a.id = e.channel_account_id) AS channel_account_state;
         """;
 
-    // A Messenger v1 payload that still carries a provider URL (Zalo payloads have no 'psid'); the connector re-hosts it within the hold.
-    internal const string ClaimMessengerMediaEvents = """
+    internal const string ClaimMediaEvents = $"""
         UPDATE omni_inbound_event AS e
         SET claimed_at = now(), attempts = e.attempts + 1
         WHERE e.organization_id = $1
@@ -168,7 +170,7 @@ internal static class OmnichannelSql
                 AND c.channel_account_id = $2
                 AND c.processed_at IS NULL
                 AND c.dead_lettered_at IS NULL
-                AND ((c.payload ->> 'v') = '1' AND c.payload ? 'psid' AND jsonb_path_exists(c.payload, '$.attachments[*].url'))
+                AND {AwaitsMedia}
                 AND c.received_at > now() - interval '10 minutes'
                 AND (c.next_attempt_at IS NULL OR c.next_attempt_at <= now())
                 AND (c.claimed_at IS NULL OR c.claimed_at < now() - interval '2 minutes')
@@ -180,14 +182,14 @@ internal static class OmnichannelSql
             (SELECT a.state FROM omni_channel_account AS a WHERE a.organization_id = e.organization_id AND a.id = e.channel_account_id) AS channel_account_state;
         """;
 
-    internal const string CompleteMessengerMedia = """
+    internal const string CompleteMedia = $"""
         UPDATE omni_inbound_event AS c
         SET payload = $3::jsonb, claimed_at = NULL, next_attempt_at = NULL, attempts = 0, last_error = COALESCE($4, '')
         WHERE c.organization_id = $1
           AND c.id = $2
           AND c.processed_at IS NULL
           AND c.dead_lettered_at IS NULL
-          AND ((c.payload ->> 'v') = '1' AND c.payload ? 'psid' AND jsonb_path_exists(c.payload, '$.attachments[*].url'));
+          AND {AwaitsMedia};
         """;
 
     internal const string NotifyInboundEvent = """
@@ -196,14 +198,14 @@ internal static class OmnichannelSql
         WHERE e.organization_id = $1 AND e.id = $2;
         """;
 
-    internal const string ReleaseMessengerMedia = """
+    internal const string ReleaseMedia = $"""
         UPDATE omni_inbound_event AS c
         SET claimed_at = NULL, last_error = $3, next_attempt_at = now() + make_interval(secs => $4)
         WHERE c.organization_id = $1
           AND c.id = $2
           AND c.processed_at IS NULL
           AND c.dead_lettered_at IS NULL
-          AND ((c.payload ->> 'v') = '1' AND c.payload ? 'psid' AND jsonb_path_exists(c.payload, '$.attachments[*].url'));
+          AND {AwaitsMedia};
         """;
 
     internal const string MarkInboundEventProcessed = """
@@ -737,16 +739,6 @@ internal static class OmnichannelSql
         WHERE m.organization_id = $1 AND c.organization_id = m.organization_id AND c.id = m.conversation_id
           AND c.channel_account_id = $2 AND c.provider_thread_id = $3
           AND m.provider_message_id = $4 AND m.direction <> {MessageDirectionInternalNote} AND m.recalled_at IS NULL
-        RETURNING m.id;
-        """;
-
-    internal const string SetCustomerReactionByProviderId = $"""
-        UPDATE omni_message AS m
-        SET customer_reaction = $5
-        FROM omni_conversation AS c
-        WHERE m.organization_id = $1 AND c.organization_id = m.organization_id AND c.id = m.conversation_id
-          AND c.channel_account_id = $2 AND c.provider_thread_id = $3
-          AND m.provider_message_id = $4 AND m.direction <> {MessageDirectionInternalNote} AND m.customer_reaction <> $5
         RETURNING m.id;
         """;
 

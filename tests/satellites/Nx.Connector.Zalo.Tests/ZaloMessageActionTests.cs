@@ -335,16 +335,15 @@ public sealed class ZaloMessageActionTests : IDisposable
     public void InboundMapper_DoesNotEmitRecallOrReactionPayloads_BecauseZaloNetDoesNotSurfaceThem()
     {
         // Zalo.Net raises MessageReceived and StatusChanged only; customer undo and reaction events are not surfaced, so
-        // every mapped payload is an ordinary message (version 2, no kind).
+        // every mapped payload is an ordinary message (the neutral shape).
         ZaloMessageEvent message = new(
             "m1", "c1", "webchat", "uid", "me", "Khách", "uid", ZaloThreadType.User, "1766000000000", "xin chào", [], false, "{}", [], false);
 
-        Nx.Infrastructure.Omnichannel.ZaloInboundPayload? payload = Nx.Connector.Zalo.Inbound.ZaloInboundMapper.ToPayload(message);
+        Nx.Infrastructure.Omnichannel.InboundEventPayload? payload = Nx.Connector.Zalo.Inbound.ZaloInboundMapper.ToPayload(message);
 
         Assert.NotNull(payload);
-        Assert.Equal(2, payload.V);
-        Assert.Equal(string.Empty, payload.Kind);
-        Assert.Equal("c1", payload.CliMsgId);
+        Assert.Equal(Nx.Infrastructure.Omnichannel.InboundEventPayload.CurrentVersion, payload.V);
+        Assert.Equal("c1", payload.ClientMessageId);
     }
 
     private OutboundJobRecord Queue(OutboundJobKind kind, Reaction reaction)

@@ -93,7 +93,7 @@ public sealed class ChannelKindSwitchGuardTests
     }
 
     [Fact]
-    public void HostNamesPlatformKinds_OnlyInThePerPlatformHandlerClasses()
+    public void HostNamesPlatformKinds_InNoFile()
     {
         string[] hostFiles = ChannelKindUsageScanner.EnumerateSourceFiles("server/Nx.Host");
         Assert.NotEmpty(hostFiles);
@@ -103,12 +103,7 @@ public sealed class ChannelKindSwitchGuardTests
             .Select(ChannelKindUsageScanner.Relative)
             .Order(StringComparer.Ordinal)];
 
-        Assert.Equal(
-            [
-                "server/Nx.Host/Omnichannel/MessengerInboundHandler.cs",
-                "server/Nx.Host/Omnichannel/ZaloInboundHandler.cs",
-            ],
-            actual);
+        Assert.Empty(actual);
     }
 
     [Fact]
@@ -117,7 +112,7 @@ public sealed class ChannelKindSwitchGuardTests
         foreach (string name in new[] { "InboundEventProcessor.cs", "OmnichannelEventRelay.cs" })
         {
             string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Host", "Omnichannel", name));
-            foreach (string word in new[] { "ZaloInboundHandler", "MessengerInboundHandler", "ChannelKind.ZaloPersonal", "ChannelKind.FacebookPage" })
+            foreach (string word in new[] { "ChannelKind.ZaloPersonal", "ChannelKind.FacebookPage" })
             {
                 Assert.DoesNotContain(word, text, StringComparison.Ordinal);
             }

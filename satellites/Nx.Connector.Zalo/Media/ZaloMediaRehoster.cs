@@ -83,10 +83,10 @@ internal sealed class ZaloMediaRehoster : IDisposable
         };
 
     /// <summary>
-    /// Re-hosts one inbound attachment and returns its version 2 payload entry (no URL). A failed download or upload keeps the
+    /// Re-hosts one inbound attachment and returns its payload entry (no URL). A failed download or upload keeps the
     /// entry with <see cref="Guid.Empty"/> so the host shows a placeholder.
     /// </summary>
-    public async Task<ZaloInboundAttachment> RehostAttachmentAsync(OrganizationId organizationId, ZaloAttachment attachment, CancellationToken ct)
+    public async Task<InboundEventAttachment> RehostAttachmentAsync(OrganizationId organizationId, ZaloAttachment attachment, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(attachment);
         string type = attachment.Type ?? string.Empty;
@@ -97,8 +97,8 @@ internal sealed class ZaloMediaRehoster : IDisposable
             ? null
             : await this.RehostAsync(organizationId, attachment.Url, fileName, kind.Value, ct).ConfigureAwait(false);
         return stored is null
-            ? new ZaloInboundAttachment(string.Empty, fileName, type)
-            : new ZaloInboundAttachment(string.Empty, fileName, type, stored.ObjectId.Value, stored.ContentType, stored.SizeBytes);
+            ? new InboundEventAttachment(type, fileName)
+            : new InboundEventAttachment(type, fileName, stored.ObjectId.Value, stored.ContentType, stored.SizeBytes);
     }
 
     /// <summary>Re-hosts a contact avatar; <see langword="null"/> when it could not be stored.</summary>
