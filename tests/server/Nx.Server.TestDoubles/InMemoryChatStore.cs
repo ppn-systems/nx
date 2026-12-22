@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Identity.Members;
+using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
@@ -153,21 +155,28 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
-    public Task<IReadOnlyList<RoomId>> ListMemberRoomIdsAsync(
+    public async Task<IReadOnlyList<RoomId>> ListActiveMemberRoomIdsAsync(
+        IMemberDirectoryReader memberDirectory,
         OrganizationId organizationId,
         MemberId memberId,
         CancellationToken ct = default)
     {
-        _ = ct;
+        ArgumentNullException.ThrowIfNull(memberDirectory);
+
+        MemberRecord? member = await memberDirectory.GetMemberAsync(organizationId, memberId, ct).ConfigureAwait(false);
+        if (member is null || member.Status != MemberStatus.Active)
+        {
+            return [];
+        }
+
         lock (_gate)
         {
-            List<RoomId> list =
+            return
             [
                 .. _members.Values
                     .Where(m => m.OrganizationId == organizationId && m.MemberId == memberId)
                     .Select(static m => m.RoomId),
             ];
-            return Task.FromResult<IReadOnlyList<RoomId>>(list);
         }
     }
 

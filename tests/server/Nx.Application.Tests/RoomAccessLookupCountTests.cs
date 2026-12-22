@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
@@ -274,8 +275,8 @@ public sealed class RoomAccessLookupCountTests
         public Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersAsync(OrganizationId organizationId, RoomId roomId, CancellationToken ct = default)
             => _inner.ListRoomMembersAsync(organizationId, roomId, ct);
 
-        public Task<IReadOnlyList<RoomId>> ListMemberRoomIdsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-            => _inner.ListMemberRoomIdsAsync(organizationId, memberId, ct);
+        public Task<IReadOnlyList<RoomId>> ListActiveMemberRoomIdsAsync(IMemberDirectoryReader memberDirectory, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+            => _inner.ListActiveMemberRoomIdsAsync(memberDirectory, organizationId, memberId, ct);
 
         public Task<(RoomRecord Room, bool Created)> OpenOrCreateDirectRoomAsync(OrganizationId organizationId, RoomId candidateRoomId, MemberId callerId, MemberId directLow, MemberId directHigh, DateTimeOffset nowUtc, CancellationToken ct = default)
             => _inner.OpenOrCreateDirectRoomAsync(organizationId, candidateRoomId, callerId, directLow, directHigh, nowUtc, ct);

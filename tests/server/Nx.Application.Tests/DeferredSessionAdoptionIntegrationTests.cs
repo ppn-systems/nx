@@ -258,8 +258,8 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
         => Assert.Null(await _rooms.GetRoomAsync(_organizationB, _roomA).ConfigureAwait(true));
 
     [Fact]
-    public async Task ListMemberRoomIds_OtherOrganization_ReturnsEmpty()
-        => Assert.Empty(await _rooms.ListMemberRoomIdsAsync(_organizationB, _memberA).ConfigureAwait(true));
+    public async Task ListActiveMemberRoomIds_OtherOrganization_ReturnsEmpty()
+        => Assert.Empty(await _rooms.ListActiveMemberRoomIdsAsync(new PostgresMemberDirectory(_relayed), _organizationB, _memberA).ConfigureAwait(true));
 
     [Fact]
     public async Task SetAllowStrangerMessages_OtherOrganizationMember_ChangesNothing()

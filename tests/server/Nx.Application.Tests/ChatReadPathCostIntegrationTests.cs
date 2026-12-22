@@ -7,7 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
 using Nx.Contracts.Chat.Rooms;
@@ -102,11 +101,10 @@ public sealed class ChatReadPathCostIntegrationTests : IAsyncLifetime
             Assert.Null(check.Membership);
         }
 
-        IRoomStore rooms = _db.Rooms;
-        IReadOnlyList<RoomId> ownerRooms = await rooms.ListActiveMemberRoomIdsAsync(_db.Identity.Members, organization, owner).ConfigureAwait(true);
+        IReadOnlyList<RoomId> ownerRooms = await _db.Rooms.ListActiveMemberRoomIdsAsync(_db.Identity.Members, organization, owner).ConfigureAwait(true);
         Assert.Equal(new[] { privateRoom, publicRoom }.OrderBy(static r => r.Value), ownerRooms.OrderBy(static r => r.Value));
-        Assert.Empty(await rooms.ListActiveMemberRoomIdsAsync(_db.Identity.Members, organization, disabled).ConfigureAwait(true));
-        Assert.Empty(await rooms.ListActiveMemberRoomIdsAsync(_db.Identity.Members, other, owner).ConfigureAwait(true));
+        Assert.Empty(await _db.Rooms.ListActiveMemberRoomIdsAsync(_db.Identity.Members, organization, disabled).ConfigureAwait(true));
+        Assert.Empty(await _db.Rooms.ListActiveMemberRoomIdsAsync(_db.Identity.Members, other, owner).ConfigureAwait(true));
     }
 
     private Task<RoomAccessCheck> GuardAsync(OrganizationId organization, MemberId member, RoomId room)

@@ -71,12 +71,6 @@ internal static partial class ChatSql
         WHERE rm.organization_id = $1 AND rm.member_id = $2;
         """;
 
-    internal const string ListMemberRoomIds = """
-        SELECT room_id
-        FROM room_member
-        WHERE organization_id = $1 AND member_id = $2;
-        """;
-
     internal const string TryInsertDirectRoom = $"""
         INSERT INTO room (organization_id, id, kind, dm_low, dm_high, last_seq, meta_ver, member_count, post_policy, legal_hold, created_by, created_at)
         VALUES ($1, $2, {RoomKindDirect}, $3, $4, 0, 1, 2, {RoomPostPolicyAllMembers}, false, $5, $6)
