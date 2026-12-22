@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,6 +13,8 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
+using Nx.Satellites.Runtime.Hosting;
+using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
@@ -73,15 +76,36 @@ internal sealed class ZaloThreadCommandHandler
             return;
         }
 
+        bool called = false;
         try
         {
-            await _api.SendSeenAsync(session, request.ThreadId, ZaloThreadTypes.ForKind(request.Kind), request.MsgId, ct).ConfigureAwait(false);
-            await _results.FinishAsync(command, ConnectorCommandState.Succeeded, new ConnectorCommandResultPayload("seen", null, 0, null, null, null)).ConfigureAwait(false);
+            ConnectorCommandState state = ConnectorCommandState.Succeeded;
+            ConnectorCommandResultPayload result = new("seen", null, 0, null, null, null);
+            try
+            {
+                _ = await ProviderCall.RunAsync(
+                    Timeout.InfiniteTimeSpan,
+                    _time,
+                    async call =>
+                    {
+                        called = true;
+                        await _api.SendSeenAsync(session, request.ThreadId, ZaloThreadTypes.ForKind(request.Kind), request.MsgId, call).ConfigureAwait(false);
+                        return true;
+                    },
+                    ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException)
+            {
+                _results.ReportProviderFailure(command, ex);
+                state = ConnectorCommandState.Failed;
+                result = new("failed", null, 0, null, null, "provider_error");
+            }
+
+            await StopBoundedWrite.RunAsync(write => _results.FinishWithinAsync(command, state, result, write), _time, ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException)
+        catch (OperationCanceledException) when (called && ct.IsCancellationRequested)
         {
-            _results.ReportProviderFailure(command, ex);
-            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "provider_error")).ConfigureAwait(false);
+            _results.ReportOutcomeUnknown(command);
         }
     }
 
@@ -114,19 +138,59 @@ internal sealed class ZaloThreadCommandHandler
             return;
         }
 
+        bool called = false;
         try
         {
-            await _api.UndoMessageAsync(session, request.ThreadId, ZaloThreadTypes.ForKind(request.Kind), request.MsgId, request.CliMsgId, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException)
-        {
-            _results.ReportProviderFailure(command, ex);
-            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "provider_error")).ConfigureAwait(false);
-            return;
-        }
+            try
+            {
+                _ = await ProviderCall.RunAsync(
+                    Timeout.InfiniteTimeSpan,
+                    _time,
+                    async call =>
+                    {
+                        called = true;
+                        await _api.UndoMessageAsync(session, request.ThreadId, ZaloThreadTypes.ForKind(request.Kind), request.MsgId, request.CliMsgId, call).ConfigureAwait(false);
+                        return true;
+                    },
+                    ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException)
+            {
+                _results.ReportProviderFailure(command, ex);
+                await StopBoundedWrite.RunAsync(
+                    write => _results.FinishWithinAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "provider_error"), write),
+                    _time,
+                    ct).ConfigureAwait(false);
+                return;
+            }
 
-        _ = await _states.MarkRecalledByProviderIdAsync(command.OrganizationId, account, request.ThreadId, request.MsgId, _time.GetUtcNow(), ct).ConfigureAwait(false);
-        await _results.FinishAsync(command, ConnectorCommandState.Succeeded, new ConnectorCommandResultPayload("recalled", null, 0, null, null, null)).ConfigureAwait(false);
+            await this.RecordRecallAsync(command, account, request.ThreadId, request.MsgId, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (called && ct.IsCancellationRequested)
+        {
+            _results.ReportOutcomeUnknown(command);
+        }
+    }
+
+    // Zalo has recalled the message. A write that fails now must not end the command as failed, or the agent would repeat it.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever the write raised, the provider call succeeded.")]
+    private async Task RecordRecallAsync(ConnectorCommandRecord command, Guid account, string threadId, string msgId, CancellationToken ct)
+    {
+        try
+        {
+            await StopBoundedWrite.RunAsync(
+                async write => _ = await _states.MarkRecalledByProviderIdAsync(command.OrganizationId, account, threadId, msgId, _time.GetUtcNow(), write).ConfigureAwait(false),
+                _time,
+                ct).ConfigureAwait(false);
+            await StopBoundedWrite.RunAsync(
+                write => _results.FinishWithinAsync(command, ConnectorCommandState.Succeeded, new ConnectorCommandResultPayload("recalled", null, 0, null, null, null), write),
+                _time,
+                ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _results.ReportUnrecorded(command, ex);
+        }
     }
 
     private static ThreadActionRequest? ParseRequest(string json)

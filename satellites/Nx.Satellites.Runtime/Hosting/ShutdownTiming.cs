@@ -9,6 +9,8 @@ namespace Nx.Satellites.Runtime.Hosting;
 /// The time a connector has after the stop signal. At worst the runs take <see cref="RunBudget"/> (30 s: a provider call may
 /// finish for <see cref="DrainTime"/>, 15 s, then up to two outcome writes and the release of the unstarted jobs, each
 /// <see cref="WriteLimit"/>, 5 s) and closing the sessions takes <see cref="SessionCloseBudget"/> (10 s): 40 s in all.
+/// Commands and marker pushes a connector runs beside its sends fit the same budget: a call drains for 15 s, then a
+/// recall or a friend command makes two writes (25 s), and a marker pass one write and one release of the unreached rows (25 s).
 /// <c>stop_grace_period</c> in <c>deploy/docker-compose.yml</c> is 45 s, which leaves 5 s of margin. Change them together. An idle connector waits for none of this.
 /// </summary>
 public static class ShutdownTiming

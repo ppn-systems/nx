@@ -16,6 +16,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
+using Nx.Satellites.Runtime.Hosting;
 
 namespace Nx.Connector.Zalo.Commands;
 
@@ -36,6 +37,7 @@ internal sealed class ZaloCommandProcessor
     private readonly ZaloThreadCommandHandler _thread;
     private readonly ZaloFriendCommandHandler? _friend;
     private readonly ZaloHistoryCommandHandler _history;
+    private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<Guid, Task> _running = new();
 
@@ -72,22 +74,43 @@ internal sealed class ZaloCommandProcessor
         _thread = new ZaloThreadCommandHandler(states, api, sessions, time, _results);
         _history = history;
         _friend = friends is null ? null : new ZaloFriendCommandHandler(friends, commands, api, sessions, time, logger);
+        _time = time;
         _logger = logger;
     }
 
-    /// <summary>Claims pending commands of one organization and starts handling them (QR polls continue in the background).</summary>
+    /// <summary>
+    /// Claims pending commands of one organization and starts handling them (QR polls continue in the background).
+    /// <paramref name="ct"/> is the stop signal: once it is set no command starts, and what was claimed goes back to pending.
+    /// </summary>
     public async Task ProcessOrganizationAsync(OrganizationId organizationId, CancellationToken ct)
     {
-        ConnectorCommandClaim claim = await _commands
-            .ClaimConnectorCommandsAsync(organizationId, ChannelKind.ZaloPersonal, ClaimLimit, s_expireGrace, ct)
-            .ConfigureAwait(false);
+        if (ct.IsCancellationRequested)
+        {
+            return;
+        }
+
+        // Not cancelled by the stop: a claim cut half-way would leave it unknown which commands are now running.
+        ConnectorCommandClaim claim = null!;
+        await StopBoundedWrite.RunAsync(
+            async write => claim = await _commands
+                .ClaimConnectorCommandsAsync(organizationId, ChannelKind.ZaloPersonal, ClaimLimit, s_expireGrace, write)
+                .ConfigureAwait(false),
+            _time,
+            ct).ConfigureAwait(false);
         if (claim.Expired > 0)
         {
             _logger.CommandsExpired(claim.Expired);
         }
 
+        List<ConnectorCommandRecord> unstarted = [];
         foreach (ConnectorCommandRecord command in claim.Commands)
         {
+            if (ct.IsCancellationRequested)
+            {
+                unstarted.Add(command);
+                continue;
+            }
+
             Task handling = this.HandleSafelyAsync(command, ct);
             _running[command.Id] = handling;
 
@@ -96,6 +119,11 @@ internal sealed class ZaloCommandProcessor
             {
                 _ = _running.TryRemove(command.Id, out _);
             }
+        }
+
+        if (unstarted.Count > 0)
+        {
+            await this.ReleaseAsync(unstarted, ct).ConfigureAwait(false);
         }
     }
 
@@ -121,7 +149,9 @@ internal sealed class ZaloCommandProcessor
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            // Shutting down; the command stays running and the expiry sweep in ProcessOrganizationAsync expires it.
+            // A handler that already asked Zalo for something ends the command itself (or leaves it running, to expire):
+            // what arrives here did nothing yet.
+            await this.ReleaseAsync([command], ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -131,6 +161,29 @@ internal sealed class ZaloCommandProcessor
         finally
         {
             _ = _running.TryRemove(command.Id, out _);
+        }
+    }
+
+    // One write limit for all of them; a command that cannot be given back stays running and expires.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A failed release only leaves the command to expire; it is logged.")]
+    private async Task ReleaseAsync(List<ConnectorCommandRecord> commands, CancellationToken stop)
+    {
+        try
+        {
+            await StopBoundedWrite.RunAsync(
+                async write =>
+                {
+                    foreach (ConnectorCommandRecord command in commands)
+                    {
+                        await _commands.ReleaseConnectorCommandAsync(command.OrganizationId, command.Id, write).ConfigureAwait(false);
+                    }
+                },
+                _time,
+                stop).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.CommandCrashed(ErrorDescription.Of(ex), commands[0].Id);
         }
     }
 

@@ -38,6 +38,12 @@ public interface IConnectorCommandStore
         string resultJson,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Gives a claimed command that did nothing back to pending, so that the next claim takes it unless it has expired.
+    /// Only a running command changes.
+    /// </summary>
+    Task ReleaseConnectorCommandAsync(OrganizationId organizationId, Guid commandId, CancellationToken ct = default);
+
     /// <summary>Gets one connector command, or <see langword="null"/>.</summary>
     Task<ConnectorCommandRecord?> GetConnectorCommandAsync(OrganizationId organizationId, Guid commandId, CancellationToken ct = default);
 }

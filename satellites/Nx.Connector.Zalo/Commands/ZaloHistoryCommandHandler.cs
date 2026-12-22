@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -36,6 +37,7 @@ internal sealed class ZaloHistoryCommandHandler
     private const int MaxAccountEntries = 1_000;
 
     private readonly IConnectorCommandStore _commands;
+    private readonly ZaloCommandResultWriter _results;
     private readonly IZaloSessionApi _api;
     private readonly IZaloSessionProvider? _sessions;
     private readonly ZaloInboundMapper _inbound;
@@ -64,6 +66,7 @@ internal sealed class ZaloHistoryCommandHandler
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         _commands = commands;
+        _results = new ZaloCommandResultWriter(commands, logger);
         _api = api;
         _sessions = sessions;
         _inbound = inbound;
@@ -129,6 +132,27 @@ internal sealed class ZaloHistoryCommandHandler
                 return;
             }
 
+            // Nothing was asked of Zalo yet: after a stop the command goes back to pending.
+            ct.ThrowIfCancellationRequested();
+            await this.LoadAsync(command, accountId, session, request, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            calls.Leave();
+        }
+    }
+
+    // The one provider call and the ingest of its entries. A history load may take minutes, so the stop ends it as failed.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever a cancelled call raised, the stop ended the load.")]
+    private async Task LoadAsync(
+        ConnectorCommandRecord command,
+        Guid accountId,
+        ZaloSession session,
+        HistoryFetchRequest request,
+        CancellationToken ct)
+    {
+        try
+        {
             IReadOnlyList<ZaloHistoryMessage> entries;
             try
             {
@@ -151,9 +175,10 @@ internal sealed class ZaloHistoryCommandHandler
             _throttle.Clear(accountId);
             await this.IngestAsync(command, accountId, session, request, entries, ct).ConfigureAwait(false);
         }
-        finally
+        catch (Exception) when (ct.IsCancellationRequested)
         {
-            calls.Leave();
+            await _results.TryFinishStoppedAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "stopped"), _time, ct)
+                .ConfigureAwait(false);
         }
     }
 

@@ -52,6 +52,12 @@ internal static class ConnectorCommandSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
+    internal const string ReleaseConnectorCommand = $"""
+        UPDATE omni_connector_command
+        SET state = {ConnectorCommandStatePending}, updated_at = now()
+        WHERE organization_id = $1 AND id = $2 AND state = {ConnectorCommandStateRunning};
+        """;
+
     internal const string GetConnectorCommand = $"""
         SELECT {CommandColumns}
         FROM omni_connector_command

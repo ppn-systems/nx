@@ -449,6 +449,35 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ReleasedConnectorCommand_IsClaimedAgain_ButNeverAFinishedOneOrByAnotherOrganization()
+    {
+        (OrganizationId organizationA, _) = await this.SeedAccountAsync("release-a").ConfigureAwait(true);
+        (OrganizationId organizationB, _) = await this.SeedAccountAsync("release-b").ConfigureAwait(true);
+        ConnectorCommandRecord command = await _stores!.Commands.CreateConnectorCommandAsync(new ConnectorCommandRecord
+        {
+            OrganizationId = organizationA,
+            Id = Guid.CreateVersion7(),
+            ChannelKind = ChannelKind.ZaloPersonal,
+            Kind = ConnectorCommandKind.BeginLogin,
+            State = ConnectorCommandState.Pending,
+            RequestedByMemberId = MemberId.NewVersion7(),
+            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(5),
+        }).ConfigureAwait(true);
+        _ = await _stores.Commands.ClaimConnectorCommandsAsync(organizationA, ChannelKind.ZaloPersonal, 10, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+
+        await _stores.Commands.ReleaseConnectorCommandAsync(organizationB, command.Id).ConfigureAwait(true);
+        Assert.Equal(ConnectorCommandState.Running, (await _stores.Commands.GetConnectorCommandAsync(organizationA, command.Id).ConfigureAwait(true))!.State);
+
+        await _stores.Commands.ReleaseConnectorCommandAsync(organizationA, command.Id).ConfigureAwait(true);
+        ConnectorCommandClaim again = await _stores.Commands.ClaimConnectorCommandsAsync(organizationA, ChannelKind.ZaloPersonal, 10, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        Assert.Equal(command.Id, Assert.Single(again.Commands).Id);
+
+        await _stores.Commands.UpdateConnectorCommandAsync(organizationA, command.Id, ConnectorCommandState.Succeeded, "{}").ConfigureAwait(true);
+        await _stores.Commands.ReleaseConnectorCommandAsync(organizationA, command.Id).ConfigureAwait(true);
+        Assert.Equal(ConnectorCommandState.Succeeded, (await _stores.Commands.GetConnectorCommandAsync(organizationA, command.Id).ConfigureAwait(true))!.State);
+    }
+
+    [Fact]
     public async Task OrganizationB_CannotReadOrganizationA_Conversations_Messages_Accounts_Commands()
     {
         (OrganizationId organizationA, Guid accountA) = await this.SeedAccountAsync("iso-a").ConfigureAwait(true);
