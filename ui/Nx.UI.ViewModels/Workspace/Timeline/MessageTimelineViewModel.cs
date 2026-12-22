@@ -95,7 +95,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _attachments = attachments;
         _clipboardTextWriter = clipboardTextWriter;
         _onIncomingNotificationCandidate = onIncomingNotificationCandidate;
-        _forwarder = new MessageForwarder(_session, _cache, _room, labels, _loc, _time, this.AppendOrReplaceMessage);
+        _forwarder = new MessageForwarder(_session, _cache, _room, labels, _loc, _time, this.AppendOrReplaceMessage, actionBanner, dispatcher);
         _rowActions = new MessageRowActions(this, _attachments, _forwarder, onOpenMemberProfile);
         _arrivals.PropertyChanged += this.OnArrivalsChanged;
         _navigation.PropertyChanged += (_, _) => this.NoticeWhatIsSeen();
@@ -170,6 +170,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _disposed = true;
         this.History.Dispose();
         _photoViewer.Dispose();
+        _forwarder.Dispose();
     }
 
     // -1 when the message is no longer held: no local file then counts as whole.
@@ -294,6 +295,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     internal void RebuildTimeline(ConversationRoomItem room)
     {
         _photoViewer.Refresh();
+        _forwarder.Refresh();
 
         if (!_cache.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? messages) || messages is null)
         {
@@ -636,6 +638,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _loc);
 
         _photoViewer.Refresh();
+        _forwarder.Refresh();
         this.ListInvalidated?.Invoke();
 
         if (isNewMessage && !message.IsMine && !isSuppressed)
@@ -742,7 +745,12 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
     internal Guid PhotoViewerRoomId => _photoViewer.ViewerRoomId;
 
-    internal void RefreshPhotoViewer() => _photoViewer.Refresh();
+    // Also for the share dialog: every way a room or its rows go ends at one of these callers.
+    internal void RefreshPhotoViewer()
+    {
+        _photoViewer.Refresh();
+        _forwarder.Refresh();
+    }
 
     internal void PhotoViewerPageLoaded(Guid roomId, IReadOnlyList<ChatMessageItem> page) => _photoViewer.PageLoaded(roomId, page);
 
