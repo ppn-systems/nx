@@ -156,11 +156,11 @@ internal sealed class WorkspaceScopeRegistry
         }
     }
 
-    /// <summary>Removes a scope: sweeps its video copies, signs out (unless the server ended it) and disposes the workspace.</summary>
+    /// <summary>Removes a scope: sweeps its video copies, signs out when asked and disposes the workspace.</summary>
     /// <param name="scopeKey">The scope key.</param>
-    /// <param name="endedByServer">Whether the server already ended the session.</param>
+    /// <param name="signOut">Whether to sign out; false when the server ended the session or its load failed.</param>
     /// <returns>What was removed, or <see langword="null"/> when the scope is not attached.</returns>
-    public async Task<RemovedScope?> RemoveAsync(string scopeKey, bool endedByServer)
+    public async Task<RemovedScope?> RemoveAsync(string scopeKey, bool signOut)
     {
         if (!_scopes.TryGetValue(scopeKey, out WorkspaceScope? scope))
         {
@@ -169,14 +169,15 @@ internal sealed class WorkspaceScopeRegistry
 
         WorkspaceViewModel workspace = scope.Workspace;
 
-        bool wasActive = ReferenceEquals(_active(), workspace);
+        // By key: while the same account signs in again, the shell still shows the disposed workspace this scope replaced.
+        bool wasActive = string.Equals(_active()?.Account.ScopeKey, scopeKey, StringComparison.Ordinal);
         _ = _scopes.Remove(scopeKey);
         _videoPlayback?.ForScope(scopeKey).SweepTemporaryCopies();
 
         // Explicit sign-out only: stop pushes to this device and tell the server before the socket closes. A session ended
-        // by the server, and app quit (which disposes workspaces elsewhere), send nothing.
+        // by the server, a failed load, and app quit (which disposes workspaces elsewhere), send nothing.
         IWorkspaceSession session = workspace.Session;
-        if (!endedByServer)
+        if (signOut)
         {
             if (session is IPushRegistrationWorkspaceSession push)
             {
@@ -201,11 +202,12 @@ internal sealed class WorkspaceScopeRegistry
             }
         }
 
-        return new RemovedScope(wasActive, nextScopeKey);
+        return new RemovedScope(wasActive, nextScopeKey, scope.IsLoading);
     }
 }
 
 /// <summary>Result of removing a scope from the registry.</summary>
 /// <param name="WasActive">Whether the removed scope was the active one.</param>
 /// <param name="NextScopeKey">The first remaining scope key, or <see langword="null"/> when none remain.</param>
-internal readonly record struct RemovedScope(bool WasActive, string? NextScopeKey);
+/// <param name="WasLoading">Whether the scope was removed before its first load finished.</param>
+internal readonly record struct RemovedScope(bool WasActive, string? NextScopeKey, bool WasLoading);

@@ -15,6 +15,7 @@ using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Media;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
@@ -185,14 +186,14 @@ internal sealed class ZaloAvatarRefresher
             return "unchanged";
         }
 
-        RehostedMedia? media = await _rehoster.RehostAvatarAsync(job.OrganizationId, avatarUrl, ct).ConfigureAwait(false);
-        if (media is null)
+        MediaRehostResult media = await _rehoster.RehostAvatarAsync(job.OrganizationId, avatarUrl, ct).ConfigureAwait(false);
+        if (!media.IsSuccess)
         {
             return "failed";
         }
 
         return await _avatars
-            .SetContactAvatarAsync(job.OrganizationId, state.ContactId, media.ObjectId.Value, hash, ct)
+            .SetContactAvatarAsync(job.OrganizationId, state.ContactId, media.ObjectId, hash, ct)
             .ConfigureAwait(false)
             ? "updated"
             : "failed";

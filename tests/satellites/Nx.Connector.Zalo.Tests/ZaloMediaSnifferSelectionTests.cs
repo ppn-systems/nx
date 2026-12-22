@@ -36,7 +36,7 @@ public sealed class ZaloMediaSnifferSelectionTests
     {
         ScriptedHandler handler = new ScriptedHandler().Route(url, () => MediaBytes.Ok(body));
         GuardedMediaDownloader downloader = new(["zadn.vn"], ZaloMediaOptions.VideoMaxBytes, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") }));
-        return new ZaloMediaRehoster(downloader, _blobs, Substitute.For<IMediaObjectStore>(), _time, NullLogger.Instance);
+        return new ZaloMediaRehoster(new MediaRehoster(downloader, _blobs, Substitute.For<IMediaObjectStore>(), _time, NullLogger.Instance));
     }
 
     [Fact]
@@ -53,9 +53,9 @@ public sealed class ZaloMediaSnifferSelectionTests
     [Fact]
     public async Task Rehost_PngBytes_AreStoredAsImagePng()
     {
-        RehostedMedia? result = await this.Rehoster(AvatarUrl, MediaBytes.Png).RehostAvatarAsync(_organization, AvatarUrl, default).ConfigureAwait(true);
+        MediaRehostResult result = await this.Rehoster(AvatarUrl, MediaBytes.Png).RehostAvatarAsync(_organization, AvatarUrl, default).ConfigureAwait(true);
 
-        Assert.NotNull(result);
+        Assert.True(result.IsSuccess);
         Assert.Equal("image/png", result.ContentType);
         System.Collections.Generic.KeyValuePair<string, (byte[] Bytes, string ContentType)> stored = Assert.Single(_blobs.Objects);
         Assert.Equal("image/png", stored.Value.ContentType);
