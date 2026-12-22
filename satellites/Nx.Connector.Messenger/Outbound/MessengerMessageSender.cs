@@ -152,7 +152,7 @@ internal sealed class MessengerMessageSender : IMessageSender
             }
             catch (ProviderCallTimedOutException)
             {
-                // Our deadline fired while the outer token is live. The request may have reached Meta: unknown outcome, at-most-once.
+                // Our deadline fired before any drain ended. The request may have reached Meta: unknown outcome, at-most-once.
                 owner._logger.OutboundSendTimedOut(job.Id);
                 await ledger.FailAsync(organizationId, job, "send_outcome_unknown", false, ct).ConfigureAwait(false);
                 return;
@@ -174,7 +174,7 @@ internal sealed class MessengerMessageSender : IMessageSender
             if (outcome == GraphOutcome.AuthExpired)
             {
                 _authExpired = true;
-                await owner._accounts.SetChannelAccountStateAsync(organizationId, account.Id, ChannelAccountState.NeedsRelogin, "auth_expired", ct).ConfigureAwait(false);
+                await ledger.RecordAsync(write => owner._accounts.SetChannelAccountStateAsync(organizationId, account.Id, ChannelAccountState.NeedsRelogin, "auth_expired", write), ct).ConfigureAwait(false);
             }
         }
     }

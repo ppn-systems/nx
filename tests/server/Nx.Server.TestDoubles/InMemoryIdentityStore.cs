@@ -744,27 +744,29 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
-    public Task<DeviceSessionRecord> CompletePasswordSignInAsync(
+    public Task<DeviceSessionRecord?> CompletePasswordSignInAsync(
         OrganizationId organizationId,
-        MemberId memberId,
-        bool activateMember,
+        MemberRecord verifiedMember,
         DeviceSessionRecord newSession,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(verifiedMember);
         ArgumentNullException.ThrowIfNull(newSession);
         ArgumentNullException.ThrowIfNull(auditEntry);
 
         lock (_gate)
         {
-            if (!_members.TryGetValue((organizationId, memberId), out MemberRecord? member))
+            if (!_members.TryGetValue((organizationId, verifiedMember.Id), out MemberRecord? member)
+                || member.Status != verifiedMember.Status
+                || !string.Equals(member.PasswordHash, verifiedMember.PasswordHash, StringComparison.Ordinal))
             {
-                throw new InvalidOperationException($"Member {memberId} does not exist in organization {organizationId}.");
+                return Task.FromResult<DeviceSessionRecord?>(null);
             }
 
-            if (activateMember && member.Status == MemberStatus.Invited)
+            if (member.Status == MemberStatus.Invited)
             {
-                _members[(organizationId, memberId)] = member with
+                _members[(organizationId, member.Id)] = member with
                 {
                     Status = MemberStatus.Active,
                 };
@@ -772,7 +774,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
 
             this.InsertSessionLocked(organizationId, newSession);
             _audits.Add(auditEntry);
-            return Task.FromResult(newSession);
+            return Task.FromResult<DeviceSessionRecord?>(newSession);
         }
     }
 

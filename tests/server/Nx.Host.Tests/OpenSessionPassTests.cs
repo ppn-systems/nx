@@ -54,7 +54,8 @@ public sealed class OpenSessionPassTests
             this.Audit(organization, member)).ConfigureAwait(false);
         DeviceSessionRecord session = DeviceSessionRecord.CreateNew(
             organization, member, Guid.NewGuid(), "device", Guid.NewGuid().ToByteArray(), _time.GetUtcNow());
-        return await _store.CompletePasswordSignInAsync(organization, member, false, session, this.Audit(organization, member)).ConfigureAwait(false);
+        MemberRecord stored = (await _store.GetMemberAsync(organization, member).ConfigureAwait(false))!;
+        return (await _store.CompletePasswordSignInAsync(organization, stored, session, this.Audit(organization, member)).ConfigureAwait(false))!;
     }
 
     private AuditLogEntry Audit(OrganizationId organization, MemberId member)

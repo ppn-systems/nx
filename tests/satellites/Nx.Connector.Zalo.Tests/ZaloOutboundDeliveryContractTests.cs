@@ -93,6 +93,14 @@ public sealed class ZaloOutboundDeliveryContractTests : OutboundDeliveryContract
                 .ThrowsAsync(new HttpRequestException("transport fault"));
         }
 
+        public void ProviderHoldsTheCall(TaskCompletionSource began, Task<string> answer)
+            => _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .Returns(async call =>
+                {
+                    _ = began.TrySetResult();
+                    return new ZaloSendResult(await answer.WaitAsync(call.Arg<CancellationToken>()).ConfigureAwait(false), "cli-1");
+                });
+
         public Task SeedActiveAccountAndJobAsync() => this.SeedAsync(ChannelAccountState.Active);
 
         public Task SeedInactiveAccountAndJobAsync() => this.SeedAsync(ChannelAccountState.NeedsRelogin);

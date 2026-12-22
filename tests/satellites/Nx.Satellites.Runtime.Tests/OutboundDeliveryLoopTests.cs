@@ -12,6 +12,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime.Outbound;
 using Nx.Satellites.Runtime.Ports;
 using Nx.Satellites.TestDoubles;
@@ -59,8 +60,95 @@ public sealed class OutboundDeliveryLoopTests
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.Create().ProcessAccountAsync(_organization, _account, cts.Token)).ConfigureAwait(true);
 
         _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(_organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Any(i => i == first.Id)), Arg.Any<CancellationToken>());
-        Assert.False(released.CanBeCanceled && released.IsCancellationRequested);
-        Assert.Equal(CancellationToken.None, released);
+        Assert.False(released.IsCancellationRequested);
+        Assert.NotEqual(cts.Token, released);
+    }
+
+    [Fact]
+    public async Task StopBetweenTheFenceAndTheCall_MakesNoCallAndSchedulesARetry()
+    {
+        OutboundJobRecord job = this.Claim()[0];
+        using CancellationTokenSource stop = new();
+        _ = _jobs.MarkOutboundSendStartedAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(async _ =>
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
+            return true;
+        });
+        int calls = 0;
+        _sender.OnDeliver = async (delivering, attempt, ct) =>
+        {
+            _ = await new OutboundJobLedger(_jobs, _time, _logger).TryStartSendAsync(_organization, attempt, ct).ConfigureAwait(false);
+            _ = await ProviderCall.RunAsync(TimeSpan.FromSeconds(30), _time, _ => Task.FromResult(++calls), ct).ConfigureAwait(false);
+        };
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.Create().ProcessAccountAsync(_organization, _account, stop.Token)).ConfigureAwait(true);
+
+        Assert.Equal(0, calls);
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "connector_stopping", Arg.Is<DateTimeOffset?>(d => d != null), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task StopArrivingDuringTheReclaim_ClaimsNothing()
+    {
+        using CancellationTokenSource stop = new();
+        _ = _jobs.ReclaimStaleOutboundJobsAsync(_organization, _account, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(async _ =>
+            {
+                await stop.CancelAsync().ConfigureAwait(false);
+                return new OutboundReclaimResult(0, 0);
+            });
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.Create().ProcessAccountAsync(_organization, _account, stop.Token)).ConfigureAwait(true);
+
+        _ = _jobs.DidNotReceiveWithAnyArgs().ClaimOutboundJobsAsync(default, default, default, default);
+    }
+
+    [Fact]
+    public async Task Write_HasItsLimitOnlyOnceStopped_AndALostOneIsLoggedByType()
+    {
+        using CancellationTokenSource stop = new();
+        CancellationToken writing = default;
+        Task write = new OutboundJobLedger(_jobs, _time, _logger).RecordAsync(
+            ct =>
+            {
+                writing = ct;
+                return Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            },
+            stop.Token);
+
+        _time.Advance(ShutdownTiming.WriteLimit * 10);
+        Assert.False(writing.IsCancellationRequested);
+
+        await stop.CancelAsync().ConfigureAwait(true);
+        _time.Advance(ShutdownTiming.WriteLimit);
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => write.WaitAsync(TimeSpan.FromSeconds(10))).ConfigureAwait(true);
+        Assert.Contains(_logger.Lines, static l => l.Contains("lost during a stop (TaskCanceledException)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Release_ThatHangsDuringAStop_EndsAtTheWriteLimit()
+    {
+        _ = this.Claim(2);
+        using CancellationTokenSource stop = new();
+        TaskCompletionSource releasing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _jobs.ReleaseUnstartedOutboundJobsAsync(_organization, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                _ = releasing.TrySetResult();
+                return Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>());
+            });
+        _sender.OnDeliver = async (_, _, ct) =>
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+        };
+
+        Task pass = this.Create().ProcessAccountAsync(_organization, _account, stop.Token);
+        await releasing.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        _time.Advance(ShutdownTiming.WriteLimit);
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pass.WaitAsync(TimeSpan.FromSeconds(10))).ConfigureAwait(true);
     }
 
     [Fact]

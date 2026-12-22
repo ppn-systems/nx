@@ -15,6 +15,7 @@ using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime.Hosting;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
@@ -92,6 +93,7 @@ public sealed class ZaloOutboundDeadlineMappingTests
         Task run = _sender.ProcessAccountAsync(_organization, _account, shutdown.Token);
         await began.Task.WaitAsync(s_wait).ConfigureAwait(true);
         await shutdown.CancelAsync().ConfigureAwait(true);
+        _time.Advance(ShutdownTiming.DrainTime);
         try
         {
             await run.WaitAsync(s_wait).ConfigureAwait(true);

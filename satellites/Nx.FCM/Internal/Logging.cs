@@ -63,4 +63,7 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5317, Level = LogLevel.Information, Message = "push organization {OrganizationId} expired {Count} stale jobs")]
     public static partial void PushJobsExpired(this ILogger logger, Guid organizationId, int count);
+
+    [LoggerMessage(EventId = 5318, Level = LogLevel.Warning, Message = "push organization {OrganizationId} outcomes were lost during a stop ({ExceptionType}); the stale-claim sweep recovers them")]
+    public static partial void PushOutcomesLostDuringStop(this ILogger logger, Guid organizationId, string exceptionType);
 }

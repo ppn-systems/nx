@@ -16,7 +16,6 @@ namespace Nx.Satellites.Runtime.Tests;
 public sealed class ConnectorRunLoopTests
 {
     private static readonly TimeSpan s_interval = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan s_budget = TimeSpan.FromSeconds(10);
 
     [Fact]
     public async Task Run_ListensOnTheGivenChannels_AndRunsThePeriodicSweep()
@@ -45,8 +44,7 @@ public sealed class ConnectorRunLoopTests
             s_interval,
             time,
             _ => { },
-            () => Task.CompletedTask,
-            s_budget);
+            () => Task.CompletedTask);
 
         Task run = loop.RunAsync(cts.Token);
         time.Advance(s_interval);
@@ -75,7 +73,7 @@ public sealed class ConnectorRunLoopTests
 
         Task run = loop.RunAsync(cts.Token);
         await waiting.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
-        time.Advance(s_budget - TimeSpan.FromSeconds(1));
+        time.Advance(ShutdownTiming.RunBudget - TimeSpan.FromSeconds(1));
         Assert.False(run.IsCompleted);
 
         idle.SetResult();
@@ -103,7 +101,7 @@ public sealed class ConnectorRunLoopTests
         // The budget timer is registered right after whenIdle returns; advance the fake clock until it fires (no real sleeping).
         while (!run.IsCompleted)
         {
-            time.Advance(s_budget);
+            time.Advance(ShutdownTiming.RunBudget);
             await Task.Yield();
         }
 
@@ -126,6 +124,6 @@ public sealed class ConnectorRunLoopTests
         IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
         _ = listener.RunAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>()));
-        return new ConnectorRunLoop(listener, ["c"], (_, _, _) => Task.CompletedTask, _ => Task.CompletedTask, s_interval, time, _ => { }, whenIdle, s_budget);
+        return new ConnectorRunLoop(listener, ["c"], (_, _, _) => Task.CompletedTask, _ => Task.CompletedTask, s_interval, time, _ => { }, whenIdle);
     }
 }
