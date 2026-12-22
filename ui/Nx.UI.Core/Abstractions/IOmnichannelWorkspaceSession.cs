@@ -36,6 +36,11 @@ public interface IOmnichannelWorkspaceSession
     event Action<ConversationRoomItem>? OmnichannelConversationChanged;
 
     /// <summary>
+    /// Raised once for a conversation whose cached messages a background catch-up after a list sync changed.
+    /// </summary>
+    event Action<Guid>? OmnichannelMessagesCaughtUp;
+
+    /// <summary>
     /// True when the signed-in member is the appointed manager of the channel account. Answers from the session's
     /// state without a network call; false for an empty or unknown id.
     /// </summary>

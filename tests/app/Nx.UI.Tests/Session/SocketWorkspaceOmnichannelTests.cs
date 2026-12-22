@@ -210,11 +210,15 @@ public sealed class SocketWorkspaceOmnichannelTests
             await session.ChannelCatchUp.ConfigureAwait(true);
             _ = await session.LoadMessagesAsync(s_omni).ConfigureAwait(true);
 
+            List<Guid> caughtUp = [];
+            session.OmnichannelMessagesCaughtUp += caughtUp.Add;
+
             // The reconnect: the list says the conversation moved on; nothing opens it.
             ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 1) with { LastModSeq = 9 });
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             await session.ChannelCatchUp.ConfigureAwait(true);
 
+            Assert.Equal([s_omni], caughtUp);
             ChatMessageItem cached = Assert.Single(await store.LoadMessagesAsync(s_omni, 10).ConfigureAwait(true));
             Assert.Equal(change == "recall", cached.IsRecalled);
             Assert.Equal(change is "recall" or "erasure" ? string.Empty : "bí mật", cached.Body);
@@ -319,6 +323,28 @@ public sealed class SocketWorkspaceOmnichannelTests
             await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(12), 6, 0)], 6, replaceRoomMessages: true).ConfigureAwait(true);
             Assert.Equal([12L, 13L], (await store.LoadMessagesAsync(s_omni, 10).ConfigureAwait(true)).Select(static m => m.RoomSeq));
         }
+    }
+
+    [Fact]
+    public async Task Reconnect_CatchUpThatEndsAfterDisposal_RaisesNothing()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 2) with { LastModSeq = 5 });
+        TaskCompletionSource<SyncConversationOutcome> page = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = socket.ChannelMessages.SyncConversationAsync(s_omni, 1, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(page.Task);
+        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(1), 1, 0)], 1, replaceRoomMessages: true).ConfigureAwait(true);
+
+        SocketWorkspaceSession session = CreateSession(socket, store);
+        List<Guid> caughtUp = [];
+        session.OmnichannelMessagesCaughtUp += caughtUp.Add;
+        _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+        ValueTask disposal = session.DisposeAsync();
+        page.SetResult(new SyncConversationOutcome(OpStatus.Ok, s_omni, false, 5, [Msg(2, MessageDirection.Inbound)]));
+        await disposal.ConfigureAwait(true);
+
+        Assert.Empty(caughtUp);
     }
 
     private static void ArrangePage(ISocketSession socket, long after, long cursor, params ChannelMessageSnapshot[] messages)

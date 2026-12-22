@@ -37,6 +37,9 @@ internal sealed class OmnichannelRoomSessionService(
     /// <summary>The running catch-up of cached conversations that changed; completed when none runs.</summary>
     public Task CatchUp { get; private set; } = Task.CompletedTask;
 
+    /// <summary>Raised once per conversation whose cached messages the catch-up changed; never after disposal.</summary>
+    public event Action<Guid>? MessagesCaughtUp;
+
     /// <summary>Replaces the in-memory conversations with the synced ones and appends them to <paramref name="rooms"/>.</summary>
     public async Task AppendRoomsAsync(List<ConversationRoomItem> rooms, CancellationToken ct)
     {
@@ -115,7 +118,7 @@ internal sealed class OmnichannelRoomSessionService(
     {
         try
         {
-            _ = await this.SyncMessagesAsync(channelRooms[roomId], ct).ConfigureAwait(false);
+            _ = await this.SyncMessagesAsync(channelRooms[roomId], null, ct).ConfigureAwait(false);
             return await store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -133,7 +136,7 @@ internal sealed class OmnichannelRoomSessionService(
     }
 
     // Reads the changes after the stored cursor page by page into the local cache; returns the status of a refused page, else Ok.
-    private async Task<OpStatus> SyncMessagesAsync(ConversationRoomItem room, CancellationToken ct)
+    private async Task<OpStatus> SyncMessagesAsync(ConversationRoomItem room, Action? onApplied, CancellationToken ct)
     {
         long cursor = await store.GetHighestModSeqAsync(room.RoomId, ct).ConfigureAwait(false);
         if (cursor > 0 && await store.GetHighestRoomSeqAsync(room.RoomId, ct).ConfigureAwait(false) is null)
@@ -174,6 +177,11 @@ internal sealed class OmnichannelRoomSessionService(
             }
 
             await store.ApplyConversationSyncAsync(room.RoomId, stored, outcome.Cursor, cursor == 0, ct).ConfigureAwait(false);
+            if (stored.Count > 0)
+            {
+                onApplied?.Invoke();
+            }
+
             if (!outcome.HasMore || outcome.Cursor <= cursor)
             {
                 break;
@@ -204,8 +212,23 @@ internal sealed class OmnichannelRoomSessionService(
                 }
 
                 synced++;
+                bool changed = false;
+                OpStatus status;
+                try
+                {
+                    status = await this.SyncMessagesAsync(room, () => changed = true, ct).ConfigureAwait(false);
+                }
+                finally
+                {
+                    // Pages applied before a refusal or a failure are in the cache all the same.
+                    if (changed && !state.IsDisposed && !ct.IsCancellationRequested)
+                    {
+                        this.MessagesCaughtUp?.Invoke(roomId);
+                    }
+                }
+
                 // Another refusal is about this one conversation; it must not keep those after it from catching up.
-                if (await this.SyncMessagesAsync(room, ct).ConfigureAwait(false) == OpStatus.RateLimited)
+                if (status == OpStatus.RateLimited)
                 {
                     return;
                 }

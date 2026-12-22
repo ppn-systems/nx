@@ -845,6 +845,12 @@ public sealed class SettingsViewModelTests
         public event Action<System.Collections.Generic.IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged;
 #pragma warning restore CS0067
 
+        public event Action<Guid>? OmnichannelMessagesCaughtUp
+        {
+            add { }
+            remove { }
+        }
+
         public Task<System.Collections.Generic.IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default)
             => Task.FromResult<System.Collections.Generic.IReadOnlyList<ChannelAccountNoticeItem>>([]);
 

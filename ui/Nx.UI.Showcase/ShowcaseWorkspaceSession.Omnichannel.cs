@@ -25,6 +25,14 @@ public sealed partial class ShowcaseWorkspaceSession
 #pragma warning disable CS0067
     /// <inheritdoc />
     public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
+
+    // The offline showcase has no catch-up, so there is nothing to subscribe to.
+    /// <inheritdoc />
+    public event Action<Guid>? OmnichannelMessagesCaughtUp
+    {
+        add { }
+        remove { }
+    }
 #pragma warning restore CS0067
 
     /// <inheritdoc />
