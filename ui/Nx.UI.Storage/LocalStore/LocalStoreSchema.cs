@@ -8,7 +8,7 @@ namespace Nx.UI.Storage.LocalStore;
 /// <summary>Versioned DDL of the per-scope workspace database.</summary>
 internal static class LocalStoreSchema
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     public const string V1 = """
         CREATE TABLE rooms(room_id TEXT PRIMARY KEY, sort_key INTEGER NOT NULL, payload TEXT NOT NULL) WITHOUT ROWID;
@@ -24,10 +24,13 @@ internal static class LocalStoreSchema
 
     public const string V2 = "CREATE INDEX ix_messages_expiry ON messages(expires_at_unix_ms) WHERE expires_at_unix_ms > 0;";
 
+    /// <summary>The room of a saved path, filled in when the message row that says it is about to be replaced.</summary>
+    public const string V3 = "ALTER TABLE saved_attachments ADD COLUMN room_id TEXT;";
+
     /// <summary>
     /// <c>Steps[i]</c> is the DDL that brings a database from version <c>i</c> to <c>i + 1</c>.
     /// To add schema version N: append the DDL (no <c>CREATE</c> of existing tables) to <see cref="Steps"/>,
     /// raise <see cref="CurrentVersion"/> to N, and add a migration test that starts from the previous version's DDL.
     /// </summary>
-    internal static readonly IReadOnlyList<string> Steps = [V1, V2];
+    internal static readonly IReadOnlyList<string> Steps = [V1, V2, V3];
 }

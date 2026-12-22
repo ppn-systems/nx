@@ -55,7 +55,8 @@ public sealed class MemberExportDialog(MemberDialogGate gate, Func<IComplianceSo
                 compliance,
                 async c => (await c
                     .CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, target.MemberId, Guid.Empty, string.Empty, ct)
-                    .ConfigureAwait(false)).Status)
+                    .ConfigureAwait(false)).Status,
+                ct: ct)
             .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)

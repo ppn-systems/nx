@@ -89,6 +89,17 @@ case "$svc $cmd" in
   *) exit 2 ;;
 esac
 STUB
+  # The journal queries of backup.sh: the digest line and the COPY. STUB_JOURNAL is the current content of the table.
+  cat > "$SANDBOX/bin/psql" <<'STUB'
+#!/usr/bin/env bash
+echo "psql host=${PGHOST:-} user=${PGUSER:-} db=${PGDATABASE:-}" >> "$SANDBOX/calls.log"
+if [ -n "${STUB_PSQL_RC:-}" ]; then echo "ERROR: SENTINEL-PROVIDER-ID" >&2; exit "$STUB_PSQL_RC"; fi
+sql="${!#}"
+case "$sql" in
+  COPY*) [ -z "${STUB_JOURNAL:-}" ] || printf '%s\n' "$STUB_JOURNAL" ;;
+  *) printf '%s %s\n' "$(printf '%s' "${STUB_JOURNAL:-}" | grep -c .)" "$(printf '%s' "${STUB_JOURNAL:-}" | md5sum | cut -c1-32)" ;;
+esac
+STUB
   chmod +x "$SANDBOX/bin/"*
 }
 
@@ -106,7 +117,8 @@ backup_env() {
   export NX_BACKUP_IDENTITY_DIR="$SANDBOX/identity"
   export TMPDIR="$SANDBOX"
   unset NX_BACKUP_KEEP_DAILY NX_BACKUP_KEEP_WEEKLY NX_BACKUP_KEEP_MONTHLY NX_BACKUP_KEEP_PREDEPLOY \
-    STUB_PG_DUMP_RC STUB_PG_DUMP_DELAY STUB_AGE_RC STUB_AWS_FAIL STUB_AWS_SIZE_LIE
+    STUB_PG_DUMP_RC STUB_PG_DUMP_DELAY STUB_AGE_RC STUB_AWS_FAIL STUB_AWS_SIZE_LIE \
+    STUB_PSQL_RC STUB_JOURNAL
 }
 
 # run_backup <args...>: runs backup.sh; sets RC and OUT (stdout+stderr).

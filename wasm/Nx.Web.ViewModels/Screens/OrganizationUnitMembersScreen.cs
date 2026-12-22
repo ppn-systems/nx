@@ -21,6 +21,7 @@ namespace Nx.Web.ViewModels.Screens;
 public sealed class OrganizationUnitMembersScreen
 {
     private readonly LoadSequence _loads = new();
+    private readonly ScreenCommand _command = new();
     private readonly Func<IOrganizationUnitSocketClient?> _units;
     private readonly Func<IMemberSocketClient?> _identity;
     private readonly Func<string, bool> _can;
@@ -76,7 +77,7 @@ public sealed class OrganizationUnitMembersScreen
     public string? SaveErrorKey { get; private set; }
 
     /// <summary>Gets a value indicating whether a request is in flight.</summary>
-    public bool IsBusy { get; private set; }
+    public bool IsBusy => _command.IsBusy;
 
     /// <summary>Gets a value indicating whether the manage buttons are shown.</summary>
     public bool CanManage => _can(AdminPermissions.UnitManage);
@@ -92,9 +93,6 @@ public sealed class OrganizationUnitMembersScreen
 
     /// <summary>Gets a value indicating whether another member can still be selected.</summary>
     public bool CanAddMore => _selected.Count < SetOrganizationUnitMembers.MaxMemberIds;
-
-    /// <summary>Gets the number of selected members.</summary>
-    public int SelectedCount => _selected.Count;
 
     /// <summary>Gets a value indicating whether unsaved edits exist (defers silent updates).</summary>
     public bool HasOpenDialog => this.IsDirty;
@@ -160,7 +158,8 @@ public sealed class OrganizationUnitMembersScreen
 
                     this.Rebuild();
                 }
-            }).ConfigureAwait(false);
+            },
+            ct).ConfigureAwait(false);
     }
 
     /// <summary>Adds a member to the pending selection.</summary>
@@ -198,36 +197,31 @@ public sealed class OrganizationUnitMembersScreen
             return false;
         }
 
-        this.IsBusy = true;
-        this.SaveErrorKey = null;
-        try
-        {
-            (OpStatus status, int added, int removed) = await client
-                .SetOrganizationUnitMembersAsync(_unitId, [.. _selected], ct).ConfigureAwait(false);
-            if (status != OpStatus.Ok)
+        int added = 0;
+        int removed = 0;
+        bool saved = await _command.RunAsync(
+            async () =>
             {
-                this.SaveErrorKey = status == OpStatus.Invalid ? "Units_Error_TooManyMembers" : ScreenErrors.ForStatus(status);
-                return false;
-            }
-
-            _original.Clear();
-            foreach (Guid id in _selected)
-            {
-                _ = _original.Add(id);
-            }
-
-            this.LastResult = (added, removed);
-            return true;
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+                (OpStatus status, added, removed) = await client
+                    .SetOrganizationUnitMembersAsync(_unitId, [.. _selected], ct).ConfigureAwait(false);
+                return status;
+            },
+            k => this.SaveErrorKey = k,
+            ct,
+            static status => status == OpStatus.Invalid ? "Units_Error_TooManyMembers" : ScreenErrors.ForStatus(status)).ConfigureAwait(false);
+        if (!saved)
         {
-            this.SaveErrorKey = ScreenErrors.Network;
             return false;
         }
-        finally
+
+        _original.Clear();
+        foreach (Guid id in _selected)
         {
-            this.IsBusy = false;
+            _ = _original.Add(id);
         }
+
+        this.LastResult = (added, removed);
+        return true;
     }
 
     private void Rebuild()

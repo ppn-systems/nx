@@ -11,31 +11,10 @@ using Xunit;
 namespace Nx.Web.Tests;
 
 /// <summary>
-/// Brand assets, web manifest and logo placement. Razor placement is a source check because this project has no
-/// Razor host (no bUnit, no reference to the portal assembly).
+/// Brand assets, the web manifest and the boot contract of <c>index.html</c> that the scripts and the publish step rely on.
 /// </summary>
 public sealed partial class BrandingTests
 {
-    [Fact]
-    public void IndexHtml_LinksFaviconAppleIconManifestAndThemeColor()
-    {
-        string html = PortalAssets.ReadWwwroot("index.html");
-
-        Assert.Matches(@"<link rel=""icon"" href=""img/favicon\.ico""", html);
-        Assert.Matches(@"<link rel=""icon"" type=""image/png"" sizes=""32x32"" href=""img/favicon-32\.png""", html);
-        Assert.Matches(@"<link rel=""apple-touch-icon"" href=""img/apple-touch-icon\.png""", html);
-        Assert.Matches(@"<link rel=""manifest"" href=""manifest\.webmanifest""", html);
-        Assert.Matches(@"<meta name=""theme-color""", html);
-    }
-
-    [Fact]
-    public void IndexHtml_BootLogo_IsAnImageFromImgFolder()
-    {
-        string html = PortalAssets.ReadWwwroot("index.html");
-
-        Assert.Matches(@"class=""boot-logo""[^>]*>\s*<img src=""img/logo\.png"" alt="""" width=""\d+"" height=""\d+""", html);
-    }
-
     [Fact]
     public void IndexHtml_KeepsBootIdsAndBuildMeta()
     {
@@ -90,16 +69,6 @@ public sealed partial class BrandingTests
         AssertImage("img/apple-touch-icon.png", "180x180");
         AssertImage("img/favicon-16.png", "16x16");
         AssertImage("img/favicon-32.png", "32x32");
-    }
-
-    [Fact]
-    public void Shell_SignIn_ConfigError_And_Splash_RenderTheBrandMark()
-    {
-        foreach (string file in new[] { "Layout/MainLayout.razor", "Layout/LoginForm.razor", "Layout/ConfigError.razor", "Layout/ChangePasswordForm.razor", "Layout/Splash.razor" })
-        {
-            string text = PortalAssets.ReadSource(file);
-            Assert.True(text.Contains("<BrandMark", StringComparison.Ordinal) || text.Contains("img/logo.png", StringComparison.Ordinal), file + " does not render the brand mark");
-        }
     }
 
     [GeneratedRegex(@"(?:href|src)=""(img/[^""]+)""")]

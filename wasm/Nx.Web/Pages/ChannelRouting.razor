@@ -81,7 +81,7 @@ else if (_screen is not null)
 
             <div class="field">
                 <label class="field__label" for="routing-max-unreplied">@L["Routing_MaxUnreplied"]</label>
-                <input id="routing-max-unreplied" type="number" min="0" max="10000" @bind="_screen.MaxUnrepliedPerAgent" />
+                <input id="routing-max-unreplied" type="number" min="0" max="@RoutingScreen.MaxUnrepliedLimit" @bind="_screen.MaxUnrepliedPerAgent" />
                 <p class="field__help">@L["Routing_MaxUnreplied_Help"]</p>
             </div>
         </section>
@@ -105,7 +105,7 @@ else if (_screen is not null)
                             string? name = _screen.DisplayNameOf(agent.MemberId);
                             <tr @key="agent.MemberId">
                                 <td>@(name ?? L["Routing_UnknownMember"].Value)</td>
-                                <td><input class="agent-weight" type="number" min="1" max="100" aria-label="@L["Routing_Pool_Weight"]" @bind="agent.Weight" /></td>
+                                <td><input class="agent-weight" type="number" min="1" max="@RoutingScreen.MaxWeight" aria-label="@L["Routing_Pool_Weight"]" @bind="agent.Weight" /></td>
                                 <td class="actions">
                                     <button type="button" class="btn btn--secondary btn--sm act-up" disabled="@(index == 0)" aria-label="@L["Routing_MoveUp"]" title="@L["Routing_MoveUp"]" @onclick="() => _screen.MoveUp(index)">&uarr;</button>
                                     <button type="button" class="btn btn--secondary btn--sm act-down" disabled="@(index == _screen.Agents.Count - 1)" aria-label="@L["Routing_MoveDown"]" title="@L["Routing_MoveDown"]" @onclick="() => _screen.MoveDown(index)">&darr;</button>

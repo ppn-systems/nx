@@ -10,7 +10,8 @@ namespace Nx.Domain.Identity;
 /// <summary>
 /// One data-subject request row (export or erasure). Holds ids, enums, counters and timestamps only; never a name,
 /// e-mail, typed confirmation or error text. The single exception is <see cref="SubjectProviderUserId"/> of the group-sender
-/// kinds, which is time-bounded: it is nulled on every terminal status.
+/// kinds, which is time-bounded: it is nulled on every terminal status, except that a completed erasure keeps it for
+/// <see cref="DataSubjectPolicy.ReplayIdentifierRetention"/> more.
 /// </summary>
 public sealed record DataSubjectRequest
 {
@@ -33,8 +34,8 @@ public sealed record DataSubjectRequest
     public Guid? SubjectChannelAccountId { get; init; }
 
     /// <summary>
-    /// Gets the raw provider user id of a group sender (kinds 4 and 5). Kept only while the request is queued or running;
-    /// the store nulls it on every terminal status.
+    /// Gets the raw provider user id of a group sender (kinds 4 and 5). Kept while the request is queued or running, and after
+    /// a completed erasure for <see cref="DataSubjectPolicy.ReplayIdentifierRetention"/>; otherwise the store nulls it.
     /// </summary>
     public string? SubjectProviderUserId { get; init; }
 
@@ -117,6 +118,12 @@ public static class DataSubjectPolicy
 
     /// <summary>Worker lease duration.</summary>
     public static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// How long a completed group-sender erasure keeps the provider user id, so that the erasure journal can repeat it after a
+    /// restore. The owner's limit is 48 hours; the hour of margin covers the worker's poll interval.
+    /// </summary>
+    public static readonly TimeSpan ReplayIdentifierRetention = TimeSpan.FromHours(47);
 
     /// <summary>Default cap of a generated export in bytes (512 MiB).</summary>
     public const long DefaultExportMaxBytes = 512L * 1024 * 1024;
