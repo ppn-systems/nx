@@ -33,6 +33,28 @@ internal sealed class RoomStateCache : IRoomMuteStore
     // Rooms the member added here (created or opened), which a reload that started earlier does not list yet.
     private readonly Dictionary<Guid, long> _added = [];
 
+    // Messages only this device holds, oldest first. They outlive every reload of the loaded rows.
+    private readonly List<KeptMessage> _kept = [];
+    private long _keptOrder;
+
+    // Which kept messages are on disk, and how many file bytes each takes there.
+    private readonly Dictionary<Guid, long> _persisted = [];
+
+    /// <summary>The largest file of a kept message that is written to disk; a larger one stays in memory only.</summary>
+    public const long MaxPersistedFileBytes = 10L * 1024 * 1024;
+
+    /// <summary>The most file bytes of all kept messages together that are written to disk.</summary>
+    public const long MaxPersistedTotalBytes = 50L * 1024 * 1024;
+
+    /// <summary>The clock that ends kept messages of disappearing rooms.</summary>
+    public TimeProvider Time { get; set; } = TimeProvider.System;
+
+    /// <summary>A message is held or changed, and should survive a restart.</summary>
+    public event Action<KeptMessage>? Held;
+
+    /// <summary>A message is no longer held.</summary>
+    public event Action<KeptMessage>? Released;
+
     /// <summary>Taken before a reload of the room list and handed to <see cref="Reconcile"/> with its result.</summary>
     public long Revision { get; private set; }
 
@@ -104,6 +126,15 @@ internal sealed class RoomStateCache : IRoomMuteStore
             _roomMessages[openRoomId] = open;
             _ = _loadedRooms.Add(openRoomId);
         }
+
+        // Kept rows are not part of the cache: every dropped timeline gets its own back.
+        foreach (KeptMessage entry in _kept)
+        {
+            if (open is null || entry.Message.RoomId != openRoomId)
+            {
+                this.AddKeptRow(entry);
+            }
+        }
     }
 
     /// <summary>Drops the cached timeline of one room, so that opening it loads it again.</summary>
@@ -112,6 +143,23 @@ internal sealed class RoomStateCache : IRoomMuteStore
         _ = _roomMessages.Remove(roomId);
         _ = _loadedRooms.Remove(roomId);
         _ = _pendingRows.Remove(roomId);
+        foreach (KeptMessage entry in _kept)
+        {
+            if (entry.Message.RoomId == roomId)
+            {
+                this.AddKeptRow(entry);
+            }
+        }
+    }
+
+    private void AddKeptRow(KeptMessage entry)
+    {
+        if (!_roomMessages.TryGetValue(entry.Message.RoomId, out List<ChatMessageItem>? list))
+        {
+            _roomMessages[entry.Message.RoomId] = list = [];
+        }
+
+        list.Add(entry.Row);
     }
 
     /// <summary>A copy of the cached rows, taken before they are loaded again.</summary>
@@ -141,6 +189,10 @@ internal sealed class RoomStateCache : IRoomMuteStore
             this.SetRoomMessages(roomId, loaded);
             return 0;
         }
+
+        // The page can bring the server's copy of a kept message; the loop below then puts it in the row's place.
+        this.DropKeptArrivedIn(loaded);
+        this.DropExpiredKept();
 
         List<ChatMessageItem> current = _roomMessages[roomId];
         HashSet<Guid> heldIds = [];
@@ -204,6 +256,215 @@ internal sealed class RoomStateCache : IRoomMuteStore
         _roomMessages[roomId] = next;
         return arrived;
     }
+
+    /// <summary>
+    /// Takes the result of a send. A message without an answer, or refused for a reason that can pass, is held here
+    /// and comes back flagged. <see langword="null"/> when the server's copy is in the room already.
+    /// </summary>
+    public ChatMessageItem? Settle(OutgoingMessage message, ChatMessageItem result)
+    {
+        // A held message is never lost to a later refusal: its text and file stay until the member removes them.
+        bool keep = result.DeliveryState == MessageDeliveryState.NotConfirmed
+            || (result.DeliveryState == MessageDeliveryState.Failed && (result.IsRefusalTransient || this.IsKept(message.ClientMessageId)));
+        if (!keep)
+        {
+            return result;
+        }
+
+        if (_roomMessages.TryGetValue(message.RoomId, out List<ChatMessageItem>? list)
+            && list.Exists(m => !m.IsKept && m.ClientMessageId == message.ClientMessageId))
+        {
+            return null;
+        }
+
+        ChatMessageItem row;
+        int idx = this.IndexOfKept(message.ClientMessageId);
+        if (idx < 0)
+        {
+            row = result with
+            {
+                MessageId = message.ClientMessageId,
+                ClientMessageId = message.ClientMessageId,
+                RoomSeq = 0,
+                IsKept = true,
+            };
+            int lifetime = this.FindRoom(message.RoomId)?.DisappearingSeconds ?? 0;
+            long expires = lifetime > 0 ? row.CreatedAtUtc.AddSeconds(lifetime).ToUnixTimeMilliseconds() : 0;
+            _kept.Add(new KeptMessage(message, row, ++_keptOrder, expires));
+            idx = _kept.Count - 1;
+        }
+        else
+        {
+            // Another attempt changes what became of the message, never what it says or when it was written.
+            row = _kept[idx].Row with { DeliveryState = result.DeliveryState, IsRefusalTransient = result.IsRefusalTransient };
+            _kept[idx] = _kept[idx] with { Row = row };
+        }
+
+        this.Persist(_kept[idx]);
+        return row;
+    }
+
+    /// <summary>
+    /// Takes back what was held when the application was closed. A send that was running then has no answer.
+    /// </summary>
+    public void Restore(IReadOnlyList<KeptMessage> kept)
+    {
+        foreach (KeptMessage entry in kept)
+        {
+            _keptOrder = Math.Max(_keptOrder, entry.Order);
+            Guid clientMessageId = entry.Message.ClientMessageId;
+            if (this.IsKept(clientMessageId))
+            {
+                continue;
+            }
+
+            if (this.HasExpired(entry))
+            {
+                this.Released?.Invoke(entry);
+                continue;
+            }
+
+            if (!_roomMessages.TryGetValue(entry.Message.RoomId, out List<ChatMessageItem>? list))
+            {
+                _roomMessages[entry.Message.RoomId] = list = [];
+            }
+
+            if (list.Exists(m => m.ClientMessageId == clientMessageId))
+            {
+                this.Released?.Invoke(entry);
+                continue;
+            }
+
+            KeptMessage restored = WithImageBytes(entry, entry.Message.File is { } file ? file.Data : null);
+            if (restored.Row.DeliveryState == MessageDeliveryState.Sending)
+            {
+                restored = restored with { Row = restored.Row with { DeliveryState = MessageDeliveryState.NotConfirmed } };
+            }
+
+            _persisted[clientMessageId] = restored.Message.File?.Data.LongLength ?? 0;
+            _kept.Add(restored);
+            list.Add(restored.Row);
+        }
+    }
+
+    public bool IsKept(Guid clientMessageId) => this.IndexOfKept(clientMessageId) >= 0;
+
+    public bool HasKept(Guid roomId) => _kept.Exists(k => k.Message.RoomId == roomId);
+
+    /// <summary>The room of a kept message, or <see cref="Guid.Empty"/>.</summary>
+    public Guid KeptRoomOf(Guid clientMessageId)
+        => this.IndexOfKept(clientMessageId) is int idx && idx >= 0 ? _kept[idx].Message.RoomId : Guid.Empty;
+
+    /// <summary>Marks a kept message as being sent. <see langword="false"/> when there is none or it is being sent already.</summary>
+    public bool TryBeginSendAgain(Guid clientMessageId, out OutgoingMessage? message)
+    {
+        this.DropExpiredKept();
+        int idx = this.IndexOfKept(clientMessageId);
+        if (idx < 0 || _kept[idx].Row.DeliveryState == MessageDeliveryState.Sending)
+        {
+            message = null;
+            return false;
+        }
+
+        message = _kept[idx].Message;
+        ChatMessageItem row = _kept[idx].Row with { DeliveryState = MessageDeliveryState.Sending };
+        _kept[idx] = _kept[idx] with { Row = row };
+        if (_roomMessages.TryGetValue(message.RoomId, out List<ChatMessageItem>? list))
+        {
+            int rowIdx = list.FindIndex(m => m.IsKept && m.ClientMessageId == clientMessageId);
+            if (rowIdx >= 0)
+            {
+                list[rowIdx] = row;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Drops every message held for a room whose history was cleared.</summary>
+    public void DropKept(Guid roomId) => this.Release(k => k.Message.RoomId == roomId);
+
+    private void DropKeptMessage(Guid clientMessageId) => this.Release(k => k.Message.ClientMessageId == clientMessageId);
+
+    private bool HasExpired(KeptMessage entry)
+        => entry.ExpiresAtUnixMs > 0 && entry.ExpiresAtUnixMs <= this.Time.GetUtcNow().ToUnixTimeMilliseconds();
+
+    // A kept message of a disappearing room ends when the stored one would.
+    private void DropExpiredKept()
+    {
+        foreach (KeptMessage entry in _kept.FindAll(this.HasExpired))
+        {
+            Guid clientMessageId = entry.Message.ClientMessageId;
+            if (_roomMessages.TryGetValue(entry.Message.RoomId, out List<ChatMessageItem>? list))
+            {
+                _ = list.RemoveAll(m => m.IsKept && m.ClientMessageId == clientMessageId);
+            }
+
+            this.DropKeptMessage(clientMessageId);
+        }
+    }
+
+    // Within the limits only. The preview's picture repeats the file, so it is not written twice.
+    private void Persist(KeptMessage entry)
+    {
+        Guid clientMessageId = entry.Message.ClientMessageId;
+        long size = entry.Message.File?.Data.LongLength ?? 0;
+        long others = 0;
+        foreach (KeyValuePair<Guid, long> pair in _persisted)
+        {
+            if (pair.Key != clientMessageId)
+            {
+                others += pair.Value;
+            }
+        }
+
+        if (size > MaxPersistedFileBytes || (size > 0 && others + size > MaxPersistedTotalBytes))
+        {
+            return;
+        }
+
+        _persisted[clientMessageId] = size;
+        this.Held?.Invoke(entry.Message.File is null ? entry : WithImageBytes(entry, null));
+    }
+
+    private static KeptMessage WithImageBytes(KeptMessage entry, byte[]? data)
+    {
+        ChatAttachmentPreview? Picture(ChatAttachmentPreview? preview)
+            => preview is { IsImage: true } && entry.Message.File is not null ? preview with { ImageBytes = data } : preview;
+
+        return entry with
+        {
+            Message = entry.Message with { Preview = Picture(entry.Message.Preview) },
+            Row = entry.Row with { Attachment = Picture(entry.Row.Attachment) },
+        };
+    }
+
+    private void DropKeptArrivedIn(IReadOnlyList<ChatMessageItem> rows)
+    {
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].ClientMessageId != Guid.Empty)
+            {
+                this.DropKeptMessage(rows[i].ClientMessageId);
+            }
+        }
+    }
+
+    private void Release(Predicate<KeptMessage> match)
+    {
+        for (int i = _kept.Count - 1; i >= 0; i--)
+        {
+            KeptMessage entry = _kept[i];
+            if (match(entry))
+            {
+                _kept.RemoveAt(i);
+                _ = _persisted.Remove(entry.Message.ClientMessageId);
+                this.Released?.Invoke(entry);
+            }
+        }
+    }
+
+    private int IndexOfKept(Guid clientMessageId) => _kept.FindIndex(k => k.Message.ClientMessageId == clientMessageId);
 
     /// <summary>Applies to <paramref name="rooms"/> what pushes changed after <paramref name="since"/>.</summary>
     public IReadOnlyList<ConversationRoomItem> Reconcile(IReadOnlyList<ConversationRoomItem> rooms, long since)
@@ -408,6 +669,7 @@ internal sealed class RoomStateCache : IRoomMuteStore
         _ = _roomMessages.Remove(roomId);
         _ = _loadedRooms.Remove(roomId);
         _ = _pendingRows.Remove(roomId);
+        this.DropKept(roomId);
     }
 
     public bool HasLoadedMessages(Guid roomId) => _loadedRooms.Contains(roomId);
@@ -428,6 +690,19 @@ internal sealed class RoomStateCache : IRoomMuteStore
         {
             // An empty replace of a loaded room is an explicit clear (history cleared): the carry-over dies with it.
             MergePending(next, carried);
+        }
+
+        // The loaded rows never decide what is held on this device, only whether the server has it by now.
+        _ = next.RemoveAll(static m => m.IsKept);
+        this.DropKeptArrivedIn(next);
+        this.DropExpiredKept();
+
+        foreach ((OutgoingMessage message, ChatMessageItem row, _, _) in _kept)
+        {
+            if (message.RoomId == roomId)
+            {
+                next.Add(row);
+            }
         }
 
         _roomMessages[roomId] = next;
@@ -486,6 +761,7 @@ internal sealed class RoomStateCache : IRoomMuteStore
             return false;
         }
 
+        this.DropKeptMessage(messageId);
         int removed = list.RemoveAll(m => m.MessageId == messageId);
         if (removed == 0)
         {
@@ -528,6 +804,12 @@ internal sealed class RoomStateCache : IRoomMuteStore
         bool isAtBottom,
         LocalizationService loc)
     {
+        // The server's row, or a final refusal, takes the place of the one held here.
+        if (!message.IsKept && message.ClientMessageId != Guid.Empty)
+        {
+            this.DropKeptMessage(message.ClientMessageId);
+        }
+
         if (!_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
         {
             list = [];
@@ -660,7 +942,13 @@ internal sealed class RoomStateCache : IRoomMuteStore
         }
 
         // Pushes are almost always the newest message: scan only the tail, never past an unsequenced item.
+        // Messages held on this device stay below what the server has.
         int i = list.Count;
+        while (i > 0 && list[i - 1].IsKept)
+        {
+            i--;
+        }
+
         while (i > 0 && list[i - 1].RoomSeq > message.RoomSeq)
         {
             i--;
@@ -689,9 +977,18 @@ internal sealed class RoomStateCache : IRoomMuteStore
         }
 
         bool added = false;
+
         for (int i = 0; i < older.Count; i++)
         {
             ChatMessageItem item = older[i];
+            if (item.ClientMessageId != Guid.Empty && this.IsKept(item.ClientMessageId))
+            {
+                // The original of a kept message, further back than the newest page: it takes the row's place.
+                this.DropKeptMessage(item.ClientMessageId);
+                _ = list.RemoveAll(m => m.IsKept && m.ClientMessageId == item.ClientMessageId);
+                added = true;
+            }
+
             if (list.Exists(m => m.MessageId == item.MessageId))
             {
                 continue;

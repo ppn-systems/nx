@@ -19,6 +19,10 @@ internal sealed class MessageRowActions(
 
     public bool CanOpenSenderProfile => openMemberProfile is not null;
 
+    public Task SendAgainAsync(MessageEntryViewModel row) => timeline.SendAgainAsync(row.Message.ClientMessageId);
+
+    public void RemoveUnsent(MessageEntryViewModel row) => timeline.RemoveUnsent(row.Model.Rights.RoomId, row.Message.ClientMessageId);
+
     public void Reply(MessageEntryViewModel row)
         => timeline.StartQuoteReply(
             row.MessageId,

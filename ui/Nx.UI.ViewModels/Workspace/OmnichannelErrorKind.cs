@@ -6,7 +6,6 @@ namespace Nx.UI.ViewModels.Workspace;
 /// <summary>What an omnichannel action was doing when the server refused it; picks the error line.</summary>
 internal enum OmnichannelErrorKind
 {
-    General,
     QuickReply,
     Tag,
     Contact,

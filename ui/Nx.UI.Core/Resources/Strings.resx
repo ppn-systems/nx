@@ -1782,6 +1782,18 @@
   <data name="DeliveryPillSendingLabel" xml:space="preserve">
     <value>Đang gửi</value>
   </data>
+  <data name="DeliveryPillNotConfirmedLabel" xml:space="preserve">
+    <value>Chưa xác nhận đã gửi</value>
+  </data>
+  <data name="DeliveryPillFailedLabel" xml:space="preserve">
+    <value>Gửi thất bại</value>
+  </data>
+  <data name="MessageActionSendAgain" xml:space="preserve">
+    <value>Gửi lại</value>
+  </data>
+  <data name="MessageActionRemoveUnsent" xml:space="preserve">
+    <value>Xóa</value>
+  </data>
   <data name="DeliveryPillPartiallySentLabel" xml:space="preserve">
     <value>Gửi một phần</value>
   </data>

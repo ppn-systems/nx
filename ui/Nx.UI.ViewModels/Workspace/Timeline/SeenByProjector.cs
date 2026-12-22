@@ -76,7 +76,7 @@ public static class SeenByProjector
         for (int i = messages.Count - 1; i >= 0; i--)
         {
             ChatMessageItem candidate = messages[i];
-            if (!candidate.IsSystem && candidate.IsMine && !candidate.IsInternalNote)
+            if (!candidate.IsSystem && !candidate.IsKept && candidate.IsMine && !candidate.IsInternalNote)
             {
                 return candidate;
             }

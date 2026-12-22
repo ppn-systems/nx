@@ -89,6 +89,15 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// <summary>Saves a draft; <see langword="null"/>, or blank text without a quote reply, deletes it.</summary>
     Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default);
 
+    /// <summary>Loads the messages only this device holds, lowest <see cref="KeptMessage.Order"/> first.</summary>
+    Task<IReadOnlyList<KeptMessage>> LoadKeptMessagesAsync(CancellationToken ct = default);
+
+    /// <summary>Saves a kept message, replacing the one with the same room and client message id.</summary>
+    Task SaveKeptMessageAsync(KeptMessage kept, CancellationToken ct = default);
+
+    /// <summary>Deletes a kept message. Removing its room deletes it too.</summary>
+    Task RemoveKeptMessageAsync(Guid roomId, Guid clientMessageId, CancellationToken ct = default);
+
     /// <summary>Loads local paths of saved attachments keyed by message id.</summary>
     Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default);
 
