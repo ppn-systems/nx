@@ -2,14 +2,21 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.Input;
+using Nx.UI.Components.Controls;
 using Nx.UI.Components.Media;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests.Timeline;
@@ -147,6 +154,149 @@ public sealed class ThumbnailDecodingTests
                 return true;
             },
             CancellationToken.None).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(2000, 200, 2000, 200)]
+    [InlineData(1200, 300, 1024, 256)]
+    [InlineData(200, 2000, 200, 2000)]
+    [InlineData(1000, 4000, 256, 1024)]
+    [InlineData(1000, 1000, 256, 256)]
+    public async Task FillingThumbnail_CoversTheTileWithoutScalingUp(int width, int height, int decodedWidth, int decodedHeight)
+    {
+        PixelSize decoded = await DecodedSizeAsync(width, height, Stretch.UniformToFill).ConfigureAwait(true);
+
+        Assert.Equal(new PixelSize(decodedWidth, decodedHeight), decoded);
+    }
+
+    [Theory]
+    [InlineData(8000, 500)]
+    [InlineData(500, 30000)]
+    public async Task FillingThumbnail_ExtremeShape_StaysWithinThePixelLimit(int width, int height)
+    {
+        PixelSize decoded = await DecodedSizeAsync(width, height, Stretch.UniformToFill).ConfigureAwait(true);
+
+        long pixels = (long)decoded.Width * decoded.Height;
+        Assert.InRange(pixels, ThumbnailDecoder.MaxFillPixels * 9 / 10, ThumbnailDecoder.MaxFillPixels);
+    }
+
+    [Fact]
+    public async Task ShapeThatNoWidthCanBound_IsUnreadable()
+    {
+        _ = await SharedHeadlessSession.Instance.Dispatch(
+            static () =>
+            {
+                byte[] strip = Png(8, 8);
+                WriteBigEndian(strip, 16, 1);
+                WriteBigEndian(strip, 20, 2_000_000);
+
+                Assert.Equal(0, ThumbnailDecoder.FillWidth(1, 2_000_000, 256));
+                Assert.Null(ThumbnailDecoder.TryDecodeToWidth(strip, 0, out bool unreadable));
+                Assert.True(unreadable);
+
+                // Wide: the scaled height would be zero.
+                Assert.Null(ThumbnailDecoder.TryDecodeToWidth(Png(3000, 1), 256, out unreadable));
+                Assert.True(unreadable);
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Cache_KeepsTheFittingAndTheFillingSizeOfOneObjectApart()
+    {
+        Guid objectId = Guid.NewGuid();
+
+        PixelSize fitting = await DecodedSizeAsync(1200, 300, Stretch.Uniform, objectId).ConfigureAwait(true);
+        PixelSize filling = await DecodedSizeAsync(1200, 300, Stretch.UniformToFill, objectId).ConfigureAwait(true);
+        PixelSize fittingAgain = await DecodedSizeAsync(1200, 300, Stretch.Uniform, objectId).ConfigureAwait(true);
+
+        Assert.Equal(new PixelSize(256, 64), fitting);
+        Assert.Equal(new PixelSize(1024, 256), filling);
+        Assert.Equal(fitting, fittingAgain);
+    }
+
+    [Theory]
+    [InlineData(typeof(OutOfMemoryException))]
+    [InlineData(typeof(InvalidOperationException))]
+    public async Task ResourceFailure_IsNotRecorded_AndALaterAttachDecodes(Type failure)
+    {
+        _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                byte[] png = Png(8, 8);
+                TaskCompletionSource attempted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                List<byte[]> reported = [];
+                ThumbnailImage image = new()
+                {
+                    DecodeFailedCommand = new RelayCommand<byte[]>(b => reported.Add(b!)),
+                    Codec = (_, _) =>
+                    {
+                        attempted.SetResult();
+                        throw (Exception)Activator.CreateInstance(failure)!;
+                    },
+                };
+                Border tile = new() { Child = image };
+                Window window = new() { Content = tile };
+                window.Show();
+                try
+                {
+                    image.Bytes = png;
+                    await attempted.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+                    // Positive control: a later, broken payload is reported, so the failed decode has had its turn.
+                    image.Codec = static (_, _) => throw new ArgumentException("broken");
+                    byte[] broken = Png(9, 9);
+                    ThumbnailImage other = new() { Codec = image.Codec };
+                    tile.Child = other;
+                    other.Bytes = broken;
+                    await WaitAsync(() => UndecodableImages.Contains(broken)).ConfigureAwait(true);
+
+                    Assert.False(UndecodableImages.Contains(png));
+                    Assert.Empty(reported);
+
+                    image.Codec = null;
+                    tile.Child = image;
+                    await WaitAsync(() => image.Source is not null).ConfigureAwait(true);
+                }
+                finally
+                {
+                    window.Close();
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    private static Task<PixelSize> DecodedSizeAsync(int width, int height, Stretch stretch, Guid objectId = default)
+        => SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                ThumbnailImage image = new() { Stretch = stretch, ObjectId = objectId };
+                Window window = new() { Content = new Border { Width = 84, Height = 84, Child = image } };
+                window.Show();
+                try
+                {
+                    image.Bytes = Png(width, height);
+                    await WaitAsync(() => image.Source is not null).ConfigureAwait(true);
+                    return ((Bitmap)image.Source!).PixelSize;
+                }
+                finally
+                {
+                    window.Close();
+                }
+            },
+            CancellationToken.None);
+
+    private static async Task WaitAsync(Func<bool> condition)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
+        while (!condition())
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(10, timeout.Token).ConfigureAwait(true);
+        }
     }
 
     private static void WriteBigEndian(byte[] b, int offset, int value)
