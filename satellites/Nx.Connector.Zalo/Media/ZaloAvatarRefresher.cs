@@ -137,7 +137,7 @@ internal sealed class ZaloAvatarRefresher
         {
             // One loop serves every account, so only shutdown may leave it: a database outage, a bad provider answer or an inner timeout
             // fails this check alone. Only the type is logged, because the text can carry a URL or personal data.
-            _logger.AvatarStoreFailed(job.ChannelAccountId, ex.GetType().Name);
+            _logger.AvatarStoreFailed(job.ChannelAccountId, ErrorDescription.Of(ex));
             outcome = "failed";
         }
 
