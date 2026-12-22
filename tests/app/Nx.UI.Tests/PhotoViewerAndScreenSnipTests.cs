@@ -12,6 +12,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
+using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Styling;
@@ -410,21 +411,29 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
                         Assert.Equal("Z", shell.ActiveWorkspace.ActiveRoomChannelBadge);
-                        Assert.True(shell.ActiveWorkspace.ActiveRoomHasZaloIdentity);
-                        Assert.True(shell.ActiveWorkspace.ActiveRoomHasFacebookIdentity);
 
                         ConversationTimelineView timeline = view.GetVisualDescendants().OfType<ConversationTimelineView>().First();
                         AvatarBadgeControl headerAvatar = timeline.GetVisualDescendants().OfType<AvatarBadgeControl>().First();
                         Assert.True(headerAvatar.HasChannelBadgeImage);
                         Assert.NotNull(headerAvatar.ChannelBadgeBitmap);
 
+                        ChannelLogoControl headerLogo = timeline.GetVisualDescendants().OfType<ChannelLogoControl>().Single();
+                        Assert.True(headerLogo.IsVisible);
+                        Assert.Equal("Z", headerLogo.BadgeText);
+
+                        ConversationDetailsView details = view.GetVisualDescendants().OfType<ConversationDetailsView>().First();
+                        string zaloName = shell.L.Get("ChannelNameZaloPersonal");
+                        Assert.Equal(zaloName, shell.ActiveWorkspace.DetailsLinkedChannels);
+                        Assert.Contains(details.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == zaloName);
+
                         ConversationListItemViewModel fbConv = shell.ActiveWorkspace.Conversations.First(static c => c.ChannelBadgeText == "M");
                         await shell.ActiveWorkspace.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
                         AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
                         Assert.Equal("M", shell.ActiveWorkspace.ActiveRoomChannelBadge);
-                        Assert.False(shell.ActiveWorkspace.ActiveRoomHasZaloIdentity);
-                        Assert.True(shell.ActiveWorkspace.ActiveRoomHasFacebookIdentity);
+                        Assert.True(headerLogo.IsVisible);
+                        Assert.Equal("M", headerLogo.BadgeText);
+                        Assert.Equal(shell.L.Get("ChannelNameFacebookPage"), shell.ActiveWorkspace.DetailsLinkedChannels);
                         Assert.True(headerAvatar.HasChannelBadgeImage);
                         Assert.NotNull(headerAvatar.ChannelBadgeBitmap);
                     }

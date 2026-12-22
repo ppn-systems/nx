@@ -470,7 +470,6 @@ internal static class ShowcaseSeedCatalog
             AssigneeMemberIds = [meId, minhAnhId],
             AssigneeName = "Nguyễn Văn Đạt, Nguyễn Minh Anh",
             CustomerHandle = "Zalo: 0909 882 xxx",
-            LinkedChannelsSummary = "Zalo Cá nhân + Facebook Messenger",
         };
         members[omniZaloId] = [teamMembers[0], teamMembers[1]];
         messages[omniZaloId] =
@@ -532,7 +531,6 @@ internal static class ShowcaseSeedCatalog
             AssigneeMemberIds = [minhAnhId],
             AssigneeName = "Nguyễn Minh Anh",
             CustomerHandle = "FB Page: PPN Systems",
-            LinkedChannelsSummary = "Facebook Messenger",
             MessengerWindowStatus = "Còn 23 giờ phản hồi tiêu chuẩn",
         };
         members[omniFbId] = [teamMembers[0]];
