@@ -64,7 +64,7 @@ public sealed class MemberLockDialog
 
         this.ErrorKey = null;
         MemberDialogOutcome outcome = await _gate
-            .SendAsync(_members, c => c.SetMemberDisabledAsync(target.MemberId, disable, ct), "MemberAdmin_Error_LastOwner")
+            .SendAsync(_members, c => c.SetMemberDisabledAsync(target.MemberId, disable, ct), "MemberAdmin_Error_LastOwner", ct)
             .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)

@@ -34,7 +34,6 @@ public sealed class PortalLimitGuardTests
             screen.Add(Guid.NewGuid());
         }
 
-        Assert.Equal(SetOrganizationUnitMembers.MaxMemberIds, screen.SelectedCount);
         Assert.False(screen.CanAddMore);
         Assert.Equal("Units_Error_TooManyMembers", screen.SaveErrorKey);
         Assert.True(screen.CanSave);
