@@ -26,7 +26,7 @@ namespace Nx.UI.Tests;
 public sealed class MobileZaloLayoutTests
 {
     [Fact]
-    public async Task MobileBottomTabBar_SwitchesAllFourTabs_AndRendersContactsPillsAndMeHub()
+    public async Task MobileBottomTabBar_SwitchesAllFourTabs_AndRendersContactsTabsAndMeHub()
     {
         HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
 

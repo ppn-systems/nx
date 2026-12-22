@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -82,6 +83,7 @@ public sealed partial class ContactsViewModel : ObservableObject
             this.RespondFriendRequestCoreAsync,
             this.CancelFriendRequestCoreAsync,
             this.RespondRoomInvitationCoreAsync);
+        this.Requests.PropertyChanged += this.OnRequestsPropertyChanged;
     }
 
     /// <summary>Localized resource accessor.</summary>
@@ -105,6 +107,7 @@ public sealed partial class ContactsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsGroupsTab))]
     [NotifyPropertyChangedFor(nameof(IsFriendRequestsTab))]
     [NotifyPropertyChangedFor(nameof(IsGroupInvitationsTab))]
+    [NotifyPropertyChangedFor(nameof(IsSearchableTab))]
     [NotifyPropertyChangedFor(nameof(ActiveTabTitle))]
     public partial ContactsSubTab ActiveSubTab { get; set; } = ContactsSubTab.FriendsList;
 
@@ -118,7 +121,7 @@ public sealed partial class ContactsViewModel : ObservableObject
     public bool HasAnyPendingInvites => this.PendingTotalCount > 0;
 
     /// <summary>Formatted badge text for pending contacts requests/invitations.</summary>
-    public string PendingTotalBadgeText => this.PendingTotalCount > 99 ? "99+" : this.PendingTotalCount.ToString(CultureInfo.InvariantCulture);
+    public string PendingTotalBadgeText => FormatBadge(this.PendingTotalCount);
 
     /// <summary>True when Friends list tab is active.</summary>
     public bool IsFriendsTab => this.ActiveSubTab == ContactsSubTab.FriendsList;
@@ -131,6 +134,23 @@ public sealed partial class ContactsViewModel : ObservableObject
 
     /// <summary>True when Group invitations tab is active.</summary>
     public bool IsGroupInvitationsTab => this.ActiveSubTab == ContactsSubTab.GroupInvitations;
+
+    /// <summary>True when the active tab has a list that the compact header search box filters.</summary>
+    public bool IsSearchableTab => this.IsFriendsTab || this.IsGroupsTab;
+
+    /// <summary>Compact tab badge text for incoming friend requests.</summary>
+    public string FriendRequestsBadgeText => FormatBadge(this.Requests.IncomingRequestsCount);
+
+    /// <summary>Compact tab badge text for group invitations.</summary>
+    public string GroupInvitationsBadgeText => FormatBadge(this.Requests.GroupInvitationsCount);
+
+    /// <summary>Accessible name of the friend-requests tab, with the pending count when there is one.</summary>
+    public string FriendRequestsAccessibleName
+        => this.FormatAccessibleName(_loc.ContactsNavFriendRequests, this.Requests.IncomingRequestsCount);
+
+    /// <summary>Accessible name of the group-invitations tab, with the pending count when there is one.</summary>
+    public string GroupInvitationsAccessibleName
+        => this.FormatAccessibleName(_loc.ContactsNavGroupInvitations, this.Requests.GroupInvitationsCount);
 
     /// <summary>Localized title for the active Contacts sub-tab header.</summary>
     public string ActiveTabTitle => this.ActiveSubTab switch
@@ -164,6 +184,8 @@ public sealed partial class ContactsViewModel : ObservableObject
         this.Requests.Rebuild();
 
         this.OnPropertyChanged(nameof(this.ActiveTabTitle));
+        this.OnPropertyChanged(nameof(this.FriendRequestsAccessibleName));
+        this.OnPropertyChanged(nameof(this.GroupInvitationsAccessibleName));
     }
 
     /// <summary>Returns <see langword="true"/> when <paramref name="memberId"/> is an accepted friend.</summary>
@@ -183,6 +205,26 @@ public sealed partial class ContactsViewModel : ObservableObject
         }
 
         return this.Requests.FindPendingRelationship(memberId);
+    }
+
+    private static string FormatBadge(int count)
+        => count > 99 ? "99+" : count.ToString(CultureInfo.InvariantCulture);
+
+    private string FormatAccessibleName(string label, int count)
+        => count > 0 ? _loc.Format("ContactsTabPendingFormat", label, count) : label;
+
+    private void OnRequestsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ContactRequestsViewModel.IncomingRequestsCount))
+        {
+            this.OnPropertyChanged(nameof(this.FriendRequestsBadgeText));
+            this.OnPropertyChanged(nameof(this.FriendRequestsAccessibleName));
+        }
+        else if (e.PropertyName == nameof(ContactRequestsViewModel.GroupInvitationsCount))
+        {
+            this.OnPropertyChanged(nameof(this.GroupInvitationsBadgeText));
+            this.OnPropertyChanged(nameof(this.GroupInvitationsAccessibleName));
+        }
     }
 
     [RelayCommand]
