@@ -1,0 +1,20 @@
+<Button xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+        xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+        x:Class="Nx.UI.Components.Controls.RoomInfoButton"
+        x:DataType="vm:WorkspaceViewModel"
+        Command="{Binding HeaderEditOrProfileCommand}">
+    <!-- The command does a different thing per kind of room, and so does the name. -->
+    <AutomationProperties.Name>
+        <MultiBinding Converter="{x:Static controls:RoomInfoButton.ActionName}">
+            <Binding Path="Room.IsOmnichannelRoom" />
+            <Binding Path="Room.IsGroupOrChannel" />
+            <Binding Path="Room.CanEditActiveRoomInfo" />
+            <Binding Path="Room.ActiveRoomTitle" />
+            <Binding Path="L.EditCustomerInfoButton" />
+            <Binding Path="L.QuickActionViewProfileLabel" />
+            <Binding Path="L.EditRoomInfoButton" />
+        </MultiBinding>
+    </AutomationProperties.Name>
+</Button>

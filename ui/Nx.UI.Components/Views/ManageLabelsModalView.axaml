@@ -3,6 +3,7 @@
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views"
              x:Class="Nx.UI.Components.Views.ManageLabelsModalView"
              x:DataType="conversations:ConversationLabelManagerViewModel">
     <Border Background="{DynamicResource Nx.SurfaceRaised}"
@@ -225,9 +226,16 @@
                                                                         CornerRadius="7"
                                                                         Classes.selected="{Binding IsSelected}">
                                                                     <AutomationProperties.Name>
-                                                                        <MultiBinding StringFormat="{}{0}: {1}">
-                                                                            <Binding Path="$parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).L.LabelColorOption" />
+                                                                        <MultiBinding Converter="{x:Static views:ManageLabelsModalView.ColorName}">
                                                                             <Binding Path="ColorIndex" />
+                                                                            <Binding Path="$parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).L.LabelColorRed" />
+                                                                            <Binding Path="$parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).L.LabelColorPurple" />
+                                                                            <Binding Path="$parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).L.LabelColorTeal" />
+                                                                            <Binding Path="$parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).L.LabelColorBlue" />
+                                                                            <Binding Path="$parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).L.LabelColorOrange" />
+                                                                            <Binding Path="$parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).L.LabelColorGreen" />
+                                                                            <Binding Path="$parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).L.LabelColorPink" />
+                                                                            <Binding Path="$parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).L.LabelColorIndigo" />
                                                                         </MultiBinding>
                                                                     </AutomationProperties.Name>
                                                                     <Button.Styles>

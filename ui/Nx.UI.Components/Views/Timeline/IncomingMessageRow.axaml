@@ -3,6 +3,8 @@
         xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
         xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
         xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline"
+        xmlns:views="clr-namespace:Nx.UI.Components.Views"
+        xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
         x:Class="Nx.UI.Components.Views.Timeline.IncomingMessageRow"
         x:DataType="timeline:MessageEntryViewModel"
         Margin="0,2"
@@ -25,7 +27,7 @@
                 Background="Transparent">
             <AutomationProperties.Name>
                 <MultiBinding StringFormat="{}{0}: {1}">
-                    <Binding Path="ViewDetailsActionLabel" />
+                    <Binding Path="$parent[views:ConversationTimelineView].((vm:WorkspaceViewModel)DataContext).L.QuickActionViewProfileLabel" />
                     <Binding Path="SenderName" />
                 </MultiBinding>
             </AutomationProperties.Name>

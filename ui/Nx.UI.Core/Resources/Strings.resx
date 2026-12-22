@@ -2436,9 +2436,6 @@
   <data name="LabelColorButton" xml:space="preserve">
     <value>Chọn màu nhãn</value>
   </data>
-  <data name="LabelColorOption" xml:space="preserve">
-    <value>Màu</value>
-  </data>
   <data name="SectionExpandedState" xml:space="preserve">
     <value>Đang mở</value>
   </data>
@@ -2481,7 +2478,37 @@
   <data name="JumpToPinnedButton" xml:space="preserve">
     <value>Đến tin nhắn đã ghim</value>
   </data>
-  <data name="OpenRoomInfoButton" xml:space="preserve">
-    <value>Xem thông tin cuộc trò chuyện</value>
+  <data name="EditCustomerInfoButton" xml:space="preserve">
+    <value>Sửa thông tin khách hàng</value>
+  </data>
+  <data name="SelectedState" xml:space="preserve">
+    <value>Đã chọn</value>
+  </data>
+  <data name="NotSelectedState" xml:space="preserve">
+    <value>Chưa chọn</value>
+  </data>
+  <data name="LabelColorRed" xml:space="preserve">
+    <value>Đỏ</value>
+  </data>
+  <data name="LabelColorPurple" xml:space="preserve">
+    <value>Tím</value>
+  </data>
+  <data name="LabelColorTeal" xml:space="preserve">
+    <value>Xanh ngọc</value>
+  </data>
+  <data name="LabelColorBlue" xml:space="preserve">
+    <value>Xanh dương</value>
+  </data>
+  <data name="LabelColorOrange" xml:space="preserve">
+    <value>Cam</value>
+  </data>
+  <data name="LabelColorGreen" xml:space="preserve">
+    <value>Xanh lá</value>
+  </data>
+  <data name="LabelColorPink" xml:space="preserve">
+    <value>Hồng</value>
+  </data>
+  <data name="LabelColorIndigo" xml:space="preserve">
+    <value>Chàm</value>
   </data>
 </root>

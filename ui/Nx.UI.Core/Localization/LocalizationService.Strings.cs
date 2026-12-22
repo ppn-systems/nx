@@ -1960,9 +1960,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized automation name or state: choose label color.</summary>
     public string LabelColorButton => this.Get(nameof(this.LabelColorButton));
 
-    /// <summary>Localized automation name or state: color.</summary>
-    public string LabelColorOption => this.Get(nameof(this.LabelColorOption));
-
     /// <summary>Localized automation name or state: expanded.</summary>
     public string SectionExpandedState => this.Get(nameof(this.SectionExpandedState));
 
@@ -2005,6 +2002,36 @@ public sealed partial class LocalizationService
     /// <summary>Localized automation name: go to pinned message.</summary>
     public string JumpToPinnedButton => this.Get(nameof(this.JumpToPinnedButton));
 
-    /// <summary>Localized automation name: view conversation info.</summary>
-    public string OpenRoomInfoButton => this.Get(nameof(this.OpenRoomInfoButton));
+    /// <summary>Localized automation name or state: edit customer info.</summary>
+    public string EditCustomerInfoButton => this.Get(nameof(this.EditCustomerInfoButton));
+
+    /// <summary>Localized automation name or state: selected.</summary>
+    public string SelectedState => this.Get(nameof(this.SelectedState));
+
+    /// <summary>Localized automation name or state: not selected.</summary>
+    public string NotSelectedState => this.Get(nameof(this.NotSelectedState));
+
+    /// <summary>Localized automation name or state: red.</summary>
+    public string LabelColorRed => this.Get(nameof(this.LabelColorRed));
+
+    /// <summary>Localized automation name or state: purple.</summary>
+    public string LabelColorPurple => this.Get(nameof(this.LabelColorPurple));
+
+    /// <summary>Localized automation name or state: teal.</summary>
+    public string LabelColorTeal => this.Get(nameof(this.LabelColorTeal));
+
+    /// <summary>Localized automation name or state: blue.</summary>
+    public string LabelColorBlue => this.Get(nameof(this.LabelColorBlue));
+
+    /// <summary>Localized automation name or state: orange.</summary>
+    public string LabelColorOrange => this.Get(nameof(this.LabelColorOrange));
+
+    /// <summary>Localized automation name or state: green.</summary>
+    public string LabelColorGreen => this.Get(nameof(this.LabelColorGreen));
+
+    /// <summary>Localized automation name or state: pink.</summary>
+    public string LabelColorPink => this.Get(nameof(this.LabelColorPink));
+
+    /// <summary>Localized automation name or state: indigo.</summary>
+    public string LabelColorIndigo => this.Get(nameof(this.LabelColorIndigo));
 }

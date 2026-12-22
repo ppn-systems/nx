@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -66,6 +67,27 @@ public sealed class SharedMediaMultiSelectHeadlessTests
             Assert.True(check.IsChecked);
             Assert.Equal(1, vm.MessageTimeline.SharedMedia.SelectedCount);
             Assert.Equal("Đã chọn 1", Assert.Single(Visible<TextBlock>(view, "MediaSelectionCount")).Text);
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SelectToggle_InAList_SaysTheActionTheFileAndWhetherItIsSelected(bool links)
+        => await RunAsync((vm, view) =>
+        {
+            (links ? vm.Room.DetailsDrawer.OpenLinksCommand : vm.Room.DetailsDrawer.OpenFilesCommand).Execute(null);
+            vm.MessageTimeline.SharedMedia.EnterSelectionCommand.Execute(null);
+            Pump();
+            Button toggle = Visible<Button>(view, "MediaItemSelectToggle").First();
+            SharedMediaEntryViewModel entry = Assert.IsType<SharedMediaEntryViewModel>(toggle.DataContext);
+            AutomationPeer peer = ControlAutomationPeer.CreatePeerForElement(toggle);
+            Assert.Equal($"{vm.L.MediaSelectButton}: {entry.FileName}", peer.GetName());
+            Assert.Equal(vm.L.NotSelectedState, peer.GetItemStatus());
+
+            toggle.Command!.Execute(null);
+            Pump();
+
+            Assert.Equal(vm.L.SelectedState, peer.GetItemStatus());
         });
 
     [Fact]

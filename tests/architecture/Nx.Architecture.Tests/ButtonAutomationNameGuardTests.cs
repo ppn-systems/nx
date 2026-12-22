@@ -40,12 +40,14 @@ public sealed class ButtonAutomationNameGuardTests
         Assert.True(views.Count > 20, "The guard found no views to read.");
         Assert.True(
             unnamed.Count == 0,
-            "These buttons have no readable text. Give each AutomationProperties.Name (the text of its tooltip where it has one):\n"
+            "These buttons have no readable text, or rename a type that names itself. Give each AutomationProperties.Name (the text of its tooltip where it has one):\n"
             + string.Join('\n', unnamed));
     }
 
     [Theory]
     [InlineData("<Button><PathIcon /></Button>", true)]
+    [InlineData("<Button AutomationProperties.Name=\"\"><PathIcon /></Button>", true)]
+    [InlineData("<Button AutomationProperties.Name=\" \" Content=\"{Binding L.Close}\" />", true)]
     [InlineData("<Button ToolTip.Tip=\"{Binding L.Close}\"><PathIcon /></Button>", true)]
     [InlineData("<ToggleSwitch OnContent=\"\" />", true)]
     [InlineData("<Button><TextBlock Text=\"B\" /></Button>", true)]
@@ -69,10 +71,10 @@ public sealed class ButtonAutomationNameGuardTests
         [
             Parse("named.axaml", string.Format(System.Globalization.CultureInfo.InvariantCulture, Root, "Named", " AutomationProperties.Name=\"{Binding Title}\"")),
             Parse("bare.axaml", string.Format(System.Globalization.CultureInfo.InvariantCulture, Root, "Bare", string.Empty)),
-            Parse("use.axaml", "<Panel>\n<Named />\n<Bare />\n</Panel>"),
+            Parse("use.axaml", "<Panel>\n<Named />\n<Bare />\n<Named AutomationProperties.Name=\"{Binding File}\" />\n</Panel>"),
         ]);
 
-        Assert.Equal(["use.axaml:3 Bare"], unnamed);
+        Assert.Equal(["use.axaml:3 Bare", "use.axaml:4 Named"], unnamed);
     }
 
     private static List<string> Unnamed(IReadOnlyList<(string File, XDocument Document)> views)
@@ -104,8 +106,14 @@ public sealed class ButtonAutomationNameGuardTests
             foreach (XElement element in document.Descendants())
             {
                 string type = element.Name.LocalName;
-                if (!types.Contains(type) || namedTypes.Contains(type) || customRoots.Contains(element)
-                    || HasName(element) || HasReadableText(element))
+                if (!types.Contains(type) || customRoots.Contains(element))
+                {
+                    continue;
+                }
+
+                // A type that names itself is not renamed where it is used: the override would hide what it says.
+                bool named = namedTypes.Contains(type) ? !SetsName(element) : HasName(element) || (!SetsName(element) && HasReadableText(element));
+                if (named)
                 {
                     continue;
                 }
@@ -117,8 +125,12 @@ public sealed class ButtonAutomationNameGuardTests
         return unnamed;
     }
 
-    private static bool HasName(XElement element)
+    private static bool SetsName(XElement element)
         => element.Attribute(Name) is not null || element.Elements().Any(static e => e.Name.LocalName == Name);
+
+    private static bool HasName(XElement element)
+        => !string.IsNullOrWhiteSpace(element.Attribute(Name)?.Value)
+            || element.Elements().Any(static e => e.Name.LocalName == Name && e.HasElements);
 
     // Readable: a bound string or a word. A single glyph, or content that only a template can turn into text, is not.
     private static bool HasReadableText(XElement button)

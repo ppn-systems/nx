@@ -2436,9 +2436,6 @@
   <data name="LabelColorButton" xml:space="preserve">
     <value>Choose label color</value>
   </data>
-  <data name="LabelColorOption" xml:space="preserve">
-    <value>Color</value>
-  </data>
   <data name="SectionExpandedState" xml:space="preserve">
     <value>Expanded</value>
   </data>
@@ -2481,7 +2478,37 @@
   <data name="JumpToPinnedButton" xml:space="preserve">
     <value>Go to pinned message</value>
   </data>
-  <data name="OpenRoomInfoButton" xml:space="preserve">
-    <value>View conversation info</value>
+  <data name="EditCustomerInfoButton" xml:space="preserve">
+    <value>Edit customer info</value>
+  </data>
+  <data name="SelectedState" xml:space="preserve">
+    <value>Selected</value>
+  </data>
+  <data name="NotSelectedState" xml:space="preserve">
+    <value>Not selected</value>
+  </data>
+  <data name="LabelColorRed" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="LabelColorPurple" xml:space="preserve">
+    <value>Purple</value>
+  </data>
+  <data name="LabelColorTeal" xml:space="preserve">
+    <value>Teal</value>
+  </data>
+  <data name="LabelColorBlue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="LabelColorOrange" xml:space="preserve">
+    <value>Orange</value>
+  </data>
+  <data name="LabelColorGreen" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="LabelColorPink" xml:space="preserve">
+    <value>Pink</value>
+  </data>
+  <data name="LabelColorIndigo" xml:space="preserve">
+    <value>Indigo</value>
   </data>
 </root>

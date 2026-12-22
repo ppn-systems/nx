@@ -27,13 +27,12 @@
                 <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}" Width="20" Height="20" />
             </Button>
 
-            <Button AutomationProperties.Name="{Binding L.OpenRoomInfoButton}" Grid.Column="1"
-                    IsVisible="{Binding !Navigation.IsCompactLayout}"
-                    Command="{Binding HeaderEditOrProfileCommand}"
-                    Padding="0"
-                    Margin="0,0,12,0"
-                    CornerRadius="999"
-                    Background="Transparent">
+            <controls:RoomInfoButton Grid.Column="1"
+                                     IsVisible="{Binding !Navigation.IsCompactLayout}"
+                                     Padding="0"
+                                     Margin="0,0,12,0"
+                                     CornerRadius="999"
+                                     Background="Transparent">
                 <controls:AvatarBadgeControl Initials="{Binding Room.ActiveRoomInitials}"
                                              ColorIndex="{Binding Room.ActiveRoomColorIndex}"
                                              ImageBytes="{Binding Room.ActiveRoomAvatarBytes}"
@@ -41,7 +40,7 @@
                                              ChannelBadgeText="{Binding Room.ActiveRoomChannelBadge}"
                                              AvatarSize="38"
                                              InitialsFontSize="13" />
-            </Button>
+            </controls:RoomInfoButton>
 
             <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
                 <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left" ColumnSpacing="6">
@@ -52,19 +51,18 @@
                                TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button AutomationProperties.Name="{Binding L.EditRoomInfoButton}" Grid.Column="1"
-                            Command="{Binding HeaderEditOrProfileCommand}"
-                            IsVisible="{Binding Room.CanEditActiveRoomInfo}"
-                            Width="24"
-                            Height="24"
-                            Padding="0"
-                            CornerRadius="6"
-                            Background="Transparent">
+                    <controls:RoomInfoButton Grid.Column="1"
+                                             IsVisible="{Binding Room.CanEditActiveRoomInfo}"
+                                             Width="24"
+                                             Height="24"
+                                             Padding="0"
+                                             CornerRadius="6"
+                                             Background="Transparent">
                         <PathIcon Data="{DynamicResource Nx.Icon.Edit}"
                                   Width="12"
                                   Height="12"
                                   Foreground="{DynamicResource Nx.TextMuted}" />
-                    </Button>
+                    </controls:RoomInfoButton>
                 </Grid>
                 <Grid ColumnDefinitions="Auto,Auto,*,Auto" HorizontalAlignment="Left" ColumnSpacing="5">
                     <controls:ChannelLogoControl Grid.Column="0"

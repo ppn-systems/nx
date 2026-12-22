@@ -36,6 +36,8 @@ namespace Nx.UI.Tests.Rooms;
     Justification = "NSubstitute doubles hold no unmanaged resources.")]
 public sealed class DetailsSaveNoticeHeadlessTests
 {
+    private static readonly Guid s_otherRoom = Guid.Parse("01930000-0000-7000-8000-00000000e2ff");
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -75,6 +77,35 @@ public sealed class DetailsSaveNoticeHeadlessTests
             Pump();
 
             AssertOneNotice<IdentityCardView>(vm, view);
+        }).ConfigureAwait(true);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedMuteAndPin_ShareOneNotice(bool customer)
+        => await RunAsync(customer, muted: true, async (vm, view) =>
+        {
+            await vm.Room.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.TogglePinCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Pump();
+
+            AssertOneNotice<IdentityCardView>(vm, view);
+        }).ConfigureAwait(true);
+
+    [Fact]
+    public async Task OpeningAnotherRoom_RemovesTheNotices()
+        => await RunAsync(customer: false, muted: false, async (vm, view) =>
+        {
+            await vm.Room.RoomActions.TogglePinCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.ToggleHideCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Pump();
+            Assert.Equal(2, Notices(vm, view).Count);
+
+            await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
+            Pump();
+
+            Assert.Equal(s_otherRoom, vm.Room.ActiveRoomId);
+            Assert.Empty(Notices(vm, view));
         }).ConfigureAwait(true);
 
     // A customer room has no hide switch: its drawer does not show the privacy card.
@@ -136,7 +167,7 @@ public sealed class DetailsSaveNoticeHeadlessTests
                     IsMuted = muted,
                     MutedUntilUtc = muted ? DateTimeOffset.MaxValue : null,
                 };
-                IReadOnlyList<ConversationRoomItem> rooms = [room];
+                IReadOnlyList<ConversationRoomItem> rooms = [room, room with { RoomId = s_otherRoom, IsMuted = false, MutedUntilUtc = null }];
                 IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
                 _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
                 _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
