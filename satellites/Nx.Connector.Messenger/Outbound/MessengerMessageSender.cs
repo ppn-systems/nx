@@ -27,8 +27,6 @@ namespace Nx.Connector.Messenger.Outbound;
 /// </summary>
 internal sealed class MessengerMessageSender : IMessageSender
 {
-    // Unused: kept only because MessengerOutboundSender.cs still aliases it (issue 491). The gate below reads the table.
-    internal const int MaxTextLength = 2000;
     private const int MaxRecipientLength = 64;
 
     private readonly IOutboundJobStore _jobs;
