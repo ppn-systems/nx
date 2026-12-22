@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
@@ -15,6 +16,10 @@ namespace Nx.UI.ViewModels.Shell;
 /// At most one session is held. It enters through <see cref="HoldAsync"/> and leaves through <see cref="Take"/>, and whoever
 /// takes it attaches, discards or releases it, so each session leaves exactly once.
 /// </remarks>
+[SuppressMessage(
+    "Design",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "A CancellationTokenSource without a timer or a wait handle holds nothing to release.")]
 internal sealed class PrivacyGateCoordinator
 {
     private static readonly TimeSpan s_connectWait = TimeSpan.FromSeconds(15);
@@ -27,6 +32,9 @@ internal sealed class PrivacyGateCoordinator
     private readonly Action<bool> _setShowingChooseServer;
     private readonly Func<bool> _hasActiveWorkspace;
     private IWorkspaceSession? _held;
+
+    // Cancelled when the held session leaves the hold, so that an evaluation still running for it shows nothing.
+    private CancellationTokenSource? _heldEvaluation;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="PrivacyGateCoordinator"/> and subscribes to the gate.</summary>
@@ -60,6 +68,9 @@ internal sealed class PrivacyGateCoordinator
     public async Task OnSignedInAsync(IWorkspaceSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
+
+        // A new sign-in supersedes the held session. It goes first: the notice of the new one waits while the gate shows another.
+        this.DiscardHeld();
 
         bool mayShow;
         try
@@ -110,7 +121,8 @@ internal sealed class PrivacyGateCoordinator
             await this.HoldAsync(session).ConfigureAwait(true);
             if (ReferenceEquals(_held, session))
             {
-                _ = this.EvaluatePendingRestoreAsync(session);
+                _heldEvaluation = new CancellationTokenSource();
+                _ = this.EvaluatePendingRestoreAsync(session, _heldEvaluation.Token);
             }
         }
     }
@@ -159,6 +171,12 @@ internal sealed class PrivacyGateCoordinator
         _held = session;
         if (replaced is not null)
         {
+            // The gate of the same account is the newer session's to show.
+            if (!string.Equals(replaced.Account.ScopeKey, session.Account.ScopeKey, StringComparison.Ordinal))
+            {
+                _gate.Dismiss(replaced.Account.ScopeKey);
+            }
+
             _ = this.DiscardAsync(replaced);
         }
     }
@@ -168,7 +186,16 @@ internal sealed class PrivacyGateCoordinator
     {
         if (_held is not null && string.Equals(_held.Account.ScopeKey, scopeKey, StringComparison.Ordinal))
         {
-            _ = this.DiscardAsync(this.Take()!);
+            this.DiscardHeld();
+        }
+    }
+
+    private void DiscardHeld()
+    {
+        if (this.Take() is { } held)
+        {
+            _gate.Dismiss(held.Account.ScopeKey);
+            _ = this.DiscardAsync(held);
         }
     }
 
@@ -176,10 +203,13 @@ internal sealed class PrivacyGateCoordinator
     {
         IWorkspaceSession? held = _held;
         _held = null;
+        _heldEvaluation?.Cancel();
+        _heldEvaluation?.Dispose();
+        _heldEvaluation = null;
         return held;
     }
 
-    private async Task EvaluatePendingRestoreAsync(IWorkspaceSession session)
+    private async Task EvaluatePendingRestoreAsync(IWorkspaceSession session, CancellationToken replaced)
     {
         try
         {
@@ -206,7 +236,7 @@ internal sealed class PrivacyGateCoordinator
                     _gate.ShowChecking(session.Account.ScopeKey);
                     try
                     {
-                        await connected.Task.WaitAsync(s_connectWait, _time).ConfigureAwait(true);
+                        await connected.Task.WaitAsync(s_connectWait, _time, replaced).ConfigureAwait(true);
                     }
                     catch (TimeoutException)
                     {
@@ -224,10 +254,14 @@ internal sealed class PrivacyGateCoordinator
                 return;
             }
 
-            if (await _gate.EvaluateAsync(session.Account.ScopeKey, mayBlockOnTransportFailure: true).ConfigureAwait(true))
+            if (await _gate.EvaluateAsync(session.Account.ScopeKey, mayBlockOnTransportFailure: true, replaced).ConfigureAwait(true))
             {
                 this.OnPrivacyNoticeCleared(session.Account.ScopeKey);
             }
+        }
+        catch (OperationCanceledException) when (replaced.IsCancellationRequested)
+        {
+            // The session left the hold.
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -266,6 +300,7 @@ internal sealed class PrivacyGateCoordinator
                 // The screen changes before the sign-out is waited for: a sign-in made meanwhile keeps its own notice.
                 Task discarded = this.DiscardAsync(held, unregisterPush: true);
                 _setShowingChooseServer(true);
+                _gate.Dismiss(held.Account.ScopeKey);
                 _gate.Reset();
                 await discarded.ConfigureAwait(true);
                 return;
