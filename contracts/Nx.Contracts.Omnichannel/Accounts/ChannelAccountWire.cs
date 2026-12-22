@@ -4,7 +4,7 @@
 using System;
 using Nalix.Abstractions.Serialization;
 
-namespace Nx.Contracts.Omnichannel;
+namespace Nx.Contracts.Omnichannel.Accounts;
 
 /// <summary>
 /// Wire summary of a connected channel account. Carries no session material, phone number, or external identifier.

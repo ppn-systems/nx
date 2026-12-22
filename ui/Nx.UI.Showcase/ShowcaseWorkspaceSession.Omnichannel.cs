@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;

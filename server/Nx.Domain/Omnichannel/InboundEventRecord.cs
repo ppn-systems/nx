@@ -3,6 +3,7 @@
 
 using System;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Omnichannel;

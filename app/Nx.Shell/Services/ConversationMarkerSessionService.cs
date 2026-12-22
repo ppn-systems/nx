@@ -5,7 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Models;

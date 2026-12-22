@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.UI.Core.Models;
 
 namespace Nx.UI.Core.Channels;

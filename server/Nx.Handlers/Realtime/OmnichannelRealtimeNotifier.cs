@@ -10,8 +10,17 @@ using Nalix.Abstractions.Networking;
 using Nalix.Codec.Pooling;
 using Nalix.Runtime.Extensions;
 using Nx.Abstractions.Omnichannel;
-using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.S2C;
+using Nx.Contracts.Omnichannel.Accounts.S2C;
+using Nx.Contracts.Omnichannel.Contacts.S2C;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Conversations.S2C;
+using Nx.Contracts.Omnichannel.Linking.S2C;
+using Nx.Contracts.Omnichannel.Messages.S2C;
+using Nx.Contracts.Omnichannel.QuickReplies;
+using Nx.Contracts.Omnichannel.QuickReplies.S2C;
+using Nx.Contracts.Omnichannel.Routing;
+using Nx.Contracts.Omnichannel.Routing.S2C;
+using Nx.Contracts.Omnichannel.Tags.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
@@ -324,7 +333,7 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
         {
             Audience audience = await _fanOut.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
             using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
-            Nx.Contracts.Omnichannel.ConversationWire wire = OmnichannelWireMapper.ToGroupEventWire(conversation);
+            Nx.Contracts.Omnichannel.Conversations.ConversationWire wire = OmnichannelWireMapper.ToGroupEventWire(conversation);
             Guid[] ids = new Guid[tagIds.Count];
             for (int i = 0; i < ids.Length; i++)
             {

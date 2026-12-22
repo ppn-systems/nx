@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System.Collections.Generic;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
 
 namespace Nx.UI.Core.Models;
 

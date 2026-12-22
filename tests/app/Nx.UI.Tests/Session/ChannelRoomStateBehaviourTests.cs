@@ -10,7 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;

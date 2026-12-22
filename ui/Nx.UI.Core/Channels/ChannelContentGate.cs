@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Capabilities;
 
 namespace Nx.UI.Core.Channels;
 

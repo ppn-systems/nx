@@ -85,7 +85,7 @@ public interface IOmnichannelService
         RequestContext context,
         Guid conversationId,
         Guid messageId,
-        Nx.Contracts.Omnichannel.Reaction reaction,
+        Nx.Contracts.Omnichannel.Messages.Reaction reaction,
         CancellationToken ct = default);
 
     /// <summary>Advances the caller's read position.</summary>

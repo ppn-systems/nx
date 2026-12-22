@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Capabilities;
 
 namespace Nx.Domain.Omnichannel;
 

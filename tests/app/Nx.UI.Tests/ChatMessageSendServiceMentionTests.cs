@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;

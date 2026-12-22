@@ -12,6 +12,8 @@ using Nx.Connector.Messenger.Configuration;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Internal;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.Media;

@@ -3,7 +3,7 @@
 
 using System;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.FriendRequests;
 
 namespace Nx.UI.Core.Models;
 

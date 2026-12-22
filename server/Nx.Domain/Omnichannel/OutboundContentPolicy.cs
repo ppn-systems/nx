@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Capabilities;
 
 namespace Nx.Domain.Omnichannel;
 

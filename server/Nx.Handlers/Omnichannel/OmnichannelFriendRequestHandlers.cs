@@ -8,8 +8,8 @@ using Nalix.Abstractions.Security;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.C2S;
-using Nx.Contracts.Omnichannel.S2C;
+using Nx.Contracts.Omnichannel.FriendRequests.C2S;
+using Nx.Contracts.Omnichannel.FriendRequests.S2C;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Session;
 

@@ -12,7 +12,7 @@ using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Contracts.Identity.Units.C2S;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Routing;
 using Nx.Socket.Abstractions;
 using Nx.Web.ViewModels.Screens;
 using Xunit;

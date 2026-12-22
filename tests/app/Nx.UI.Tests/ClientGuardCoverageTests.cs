@@ -12,7 +12,10 @@ using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Contracts.Identity.Units.C2S;
-using Nx.Contracts.Omnichannel.C2S;
+using Nx.Contracts.Omnichannel.Contacts.C2S;
+using Nx.Contracts.Omnichannel.Conversations.C2S;
+using Nx.Contracts.Omnichannel.Messages.C2S;
+using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.UI.ViewModels.Composer;
 using Xunit;
 

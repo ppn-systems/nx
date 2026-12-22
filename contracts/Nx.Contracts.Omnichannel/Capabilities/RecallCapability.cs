@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Contracts.Omnichannel;
+namespace Nx.Contracts.Omnichannel.Capabilities;
 
 /// <summary>
 /// The platform lets an agent recall an own sent message younger than or equal to <see cref="Window"/>. This is the Nx

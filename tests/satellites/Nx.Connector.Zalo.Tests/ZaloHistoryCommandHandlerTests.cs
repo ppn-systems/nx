@@ -18,6 +18,7 @@ using Nx.Connector.Zalo.Commands;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Xunit;

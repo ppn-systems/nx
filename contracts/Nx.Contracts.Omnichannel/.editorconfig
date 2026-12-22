@@ -1,4 +1,0 @@
-# Feature folders (Accounts, Inbox, Routing, Tags, QuickReplies, Contacts) group files only.
-# Types keep the single public namespace Nx.Contracts.Omnichannel so consumers need no extra usings.
-[*.cs]
-dotnet_diagnostic.IDE0130.severity = none

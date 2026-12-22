@@ -3,7 +3,7 @@
 
 using System;
 using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.C2S;
+using Nx.Contracts.Omnichannel.Linking.C2S;
 using Nx.Socket.Session;
 using Xunit;
 

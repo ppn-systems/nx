@@ -5,14 +5,26 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Nx.Contracts.Omnichannel;
 using Xunit;
 
 namespace Nx.Contracts.Tests;
 
-/// <summary>In Common, Identity and Chat the namespace is the folder, and a packet's direction is its last segment.</summary>
+/// <summary>In Common, Identity, Chat and Omnichannel the namespace is the folder, and a packet's direction is its last segment.</summary>
 public sealed class ContractNamespaceTests
 {
-    private static readonly string[] s_modules = ["Common", "Identity", "Chat"];
+    private static readonly string[] s_modules = ["Common", "Identity", "Chat", "Omnichannel"];
+
+    [Fact]
+    public void OmnichannelModuleRoot_HoldsOnlyTheOpCodeRegistryAndChannelKind()
+    {
+        IEnumerable<string> atRoot = typeof(OmnichannelOpCode).Assembly.GetExportedTypes()
+            .Where(static t => t.Namespace == "Nx.Contracts.Omnichannel")
+            .Select(static t => t.Name)
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal([nameof(ChannelKind), nameof(OmnichannelOpCode)], atRoot);
+    }
 
     [Fact]
     public void ContractTypes_NamespaceMatchesFolder_WithDirectionLast()

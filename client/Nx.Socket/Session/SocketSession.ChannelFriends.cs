@@ -4,8 +4,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Omnichannel.C2S;
-using Nx.Contracts.Omnichannel.S2C;
+using Nx.Contracts.Omnichannel.FriendRequests.C2S;
+using Nx.Contracts.Omnichannel.FriendRequests.S2C;
 using Nx.Socket.Omnichannel;
 
 namespace Nx.Socket.Session;

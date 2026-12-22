@@ -7,6 +7,9 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Capabilities;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Messages;
 using Xunit;
 
 namespace Nx.Contracts.Tests;
@@ -20,14 +23,21 @@ public sealed class OmnichannelContractHygieneTests
     {
         string[] offenders = [.. s_contractsAssembly
             .GetExportedTypes()
-            .Where(static t => t.Namespace is not null
-                && (t.Namespace == "Nx.Contracts.Omnichannel"
-                    || t.Namespace == "Nx.Contracts.Omnichannel.C2S"
-                    || t.Namespace == "Nx.Contracts.Omnichannel.S2C"))
             .Select(static t => t.Name)
             .Where(static n => n != nameof(OmnichannelOpCode) && n.Contains("Omni", StringComparison.Ordinal))];
 
         Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void ConversationWire_CarriesNoPhoneOrProviderProperty()
+    {
+        string[] names = [.. typeof(ConversationWire).GetProperties().Select(static p => p.Name)];
+
+        Assert.NotEmpty(names);
+        Assert.DoesNotContain(names, static n => n.Contains("Phone", StringComparison.OrdinalIgnoreCase)
+            || n.Contains("Uid", StringComparison.OrdinalIgnoreCase)
+            || n.Contains("Provider", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
