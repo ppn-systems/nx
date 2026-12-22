@@ -29,6 +29,7 @@ public sealed class OpenSessionPass
 
     /// <summary>
     /// The idle expiry is written only once it has fallen this far behind, so a session is written at most about once a day.
+    /// Near the absolute expiry, where the idle expiry can move no further, the last-seen time is written at the same rate.
     /// </summary>
     public static readonly TimeSpan RenewAfter = TimeSpan.FromDays(1);
 
