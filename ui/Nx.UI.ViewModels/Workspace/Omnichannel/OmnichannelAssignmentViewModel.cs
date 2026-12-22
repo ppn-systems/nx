@@ -28,6 +28,8 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
     private readonly Func<bool> _showSelfOnlineStatus;
     private readonly Func<bool> _canAssign;
     private readonly Action<ConversationRoomItem> _applyRoom;
+    private readonly Action<Guid> _clearError;
+    private readonly Action<Guid, OpStatus> _reportFailure;
     private readonly List<ConversationMemberItem> _directory = [];
 
     /// <summary>Creates the panel over the active-room context and the host callbacks.</summary>
@@ -38,7 +40,9 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         Func<ServerAccountDescriptor> account,
         Func<bool> showSelfOnlineStatus,
         Func<bool> canAssign,
-        Action<ConversationRoomItem> applyRoom)
+        Action<ConversationRoomItem> applyRoom,
+        Action<Guid> clearError,
+        Action<Guid, OpStatus> reportFailure)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -47,6 +51,8 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(showSelfOnlineStatus);
         ArgumentNullException.ThrowIfNull(canAssign);
         ArgumentNullException.ThrowIfNull(applyRoom);
+        ArgumentNullException.ThrowIfNull(clearError);
+        ArgumentNullException.ThrowIfNull(reportFailure);
         _session = session;
         _loc = localization;
         _room = room;
@@ -54,6 +60,8 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         _showSelfOnlineStatus = showSelfOnlineStatus;
         _canAssign = canAssign;
         _applyRoom = applyRoom;
+        _clearError = clearError;
+        _reportFailure = reportFailure;
     }
 
     /// <summary>Assigned colleagues displayed in the omnichannel details drawer.</summary>
@@ -359,8 +367,11 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
 
         if (status != OpStatus.Ok)
         {
+            _reportFailure(room.RoomId, status);
             return;
         }
+
+        _clearError(room.RoomId);
 
         ConversationRoomItem updated = room with
         {
