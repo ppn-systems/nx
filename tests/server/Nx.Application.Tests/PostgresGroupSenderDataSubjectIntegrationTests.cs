@@ -340,7 +340,12 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         _ = await requests.SaveAsync(request with { Status = DataSubjectRequestStatus.Running, Phase = 1 }, null).ConfigureAwait(true);
         Assert.Equal(ProviderId, (await requests.GetAsync(seed.Organization, request.Id).ConfigureAwait(true))!.SubjectProviderUserId);
 
+        // A completed erasure keeps the id so that the journal can repeat it, until the window ends.
         _ = await requests.SaveAsync(request with { Status = DataSubjectRequestStatus.Completed, Phase = 4, CompletedAt = s_now }, null).ConfigureAwait(true);
+        Assert.Equal(ProviderId, (await requests.GetAsync(seed.Organization, request.Id).ConfigureAwait(true))!.SubjectProviderUserId);
+        await requests.ClearReplayIdentifiersAsync(seed.Organization, s_now.AddSeconds(-1)).ConfigureAwait(true);
+        Assert.Equal(ProviderId, (await requests.GetAsync(seed.Organization, request.Id).ConfigureAwait(true))!.SubjectProviderUserId);
+        await requests.ClearReplayIdentifiersAsync(seed.Organization, s_now).ConfigureAwait(true);
         Assert.Null((await requests.GetAsync(seed.Organization, request.Id).ConfigureAwait(true))!.SubjectProviderUserId);
 
         DataSubjectRequest blocked = seed.Request(DataSubjectRequestKind.GroupSenderErasure, "blocked-sender");
