@@ -723,6 +723,12 @@ public sealed class SessionResumeCharacterizationTests
             return inner.TouchDeviceSessionAsync(organizationId, sessionId, nowUtc, newIdleExpiresAt, ct);
         }
 
+        public Task<IReadOnlyList<DeviceSessionId>> RenewOpenSessionsAsync(OrganizationId organizationId, IReadOnlyList<DeviceSessionId> sessionIds, DateTimeOffset nowUtc, DateTimeOffset newIdleExpiresAt, DateTimeOffset renewIfExpiringBefore, CancellationToken ct = default)
+        {
+            log.Add(nameof(this.RenewOpenSessionsAsync));
+            return inner.RenewOpenSessionsAsync(organizationId, sessionIds, nowUtc, newIdleExpiresAt, renewIfExpiringBefore, ct);
+        }
+
         public Task<bool> RevokeDeviceSessionAsync(OrganizationId organizationId, DeviceSessionId sessionId, MemberId? requiredOwnerMemberId, SessionRevokeReason reason, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
         {
             log.Add(nameof(this.RevokeDeviceSessionAsync));
