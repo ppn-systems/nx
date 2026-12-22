@@ -94,28 +94,39 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task InsertIntoNotificationOutbox_EmitsNxPush_WithIdsOnly()
+    public async Task InsertManyOutboxRows_EmitsOneNxPushPerOrganization_WithTheOrganizationIdOnly()
     {
-        (OrganizationId organization, MemberId member, RoomId room) = await this.SeedOrganizationAsync("notify").ConfigureAwait(true);
+        (OrganizationId organizationA, MemberId memberA, RoomId roomA) = await this.SeedOrganizationAsync("notify-a").ConfigureAwait(true);
+        (OrganizationId organizationB, MemberId memberB, RoomId roomB) = await this.SeedOrganizationAsync("notify-b").ConfigureAwait(true);
+        const string Marker = "end-of-inserts";
 
         NpgsqlConnection listener = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
         await using (listener.ConfigureAwait(true))
         {
-            TaskCompletionSource<(string Channel, string Payload)> received = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            listener.Notification += (_, e) => received.TrySetResult((e.Channel, e.Payload));
+            List<string> payloads = [];
+            listener.Notification += (_, e) => payloads.Add(e.Payload);
             using (NpgsqlCommand listen = new("LISTEN nx_push;", listener))
             {
                 _ = await listen.ExecuteNonQueryAsync().ConfigureAwait(true);
             }
 
-            Guid id = await this.InsertOutboxAsync(organization, member, room, seq: 1).ConfigureAwait(true);
+            await this.ExecAsync(OutboxInsert([(organizationA, memberA, roomA)], rows: 50)).ConfigureAwait(true);
+            await this.ExecAsync(OutboxInsert([(organizationA, memberA, roomA), (organizationB, memberB, roomB)], rows: 50)).ConfigureAwait(true);
 
+            // Notifications arrive in commit order, so everything before the marker is all the inserts sent.
+            await this.ExecAsync($"SELECT pg_notify('nx_push', '{Marker}');").ConfigureAwait(true);
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(30));
-            await listener.WaitAsync(cts.Token).ConfigureAwait(true);
-            (string channel, string payload) = await received.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+            while (!payloads.Contains(Marker))
+            {
+                await listener.WaitAsync(cts.Token).ConfigureAwait(true);
+            }
 
-            Assert.Equal("nx_push", channel);
-            Assert.Equal($"{organization.Value:D}:{id:D}", payload);
+            string a = organizationA.Value.ToString("D");
+            string b = organizationB.Value.ToString("D");
+            Assert.Equal(4, payloads.Count);
+            Assert.Equal(a, payloads[0]);
+            Assert.Equal(new[] { a, b }.Order(), payloads.GetRange(1, 2).Order());
+            Assert.Equal(Marker, payloads[3]);
         }
     }
 
@@ -400,6 +411,13 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
             $"INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, due_at) VALUES ('{organization.Value}', '{id}', '{member.Value}', '{room.Value}', {seq}, 1, now() - interval '1 second');")
             .ConfigureAwait(false);
         return id;
+    }
+
+    private static string OutboxInsert(IReadOnlyList<(OrganizationId Organization, MemberId Member, RoomId Room)> targets, int rows)
+    {
+        IEnumerable<string> values = targets.SelectMany(t => Enumerable.Range(1, rows).Select(
+            seq => $"('{t.Organization.Value}', '{Guid.CreateVersion7()}', '{t.Member.Value}', '{t.Room.Value}', {seq}, 1, now())"));
+        return $"INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, due_at) VALUES {string.Join(", ", values)};";
     }
 
     private async Task<short> StateAsync(OrganizationId organization, Guid id)

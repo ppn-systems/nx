@@ -25,6 +25,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     private readonly Dictionary<Guid, long> _modSeq = [];
     private readonly Dictionary<Guid, RoomDraftState> _drafts = [];
     private readonly Dictionary<Guid, string> _savedPaths = [];
+    private readonly Dictionary<Guid, Guid> _savedRooms = [];
     private List<ConversationLabelItem> _labels = [];
 
     /// <summary>Initializes a new in-memory store.</summary>
@@ -189,19 +190,6 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
-    public Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(messages);
-        lock (_lock)
-        {
-            _ = _messages.Remove(roomId);
-            this.UpsertCore(roomId, messages);
-        }
-
-        return Task.CompletedTask;
-    }
-
-    /// <inheritdoc />
     public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(messages);
@@ -209,6 +197,11 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
         {
             if (replaceRoomMessages)
             {
+                foreach (Guid id in this.SavedIdsIn(roomId))
+                {
+                    _savedRooms[id] = roomId;
+                }
+
                 _ = _messages.Remove(roomId);
             }
 
@@ -238,17 +231,6 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
         {
             return Task.FromResult(_modSeq.TryGetValue(roomId, out long value) ? value : 0L);
         }
-    }
-
-    /// <inheritdoc />
-    public Task SetHighestModSeqAsync(Guid roomId, long modSeq, CancellationToken ct = default)
-    {
-        lock (_lock)
-        {
-            _modSeq[roomId] = _modSeq.TryGetValue(roomId, out long existing) ? Math.Max(existing, modSeq) : modSeq;
-        }
-
-        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -345,8 +327,19 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     /// <inheritdoc />
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
+    private Guid[] SavedIdsIn(Guid roomId)
+        => _messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows)
+            ? [.. _savedPaths.Keys.Where(rows.ContainsKey)]
+            : [];
+
     private void RemoveRoomCore(Guid roomId)
     {
+        foreach (Guid id in this.SavedIdsIn(roomId).Concat(_savedRooms.Where(p => p.Value == roomId).Select(static p => p.Key)).ToArray())
+        {
+            _ = _savedPaths.Remove(id);
+            _ = _savedRooms.Remove(id);
+        }
+
         _ = _rooms.Remove(roomId);
         _ = _messages.Remove(roomId);
         _ = _members.Remove(roomId);

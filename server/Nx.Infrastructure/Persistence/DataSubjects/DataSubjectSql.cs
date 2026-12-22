@@ -93,15 +93,28 @@ internal static partial class DataSubjectSql
         FOR UPDATE;
         """;
 
-    // The raw group-sender provider id is kept only while the request can still run; every terminal status nulls it.
+    // The raw group-sender provider id is kept only while the request can still run. A completed erasure keeps it for a short
+    // window more, so that the erasure journal can repeat it after a restore (ClearReplayIdentifiers ends the window).
     internal const string SaveRequest = $"""
         UPDATE data_subject_request
         SET status = $3, phase = $4, attempts = $5, next_attempt_at = $6, locked_until = $7, completed_at = $8,
             expires_at = $9, result_object_id = $10, result_size_bytes = $11, failure_code = $12, message_count = $13,
             subject_provider_user_id = CASE
-                WHEN $3::smallint IN ({DataSubjectRequestStatusCompleted}, {DataSubjectRequestStatusFailed}, {DataSubjectRequestStatusExpired}, {DataSubjectRequestStatusBlocked})
+                WHEN $3::smallint IN ({DataSubjectRequestStatusFailed}, {DataSubjectRequestStatusExpired}, {DataSubjectRequestStatusBlocked})
+                     OR ($3::smallint = {DataSubjectRequestStatusCompleted} AND kind <> {DataSubjectRequestKindGroupSenderErasure})
                 THEN NULL ELSE subject_provider_user_id END
         WHERE organization_id = $1 AND id = $2;
+        """;
+
+    // $2 the completion time at or before which the window of a completed group-sender erasure has ended.
+    internal const string ClearReplayIdentifiers = $"""
+        UPDATE data_subject_request
+        SET subject_provider_user_id = NULL
+        WHERE organization_id = $1
+          AND kind = {DataSubjectRequestKindGroupSenderErasure}
+          AND status = {DataSubjectRequestStatusCompleted}
+          AND completed_at <= $2
+          AND subject_provider_user_id IS NOT NULL;
         """;
 
     // ---- Export object and expiry ----
