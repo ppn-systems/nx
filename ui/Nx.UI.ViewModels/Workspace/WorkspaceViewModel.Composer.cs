@@ -73,7 +73,7 @@ public sealed partial class WorkspaceViewModel
             }
             else
             {
-                this.AppendOrReplaceMessage(room.RoomId, sent);
+                this.MessageTimeline.AppendOrReplaceMessage(room.RoomId, sent);
             }
         }
         else
@@ -107,11 +107,11 @@ public sealed partial class WorkspaceViewModel
                     sent = sent with { Attachment = item.Preview };
                 }
 
-                this.AppendOrReplaceMessage(room.RoomId, sent);
+                this.MessageTimeline.AppendOrReplaceMessage(room.RoomId, sent);
             }
         }
 
-        this.ScrollToBottomRequested?.Invoke();
+        this.MessageTimeline.RequestScrollToBottom();
     }
 
     /// <summary>Sets omnichannel composer mode to Public Customer Reply.</summary>
@@ -344,8 +344,8 @@ public sealed partial class WorkspaceViewModel
         ChatMessageItem sent = await _session
             .SendMessageAsync(room.RoomId, Guid.CreateVersion7(), body.Trim(), null, this.IsInternalNoteMode, [], mentionAll: false, channelMentions: [])
             .ConfigureAwait(true);
-        this.AppendOrReplaceMessage(room.RoomId, sent);
-        this.ScrollToBottomRequested?.Invoke();
+        this.MessageTimeline.AppendOrReplaceMessage(room.RoomId, sent);
+        this.MessageTimeline.RequestScrollToBottom();
     }
 
     private void InsertEmojiIntoComposer(string emoji)

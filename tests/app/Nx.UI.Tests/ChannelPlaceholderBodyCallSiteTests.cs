@@ -75,7 +75,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         {
             Guid replyId = Guid.Parse("01930000-0000-7000-8000-00000000f5a2");
             h.Raise(Incoming(replyId, "ok", seq: 2) with { QuoteReply = new QuoteReplyPreview(s_message, "Khách", Token) });
-            MessageEntryViewModel reply = h.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == replyId);
+            MessageEntryViewModel reply = h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == replyId);
             Assert.Equal(Shown(h.Loc), reply.QuoteSnippet);
         }
     }

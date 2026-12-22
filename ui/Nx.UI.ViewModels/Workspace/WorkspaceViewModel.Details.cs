@@ -22,14 +22,14 @@ public sealed partial class WorkspaceViewModel
     private void ApplyRoomManagementSaved(ConversationRoomItem updated)
     {
         _cache.UpdateRoom(updated);
-        this.RebuildTimeline(updated);
+        this.MessageTimeline.RebuildTimeline(updated);
     }
 
     private void ApplyRoomHistoryCleared(ConversationRoomItem room)
     {
         _cache.SetRoomMessages(room.RoomId, []);
-        this.RebuildTimeline(room);
-        this.SharedMedia.Rebuild(room.RoomId);
+        this.MessageTimeline.RebuildTimeline(room);
+        this.MessageTimeline.SharedMedia.Rebuild(room.RoomId);
     }
 
     private async Task RemoveActiveRoomFromListAsync(Guid roomId)
@@ -44,9 +44,9 @@ public sealed partial class WorkspaceViewModel
         {
             this.Room.ActiveRoomId = Guid.Empty;
             this.Room.GroupParticipants.SetConversation(Guid.Empty, false);
-            this.History.SetRoom(null);
+            this.MessageTimeline.History.SetRoom(null);
             this.ChannelMentionPicker.SetConversation(Guid.Empty);
-            this.TimelineEntries.Clear();
+            this.MessageTimeline.TimelineEntries.Clear();
         }
     }
 }

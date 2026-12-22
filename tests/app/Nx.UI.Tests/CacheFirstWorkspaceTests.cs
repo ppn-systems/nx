@@ -47,13 +47,13 @@ public sealed class CacheFirstWorkspaceTests
 
             Assert.False(init.IsCompleted);
             Assert.Equal(2, vm.ConversationList.Conversations.Count);
-            Assert.NotEmpty(vm.TimelineEntries);
+            Assert.NotEmpty(vm.MessageTimeline.TimelineEntries);
 
             networkRooms.SetResult(Seed().Rooms);
             await init.ConfigureAwait(true);
 
             Assert.Equal(2, vm.ConversationList.Conversations.Count);
-            Assert.NotEmpty(vm.TimelineEntries);
+            Assert.NotEmpty(vm.MessageTimeline.TimelineEntries);
         }
     }
 
@@ -68,7 +68,7 @@ public sealed class CacheFirstWorkspaceTests
             await vm.InitializeAsync().ConfigureAwait(true);
 
             Assert.Equal(2, vm.ConversationList.Conversations.Count);
-            Assert.NotEmpty(vm.TimelineEntries);
+            Assert.NotEmpty(vm.MessageTimeline.TimelineEntries);
             Assert.NotEqual(Guid.Empty, vm.Room.ActiveRoomId);
         }
     }
@@ -125,7 +125,7 @@ public sealed class CacheFirstWorkspaceTests
                 await first.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
                 await first.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                MessageEntryViewModel sent = first.TimelineEntries.OfType<MessageEntryViewModel>().Last();
+                MessageEntryViewModel sent = first.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
                 attachmentMessageId = sent.MessageId;
                 Assert.NotNull(sent.OpenAttachmentFolderCommand);
                 await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)sent.OpenAttachmentFolderCommand).ExecuteAsync(null).ConfigureAwait(true);
@@ -139,7 +139,7 @@ public sealed class CacheFirstWorkspaceTests
             {
                 await second.InitializeAsync().ConfigureAwait(true);
 
-                MessageEntryViewModel restored = second.TimelineEntries
+                MessageEntryViewModel restored = second.MessageTimeline.TimelineEntries
                     .OfType<MessageEntryViewModel>()
                     .Single(m => m.MessageId == attachmentMessageId);
                 Assert.True(restored.IsAttachmentSavedLocally);

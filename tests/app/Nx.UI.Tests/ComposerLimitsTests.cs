@@ -199,7 +199,7 @@ public sealed class ComposerLimitsTests
             ("ManageLabelsModalView.axaml", "Text=\"{Binding DraftName, Mode=TwoWay}\"", nameof(ComposerLimits.LabelName)),
             ("ConversationDetailsView.axaml", "Text=\"{Binding Room.Board.NewItemTitle, Mode=TwoWay}\"", nameof(ComposerLimits.BoardTitle)),
             ("ConversationDetailsView.axaml", "Text=\"{Binding Room.Board.NewItemContent, Mode=TwoWay}\"", nameof(ComposerLimits.BoardContent)),
-            ("ConversationDetailsView.axaml", "Text=\"{Binding InChatSearch.Query, Mode=TwoWay}\"", nameof(ComposerLimits.SearchQuery)),
+            ("ConversationDetailsView.axaml", "Text=\"{Binding MessageTimeline.InChatSearch.Query, Mode=TwoWay}\"", nameof(ComposerLimits.SearchQuery)),
             ("ConversationDetailsView.axaml", "Text=\"{Binding CustomerInfo.EditCustomerNameInput, Mode=TwoWay}\"", nameof(ComposerLimits.ContactDisplayName)),
             ("ConversationTimelineView.axaml", "Text=\"{Binding QuickReplyLibrary.QuickReplyShortcutInput, Mode=TwoWay}\"", nameof(ComposerLimits.QuickReplyShortcut)),
             ("ConversationTimelineView.axaml", "Text=\"{Binding QuickReplyLibrary.QuickReplyTitleInput, Mode=TwoWay}\"", nameof(ComposerLimits.QuickReplyTitle)),

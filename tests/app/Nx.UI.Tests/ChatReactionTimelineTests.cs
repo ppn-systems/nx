@@ -92,7 +92,7 @@ public sealed class ChatReactionTimelineTests
             Assert.True(h.Entry(1).HasReactionPicker);
             Assert.False(h.Entry(2).HasReactionPicker);
             Assert.All(
-                h.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Where(m => m.MessageId == system.MessageId || m.MessageId == note.MessageId),
+                h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Where(m => m.MessageId == system.MessageId || m.MessageId == note.MessageId),
                 static m => Assert.False(m.HasReactionPicker));
         }
     }
@@ -271,7 +271,7 @@ public sealed class ChatReactionTimelineTests
         public MessageEntryViewModel Entry(long seq)
         {
             Guid id = Msg(seq).MessageId;
-            return this.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == id);
+            return this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == id);
         }
 
         public static async Task<Harness> CreateAsync(IReadOnlyList<ChatMessageItem>? messages = null, bool oversee = false)
@@ -319,7 +319,7 @@ public sealed class ChatReactionTimelineTests
                 new FakeTimeProvider(s_now),
                 onIncomingNotificationCandidate: (r, t, s) => notifications.Add((r, t, s)));
             await vm.InitializeAsync().ConfigureAwait(true);
-            vm.UpdateScrollAtBottom(false);
+            vm.MessageTimeline.UpdateScrollAtBottom(false);
             return new Harness(vm, notifications, m => session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(m));
         }
     }

@@ -238,15 +238,15 @@ public sealed class WorkspaceDetailsDrawerWiringTests
             await vm.SelectRoomAsync(s_designRoomId).ConfigureAwait(true);
             MessageEntryViewModel[] images =
             [
-                .. vm.TimelineEntries.OfType<MessageEntryViewModel>().Where(static m => m.IsImageAttachment),
+                .. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Where(static m => m.IsImageAttachment),
             ];
             images[^1].OpenImagePreviewCommand!.Execute(null);
-            Assert.True(vm.PhotoViewer.IsOpen);
-            Assert.False(vm.ShareModal.IsOpen);
+            Assert.True(vm.MessageTimeline.PhotoViewer.IsOpen);
+            Assert.False(vm.MessageTimeline.ShareModal.IsOpen);
 
-            vm.PhotoViewer.SharePhotoCommand.Execute(null);
+            vm.MessageTimeline.PhotoViewer.SharePhotoCommand.Execute(null);
 
-            Assert.True(vm.ShareModal.IsOpen);
+            Assert.True(vm.MessageTimeline.ShareModal.IsOpen);
         }).ConfigureAwait(true);
     }
 
@@ -258,14 +258,14 @@ public sealed class WorkspaceDetailsDrawerWiringTests
             await vm.SelectRoomAsync(s_designRoomId).ConfigureAwait(true);
             MessageEntryViewModel[] images =
             [
-                .. vm.TimelineEntries.OfType<MessageEntryViewModel>().Where(static m => m.IsImageAttachment),
+                .. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Where(static m => m.IsImageAttachment),
             ];
             Guid messageId = images[^1].MessageId;
             images[^1].OpenImagePreviewCommand!.Execute(null);
 
-            await vm.PhotoViewer.ToggleLikeCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.MessageTimeline.PhotoViewer.ToggleLikeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            MessageEntryViewModel entry = vm.TimelineEntries.OfType<MessageEntryViewModel>().First(m => m.MessageId == messageId);
+            MessageEntryViewModel entry = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().First(m => m.MessageId == messageId);
             ReactionChipViewModel like = Assert.Single(entry.Reactions, static r => r.Emoji == "👍");
             Assert.Equal(1, like.Count);
             Assert.True(like.ReactedByMe);

@@ -39,12 +39,12 @@ public sealed class OmnichannelDetailsAndToolbarTests
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
                 Assert.True(vm.Room.IsGroupOrChannel);
-                _ = Assert.IsType<Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel>(vm.TimelineEntries[0]);
+                _ = Assert.IsType<Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel>(vm.MessageTimeline.TimelineEntries[0]);
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
                 Assert.True(vm.Room.IsOmnichannelRoom);
-                Assert.DoesNotContain(vm.TimelineEntries, e => e is Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel);
+                Assert.DoesNotContain(vm.MessageTimeline.TimelineEntries, e => e is Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel);
                 Assert.True(vm.Room.DetailsDrawer.IsAssigneeExpanded);
                 Assert.True(vm.Room.DetailsDrawer.IsCustomerChannelsExpanded);
                 vm.Room.DetailsDrawer.ToggleAssigneeCommand.Execute(null);
@@ -163,7 +163,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
                 Assert.True(vm.Room.IsGroupOrChannel);
-                _ = Assert.IsType<Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel>(vm.TimelineEntries[0]);
+                _ = Assert.IsType<Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel>(vm.MessageTimeline.TimelineEntries[0]);
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
@@ -196,7 +196,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
                 Assert.True(vm.Room.IsGroupOrChannel);
-                _ = Assert.IsType<Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel>(vm.TimelineEntries[0]);
+                _ = Assert.IsType<Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel>(vm.MessageTimeline.TimelineEntries[0]);
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 

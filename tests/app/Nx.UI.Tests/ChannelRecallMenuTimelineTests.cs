@@ -212,7 +212,7 @@ public sealed class ChannelRecallMenuTimelineTests
         public void GrantHandle() => _raisePermissions(OmnichannelPermissionSet.Create([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]));
 
         public MessageEntryViewModel Entry()
-            => this.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == s_message);
+            => this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == s_message);
 
         public static async Task<Harness> CreateAsync(
             ChatMessageItem message,
@@ -275,7 +275,7 @@ public sealed class ChannelRecallMenuTimelineTests
             LocalizationService loc = new();
             WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
             await vm.InitializeAsync().ConfigureAwait(true);
-            vm.UpdateScrollAtBottom(false);
+            vm.MessageTimeline.UpdateScrollAtBottom(false);
             if (external)
             {
                 vm.Navigation.ActiveSection = WorkspaceSection.Omnichannel;

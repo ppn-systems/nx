@@ -54,7 +54,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                     await using (session.ConfigureAwait(true))
                     {
                         await shell.AttachSessionAsync(session).ConfigureAwait(true);
-                        PhotoViewerViewModel viewer = shell.ActiveWorkspace!.PhotoViewer;
+                        PhotoViewerViewModel viewer = shell.ActiveWorkspace!.MessageTimeline.PhotoViewer;
                         viewer.IsSharingBlocked = true;
                         PhotoViewerWindow window = new(viewer, (_, isProtected) => recorded.Add(isProtected));
                         window.Show();
@@ -157,56 +157,56 @@ public sealed partial class PhotoViewerAndScreenSnipTests
 
                 MessageEntryViewModel[] imageMsgs =
                 [
-                    .. vm.TimelineEntries.OfType<MessageEntryViewModel>().Where(static m => m.IsImageAttachment),
+                    .. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Where(static m => m.IsImageAttachment),
                 ];
                 Assert.Equal(3, imageMsgs.Length);
                 Assert.NotNull(imageMsgs[^1].OpenImagePreviewCommand);
 
                 // Click latest image in message bubble -> opens PhotoViewer with 3 date groups.
                 imageMsgs[^1].OpenImagePreviewCommand!.Execute(null);
-                Assert.True(vm.PhotoViewer.IsOpen);
-                Assert.Equal(3, vm.PhotoViewer.AllPhotos.Count);
-                Assert.Equal(3, vm.PhotoViewer.DateGroups.Count);
-                Assert.Equal("3 / 3", vm.PhotoViewer.PositionText);
-                Assert.True(vm.PhotoViewer.CanGoPrevious);
-                Assert.False(vm.PhotoViewer.CanGoNext);
+                Assert.True(vm.MessageTimeline.PhotoViewer.IsOpen);
+                Assert.Equal(3, vm.MessageTimeline.PhotoViewer.AllPhotos.Count);
+                Assert.Equal(3, vm.MessageTimeline.PhotoViewer.DateGroups.Count);
+                Assert.Equal("3 / 3", vm.MessageTimeline.PhotoViewer.PositionText);
+                Assert.True(vm.MessageTimeline.PhotoViewer.CanGoPrevious);
+                Assert.False(vm.MessageTimeline.PhotoViewer.CanGoNext);
 
                 // Navigate Previous -> Next.
-                vm.PhotoViewer.PreviousPhotoCommand.Execute(null);
-                Assert.Equal("2 / 3", vm.PhotoViewer.PositionText);
-                Assert.True(vm.PhotoViewer.CanGoNext);
+                vm.MessageTimeline.PhotoViewer.PreviousPhotoCommand.Execute(null);
+                Assert.Equal("2 / 3", vm.MessageTimeline.PhotoViewer.PositionText);
+                Assert.True(vm.MessageTimeline.PhotoViewer.CanGoNext);
 
-                vm.PhotoViewer.NextPhotoCommand.Execute(null);
-                Assert.Equal("3 / 3", vm.PhotoViewer.PositionText);
+                vm.MessageTimeline.PhotoViewer.NextPhotoCommand.Execute(null);
+                Assert.Equal("3 / 3", vm.MessageTimeline.PhotoViewer.PositionText);
 
                 // Zoom in/out/rotate/reset.
-                vm.PhotoViewer.ZoomInCommand.Execute(null);
-                Assert.Equal("125%", vm.PhotoViewer.ZoomPercentageText);
-                vm.PhotoViewer.RotateRightCommand.Execute(null);
-                Assert.Equal(90.0, vm.PhotoViewer.RotationDegrees);
-                vm.PhotoViewer.ResetZoomCommand.Execute(null);
-                Assert.Equal("100%", vm.PhotoViewer.ZoomPercentageText);
-                Assert.Equal(0.0, vm.PhotoViewer.RotationDegrees);
+                vm.MessageTimeline.PhotoViewer.ZoomInCommand.Execute(null);
+                Assert.Equal("125%", vm.MessageTimeline.PhotoViewer.ZoomPercentageText);
+                vm.MessageTimeline.PhotoViewer.RotateRightCommand.Execute(null);
+                Assert.Equal(90.0, vm.MessageTimeline.PhotoViewer.RotationDegrees);
+                vm.MessageTimeline.PhotoViewer.ResetZoomCommand.Execute(null);
+                Assert.Equal("100%", vm.MessageTimeline.PhotoViewer.ZoomPercentageText);
+                Assert.Equal(0.0, vm.MessageTimeline.PhotoViewer.RotationDegrees);
 
                 // Quick Like toggles reaction count.
-                await vm.PhotoViewer.ToggleLikeCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(vm.PhotoViewer.SelectedPhoto!.LikedByMe);
-                Assert.Equal(1, vm.PhotoViewer.SelectedPhoto.LikeCount);
+                await vm.MessageTimeline.PhotoViewer.ToggleLikeCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(vm.MessageTimeline.PhotoViewer.SelectedPhoto!.LikedByMe);
+                Assert.Equal(1, vm.MessageTimeline.PhotoViewer.SelectedPhoto.LikeCount);
 
                 // Copy image places PNG onto clipboard so Ctrl+V can paste it into composer.
-                await vm.PhotoViewer.CopyImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await vm.MessageTimeline.PhotoViewer.CopyImageCommand.ExecuteAsync(null).ConfigureAwait(true);
                 bool pasted = await vm.TryPasteMediaFromClipboardAsync().ConfigureAwait(true);
                 Assert.True(pasted);
                 Assert.True(vm.HasPendingAttachment);
                 vm.ClearPendingAttachmentCommand.Execute(null);
 
-                vm.PhotoViewer.CloseCommand.Execute(null);
-                Assert.False(vm.PhotoViewer.IsOpen);
+                vm.MessageTimeline.PhotoViewer.CloseCommand.Execute(null);
+                Assert.False(vm.MessageTimeline.PhotoViewer.IsOpen);
 
                 // Clicking thumbnail inside Details Drawer re-opens PhotoViewer on that photo.
-                Assert.NotEmpty(vm.SharedMedia.PhotosVideosPreview);
-                vm.SharedMedia.PhotosVideosPreview[0].OpenItemCommand.Execute(null);
-                Assert.True(vm.PhotoViewer.IsOpen);
+                Assert.NotEmpty(vm.MessageTimeline.SharedMedia.PhotosVideosPreview);
+                vm.MessageTimeline.SharedMedia.PhotosVideosPreview[0].OpenItemCommand.Execute(null);
+                Assert.True(vm.MessageTimeline.PhotoViewer.IsOpen);
             }
         }
     }
@@ -271,13 +271,13 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         await shell.ActiveWorkspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
                         Guid designRoomId = Guid.Parse("01930000-0000-7000-8000-000000001004");
                         await shell.ActiveWorkspace.SelectRoomAsync(designRoomId).ConfigureAwait(true);
-                        shell.ActiveWorkspace.PhotoViewer.UseExternalWindow = true;
-                        MessageEntryViewModel imgMsg = shell.ActiveWorkspace.TimelineEntries
+                        shell.ActiveWorkspace.MessageTimeline.PhotoViewer.UseExternalWindow = true;
+                        MessageEntryViewModel imgMsg = shell.ActiveWorkspace.MessageTimeline.TimelineEntries
                             .OfType<MessageEntryViewModel>()
                             .First(static m => m.IsImageAttachment);
                         imgMsg.OpenImagePreviewCommand!.Execute(null);
 
-                        PhotoViewerWindow pvWindow = new(shell.ActiveWorkspace.PhotoViewer);
+                        PhotoViewerWindow pvWindow = new(shell.ActiveWorkspace.MessageTimeline.PhotoViewer);
                         pvWindow.Show();
                         try
                         {
@@ -304,12 +304,12 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         // Single-photo room hides prev/next navigation arrows.
                         Guid backendRoomId = Guid.Parse("01930000-0000-7000-8000-000000001001");
                         await shell.ActiveWorkspace.SelectRoomAsync(backendRoomId).ConfigureAwait(true);
-                        MessageEntryViewModel singleImgMsg = shell.ActiveWorkspace.TimelineEntries
+                        MessageEntryViewModel singleImgMsg = shell.ActiveWorkspace.MessageTimeline.TimelineEntries
                             .OfType<MessageEntryViewModel>()
                             .First(static m => m.IsImageAttachment);
                         singleImgMsg.OpenImagePreviewCommand!.Execute(null);
-                        Assert.False(shell.ActiveWorkspace.PhotoViewer.HasMultiplePhotos);
-                        shell.ActiveWorkspace.PhotoViewer.CloseCommand.Execute(null);
+                        Assert.False(shell.ActiveWorkspace.MessageTimeline.PhotoViewer.HasMultiplePhotos);
+                        shell.ActiveWorkspace.MessageTimeline.PhotoViewer.CloseCommand.Execute(null);
 
                         // 3. Test ScreenSnipOverlayControl crop region + red rectangle annotation + Esc cancel.
                         using WriteableBitmap sourceBitmap = new(new PixelSize(400, 300), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);

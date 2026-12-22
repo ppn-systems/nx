@@ -897,12 +897,12 @@
                                     </Button>
                                     <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsPhotosVideosExpanded}" Margin="14,0,14,12" Spacing="10">
                                         <TextBlock Text="{Binding L.NoPhotosSharedText}"
-                                                   IsVisible="{Binding !SharedMedia.HasPhotosVideos}"
+                                                   IsVisible="{Binding !MessageTimeline.SharedMedia.HasPhotosVideos}"
                                                    FontSize="12"
                                                    TextWrapping="Wrap"
                                                    Foreground="{DynamicResource Nx.TextMuted}" />
-                                        <StackPanel IsVisible="{Binding SharedMedia.HasPhotosVideos}" Spacing="10">
-                                            <ItemsControl ItemsSource="{Binding SharedMedia.PhotosVideosPreview}">
+                                        <StackPanel IsVisible="{Binding MessageTimeline.SharedMedia.HasPhotosVideos}" Spacing="10">
+                                            <ItemsControl ItemsSource="{Binding MessageTimeline.SharedMedia.PhotosVideosPreview}">
                                                 <ItemsControl.ItemsPanel>
                                                     <ItemsPanelTemplate>
                                                         <WrapPanel Orientation="Horizontal" />
@@ -968,12 +968,12 @@
                                     </Button>
                                     <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsFilesExpanded}" Margin="14,0,14,12" Spacing="8">
                                         <TextBlock Text="{Binding L.NoFilesSharedText}"
-                                                   IsVisible="{Binding !SharedMedia.HasFiles}"
+                                                   IsVisible="{Binding !MessageTimeline.SharedMedia.HasFiles}"
                                                    FontSize="12"
                                                    TextWrapping="Wrap"
                                                    Foreground="{DynamicResource Nx.TextMuted}" />
-                                        <StackPanel IsVisible="{Binding SharedMedia.HasFiles}" Spacing="8">
-                                            <ItemsControl ItemsSource="{Binding SharedMedia.FilesPreview}">
+                                        <StackPanel IsVisible="{Binding MessageTimeline.SharedMedia.HasFiles}" Spacing="8">
+                                            <ItemsControl ItemsSource="{Binding MessageTimeline.SharedMedia.FilesPreview}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
                                                         <Button Command="{Binding DownloadCommand}"
@@ -1050,12 +1050,12 @@
                                     </Button>
                                     <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsLinksExpanded}" Margin="14,0,14,12" Spacing="8">
                                         <TextBlock Text="{Binding L.NoLinksSharedText}"
-                                                   IsVisible="{Binding !SharedMedia.HasLinks}"
+                                                   IsVisible="{Binding !MessageTimeline.SharedMedia.HasLinks}"
                                                    FontSize="12"
                                                    TextWrapping="Wrap"
                                                    Foreground="{DynamicResource Nx.TextMuted}" />
-                                        <StackPanel IsVisible="{Binding SharedMedia.HasLinks}" Spacing="8">
-                                            <ItemsControl ItemsSource="{Binding SharedMedia.LinksPreview}">
+                                        <StackPanel IsVisible="{Binding MessageTimeline.SharedMedia.HasLinks}" Spacing="8">
+                                            <ItemsControl ItemsSource="{Binding MessageTimeline.SharedMedia.LinksPreview}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
                                                         <Grid ColumnDefinitions="*,Auto" Margin="0,1">
@@ -1391,34 +1391,34 @@
                         <Button x:Name="MediaStorageTabLinks" Grid.Column="2" Command="{Binding Room.DetailsDrawer.OpenLinksCommand}" Classes.selected="{Binding Room.DetailsDrawer.IsLinks}" Content="{Binding L.SectionLinksTitle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="Transparent" BorderThickness="0,0,0,2" BorderBrush="Transparent" CornerRadius="0" Padding="4,8" FontSize="12.5" />
                     </Grid>
                     <Grid x:Name="MediaSelectionBar" ColumnDefinitions="*,Auto,Auto,Auto">
-                        <Button x:Name="MediaSelectEnter" Grid.Column="3" Command="{Binding SharedMedia.EnterSelectionCommand}" Content="{Binding L.MediaSelectButton}" IsVisible="{Binding !SharedMedia.IsSelecting}" HorizontalAlignment="Right" Padding="10,4" FontSize="12" />
-                        <TextBlock x:Name="MediaSelectionCount" Grid.Column="0" Text="{Binding SharedMedia.SelectedCountText}" IsVisible="{Binding SharedMedia.IsSelecting}" VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold" />
-                        <Button x:Name="MediaSelectionDownload" Grid.Column="1" Command="{Binding SharedMedia.BulkDownloadCommand}" Content="{Binding L.MediaItemMenuDownload}" Margin="6,0,0,0" Padding="10,4" FontSize="12">
+                        <Button x:Name="MediaSelectEnter" Grid.Column="3" Command="{Binding MessageTimeline.SharedMedia.EnterSelectionCommand}" Content="{Binding L.MediaSelectButton}" IsVisible="{Binding !MessageTimeline.SharedMedia.IsSelecting}" HorizontalAlignment="Right" Padding="10,4" FontSize="12" />
+                        <TextBlock x:Name="MediaSelectionCount" Grid.Column="0" Text="{Binding MessageTimeline.SharedMedia.SelectedCountText}" IsVisible="{Binding MessageTimeline.SharedMedia.IsSelecting}" VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold" />
+                        <Button x:Name="MediaSelectionDownload" Grid.Column="1" Command="{Binding MessageTimeline.SharedMedia.BulkDownloadCommand}" Content="{Binding L.MediaItemMenuDownload}" Margin="6,0,0,0" Padding="10,4" FontSize="12">
                             <Button.IsVisible>
                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                    <Binding Path="SharedMedia.IsSelecting" />
-                                    <Binding Path="SharedMedia.CanBulkDownload" />
+                                    <Binding Path="MessageTimeline.SharedMedia.IsSelecting" />
+                                    <Binding Path="MessageTimeline.SharedMedia.CanBulkDownload" />
                                 </MultiBinding>
                             </Button.IsVisible>
                         </Button>
-                        <Button x:Name="MediaSelectionDeleteForMe" Grid.Column="2" Command="{Binding SharedMedia.BulkDeleteForMeCommand}" Content="{Binding L.MessageActionDeleteForMe}" Foreground="{DynamicResource Nx.Danger}" Margin="6,0,0,0" Padding="10,4" FontSize="12">
+                        <Button x:Name="MediaSelectionDeleteForMe" Grid.Column="2" Command="{Binding MessageTimeline.SharedMedia.BulkDeleteForMeCommand}" Content="{Binding L.MessageActionDeleteForMe}" Foreground="{DynamicResource Nx.Danger}" Margin="6,0,0,0" Padding="10,4" FontSize="12">
                             <Button.IsVisible>
                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                    <Binding Path="SharedMedia.IsSelecting" />
-                                    <Binding Path="SharedMedia.CanBulkDeleteForMe" />
+                                    <Binding Path="MessageTimeline.SharedMedia.IsSelecting" />
+                                    <Binding Path="MessageTimeline.SharedMedia.CanBulkDeleteForMe" />
                                 </MultiBinding>
                             </Button.IsVisible>
                         </Button>
-                        <Button x:Name="MediaSelectionDone" Grid.Column="3" Command="{Binding SharedMedia.ExitSelectionCommand}" Content="{Binding L.MediaSelectDoneButton}" IsVisible="{Binding SharedMedia.IsSelecting}" Margin="6,0,0,0" Padding="10,4" FontSize="12" />
+                        <Button x:Name="MediaSelectionDone" Grid.Column="3" Command="{Binding MessageTimeline.SharedMedia.ExitSelectionCommand}" Content="{Binding L.MediaSelectDoneButton}" IsVisible="{Binding MessageTimeline.SharedMedia.IsSelecting}" Margin="6,0,0,0" Padding="10,4" FontSize="12" />
                     </Grid>
                     <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsPhotosVideos}" Spacing="10">
-                        <controls:SharedMediaFilterBar DataContext="{Binding SharedMedia.PhotosVideosTab}"
+                        <controls:SharedMediaFilterBar DataContext="{Binding MessageTimeline.SharedMedia.PhotosVideosTab}"
                                                        SenderLabel="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageSenderFilterLabel}"
                                                        TimeLabel="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageTimeFilterLabel}"
                                                        ClearFiltersText="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageClearFiltersButton}" />
-                        <TextBlock IsVisible="{Binding !SharedMedia.PhotosVideosTab.HasItems}" Text="{Binding L.NoPhotosSharedText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
-                        <TextBlock IsVisible="{Binding SharedMedia.PhotosVideosTab.HasNoMatches}" Text="{Binding L.MediaStorageNoMatchesText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
-                        <ItemsControl ItemsSource="{Binding SharedMedia.PhotosVideosTab.Groups}">
+                        <TextBlock IsVisible="{Binding !MessageTimeline.SharedMedia.PhotosVideosTab.HasItems}" Text="{Binding L.NoPhotosSharedText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
+                        <TextBlock IsVisible="{Binding MessageTimeline.SharedMedia.PhotosVideosTab.HasNoMatches}" Text="{Binding L.MediaStorageNoMatchesText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
+                        <ItemsControl ItemsSource="{Binding MessageTimeline.SharedMedia.PhotosVideosTab.Groups}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:SharedMediaDateGroupViewModel">
                                     <StackPanel Spacing="4" Margin="0,4,0,6">
@@ -1453,7 +1453,7 @@
                                                                     </Grid>
                                                                 </Border>
                                                             </Button>
-                                                            <Button x:Name="MediaItemSelectToggle" Command="{Binding ToggleSelectionCommand}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0" Background="Transparent" BorderThickness="0" IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).SharedMedia.IsSelecting}">
+                                                            <Button x:Name="MediaItemSelectToggle" Command="{Binding ToggleSelectionCommand}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0" Background="Transparent" BorderThickness="0" IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).MessageTimeline.SharedMedia.IsSelecting}">
                                                                 <CheckBox x:Name="MediaItemSelectCheck" IsChecked="{Binding IsSelected, Mode=OneWay}" IsHitTestVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4" />
                                                             </Button>
                                                         </Grid>
@@ -1467,14 +1467,14 @@
                         </ItemsControl>
                     </StackPanel>
                     <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsFiles}" Spacing="10">
-                        <controls:SharedMediaFilterBar DataContext="{Binding SharedMedia.FilesTab}"
+                        <controls:SharedMediaFilterBar DataContext="{Binding MessageTimeline.SharedMedia.FilesTab}"
                                                    Placeholder="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageSearchFilesPlaceholder}"
                                                        SenderLabel="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageSenderFilterLabel}"
                                                        TimeLabel="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageTimeFilterLabel}"
                                                        ClearFiltersText="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageClearFiltersButton}" />
-                        <TextBlock IsVisible="{Binding !SharedMedia.FilesTab.HasItems}" Text="{Binding L.NoFilesSharedText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
-                        <TextBlock IsVisible="{Binding SharedMedia.FilesTab.HasNoMatches}" Text="{Binding L.MediaStorageNoMatchesText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
-                        <ItemsControl ItemsSource="{Binding SharedMedia.FilesTab.Groups}">
+                        <TextBlock IsVisible="{Binding !MessageTimeline.SharedMedia.FilesTab.HasItems}" Text="{Binding L.NoFilesSharedText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
+                        <TextBlock IsVisible="{Binding MessageTimeline.SharedMedia.FilesTab.HasNoMatches}" Text="{Binding L.MediaStorageNoMatchesText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
+                        <ItemsControl ItemsSource="{Binding MessageTimeline.SharedMedia.FilesTab.Groups}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:SharedMediaDateGroupViewModel">
                                     <StackPanel Spacing="4" Margin="0,4,0,6">
@@ -1510,7 +1510,7 @@
                                                                     </StackPanel>
                                                                 </Grid>
                                                             </Button>
-                                                            <Button x:Name="MediaItemSelectToggle" Command="{Binding ToggleSelectionCommand}" AutomationProperties.Name="{Binding FileName}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0" Background="Transparent" BorderThickness="0" IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).SharedMedia.IsSelecting}">
+                                                            <Button x:Name="MediaItemSelectToggle" Command="{Binding ToggleSelectionCommand}" AutomationProperties.Name="{Binding FileName}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0" Background="Transparent" BorderThickness="0" IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).MessageTimeline.SharedMedia.IsSelecting}">
                                                                 <CheckBox x:Name="MediaItemSelectCheck" IsChecked="{Binding IsSelected, Mode=OneWay}" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0" />
                                                             </Button>
                                                         </Grid>
@@ -1524,14 +1524,14 @@
                         </ItemsControl>
                     </StackPanel>
                     <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsLinks}" Spacing="10">
-                        <controls:SharedMediaFilterBar DataContext="{Binding SharedMedia.LinksTab}"
+                        <controls:SharedMediaFilterBar DataContext="{Binding MessageTimeline.SharedMedia.LinksTab}"
                                                    Placeholder="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageSearchLinksPlaceholder}"
                                                        SenderLabel="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageSenderFilterLabel}"
                                                        TimeLabel="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageTimeFilterLabel}"
                                                        ClearFiltersText="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageClearFiltersButton}" />
-                        <TextBlock IsVisible="{Binding !SharedMedia.LinksTab.HasItems}" Text="{Binding L.NoLinksSharedText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
-                        <TextBlock IsVisible="{Binding SharedMedia.LinksTab.HasNoMatches}" Text="{Binding L.MediaStorageNoMatchesText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
-                        <ItemsControl ItemsSource="{Binding SharedMedia.LinksTab.Groups}">
+                        <TextBlock IsVisible="{Binding !MessageTimeline.SharedMedia.LinksTab.HasItems}" Text="{Binding L.NoLinksSharedText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
+                        <TextBlock IsVisible="{Binding MessageTimeline.SharedMedia.LinksTab.HasNoMatches}" Text="{Binding L.MediaStorageNoMatchesText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
+                        <ItemsControl ItemsSource="{Binding MessageTimeline.SharedMedia.LinksTab.Groups}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:SharedMediaDateGroupViewModel">
                                     <StackPanel Spacing="4" Margin="0,4,0,6">
@@ -1580,7 +1580,7 @@
                                                                     <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="13" Height="13" />
                                                                 </Button>
                                                             </Grid>
-                                                            <Button x:Name="MediaItemSelectToggle" Command="{Binding ToggleSelectionCommand}" AutomationProperties.Name="{Binding FileName}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0" Background="Transparent" BorderThickness="0" IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).SharedMedia.IsSelecting}">
+                                                            <Button x:Name="MediaItemSelectToggle" Command="{Binding ToggleSelectionCommand}" AutomationProperties.Name="{Binding FileName}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0" Background="Transparent" BorderThickness="0" IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).MessageTimeline.SharedMedia.IsSelecting}">
                                                                 <CheckBox x:Name="MediaItemSelectCheck" IsChecked="{Binding IsSelected, Mode=OneWay}" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0" />
                                                             </Button>
                                                         </Grid>
@@ -1618,14 +1618,14 @@
                     <Grid ColumnDefinitions="*,6,Auto">
                         <TextBox x:Name="InChatSearchBox"
                                  Grid.Column="0"
-                                 Text="{Binding InChatSearch.Query, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.SearchQuery}"
+                                 Text="{Binding MessageTimeline.InChatSearch.Query, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.SearchQuery}"
                                  PlaceholderText="{Binding L.SearchInChatPlaceholder}">
                             <TextBox.KeyBindings>
-                                <KeyBinding Gesture="Enter" Command="{Binding InChatSearch.ExecuteCommand}" />
+                                <KeyBinding Gesture="Enter" Command="{Binding MessageTimeline.InChatSearch.ExecuteCommand}" />
                             </TextBox.KeyBindings>
                         </TextBox>
                         <Button Grid.Column="2"
-                                Command="{Binding InChatSearch.ExecuteCommand}"
+                                Command="{Binding MessageTimeline.InChatSearch.ExecuteCommand}"
                                 Padding="10,6"
                                 CornerRadius="6"
                                 Background="{DynamicResource Nx.Accent}">
@@ -1633,25 +1633,25 @@
                         </Button>
                     </Grid>
                     <TextBlock Text="{Binding L.SearchMinLengthHint}"
-                               IsVisible="{Binding InChatSearch.ShowMinLengthHint}"
+                               IsVisible="{Binding MessageTimeline.InChatSearch.ShowMinLengthHint}"
                                FontSize="12"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource Nx.TextMuted}" />
                     <TextBlock Text="{Binding L.SearchSearching}"
-                               IsVisible="{Binding InChatSearch.IsSearching}"
+                               IsVisible="{Binding MessageTimeline.InChatSearch.IsSearching}"
                                FontSize="12"
                                Foreground="{DynamicResource Nx.TextMuted}" />
                     <TextBlock Text="{Binding L.SearchNoResults}"
-                               IsVisible="{Binding InChatSearch.HasNoResults}"
+                               IsVisible="{Binding MessageTimeline.InChatSearch.HasNoResults}"
                                FontSize="12.5"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource Nx.TextMuted}" />
-                    <TextBlock Text="{Binding InChatSearch.Notice}"
-                               IsVisible="{Binding InChatSearch.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    <TextBlock Text="{Binding MessageTimeline.InChatSearch.Notice}"
+                               IsVisible="{Binding MessageTimeline.InChatSearch.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                FontSize="12.5"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource Nx.TextSecondary}" />
-                    <ItemsControl ItemsSource="{Binding InChatSearch.Results}">
+                    <ItemsControl ItemsSource="{Binding MessageTimeline.InChatSearch.Results}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:RoomSearchHitViewModel">
                                 <Button Command="{Binding JumpCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
@@ -1666,8 +1666,8 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Button Command="{Binding InChatSearch.LoadMoreCommand}"
-                            IsVisible="{Binding InChatSearch.CanLoadMore}"
+                    <Button Command="{Binding MessageTimeline.InChatSearch.LoadMoreCommand}"
+                            IsVisible="{Binding MessageTimeline.InChatSearch.CanLoadMore}"
                             Content="{Binding L.SearchLoadMore}"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"

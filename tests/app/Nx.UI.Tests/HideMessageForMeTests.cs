@@ -105,18 +105,18 @@ public sealed class HideMessageForMeTests
             await using (ws.ConfigureAwait(true))
             {
                 await ws.InitializeAsync().ConfigureAwait(true);
-                MessageEntryViewModel[] entries = [.. ws.TimelineEntries.OfType<MessageEntryViewModel>().Where(static m => m.DeleteForMeCommand is not null)];
+                MessageEntryViewModel[] entries = [.. ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Where(static m => m.DeleteForMeCommand is not null)];
                 Assert.True(entries.Length >= 2);
 
                 // The session no longer knows this message, so it answers NotFound and the entry must stay visible.
                 MessageEntryViewModel stale = entries[0];
                 Assert.Equal(OpStatus.Ok, await session.HideMessageForMeAsync(ws.Room.ActiveRoomId, stale.MessageId).ConfigureAwait(true));
                 stale.DeleteForMeCommand!.Execute(null);
-                Assert.Contains(ws.TimelineEntries.OfType<MessageEntryViewModel>(), m => m.MessageId == stale.MessageId);
+                Assert.Contains(ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(), m => m.MessageId == stale.MessageId);
 
                 MessageEntryViewModel live = entries[1];
                 live.DeleteForMeCommand!.Execute(null);
-                Assert.DoesNotContain(ws.TimelineEntries.OfType<MessageEntryViewModel>(), m => m.MessageId == live.MessageId);
+                Assert.DoesNotContain(ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(), m => m.MessageId == live.MessageId);
             }
         }
     }

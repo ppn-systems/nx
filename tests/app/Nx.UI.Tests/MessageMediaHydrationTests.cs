@@ -168,7 +168,7 @@ public sealed class MessageMediaHydrationTests
                 await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
                 await ws.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                MessageEntryViewModel img = ws.TimelineEntries.OfType<MessageEntryViewModel>().Last();
+                MessageEntryViewModel img = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
                 Assert.True(img.IsAttachmentCachedOnDevice);
                 Assert.Equal(loc.Get("AttachmentOnDeviceStatus"), img.AttachmentStorageStatusText);
             }

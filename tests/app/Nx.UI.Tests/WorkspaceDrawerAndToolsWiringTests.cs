@@ -154,11 +154,11 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
         {
             await chat.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
             DirectoryMemberItemViewModel candidate = chat.SendContactModal.Candidates[0];
-            int before = chat.TimelineEntries.OfType<MessageEntryViewModel>().Count();
+            int before = chat.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count();
 
             await candidate.StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            MessageEntryViewModel[] after = [.. chat.TimelineEntries.OfType<MessageEntryViewModel>()];
+            MessageEntryViewModel[] after = [.. chat.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
             Assert.Equal(before + 1, after.Length);
             Assert.StartsWith(loc.ContactCardPrefix + " " + candidate.DisplayName, after[^1].Body, StringComparison.Ordinal);
         }).ConfigureAwait(true);
@@ -169,14 +169,14 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     {
         await RunShowcaseAsync((vm, _, _) =>
         {
-            MessageEntryViewModel? entry = vm.TimelineEntries.OfType<MessageEntryViewModel>().FirstOrDefault(static m => m.ViewDetailsCommand is not null);
+            MessageEntryViewModel? entry = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().FirstOrDefault(static m => m.ViewDetailsCommand is not null);
             Assert.NotNull(entry);
 
             entry.ViewDetailsCommand!.Execute(null);
 
-            Assert.True(vm.MessageDetails.IsOpen);
-            Assert.Equal(entry.SenderName, vm.MessageDetails.SenderName);
-            Assert.Equal(vm.Room.ActiveRoomTitle, vm.MessageDetails.RoomTitle);
+            Assert.True(vm.MessageTimeline.MessageDetails.IsOpen);
+            Assert.Equal(entry.SenderName, vm.MessageTimeline.MessageDetails.SenderName);
+            Assert.Equal(vm.Room.ActiveRoomTitle, vm.MessageTimeline.MessageDetails.RoomTitle);
             return Task.CompletedTask;
         }).ConfigureAwait(true);
     }
@@ -189,15 +189,15 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
             ConversationListItemViewModel[] groups = Groups(vm);
             Assert.True(groups.Length >= 2);
             await vm.SelectRoomAsync(groups[0].RoomId).ConfigureAwait(true);
-            vm.InChatSearch.Query = "xin";
-            await vm.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.MessageTimeline.InChatSearch.Query = "xin";
+            await vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             await vm.SelectRoomAsync(groups[1].RoomId).ConfigureAwait(true);
 
             ConversationRoomItem room = ((IActiveRoomContext)vm.Room).ActiveRoom!;
             IReadOnlyList<ConversationMemberItem> members = await session.LoadMembersAsync(room.RoomId).ConfigureAwait(true);
-            Assert.Empty(vm.InChatSearch.Results);
-            Assert.Equal(string.Empty, vm.InChatSearch.Query);
+            Assert.Empty(vm.MessageTimeline.InChatSearch.Results);
+            Assert.Equal(string.Empty, vm.MessageTimeline.InChatSearch.Query);
             Assert.Equal(room.IsPinned, vm.Room.RoomActions.IsPinned);
             Assert.Equal(room.IsHidden, vm.Room.RoomActions.IsHidden);
             Assert.Equal(room.DisappearingSeconds, vm.Room.RoomActions.DisappearingSeconds);
@@ -217,13 +217,13 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
         {
             ConversationListItemViewModel group = Groups(vm)[0];
             await vm.SelectRoomAsync(group.RoomId).ConfigureAwait(true);
-            vm.InChatSearch.Query = "pending";
+            vm.MessageTimeline.InChatSearch.Query = "pending";
             vm.Room.RoomMembers.Entries.Clear();
 
             await vm.SyncWorkspaceAsync().ConfigureAwait(true);
 
             IReadOnlyList<ConversationMemberItem> members = await session.LoadMembersAsync(group.RoomId).ConfigureAwait(true);
-            Assert.Equal(string.Empty, vm.InChatSearch.Query);
+            Assert.Equal(string.Empty, vm.MessageTimeline.InChatSearch.Query);
             Assert.Equal(members.Count, vm.Room.RoomMembers.Entries.Count);
         }).ConfigureAwait(true);
     }
@@ -264,12 +264,12 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     {
         await RunShowcaseAsync(async (vm, _, _) =>
         {
-            Assert.NotEmpty(vm.TimelineEntries.OfType<MessageEntryViewModel>());
+            Assert.NotEmpty(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>());
 
             await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.Empty(vm.TimelineEntries.OfType<MessageEntryViewModel>());
-            Assert.False(vm.SharedMedia.HasPhotosVideos);
+            Assert.Empty(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>());
+            Assert.False(vm.MessageTimeline.SharedMedia.HasPhotosVideos);
         }).ConfigureAwait(true);
     }
 

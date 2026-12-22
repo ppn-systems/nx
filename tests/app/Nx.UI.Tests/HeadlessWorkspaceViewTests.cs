@@ -356,7 +356,7 @@ public sealed class HeadlessWorkspaceViewTests
                             TextPresenter? presenter = composerInput.FindDescendantOfType<TextPresenter>();
                             Assert.NotNull(presenter);
 
-                            int beforeCount = shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count();
+                            int beforeCount = shell.ActiveWorkspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count();
                             shell.ActiveWorkspace.ComposerText = "Tieng Viet";
                             presenter.PreeditText = "viê";
 
@@ -372,7 +372,7 @@ public sealed class HeadlessWorkspaceViewTests
                                 shell.ActiveWorkspace.SendMessageCommand,
                                 shell.ActiveWorkspace.CancelQuoteReplyCommand);
                             Assert.False(enterWhileComposing.Handled);
-                            Assert.Equal(beforeCount, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+                            Assert.Equal(beforeCount, shell.ActiveWorkspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count());
 
                             // Clear preedit -> Enter sends message cleanly.
                             presenter.PreeditText = string.Empty;
@@ -388,7 +388,7 @@ public sealed class HeadlessWorkspaceViewTests
                                 shell.ActiveWorkspace.SendMessageCommand,
                                 shell.ActiveWorkspace.CancelQuoteReplyCommand);
                             Assert.True(enterToSend.Handled);
-                            Assert.Equal(beforeCount + 1, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+                            Assert.Equal(beforeCount + 1, shell.ActiveWorkspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count());
 
                         }
                         finally

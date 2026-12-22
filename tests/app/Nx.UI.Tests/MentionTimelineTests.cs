@@ -71,7 +71,7 @@ public sealed class MentionTimelineTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            MessageEntryViewModel entry = vm.TimelineEntries.OfType<MessageEntryViewModel>().Single();
+            MessageEntryViewModel entry = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
             Assert.Equal(["@Nguyễn Văn A", "@Foo", "@all"], entry.BodySpans.Where(static s => s.Kind == MessageTextSpanKind.Mention).Select(static s => s.Text));
         }
     }
@@ -123,7 +123,7 @@ public sealed class MentionTimelineTests
         MentionHarness h = await MentionHarness.CreateAsync(members: [s_a], messages: [message]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            return h.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single();
+            return h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
         }
     }
 

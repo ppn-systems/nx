@@ -314,7 +314,7 @@ public sealed class AttachmentSingleActionTests
                 await ws.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
                 await ws.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                MessageEntryViewModel pdf = ws.TimelineEntries.OfType<MessageEntryViewModel>().Last();
+                MessageEntryViewModel pdf = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
                 await pdf.PrimaryAttachmentCardActionCommand.ExecuteAsync(null).ConfigureAwait(true);
 
                 _ = Assert.Single(picker.OpenedFiles);

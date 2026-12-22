@@ -46,12 +46,12 @@ public sealed class SharedMediaStorageHeadlessTests
             _ = Named<ComboBox>(view, "MediaStorageTypeFilter", visibleOnly: true);
             _ = Named<ComboBox>(view, "MediaStorageTimeFilter", visibleOnly: true);
 
-            string header = RelativeTimeFormatter.FormatDateHeader(vm.SharedMedia.Files[0].CreatedAtUtc, time.GetUtcNow(), vm.L);
+            string header = RelativeTimeFormatter.FormatDateHeader(vm.MessageTimeline.SharedMedia.Files[0].CreatedAtUtc, time.GetUtcNow(), vm.L);
             Assert.Contains(Texts(view), t => t == header);
             Assert.Contains(Texts(view), t => t == PdfName);
             Assert.Equal(vm.L.DetailsMediaStorageHeaderTitle, vm.Room.DetailsDrawer.HeaderTitle);
 
-            vm.SharedMedia.FilesTab.Query = "khong-co-gi";
+            vm.MessageTimeline.SharedMedia.FilesTab.Query = "khong-co-gi";
             Pump();
 
             Assert.Contains(Texts(view), t => t == vm.L.MediaStorageNoMatchesText);
@@ -94,7 +94,7 @@ public sealed class SharedMediaStorageHeadlessTests
         {
             await vm.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
             await vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-            vm.SharedMedia.Rebuild(s_room);
+            vm.MessageTimeline.SharedMedia.Rebuild(s_room);
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
             Pump();
             Button FileRow() => view.GetVisualDescendants().OfType<Button>()
@@ -141,7 +141,7 @@ public sealed class SharedMediaStorageHeadlessTests
         {
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
             Pump();
-            SharedMediaTabViewModel tab = vm.SharedMedia.FilesTab;
+            SharedMediaTabViewModel tab = vm.MessageTimeline.SharedMedia.FilesTab;
 
             tab.SelectedType = tab.TypeOptions.Single(o => o.Kind == SharedMediaKind.Pdf);
             Pump();
@@ -159,7 +159,7 @@ public sealed class SharedMediaStorageHeadlessTests
         {
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
             Pump();
-            SharedMediaTabViewModel tab = vm.SharedMedia.FilesTab;
+            SharedMediaTabViewModel tab = vm.MessageTimeline.SharedMedia.FilesTab;
             Assert.False(Named<Grid>(view, "MediaStorageCustomRange").IsEffectivelyVisible || tab.IsCustomRange);
 
             tab.SelectedTime = tab.TimeOptions.Single(o => o.Range == SharedMediaTimeRange.Custom);
@@ -168,7 +168,7 @@ public sealed class SharedMediaStorageHeadlessTests
             CalendarDatePicker from = Named<CalendarDatePicker>(view, "MediaStorageCustomFrom", visibleOnly: true);
             _ = Named<CalendarDatePicker>(view, "MediaStorageCustomTo", visibleOnly: true);
 
-            DateTime pdfDay = TimeZoneInfo.ConvertTime(vm.SharedMedia.Files[0].CreatedAtUtc, time.LocalTimeZone).Date;
+            DateTime pdfDay = TimeZoneInfo.ConvertTime(vm.MessageTimeline.SharedMedia.Files[0].CreatedAtUtc, time.LocalTimeZone).Date;
             tab.CustomFrom = pdfDay.AddDays(1);
             Pump();
             Assert.Contains(Texts(view), t => t == vm.L.MediaStorageNoMatchesText);
@@ -186,7 +186,7 @@ public sealed class SharedMediaStorageHeadlessTests
         {
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
             Pump();
-            SharedMediaTabViewModel tab = vm.SharedMedia.FilesTab;
+            SharedMediaTabViewModel tab = vm.MessageTimeline.SharedMedia.FilesTab;
             SharedMediaSenderOption sender = tab.SenderOptions.First(o => o.SenderId is not null);
 
             tab.SelectedSender = sender;

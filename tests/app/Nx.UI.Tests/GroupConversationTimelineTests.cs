@@ -38,7 +38,7 @@ public sealed class GroupConversationTimelineTests
             h.Raise(Incoming(4, s_senderA, "Anh An", 30));
             h.Raise(Incoming(5, s_senderA, "Anh An", 40));
 
-            List<MessageEntryViewModel> entries = [.. h.Vm.TimelineEntries.OfType<MessageEntryViewModel>()];
+            List<MessageEntryViewModel> entries = [.. h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
 
             Assert.Equal(5, entries.Count);
             Assert.Equal([true, false, true, true, false], entries.Select(e => e.ShowSenderHeader));
@@ -65,7 +65,7 @@ public sealed class GroupConversationTimelineTests
                 DeliveryState.Sent, s_base.AddSeconds(5).ToUnixTimeMilliseconds(), Guid.Empty, false, Reaction.None, Reaction.None, "provider-c", string.Empty);
             h.Raise(OmnichannelModelMapper.MapMessage(snapshot, room, Guid.NewGuid(), "Tôi", new Dictionary<Guid, string>(), h.Loc));
 
-            MessageEntryViewModel entry = h.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Last();
+            MessageEntryViewModel entry = h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
 
             Assert.Equal(expected, entry.SenderName);
         }
@@ -118,7 +118,7 @@ public sealed class GroupConversationTimelineTests
             .CreateAsync(message, ChannelKind.ZaloPersonal, group: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            MessageEntryViewModel entry = h.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single();
+            MessageEntryViewModel entry = h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
 
             Assert.True(entry.IsPlaceholderBody);
             Assert.Equal(h.Loc.Get("ChannelBodyCallMissed"), entry.Body);

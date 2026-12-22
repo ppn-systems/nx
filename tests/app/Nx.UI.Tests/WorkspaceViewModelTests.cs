@@ -34,7 +34,7 @@ public sealed class WorkspaceViewModelTests
                 await vm.InitializeAsync().ConfigureAwait(true);
 
                 // Initial room is #điều-phối-dự-án with consecutive-sender grouping (Minh Anh sent seq 4 and 5 within 1 min).
-                MessageEntryViewModel[] messages = [.. vm.TimelineEntries.OfType<MessageEntryViewModel>()];
+                MessageEntryViewModel[] messages = [.. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
                 Assert.Equal(5, messages.Length);
                 Assert.False(messages[3].ShowAvatar);
                 Assert.True(messages[3].ShowAvatarSpacer);
@@ -56,7 +56,7 @@ public sealed class WorkspaceViewModelTests
                 // Send NFC-normalized message.
                 await vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.Equal(string.Empty, vm.ComposerText);
-                MessageEntryViewModel lastSent = vm.TimelineEntries.OfType<MessageEntryViewModel>().Last();
+                MessageEntryViewModel lastSent = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
                 Assert.True(lastSent.Body.IsNormalized(NormalizationForm.FormC));
                 Assert.Equal("Nháp chưa gửi", lastSent.Body);
 
@@ -86,7 +86,7 @@ public sealed class WorkspaceViewModelTests
                 vm.SetInternalNoteModeCommand.Execute(null);
                 Assert.True(vm.IsInternalNoteMode);
                 await vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                MessageEntryViewModel noteBubble = vm.TimelineEntries.OfType<MessageEntryViewModel>().Last();
+                MessageEntryViewModel noteBubble = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
                 Assert.True(noteBubble.IsInternalNote);
             }
         }

@@ -42,7 +42,7 @@ public sealed class MentionBadgeTests
         MentionHarness h = await CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.UpdateScrollAtBottom(true);
+            h.Vm.MessageTimeline.UpdateScrollAtBottom(true);
             h.Raise(Msg(Room, 6, mentionsMe: true));
 
             Assert.Equal(0, h.Vm.ConversationList.Conversations.Single(static c => c.RoomId == Room).MentionCount);

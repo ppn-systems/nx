@@ -247,7 +247,7 @@ public sealed class RoomOpenAfterPushTests
             && (Guid)c.GetArguments()[0]! == roomId);
 
     private static List<Guid> Ids(WorkspaceViewModel vm)
-        => [.. vm.TimelineEntries.OfType<MessageEntryViewModel>().Select(m => m.MessageId)];
+        => [.. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(m => m.MessageId)];
 
     private static List<ChatMessageItem> StoredMessages(SeedData seed, Guid roomId)
         => [.. seed.Messages.Where(m => m.RoomId == roomId).OrderBy(m => m.RoomSeq)];

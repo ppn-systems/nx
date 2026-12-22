@@ -264,7 +264,7 @@ public sealed class DeliveryTickIconTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(Session(messages), new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            assert([.. vm.TimelineEntries.OfType<MessageEntryViewModel>()]);
+            assert([.. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()]);
         }
     }
 }

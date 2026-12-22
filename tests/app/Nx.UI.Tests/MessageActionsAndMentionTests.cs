@@ -69,7 +69,7 @@ public sealed class MessageActionsAndMentionTests
                 await ws.InitializeAsync().ConfigureAwait(true);
 
                 // 1. Group quote-reply pre-fills @SenderName into ComposerText
-                MessageEntryViewModel? incomingGroupMsg = ws.TimelineEntries
+                MessageEntryViewModel? incomingGroupMsg = ws.MessageTimeline.TimelineEntries
                     .OfType<MessageEntryViewModel>()
                     .FirstOrDefault(static m => m.IsIncoming && !string.IsNullOrWhiteSpace(m.Body));
                 Assert.NotNull(incomingGroupMsg);
@@ -91,7 +91,7 @@ public sealed class MessageActionsAndMentionTests
                 Guid targetId = incomingGroupMsg.MessageId;
                 Assert.NotNull(incomingGroupMsg.ToggleStarCommand);
                 incomingGroupMsg.ToggleStarCommand.Execute(null);
-                MessageEntryViewModel? starredEntry = ws.TimelineEntries
+                MessageEntryViewModel? starredEntry = ws.MessageTimeline.TimelineEntries
                     .OfType<MessageEntryViewModel>()
                     .FirstOrDefault(m => m.MessageId == targetId);
                 Assert.NotNull(starredEntry);
@@ -100,10 +100,10 @@ public sealed class MessageActionsAndMentionTests
                 // 4. ViewDetailsCommand -> opens Message Details modal
                 Assert.NotNull(starredEntry.ViewDetailsCommand);
                 starredEntry.ViewDetailsCommand.Execute(null);
-                Assert.True(ws.MessageDetails.IsOpen);
-                Assert.Equal(starredEntry.SenderName, ws.MessageDetails.SenderName);
-                ws.MessageDetails.CloseCommand.Execute(null);
-                Assert.False(ws.MessageDetails.IsOpen);
+                Assert.True(ws.MessageTimeline.MessageDetails.IsOpen);
+                Assert.Equal(starredEntry.SenderName, ws.MessageTimeline.MessageDetails.SenderName);
+                ws.MessageTimeline.MessageDetails.CloseCommand.Execute(null);
+                Assert.False(ws.MessageTimeline.MessageDetails.IsOpen);
 
                 // 5. ShareCommand -> opens ShareModal, forwards message + description into target DM room
                 Guid groupRoomId = ws.Room.ActiveRoomId;
@@ -113,16 +113,16 @@ public sealed class MessageActionsAndMentionTests
 
                 Assert.NotNull(starredEntry.ShareCommand);
                 starredEntry.ShareCommand.Execute(null);
-                Assert.True(ws.ShareModal.IsOpen);
+                Assert.True(ws.MessageTimeline.ShareModal.IsOpen);
 
-                ShareTargetItemViewModel dmTarget = ws.ShareModal.FilteredTargets.First(t => t.RoomId == dmRoomId);
+                ShareTargetItemViewModel dmTarget = ws.MessageTimeline.ShareModal.FilteredTargets.First(t => t.RoomId == dmRoomId);
                 dmTarget.IsSelected = true;
-                ws.ShareModal.DescriptionText = "Gửi anh xem qua nhé";
-                await ws.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(ws.ShareModal.IsOpen);
+                ws.MessageTimeline.ShareModal.DescriptionText = "Gửi anh xem qua nhé";
+                await ws.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(ws.MessageTimeline.ShareModal.IsOpen);
 
                 await ws.SelectRoomAsync(dmRoomId).ConfigureAwait(true);
-                MessageEntryViewModel[] dmMessages = [.. ws.TimelineEntries.OfType<MessageEntryViewModel>()];
+                MessageEntryViewModel[] dmMessages = [.. ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
                 Assert.Contains(dmMessages, m => m.Body == starredEntry.Body);
                 Assert.Contains(dmMessages, static m => m.Body == "Gửi anh xem qua nhé");
 
@@ -138,7 +138,7 @@ public sealed class MessageActionsAndMentionTests
                 Guid dmMsgId = incomingDmMsg.MessageId;
                 Assert.NotNull(incomingDmMsg.DeleteForMeCommand);
                 incomingDmMsg.DeleteForMeCommand.Execute(null);
-                Assert.DoesNotContain(ws.TimelineEntries.OfType<MessageEntryViewModel>(), m => m.MessageId == dmMsgId);
+                Assert.DoesNotContain(ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(), m => m.MessageId == dmMsgId);
             }
         }
     }
@@ -157,7 +157,7 @@ public sealed class MessageActionsAndMentionTests
                 {
                     await shell.ActiveWorkspace!.InitializeAsync().ConfigureAwait(true);
                     WorkspaceViewModel ws = shell.ActiveWorkspace;
-                    MessageEntryViewModel msg = ws.TimelineEntries.OfType<MessageEntryViewModel>().First();
+                    MessageEntryViewModel msg = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().First();
 
                     AppShellView view = new() { DataContext = shell };
                     Window window = new()
@@ -174,14 +174,14 @@ public sealed class MessageActionsAndMentionTests
                         window.UpdateLayout();
 
                         msg.ShareCommand!.Execute(null);
-                        Assert.True(ws.ShareModal.IsOpen);
+                        Assert.True(ws.MessageTimeline.ShareModal.IsOpen);
                         window.UpdateLayout();
-                        ws.ShareModal.CloseCommand.Execute(null);
+                        ws.MessageTimeline.ShareModal.CloseCommand.Execute(null);
 
                         msg.ViewDetailsCommand!.Execute(null);
-                        Assert.True(ws.MessageDetails.IsOpen);
+                        Assert.True(ws.MessageTimeline.MessageDetails.IsOpen);
                         window.UpdateLayout();
-                        ws.MessageDetails.CloseCommand.Execute(null);
+                        ws.MessageTimeline.MessageDetails.CloseCommand.Execute(null);
 
                         ws.ToggleFormattingToolbarCommand.Execute(null);
                         Assert.True(ws.IsFormattingToolbarOpen);
@@ -277,7 +277,7 @@ public sealed class MessageActionsAndMentionTests
                 await ws.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.False(ws.HasPendingAttachment);
                 Assert.Contains(
-                    ws.TimelineEntries.OfType<MessageEntryViewModel>(),
+                    ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(),
                     static m => m.AttachmentFileName == "pasted2.png");
 
                 // 2. Poll creation sends formatted poll message
@@ -289,7 +289,7 @@ public sealed class MessageActionsAndMentionTests
                 await ws.PollModal.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.False(ws.PollModal.IsOpen);
                 Assert.Contains(
-                    ws.TimelineEntries.OfType<MessageEntryViewModel>(),
+                    ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(),
                     static m => m.Body.Contains("Họp tuần mấy giờ?", StringComparison.Ordinal));
 
                 // 3. Quick board reminder creates board item + posts summary
@@ -308,7 +308,7 @@ public sealed class MessageActionsAndMentionTests
                 ws.SendContactModal.Candidates[0].StartChatCommand.Execute(null);
                 Assert.False(ws.SendContactModal.IsOpen);
                 Assert.Contains(
-                    ws.TimelineEntries.OfType<MessageEntryViewModel>(),
+                    ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(),
                     m => m.Body.StartsWith(loc.ContactCardPrefix, StringComparison.Ordinal));
             }
         }
@@ -465,7 +465,7 @@ public sealed class MessageActionsAndMentionTests
                             _ = Assert.Single(launched);
 
                             // SharedLinks drawer item opens external link via OpenExternalLinkCommand.
-                            SharedMediaEntryViewModel? sharedLink = ws.SharedMedia.LinksPreview
+                            SharedMediaEntryViewModel? sharedLink = ws.MessageTimeline.SharedMedia.LinksPreview
                                 .FirstOrDefault(static l => l.FileName.Contains("tai-lieu.ppnsystems.vn", StringComparison.Ordinal));
                             Assert.NotNull(sharedLink);
                             sharedLink.OpenExternalLinkCommand.Execute(null);
@@ -517,7 +517,7 @@ public sealed class MessageActionsAndMentionTests
                 await ws.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
                 await ws.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                MessageEntryViewModel pdfMsg = ws.TimelineEntries.OfType<MessageEntryViewModel>().Last();
+                MessageEntryViewModel pdfMsg = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
                 Assert.False(pdfMsg.HasVisibleBodyText);
                 Assert.True(pdfMsg.IsAttachmentOnlyBubble);
                 Assert.Equal(0, pdfMsg.AttachmentBadgeKind);
@@ -546,7 +546,7 @@ public sealed class MessageActionsAndMentionTests
                 await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
                 await ws.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                MessageEntryViewModel imgMsg = ws.TimelineEntries.OfType<MessageEntryViewModel>().Last();
+                MessageEntryViewModel imgMsg = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
                 Assert.False(imgMsg.HasVisibleBodyText);
                 Assert.Equal(7, imgMsg.AttachmentBadgeKind);
                 Assert.Equal("IMG", imgMsg.AttachmentExtensionBadgeText);

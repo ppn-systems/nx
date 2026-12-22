@@ -153,9 +153,9 @@ public sealed class ProfileAndRoomDetailsTests
                 // Search in chat
                 vm.Room.DetailsDrawer.OpenSearchInChatCommand.Execute(null);
                 Assert.True(vm.Room.DetailsDrawer.IsSearchInChat);
-                vm.InChatSearch.Query = "an";
-                await vm.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.NotEmpty(vm.InChatSearch.Results);
+                vm.MessageTimeline.InChatSearch.Query = "an";
+                await vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.NotEmpty(vm.MessageTimeline.InChatSearch.Results);
 
                 vm.Room.DetailsDrawer.BackCommand.Execute(null);
                 Assert.True(vm.Room.DetailsDrawer.IsOverview);
@@ -327,8 +327,8 @@ public sealed class ProfileAndRoomDetailsTests
                     Assert.True(ws.Room.DetailsDrawer.IsLinksExpanded);
                     Assert.True(ws.Room.DetailsDrawer.IsPrivacyExpanded);
 
-                    Assert.Contains(ws.SharedMedia.FilesPreview, static f => f.FileBadgeKind == 0 && f.FileBadgeText == "PDF");
-                    Assert.Contains(ws.SharedMedia.LinksPreview, static l => l.SizeLabel == "tai-lieu.ppnsystems.vn");
+                    Assert.Contains(ws.MessageTimeline.SharedMedia.FilesPreview, static f => f.FileBadgeKind == 0 && f.FileBadgeText == "PDF");
+                    Assert.Contains(ws.MessageTimeline.SharedMedia.LinksPreview, static l => l.SizeLabel == "tai-lieu.ppnsystems.vn");
 
                     ws.Room.DetailsDrawer.ToggleMembersCommand.Execute(null);
                     ws.Room.DetailsDrawer.ToggleBoardCommand.Execute(null);

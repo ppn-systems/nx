@@ -128,20 +128,20 @@ public sealed class SharedMediaMultiSelectTests
 
                 // Positive control: opening a tab while not selecting changes nothing.
                 vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
-                Assert.False(vm.SharedMedia.IsSelecting);
-                Assert.Equal(0, vm.SharedMedia.SelectedCount);
+                Assert.False(vm.MessageTimeline.SharedMedia.IsSelecting);
+                Assert.Equal(0, vm.MessageTimeline.SharedMedia.SelectedCount);
 
                 // Staying on the same tab keeps the selection.
-                vm.SharedMedia.EnterSelectionCommand.Execute(null);
-                vm.SharedMedia.Files[0].ToggleSelectionCommand.Execute(null);
+                vm.MessageTimeline.SharedMedia.EnterSelectionCommand.Execute(null);
+                vm.MessageTimeline.SharedMedia.Files[0].ToggleSelectionCommand.Execute(null);
                 vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
-                Assert.True(vm.SharedMedia.IsSelecting);
-                Assert.Equal(1, vm.SharedMedia.SelectedCount);
+                Assert.True(vm.MessageTimeline.SharedMedia.IsSelecting);
+                Assert.Equal(1, vm.MessageTimeline.SharedMedia.SelectedCount);
 
                 // Changing tab clears it.
                 vm.Room.DetailsDrawer.OpenLinksCommand.Execute(null);
-                Assert.False(vm.SharedMedia.IsSelecting);
-                Assert.Equal(0, vm.SharedMedia.SelectedCount);
+                Assert.False(vm.MessageTimeline.SharedMedia.IsSelecting);
+                Assert.Equal(0, vm.MessageTimeline.SharedMedia.SelectedCount);
             }
         }
     }
@@ -284,7 +284,7 @@ public sealed class SharedMediaMultiSelectTests
                 await vm.SelectRoomAsync(s_showcaseRoom).ConfigureAwait(true);
                 await vm.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
                 await vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                vm.SharedMedia.Rebuild(s_showcaseRoom);
+                vm.MessageTimeline.SharedMedia.Rebuild(s_showcaseRoom);
                 if (block)
                 {
                     vm.Room.CanManageActiveRoom = true;
@@ -292,10 +292,10 @@ public sealed class SharedMediaMultiSelectTests
                     Assert.True(vm.Room.IsActiveRoomSharingBlocked);
                 }
 
-                SharedMediaEntryViewModel pdf = vm.SharedMedia.Files.Single(e => e.FileName == "gui-di.pdf");
-                vm.SharedMedia.EnterSelectionCommand.Execute(null);
+                SharedMediaEntryViewModel pdf = vm.MessageTimeline.SharedMedia.Files.Single(e => e.FileName == "gui-di.pdf");
+                vm.MessageTimeline.SharedMedia.EnterSelectionCommand.Execute(null);
                 pdf.ToggleSelectionCommand.Execute(null);
-                await vm.SharedMedia.BulkDownloadCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await vm.MessageTimeline.SharedMedia.BulkDownloadCommand.ExecuteAsync(null).ConfigureAwait(true);
                 return picker.SavedFiles.Count;
             }
         }

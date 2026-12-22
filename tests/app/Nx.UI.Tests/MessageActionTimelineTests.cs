@@ -222,12 +222,12 @@ public sealed class MessageActionTimelineTests
             _ = h.Session.RecallMessageAsync(s_room, Msg(4).MessageId, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
 
             h.Entry(4).RecallMessageCommand!.Execute(null);
-            Assert.True(h.Vm.MessageActions.IsRecallOpen);
+            Assert.True(h.Vm.MessageTimeline.MessageActions.IsRecallOpen);
 
-            await h.Vm.MessageActions.ConfirmRecallCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.MessageActions.ConfirmRecallCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await h.Session.Received(1).RecallMessageAsync(s_room, Msg(4).MessageId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            Assert.False(h.Vm.MessageActions.IsRecallOpen);
+            Assert.False(h.Vm.MessageTimeline.MessageActions.IsRecallOpen);
             Assert.False(h.Entry(4).IsRecalled);
             Assert.Equal("mine", h.Entry(4).Body);
         }
@@ -242,14 +242,14 @@ public sealed class MessageActionTimelineTests
             _ = h.Session.EditMessageAsync(s_room, Msg(4).MessageId, "sửa", Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
 
             h.Entry(4).EditMessageCommand!.Execute(null);
-            Assert.True(h.Vm.MessageActions.IsEditOpen);
-            Assert.Equal("mine", h.Vm.MessageActions.EditDraft);
+            Assert.True(h.Vm.MessageTimeline.MessageActions.IsEditOpen);
+            Assert.Equal("mine", h.Vm.MessageTimeline.MessageActions.EditDraft);
 
-            h.Vm.MessageActions.EditDraft = "sửa";
-            await h.Vm.MessageActions.SaveEditCommand.ExecuteAsync(null).ConfigureAwait(true);
+            h.Vm.MessageTimeline.MessageActions.EditDraft = "sửa";
+            await h.Vm.MessageTimeline.MessageActions.SaveEditCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.True(h.Vm.MessageActions.IsEditOpen);
-            Assert.Equal(h.Loc.Get("MessageActionFailed"), h.Vm.MessageActions.Error);
+            Assert.True(h.Vm.MessageTimeline.MessageActions.IsEditOpen);
+            Assert.Equal(h.Loc.Get("MessageActionFailed"), h.Vm.MessageTimeline.MessageActions.Error);
         }
     }
 
@@ -287,12 +287,12 @@ public sealed class MessageActionTimelineTests
         public void Raise(ChatMessageItem message) => _raise(message);
 
         public List<string> Bodies()
-            => [.. this.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.Body)];
+            => [.. this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.Body)];
 
         public MessageEntryViewModel Entry(long seq)
         {
             Guid id = Msg(seq).MessageId;
-            return this.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == id);
+            return this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == id);
         }
 
         public static async Task<Harness> CreateAsync(IReadOnlyList<ChatMessageItem>? messages = null, RoomMemberRole role = RoomMemberRole.Member)
@@ -332,7 +332,7 @@ public sealed class MessageActionTimelineTests
             LocalizationService loc = new();
             WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
             await vm.InitializeAsync().ConfigureAwait(true);
-            vm.UpdateScrollAtBottom(false);
+            vm.MessageTimeline.UpdateScrollAtBottom(false);
             return new Harness(session, vm, loc, m => session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(m));
         }
     }

@@ -55,7 +55,7 @@ public sealed class HeadlessSidebarMessageSearchTests
             Pump();
 
             Assert.Equal(hit.RoomId, vm.Room.ActiveRoomId);
-            MessageEntryViewModel target = vm.TimelineEntries.OfType<MessageEntryViewModel>().First(m => m.MessageId == hit.MessageId);
+            MessageEntryViewModel target = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().First(m => m.MessageId == hit.MessageId);
             Assert.True(target.IsHighlighted);
         }).ConfigureAwait(true);
     }

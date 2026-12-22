@@ -642,7 +642,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             && this.ActiveWorkspace is not null
             && string.Equals(this.ActiveWorkspace.Account.ScopeKey, scopeKey, StringComparison.Ordinal)
             && this.ActiveWorkspace.Room.ActiveRoomId == roomId
-            && this.ActiveWorkspace.IsAtBottom;
+            && this.ActiveWorkspace.MessageTimeline.IsAtBottom;
 
         if (viewingActiveRoomBottom)
         {

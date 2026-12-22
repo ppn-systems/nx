@@ -152,7 +152,7 @@ public sealed class SettingsViewModelTests
                 () =>
                 {
                     TextBox textBox = new();
-                    int beforeCount = shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count();
+                    int beforeCount = shell.ActiveWorkspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count();
                     shell.ActiveWorkspace.ComposerText = "Line 1";
 
                     KeyEventArgs plainEnter = new()
@@ -168,7 +168,7 @@ public sealed class SettingsViewModelTests
                         shell.ActiveWorkspace.CancelQuoteReplyCommand,
                         shell.ActiveWorkspace.SendOnEnter);
                     Assert.False(plainEnter.Handled);
-                    Assert.Equal(beforeCount, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+                    Assert.Equal(beforeCount, shell.ActiveWorkspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count());
 
                     KeyEventArgs ctrlEnter = new()
                     {
@@ -183,7 +183,7 @@ public sealed class SettingsViewModelTests
                         shell.ActiveWorkspace.CancelQuoteReplyCommand,
                         shell.ActiveWorkspace.SendOnEnter);
                     Assert.True(ctrlEnter.Handled);
-                    Assert.Equal(beforeCount + 1, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+                    Assert.Equal(beforeCount + 1, shell.ActiveWorkspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count());
                 },
                 CancellationToken.None).ConfigureAwait(true);
 
@@ -404,13 +404,13 @@ public sealed class SettingsViewModelTests
                 // 4. Sync & Backup: AutoPreloadMediaOnSync toggles attachment preview cards live.
                 Guid backendRoomId = Guid.Parse("01930000-0000-7000-8000-000000001001");
                 await shell.ActiveWorkspace.SelectRoomAsync(backendRoomId).ConfigureAwait(true);
-                MessageEntryViewModel attachmentMsg = shell.ActiveWorkspace.TimelineEntries
+                MessageEntryViewModel attachmentMsg = shell.ActiveWorkspace.MessageTimeline.TimelineEntries
                     .OfType<MessageEntryViewModel>()
                     .First(static m => m.HasAttachment);
                 Assert.True(attachmentMsg.IsAttachmentPreviewLoaded);
 
                 shell.Settings.AutoPreloadMediaOnSync = false;
-                MessageEntryViewModel collapsedAttachment = shell.ActiveWorkspace.TimelineEntries
+                MessageEntryViewModel collapsedAttachment = shell.ActiveWorkspace.MessageTimeline.TimelineEntries
                     .OfType<MessageEntryViewModel>()
                     .First(static m => m.HasAttachment);
                 Assert.False(collapsedAttachment.IsAttachmentPreviewLoaded);
@@ -470,7 +470,7 @@ public sealed class SettingsViewModelTests
                 Assert.True(shell.ActiveWorkspace.CanSendMessage);
                 await shell.ActiveWorkspace.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.False(shell.ActiveWorkspace.HasPendingAttachment);
-                Assert.True(shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Last().HasAttachment);
+                Assert.True(shell.ActiveWorkspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last().HasAttachment);
 
                 await shell.CaptureScreenCommand.ExecuteAsync(false).ConfigureAwait(true);
                 Assert.Equal(1, screenCapture.CaptureWithoutWindowCount);

@@ -39,24 +39,24 @@ public sealed class HeadlessChatSearchFlowTests
             TextBox box = view.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "InChatSearchBox");
             box.Text = "dang quoc viet";
             Pump();
-            Assert.Equal("dang quoc viet", vm.InChatSearch.Query);
+            Assert.Equal("dang quoc viet", vm.MessageTimeline.InChatSearch.Query);
 
-            await vm.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
 
             List<Button> hits = HitButtons(view);
-            _ = Assert.Single(vm.InChatSearch.Results);
+            _ = Assert.Single(vm.MessageTimeline.InChatSearch.Results);
             _ = Assert.Single(hits);
             RoomSearchHitViewModel hit = Assert.IsType<RoomSearchHitViewModel>(hits[0].DataContext);
             Assert.Contains("Đặng", hit.Snippet, StringComparison.Ordinal);
 
             int scrolled = 0;
-            vm.ScrollToEntryRequested += _ => scrolled++;
+            vm.MessageTimeline.ScrollToEntryRequested += _ => scrolled++;
             hits[0].Command!.Execute(null);
             Pump();
 
             Assert.True(scrolled >= 1);
-            MessageEntryViewModel target = vm.TimelineEntries.OfType<MessageEntryViewModel>().First(m => m.MessageId == hit.MessageId);
+            MessageEntryViewModel target = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().First(m => m.MessageId == hit.MessageId);
             Assert.True(target.IsHighlighted);
         }).ConfigureAwait(true);
     }
@@ -75,8 +75,8 @@ public sealed class HeadlessChatSearchFlowTests
 
             Assert.Empty(view.GetVisualDescendants().OfType<RadioButton>());
 
-            vm.InChatSearch.Query = "dao tao";
-            await vm.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.MessageTimeline.InChatSearch.Query = "dao tao";
+            await vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
 
             List<RoomSearchHitViewModel> shown = [.. HitButtons(view).Select(b => b.DataContext).OfType<RoomSearchHitViewModel>()];
@@ -98,20 +98,20 @@ public sealed class HeadlessChatSearchFlowTests
                 _ = showcase.SimulateIncomingMessage(roomId, "An", $"báo cáo số {i}");
             }
 
-            vm.InChatSearch.Query = "bao cao";
-            await vm.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.MessageTimeline.InChatSearch.Query = "bao cao";
+            await vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
 
-            Assert.Equal(RoomInChatSearchViewModel.PageSize, vm.InChatSearch.Results.Count);
-            Assert.True(vm.InChatSearch.CanLoadMore);
+            Assert.Equal(RoomInChatSearchViewModel.PageSize, vm.MessageTimeline.InChatSearch.Results.Count);
+            Assert.True(vm.MessageTimeline.InChatSearch.CanLoadMore);
 
-            await vm.InChatSearch.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.MessageTimeline.InChatSearch.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
 
-            Assert.True(vm.InChatSearch.Results.Count >= RoomInChatSearchViewModel.PageSize + 1);
-            Assert.Equal(vm.InChatSearch.Results.Count, vm.InChatSearch.Results.Select(r => r.MessageId).Distinct().Count());
-            Assert.False(vm.InChatSearch.CanLoadMore);
-            Assert.Equal(vm.InChatSearch.Results.Count, HitButtons(view).Count);
+            Assert.True(vm.MessageTimeline.InChatSearch.Results.Count >= RoomInChatSearchViewModel.PageSize + 1);
+            Assert.Equal(vm.MessageTimeline.InChatSearch.Results.Count, vm.MessageTimeline.InChatSearch.Results.Select(r => r.MessageId).Distinct().Count());
+            Assert.False(vm.MessageTimeline.InChatSearch.CanLoadMore);
+            Assert.Equal(vm.MessageTimeline.InChatSearch.Results.Count, HitButtons(view).Count);
         }).ConfigureAwait(true);
     }
 
@@ -122,11 +122,11 @@ public sealed class HeadlessChatSearchFlowTests
         {
             _ = showcase;
             _ = time;
-            vm.InChatSearch.Query = "khongcotukhoanay";
-            await vm.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.MessageTimeline.InChatSearch.Query = "khongcotukhoanay";
+            await vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
 
-            Assert.True(vm.InChatSearch.HasNoResults);
+            Assert.True(vm.MessageTimeline.InChatSearch.HasNoResults);
             Assert.Empty(HitButtons(view));
             Assert.Contains(
                 view.GetVisualDescendants().OfType<TextBlock>(),
@@ -144,10 +144,10 @@ public sealed class HeadlessChatSearchFlowTests
             time.Advance(TimeSpan.FromSeconds(1));
             _ = showcase.SimulateIncomingMessage(roomId, "An", "lịch nghỉ lễ");
 
-            vm.InChatSearch.Query = "bao cao";
-            Task first = vm.InChatSearch.ExecuteCommand.ExecuteAsync(null);
-            vm.InChatSearch.Query = "nghi le";
-            Task second = vm.InChatSearch.ExecuteCommand.ExecuteAsync(null);
+            vm.MessageTimeline.InChatSearch.Query = "bao cao";
+            Task first = vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null);
+            vm.MessageTimeline.InChatSearch.Query = "nghi le";
+            Task second = vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null);
             await Task.WhenAll(first, second).ConfigureAwait(true);
             Pump();
 

@@ -122,7 +122,7 @@ public sealed class SharedMediaItemMenuHeadlessTests
             forward.Command!.Execute(null);
             Pump();
 
-            Assert.True(vm.ShareModal.IsOpen);
+            Assert.True(vm.MessageTimeline.ShareModal.IsOpen);
         });
 
     private static void OpenTab(WorkspaceViewModel vm, System.Windows.Input.ICommand open)

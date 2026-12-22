@@ -70,7 +70,7 @@ public sealed class TimelinePushOrderingTests
             Assert.Equal(2, h.Vm.ConversationList.Conversations.Single().UnreadCount);
 
             // Marking the room read reports the room's LastSeq to the session.
-            await h.Vm.ScrollToBottomCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.ScrollToBottomCommand.ExecuteAsync(null).ConfigureAwait(true);
             await h.Session.Received(1).MarkReadAsync(s_room, 6, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
@@ -184,7 +184,7 @@ public sealed class TimelinePushOrderingTests
         public void Raise(ChatMessageItem message) => _raise(message);
 
         public List<string> Bodies()
-            => [.. this.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.Body)];
+            => [.. this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.Body)];
 
         public static async Task<Harness> CreateAsync()
         {
@@ -222,7 +222,7 @@ public sealed class TimelinePushOrderingTests
             _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
             WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
             await vm.InitializeAsync().ConfigureAwait(true);
-            vm.UpdateScrollAtBottom(false);
+            vm.MessageTimeline.UpdateScrollAtBottom(false);
             return new Harness(session, vm, m => session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(m));
         }
     }

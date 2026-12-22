@@ -64,7 +64,7 @@ public sealed partial class WorkspaceView : UserControl
         _settings?.PropertyChanged -= this.OnSettingsPropertyChanged;
         _profile?.PropertyChanged -= this.OnProfilePropertyChanged;
         _workspace?.Navigation.PropertyChanged -= this.OnNavigationPropertyChanged;
-        _workspace?.PhotoViewer.PropertyChanged -= this.OnPhotoViewerPropertyChanged;
+        _workspace?.MessageTimeline.PhotoViewer.PropertyChanged -= this.OnPhotoViewerPropertyChanged;
         _workspace?.OpenExternalUriRequested -= this.OnOpenExternalUriRequested;
         _photoViewerWindow?.Close();
         _photoViewerWindow = null;
@@ -176,15 +176,15 @@ public sealed partial class WorkspaceView : UserControl
     private void HookWorkspace(WorkspaceViewModel? workspace)
     {
         _workspace?.Navigation.PropertyChanged -= this.OnNavigationPropertyChanged;
-        _workspace?.PhotoViewer.PropertyChanged -= this.OnPhotoViewerPropertyChanged;
+        _workspace?.MessageTimeline.PhotoViewer.PropertyChanged -= this.OnPhotoViewerPropertyChanged;
         _workspace?.OpenExternalUriRequested -= this.OnOpenExternalUriRequested;
 
         _workspace = workspace;
         if (_workspace is not null)
         {
             _workspace.Navigation.PropertyChanged += this.OnNavigationPropertyChanged;
-            _workspace.PhotoViewer.UseExternalWindow = Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime;
-            _workspace.PhotoViewer.PropertyChanged += this.OnPhotoViewerPropertyChanged;
+            _workspace.MessageTimeline.PhotoViewer.UseExternalWindow = Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime;
+            _workspace.MessageTimeline.PhotoViewer.PropertyChanged += this.OnPhotoViewerPropertyChanged;
             _workspace.OpenExternalUriRequested += this.OnOpenExternalUriRequested;
         }
     }
@@ -200,11 +200,11 @@ public sealed partial class WorkspaceView : UserControl
             return;
         }
 
-        if (_workspace.PhotoViewer.IsOpen && _workspace.PhotoViewer.UseExternalWindow)
+        if (_workspace.MessageTimeline.PhotoViewer.IsOpen && _workspace.MessageTimeline.PhotoViewer.UseExternalWindow)
         {
             if (_photoViewerWindow is null)
             {
-                PhotoViewerWindow window = new(_workspace.PhotoViewer);
+                PhotoViewerWindow window = new(_workspace.MessageTimeline.PhotoViewer);
                 window.Closed += (_, _) => _photoViewerWindow = null;
                 _photoViewerWindow = window;
                 if (TopLevel.GetTopLevel(this) is Window owner)

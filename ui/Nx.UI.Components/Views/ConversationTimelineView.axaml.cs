@@ -221,9 +221,9 @@ public sealed partial class ConversationTimelineView : UserControl
 
         double maxOffset = Math.Max(0, _scrollViewer.Extent.Height - _scrollViewer.Viewport.Height);
         bool isAtBottom = maxOffset <= 4 || _scrollViewer.Offset.Y >= maxOffset - 24;
-        if (isAtBottom != _attachedVm.IsAtBottom || (isAtBottom && _attachedVm.FloatingNewMessageCount > 0))
+        if (isAtBottom != _attachedVm.MessageTimeline.IsAtBottom || (isAtBottom && _attachedVm.MessageTimeline.FloatingNewMessageCount > 0))
         {
-            _attachedVm.UpdateScrollAtBottom(isAtBottom);
+            _attachedVm.MessageTimeline.UpdateScrollAtBottom(isAtBottom);
         }
     }
 
@@ -231,11 +231,11 @@ public sealed partial class ConversationTimelineView : UserControl
     {
         if (_attachedVm is not null)
         {
-            _attachedVm.ScrollToBottomRequested -= this.OnScrollToBottomRequested;
-            _attachedVm.ScrollToEntryRequested -= this.OnScrollToEntryRequested;
+            _attachedVm.MessageTimeline.ScrollToBottomRequested -= this.OnScrollToBottomRequested;
+            _attachedVm.MessageTimeline.ScrollToEntryRequested -= this.OnScrollToEntryRequested;
             _attachedVm.FocusComposerRequested -= this.OnFocusComposerRequested;
             _attachedVm.ApplyTextFormatRequested -= this.OnApplyTextFormatRequested;
-            _attachedVm.TimelineEntries.CollectionChanged -= this.OnTimelineEntriesChanged;
+            _attachedVm.MessageTimeline.TimelineEntries.CollectionChanged -= this.OnTimelineEntriesChanged;
         }
 
         if (_attachedPicker is not null)
@@ -254,11 +254,11 @@ public sealed partial class ConversationTimelineView : UserControl
             _attachedPicker = _attachedVm.ChannelMentionPicker;
             _attachedPicker.PropertyChanged += this.OnPickerPropertyChanged;
             _attachedPicker.Candidates.CollectionChanged += this.OnPickerCandidatesChanged;
-            _attachedVm.ScrollToBottomRequested += this.OnScrollToBottomRequested;
-            _attachedVm.ScrollToEntryRequested += this.OnScrollToEntryRequested;
+            _attachedVm.MessageTimeline.ScrollToBottomRequested += this.OnScrollToBottomRequested;
+            _attachedVm.MessageTimeline.ScrollToEntryRequested += this.OnScrollToEntryRequested;
             _attachedVm.FocusComposerRequested += this.OnFocusComposerRequested;
             _attachedVm.ApplyTextFormatRequested += this.OnApplyTextFormatRequested;
-            _attachedVm.TimelineEntries.CollectionChanged += this.OnTimelineEntriesChanged;
+            _attachedVm.MessageTimeline.TimelineEntries.CollectionChanged += this.OnTimelineEntriesChanged;
         }
     }
 
@@ -274,7 +274,7 @@ public sealed partial class ConversationTimelineView : UserControl
 
     private void OnTimelineEntriesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (_attachedVm is not null && _attachedVm.IsAtBottom)
+        if (_attachedVm is not null && _attachedVm.MessageTimeline.IsAtBottom)
         {
             this.OnScrollToBottomRequested();
         }

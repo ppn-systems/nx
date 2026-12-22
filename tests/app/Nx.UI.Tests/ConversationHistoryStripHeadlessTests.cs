@@ -75,7 +75,7 @@ public sealed class ConversationHistoryStripHeadlessTests
             c.Click();
             c.Pump();
 
-            Assert.Equal(ConversationHistoryStripState.Loading, h.Vm.History.State);
+            Assert.Equal(ConversationHistoryStripState.Loading, h.Vm.MessageTimeline.History.State);
             Assert.False(c.Button.IsEffectivelyVisible);
             Assert.True(c.Status.IsEffectivelyVisible);
             Assert.Equal(h.Vm.L.HistoryLoading, c.Status.Text);
