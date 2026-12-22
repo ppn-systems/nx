@@ -2364,4 +2364,16 @@
   <data name="UnofficialChannelRisk" xml:space="preserve">
     <value>Kênh này được kết nối không qua giao diện chính thức của nền tảng, nên tài khoản kết nối có thể bị khóa bất cứ lúc nào.</value>
   </data>
+  <data name="ToastConnectionFailureTitle" xml:space="preserve">
+    <value>Không liên lạc được với máy chủ</value>
+  </data>
+  <data name="ToastConnectionFailureSubtitle" xml:space="preserve">
+    <value>Kiểm tra mạng rồi thử lại.</value>
+  </data>
+  <data name="ToastUnexpectedFailureTitle" xml:space="preserve">
+    <value>Đã xảy ra lỗi</value>
+  </data>
+  <data name="ToastUnexpectedFailureSubtitle" xml:space="preserve">
+    <value>Thao tác chưa hoàn tất.</value>
+  </data>
 </root>
