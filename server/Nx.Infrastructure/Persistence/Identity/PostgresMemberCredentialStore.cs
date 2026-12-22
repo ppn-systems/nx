@@ -70,35 +70,6 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
     }
 
     /// <inheritdoc />
-    public async Task UpdateMemberPasswordAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        string newPasswordHash,
-        bool mustChangePassword,
-        AuditLogEntry auditEntry,
-        CancellationToken ct = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(newPasswordHash);
-        ArgumentNullException.ThrowIfNull(auditEntry);
-
-        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (db.ConfigureAwait(false))
-        {
-            {
-                NpgsqlBatchCommand first = db.CreateFirstCommand(MemberSql.UpdateMemberPassword);
-                _ = first.Parameters.AddWithValue(organizationId.Value);
-                _ = first.Parameters.AddWithValue(memberId.Value);
-                _ = first.Parameters.AddWithValue(newPasswordHash);
-                _ = first.Parameters.AddWithValue(mustChangePassword);
-                _ = await db.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
-            await AuditLogWriter.InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
-            await db.CommitAsync(ct).ConfigureAwait(false);
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<MemberRecord?> UpdateMemberProfileAsync(
         OrganizationId organizationId,
         MemberRecord updatedMember,

@@ -754,10 +754,10 @@ public sealed class SessionResumeCharacterizationTests
             return inner.RevokeAllMemberSessionsAsync(organizationId, memberId, reason, nowUtc, auditEntry, ct);
         }
 
-        public Task<IReadOnlyList<DeviceSessionId>> RevokeOtherMemberSessionsAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId keepSessionId, SessionRevokeReason reason, DateTimeOffset nowUtc, CancellationToken ct = default)
+        public Task<IReadOnlyList<DeviceSessionId>?> ChangeOwnPasswordAsync(OrganizationId organizationId, MemberRecord verifiedMember, string newPasswordHash, DeviceSessionId? keptSessionId, SessionRevokeReason reason, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
         {
-            log.Add(nameof(this.RevokeOtherMemberSessionsAsync));
-            return inner.RevokeOtherMemberSessionsAsync(organizationId, memberId, keepSessionId, reason, nowUtc, ct);
+            log.Add(nameof(this.ChangeOwnPasswordAsync));
+            return inner.ChangeOwnPasswordAsync(organizationId, verifiedMember, newPasswordHash, keptSessionId, reason, nowUtc, auditEntry, ct);
         }
     }
 
