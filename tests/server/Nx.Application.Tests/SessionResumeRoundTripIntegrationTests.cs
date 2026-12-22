@@ -277,8 +277,7 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
         DeviceSessionRecord session = DeviceSessionRecord.CreateNew(organization, member, Guid.NewGuid(), "TestDevice", hash, _harness.Now);
         _ = await _harness.Identity.Sessions.CompletePasswordSignInAsync(
             organization,
-            member,
-            activateMember: false,
+            (await _harness.Identity.Members.GetMemberAsync(organization, member).ConfigureAwait(false))!,
             session,
             AuditLogEntry.Create(organization, member, AuditAction.PasswordSignInSucceeded, _harness.Now, targetMemberId: member, targetSessionId: session.Id)).ConfigureAwait(false);
         return new Seeded(organization, member, session);

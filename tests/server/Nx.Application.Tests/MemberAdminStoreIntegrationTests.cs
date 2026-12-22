@@ -243,8 +243,7 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
             DeviceSessionId id = DeviceSessionId.NewVersion7();
             _ = await this.Store.Sessions.CompletePasswordSignInAsync(
                 this.Organization,
-                member,
-                activateMember: false,
+                (await this.Store.Members.GetMemberAsync(this.Organization, member).ConfigureAwait(false))!,
                 new DeviceSessionRecord
                 {
                     OrganizationId = this.Organization,

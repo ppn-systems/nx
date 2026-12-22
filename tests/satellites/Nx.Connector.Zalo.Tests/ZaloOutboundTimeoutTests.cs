@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -61,27 +60,6 @@ public sealed class ZaloOutboundTimeoutTests
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "internal_error", null, Arg.Any<CancellationToken>());
         _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Characterize_ShutdownCancellation_AfterFence_DoesNotFailTheJob()
-    {
-        OutboundJobRecord job = this.QueueTextJob(attempts: 1);
-        using CancellationTokenSource shutdown = new();
-        TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(call => HangAsync(began, call.Arg<CancellationToken>()));
-
-        Task run = _sender.ProcessAccountAsync(_organization, _account, shutdown.Token);
-        await began.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
-        await shutdown.CancelAsync().ConfigureAwait(true);
-
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(TimeSpan.FromSeconds(10))).ConfigureAwait(true);
-        _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
-
-        // The sender still lists the started job in the release call; the statement itself only touches jobs whose
-        // send_started_at is NULL (OutboundJobSql.ReleaseUnstartedOutboundJobs), so the started job stays `sending`.
-        _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(_organization, Arg.Is<System.Collections.Generic.IReadOnlyCollection<Guid>>(ids => ids.Contains(job.Id)), CancellationToken.None);
     }
 
     [Fact]
@@ -201,7 +179,7 @@ public sealed class ZaloOutboundTimeoutTests
     }
 
     [Fact]
-    public async Task CallTimeout_AppliesToTheProviderCallOnly_DatabaseCallsGetTheOuterToken()
+    public async Task CallTimeout_AppliesToTheProviderCallOnly_DatabaseWritesGetTheirOwnToken()
     {
         ZaloOutboundSender sender = this.NewSender(NullLogger.Instance);
         OutboundJobRecord ok = this.QueueTextJob(attempts: 1);
@@ -219,12 +197,14 @@ public sealed class ZaloOutboundTimeoutTests
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), "thread-10", Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new System.Net.Http.HttpRequestException("down"));
         using CancellationTokenSource outer = new();
+        List<CancellationToken> writes = [];
+        _ = _jobs.CompleteOutboundJobAsync(_organization, ok.Id, "m", "c", Arg.Do<CancellationToken>(writes.Add)).Returns(Task.CompletedTask);
+        _ = _jobs.FailOutboundJobAsync(_organization, bad.Id, "send_outcome_unknown", null, Arg.Do<CancellationToken>(writes.Add)).Returns(Task.CompletedTask);
 
         await sender.ProcessAccountAsync(_organization, _account, outer.Token).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, ok.Id, "m", "c", outer.Token);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, bad.Id, "send_outcome_unknown", null, outer.Token);
-        Assert.NotEqual(outer.Token, providerToken);
+        Assert.Equal(2, writes.Count);
+        Assert.All(writes, token => Assert.True(token.CanBeCanceled && token != outer.Token && token != providerToken));
     }
 
     [Fact]

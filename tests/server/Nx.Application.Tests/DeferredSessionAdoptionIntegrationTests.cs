@@ -85,8 +85,7 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
         _sessionA = DeviceSessionId.NewVersion7();
         _ = await _harness.Identity.Sessions.CompletePasswordSignInAsync(
             organizationA,
-            _memberA,
-            activateMember: false,
+            (await _harness.Identity.Members.GetMemberAsync(organizationA, _memberA).ConfigureAwait(false))!,
             new DeviceSessionRecord
             {
                 OrganizationId = organizationA,

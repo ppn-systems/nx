@@ -96,7 +96,7 @@ public sealed class ZaloOutboundRecoveryTests
         _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(
             _organization,
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Contains(a.Id) && ids.Contains(b.Id)),
-            CancellationToken.None);
+            Arg.Is<CancellationToken>(token => !token.IsCancellationRequested));
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
     }
 

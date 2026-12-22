@@ -385,8 +385,7 @@ public sealed class MemberTargetAuthorityGuardTests
             DeviceSessionId sessionId = DeviceSessionId.NewVersion7();
             _ = await this.Store.CompletePasswordSignInAsync(
                 organizationId,
-                memberId,
-                activateMember: false,
+                (await this.Store.GetMemberAsync(organizationId, memberId).ConfigureAwait(false))!,
                 new DeviceSessionRecord
                 {
                     OrganizationId = organizationId,

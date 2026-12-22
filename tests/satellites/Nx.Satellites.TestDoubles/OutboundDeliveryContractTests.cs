@@ -12,6 +12,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime.Outbound;
 using Nx.Satellites.Runtime.Ports;
 using Xunit;
@@ -48,6 +49,12 @@ public interface IOutboundAdapterHarness : IDisposable
     /// <summary>The next provider call has an unknown outcome (transport fault, 5xx, deadline).</summary>
     void ProviderOutcomeIsAmbiguous();
 
+    /// <summary>
+    /// The next provider call stays open: it completes <paramref name="began"/>, then ends with the message id of
+    /// <paramref name="answer"/>, or with a cancellation of the token it was given.
+    /// </summary>
+    void ProviderHoldsTheCall(TaskCompletionSource began, Task<string> answer);
+
     /// <summary>Seeds an active account and one claimable job.</summary>
     Task SeedActiveAccountAndJobAsync();
 
@@ -60,7 +67,10 @@ public abstract class OutboundDeliveryContractTests : IDisposable
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
 
+    private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(10);
+
     private readonly List<IOutboundAdapterHarness> _harnesses = [];
+    private readonly List<CancellationTokenSource> _stops = [];
 
     /// <inheritdoc />
     public void Dispose()
@@ -83,6 +93,11 @@ public abstract class OutboundDeliveryContractTests : IDisposable
         foreach (IOutboundAdapterHarness harness in _harnesses)
         {
             harness.Dispose();
+        }
+
+        foreach (CancellationTokenSource stop in _stops)
+        {
+            stop.Dispose();
         }
     }
 
@@ -208,6 +223,86 @@ public abstract class OutboundDeliveryContractTests : IDisposable
         Assert.Equal(rig.Harness.Sender.Kind, rig.Harness.Sender.Kind);
     }
 
+    [Fact]
+    public async Task StopDuringTheProviderCall_ThatThenSucceeds_CompletesTheJob()
+    {
+        Held held = await this.HoldACallAsync().ConfigureAwait(true);
+
+        await held.Stop.CancelAsync().ConfigureAwait(true);
+        held.Rig.Time.Advance(ShutdownTiming.DrainTime - TimeSpan.FromSeconds(1));
+        held.Answer.SetResult("provider-msg-1");
+        await held.Pass.WaitAsync(s_wait).ConfigureAwait(true);
+
+        (Guid jobId, string providerMessageId) = Assert.Single(held.Rig.Store.Completed);
+        Assert.Equal(held.Rig.Store.Jobs[0].Id, jobId);
+        Assert.Equal("provider-msg-1", providerMessageId);
+        Assert.Empty(held.Rig.Store.Failed);
+    }
+
+    [Fact]
+    public async Task StopBetweenTheAnswerAndTheWrite_CompletesTheJob()
+    {
+        Rig rig = await this.ArrangeAsync(active: true).ConfigureAwait(true);
+        using CancellationTokenSource stop = new();
+        rig.Harness.ProviderSucceeds("provider-msg-1");
+        rig.Store.OnCompleting = stop.Cancel;
+
+        await rig.Loop.ProcessAccountAsync(rig.Store.Organization, rig.Store.AccountId, stop.Token).ConfigureAwait(true);
+
+        _ = Assert.Single(rig.Store.Completed);
+        Assert.Empty(rig.Store.Failed);
+    }
+
+    [Fact]
+    public async Task CallOutlastingTheDrain_IsMadeOnceAndLeavesTheOutcomeUnknown()
+    {
+        Held held = await this.HoldACallAsync().ConfigureAwait(true);
+
+        await held.Stop.CancelAsync().ConfigureAwait(true);
+        held.Rig.Time.Advance(ShutdownTiming.DrainTime);
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => held.Pass.WaitAsync(s_wait)).ConfigureAwait(true);
+
+        Assert.Equal(1, held.Rig.Harness.ProviderCallCount);
+        // Neither outcome is written: the job stays `sending` and the send lease fails it as unknown, never retried.
+        Assert.Empty(held.Rig.Store.Completed);
+        Assert.Empty(held.Rig.Store.Failed);
+    }
+
+    [Fact]
+    public async Task StopWhileAJobIsSending_ReleasesTheJobThatWasNotStarted()
+    {
+        Held held = await this.HoldACallAsync(jobs: 2).ConfigureAwait(true);
+
+        await held.Stop.CancelAsync().ConfigureAwait(true);
+        held.Answer.SetResult("provider-msg-1");
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => held.Pass.WaitAsync(s_wait)).ConfigureAwait(true);
+
+        Assert.Equal(1, held.Rig.Harness.ProviderCallCount);
+        (Guid jobId, _) = Assert.Single(held.Rig.Store.Completed);
+        Assert.Equal(held.Rig.Store.Jobs[0].Id, jobId);
+        Assert.Equal([held.Rig.Store.Jobs[1].Id], Assert.Single(held.Rig.Store.Released));
+    }
+
+    private async Task<Held> HoldACallAsync(int jobs = 1)
+    {
+        Rig rig = await this.ArrangeAsync(active: true).ConfigureAwait(false);
+        for (int i = 1; i < jobs; i++)
+        {
+            OutboundJobRecord next = rig.Store.Jobs[0] with { Id = Guid.CreateVersion7() };
+            OutboundDispatch? first = await rig.Store.GetOutboundDispatchAsync(rig.Store.Organization, rig.Store.Jobs[0].Id).ConfigureAwait(false);
+            rig.Store.Seed(next, first! with { JobId = next.Id });
+        }
+
+        TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<string> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Harness.ProviderHoldsTheCall(began, answer.Task);
+        CancellationTokenSource stop = new();
+        _stops.Add(stop);
+        Task pass = rig.Loop.ProcessAccountAsync(rig.Store.Organization, rig.Store.AccountId, stop.Token);
+        await began.Task.WaitAsync(s_wait).ConfigureAwait(false);
+        return new Held(rig, stop, answer, pass);
+    }
+
     private async Task<Rig> ArrangeAsync(bool active)
     {
         RecordingOutboundJobStore store = new();
@@ -217,10 +312,12 @@ public abstract class OutboundDeliveryContractTests : IDisposable
         _harnesses.Add(harness);
         await (active ? harness.SeedActiveAccountAndJobAsync() : harness.SeedInactiveAccountAndJobAsync()).ConfigureAwait(true);
         OutboundDeliveryLoop loop = new(store, harness.Sender, new OutboundJobLedger(store, time, logger), logger);
-        return new Rig(store, harness, loop, logger);
+        return new Rig(store, harness, loop, logger, time);
     }
 
-    private sealed record Rig(RecordingOutboundJobStore Store, IOutboundAdapterHarness Harness, OutboundDeliveryLoop Loop, CapturingLogger Logger);
+    private sealed record Rig(RecordingOutboundJobStore Store, IOutboundAdapterHarness Harness, OutboundDeliveryLoop Loop, CapturingLogger Logger, FakeTimeProvider Time);
+
+    private sealed record Held(Rig Rig, CancellationTokenSource Stop, TaskCompletionSource<string> Answer, Task Pass);
 }
 
 /// <summary>One failed job as recorded by <see cref="RecordingOutboundJobStore"/>.</summary>
@@ -244,6 +341,9 @@ public sealed class RecordingOutboundJobStore : IOutboundJobStore
 
     /// <summary>Result of the send fence.</summary>
     public bool FenceResult { get; set; } = true;
+
+    /// <summary>Runs before a completion is recorded.</summary>
+    public Action? OnCompleting { get; set; }
 
     /// <summary>Jobs completed with their provider message id.</summary>
     public List<(Guid JobId, string ProviderMessageId)> Completed { get; } = [];
@@ -296,6 +396,8 @@ public sealed class RecordingOutboundJobStore : IOutboundJobStore
     /// <inheritdoc />
     public Task CompleteOutboundJobAsync(OrganizationId organizationId, Guid jobId, string providerMessageId, string providerCliMessageId = "", CancellationToken ct = default)
     {
+        this.OnCompleting?.Invoke();
+        ct.ThrowIfCancellationRequested();
         this.Completed.Add((jobId, providerMessageId));
         return Task.CompletedTask;
     }
@@ -303,6 +405,7 @@ public sealed class RecordingOutboundJobStore : IOutboundJobStore
     /// <inheritdoc />
     public Task FailOutboundJobAsync(OrganizationId organizationId, Guid jobId, string errorMessage, DateTimeOffset? retryAt, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         this.Failed.Add(new FailedJob(jobId, errorMessage, retryAt));
         return Task.CompletedTask;
     }
