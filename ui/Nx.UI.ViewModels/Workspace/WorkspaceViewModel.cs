@@ -340,7 +340,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         if (!isCompact)
         {
             this.Navigation.IsMobileDetailsOpen = false;
-            this.MessageComposer.CloseToolPanels();
+            this.MessageComposer.Panels.CloseAll();
             if (this.Navigation.ActiveSection == WorkspaceSection.PersonalMe)
             {
                 _ = this.SwitchSectionAsync(WorkspaceSection.InternalChat);
@@ -477,7 +477,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.OmnichannelAssignment.RefreshLocalizedText();
         this.Room.GroupParticipants.RefreshLocalizedText();
         this.MessageTimeline.History.RefreshLocalizedText();
-        this.MessageComposer.ChannelMentionPicker.RefreshLocalizedText();
+        this.MessageComposer.Autocomplete.ChannelMentionPicker.RefreshLocalizedText();
 
         if (renderedFromCache)
         {
@@ -570,7 +570,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             // The open that the disk read started is completed here.
             _openedFromCacheOnly = Guid.Empty;
             await this.ConversationList.ClearManualUnreadOnOpenAsync(current, ct).ConfigureAwait(true);
-            await this.MessageComposer.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
+            await this.MessageComposer.ClipboardLink.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
         }
     }
 
@@ -733,7 +733,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         await this.MessageTimeline.MarkRoomReadIfNeededAsync(room, ct).ConfigureAwait(true);
         await this.ConversationList.ClearManualUnreadOnOpenAsync(room, ct).ConfigureAwait(true);
 
-        await this.MessageComposer.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
+        await this.MessageComposer.ClipboardLink.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
     }
 
     /// <summary>Changes the signed-in member's own password on the active session.</summary>
@@ -983,7 +983,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.MessageTimeline.InChatSearch.Reset();
         this.MessageTimeline.PhotoViewer.IsOpen = false;
         this.MessageTimeline.TimelineEntries.Clear();
-        this.MessageComposer.ChannelMentionPicker.SetConversation(Guid.Empty);
+        this.MessageComposer.Autocomplete.ChannelMentionPicker.SetConversation(Guid.Empty);
     }
 
     private void OnSessionOrganizationAdminChanged(bool isOrganizationAdmin)
@@ -1021,7 +1021,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.OmnichannelAssignment.RefreshLocalizedText();
         this.Room.GroupParticipants.RefreshLocalizedText();
         this.MessageTimeline.History.RefreshLocalizedText();
-        this.MessageComposer.ChannelMentionPicker.RefreshLocalizedText();
+        this.MessageComposer.Autocomplete.ChannelMentionPicker.RefreshLocalizedText();
 
         ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is not null)
@@ -1316,7 +1316,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         if (this.Navigation.IsCompactLayout)
         {
-            this.MessageComposer.CloseToolPanels();
+            this.MessageComposer.Panels.CloseAll();
             this.Room.DetailsDrawer.SubPane = DetailsSubPane.Overview;
             this.Navigation.IsMobileDetailsOpen = !this.Navigation.IsMobileDetailsOpen;
             return;
@@ -1330,7 +1330,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private void BackToConversationList()
     {
         this.Navigation.IsMobileDetailsOpen = false;
-        this.MessageComposer.CloseToolPanels();
+        this.MessageComposer.Panels.CloseAll();
         this.Navigation.IsMobileConversationOpen = false;
 
         this.ConversationList.ClearSelection();
@@ -1493,7 +1493,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
 
         this.Navigation.IsMobileDetailsOpen = false;
-        this.MessageComposer.CloseToolPanels();
+        this.MessageComposer.Panels.CloseAll();
         this.Navigation.IsMobileConversationOpen = false;
 
         this.Navigation.ActiveSection = section;

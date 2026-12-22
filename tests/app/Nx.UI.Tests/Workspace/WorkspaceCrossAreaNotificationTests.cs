@@ -69,11 +69,11 @@ public sealed class WorkspaceCrossAreaNotificationTests
     public Task CompactLayout_RaisesTheMobilePanels_AndContentProtection()
         => RunAsync((vm, _) =>
         {
-            List<string?> composer = Listen(vm.MessageComposer);
+            List<string?> panels = Listen(vm.MessageComposer.Panels);
             List<string?> room = Listen(vm.Room);
 
             vm.Navigation.IsCompactLayout = true;
-            AssertRaised(composer, ["IsMobileToolsPanelVisible", "IsMobileQuickRepliesPanelVisible", "IsMobileStickerPanelVisible"]);
+            AssertRaised(panels, ["IsMobileToolsPanelVisible", "IsMobileQuickRepliesPanelVisible", "IsMobileStickerPanelVisible"]);
             AssertRaised(room, ["IsActiveRoomSharingBlocked"]);
 
             room.Clear();
@@ -103,6 +103,29 @@ public sealed class WorkspaceCrossAreaNotificationTests
                 (IReadOnlyList<ChannelAccountNoticeItem>)[new(Guid.NewGuid(), "Shop A")]);
 
             AssertRaised(room, ["CanSetActiveRoomMarkers"]);
+        });
+
+    [Fact]
+    public Task AFileInTheTray_RaisesTheComposerSendStateAndContent()
+        => RunAsync((vm, _) =>
+        {
+            List<string?> composer = Listen(vm.MessageComposer);
+
+            Assert.True(vm.MessageComposer.Attachments.PrepareScreenshotAttachment()(
+                ChatAttachmentPreview.Create(Guid.Empty, "plan.pdf", "application/pdf", 10), null));
+
+            AssertRaised(composer, ["CanSendMessage", "CanSubmitComposer", "HasComposerContent"]);
+        });
+
+    [Fact]
+    public Task FormattingBarToggled_RaisesTheComposerWatermark()
+        => RunAsync((vm, _) =>
+        {
+            List<string?> composer = Listen(vm.MessageComposer);
+
+            vm.MessageComposer.Formatting.ToggleFormattingToolbarCommand.Execute(null);
+
+            AssertRaised(composer, ["ComposerWatermark"]);
         });
 
     [Fact]

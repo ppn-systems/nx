@@ -56,10 +56,10 @@ public sealed class ComposerFilePickerInvocationTests
         picker.NextImages.Add(Img("b.jpg"));
         await WithWorkspaceAsync(picker, async ws =>
         {
-            await ws.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await ws.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.Equal(1, picker.PickImagesCalls);
             Assert.Equal(0, picker.PickImageCalls);
-            Assert.Equal(2, ws.MessageComposer.PendingAttachments.Count);
+            Assert.Equal(2, ws.MessageComposer.Attachments.PendingAttachments.Count);
         }).ConfigureAwait(true);
     }
 
@@ -69,10 +69,10 @@ public sealed class ComposerFilePickerInvocationTests
         InMemoryFilePickerService picker = new();
         await WithWorkspaceAsync(picker, async ws =>
         {
-            await ws.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await ws.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.Equal(1, picker.PickImagesCalls);
             Assert.Equal(0, picker.PickImageCalls);
-            Assert.Empty(ws.MessageComposer.PendingAttachments);
+            Assert.Empty(ws.MessageComposer.Attachments.PendingAttachments);
         }).ConfigureAwait(true);
     }
 
@@ -82,9 +82,9 @@ public sealed class ComposerFilePickerInvocationTests
         InMemoryFilePickerService picker = new();
         await WithWorkspaceAsync(picker, async ws =>
         {
-            await ws.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await ws.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.Equal(1, picker.PickAttachmentFilesCalls);
-            Assert.Empty(ws.MessageComposer.PendingAttachments);
+            Assert.Empty(ws.MessageComposer.Attachments.PendingAttachments);
         }).ConfigureAwait(true);
     }
 
@@ -94,7 +94,7 @@ public sealed class ComposerFilePickerInvocationTests
         InMemoryFilePickerService picker = new();
         await WithWorkspaceAsync(picker, async ws =>
         {
-            await ws.MessageComposer.PickAndSendFolderCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await ws.MessageComposer.Attachments.PickAndSendFolderCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.Equal(1, picker.PickFolderCalls);
         }).ConfigureAwait(true);
     }
@@ -105,20 +105,20 @@ public sealed class ComposerFilePickerInvocationTests
         InMemoryFilePickerService picker = new() { Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) };
         await WithWorkspaceAsync(picker, async ws =>
         {
-            Task first = ws.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null);
+            Task first = ws.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null);
             Assert.Equal(1, picker.PickImagesCalls);
-            Assert.False(ws.MessageComposer.PickAndSendImageCommand.CanExecute(null));
+            Assert.False(ws.MessageComposer.Attachments.PickAndSendImageCommand.CanExecute(null));
 
-            Task second = ws.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null);
+            Task second = ws.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null);
             Assert.Equal(1, picker.PickImagesCalls);
 
             picker.Gate.SetResult();
             await first.ConfigureAwait(true);
             await second.ConfigureAwait(true);
-            Assert.True(ws.MessageComposer.PickAndSendImageCommand.CanExecute(null));
+            Assert.True(ws.MessageComposer.Attachments.PickAndSendImageCommand.CanExecute(null));
 
             picker.Gate = null;
-            await ws.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await ws.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.Equal(2, picker.PickImagesCalls);
         }).ConfigureAwait(true);
     }
@@ -129,20 +129,20 @@ public sealed class ComposerFilePickerInvocationTests
         InMemoryFilePickerService picker = new() { Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) };
         await WithWorkspaceAsync(picker, async ws =>
         {
-            Task first = ws.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null);
+            Task first = ws.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null);
             Assert.Equal(1, picker.PickAttachmentFilesCalls);
-            Assert.False(ws.MessageComposer.PickAndSendFileCommand.CanExecute(null));
+            Assert.False(ws.MessageComposer.Attachments.PickAndSendFileCommand.CanExecute(null));
 
-            Task second = ws.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null);
+            Task second = ws.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null);
             Assert.Equal(1, picker.PickAttachmentFilesCalls);
 
             picker.Gate.SetResult();
             await first.ConfigureAwait(true);
             await second.ConfigureAwait(true);
-            Assert.True(ws.MessageComposer.PickAndSendFileCommand.CanExecute(null));
+            Assert.True(ws.MessageComposer.Attachments.PickAndSendFileCommand.CanExecute(null));
 
             picker.Gate = null;
-            await ws.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await ws.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.Equal(2, picker.PickAttachmentFilesCalls);
         }).ConfigureAwait(true);
     }

@@ -94,7 +94,7 @@ public sealed class OmnichannelQuickReplyWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.Empty(vm.MessageComposer.DrawerQuickReplies);
+            Assert.Empty(vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Select(e => e.Template));
             Assert.Equal(loc.OmnichannelLoadFailed, vm.CustomerInfo.OmnichannelErrorText);
         }
     }
@@ -245,7 +245,6 @@ public sealed class OmnichannelQuickReplyWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.Equal(2, vm.MessageComposer.DrawerQuickReplies.Count);
             Assert.Equal(2, vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Count);
             _ = await session.Received(1).LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
@@ -270,14 +269,13 @@ public sealed class OmnichannelQuickReplyWiringTests
             Task save = vm.MessageComposer.QuickReplyLibrary.SaveQuickReplyCommand.ExecuteAsync(null);
 
             Assert.False(save.IsCompleted);
-            Assert.Contains(vm.MessageComposer.DrawerQuickReplies, q => q.Shortcut == "/tam");
             Assert.Contains(vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries, e => e.Shortcut == "/tam");
 
             QuickReplyTemplate server = new(Guid.CreateVersion7(), QuickReplyScope.Personal, "/tam", "Tạm", "Tạm biệt", true);
             gate.SetResult((OpStatus.Ok, [s_personal, server]));
             await save.ConfigureAwait(true);
 
-            Assert.Equal([s_personal, server], (IReadOnlyList<QuickReplyTemplate>)[.. vm.MessageComposer.DrawerQuickReplies]);
+            Assert.Equal([s_personal, server], (IReadOnlyList<QuickReplyTemplate>)[.. vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Select(e => e.Template)]);
             Assert.False(vm.MessageComposer.QuickReplyLibrary.IsQuickReplyEditorOpen);
             Assert.False(vm.CustomerInfo.HasOmnichannelError);
         }
@@ -298,7 +296,7 @@ public sealed class OmnichannelQuickReplyWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            QuickReplyTemplate[] before = [.. vm.MessageComposer.DrawerQuickReplies];
+            QuickReplyTemplate[] before = [.. vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Select(e => e.Template)];
             vm.MessageComposer.QuickReplyLibrary.OpenNewQuickReplyEditorCommand.Execute(null);
             vm.MessageComposer.QuickReplyLibrary.QuickReplyShortcutInput = "/moi";
             vm.MessageComposer.QuickReplyLibrary.QuickReplyTitleInput = "Mới";
@@ -306,8 +304,7 @@ public sealed class OmnichannelQuickReplyWiringTests
 
             await vm.MessageComposer.QuickReplyLibrary.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.Equal(before, (IReadOnlyList<QuickReplyTemplate>)[.. vm.MessageComposer.DrawerQuickReplies]);
-            Assert.Equal(before.Length, vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Count);
+            Assert.Equal(before, (IReadOnlyList<QuickReplyTemplate>)[.. vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Select(e => e.Template)]);
             Assert.Equal(loc.Get(expectedKey), vm.CustomerInfo.OmnichannelErrorText);
             Assert.True(vm.MessageComposer.QuickReplyLibrary.IsQuickReplyEditorOpen);
         }
@@ -327,7 +324,7 @@ public sealed class OmnichannelQuickReplyWiringTests
 
             await entry.DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.Equal([s_personal, s_organization], (IReadOnlyList<QuickReplyTemplate>)[.. vm.MessageComposer.DrawerQuickReplies]);
+            Assert.Equal([s_personal, s_organization], (IReadOnlyList<QuickReplyTemplate>)[.. vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Select(e => e.Template)]);
             Assert.Equal(loc.OmnichannelErrorQuickReplyDelete, vm.CustomerInfo.OmnichannelErrorText);
         }
     }
@@ -340,7 +337,7 @@ public sealed class OmnichannelQuickReplyWiringTests
         await using (vm.ConfigureAwait(true))
         {
             // Read still loads the list for the "/" suggestions.
-            Assert.Equal(2, vm.MessageComposer.DrawerQuickReplies.Count);
+            Assert.Equal(2, vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Count);
             Assert.False(vm.CustomerInfo.CanHandleOmnichannel);
             Assert.All(vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries, e =>
             {
@@ -420,7 +417,6 @@ public sealed class OmnichannelQuickReplyWiringTests
             IReadOnlyList<QuickReplyTemplate> pushed = [s_personal, s_organization];
             session.QuickRepliesChanged += Raise.Event<Action<IReadOnlyList<QuickReplyTemplate>>>(pushed);
 
-            Assert.Equal(2, vm.MessageComposer.DrawerQuickReplies.Count);
             Assert.Equal(2, vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Count);
         }
     }

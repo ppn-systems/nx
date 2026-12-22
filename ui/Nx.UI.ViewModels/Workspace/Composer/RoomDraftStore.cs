@@ -18,6 +18,9 @@ internal sealed class RoomDraftStore
     // Apart from the drafts on purpose: a draft is written to disk, file bytes and names never are.
     private readonly Dictionary<Guid, List<PendingAttachmentItemViewModel>> _attachments = [];
 
+    // How often each room was left or deleted, so that a send or an add started before that is dropped.
+    private readonly Dictionary<Guid, int> _forgetCounts = [];
+
     public IReadOnlyCollection<Guid> RoomIds => _drafts.Keys;
 
     public void ClearAll()
@@ -28,9 +31,12 @@ internal sealed class RoomDraftStore
 
     public void Forget(Guid roomId)
     {
+        _forgetCounts[roomId] = this.ForgetCount(roomId) + 1;
         _ = _drafts.Remove(roomId);
         _ = _attachments.Remove(roomId);
     }
+
+    public int ForgetCount(Guid roomId) => _forgetCounts.GetValueOrDefault(roomId);
 
     public void AddAttachment(Guid roomId, PendingAttachmentItemViewModel item)
     {

@@ -94,7 +94,7 @@ public sealed class SharedMediaStorageHeadlessTests
         picker.NextFiles.Add(new PickedMediaFile { FileName = SentName, ContentType = "application/pdf", Data = new byte[256], ImageWidth = 10, ImageHeight = 10 });
         await RunAsync(async (vm, view, time) =>
         {
-            await vm.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
             await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
             vm.MessageTimeline.SharedMedia.Rebuild(s_room);
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);

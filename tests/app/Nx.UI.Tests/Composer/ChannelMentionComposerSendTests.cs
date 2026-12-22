@@ -44,8 +44,8 @@ public sealed class ChannelMentionComposerSendTests
     private static void Pick(WorkspaceViewModel vm, string typed)
     {
         vm.MessageComposer.ComposerText = typed;
-        Assert.True(vm.MessageComposer.ChannelMentionPicker.IsOpen);
-        Assert.True(vm.MessageComposer.TryAcceptChannelMention());
+        Assert.True(vm.MessageComposer.Autocomplete.ChannelMentionPicker.IsOpen);
+        Assert.True(vm.MessageComposer.Autocomplete.TryAcceptChannelMention());
     }
 
     [Fact]
@@ -77,8 +77,8 @@ public sealed class ChannelMentionComposerSendTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Vm.MessageComposer.ComposerText = "   hi @la";
-            Assert.True(h.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
-            Assert.True(h.Vm.MessageComposer.TryAcceptChannelMention());
+            Assert.True(h.Vm.MessageComposer.Autocomplete.ChannelMentionPicker.IsOpen);
+            Assert.True(h.Vm.MessageComposer.Autocomplete.TryAcceptChannelMention());
             h.Vm.MessageComposer.ComposerText += "  ";
 
             await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -126,8 +126,8 @@ public sealed class ChannelMentionComposerSendTests
         await using (h.Vm.ConfigureAwait(true))
         {
             Pick(h.Vm, "@la");
-            _ = h.Vm.MessageComposer.PrepareScreenshotAttachment()(ChatAttachmentPreview.Create(Guid.Empty, "clip.png", "image/png", 8, [1, 2, 3, 4], 10, 10), null);
-            Assert.False(h.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
+            _ = h.Vm.MessageComposer.Attachments.PrepareScreenshotAttachment()(ChatAttachmentPreview.Create(Guid.Empty, "clip.png", "image/png", 8, [1, 2, 3, 4], 10, 10), null);
+            Assert.False(h.Vm.MessageComposer.Autocomplete.ChannelMentionPicker.IsOpen);
 
             await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -145,8 +145,8 @@ public sealed class ChannelMentionComposerSendTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Vm.MessageComposer.ComposerText = "@Nguyễn";
-            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Suggestions.Single(s => s.TargetMemberId == a.MemberId));
-            Assert.False(h.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
+            h.Vm.MessageComposer.Autocomplete.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Autocomplete.Suggestions.Single(s => s.TargetMemberId == a.MemberId));
+            Assert.False(h.Vm.MessageComposer.Autocomplete.ChannelMentionPicker.IsOpen);
 
             await h.SendAsync().ConfigureAwait(true);
 
