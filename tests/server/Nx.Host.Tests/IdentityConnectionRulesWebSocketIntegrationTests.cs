@@ -9,10 +9,20 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Nalix.Abstractions.Networking;
+using Nalix.Abstractions.Networking.Protocols;
+using Nalix.Abstractions.Security;
 using Nalix.Codec.Pooling;
+using Nalix.SDK.Options;
+using Nalix.SDK.Transport;
+using Nalix.SDK.Transport.Extensions;
 using Nx.Abstractions.Identity;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Common.Wire.C2S;
+using Nx.Contracts.Common.Wire.S2C;
+using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Members.S2C;
 using Nx.Contracts.Identity.Roles;
@@ -338,6 +348,87 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
             }
         }
     }
+
+    // Nalix resumes a session with the level and user id of the connection it takes over. WireHello, which every
+    // connection must send first, resets both, and Nx keys the principal by connection id.
+    [Fact]
+    public async Task ResumedConnection_TakingOverASignedInOne_HasNoAuthorityAfterWireHello()
+    {
+        WebSocketSession original = this.CreateRawClient();
+        WebSocketSession resumed = this.CreateRawClient();
+        try
+        {
+            await original.ConnectAsync(_wsUri.Host, (ushort)_wsUri.Port).ConfigureAwait(true);
+            await original.HandshakeAsync().ConfigureAwait(true);
+            await NegotiateAsync(original).ConfigureAwait(true);
+
+            using PacketScope<SignInWithPassword> signInLease = PacketFactory<SignInWithPassword>.Acquire();
+            signInLease.Value.OrganizationSlug = "rules-organization";
+            signInLease.Value.Email = "owner@rules.vn";
+            signInLease.Value.Password = "Owner-Password-123!";
+            signInLease.Value.DeviceId = Guid.NewGuid();
+            signInLease.Value.DeviceName = "Desktop";
+            using SignInWithPasswordReply signIn = await original
+                .RequestAsync<SignInWithPasswordReply>(signInLease.Value, RawRequest()).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, signIn.Status);
+
+            IConnection signedIn = Assert.Single(_runtime!.ConnectionHub.ListConnections());
+            PermissionLevel signedInLevel = signedIn.Level;
+            Assert.True(signedInLevel > PermissionLevel.ESTABLISHED);
+
+            // Resume while the signed-in connection is still open, as after a network switch.
+            await resumed.ConnectAsync(_wsUri.Host, (ushort)_wsUri.Port).ConfigureAwait(true);
+            resumed.State.Secret = original.State.Secret;
+            resumed.State.SessionToken = original.State.SessionToken;
+            Assert.Equal(ProtocolReason.NONE, await resumed.ResumeSessionAsync().ConfigureAwait(true));
+
+            IConnection takeover = Assert.Single(_runtime.ConnectionHub.ListConnections(), c => c.ConnectionId != signedIn.ConnectionId && !c.IsDisposed);
+            Assert.Equal(signedInLevel, takeover.Level);
+
+            await NegotiateAsync(resumed).ConfigureAwait(true);
+            Assert.Equal(PermissionLevel.ESTABLISHED, takeover.Level);
+            Assert.True(string.IsNullOrEmpty(takeover.UserId));
+
+            using PacketScope<ListOrganizationMembers> request = PacketFactory<ListOrganizationMembers>.Acquire();
+            RequestRejectedException refused = await Assert.ThrowsAsync<RequestRejectedException>(async () =>
+            {
+                using ListOrganizationMembersReply _ = await resumed
+                    .RequestAsync<ListOrganizationMembersReply>(request.Value, RawRequest()).ConfigureAwait(true);
+            }).ConfigureAwait(true);
+            Assert.Equal(ProtocolReason.UNAUTHORIZED, refused.Reason);
+        }
+        finally
+        {
+            await original.DisposeAsync().ConfigureAwait(true);
+            await resumed.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    private static RequestOptions RawRequest()
+        => RequestOptions.Default.WithTimeout(10_000).WithEncrypt(true).WithFailOnDirective();
+
+    private static async Task NegotiateAsync(WebSocketSession session)
+    {
+        using PacketScope<WireHello> lease = PacketFactory<WireHello>.Acquire();
+        lease.Value.ProtocolVersion = WireProtocol.Version;
+        lease.Value.Platform = ClientPlatform.Windows;
+        lease.Value.Build = "test-resume";
+        using WireHelloReply reply = await session.RequestAsync<WireHelloReply>(lease.Value, RawRequest()).ConfigureAwait(false);
+        Assert.Equal(WireHelloStatus.Ok, reply.Status);
+    }
+
+    private WebSocketSession CreateRawClient()
+        => new(
+            new TransportOptions
+            {
+                Address = _wsUri.Host,
+                Port = (ushort)_wsUri.Port,
+                ServerPublicKey = _serverPublicKeyHex,
+                AllowTofu = false,
+                PersistTofuKey = false,
+                EncryptRequestsByDefault = true,
+            },
+            new WebSocketTransportOptions { Path = "/ws/", UseTls = false });
 
     private async Task SignInOwnerAsync(SocketSession owner)
     {

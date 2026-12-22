@@ -181,6 +181,21 @@ public sealed class WireHandlerParityTests
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
     }
 
+    // A handler without its own limit draws from one bucket per connection, shared with every other such handler
+    // and with the Nalix system packets (handshake, resume, time sync), so a normal workspace load could drain it.
+    [Fact]
+    public void EveryHandlerMethod_DeclaresItsOwnRateLimit()
+    {
+        IReadOnlyList<(MethodInfo Method, ushort OpCode)> methods = GetHandlerMethods();
+        Assert.NotEmpty(methods);
+
+        string[] missing = [.. methods
+            .Where(static m => m.Method.GetCustomAttribute<PacketRateLimitAttribute>() is null)
+            .Select(static m => $"{m.Method.DeclaringType!.Name}.{m.Method.Name}")];
+
+        Assert.True(missing.Length == 0, $"Handler methods without [PacketRateLimit]: {string.Join(", ", missing)}.");
+    }
+
     private static IReadOnlyList<Type> GetPackets(string namespaceSuffix)
         => [.. Directory.GetFiles(AppContext.BaseDirectory, "Nx.Contracts.*.dll")
             .Select(static f => Assembly.LoadFrom(f))
