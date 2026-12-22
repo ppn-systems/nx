@@ -87,6 +87,38 @@ public sealed class AuditLogScreenTests
         Assert.NotEqual(AuditText.NameKey(AuditAction.MemberDisabled), AuditText.NameKey(AuditAction.SignInLockedOut));
     }
 
+    [Theory]
+    [InlineData("Resources/Strings.resx")]
+    [InlineData("Resources/Strings.en.resx")]
+    public void FriendActions_AreFilterable_WithNameSentenceAndRefusalTexts(string file)
+    {
+        Dictionary<string, string> texts = XDocument.Parse(PortalAssets.ReadSource(file)).Root!.Elements("data")
+            .ToDictionary(static d => d.Attribute("name")!.Value, static d => d.Element("value")!.Value, StringComparer.Ordinal);
+        foreach (AuditAction action in new[]
+        {
+            AuditAction.FriendLookupStarted,
+            AuditAction.FriendRequestStarted,
+            AuditAction.FriendRequestWithdrawn,
+            AuditAction.FriendAttemptRefused,
+        })
+        {
+            Assert.Contains(action, AuditText.KnownActions);
+            Assert.Equal($"Audit_Sentence_{(byte)action}", AuditText.SentenceKey(action));
+            Assert.NotEmpty(texts[AuditText.NameKey(action)]);
+            Assert.NotEmpty(texts[AuditText.SentenceKey(action)]);
+        }
+
+        AuditDetailItem refusal = Assert.Single(AuditDetail.Parse("{\"channelAccountId\":\"0b8f3f0e-1111-2222-3333-444455556666\",\"refusal\":5}"));
+        Assert.True(refusal.IsKnown);
+        Assert.NotEmpty(texts["Audit_Detail_" + refusal.Key]);
+        foreach (string code in new[] { "4", "5", "6" })
+        {
+            Assert.NotEmpty(texts[AuditText.RefusalKey(code)!]);
+        }
+
+        Assert.Null(AuditText.RefusalKey("99"));
+    }
+
     [Fact]
     public async Task DefaultFilter_IsLastSevenDays()
     {

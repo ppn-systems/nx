@@ -8,7 +8,9 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Infrastructure.Persistence.Identity;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
@@ -28,9 +30,10 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
     }
 
     /// <inheritdoc />
-    public async Task<ChannelFriendReservation> TryReserveAsync(ChannelFriendRequestRecord row, int dailyCap, DateTimeOffset nowUtc, CancellationToken ct = default)
+    public async Task<ChannelFriendReservation> TryReserveAsync(ChannelFriendRequestRecord row, AuditLogEntry audit, int dailyCap, DateTimeOffset nowUtc, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(audit);
         if (row.Kind == ChannelFriendRequestKind.Undo)
         {
             throw new ArgumentException("An undo row is reserved with TryReserveUndoAsync.", nameof(row));
@@ -111,15 +114,17 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
                 return ChannelFriendReservation.AccountNotFound;
             }
 
+            await AuditLogWriter.InsertAuditLogAsync(session, row.OrganizationId, audit, ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return ChannelFriendReservation.Reserved;
         }
     }
 
     /// <inheritdoc />
-    public async Task<ChannelFriendReservation> TryReserveUndoAsync(ChannelFriendRequestRecord undoRow, DateTimeOffset nowUtc, CancellationToken ct = default)
+    public async Task<ChannelFriendReservation> TryReserveUndoAsync(ChannelFriendRequestRecord undoRow, AuditLogEntry audit, DateTimeOffset nowUtc, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(undoRow);
+        ArgumentNullException.ThrowIfNull(audit);
         if (undoRow.Kind != ChannelFriendRequestKind.Undo || undoRow.RelatedRequestId is not Guid targetId || undoRow.ProviderUserId is null)
         {
             return ChannelFriendReservation.TargetNotUndoable;
@@ -195,6 +200,7 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
                 return ChannelFriendReservation.AccountNotFound;
             }
 
+            await AuditLogWriter.InsertAuditLogAsync(session, undoRow.OrganizationId, audit, ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return ChannelFriendReservation.Reserved;
         }

@@ -2,14 +2,18 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
@@ -442,6 +446,61 @@ public sealed class ChannelFriendRequestStoreIntegrationTests : IAsyncLifetime
         _ = await Assert.ThrowsAsync<PostgresException>(() => this.ExecAsync(string.Format(System.Globalization.CultureInfo.InvariantCulture, insert, Guid.NewGuid(), 2, 8))).ConfigureAwait(true);
     }
 
+    [Fact]
+    public async Task Reservations_WriteOneAuditRowEach_VisibleOnlyToTheirOrganization()
+    {
+        (OrganizationId alpha, MemberId member, Guid account) = await this.SeedAsync("auda").ConfigureAwait(true);
+        (OrganizationId beta, _, _) = await this.SeedAsync("audb").ConfigureAwait(true);
+        Guid sent = await this.SeedSentAsync(alpha, member, account, "uid-1", s_now.AddHours(-48)).ConfigureAwait(true);
+        ChannelFriendRequestRecord lookup = Row(alpha, member, account, ChannelFriendRequestKind.Lookup);
+        ChannelFriendRequestRecord send = Row(alpha, member, account, ChannelFriendRequestKind.Send, "uid-2");
+        ChannelFriendRequestRecord undo = UndoRow(alpha, member, account, sent, "uid-1");
+
+        Assert.Equal(ChannelFriendReservation.Reserved, await _store!.TryReserveAsync(lookup, Audit(lookup, AuditAction.FriendLookupStarted), 30, s_now).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendReservation.Reserved, await _store.TryReserveAsync(send, Audit(send, AuditAction.FriendRequestStarted), 30, s_now).ConfigureAwait(true));
+        Assert.Equal(ChannelFriendReservation.Reserved, await _store.TryReserveUndoAsync(undo, Audit(undo, AuditAction.FriendRequestWithdrawn), s_now).ConfigureAwait(true));
+
+        PostgresIdentityAuditReader reader = new(_runtimeDataSource!);
+        AuditLogQuery all = new() { Limit = 100 };
+        AuditAction[] expected = [AuditAction.FriendLookupStarted, AuditAction.FriendRequestStarted, AuditAction.FriendRequestWithdrawn];
+        Assert.Equal(
+            expected,
+            (await reader.ListAuditLogAsync(alpha, all).ConfigureAwait(true)).Select(static a => a.Entry.Action).Order());
+        Assert.Empty(await reader.ListAuditLogAsync(beta, all).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task RefusedOrRolledBackReservations_LeaveNeitherRowNorAudit()
+    {
+        (OrganizationId organization, MemberId member, Guid account) = await this.SeedAsync("audr").ConfigureAwait(true);
+        ChannelFriendRequestRecord first = Row(organization, member, account, ChannelFriendRequestKind.Lookup);
+        AuditLogEntry firstAudit = Audit(first, AuditAction.FriendLookupStarted);
+        Assert.Equal(ChannelFriendReservation.Reserved, await _store!.TryReserveAsync(first, firstAudit, 2, s_now).ConfigureAwait(true));
+
+        // The audit insert fails (same id): the request row is rolled back with it.
+        ChannelFriendRequestRecord second = Row(organization, member, account, ChannelFriendRequestKind.Lookup);
+        _ = await Assert.ThrowsAsync<PostgresException>(() => _store.TryReserveAsync(second, firstAudit, 2, s_now)).ConfigureAwait(true);
+        Assert.Null(await _store.GetAsync(organization, second.Id).ConfigureAwait(true));
+
+        // The request insert fails (same id): no audit row is left behind.
+        _ = await Assert.ThrowsAsync<PostgresException>(() => _store.TryReserveAsync(first, Audit(first, AuditAction.FriendLookupStarted), 2, s_now)).ConfigureAwait(true);
+
+        // A refused reservation writes nothing by itself.
+        Assert.Equal(ChannelFriendReservation.DailyCapReached, await _store.TryReserveAsync(second, Audit(second, AuditAction.FriendLookupStarted), 1, s_now).ConfigureAwait(true));
+
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_channel_friend_request WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+    }
+
+    private static AuditLogEntry Audit(ChannelFriendRequestRecord row, AuditAction action)
+        => AuditLogEntry.Create(
+            row.OrganizationId,
+            row.RequestedByMemberId,
+            action,
+            s_now,
+            targetKind: AuditTargetKind.ChannelAccount,
+            targetId: row.ChannelAccountId);
+
     private async Task<Guid> SeedSentAsync(OrganizationId organization, MemberId member, Guid account, string providerUserId, DateTimeOffset createdAt)
     {
         Guid id = Guid.CreateVersion7();
@@ -544,4 +603,17 @@ public sealed class ChannelFriendRequestStoreIntegrationTests : IAsyncLifetime
             return (T)value!;
         }
     }
+}
+
+/// <summary>Reservation calls for the tests that are not about the audit entry: each gets a fresh one.</summary>
+internal static class ChannelFriendReservationTestCalls
+{
+    public static Task<ChannelFriendReservation> TryReserveAsync([NotNull] this PostgresChannelFriendRequestStore? store, ChannelFriendRequestRecord row, int dailyCap, DateTimeOffset nowUtc)
+        => store!.TryReserveAsync(row, Audit(row, nowUtc), dailyCap, nowUtc);
+
+    public static Task<ChannelFriendReservation> TryReserveUndoAsync([NotNull] this PostgresChannelFriendRequestStore? store, ChannelFriendRequestRecord undoRow, DateTimeOffset nowUtc)
+        => store!.TryReserveUndoAsync(undoRow, Audit(undoRow, nowUtc), nowUtc);
+
+    private static AuditLogEntry Audit(ChannelFriendRequestRecord row, DateTimeOffset nowUtc)
+        => AuditLogEntry.Create(row.OrganizationId, row.RequestedByMemberId, AuditAction.FriendRequestStarted, nowUtc);
 }

@@ -215,7 +215,7 @@
   <data name="Channels_Login_TitleAdd" xml:space="preserve"><value>Thêm tài khoản Zalo</value></data>
   <data name="Channels_Login_TitleRelogin" xml:space="preserve"><value>Đăng nhập lại “{0}”</value></data>
   <data name="Channels_Login_Warning_1" xml:space="preserve"><value>Bạn đang đăng nhập Zalo cá nhân bằng mã QR. Zalo không cung cấp giao diện chính thức cho việc này.</value></data>
-  <data name="Channels_Login_Warning_2" xml:space="preserve"><value>Việc dùng tài khoản cá nhân cho mục đích kinh doanh có thể vi phạm điều khoản sử dụng của Zalo và tài khoản có thể bị khóa.</value></data>
+  <data name="Channels_Login_Warning_2" xml:space="preserve"><value>Việc dùng tài khoản cá nhân cho mục đích kinh doanh, kể cả tìm người qua số điện thoại, gửi lời mời kết bạn và chat nhóm, có thể vi phạm điều khoản sử dụng của Zalo và tài khoản có thể bị khóa vì những việc này.</value></data>
   <data name="Channels_Login_Warning_3" xml:space="preserve"><value>Hãy dùng tài khoản dành riêng cho công việc, không dùng tài khoản cá nhân quan trọng.</value></data>
   <data name="Channels_Login_Ack" xml:space="preserve"><value>Tôi đã hiểu rủi ro và chấp nhận</value></data>
   <data name="Channels_Login_Start" xml:space="preserve"><value>Tạo mã QR</value></data>
@@ -495,4 +495,16 @@
   <data name="Legal_Nav_Label" xml:space="preserve"><value>Liên kết pháp lý</value></data>
   <data name="Legal_Privacy" xml:space="preserve"><value>Chính sách quyền riêng tư (tiếng Anh)</value></data>
   <data name="Legal_DataDeletion" xml:space="preserve"><value>Hướng dẫn xóa dữ liệu (tiếng Anh)</value></data>
+  <data name="Audit_Detail_refusal" xml:space="preserve"><value>Lý do từ chối</value></data>
+  <data name="Audit_Refusal_4" xml:space="preserve"><value>Tài khoản đang tạm dừng sau khi Zalo hạn chế</value></data>
+  <data name="Audit_Refusal_5" xml:space="preserve"><value>Đã đạt giới hạn trong ngày</value></data>
+  <data name="Audit_Refusal_6" xml:space="preserve"><value>Người này vừa được gửi lời mời</value></data>
+  <data name="Audit_Name_45" xml:space="preserve"><value>Tìm người qua số điện thoại</value></data>
+  <data name="Audit_Name_46" xml:space="preserve"><value>Gửi lời mời kết bạn</value></data>
+  <data name="Audit_Name_47" xml:space="preserve"><value>Thu hồi lời mời kết bạn</value></data>
+  <data name="Audit_Name_48" xml:space="preserve"><value>Thao tác kết bạn bị từ chối</value></data>
+  <data name="Audit_Sentence_45" xml:space="preserve"><value>đã tìm một người qua số điện thoại</value></data>
+  <data name="Audit_Sentence_46" xml:space="preserve"><value>đã gửi một lời mời kết bạn</value></data>
+  <data name="Audit_Sentence_47" xml:space="preserve"><value>đã yêu cầu thu hồi một lời mời kết bạn</value></data>
+  <data name="Audit_Sentence_48" xml:space="preserve"><value>bị từ chối một thao tác tìm người hoặc kết bạn do giới hạn</value></data>
 </root>

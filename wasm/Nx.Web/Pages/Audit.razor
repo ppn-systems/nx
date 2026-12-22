@@ -85,7 +85,7 @@
                                             @if (item.IsKnown)
                                             {
                                                 <strong>@L["Audit_Detail_" + item.Key]</strong>
-                                                <span>: @string.Join(", ", item.Values)</span>
+                                                <span>: @string.Join(", ", DisplayValues(item))</span>
                                             }
                                             else
                                             {
@@ -157,6 +157,11 @@
         await _screen!.LoadMoreAsync();
         StateHasChanged();
     }
+
+    private IEnumerable<string> DisplayValues(AuditDetailItem item)
+        => item.Key == "refusal"
+            ? item.Values.Select(v => AuditText.RefusalKey(v) is { } key ? L[key].Value : v)
+            : item.Values;
 
     // The target name is data: it is emitted as an escaped text node inside <strong>, never as markup.
     private RenderFragment Sentence(AuditRow row) => builder =>

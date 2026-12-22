@@ -17,7 +17,7 @@ public sealed record AuditDetailItem(string Key, bool IsKnown, IReadOnlyList<str
 /// </summary>
 public static class AuditDetail
 {
-    private static readonly string[] s_knownKeys = ["slug", "priority", "permissions", "inherits", "roles", "fields"];
+    private static readonly string[] s_knownKeys = ["slug", "priority", "permissions", "inherits", "roles", "fields", "refusal"];
     private static readonly string[] s_hiddenKeys = ["channelAccountId"];
 
     /// <summary>Parses <paramref name="detail"/>; text that is not a JSON object yields one unknown item holding the raw text.</summary>

@@ -49,6 +49,10 @@ public static class AuditText
         AuditAction.ChatReceiptsEnabled,
         AuditAction.ChatReceiptsDisabled,
         AuditAction.GroupSenderErased,
+        AuditAction.FriendLookupStarted,
+        AuditAction.FriendRequestStarted,
+        AuditAction.FriendRequestWithdrawn,
+        AuditAction.FriendAttemptRefused,
     ];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>
@@ -57,6 +61,15 @@ public static class AuditText
 
     /// <summary>Resource key of the dropdown label of a known action.</summary>
     public static string NameKey(AuditAction action) => $"Audit_Name_{(byte)action}";
+
+    /// <summary>Resource key of a friend refusal code stored in the detail, or <see langword="null"/> for a code with no text.</summary>
+    public static string? RefusalKey(string code) => code switch
+    {
+        "4" => "Audit_Refusal_4",
+        "5" => "Audit_Refusal_5",
+        "6" => "Audit_Refusal_6",
+        _ => null,
+    };
 
     /// <summary>Returns whether <paramref name="action"/> has its own sentence template.</summary>
     public static bool IsKnown(AuditAction action) => System.Array.IndexOf(KnownActions, action) >= 0;
