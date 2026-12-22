@@ -28,4 +28,7 @@ internal static partial class RuntimeLog
 
     [LoggerMessage(EventId = 5606, Level = LogLevel.Information, Message = "Failed {Count} pending outbound jobs of the inactive account {ChannelAccountId}.")]
     public static partial void PendingJobsFailed(this ILogger logger, Guid channelAccountId, int count);
+
+    [LoggerMessage(EventId = 5607, Level = LogLevel.Warning, Message = "An outbound job write was lost during a stop ({ErrorType}); the lease sweep decides the job.")]
+    public static partial void WriteLostDuringStop(this ILogger logger, string errorType);
 }

@@ -30,8 +30,6 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     public const string OutboundChannel = "nx_omni_outbound";
     public const string MarkerChannel = "nx_omni_marker";
 
-    private static readonly TimeSpan s_shutdownBudget = TimeSpan.FromSeconds(10);
-
     private readonly IChannelAccountStore _accounts;
     private readonly IChannelRegistryStore _channelRegistry;
     private readonly IPostgresNotificationListener _listener;
@@ -114,7 +112,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         _sweepGate.Dispose();
     }
 
-    /// <summary>Runs until <paramref name="ct"/> is cancelled, then stops every runtime within 10 seconds.</summary>
+    /// <summary>Runs until <paramref name="ct"/> is cancelled, then lets running passes drain and stops every runtime (see <see cref="ShutdownTiming"/>).</summary>
     public async Task RunAsync(CancellationToken ct)
     {
         ConnectorRunLoop runLoop = new(
@@ -125,15 +123,14 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             _sweepInterval,
             _time,
             ex => _logger.SweepFailed(ErrorDescription.Of(ex)),
-            this.WhenIdleAsync,
-            s_shutdownBudget);
+            this.WhenIdleAsync);
         try
         {
             await runLoop.RunAsync(ct).ConfigureAwait(false);
         }
         finally
         {
-            await _registry.StopAllAsync(s_shutdownBudget).ConfigureAwait(false);
+            await _registry.StopAllAsync(ShutdownTiming.SessionCloseBudget).ConfigureAwait(false);
         }
     }
 

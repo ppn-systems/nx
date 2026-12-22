@@ -20,7 +20,6 @@ public sealed class ConnectorRunLoop
     private readonly TimeProvider _time;
     private readonly Action<Exception> _onSweepFailure;
     private readonly Func<Task> _whenIdle;
-    private readonly TimeSpan _shutdownBudget;
 
     /// <summary>Creates the loop.</summary>
     public ConnectorRunLoop(
@@ -31,8 +30,7 @@ public sealed class ConnectorRunLoop
         TimeSpan sweepInterval,
         TimeProvider time,
         Action<Exception> onSweepFailure,
-        Func<Task> whenIdle,
-        TimeSpan shutdownBudget)
+        Func<Task> whenIdle)
     {
         ArgumentNullException.ThrowIfNull(listener);
         ArgumentNullException.ThrowIfNull(channels);
@@ -49,7 +47,6 @@ public sealed class ConnectorRunLoop
         _time = time;
         _onSweepFailure = onSweepFailure;
         _whenIdle = whenIdle;
-        _shutdownBudget = shutdownBudget;
     }
 
     /// <summary>Observer for listener failures: reports the exception type name only.</summary>
@@ -59,7 +56,7 @@ public sealed class ConnectorRunLoop
         return ex => report(ex.GetType().Name);
     }
 
-    /// <summary>Runs until <paramref name="ct"/> is cancelled, then waits up to the shutdown budget for running work.</summary>
+    /// <summary>Runs until <paramref name="ct"/> is cancelled, then waits up to <see cref="ShutdownTiming.RunBudget"/> for running work.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
         Task listen = _listener.RunAsync(_channels, _onNotification, _sweep, ct);
@@ -76,11 +73,11 @@ public sealed class ConnectorRunLoop
         {
             try
             {
-                await _whenIdle().WaitAsync(_shutdownBudget, _time, CancellationToken.None).ConfigureAwait(false);
+                await _whenIdle().WaitAsync(ShutdownTiming.RunBudget, _time, CancellationToken.None).ConfigureAwait(false);
             }
             catch (TimeoutException)
             {
-                // Bounded by the shutdown budget; unfinished never-started jobs are recovered by the lease sweep.
+                // Bounded by the run budget; unfinished never-started jobs are recovered by the lease sweep.
             }
         }
     }

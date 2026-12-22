@@ -329,8 +329,8 @@ internal sealed class ZaloMessageSender : IMessageSender
             return;
         }
 
-        await _actions.CompleteActionJobAsync(organizationId, job.Id, ct).ConfigureAwait(false);
-        _ = await _states.SetReactionAsync(organizationId, action.MessageId, action.Reaction, false, ct).ConfigureAwait(false);
+        await _ledger.RecordAsync(token => _actions.CompleteActionJobAsync(organizationId, job.Id, token), ct).ConfigureAwait(false);
+        await _ledger.RecordAsync(token => _states.SetReactionAsync(organizationId, action.MessageId, action.Reaction, false, token), ct).ConfigureAwait(false);
 
         _logger.OutboundFinished(job.Id, "reacted");
     }
@@ -360,7 +360,7 @@ internal sealed class ZaloMessageSender : IMessageSender
         }
         catch (ProviderCallTimedOutException)
         {
-            // Our per-call deadline fired while the outer token is live (never shutdown).
+            // Our per-call deadline fired before any drain ended.
             _logger.OutboundSendTimedOut(job.Id);
         }
         catch (ZaloApiException ex)
@@ -373,7 +373,7 @@ internal sealed class ZaloMessageSender : IMessageSender
                 retryable = true;
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException or TimeoutException or IOException && !ct.IsCancellationRequested)
+        catch (Exception ex) when (ex is HttpRequestException or TimeoutException or IOException)
         {
             // The request may have reached Zalo. A call that never connected is held back too: the sender does not tell them apart.
         }
