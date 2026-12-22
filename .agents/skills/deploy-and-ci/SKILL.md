@@ -57,7 +57,7 @@ A key added to `deploy/.env.example` must also appear in `deploy/docker-compose.
 
 ## Scripts and their tests
 
-`deploy/*.sh` have shell tests that need neither Docker nor network:
+`deploy/*.sh` have shell tests that need neither Docker nor network, except `tests/deploy/identity-volume.test.sh`: it builds the `db-backup` image to check that it can archive the identity volume, is skipped on a machine without Docker and fails without it in CI (`NX_TEST_DOCKER_BUILD_ARGS` adds build flags):
 
 ```bash
 bash deploy/remote-deploy.test.sh
