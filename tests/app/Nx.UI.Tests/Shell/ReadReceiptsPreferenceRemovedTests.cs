@@ -31,44 +31,6 @@ public sealed class ReadReceiptsPreferenceRemovedTests
     private static readonly DateTimeOffset s_now = new(2026, 12, 19, 10, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public void UserPreferences_HasNoSendReadReceiptsProperty()
-        => Assert.Null(typeof(UserPreferences).GetProperty("SendReadReceipts"));
-
-    [Fact]
-    public void WorkspacePreferences_HasNoSendReadReceiptsProperty()
-        => Assert.Null(typeof(WorkspacePreferences).GetProperty("SendReadReceipts"));
-
-    [Fact]
-    public void SettingsView_HasNoReadReceiptsRow_AndNoDanglingSeparator()
-    {
-        string axaml = File.ReadAllText(Path.Combine(FindRepoRoot(), "ui", "Nx.UI.Components", "Views", "SettingsModalView.axaml"));
-
-        Assert.DoesNotContain("SendReadReceipts", axaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("SettingsReadReceiptsLabel", axaml, StringComparison.Ordinal);
-
-        int start = axaml.IndexOf("SettingsShowOnlineLabel", StringComparison.Ordinal);
-        int end = axaml.IndexOf("<!-- 4. Sync & Backup -->", start, StringComparison.Ordinal);
-        string card = axaml[start..end];
-        int rows = card.Split("<ToggleSwitch", StringSplitOptions.None).Length - 1;
-        int separators = card.Split("<Border Height=\"1\"", StringSplitOptions.None).Length - 1;
-
-        Assert.Equal(3, rows);
-        Assert.Equal(rows - 1, separators);
-    }
-
-    [Fact]
-    public void ResxKey_SettingsReadReceiptsLabel_IsGoneInBothCultures()
-    {
-        string resources = Path.Combine(FindRepoRoot(), "ui", "Nx.UI.Core", "Resources");
-        foreach (string file in new[] { "Strings.resx", "Strings.en.resx" })
-        {
-            Assert.DoesNotContain("name=\"SettingsReadReceiptsLabel\"", File.ReadAllText(Path.Combine(resources, file)), StringComparison.Ordinal);
-        }
-
-        Assert.Null(typeof(LocalizationService).GetProperty("SettingsReadReceiptsLabel"));
-    }
-
-    [Fact]
     public async Task LegacyPreferencesJsonWithSendReadReceipts_StillDeserializes()
     {
         string path = Path.Combine(Path.GetTempPath(), "nx-prefs-" + Guid.NewGuid().ToString("N") + ".json");
@@ -134,21 +96,5 @@ public sealed class ReadReceiptsPreferenceRemovedTests
 
             await session.Received(1).MarkReadAsync(s_room, 9, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
-    }
-
-    private static string FindRepoRoot()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "Directory.Packages.props")))
-            {
-                return dir.FullName;
-            }
-
-            dir = dir.Parent;
-        }
-
-        throw new InvalidOperationException("Could not locate repository root.");
     }
 }

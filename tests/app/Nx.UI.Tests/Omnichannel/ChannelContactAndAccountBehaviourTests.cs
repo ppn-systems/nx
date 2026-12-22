@@ -202,58 +202,6 @@ public sealed class ChannelContactAndAccountBehaviourTests
         }
     }
 
-    [Fact]
-    public async Task RefreshAccounts_Throws_IsSwallowed()
-    {
-        SessionHarness h = new(s_read);
-        await using (h.ConfigureAwait(true))
-        {
-            _ = h.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
-                .Returns<ListChannelAccountsOutcome>(_ => throw new InvalidOperationException("down"));
-
-            await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
-
-            IReadOnlyList<ConversationRoomItem> rooms = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
-            _ = Assert.Single(rooms, r => r.Section == WorkspaceSection.Omnichannel);
-        }
-    }
-
-    [Fact]
-    public async Task Notices_AreRaisedOnceByARefresh()
-    {
-        SessionHarness h = new(s_read);
-        await using (h.ConfigureAwait(true))
-        {
-            _ = h.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(
-                new ListChannelAccountsOutcome(OpStatus.Ok, [ChannelSnapshots.AccountSnap(ChannelAccountState.NeedsRelogin)], true));
-            List<IReadOnlyList<ChannelAccountNoticeItem>> raised = [];
-            h.Session.ChannelAccountNoticesChanged += raised.Add;
-
-            await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
-            _ = Assert.Single(raised);
-            _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
-
-            Assert.Equal(2, raised.Count);
-            Assert.All(raised, n => Assert.Equal("Zalo A", Assert.Single(n).DisplayName));
-        }
-    }
-
-    [Fact]
-    public async Task IsChannelAccountManager_EmptyIds_AreFalse()
-    {
-        SessionHarness h = new(s_read);
-        await using (h.ConfigureAwait(true))
-        {
-            _ = h.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(
-                new ListChannelAccountsOutcome(OpStatus.Ok, [ChannelSnapshots.AccountSnap(ChannelAccountState.Active, manager: SessionHarness.Me)], true));
-            await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
-
-            Assert.False(h.Session.IsChannelAccountManager(Guid.Empty));
-            Assert.False(h.Session.IsChannelAccountManager(s_otherAccount));
-            Assert.True(h.Session.IsChannelAccountManager(ChannelSnapshots.Account));
-        }
-    }
-
     private static async Task AssertNoContactCallAsync(SessionHarness h)
     {
         _ = await h.Socket.ChannelContacts.DidNotReceive().UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);

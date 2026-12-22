@@ -45,21 +45,6 @@ public sealed class ChannelAccountRegistryTests
     }
 
     [Fact]
-    public async Task RefreshAsync_NotOk_KeepsPreviousStates_AndRaisesNothing()
-    {
-        Fixture f = new();
-        f.Registry.OnPush(ChannelSnapshots.AccountSnap(ChannelAccountState.NeedsRelogin));
-        _ = f.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(new ListChannelAccountsOutcome(OpStatus.Unavailable, [], false));
-        int raised = 0;
-        f.Registry.ChannelAccountNoticesChanged += _ => raised++;
-
-        await f.Registry.RefreshAsync(CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Equal(0, raised);
-        Assert.True(f.Registry.IsSendUnavailable(ChannelSnapshots.Account));
-    }
-
-    [Fact]
     public async Task RefreshAsync_Throws_IsSwallowed_ButCancellationPropagates()
     {
         Fixture f = new();

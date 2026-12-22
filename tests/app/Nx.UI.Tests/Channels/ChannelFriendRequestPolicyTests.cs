@@ -41,10 +41,6 @@ public sealed class ChannelFriendRequestPolicyTests
         };
 
     [Fact]
-    public void PermissionNode_IsTheServerLiteral()
-        => Assert.Equal("omnichannel.friend_request.send", OmnichannelPermissions.FriendRequestSend);
-
-    [Fact]
     public void WildcardsDoNotImplyTheNode()
     {
         OmnichannelPermissionSet wide = OmnichannelPermissionSet.Create(

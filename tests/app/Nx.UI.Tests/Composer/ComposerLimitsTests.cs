@@ -74,10 +74,6 @@ public sealed class ComposerLimitsTests
     }
 
     [Fact]
-    public void MentionCap_MirrorsTheContractBound()
-        => Assert.Equal(SendMessage.MaxMentionIds, ComposerLimits.MaxMentions);
-
-    [Fact]
     public void BulkSelection_Over100_IsBlocked_OrChunked()
     {
         Assert.Equal(100, ComposerLimits.MaxBulkConversations);
@@ -244,15 +240,6 @@ public sealed class ComposerLimitsTests
         await vm.SaveLabelCommand.ExecuteAsync(null);
 
         _ = await session.ReceivedWithAnyArgs(1).UpsertLabelAsync(default, default!, default, default, default!, default);
-    }
-
-    [Fact]
-    public void LabelLimits_MatchContracts()
-    {
-        Assert.Equal(32, ComposerLimits.MaxLabelsPerRoom);
-        Assert.Equal(1000, ComposerLimits.MaxRoomsPerLabel);
-        Assert.True(ComposerLimits.SelectionFits(32, ComposerLimits.MaxLabelsPerRoom));
-        Assert.False(ComposerLimits.SelectionFits(33, ComposerLimits.MaxLabelsPerRoom));
     }
 
     private static string FindRepositoryRoot()

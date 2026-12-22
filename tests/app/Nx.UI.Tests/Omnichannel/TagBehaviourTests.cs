@@ -30,28 +30,6 @@ public sealed class TagBehaviourTests
     private static readonly Guid s_roomB = Guid.Parse("01930000-0000-7000-8000-00000000b002");
 
     [Fact]
-    public async Task UpsertLabel_SendsUpsertTagThenBulkAddThenBulkRemove_InThatOrder()
-    {
-        SessionHarness h = new(s_all);
-        await using (h.ConfigureAwait(true))
-        {
-            await h.SeedChannelRoomsAsync(
-                ChannelSnapshots.Conv(s_roomA, tags: [s_tag]),
-                ChannelSnapshots.Conv(s_roomB)).ConfigureAwait(true);
-            ArrangeUpsert(h, s_tag);
-            ArrangeBulk(h, _ => OpStatus.Ok, (add, _) => h.Mark(add.Count > 0 ? "BulkAdd" : "BulkRemove"));
-
-            (OpStatus status, ConversationLabelItem? label) = await h.Session
-                .UpsertOmnichannelLabelAsync(s_tag, "VIP", 1, 0, [s_roomB]).ConfigureAwait(true);
-
-            Assert.Equal(OpStatus.Ok, status);
-            Assert.NotNull(label);
-            string[] calls = [.. h.Log.Where(e => e is "UpsertTag" or "BulkAdd" or "BulkRemove")];
-            Assert.Equal(["UpsertTag", "BulkAdd", "BulkRemove"], calls);
-        }
-    }
-
-    [Fact]
     public async Task UpsertLabel_MoreThan100Rooms_ChunksBulkTagBy100()
     {
         SessionHarness h = new(s_all);

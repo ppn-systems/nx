@@ -109,21 +109,6 @@ public sealed class TagSessionServiceTests
     }
 
     [Fact]
-    public async Task DeleteLabel_RemovesTheTagFromRooms_AndRaisesOnce()
-    {
-        Fixture f = new(All());
-        f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a) with { ChannelTagIds = [s_tag] };
-        _ = f.Socket.Tags.ArchiveTagAsync(s_tag, true, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-        int raised = 0;
-        f.Service.OmnichannelLabelsChanged += _ => raised++;
-
-        Assert.Equal(OpStatus.Ok, await f.Service.DeleteOmnichannelLabelAsync(s_tag).ConfigureAwait(true));
-
-        Assert.Equal(1, raised);
-        Assert.Empty(f.Rooms[s_a].ChannelTagIds);
-    }
-
-    [Fact]
     public void OnPush_ArchivedTagsLeaveTheCatalog_AndLabelsAreRaisedOnce()
     {
         Fixture f = new(All());

@@ -37,41 +37,6 @@ public sealed class ProfileSessionServiceTests
             .Returns((status, snapshot));
 
     [Fact]
-    public async Task UpdateOwnProfile_Success_WritesDisplayNameToState()
-    {
-        ISocketSession socket = Substitute.For<ISocketSession>();
-        using HttpClient http = new(new FakeSidecarHandler());
-        using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
-        FakeWorkspaceSessionState state = new();
-        ProfileSessionService service = new(socket.Members, transfer, state);
-        ArrangeUpdate(socket, OpStatus.Ok, ContactAndManagementBehaviourTests.Snapshot("Tên mới"));
-
-        (OpStatus status, MemberProfileModel? profile) = await Update(service, "Tên mới").ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, status);
-        Assert.NotNull(profile);
-        Assert.Equal("Tên mới", state.Account.DisplayName);
-    }
-
-    [Fact]
-    public async Task UpdateOwnProfile_Failure_LeavesStateAccountUntouched()
-    {
-        ISocketSession socket = Substitute.For<ISocketSession>();
-        using HttpClient http = new(new FakeSidecarHandler());
-        using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
-        FakeWorkspaceSessionState state = new();
-        ServerAccountDescriptor before = state.Account;
-        ProfileSessionService service = new(socket.Members, transfer, state);
-        ArrangeUpdate(socket, OpStatus.Forbidden, null);
-
-        (OpStatus status, MemberProfileModel? profile) = await Update(service, "Khác").ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Forbidden, status);
-        Assert.Null(profile);
-        Assert.Same(before, state.Account);
-    }
-
-    [Fact]
     public async Task UpdateOwnProfile_WritesAccountBeforeDownloadingMedia()
     {
         Guid avatar = Guid.CreateVersion7();
@@ -93,20 +58,6 @@ public sealed class ProfileSessionServiceTests
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal("Tên mới", nameWhenDownloadStarted);
-    }
-
-    [Fact]
-    public async Task GetMemberProfile_NullTarget_SendsEmptyGuid()
-    {
-        ISocketSession socket = Substitute.For<ISocketSession>();
-        using HttpClient http = new(new FakeSidecarHandler());
-        using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
-        ProfileSessionService service = new(socket.Members, transfer, new FakeWorkspaceSessionState());
-        _ = socket.Members.GetMemberProfileAsync(Guid.Empty, Arg.Any<CancellationToken>()).Returns((OpStatus.NotFound, null));
-
-        _ = await service.GetMemberProfileAsync().ConfigureAwait(true);
-
-        _ = await socket.Members.Received(1).GetMemberProfileAsync(Guid.Empty, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]

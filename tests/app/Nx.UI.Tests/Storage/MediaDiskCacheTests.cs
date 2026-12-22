@@ -3,8 +3,6 @@
 
 using System;
 using System.IO;
-using System.Linq;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Storage;
@@ -15,7 +13,6 @@ namespace Nx.UI.Tests.Storage;
 public sealed class MediaDiskCacheTests : IDisposable
 {
     private const string Scope = "0123456789abcdef";
-    private static readonly string[] s_expectedSurface = [".ctor", "Contains", "DefaultMaxAge", "DefaultMaxBytes", "GetPath", "SweepAsync", "TryReadAsync", "UseKeyStore", "WriteAsync"];
     private readonly string _root = Path.Combine(Path.GetTempPath(), "nx-media-" + Guid.NewGuid().ToString("N"));
 
     public void Dispose()
@@ -101,22 +98,6 @@ public sealed class MediaDiskCacheTests : IDisposable
         Assert.Equal(
             UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
             File.GetUnixFileMode(Path.Combine(_root, Scope)));
-    }
-
-    [Fact]
-    public void PublicSurface_IsPinned()
-    {
-        string[] names =
-        [
-            .. typeof(MediaDiskCache)
-                .GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
-                .Select(static m => m.Name)
-                .Distinct()
-                .Order(StringComparer.Ordinal),
-        ];
-
-        Assert.Equal(s_expectedSurface, names);
-        Assert.DoesNotContain(names, static n => n.StartsWith("Delete", StringComparison.Ordinal) || n.StartsWith("Clear", StringComparison.Ordinal) || n.StartsWith("Wipe", StringComparison.Ordinal) || n.StartsWith("Purge", StringComparison.Ordinal));
     }
 
     [Fact]

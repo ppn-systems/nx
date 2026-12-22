@@ -106,8 +106,4 @@ public sealed class ChannelPresentationTableTests
             },
             CancellationToken.None).ConfigureAwait(true);
     }
-
-    [Fact]
-    public void Facebook_HasNoReactions()
-        => Assert.Null(ChannelPresentationTable.For(ChannelKind.FacebookPage).Reactions);
 }

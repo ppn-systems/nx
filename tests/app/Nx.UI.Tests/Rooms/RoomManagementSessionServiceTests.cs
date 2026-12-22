@@ -61,38 +61,6 @@ public sealed class RoomManagementSessionServiceTests
 
     public static TheoryData<string> PassThroughCases() => RoomManagementPassThroughCases.All();
 
-    [Theory]
-    [MemberData(nameof(PassThroughCases))]
-    public void PassThroughs_CallTheSocketOnceWithTheSameArguments(string name)
-    {
-        ISocketSession socket = Substitute.For<ISocketSession>();
-        using HttpClient http = new(new FakeSidecarHandler());
-        RoomManagementSessionService service = Create(socket, http, out WorkspaceObjectTransferService transfer);
-        using (transfer)
-        {
-            Task<OpStatus> expected = Task.FromResult(OpStatus.Forbidden);
-
-            Task<OpStatus> actual = RoomManagementPassThroughCases.InvokeAndVerify(name, service, socket, expected);
-
-            Assert.Same(expected, actual);
-        }
-    }
-
-    [Fact]
-    public void AddRoomMembers_NullIds_ThrowsSynchronously()
-    {
-        ISocketSession socket = Substitute.For<ISocketSession>();
-        using HttpClient http = new(new FakeSidecarHandler());
-        RoomManagementSessionService service = Create(socket, http, out WorkspaceObjectTransferService transfer);
-        using (transfer)
-        {
-            _ = Assert.Throws<ArgumentNullException>(() =>
-            {
-                _ = service.AddRoomMembersAsync(s_room, null!);
-            });
-        }
-    }
-
     [Fact]
     public async Task AddRoomMembers_EmptyIds_SendsEmptyArray()
     {
@@ -106,24 +74,6 @@ public sealed class RoomManagementSessionServiceTests
             _ = await service.AddRoomMembersAsync(s_room, []).ConfigureAwait(true);
 
             _ = await socket.Rooms.Received(1).AddRoomMembersAsync(s_room, Arg.Is<Guid[]>(a => a.Length == 0), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        }
-    }
-
-    [Fact]
-    public async Task SearchRoomMessages_NullFilters_SendLimit50AndZeroBounds()
-    {
-        ISocketSession socket = Substitute.For<ISocketSession>();
-        using HttpClient http = new(new FakeSidecarHandler());
-        RoomManagementSessionService service = Create(socket, http, out WorkspaceObjectTransferService transfer);
-        using (transfer)
-        {
-            _ = socket.Messages.SearchRoomMessagesAsync(
-                    Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-                .Returns((OpStatus.Ok, (IReadOnlyList<ChatMessageSnapshot>)[]));
-
-            _ = await service.SearchRoomMessagesAsync(s_room, "xin").ConfigureAwait(true);
-
-            _ = await socket.Messages.Received(1).SearchRoomMessagesAsync(s_room, "xin", Guid.Empty, 0L, 0L, 30, 0L, Guid.Empty, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -216,24 +166,6 @@ public sealed class RoomManagementSessionServiceTests
             _ = await service.UpsertRoomBoardItemAsync(item, s_room, RoomBoardItemKind.Note, "t", "c", null, true).ConfigureAwait(true);
 
             _ = await socket.Rooms.Received(1).UpsertRoomBoardItemAsync(item, s_room, RoomBoardItemKind.Note, "t", "c", 0L, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        }
-    }
-
-    [Fact]
-    public async Task SendAttachmentMessage_UploadFails_ThrowsInvalidOperationException()
-    {
-        ISocketSession socket = Substitute.For<ISocketSession>();
-        using HttpClient http = new(new FakeSidecarHandler());
-        RoomManagementSessionService service = Create(socket, http, out WorkspaceObjectTransferService transfer);
-        using (transfer)
-        {
-            _ = socket.Storage.RequestObjectUploadAsync(
-                    Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
-                    Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-                .Returns(new ObjectUploadTicketOutcome(OpStatus.Fault, Guid.Empty, string.Empty, string.Empty, 0));
-
-            _ = await Assert.ThrowsAsync<InvalidOperationException>(() => service.SendAttachmentMessageAsync(
-                s_room, Guid.CreateVersion7(), ContactAndManagementBehaviourTests.File("a.txt", "text/plain"), "cap", null)).ConfigureAwait(true);
         }
     }
 

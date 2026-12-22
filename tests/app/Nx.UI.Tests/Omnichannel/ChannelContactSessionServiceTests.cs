@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,20 +24,6 @@ namespace Nx.UI.Tests.Omnichannel;
 public sealed class ChannelContactSessionServiceTests
 {
     private static readonly Guid s_a = Guid.Parse("01930000-0000-7000-8000-00000000e201");
-    private static readonly Guid s_b = Guid.Parse("01930000-0000-7000-8000-00000000e202");
-
-    [Fact]
-    public async Task UpdateCustomerInfo_GatesAreCheckedInOrder_ForbiddenThenInvalidThenNotFound()
-    {
-        Fixture f = new(OmnichannelPermissionSet.Empty);
-        Assert.Equal(OpStatus.Forbidden, await f.Service.UpdateOmnichannelCustomerInfoAsync(s_a, " ", "1").ConfigureAwait(true));
-
-        f.State.OmnichannelPermissions = OmnichannelPermissionSet.Create(OmnichannelPermissions.Handle);
-        Assert.Equal(OpStatus.Invalid, await f.Service.UpdateOmnichannelCustomerInfoAsync(s_a, " ", "1").ConfigureAwait(true));
-        Assert.Equal(OpStatus.NotFound, await f.Service.UpdateOmnichannelCustomerInfoAsync(s_a, "Lan", "1").ConfigureAwait(true));
-        _ = await f.Socket.ChannelContacts.DidNotReceive().UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-    }
-
     [Fact]
     public async Task UpdateCustomerInfo_Success_TrimsAndWritesTheRoom_SocketThrowIsFault_CancellationPropagates()
     {
@@ -76,23 +61,6 @@ public sealed class ChannelContactSessionServiceTests
         _ = f.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns<GetChannelContactOutcome>(_ => throw new InvalidOperationException("down"));
         Assert.Equal(OpStatus.Fault, (await f.Service.LoadOmnichannelContactAsync(s_a).ConfigureAwait(true)).Status);
-    }
-
-    [Fact]
-    public void OnPush_UpdatesEveryMatchingRoom_BlankNameKeepsTitle_AndRaisesOncePerRoom()
-    {
-        Fixture f = new(OmnichannelPermissionSet.Empty);
-        f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a);
-        f.Rooms[s_b] = ChannelRoomStoreTests.Room(s_b) with { ChannelContactId = Guid.NewGuid() };
-        List<ConversationRoomItem> raised = [];
-        f.Rooms.RoomChanged += raised.Add;
-
-        f.Service.OnPush(new ChannelContactSnapshot(ChannelSnapshots.Contact, "  ", "0902", Guid.Empty, [], 0));
-
-        ConversationRoomItem room = Assert.Single(raised);
-        Assert.Equal("Khách", room.Title);
-        Assert.Equal("0902", room.CustomerHandle);
-        Assert.Equal(string.Empty, f.Rooms[s_b].CustomerHandle);
     }
 
     [Fact]

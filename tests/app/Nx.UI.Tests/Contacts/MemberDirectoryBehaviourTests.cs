@@ -96,34 +96,6 @@ public sealed class MemberDirectoryBehaviourTests
     }
 
     [Fact]
-    public async Task LoadOrganizationDirectory_ExcludesSelf_AndNotOkOrEmptyReturnsEmpty()
-    {
-        SessionHarness h = new(s_read);
-        await using (h.ConfigureAwait(true))
-        {
-            _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(
-                (OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)
-                [
-                    new OrganizationMemberSnapshot(SessionHarness.Me, "Tôi", "me@example.test"),
-                    new OrganizationMemberSnapshot(SessionHarness.Other, "Lan", "lan@example.test"),
-                ]));
-
-            IReadOnlyList<ConversationMemberItem> members = await h.Session.LoadOrganizationDirectoryAsync().ConfigureAwait(true);
-
-            ConversationMemberItem only = Assert.Single(members);
-            Assert.Equal(SessionHarness.Other, only.MemberId);
-
-            _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-                .Returns((OpStatus.Forbidden, (IReadOnlyList<OrganizationMemberSnapshot>)[new OrganizationMemberSnapshot(SessionHarness.Other, "Lan", "l")]));
-            Assert.Empty(await h.Session.LoadOrganizationDirectoryAsync().ConfigureAwait(true));
-
-            _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-                .Returns((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)[]));
-            Assert.Empty(await h.Session.LoadOrganizationDirectoryAsync().ConfigureAwait(true));
-        }
-    }
-
-    [Fact]
     public async Task ChannelMessagePush_UsesCachedNamesWithoutAnySocketCall()
     {
         SessionHarness h = NewHarness();

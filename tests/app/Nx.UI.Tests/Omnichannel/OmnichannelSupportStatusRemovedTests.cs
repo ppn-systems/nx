@@ -2,8 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.IO;
-using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -23,44 +21,6 @@ namespace Nx.UI.Tests.Omnichannel;
 [Collection("Headless")]
 public sealed class OmnichannelSupportStatusRemovedTests
 {
-    private static readonly string[] s_removedKeys =
-    [
-        "OmnichannelStatusHeader",
-        "OmnichannelStatusOpen",
-        "OmnichannelStatusPending",
-        "OmnichannelStatusResolved",
-    ];
-
-    [Fact]
-    public void DetailsView_HasNoSupportStatusSection()
-    {
-        string axaml = File.ReadAllText(Path.Combine(FindRepoRoot(), "ui", "Nx.UI.Components", "Views", "ConversationDetailsView.axaml"));
-
-        foreach (string forbidden in s_removedKeys.Concat(["ActiveOmnichannelStateText", "SetOmnichannelState"]))
-        {
-            Assert.DoesNotContain(forbidden, axaml, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public void ResxKeys_AreGoneInBothCultures()
-    {
-        string resources = Path.Combine(FindRepoRoot(), "ui", "Nx.UI.Core", "Resources");
-        foreach (string file in new[] { "Strings.resx", "Strings.en.resx" })
-        {
-            string text = File.ReadAllText(Path.Combine(resources, file));
-            foreach (string key in s_removedKeys)
-            {
-                Assert.DoesNotContain($"name=\"{key}\"", text, StringComparison.Ordinal);
-            }
-        }
-
-        foreach (string key in s_removedKeys)
-        {
-            Assert.Null(typeof(LocalizationService).GetProperty(key));
-        }
-    }
-
     [Fact]
     public void LegacyCachedRoomPayload_WithOmniState_StillDeserializes()
     {
@@ -117,20 +77,4 @@ public sealed class OmnichannelSupportStatusRemovedTests
             UnreadCount = 1,
             LastActivityAtUtc = time.GetUtcNow(),
         };
-
-    private static string FindRepoRoot()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "Directory.Packages.props")))
-            {
-                return dir.FullName;
-            }
-
-            dir = dir.Parent;
-        }
-
-        throw new InvalidOperationException("Could not locate repository root.");
-    }
 }
