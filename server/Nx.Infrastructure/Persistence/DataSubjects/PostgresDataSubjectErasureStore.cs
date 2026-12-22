@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Domain.Identifiers;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.OrganizationUnits;
 
 namespace Nx.Infrastructure.Persistence.DataSubjects;
@@ -30,6 +31,9 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
+            // The member row first, then its sessions: the order of sign-in, disable and password reset.
+            _ = await ExecAsync(db, MemberSql.LockMemberStatus, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
+
             List<DeviceSessionId> revoked = [];
             using (NpgsqlCommand ids = new(DataSubjectSql.LockActiveSessionIds, db.Connection, db.Transaction))
             {

@@ -25,6 +25,8 @@ internal sealed class PasswordSignInFlow
         new EventId(2002, "SignInAuditFailed"),
         "Could not append the failed sign-in audit row ({ExceptionType}).");
 
+    private const int MaxAttempts = 2;
+
     private readonly IOrganizationStore _organizationStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IDeviceSessionStore _sessionStore;
@@ -66,6 +68,30 @@ internal sealed class PasswordSignInFlow
         }
 
         string accountKey = ConnectionAuthThrottle.BuildAccountKey(normalizedSlug, normalizedEmail);
+
+        // The member can change between the verification and the session write. The write then refuses, and the sign-in
+        // is judged again against the account as it is now.
+        for (int attempt = 0; attempt < MaxAttempts; attempt++)
+        {
+            SignInWithPasswordOutcome? outcome = await this.AttemptAsync(command, accountKey, normalizedSlug, normalizedEmail, ct).ConfigureAwait(false);
+            if (outcome is not null)
+            {
+                return outcome;
+            }
+        }
+
+        // The account changed under every attempt: the caller has to try again later.
+        return Failed(IdentityAuthFailure.RateLimited);
+    }
+
+    /// <summary>One verification and session write; <see langword="null"/> when the member changed in between.</summary>
+    private async Task<SignInWithPasswordOutcome?> AttemptAsync(
+        SignInWithPasswordCommand command,
+        string accountKey,
+        string normalizedSlug,
+        string normalizedEmail,
+        CancellationToken ct)
+    {
         DateTimeOffset now = _timeProvider.GetUtcNow();
         if (_authThrottle.IsAccountLocked(accountKey, now))
         {
@@ -156,7 +182,7 @@ internal sealed class PasswordSignInFlow
         };
     }
 
-    private async Task<SignInWithPasswordOutcome> CompleteAsync(
+    private async Task<SignInWithPasswordOutcome?> CompleteAsync(
         SignInWithPasswordCommand command,
         string accountKey,
         OrganizationRecord organization,
@@ -164,8 +190,6 @@ internal sealed class PasswordSignInFlow
         DateTimeOffset now,
         CancellationToken ct)
     {
-        _authThrottle.ClearConnection(command.ConnectionKey);
-        _authThrottle.ClearAccount(accountKey);
         (string token, byte[] tokenHash) = SessionToken.Mint();
         DeviceSessionRecord newSession = DeviceSessionRecord.CreateNew(
             organization.Id,
@@ -183,10 +207,16 @@ internal sealed class PasswordSignInFlow
             targetMemberId: member.Id,
             targetSessionId: newSession.Id);
 
-        bool activateMember = AccountAccessPolicy.RequiresActivationOnSignIn(member.Status);
-        DeviceSessionRecord persisted = await _sessionStore
-            .CompletePasswordSignInAsync(organization.Id, member.Id, activateMember, newSession, audit, ct)
+        DeviceSessionRecord? persisted = await _sessionStore
+            .CompletePasswordSignInAsync(organization.Id, member, newSession, audit, ct)
             .ConfigureAwait(false);
+        if (persisted is null)
+        {
+            return null;
+        }
+
+        _authThrottle.ClearConnection(command.ConnectionKey);
+        _authThrottle.ClearAccount(accountKey);
 
         EffectivePermissionSet permissions = await _permissionResolver
             .ResolveEffectivePermissionsAsync(member, ct)

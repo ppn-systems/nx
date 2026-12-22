@@ -42,7 +42,11 @@ public sealed class OutboundDeliveryLoop
         _logger = logger;
     }
 
-    /// <summary>Claims and delivers due jobs of one account.</summary>
+    /// <summary>
+    /// Claims and delivers due jobs of one account. <paramref name="ct"/> is the stop signal: once it is set nothing is claimed
+    /// or started and the unstarted jobs are released; a provider call that is running gets the drain time of
+    /// <see cref="ProviderCall"/>.
+    /// </summary>
     public async Task ProcessAccountAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
     {
         SemaphoreSlim gate = _accountGates.GetOrAdd(channelAccountId, static _ => new SemaphoreSlim(1, 1));
@@ -57,6 +61,7 @@ public sealed class OutboundDeliveryLoop
                 _logger.OutboundJobsReclaimed(channelAccountId, reclaimed.Requeued, reclaimed.Failed);
             }
 
+            ct.ThrowIfCancellationRequested();
             IReadOnlyList<OutboundJobRecord> jobs = await _jobs
                 .ClaimOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLimit, ct)
                 .ConfigureAwait(false);
@@ -71,6 +76,7 @@ public sealed class OutboundDeliveryLoop
                 IMessageSendBatch batch = await _sender.BeginBatchAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
                 foreach (OutboundJobRecord job in jobs)
                 {
+                    ct.ThrowIfCancellationRequested();
                     await this.DeliverGuardedAsync(organizationId, batch, job, ct).ConfigureAwait(false);
                     _ = unfinished.Remove(job);
                 }
@@ -79,7 +85,7 @@ public sealed class OutboundDeliveryLoop
             {
                 if (unfinished.Count > 0)
                 {
-                    await this.ReleaseUnfinishedAsync(organizationId, channelAccountId, unfinished).ConfigureAwait(false);
+                    await this.ReleaseUnfinishedAsync(organizationId, channelAccountId, unfinished, ct).ConfigureAwait(false);
                 }
             }
         }
@@ -119,12 +125,12 @@ public sealed class OutboundDeliveryLoop
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: the release must never mask the original outcome.")]
-    private async Task ReleaseUnfinishedAsync(OrganizationId organizationId, Guid channelAccountId, List<OutboundJobRecord> unfinished)
+    private async Task ReleaseUnfinishedAsync(OrganizationId organizationId, Guid channelAccountId, List<OutboundJobRecord> unfinished, CancellationToken stop)
     {
         try
         {
             Guid[] ids = [.. unfinished.Select(static j => j.Id)];
-            await _jobs.ReleaseUnstartedOutboundJobsAsync(organizationId, ids, CancellationToken.None).ConfigureAwait(false);
+            await _ledger.RecordAsync(write => _jobs.ReleaseUnstartedOutboundJobsAsync(organizationId, ids, write), stop).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -139,6 +145,12 @@ public sealed class OutboundDeliveryLoop
         try
         {
             await batch.DeliverAsync(job, attempt, ct).ConfigureAwait(false);
+        }
+        catch (ProviderCallNotStartedException) when (attempt.SendStarted)
+        {
+            // The stop arrived between the send fence and the call. Nothing left this process, so the retry is safe.
+            await _ledger.FailAsync(organizationId, job, "connector_stopping", true, ct).ConfigureAwait(false);
+            throw;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
