@@ -144,4 +144,8 @@ public sealed partial class RoomSummaryWire
     /// <summary>Time of that message; without one, the time the caller joined the room. UTC Unix milliseconds.</summary>
     [SerializeOrder(31)]
     public long LastActivityAtUnixMs { get; set; }
+
+    /// <summary>When that message disappears, UTC Unix milliseconds; 0 when it never does or there is none.</summary>
+    [SerializeOrder(32)]
+    public long LastMessageExpiresAtUnixMs { get; set; }
 }

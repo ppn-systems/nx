@@ -111,4 +111,7 @@ public sealed record RoomSummaryRecord
 
     /// <summary>Time of that message; without one, the time the caller joined the room.</summary>
     public DateTimeOffset LastActivityAt { get; init; } = DateTimeOffset.UnixEpoch;
+
+    /// <summary>When that message disappears; <see langword="null"/> when it never does or there is none.</summary>
+    public DateTimeOffset? LastMessageExpiresAt { get; init; }
 }

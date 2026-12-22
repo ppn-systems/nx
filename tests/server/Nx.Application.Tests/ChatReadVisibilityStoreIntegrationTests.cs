@@ -255,6 +255,13 @@ public sealed class ChatReadVisibilityStoreIntegrationTests : IAsyncLifetime
         RoomSummaryRecord plain = await this.SummaryAsync(organization, members[3], room).ConfigureAwait(true);
         Assert.Equal((4L, "m4", members[0]), (plain.LastMessageSeq, plain.LastMessagePreview, plain.LastMessageSenderId!.Value));
         Assert.Equal(await this.CreatedAtAsync(room, 4).ConfigureAwait(true), plain.LastActivityAt.UtcDateTime);
+        Assert.False(plain.IsLastMessageSenderErased);
+        Assert.Null(plain.LastMessageExpiresAt);
+
+        await _db.ExecAdminAsync($"UPDATE member SET erased_at = now() WHERE id = '{members[0].Value}'").ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE message SET expires_at = '2100-01-02T03:04:05Z' WHERE room_id = '{room.Value}' AND seq = 4").ConfigureAwait(true);
+        RoomSummaryRecord erased = await this.SummaryAsync(organization, members[3], room).ConfigureAwait(true);
+        Assert.Equal((true, new DateTimeOffset(2100, 1, 2, 3, 4, 5, TimeSpan.Zero)), (erased.IsLastMessageSenderErased, erased.LastMessageExpiresAt!.Value));
 
         // Cleared history: no preview, and the room keeps a real time of its own.
         RoomSummaryRecord cleared = await this.SummaryAsync(organization, members[1], room).ConfigureAwait(true);

@@ -154,6 +154,7 @@ internal static class ChatDataReaderMapper
         string? lastContentType = await reader.ReadNullableStringAsync(30, ct).ConfigureAwait(false);
         string? lastFileName = await reader.ReadNullableStringAsync(31, ct).ConfigureAwait(false);
         DateTimeOffset lastActivityAt = await reader.GetFieldValueAsync<DateTimeOffset>(33, ct).ConfigureAwait(false);
+        DateTimeOffset? lastExpiresAt = await reader.ReadNullableDateTimeOffsetAsync(34, ct).ConfigureAwait(false);
 
         return new RoomSummaryRecord
         {
@@ -192,6 +193,7 @@ internal static class ChatDataReaderMapper
                 : RoomPreviewRules.KindOfAttachment(lastContentType, lastFileName),
             IsLastMessageRecalled = reader.GetBoolean(32),
             LastActivityAt = lastActivityAt,
+            LastMessageExpiresAt = lastExpiresAt,
         };
     }
 

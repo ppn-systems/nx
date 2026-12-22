@@ -148,6 +148,7 @@ internal static class ChatWireMapper
                 LastMessageAttachment = r.LastMessageAttachment,
                 IsLastMessageRecalled = r.IsLastMessageRecalled,
                 LastActivityAtUnixMs = r.LastActivityAt.ToUnixTimeMilliseconds(),
+                LastMessageExpiresAtUnixMs = r.LastMessageExpiresAt?.ToUnixTimeMilliseconds() ?? 0L,
             };
         }
 

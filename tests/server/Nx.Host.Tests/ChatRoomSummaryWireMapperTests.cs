@@ -29,6 +29,7 @@ public sealed class ChatRoomSummaryWireMapperTests
             PinnedMessagePreview = new string('p', 400),
             LastMessageAttachment = LastMessageAttachmentKind.File,
             LastActivityAt = at,
+            LastMessageExpiresAt = at.AddDays(1),
         };
 
         RoomSummaryWire wire = Assert.Single(ChatWireMapper.ToWireRoomSummaries([record]));
@@ -38,5 +39,6 @@ public sealed class ChatRoomSummaryWireMapperTests
         Assert.Equal(
             (9L, sender.Value, true, LastMessageAttachmentKind.File, false, at.ToUnixTimeMilliseconds()),
             (wire.LastMessageSeq, wire.LastMessageSenderId, wire.IsLastMessageSenderErased, wire.LastMessageAttachment, wire.IsLastMessageRecalled, wire.LastActivityAtUnixMs));
+        Assert.Equal(at.AddDays(1).ToUnixTimeMilliseconds(), wire.LastMessageExpiresAtUnixMs);
     }
 }

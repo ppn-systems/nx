@@ -91,6 +91,9 @@ public sealed record ConversationRoomItem
     /// </summary>
     public long LastMessageSeq { get; init; }
 
+    /// <summary>When the previewed message disappears, taking the preview with it; <see langword="null"/> when never.</summary>
+    public DateTimeOffset? LastMessageExpiresAtUtc { get; init; }
+
     /// <summary>UTC timestamp of the latest activity.</summary>
     public DateTimeOffset LastActivityAtUtc { get; init; }
 

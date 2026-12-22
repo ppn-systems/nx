@@ -197,6 +197,7 @@ internal sealed class RoomList : IRoomMuteStore
         => room with
         {
             LastMessageSeq = source.LastMessageSeq,
+            LastMessageExpiresAtUtc = source.LastMessageExpiresAtUtc,
             LastMessageSenderId = source.LastMessageSenderId,
             LastMessagePreview = source.LastMessagePreview,
             LastMessageSenderPrefix = source.LastMessageSenderPrefix,
@@ -377,6 +378,7 @@ internal sealed class RoomList : IRoomMuteStore
         => room with { IsPinned = next.IsPinned, IsMuted = next.IsMuted, MutedUntilUtc = next.MutedUntilUtc, NotifyLevel = next.NotifyLevel, IsHidden = next.IsHidden, IsSharingBlocked = next.IsSharingBlocked };
 
     /// <inheritdoc />
+    /// <remarks>Also drops the preview of a disappearing message whose time has passed: one timer serves both.</remarks>
     public bool ExpireMutes(DateTimeOffset nowUtc)
     {
         bool changed = false;
@@ -385,6 +387,13 @@ internal sealed class RoomList : IRoomMuteStore
             if (_rooms[i] is { IsMuted: true, MutedUntilUtc: { } until } room && !RoomMuteState.IsIndefinite(until) && until <= nowUtc)
             {
                 this.Write(i, room with { IsMuted = false });
+                changed = true;
+            }
+
+            if (_rooms[i] is { LastMessageExpiresAtUtc: { } end } shown && end <= nowUtc)
+            {
+                // Direct, as a removed row is: a load that is running brings the server's own answer.
+                _rooms[i] = WithoutPreview(shown);
                 changed = true;
             }
         }
@@ -402,6 +411,11 @@ internal sealed class RoomList : IRoomMuteStore
             if (_rooms[i] is { IsMuted: true, MutedUntilUtc: { } until } && !RoomMuteState.IsIndefinite(until) && (earliest is null || until < earliest))
             {
                 earliest = until;
+            }
+
+            if (_rooms[i].LastMessageExpiresAtUtc is { } end && (earliest is null || end < earliest))
+            {
+                earliest = end;
             }
         }
 
@@ -584,14 +598,35 @@ internal sealed class RoomList : IRoomMuteStore
             ConversationRoomItem room = _rooms[roomIdx];
             _rooms[roomIdx] = last is not null
                 ? WithLastMessage(room, last, loc)
-                : room with
-                {
-                    LastMessageSeq = 0,
-                    LastMessageSenderId = Guid.Empty,
-                    LastMessageSenderPrefix = string.Empty,
-                    LastMessagePreview = string.Empty,
-                };
+                : WithoutPreview(room) with { LastMessageSeq = 0 };
         }
+    }
+
+    private static ConversationRoomItem WithoutPreview(ConversationRoomItem room)
+        => room with
+        {
+            LastMessageSenderId = Guid.Empty,
+            LastMessageSenderPrefix = string.Empty,
+            LastMessagePreview = string.Empty,
+            LastMessageExpiresAtUtc = null,
+        };
+
+    // A row this device made carries no expiry: the room's setting gives it, as for a message kept here.
+    private static DateTimeOffset? ExpiryOf(ConversationRoomItem room, ChatMessageItem last)
+    {
+        if (last.ExpiresAtUtc is { } told)
+        {
+            return told;
+        }
+
+        if (last.RoomSeq > 0 && last.RoomSeq == room.LastMessageSeq)
+        {
+            return room.LastMessageExpiresAtUtc;
+        }
+
+        return last.DeliveryState == MessageDeliveryState.Sent && room.DisappearingSeconds > 0
+            ? last.CreatedAtUtc.AddSeconds(room.DisappearingSeconds)
+            : null;
     }
 
     // An internal room previews a pushed message as a loaded list does; a customer conversation keeps its own rules.
@@ -615,6 +650,7 @@ internal sealed class RoomList : IRoomMuteStore
         return room with
         {
             LastMessageSeq = last.RoomSeq,
+            LastMessageExpiresAtUtc = ExpiryOf(room, last),
             LastMessageSenderId = last.SenderId,
             LastMessageSenderPrefix = RoomPreviewText.SenderPrefix(last.IsMine, last.SenderName, loc),
             LastMessagePreview = RoomPreviewText.Body(last.IsRecalled, last.Body, attachment, room.ExternalChannel, loc),

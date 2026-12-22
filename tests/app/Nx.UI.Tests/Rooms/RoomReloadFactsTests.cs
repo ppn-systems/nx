@@ -23,6 +23,7 @@ public sealed class RoomReloadFactsTests
         nameof(ConversationRoomItem.UnreadCount),
         nameof(ConversationRoomItem.MentionCount),
         nameof(ConversationRoomItem.LastMessageSeq),
+        nameof(ConversationRoomItem.LastMessageExpiresAtUtc),
         nameof(ConversationRoomItem.LastMessageSenderId),
         nameof(ConversationRoomItem.LastMessagePreview),
         nameof(ConversationRoomItem.LastMessageSenderPrefix),

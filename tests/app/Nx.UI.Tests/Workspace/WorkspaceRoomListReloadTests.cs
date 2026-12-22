@@ -406,12 +406,19 @@ public sealed class WorkspaceRoomListReloadTests
     [InlineData(AppLocale.Vietnamese, "text")]
     [InlineData(AppLocale.English, "text")]
     [InlineData(AppLocale.Vietnamese, "long")]
+    [InlineData(AppLocale.English, "long")]
     [InlineData(AppLocale.Vietnamese, "image")]
+    [InlineData(AppLocale.English, "image")]
+    [InlineData(AppLocale.Vietnamese, "video")]
     [InlineData(AppLocale.English, "video")]
+    [InlineData(AppLocale.Vietnamese, "file")]
     [InlineData(AppLocale.English, "file")]
     [InlineData(AppLocale.Vietnamese, "recalled")]
+    [InlineData(AppLocale.English, "recalled")]
+    [InlineData(AppLocale.Vietnamese, "erased")]
     [InlineData(AppLocale.English, "erased")]
     [InlineData(AppLocale.Vietnamese, "mine")]
+    [InlineData(AppLocale.English, "mine")]
     public async Task APushedMessage_ShowsWhatTheListWouldShow(AppLocale locale, string kind)
     {
         LocalizationService loc = new() { Locale = locale };
@@ -461,6 +468,35 @@ public sealed class WorkspaceRoomListReloadTests
 
             Assert.NotEmpty(afterPush);
             Assert.Equal(Shown(vm, s_second).PreviewText, afterPush);
+        }
+    }
+
+    [Theory]
+    [InlineData("listed")]
+    [InlineData("pushed")]
+    [InlineData("sent here")]
+    public async Task ADisappearingMessage_LeavesTheListWhenItsTimePasses(string from)
+    {
+        ConversationRoomItem second = Second() with { DisappearingSeconds = 60 };
+        _rooms = [First(), second with { LastMessagePreview = "sắp mất", LastMessageExpiresAtUtc = from == "listed" ? s_now.AddMinutes(1) : null }];
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            if (from == "pushed")
+            {
+                this.Push(Message(s_second, 2) with { Body = "sắp mất", CreatedAtUtc = s_now, ExpiresAtUtc = s_now.AddMinutes(1) });
+            }
+            else if (from == "sent here")
+            {
+                this.Push(Message(s_second, 2) with { Body = "sắp mất", CreatedAtUtc = s_now, IsMine = true, DeliveryState = MessageDeliveryState.Sent });
+            }
+
+            Assert.Equal("sắp mất", Shown(vm, s_second).PreviewText.Split(": ")[^1]);
+
+            _time.Advance(TimeSpan.FromMinutes(1));
+
+            await UntilAsync(() => !Shown(vm, s_second).PreviewText.Contains("sắp mất", StringComparison.Ordinal)).ConfigureAwait(true);
+            Assert.DoesNotContain("sắp mất", Shown(vm, s_second).PreviewText, StringComparison.Ordinal);
         }
     }
 

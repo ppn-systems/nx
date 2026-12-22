@@ -66,6 +66,30 @@ public sealed class RoomListLastMessageTests
         }
     }
 
+    [Fact]
+    public async Task ClearRoomHistory_TakesTheTextFromTheStoreAndAsksForTheListAgain()
+    {
+        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        await using (store.ConfigureAwait(true))
+        {
+            SessionHarness harness = new([], store: store);
+            await using (harness.ConfigureAwait(true))
+            {
+                _ = harness.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>())
+                    .Returns(new SyncRoomsOutcome(OpStatus.Ok, [Room(s_older, seq: 90, SessionHarness.Other, "chào", s_at)]));
+                _ = harness.Socket.Rooms.ClearRoomHistoryAsync(s_older, 90, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+                _ = await harness.Session.LoadRoomsAsync().ConfigureAwait(true);
+                int reloads = 0;
+                harness.Session.ContactsChanged += () => reloads++;
+
+                Assert.Equal(OpStatus.Ok, await harness.Session.ClearRoomHistoryAsync(s_older, 90).ConfigureAwait(true));
+
+                ConversationRoomItem stored = Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true));
+                Assert.Equal((string.Empty, 1), (stored.LastMessagePreview, reloads));
+            }
+        }
+    }
+
     [Theory]
     [InlineData(AppLocale.Vietnamese, "Bạn: ", "Đồng nghiệp 0193: ", "Người dùng đã xoá: ", "Tin nhắn đã thu hồi", "[Hình ảnh]", "[Video]", "[Tệp đính kèm]")]
     [InlineData(AppLocale.English, "You: ", "Teammate 0193: ", "Deleted user: ", "Message recalled", "[Photo]", "[Video]", "[File]")]

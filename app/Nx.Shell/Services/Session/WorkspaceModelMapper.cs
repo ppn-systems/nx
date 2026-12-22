@@ -79,6 +79,7 @@ internal static class WorkspaceModelMapper
                     s.AttachmentHeight),
             DeliveryState = MessageDeliveryState.Seen,
             CreatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(s.CreatedAtUnixMs),
+            ExpiresAtUtc = s.ExpiresAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(s.ExpiresAtUnixMs) : null,
             Reactions = MapReactions(s.Reactions, currentMemberId),
         };
     }
@@ -183,6 +184,7 @@ internal static class WorkspaceModelMapper
                 : string.Empty,
             LastMessageSenderId = s.LastMessageSenderId,
             LastMessageSeq = s.LastMessageSeq,
+            LastMessageExpiresAtUtc = s.LastMessageExpiresAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(s.LastMessageExpiresAtUnixMs) : null,
             LastMessagePreview = hasLastMessage
                 ? RoomPreviewText.Body(s.IsLastMessageRecalled, s.LastMessagePreview, s.LastMessageAttachment, externalChannel: null, loc)
                 : string.Empty,

@@ -684,6 +684,7 @@ public sealed partial class InMemoryChatStore :
                         : LastMessageAttachmentKind.None,
                     IsLastMessageRecalled = latest?.RecalledAt is not null,
                     LastActivityAt = latest?.CreatedAt ?? membership.JoinedAt,
+                    LastMessageExpiresAt = latest?.ExpiresAt,
                     RoomId = room.Id,
                     Kind = room.Kind,
                     Name = room.Name ?? string.Empty,

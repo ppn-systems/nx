@@ -42,4 +42,5 @@ public sealed record ChatRoomSummarySnapshot(
     string LastMessagePreview = "",
     LastMessageAttachmentKind LastMessageAttachment = LastMessageAttachmentKind.None,
     bool IsLastMessageRecalled = false,
-    long LastActivityAtUnixMs = 0);
+    long LastActivityAtUnixMs = 0,
+    long LastMessageExpiresAtUnixMs = 0);

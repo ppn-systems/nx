@@ -101,7 +101,8 @@ internal static class RoomTimelineSql
                latest.attachment_content_type,
                latest.attachment_file_name,
                coalesce(latest.recalled, false) AS last_message_recalled,
-               coalesce(latest.created_at, rm.joined_at) AS last_activity_at
+               coalesce(latest.created_at, rm.joined_at) AS last_activity_at,
+               latest.expires_at AS last_message_expires_at
         FROM room_member rm
         JOIN room r ON r.organization_id = rm.organization_id AND r.id = rm.room_id
         LEFT JOIN LATERAL (
@@ -120,6 +121,7 @@ internal static class RoomTimelineSql
             SELECT lm.seq,
                    lm.sender_id,
                    lm.created_at,
+                   lm.expires_at,
                    lm.recalled_at IS NOT NULL AS recalled,
                    CASE WHEN lm.recalled_at IS NULL THEN left(lm.body, 400) END AS preview,
                    CASE WHEN lm.recalled_at IS NULL AND lm.attachment_object_id IS NOT NULL THEN lm.attachment_content_type END AS attachment_content_type,
