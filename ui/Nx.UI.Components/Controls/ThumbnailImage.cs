@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -16,8 +17,8 @@ using Nx.UI.ViewModels.Workspace.Timeline;
 namespace Nx.UI.Components.Controls;
 
 /// <summary>
-/// An <see cref="Image"/> that decodes its bytes to <see cref="DecodeWidth"/> off the UI thread
-/// and sets <see cref="Image.Source"/> only from the dispatcher thread.
+/// An <see cref="Image"/> that decodes its bytes to <see cref="DecodeWidth"/> off the UI thread (with a filling
+/// stretch, large enough to cover a square of that side) and sets <see cref="Image.Source"/> only from the dispatcher thread.
 /// </summary>
 public sealed class ThumbnailImage : Image
 {
@@ -62,6 +63,9 @@ public sealed class ThumbnailImage : Image
         set => this.SetValue(DecodeWidthProperty, value);
     }
 
+    /// <summary>Replaces the platform codec of <see cref="ThumbnailDecoder"/>, so that a failing decode can be produced.</summary>
+    public Func<Stream, int?, Bitmap>? Codec { get; set; }
+
     /// <summary>Runs, with the bytes as parameter, when the current <see cref="Bytes"/> cannot be decoded.</summary>
     public ICommand? DecodeFailedCommand
     {
@@ -74,7 +78,8 @@ public sealed class ThumbnailImage : Image
     {
         ArgumentNullException.ThrowIfNull(change);
         base.OnPropertyChanged(change);
-        if (change.Property == BytesProperty || change.Property == ObjectIdProperty || change.Property == DecodeWidthProperty)
+        if (change.Property == BytesProperty || change.Property == ObjectIdProperty || change.Property == DecodeWidthProperty
+            || change.Property == StretchProperty)
         {
             this.Refresh();
         }
@@ -148,6 +153,14 @@ public sealed class ThumbnailImage : Image
 
         int pixelWidth = this.CurrentPixelWidth();
         _decodedPixelWidth = pixelWidth;
+
+        // A filling stretch scales by the tighter direction, so a wide picture needs more than the tile's width.
+        if (this.Stretch is Stretch.UniformToFill or Stretch.Fill && _placeholder.Width > 0)
+        {
+            pixelWidth = ThumbnailDecoder.FillWidth(w, h, pixelWidth);
+        }
+
+        // The key holds the width asked of the decoder, so one object never yields two sizes under one key.
         Guid objectId = this.ObjectId;
         ThumbnailKey key = new(objectId, pixelWidth);
         if (objectId != Guid.Empty && ThumbnailCache.Shared.TryGet(key, out Bitmap? cached))
@@ -166,19 +179,25 @@ public sealed class ThumbnailImage : Image
     {
         try
         {
-            Bitmap? decoded = await Task.Run(
-                () => UndecodableImages.Contains(bytes) ? null : ThumbnailDecoder.TryDecodeToWidth(bytes, pixelWidth),
+            Func<Stream, int?, Bitmap>? codec = this.Codec;
+            (Bitmap? decoded, bool unreadable) = await Task.Run(
+                () =>
+                {
+                    if (UndecodableImages.Contains(bytes))
+                    {
+                        return (null, true);
+                    }
+
+                    Bitmap? bitmap = ThumbnailDecoder.TryDecodeToWidth(bytes, pixelWidth, out bool failed, codec);
+                    return (bitmap, failed);
+                },
                 token).ConfigureAwait(false);
             if (token.IsCancellationRequested)
             {
                 return;
             }
 
-            if (decoded is null)
-            {
-                UndecodableImages.Add(bytes);
-            }
-            else if (key.ObjectId != Guid.Empty)
+            if (decoded is not null && key.ObjectId != Guid.Empty)
             {
                 ThumbnailCache.Shared.Add(key, decoded);
             }
@@ -190,7 +209,18 @@ public sealed class ThumbnailImage : Image
                     {
                         // A failure also clears the picture of an earlier item on a recycled control.
                         this.Source = decoded;
-                        if (decoded is null && this.DecodeFailedCommand is { } failed && failed.CanExecute(bytes))
+
+                        // A lack of resources is not recorded: the next attach, with no Source, decodes again.
+                        if (!unreadable)
+                        {
+                            return;
+                        }
+
+                        // Recorded here, in the same dispatcher step as the command: views read the record
+                        // directly and must not see it before they are told. A superseded decode records
+                        // nothing, so whoever shows these bytes next decodes them and is told.
+                        UndecodableImages.Add(bytes);
+                        if (this.DecodeFailedCommand is { } failed && failed.CanExecute(bytes))
                         {
                             failed.Execute(bytes);
                         }
