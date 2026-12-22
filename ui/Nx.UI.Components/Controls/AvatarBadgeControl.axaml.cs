@@ -11,12 +11,13 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Nx.UI.Components.Media;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Text;
 
 namespace Nx.UI.Components.Controls;
 
 /// <summary>
-/// Gradient avatar circle with initials, optional online presence indicator, and Zalo/Messenger channel badge.
+/// Gradient avatar circle with initials, optional online presence indicator, and channel badge.
 /// </summary>
 public sealed partial class AvatarBadgeControl : UserControl
 {
@@ -50,7 +51,7 @@ public sealed partial class AvatarBadgeControl : UserControl
     public static readonly StyledProperty<bool> IsOnlineProperty =
         AvaloniaProperty.Register<AvatarBadgeControl, bool>(nameof(IsOnline));
 
-    /// <summary>Identifies the <see cref="ChannelBadgeText"/> styled property (<c>Z</c> or <c>M</c>).</summary>
+    /// <summary>Identifies the <see cref="ChannelBadgeText"/> styled property.</summary>
     public static readonly StyledProperty<string> ChannelBadgeTextProperty =
         AvaloniaProperty.Register<AvatarBadgeControl, string>(nameof(ChannelBadgeText), string.Empty);
 
@@ -138,7 +139,7 @@ public sealed partial class AvatarBadgeControl : UserControl
         set => this.SetValue(IsOnlineProperty, value);
     }
 
-    /// <summary>Single-letter external channel badge (<c>Z</c> or <c>M</c>).</summary>
+    /// <summary>External channel badge text of a <see cref="ChannelPresentationTable"/> row.</summary>
     public string ChannelBadgeText
     {
         get => this.GetValue(ChannelBadgeTextProperty);
@@ -208,7 +209,7 @@ public sealed partial class AvatarBadgeControl : UserControl
         private set => this.SetValue(ChannelBadgeOuterSizeProperty, value);
     }
 
-    /// <summary>Corner radius matching Zalo rounded square or Facebook circle.</summary>
+    /// <summary>Corner radius matching the channel logo: rounded square or circle.</summary>
     public CornerRadius ChannelBadgeCornerRadius
     {
         get => this.GetValue(ChannelBadgeCornerRadiusProperty);
@@ -362,16 +363,11 @@ public sealed partial class AvatarBadgeControl : UserControl
         ChannelBadgeHost.Height = outerSize;
         ChannelBadgeLabel.Text = text;
 
-        bool isZalo = string.Equals(text, "Z", StringComparison.Ordinal);
-        bool isMessenger = string.Equals(text, "M", StringComparison.Ordinal)
-            || string.Equals(text, "F", StringComparison.Ordinal);
-
-        Bitmap? logo = isZalo
-            ? ChannelLogoAssets.Zalo
-            : (isMessenger ? ChannelLogoAssets.Facebook : null);
+        ChannelPresentation channel = ChannelPresentationTable.ForBadge(text);
+        Bitmap? logo = ChannelLogoAssets.TryGet(channel.LogoAsset);
 
         bool hasLogo = logo is not null;
-        CornerRadius cornerRadius = isZalo
+        CornerRadius cornerRadius = channel.HasSquareLogo
             ? new CornerRadius(this.AvatarSize >= 56.0 ? 7.0 : 5.5)
             : new CornerRadius(999);
 
@@ -384,11 +380,12 @@ public sealed partial class AvatarBadgeControl : UserControl
         ChannelImageBorder.IsVisible = hasLogo;
         ChannelTextBorder.IsVisible = !hasLogo;
 
-        string key = isMessenger ? "Nx.MessengerBadge" : "Nx.ZaloBadge";
-        if (this.TryFindResource(key, this.ActualThemeVariant, out object? resource) && resource is IBrush brush)
-        {
-            this.ChannelBadgeBrush = brush;
-            ChannelTextBorder.Background = brush;
-        }
+        // A recycled row can change channel, so a row without a brush must clear the previous one.
+        IBrush? brush = channel.BadgeBrushKey.Length > 0
+            && this.TryFindResource(channel.BadgeBrushKey, this.ActualThemeVariant, out object? resource)
+                ? resource as IBrush
+                : null;
+        this.ChannelBadgeBrush = brush;
+        ChannelTextBorder.Background = brush;
     }
 }

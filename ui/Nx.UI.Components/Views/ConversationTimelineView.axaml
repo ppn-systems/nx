@@ -74,24 +74,12 @@
                         </Button>
                     </Grid>
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto" HorizontalAlignment="Left" ColumnSpacing="5">
-                        <Border Grid.Column="0"
-                                Width="15"
-                                Height="15"
-                                CornerRadius="4"
-                                ClipToBounds="True"
-                                VerticalAlignment="Center"
-                                IsVisible="{Binding ActiveRoomHasZaloIdentity}">
-                            <Image Source="avares://Nx.UI.Components/Assets/zalo.png"
-                                   Stretch="UniformToFill"
-                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
-                        </Border>
-                        <Image Grid.Column="1"
-                               Source="avares://Nx.UI.Components/Assets/facebook.png"
-                               Width="15"
-                               Height="15"
-                               VerticalAlignment="Center"
-                               IsVisible="{Binding ActiveRoomHasFacebookIdentity}"
-                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <controls:ChannelLogoControl Grid.Column="0"
+                                                     BadgeText="{Binding ActiveRoomChannelBadge}"
+                                                     Width="15"
+                                                     Height="15"
+                                                     CornerRadius="4"
+                                                     VerticalAlignment="Center" />
                         <Button Grid.Column="2"
                                 Command="{Binding DetailsDrawer.OpenMembersCommand}"
                                 IsVisible="{Binding IsGroupOrChannel}"
