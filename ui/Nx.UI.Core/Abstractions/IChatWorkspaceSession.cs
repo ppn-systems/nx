@@ -30,6 +30,12 @@ public interface IChatWorkspaceSession : IAsyncDisposable
     /// <summary>Loads messages for <paramref name="roomId"/>.</summary>
     Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default);
 
+    /// <summary>
+    /// True when the latest <see cref="LoadMessagesAsync"/> of the room did not reach the server, so that what it
+    /// returned is only what was held and says nothing about which messages are gone.
+    /// </summary>
+    bool LastMessageLoadFailed(Guid roomId);
+
     /// <summary>Loads room members / directory entries for mentions and details drawer.</summary>
     Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default);
 
