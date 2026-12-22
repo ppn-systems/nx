@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
@@ -364,36 +365,34 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
     }
 
     /// <inheritdoc />
-    public async Task<DeviceSessionRecord> CompletePasswordSignInAsync(
+    public async Task<DeviceSessionRecord?> CompletePasswordSignInAsync(
         OrganizationId organizationId,
-        MemberId memberId,
-        bool activateMember,
+        MemberRecord verifiedMember,
         DeviceSessionRecord newSession,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(verifiedMember);
         ArgumentNullException.ThrowIfNull(newSession);
         ArgumentNullException.ThrowIfNull(auditEntry);
+
+        MemberStatus status = AccountAccessPolicy.RequiresActivationOnSignIn(verifiedMember.Status)
+            ? MemberStatus.Active
+            : verifiedMember.Status;
 
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            if (activateMember)
+            NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.RecordPasswordSignIn);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(verifiedMember.Id.Value);
+            _ = first.Parameters.AddWithValue((short)status);
+            _ = first.Parameters.AddWithValue(newSession.LastSeenAt);
+            _ = first.Parameters.AddWithValue((short)verifiedMember.Status);
+            _ = first.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)verifiedMember.PasswordHash ?? DBNull.Value);
+            if (await db.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false) == 0)
             {
-                NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.ActivateMember);
-                _ = first.Parameters.AddWithValue(organizationId.Value);
-                _ = first.Parameters.AddWithValue(memberId.Value);
-                _ = first.Parameters.AddWithValue((short)MemberStatus.Active);
-                _ = first.Parameters.AddWithValue(newSession.LastSeenAt);
-                _ = await db.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
-            }
-            else
-            {
-                NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.UpdateMemberLastSeen);
-                _ = first.Parameters.AddWithValue(organizationId.Value);
-                _ = first.Parameters.AddWithValue(memberId.Value);
-                _ = first.Parameters.AddWithValue(newSession.LastSeenAt);
-                _ = await db.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+                return null;
             }
 
             await InsertSessionAndLookupAsync(db, organizationId, newSession, ct).ConfigureAwait(false);
