@@ -79,6 +79,7 @@ public sealed class MediaDiskCacheEncryptionTests : IDisposable
         MediaDiskCache cache = new(Scope, _root, new FakeScopeKeyStore(1));
         Guid id = Guid.CreateVersion7();
         await cache.WriteAsync(id, RandomNumberGenerator.GetBytes(5000));
+        await cache.WhenStartupSweepCompletedAsync();
         byte[] file = await File.ReadAllBytesAsync(cache.GetPath(id));
         file[100] ^= 0x01;
         await File.WriteAllBytesAsync(cache.GetPath(id), file);
@@ -93,6 +94,7 @@ public sealed class MediaDiskCacheEncryptionTests : IDisposable
         MediaDiskCache cache = new(Scope, _root, new FakeScopeKeyStore(1));
         Guid id = Guid.CreateVersion7();
         await cache.WriteAsync(id, RandomNumberGenerator.GetBytes(65536 + 1000));
+        await cache.WhenStartupSweepCompletedAsync();
         byte[] file = await File.ReadAllBytesAsync(cache.GetPath(id));
         await File.WriteAllBytesAsync(cache.GetPath(id), file[..(25 + 65536 + 16)]);
 
@@ -107,6 +109,7 @@ public sealed class MediaDiskCacheEncryptionTests : IDisposable
         Guid a = Guid.CreateVersion7();
         Guid b = Guid.CreateVersion7();
         await cache.WriteAsync(a, RandomNumberGenerator.GetBytes(3000));
+        await cache.WhenStartupSweepCompletedAsync();
         File.Copy(cache.GetPath(a), cache.GetPath(b));
 
         Assert.Null(await cache.TryReadAsync(b));
@@ -131,6 +134,9 @@ public sealed class MediaDiskCacheEncryptionTests : IDisposable
     {
         MediaDiskCache cache = new(Scope, _root, new FakeScopeKeyStore(1));
         Guid id = Guid.CreateVersion7();
+        // The startup sweep runs on the empty cache first, so it is the read that meets the legacy file.
+        _ = cache.Contains(Guid.CreateVersion7());
+        await cache.WhenStartupSweepCompletedAsync();
         _ = Directory.CreateDirectory(Path.Combine(_root, Scope));
         await File.WriteAllBytesAsync(cache.GetPath(id), RandomNumberGenerator.GetBytes(4096));
 
