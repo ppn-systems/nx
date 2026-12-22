@@ -170,6 +170,23 @@ public sealed class MemberTargetAuthorityGuardTests
     }
 
     [Fact]
+    public async Task SetMemberRoles_LowerPriorityTargetHoldsPermissionCallerLacks_ReturnsForbidden()
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        MemberId admin = await h.AddMemberAsync("admin@target.vn", SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
+        MemberId auditor = await h.AddMemberAsync("auditor@target.vn", SystemRoleCatalog.AuditorSlug).ConfigureAwait(true);
+        MemberId member = await h.AddMemberAsync("member@target.vn", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        RequestContext adminContext = await h.ContextForAsync(admin, SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
+
+        OpStatus plainMember = await h.Rbac.SetMemberRolesAsync(adminContext, member, [SystemRoleCatalog.MemberSlug]).ConfigureAwait(true);
+        OpStatus status = await h.Rbac.SetMemberRolesAsync(adminContext, auditor, [SystemRoleCatalog.MemberSlug]).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, plainMember);
+        Assert.Equal(OpStatus.Forbidden, status);
+        _ = Assert.Single(await h.AuditsAsync(AuditAction.MemberRolesUpdated).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task RevokeDeviceSession_EqualPriorityOwner_ReturnsForbidden_AndRevokesNothing()
     {
         Harness h = await Harness.CreateAsync().ConfigureAwait(true);

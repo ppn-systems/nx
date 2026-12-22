@@ -74,6 +74,15 @@ public sealed partial class MessengerDeploymentWiringTests
         => AssertRuntimeRoleAndMigrations("connector-messenger");
 
     [Fact]
+    public void Sidecar_ReceivesAllThreeFacebookKeys()
+    {
+        HashSet<string> keys = EnvironmentKeys(Service("sidecar"));
+        Assert.Contains("FACEBOOK_APP_SECRET", keys);
+        Assert.Contains("FACEBOOK_APP_SECRET_PREVIOUS", keys);
+        Assert.Contains("FACEBOOK_VERIFY_TOKEN", keys);
+    }
+
+    [Fact]
     public void ConnectorMessenger_ReceivesOnlyPageTokenKeyDatabaseAndMediaStorage()
     {
         HashSet<string> keys = EnvironmentKeys(Service("connector-messenger"));

@@ -1,0 +1,23 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.IO;
+using Xunit;
+
+namespace Nx.Architecture.Tests;
+
+/// <summary>Zalo older-history loading is default off; only the connector composition passes the switch to the handler.</summary>
+public sealed class ConversationHistoryLoadStructureTests
+{
+    [Fact]
+    public void HistoryLoad_IsDefaultOff_TheHandlerReceivesTheSwitch()
+    {
+        string program = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "satellites", "Nx.Connector.Zalo", "Program.cs"));
+
+        string line = Assert.Single(
+            program.Split('\n'),
+            static l => l.Contains("new(connectorCommands", StringComparison.Ordinal) && l.Contains("ZaloHistoryCommandHandler", StringComparison.Ordinal));
+        Assert.Contains("options.HistoryLoadEnabled,", line, StringComparison.Ordinal);
+    }
+}

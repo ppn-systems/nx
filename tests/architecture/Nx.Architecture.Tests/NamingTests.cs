@@ -42,6 +42,8 @@ public sealed partial class NamingTests
         ("LICENSE", "apache.org"),
         ("nuget.config", "nuget.org"),
         ("docs/deploy/secrets-and-variables.md", "nuget.org"),
+        ("tests/architecture/Nx.Architecture.Tests/NuGetSourceTests.cs", "nuget.org"),
+        ("tests/architecture/Nx.Architecture.Tests/NuGetSourceTests.cs", "NuGetOrg"),
         ("deploy/docker/", "org.opencontainers"),
         ("ui/Nx.UI.Core/Resources/", "w3.org"),
         ("wasm/Nx.Web/wwwroot/img/", "w3.org"),

@@ -59,6 +59,13 @@ public sealed class DeployHardeningTests
     }
 
     [Fact]
+    public void DeployWorkflow_RejectsLatestTag()
+    {
+        string workflow = Read(Workflow);
+        Assert.Contains("::error::version must be one exact released tag, not 'latest'", workflow, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void DeployWorkflow_ValidatesWholeStrings_NotPerLine()
     {
         string workflow = Read(Workflow);

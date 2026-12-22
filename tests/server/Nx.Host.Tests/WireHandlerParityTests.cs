@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Nalix.Abstractions.Networking.Packets;
+using Nx.Handlers.Security;
 using Xunit;
 
 namespace Nx.Host.Tests;
@@ -120,6 +121,64 @@ public sealed class WireHandlerParityTests
             .Select(static r => r.Name)];
 
         Assert.True(missing.Length == 0, $"S2C replies never referenced under server/Nx.Handlers: {string.Join(", ", missing)}.");
+    }
+
+    // Handlers that deliberately declare no RBAC node, with what protects them instead.
+    private static readonly Dictionary<string, string> s_handlersWithoutRbacNode = new(StringComparer.Ordinal)
+    {
+        ["WireHelloHandlers.HandleWireHelloAsync"] = "Version check before any session exists.",
+        ["IdentityHandlers.HandleSignInWithPasswordAsync"] = "Pre-authentication: there is no member yet.",
+        ["IdentityHandlers.HandleAuthenticateSessionAsync"] = "Pre-authentication: the session token is the credential.",
+        ["AuditLogHandlers.HandleListAuditLogAsync"] = "Typed Forbidden reply; AuditLogService requires compliance.audit.read.",
+        ["ChatOverseeHandlers.HandleListOverseeRoomsAsync"] = "Typed Forbidden reply; RoomOverseeService requires compliance.oversee.read.",
+        ["ChatOverseeHandlers.HandleReadOverseeRoomHistoryAsync"] = "Typed Forbidden reply; RoomOverseeService requires compliance.oversee.read.",
+        ["DataSubjectHandlers.HandleCreateDataSubjectRequestAsync"] = "TENANT_ADMINISTRATOR level; typed Forbidden reply from DataSubjectService.",
+        ["MemberAdminHandlers.HandleListMembersForAdminAsync"] = "Typed Forbidden reply; MemberAdminService requires the member administration nodes.",
+        ["MemberAdminHandlers.HandleListMemberDeviceSessionsAsync"] = "Typed Forbidden reply; MemberAdminService requires the session nodes.",
+        ["OrganizationSettingsHandlers.HandleGetOrganizationChatSettingsAsync"] = "Typed Forbidden reply; the service requires organization.settings.manage.",
+        ["PrivacyNoticeHandlers.HandleGetPrivacyNoticeStatusAsync"] = "Every signed-in member reads their own acknowledgement.",
+        ["PrivacyNoticeHandlers.HandleAcknowledgePrivacyNoticeAsync"] = "Every signed-in member records their own acknowledgement.",
+        ["DataSubjectHandlers.HandleListDataSubjectRequestsAsync"] = "TENANT_ADMINISTRATOR level; DataSubjectService requires a compliance export or erase node.",
+        ["DataSubjectHandlers.HandleGetDataSubjectExportDownloadAsync"] = "TENANT_ADMINISTRATOR level; DataSubjectService requires the compliance export node.",
+        ["ChatMessageActionHandlers.HandleRecallMessageAsync"] = "RoomMessageActionService chooses between own-message and room moderation rights.",
+        ["ChatReactionHandlers.HandleRemoveReactionAsync"] = "Removes only the caller's own reaction, after a room membership check.",
+        ["OmnichannelInboxHandlers.HandleGetContactAsync"] = "InboxService requires the conversation read node and contact visibility.",
+        ["OmnichannelFriendRequestHandlers.HandleFindChannelFriendByPhoneAsync"] = "ChannelFriendRequestService requires the friend request node.",
+        ["OmnichannelFriendRequestHandlers.HandleSendChannelFriendRequestAsync"] = "ChannelFriendRequestService requires the friend request node.",
+        ["OmnichannelFriendRequestHandlers.HandleUndoChannelFriendRequestAsync"] = "ChannelFriendRequestService requires the friend request node.",
+        ["OmnichannelFriendRequestHandlers.HandleGetChannelFriendRequestAsync"] = "ChannelFriendRequestService requires the friend request node.",
+    };
+
+    [Fact]
+    public void EveryHandlerMethod_DeclaresPacketPermissionAndRbacNodeOrIsAllowListed()
+    {
+        IReadOnlyList<(MethodInfo Method, ushort OpCode)> methods = GetHandlerMethods();
+        Assert.NotEmpty(methods);
+
+        List<string> problems = [];
+        HashSet<string> withoutNode = new(StringComparer.Ordinal);
+        foreach ((MethodInfo method, _) in methods)
+        {
+            string name = $"{method.DeclaringType!.Name}.{method.Name}";
+            if (method.GetCustomAttribute<PacketPermissionAttribute>() is null)
+            {
+                problems.Add($"{name}: missing [PacketPermission].");
+            }
+
+            if (method.GetCustomAttribute<RequirePermissionAttribute>() is null)
+            {
+                _ = withoutNode.Add(name);
+                if (!s_handlersWithoutRbacNode.ContainsKey(name))
+                {
+                    problems.Add($"{name}: missing [RequirePermission] and not on the allow-list.");
+                }
+            }
+        }
+
+        problems.AddRange(s_handlersWithoutRbacNode.Keys
+            .Where(k => !withoutNode.Contains(k))
+            .Select(static k => $"{k}: stale allow-list entry."));
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
     }
 
     private static IReadOnlyList<Type> GetPackets(string namespaceSuffix)

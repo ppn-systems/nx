@@ -418,6 +418,16 @@ public sealed class ChannelFriendRequestModalViewModelTests
     }
 
     [Fact]
+    public void CanOpen_WildcardNodes_IsFalse()
+    {
+        using Fixture f = new();
+
+        f.Permissions = OmnichannelPermissionSet.Create("*", "omnichannel.*", "omnichannel.friend_request.*");
+
+        Assert.False(f.Vm.CanOpen);
+    }
+
+    [Fact]
     public async Task Workspace_WithShowcaseSession_HidesTheEntry()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));

@@ -259,8 +259,8 @@ public sealed class WorkspaceNotificationCandidateTests
             _ = session.SimulateIncomingMessage(directRoom, "Minh Anh", Body);
 
             Assert.True(shell.Toast.IsVisible);
-            Assert.DoesNotContain(Body, shell.Toast.Title, StringComparison.Ordinal);
-            Assert.DoesNotContain(Body, shell.Toast.Subtitle, StringComparison.Ordinal);
+            Assert.Equal("Tin nhắn mới từ Minh Anh", shell.Toast.Title);
+            Assert.Equal("Trong hội thoại Nguyễn Minh Anh", shell.Toast.Subtitle);
         }
     }
 

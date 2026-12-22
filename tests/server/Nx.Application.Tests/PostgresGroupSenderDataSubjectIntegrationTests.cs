@@ -155,6 +155,9 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         await this.ExecAsync("UPDATE omni_message SET recalled_at = now() WHERE conversation_id = @c AND seq = 2", ("c", group)).ConfigureAwait(true);
         await this.AddMessageAsync(seed.Organization, group, 3, "another", "Other", "not mine").ConfigureAwait(true);
         await this.AddMessageAsync(seed.Organization, direct, 1, ProviderId, "Name", "direct").ConfigureAwait(true);
+        Guid otherAccount = await this.AddAccountAsync(seed.Organization, seed.Member).ConfigureAwait(true);
+        Guid elsewhere = await this.AddConversationAsync(seed.Organization, otherAccount, seed.Contact, isGroup: true, "group-2").ConfigureAwait(true);
+        await this.AddMessageAsync(seed.Organization, elsewhere, 4, ProviderId, "Name", "other account").ConfigureAwait(true);
 
         IReadOnlyList<DataSubjectExportGroupMessage> all = await seed.Stores.DataSubjects.Exports
             .ListGroupSenderMessagesAsync(seed.Organization, seed.Account, ProviderId, DateTimeOffset.MinValue, Guid.Empty, 10).ConfigureAwait(true);
@@ -286,12 +289,17 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         await this.AddMessageAsync(seed.Organization, direct, 1, "someone", "Name", "@x").ConfigureAwait(true);
         await this.AddMentionAsync(seed.Organization, group, 1, 0, ProviderId).ConfigureAwait(true);
         await this.AddMentionAsync(seed.Organization, direct, 1, 0, ProviderId).ConfigureAwait(true);
+        Guid otherAccount = await this.AddAccountAsync(seed.Organization, seed.Member).ConfigureAwait(true);
+        Guid elsewhere = await this.AddConversationAsync(seed.Organization, otherAccount, seed.Contact, isGroup: true, "g2").ConfigureAwait(true);
+        await this.AddMessageAsync(seed.Organization, elsewhere, 1, "someone", "Name", "@x").ConfigureAwait(true);
+        await this.AddMentionAsync(seed.Organization, elsewhere, 1, 0, ProviderId).ConfigureAwait(true);
 
         int changed = await seed.Stores.DataSubjects.Erasure.AnonymiseGroupMentionBatchAsync(seed.Organization, seed.Account, ProviderId, "erased-sender:m", 10, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(1, changed);
         Assert.Equal(ProviderId, await this.ScalarAsync<string>("SELECT provider_user_id FROM omni_message_mention WHERE conversation_id = @c", ("c", direct)).ConfigureAwait(true));
-        Assert.Equal(2L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_message WHERE organization_id = @o AND body = '@x'", ("o", seed.Organization.Value)).ConfigureAwait(true));
+        Assert.Equal(ProviderId, await this.ScalarAsync<string>("SELECT provider_user_id FROM omni_message_mention WHERE conversation_id = @c", ("c", elsewhere)).ConfigureAwait(true));
+        Assert.Equal(3L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_message WHERE organization_id = @o AND body = '@x'", ("o", seed.Organization.Value)).ConfigureAwait(true));
     }
 
     [Fact]
@@ -302,6 +310,13 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         await this.AddMessageAsync(seed.Organization, group, 1, "someone", "Name", "@x").ConfigureAwait(true);
         await this.AddMentionAsync(seed.Organization, group, 1, 0, ProviderId).ConfigureAwait(true);
         await this.AddMentionAsync(seed.Organization, group, 1, 1, "another-user").ConfigureAwait(true);
+        Guid direct = await this.AddConversationAsync(seed.Organization, seed.Account, seed.Contact, isGroup: false, "d").ConfigureAwait(true);
+        await this.AddMessageAsync(seed.Organization, direct, 1, "someone", "Name", "@x").ConfigureAwait(true);
+        await this.AddMentionAsync(seed.Organization, direct, 1, 0, ProviderId).ConfigureAwait(true);
+        Guid otherAccount = await this.AddAccountAsync(seed.Organization, seed.Member).ConfigureAwait(true);
+        Guid elsewhere = await this.AddConversationAsync(seed.Organization, otherAccount, seed.Contact, isGroup: true, "g2").ConfigureAwait(true);
+        await this.AddMessageAsync(seed.Organization, elsewhere, 1, "someone", "Name", "@x").ConfigureAwait(true);
+        await this.AddMentionAsync(seed.Organization, elsewhere, 1, 0, ProviderId).ConfigureAwait(true);
 
         IReadOnlyList<DataSubjectExportGroupMention> rows = await seed.Stores.DataSubjects.Exports
             .ListGroupMentionsAsync(seed.Organization, seed.Account, ProviderId, Guid.Empty, -1, 10, CancellationToken.None).ConfigureAwait(true);

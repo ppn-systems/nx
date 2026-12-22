@@ -24,6 +24,31 @@ public sealed partial class ChannelFriendRequestClientStructureTests
         "ChannelFriendRequestModalViewModel.cs",
     ];
 
+    // Find-by-phone is manual and one at a time (no sweeps): a new caller anywhere in client code must be reviewed.
+    [Fact]
+    public void PhoneLookup_IsCalledOnlyByTheFriendRequestFlow()
+    {
+        string[] allowed =
+        [
+            "ui/Nx.UI.Core/Abstractions/IChannelFriendRequestClient.cs",
+            "ui/Nx.UI.ViewModels/Workspace/ChannelFriendRequestModalViewModel.cs",
+            "app/Nx.Shell/Services/ChannelFriendRequestSessionService.cs",
+        ];
+        List<string> offenders = [];
+        foreach (string file in s_clientRoots.SelectMany(r => ProductionFilesUnder(Path.Combine(RepositoryLayout.Root, r))))
+        {
+            string relative = RepositoryLayout.Relative(file);
+            if (!relative.StartsWith("client/Nx.Socket/", StringComparison.Ordinal)
+                && !allowed.Contains(relative, StringComparer.Ordinal)
+                && PhoneLookupMember().IsMatch(File.ReadAllText(file)))
+            {
+                offenders.Add(relative);
+            }
+        }
+
+        Assert.True(offenders.Count == 0, "The phone lookup is called outside the friend request flow: " + string.Join(", ", offenders));
+    }
+
     [Fact]
     public void PhoneNumber_IsNeverLoggedStoredOrFormattedByTheClient()
     {
@@ -68,6 +93,9 @@ public sealed partial class ChannelFriendRequestClientStructureTests
         Assert.Equal(Domain.Identity.Permissions.OmnichannelFriendRequestSend, UI.Core.Models.OmnichannelPermissions.FriendRequestSend);
         Assert.Equal(Domain.Omnichannel.ChannelFriendRequestPolicy.MaxGreetingChars, UI.Core.Channels.FriendRequestAvailability.MaxGreetingChars);
     }
+
+    [GeneratedRegex(@"\b(FindByPhoneAsync|FindChannelFriendByPhoneAsync)\b")]
+    private static partial Regex PhoneLookupMember();
 
     [GeneratedRegex(@"[Pp]hone\w*\.ToString\(")]
     private static partial Regex PhoneToString();

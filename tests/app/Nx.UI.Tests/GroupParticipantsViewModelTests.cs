@@ -89,6 +89,21 @@ public sealed class GroupParticipantsViewModelTests
     }
 
     [Fact]
+    public async Task Load_Items_ExposeNoRawProviderId()
+    {
+        (GroupParticipantsViewModel vm, _) = await Loaded(Ok(1, false, "An")).ConfigureAwait(true);
+        using (vm)
+        {
+            GroupParticipantItemViewModel item = Assert.Single(vm.Items);
+
+            foreach (System.Reflection.PropertyInfo property in typeof(GroupParticipantItemViewModel).GetProperties())
+            {
+                Assert.DoesNotContain("uid-0", property.GetValue(item)?.ToString() ?? string.Empty, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Load_DetailsClosed_DoesNotCallTheClient()
     {
         FakeGroupParticipantClient client = new();

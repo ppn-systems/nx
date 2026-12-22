@@ -148,6 +148,14 @@ public sealed partial class DbBackupDeploymentWiringTests
     }
 
     [Fact]
+    public void RemoteDeploy_ChecksBackupConfigAndBoundsThePredeployBackup()
+    {
+        string script = Read("deploy/remote-deploy.sh");
+        Assert.Contains("TARGET=\"$target\" sh ./backup/check-config.sh", script, StringComparison.Ordinal);
+        Assert.Contains("timeout 600 \"${compose_base[@]}\"", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RemoteDeploy_NeverEchoesBackupKeys()
     {
         string script = Read("deploy/remote-deploy.sh");

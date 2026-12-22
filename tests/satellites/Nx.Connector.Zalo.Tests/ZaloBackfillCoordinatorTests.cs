@@ -422,14 +422,33 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     public async Task Pass_LogsNeverCarryThreadSenderOrContent()
     {
         _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([Entry("secret-msg", 0, "secret-thread")]);
-        _fetchGroup = (_, _) => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([Entry("secret-group-msg", 0, "secret-group", true)]);
+        _fetchGroup = (_, n) => n == 1
+            ? throw new System.Net.Http.HttpRequestException("busy", null, System.Net.HttpStatusCode.TooManyRequests)
+            : Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([Entry("secret-group-msg", 0, "secret-group", true)]);
         _coordinator.NoteGroupActivity("secret-group", 1);
+        Volatile.Write(ref _depth, 600);
 
+        // First pass: deferred by a deep live queue, then the group call is refused once and backed off.
         _ = _coordinator.Request(ZaloBackfillTrigger.Login);
+        await WaitForAsync(() => _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        Volatile.Write(ref _depth, 0);
+        _time.Advance(TimeSpan.FromSeconds(60));
+        await WaitForAsync(() => _coordinator.PendingDelay is not null && _logger.Lines.Any(static l => l.Contains("backing off", StringComparison.Ordinal))).ConfigureAwait(true);
+        _time.Advance(_coordinator.PendingDelay!.Value);
+        await this.PassEndsAsync().ConfigureAwait(true);
+
+        // Second pass: the inbound write fails, which ends the pass.
+        _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([Entry("secret-boom", 5, "secret-thread")]);
+        _handle = static _ => throw new InvalidOperationException("write failed");
+        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
         await this.DrivePassAsync().ConfigureAwait(true);
 
-        Assert.Equal(["secret-msg", "secret-group-msg"], [.. _handled]);
-        Assert.NotEmpty(_logger.Lines);
+        Assert.Equal(["secret-msg", "secret-group-msg", "secret-boom"], [.. _handled]);
+        foreach (string expected in new[] { "deferred", "backing off", "failed; it is retried" })
+        {
+            Assert.Contains(_logger.Lines, l => l.Contains(expected, StringComparison.Ordinal));
+        }
+
         foreach (string line in _logger.Lines)
         {
             foreach (string sensitive in new[] { "secret", "peer-1", "Peer", "xin chào" })
@@ -608,7 +627,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
             Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
-            this.Lines.Enqueue(formatter(state, exception));
+            this.Lines.Enqueue(formatter(state, exception) + exception);
             if (logLevel >= Microsoft.Extensions.Logging.LogLevel.Error)
             {
                 _ = Interlocked.Increment(ref _errors);
