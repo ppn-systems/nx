@@ -126,7 +126,7 @@ public sealed class ChannelMentionComposerSendTests
         await using (h.Vm.ConfigureAwait(true))
         {
             Pick(h.Vm, "@la");
-            h.Vm.MessageComposer.AttachCapturedScreenshot(ChatAttachmentPreview.Create(Guid.Empty, "clip.png", "image/png", 8, [1, 2, 3, 4], 10, 10), null);
+            _ = h.Vm.MessageComposer.PrepareScreenshotAttachment()(ChatAttachmentPreview.Create(Guid.Empty, "clip.png", "image/png", 8, [1, 2, 3, 4], 10, 10), null);
             Assert.False(h.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
 
             await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);

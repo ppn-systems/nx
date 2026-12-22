@@ -42,10 +42,10 @@ public sealed class RoomAccessLookupCountTests
 
     public RoomAccessLookupCountTests()
     {
-        _chat = new InMemoryChatStore(_time);
+        _chat = new InMemoryChatStore(_time, _identity);
         _rooms = new CountingRoomStore(_chat);
         _sync = new RoomSyncService(_rooms, _chat, _identity, new NullRealtime(), _time);
-        _presence = new RoomPresenceService(_rooms, _rooms, _identity, new NullNotifier(), TestDependencies.ReceiptsCache(TimeProvider.System, _identity));
+        _presence = new RoomPresenceService(_rooms, _rooms, _identity, new NullNotifier());
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class RoomAccessLookupCountTests
     }
 
     [Fact]
-    public async Task RequireRoomMember_InactiveCaller_DoesNotTouchRoomStore()
+    public async Task RequireRoomMember_InactiveCaller_ReturnsForbiddenWithOneLookup()
     {
         (RoomId room, MemberId _) = this.SeedRoom(RoomKind.PublicChannel);
         MemberId inactive = this.SeedMember("Inactive", MemberStatus.Disabled);
@@ -124,12 +124,12 @@ public sealed class RoomAccessLookupCountTests
         OpStatus status = await _presence.SetTypingAsync(this.Context(inactive), room, true, null).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
-        this.AssertCounts(0, 0, 0);
+        this.AssertCounts(1, 0, 0);
     }
 
     private void AssertCounts(int withMembership, int room, int member)
     {
-        Assert.Equal(withMembership, _rooms.GetRoomWithMembershipCalls);
+        Assert.Equal(withMembership, _rooms.GetRoomActorCalls);
         Assert.Equal(room, _rooms.GetRoomCalls);
         Assert.Equal(member, _rooms.GetRoomMemberCalls);
     }
@@ -240,7 +240,7 @@ public sealed class RoomAccessLookupCountTests
 
         public int GetRoomMemberCalls { get; private set; }
 
-        public int GetRoomWithMembershipCalls { get; private set; }
+        public int GetRoomActorCalls { get; private set; }
 
         public List<OrganizationId> OrganizationsQueried { get; } = [];
 
@@ -248,7 +248,7 @@ public sealed class RoomAccessLookupCountTests
         {
             this.GetRoomCalls = 0;
             this.GetRoomMemberCalls = 0;
-            this.GetRoomWithMembershipCalls = 0;
+            this.GetRoomActorCalls = 0;
             this.OrganizationsQueried.Clear();
         }
 
@@ -265,17 +265,20 @@ public sealed class RoomAccessLookupCountTests
         }
 
         public Task<RoomWithMembership?> GetRoomWithMembershipAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, CancellationToken ct = default)
+            => _inner.GetRoomWithMembershipAsync(organizationId, roomId, memberId, ct);
+
+        public Task<RoomActorRead> GetRoomActorAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, CancellationToken ct = default)
         {
-            this.GetRoomWithMembershipCalls++;
+            this.GetRoomActorCalls++;
             this.OrganizationsQueried.Add(organizationId);
-            return _inner.GetRoomWithMembershipAsync(organizationId, roomId, memberId, ct);
+            return _inner.GetRoomActorAsync(organizationId, roomId, memberId, ct);
         }
 
         public Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersAsync(OrganizationId organizationId, RoomId roomId, CancellationToken ct = default)
             => _inner.ListRoomMembersAsync(organizationId, roomId, ct);
 
-        public Task<IReadOnlyList<RoomId>> ListMemberRoomIdsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-            => _inner.ListMemberRoomIdsAsync(organizationId, memberId, ct);
+        public Task<IReadOnlyList<RoomId>> ListActiveMemberRoomIdsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+            => _inner.ListActiveMemberRoomIdsAsync(organizationId, memberId, ct);
 
         public Task<(RoomRecord Room, bool Created)> OpenOrCreateDirectRoomAsync(OrganizationId organizationId, RoomId candidateRoomId, MemberId callerId, MemberId directLow, MemberId directHigh, DateTimeOffset nowUtc, CancellationToken ct = default)
             => _inner.OpenOrCreateDirectRoomAsync(organizationId, candidateRoomId, callerId, directLow, directHigh, nowUtc, ct);

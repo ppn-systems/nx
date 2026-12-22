@@ -61,6 +61,23 @@ public sealed class ShellToastRouterTests
         }
     }
 
+    [Fact]
+    public async Task IncomingMessage_OfTheOpenRoom_IsAnnounced_WhileTheChooseServerScreenCoversIt()
+    {
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            NotificationToastViewModel toast = CreateToast();
+            ShellToastRouter router = new(toast, shell.L, shell.Settings, () => shell.ActiveWorkspace, () => false, () => true);
+            Assert.NotNull(shell.ActiveWorkspace);
+            shell.ActiveWorkspace.MessageTimeline.IsAtBottom = true;
+
+            router.NotifyIncomingMessage(shell.ActiveWorkspace.Account.ScopeKey, shell.ActiveWorkspace.Room.ActiveRoomId, "Phòng A", "Lan");
+
+            Assert.True(toast.IsVisible);
+        }
+    }
+
     private static NotificationToastViewModel CreateToast()
         => new(new InMemoryNotificationService(), static _ => false, static _ => Task.CompletedTask, static () => { });
 

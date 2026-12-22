@@ -48,7 +48,7 @@ public sealed class RoomReactionServiceTests
 
     public RoomReactionServiceTests()
     {
-        _chat = new InMemoryChatStore(_time);
+        _chat = new InMemoryChatStore(_time, _identity);
         _service = new RoomReactionService(_chat, _chat, _identity, _notifier, _time, NullLogger.Instance);
 
         this.SeedMember(_alice, OrganizationRole.Member);

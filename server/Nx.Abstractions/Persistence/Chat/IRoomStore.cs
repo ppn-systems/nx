@@ -31,8 +31,11 @@ public interface IRoomStore
         RoomId roomId,
         CancellationToken ct = default);
 
-    /// <summary>Lists all room identifiers that <paramref name="memberId"/> belongs to inside <paramref name="organizationId"/>.</summary>
-    Task<IReadOnlyList<RoomId>> ListMemberRoomIdsAsync(
+    /// <summary>
+    /// Lists the room identifiers of <paramref name="memberId"/> inside <paramref name="organizationId"/> only when that member is
+    /// active; empty otherwise.
+    /// </summary>
+    Task<IReadOnlyList<RoomId>> ListActiveMemberRoomIdsAsync(
         OrganizationId organizationId,
         MemberId memberId,
         CancellationToken ct = default);

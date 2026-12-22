@@ -41,7 +41,7 @@ public sealed class ChatSearchServiceTests
 
     public ChatSearchServiceTests()
     {
-        _chat = new InMemoryChatStore(_time);
+        _chat = new InMemoryChatStore(_time, _identity);
         _service = ChatRoomServiceComposer.Create(_chat, _identity, Substitute.For<IRealtimePublisher>(), _time);
     }
 

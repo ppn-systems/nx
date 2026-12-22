@@ -115,7 +115,7 @@ public sealed class PostgresRoomStore : IRoomStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<RoomId>> ListMemberRoomIdsAsync(
+    public async Task<IReadOnlyList<RoomId>> ListActiveMemberRoomIdsAsync(
         OrganizationId organizationId,
         MemberId memberId,
         CancellationToken ct = default)
@@ -125,7 +125,7 @@ public sealed class PostgresRoomStore : IRoomStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ListMemberRoomIds);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ListActiveMemberRoomIds);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
 

@@ -13,7 +13,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Codec.Pooling;
 using Nalix.Codec.Security.Hashing;
-using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
@@ -52,7 +51,7 @@ public sealed class ChatNotifyLevelWebSocketIntegrationTests : IAsyncLifetime
     private MemberId _guestAId;
     private MemberId _malloryBId;
 
-    public ChatNotifyLevelWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time);
+    public ChatNotifyLevelWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time, _identityStore);
 
     public async Task InitializeAsync()
     {
@@ -161,8 +160,7 @@ public sealed class ChatNotifyLevelWebSocketIntegrationTests : IAsyncLifetime
                 _time,
                 NullLogger.Instance,
                 new InMemoryStorageObjectStore(),
-                presence,
-                new ChatReceiptsSettingCache(_identityStore, _time, ChatReceiptsSettingCache.DefaultTimeToLive)),
+                presence),
             storageService: new Nx.Application.Storage.StorageService(
                 _storageStore,
                 _chatStore,

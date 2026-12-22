@@ -39,7 +39,7 @@ internal sealed class OrganizationUnitHarness
     {
         this.Time = new FakeTimeProvider(Start);
         this.Identity = new InMemoryIdentityStore();
-        this.Chat = new InMemoryChatStore(this.Time);
+        this.Chat = new InMemoryChatStore(this.Time, this.Identity);
         this.Realtime = new RecordingOrganizationUnitRealtime();
         this.Units = new InMemoryOrganizationUnitStore(this.Chat, this.Identity);
         this.Service = new OrganizationUnitService(this.Units, this.Realtime, this.Realtime, this.Time, NullLogger.Instance);

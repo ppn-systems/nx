@@ -18,7 +18,7 @@ namespace Nx.Application.Chat;
 
 /// <summary>
 /// Ephemeral typing fan-out and read-position queries. Holds no state: typing is never persisted and receivers expire entries themselves.
-/// Without an organization store or notifier the service fails closed: no signal is published and no read state is exposed.
+/// The organization's chat-receipt setting comes with the guard read; when it is off, nothing is published or exposed.
 /// </summary>
 public sealed class RoomPresenceService : IRoomPresenceService
 {
@@ -26,26 +26,22 @@ public sealed class RoomPresenceService : IRoomPresenceService
     private readonly IRoomAccessStore _roomAccessStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRoomPresenceNotifier _notifier;
-    private readonly ChatReceiptsSettingCache _receiptsCache;
 
     /// <summary>Initializes a new <see cref="RoomPresenceService"/>.</summary>
     public RoomPresenceService(
         IRoomStore roomStore,
         IRoomAccessStore roomAccessStore,
         IMemberDirectoryReader memberDirectory,
-        IRoomPresenceNotifier notifier,
-        ChatReceiptsSettingCache receiptsCache)
+        IRoomPresenceNotifier notifier)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(notifier);
-        ArgumentNullException.ThrowIfNull(receiptsCache);
 
         _roomStore = roomStore;
         _roomAccessStore = roomAccessStore;
         _memberDirectory = memberDirectory;
         _notifier = notifier;
-        _receiptsCache = receiptsCache;
     }
 
     /// <inheritdoc />
@@ -71,7 +67,7 @@ public sealed class RoomPresenceService : IRoomPresenceService
             return OpStatus.Ok;
         }
 
-        if (!await this.ReceiptsEnabledAsync(context.OrganizationId, ct).ConfigureAwait(false))
+        if (!access.ChatReceiptsEnabled)
         {
             return OpStatus.Ok;
         }
@@ -98,7 +94,7 @@ public sealed class RoomPresenceService : IRoomPresenceService
 
         RoomRecord room = access.Room;
 
-        if (!await this.ReceiptsEnabledAsync(context.OrganizationId, ct).ConfigureAwait(false))
+        if (!access.ChatReceiptsEnabled)
         {
             return (OpStatus.Ok, new RoomReadStates(false, false, [], []));
         }
@@ -127,7 +123,4 @@ public sealed class RoomPresenceService : IRoomPresenceService
 
         return (OpStatus.Ok, new RoomReadStates(true, aggregate, ids, seqs));
     }
-
-    private ValueTask<bool> ReceiptsEnabledAsync(OrganizationId organizationId, CancellationToken ct)
-        => _receiptsCache.IsEnabledAsync(organizationId, ct);
 }

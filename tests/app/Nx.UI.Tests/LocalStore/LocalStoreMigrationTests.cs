@@ -104,6 +104,34 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Migrator_V2Database_MigratesToCurrent_KeepsTheSavedPath()
+    {
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(this.DbPath)!);
+        await using ((await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(this._dir, "init.db")).ConfigureAwait(true)).ConfigureAwait(true))
+        {
+            // Opening a store initializes the SQLitePCL provider.
+        }
+
+        Guid messageId = Guid.CreateVersion7();
+        using (SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadWriteCreate;Pooling=False"))
+        {
+            await raw.OpenAsync().ConfigureAwait(true);
+            await LocalStoreMigrator.MigrateAsync(raw, [LocalStoreSchema.V1, LocalStoreSchema.V2], default).ConfigureAwait(true);
+            Assert.Equal(2L, Scalar(raw, "PRAGMA user_version"));
+            Exec(raw, $"INSERT INTO saved_attachments(message_id, local_path) VALUES('{messageId:D}', '/tmp/v2-saved')");
+        }
+
+        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
+        await using (store.ConfigureAwait(true))
+        {
+            Assert.Equal("/tmp/v2-saved", (await store.LoadSavedAttachmentPathsAsync().ConfigureAwait(true))[messageId]);
+        }
+
+        using SqliteConnection check = await this.OpenRawAsync().ConfigureAwait(true);
+        Assert.Equal(LocalStoreSchema.CurrentVersion, Scalar(check, "PRAGMA user_version"));
+    }
+
+    [Fact]
     public void Schema_StepsCountEqualsCurrentVersion() =>
         Assert.Equal(LocalStoreSchema.CurrentVersion, LocalStoreSchema.Steps.Count);
 
