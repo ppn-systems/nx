@@ -12,7 +12,6 @@
 > - `tests/server/Nx.Application.Tests/RetentionPurgeServiceTests.cs`
 > - `tests/server/Nx.Application.Tests/PostgresRetentionPurgeIntegrationTests.cs`
 > - `tests/server/Nx.Application.Tests/PostgresRecalledAttachmentPurgeIntegrationTests.cs`
-> - `docs/deploy/secrets-and-variables.md`
 
 ## Context
 
@@ -41,7 +40,6 @@ Sending a message inserts one `notification_outbox` row per notified member. Row
    - Extend `CrossOrganization_PurgeOfOrganizationA_NeverTouchesOrganizationBRows` with an old outbox row in each organization.
    - A legal-hold case for the outbox, in the style of the existing legal-hold tests.
    - Update positional `RetentionPassResult` expectations.
-6. `docs/deploy/secrets-and-variables.md`: where the retention job is described, one Vietnamese sentence stating that push queue rows are deleted after 7 days.
 
 ## Constraints
 
@@ -72,4 +70,5 @@ If Docker is not available to the session, say so in the PR and rely on CI for t
 
 ## Out of scope
 
+- Documentation: prompt 355 adds the sentence to `docs/deploy/secrets-and-variables.md`.
 - The connector inbox and outbound tables, push delivery behaviour, `push_device` cleanup, and a configurable period.
