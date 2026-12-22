@@ -50,7 +50,7 @@ dotnet build server/Nx.Host/Nx.Host.csproj -c Release
 dotnet build app/Nx.Desktop/Nx.Desktop.csproj -c Release
 dotnet test tests/contracts/Nx.Contracts.Tests/Nx.Contracts.Tests.csproj -c Release --verbosity minimal
 dotnet test tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj -c Release --verbosity minimal --filter "Category!=Integration"
-dotnet test tests/server/Nx.Infrastructure.Tests/Nx.Infrastructure.Tests.csproj -c Release --verbosity minimal --filter "Category!=Integration"
+dotnet test tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj -c Release --verbosity minimal --filter "Category!=Integration"
 dotnet test tests/app/Nx.UI.Tests/Nx.UI.Tests.csproj -c Release --verbosity minimal
 dotnet test tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj -c Release --verbosity minimal
 ```

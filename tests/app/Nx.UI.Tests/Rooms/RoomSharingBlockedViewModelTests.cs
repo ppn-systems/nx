@@ -201,7 +201,7 @@ public sealed class RoomSharingBlockedViewModelTests
     {
         ChatRoomSummarySnapshot snapshot = new(s_roomId, RoomKind.PublicChannel, "kenh", string.Empty, Guid.Empty, 1, 2, RoomMemberRole.Member, 0, 0, 0, 0, IsSharingBlocked: true);
 
-        ConversationRoomItem item = WorkspaceModelMapper.MapRoomSummary(snapshot, new LocalizationService(), DateTimeOffset.UtcNow);
+        ConversationRoomItem item = WorkspaceModelMapper.MapRoomSummary(snapshot, Guid.Empty, new LocalizationService(), DateTimeOffset.UtcNow);
 
         Assert.True(item.IsSharingBlocked);
     }

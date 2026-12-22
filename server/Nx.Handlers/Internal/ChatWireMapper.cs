@@ -141,6 +141,13 @@ internal static class ChatWireMapper
                 ManagedUnitKind = r.ManagedUnitKind,
                 NotifyLevel = r.NotifyLevel,
                 IsSharingBlocked = r.IsSharingBlocked,
+                LastMessageSeq = r.LastMessageSeq,
+                LastMessageSenderId = r.LastMessageSenderId?.Value ?? Guid.Empty,
+                IsLastMessageSenderErased = r.IsLastMessageSenderErased,
+                LastMessagePreview = RoomPreviewRules.Cut(r.LastMessagePreview),
+                LastMessageAttachment = r.LastMessageAttachment,
+                IsLastMessageRecalled = r.IsLastMessageRecalled,
+                LastActivityAtUnixMs = r.LastActivityAt.ToUnixTimeMilliseconds(),
             };
         }
 

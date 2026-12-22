@@ -519,6 +519,15 @@
   <data name="PreviewInternalNotePrefix" xml:space="preserve">
     <value>Note: </value>
   </data>
+  <data name="PreviewImageAttachment" xml:space="preserve">
+    <value>[Photo]</value>
+  </data>
+  <data name="PreviewVideoAttachment" xml:space="preserve">
+    <value>[Video]</value>
+  </data>
+  <data name="PreviewFileAttachment" xml:space="preserve">
+    <value>[File]</value>
+  </data>
   <data name="PreviewSelfPrefix" xml:space="preserve">
     <value>You: </value>
   </data>

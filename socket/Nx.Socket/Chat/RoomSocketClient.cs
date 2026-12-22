@@ -169,7 +169,14 @@ internal sealed class RoomSocketClient : IRoomSocketClient
             w.PinnedMessagePreview ?? string.Empty,
             w.ManagedUnitKind,
             w.NotifyLevel,
-            w.IsSharingBlocked);
+            w.IsSharingBlocked,
+            w.LastMessageSeq,
+            w.LastMessageSenderId,
+            w.IsLastMessageSenderErased,
+            w.LastMessagePreview ?? string.Empty,
+            w.LastMessageAttachment,
+            w.IsLastMessageRecalled,
+            w.LastActivityAtUnixMs);
 
     /// <summary>Lists members of a room.</summary>
     public async Task<(OpStatus Status, IReadOnlyList<RoomMemberSnapshot> Members)> ListRoomMembersAsync(

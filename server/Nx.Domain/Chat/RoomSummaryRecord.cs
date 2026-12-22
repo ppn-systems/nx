@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
@@ -89,4 +90,25 @@ public sealed record RoomSummaryRecord
 
     /// <summary>Whether the room's "block sharing" deterrence flag is on.</summary>
     public bool IsSharingBlocked { get; init; }
+
+    /// <summary>Sequence of the newest message the caller may see, or <c>0</c> when there is none.</summary>
+    public long LastMessageSeq { get; init; }
+
+    /// <summary>Sender of that message, or <see langword="null"/>.</summary>
+    public MemberId? LastMessageSenderId { get; init; }
+
+    /// <summary>Whether that sender's personal data was erased.</summary>
+    public bool IsLastMessageSenderErased { get; init; }
+
+    /// <summary>Its text, empty when it has none or was recalled. The store may already have shortened a long one.</summary>
+    public string LastMessagePreview { get; init; } = string.Empty;
+
+    /// <summary>Its attachment, or <see cref="LastMessageAttachmentKind.None"/> when it has none or was recalled.</summary>
+    public LastMessageAttachmentKind LastMessageAttachment { get; init; }
+
+    /// <summary>Whether that message was recalled.</summary>
+    public bool IsLastMessageRecalled { get; init; }
+
+    /// <summary>Time of that message; without one, the time the caller joined the room.</summary>
+    public DateTimeOffset LastActivityAt { get; init; } = DateTimeOffset.UnixEpoch;
 }

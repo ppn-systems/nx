@@ -48,7 +48,7 @@ internal static class WorkspaceModelMapper
             SenderId = s.SenderId,
             SenderName = isMine
                 ? currentDisplayName
-                : (s.SenderErased ? loc.Get("ErasedMemberName") : loc.Format("FallbackColleagueNameFormat", s.SenderId.ToString("N")[..4])),
+                : RoomPreviewText.SenderName(s.SenderId, s.SenderErased, loc),
             SenderColorIndex = AvatarPalette.FromId(s.SenderId),
             IsMine = isMine,
             IsSystem = s.Kind == MessageKind.System,
@@ -134,9 +134,12 @@ internal static class WorkspaceModelMapper
 
     public static ConversationRoomItem MapRoomSummary(
         ChatRoomSummarySnapshot s,
+        Guid currentMemberId,
         LocalizationService loc,
         DateTimeOffset nowUtc)
     {
+        // Without a visible message there is no preview; the server still gives the time the room sorts by.
+        bool hasLastMessage = s.LastMessageSeq > 0;
         ConversationKind kind = MapRoomKind(s.Kind);
 
         string title = s.Kind == RoomKind.Direct && string.IsNullOrWhiteSpace(s.Name)
@@ -172,7 +175,16 @@ internal static class WorkspaceModelMapper
             MentionCount = s.MentionCount + s.AllMentionCountCapped,
             MemberCount = s.MemberCount,
             ManagedUnitKind = s.ManagedUnitKind,
-            LastActivityAtUtc = nowUtc,
+            LastMessageSenderPrefix = hasLastMessage
+                ? RoomPreviewText.SenderPrefix(
+                    s.LastMessageSenderId == currentMemberId,
+                    RoomPreviewText.SenderName(s.LastMessageSenderId, s.IsLastMessageSenderErased, loc),
+                    loc)
+                : string.Empty,
+            LastMessagePreview = hasLastMessage
+                ? RoomPreviewText.Body(s.IsLastMessageRecalled, s.LastMessagePreview, s.LastMessageAttachment, externalChannel: null, loc)
+                : string.Empty,
+            LastActivityAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(s.LastActivityAtUnixMs),
         };
     }
 

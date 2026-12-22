@@ -27,6 +27,7 @@ internal sealed class RoomListPushService : IDisposable
     private readonly IRoomSocketClient _socket;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
+    private readonly Func<Guid> _currentMemberId;
     private readonly Action<Guid, long, int> _onReadState;
     private readonly CancellationTokenSource _cts = new();
     private readonly Lock _gate = new();
@@ -41,15 +42,17 @@ internal sealed class RoomListPushService : IDisposable
     private bool _disposed;
 
     /// <summary>Creates the service over the chat socket.</summary>
-    public RoomListPushService(IRoomSocketClient socket, LocalizationService loc, TimeProvider time, Action<Guid, long, int> onReadState)
+    public RoomListPushService(IRoomSocketClient socket, LocalizationService loc, TimeProvider time, Func<Guid> currentMemberId, Action<Guid, long, int> onReadState)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(loc);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(currentMemberId);
         ArgumentNullException.ThrowIfNull(onReadState);
         _socket = socket;
         _loc = loc;
         _time = time;
+        _currentMemberId = currentMemberId;
         _onReadState = onReadState;
     }
 
@@ -194,7 +197,7 @@ internal sealed class RoomListPushService : IDisposable
                         List<ConversationRoomItem> rooms = new(outcome.Rooms.Count);
                         for (int i = 0; i < outcome.Rooms.Count; i++)
                         {
-                            rooms.Add(WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], _loc, now));
+                            rooms.Add(WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], _currentMemberId(), _loc, now));
                         }
 
                         lock (_gate)
