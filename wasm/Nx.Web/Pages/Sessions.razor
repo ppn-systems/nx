@@ -1,7 +1,6 @@
 @page "/sessions"
 @page "/members/{MemberIdText}/sessions"
-@implements IDisposable
-@inject AdminSession Session
+@inherits ReconnectingPage
 @inject UpdateBridge Updates
 @inject NavigationManager Nav
 @inject IStringLocalizer<Strings> L
@@ -34,26 +33,8 @@
             }
         </tbody>
     </table>
-    @if (_screen.IsLoading && _screen.Rows.Count == 0)
-    {
-        <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
-            <span class="skeleton skeleton--row"></span>
-            <span class="skeleton skeleton--row"></span>
-        </div>
-    }
-    else if (_screen.ErrorKey is not null)
-    {
-        <div class="state state--error" role="alert">
-            <p class="state__title">@L[_screen.ErrorKey]</p>
-            <button type="button" class="btn btn--secondary btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button>
-        </div>
-    }
-    else if (!_screen.IsLoading && _screen.Rows.Count == 0)
-    {
-        <div class="state state--empty">
-            <p class="state__title">@L["Sessions_Empty"]</p>
-        </div>
-    }
+    <ListState IsLoading="_screen.IsLoading && _screen.Rows.Count == 0" SkeletonRows="2" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
+               IsEmpty="!_screen.IsLoading && _screen.Rows.Count == 0" EmptyText="@L["Sessions_Empty"]" />
 </div>
 
 @code {
@@ -63,6 +44,8 @@
     private SessionsScreen _screen = default!;
 
     private bool IsOwn => MemberIdText is null || !Guid.TryParse(MemberIdText, out Guid id) || id == Session.MemberId;
+
+    protected override Task ReloadAsync() => _screen.LoadAsync();
 
     protected override async Task OnInitializedAsync()
     {
@@ -74,17 +57,11 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
         => await Updates.SetBusyAsync("sessions", _screen.IsBusy);
 
-    private async Task RevokeAsync(Nx.Socket.Identity.DeviceSessionSnapshot row)
-    {
-        await _screen.RevokeAsync(row);
-        StateHasChanged();
-    }
+    private Task RevokeAsync(Nx.Socket.Identity.DeviceSessionSnapshot row) => _screen.RevokeAsync(row);
 
-    private async Task RetryAsync()
+    protected override void Dispose(bool disposing)
     {
-        await _screen.LoadAsync();
-        StateHasChanged();
+        _ = Updates.SetBusyAsync("sessions", false);
+        base.Dispose(disposing);
     }
-
-    public void Dispose() => _ = Updates.SetBusyAsync("sessions", false);
 }

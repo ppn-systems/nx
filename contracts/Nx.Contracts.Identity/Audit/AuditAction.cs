@@ -127,4 +127,16 @@ public enum AuditAction : byte
 
     /// <summary>A group sender's identity was irreversibly anonymised; messages stay.</summary>
     GroupSenderErased = 44,
+
+    /// <summary>An agent started a find-by-phone lookup on a channel account.</summary>
+    FriendLookupStarted = 45,
+
+    /// <summary>An agent started a friend request on a channel account.</summary>
+    FriendRequestStarted = 46,
+
+    /// <summary>An agent asked to withdraw a sent friend request.</summary>
+    FriendRequestWithdrawn = 47,
+
+    /// <summary>A lookup, friend request or withdrawal was refused by the daily cap, the cooldown or the account pause.</summary>
+    FriendAttemptRefused = 48,
 }

@@ -39,14 +39,12 @@ summary:focus-visible, [tabindex]:focus-visible {
 .stack--sm { gap: var(--space-2); }
 .stack--lg { gap: var(--space-5); }
 .cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.cluster--end { justify-content: flex-end; }
 .cluster--between { justify-content: space-between; }
 
 /* Page chrome. */
 .page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-5); }
 .page-header__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); padding: var(--space-5); }
-.card--flush { padding: 0; overflow: hidden; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-bottom: var(--space-4); }
 .toolbar .field { margin: 0; min-width: 0; }
 .toolbar .field--search { flex: 1 1 220px; max-width: 420px; }
@@ -176,7 +174,6 @@ table.grid tr.audit-detail td { background: var(--surface-2); color: var(--fg); 
 /* Skeleton. */
 .skeleton { display: block; height: 14px; border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--surface-2) 25%, var(--line) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
 .skeleton--row { height: 40px; margin-bottom: var(--space-2); }
-.skeleton--title { height: 22px; width: 40%; }
 
 /* Badges: text carries the meaning, colour only reinforces it. */
 .badge { display: inline-flex; align-items: center; padding: 1px var(--space-2); border: 1px solid transparent; border-radius: 999px; font-size: var(--text-xs); font-weight: 600; line-height: 1.5; white-space: nowrap; }

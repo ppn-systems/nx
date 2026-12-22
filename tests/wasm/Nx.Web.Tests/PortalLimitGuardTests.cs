@@ -127,7 +127,10 @@ public sealed class PortalLimitGuardTests
     [Fact]
     public void MemberAndRoleDialogs_Inputs_MaxLength_MatchContract()
     {
-        string members = File.ReadAllText(PagePath("Pages/Members.razor"));
+        string members = string.Concat(
+            File.ReadAllText(PagePath("Components/ProvisionMemberDialog.razor")),
+            File.ReadAllText(PagePath("Components/EditMemberDialog.razor")),
+            File.ReadAllText(PagePath("Components/ResetPasswordDialog.razor")));
         foreach (string expected in new[]
         {
             "id=\"pv-name\" type=\"text\" maxlength=\"@ProvisionDraft.MaxDisplayNameLength\"",

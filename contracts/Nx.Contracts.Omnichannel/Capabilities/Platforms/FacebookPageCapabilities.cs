@@ -28,5 +28,6 @@ internal static class FacebookPageCapabilities
         threadMarkers: false,
         mentions: false,
         historyPaging: ChannelHistoryPaging.None,
-        externalAccountIdFormat: ExternalAccountIdFormat.Digits);
+        externalAccountIdFormat: ExternalAccountIdFormat.Digits,
+        unofficialInterface: false);
 }

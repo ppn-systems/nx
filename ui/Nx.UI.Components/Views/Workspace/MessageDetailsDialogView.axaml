@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Workspace.MessageDetailsDialogView"
+             x:DataType="vm:WorkspaceViewModel"
+             ClipToBounds="False">
+    <Border IsVisible="{Binding MessageTimeline.MessageDetails.IsOpen, FallbackValue=False}"
+            Background="{DynamicResource Nx.BackdropScrim}">
+        <Border MaxWidth="400"
+                Margin="16"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="20"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                BoxShadow="0 20 50 0 #66000000">
+            <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding L.MessageDetailsModalTitle}"
+                               FontSize="16"
+                               FontWeight="Bold"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <Button Grid.Column="1"
+                            Command="{Binding MessageTimeline.MessageDetails.CloseCommand}"
+                            AutomationProperties.Name="{Binding L.CloseButton}"
+                            Width="28"
+                            Height="28"
+                            Padding="0"
+                            CornerRadius="6"
+                            Background="Transparent"
+                            Foreground="{DynamicResource Nx.TextMuted}">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
+                    </Button>
+                </Grid>
+                <Border Background="{DynamicResource Nx.Surface}"
+                        BorderBrush="{DynamicResource Nx.Border}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="12,10">
+                    <TextBlock Text="{Binding MessageTimeline.MessageDetails.Body}"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               MaxLines="4"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                </Border>
+                <Grid ColumnDefinitions="Auto,12,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding L.MessageDetailsSenderLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.SenderName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding L.MessageDetailsRoomLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.RoomTitle}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding L.MessageDetailsSentAtLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.SentAt}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding L.MessageDetailsStatusLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.Status}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Border>
+</UserControl>

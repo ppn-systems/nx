@@ -259,7 +259,7 @@ public sealed class ComposerCompactSendTests
         }
 
         public int SentCount(string body)
-            => workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count(m => m.Body == body);
+            => workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count(m => m.Model.Content.ShownBody == body);
 
         /// <summary>Writes the frame for review when <c>NX_UI_SCREENSHOT_DIR</c> is set.</summary>
         public void Capture(string state)

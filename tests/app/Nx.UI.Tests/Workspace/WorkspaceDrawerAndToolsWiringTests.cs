@@ -163,7 +163,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
 
             MessageEntryViewModel[] after = [.. chat.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
             Assert.Equal(before + 1, after.Length);
-            Assert.StartsWith(loc.ContactCardPrefix + " " + candidate.DisplayName, after[^1].Body, StringComparison.Ordinal);
+            Assert.StartsWith(loc.ContactCardPrefix + " " + candidate.DisplayName, after[^1].Model.Content.ShownBody, StringComparison.Ordinal);
         }).ConfigureAwait(true);
     }
 
