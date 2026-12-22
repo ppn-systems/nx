@@ -3,6 +3,7 @@
 
 using System;
 using System.ComponentModel;
+using System.IO;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -10,6 +11,8 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
+using Nx.Shell.Faults;
 using Nx.Shell.Platform;
 using Nx.Shell.Platform.ContentProtection;
 using Nx.Shell.Push;
@@ -22,6 +25,7 @@ using Nx.UI.Components.Windows;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
+using Nx.UI.Core.Storage;
 using Nx.UI.Storage;
 using Nx.UI.Storage.Preferences;
 using Nx.UI.Storage.Privacy;
@@ -42,6 +46,7 @@ public sealed class ShellApplication : Application
     private AppShellViewModel? _shellViewModel;
     private AppShellView? _rootView;
     private Window? _mainWindow;
+    private UIFaultBoundary? _faultBoundary;
 
     /// <inheritdoc />
     public override void Initialize() => this.Styles.Add(new FluentTheme());
@@ -49,6 +54,13 @@ public sealed class ShellApplication : Application
     /// <inheritdoc />
     public override void OnFrameworkInitializationCompleted()
     {
+        // First, so that a failure anywhere below is already recorded.
+        _faultBoundary ??= new UIFaultBoundary(
+            Dispatcher.UIThread,
+            new FaultTraceFile(Path.Combine(ClientStoragePaths.AppDataRootDirectory, "faults.log")),
+            () => _shellViewModel?.NotifyConnectionFailure(),
+            () => _shellViewModel?.NotifyUnexpectedFailure());
+
         // Platform heads install a real token source before the shell starts; desktop keeps the no-op default.
         PushRegistrationHost.TokenSource ??= new Nx.UI.Core.Abstractions.NullPushTokenSource();
         UIDispatcher dispatcher = new();
@@ -63,7 +75,7 @@ public sealed class ShellApplication : Application
         DesktopNotificationService notificationService = new();
         DesktopFilePickerService filePickerService = new(
             () => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView),
-            onFileRejected: message => Avalonia.Threading.Dispatcher.UIThread.Post(() => _shellViewModel?.NotifyFileRejected(message)),
+            onFileRejected: message => Dispatcher.UIThread.Post(() => _shellViewModel?.NotifyFileRejected(message)),
             tooLargeMessage: () => localization.AttachmentTooLarge,
             folderRejectedMessage: reason => reason == FolderRejection.TooManyFiles
                 ? localization.Format("AttachmentFolderTooManyFiles", FilePickerLimits.MaxFolderFiles)
