@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 

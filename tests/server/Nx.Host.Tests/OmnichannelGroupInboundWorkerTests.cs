@@ -12,6 +12,8 @@ using NSubstitute;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Host.Omnichannel;

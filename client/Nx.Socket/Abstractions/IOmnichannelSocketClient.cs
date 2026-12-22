@@ -7,6 +7,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Messages;
+using Nx.Contracts.Omnichannel.QuickReplies;
+using Nx.Contracts.Omnichannel.Routing;
 using Nx.Socket.Omnichannel;
 
 namespace Nx.Socket.Abstractions;

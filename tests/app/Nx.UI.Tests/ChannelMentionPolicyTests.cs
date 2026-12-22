@@ -3,6 +3,7 @@
 
 using System;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
 using Xunit;

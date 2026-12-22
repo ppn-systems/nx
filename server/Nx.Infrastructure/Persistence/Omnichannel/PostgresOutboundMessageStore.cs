@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 

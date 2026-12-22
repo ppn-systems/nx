@@ -3,6 +3,8 @@
 
 using System;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Capabilities;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Omnichannel;
 using Xunit;
 

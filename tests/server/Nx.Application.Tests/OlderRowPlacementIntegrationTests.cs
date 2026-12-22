@@ -7,6 +7,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Migrations;

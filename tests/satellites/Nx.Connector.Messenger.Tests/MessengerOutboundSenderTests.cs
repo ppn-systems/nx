@@ -16,6 +16,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Security;
@@ -65,7 +66,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         Assert.Equal("/v21.0/123/messages", request.RequestUri!.AbsolutePath);
         using JsonDocument doc = JsonDocument.Parse(request.Body);
         Assert.Equal("RESPONSE", doc.RootElement.GetProperty("messaging_type").GetString());
-        Assert.Equal("456", doc.RootElement.GetProperty("recipient").GetProperty("id").GetString());
+        Assert.Equal(TestData.Psid, doc.RootElement.GetProperty("recipient").GetProperty("id").GetString());
         Assert.Equal("xin chào", doc.RootElement.GetProperty("message").GetProperty("text").GetString());
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "m_1", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }

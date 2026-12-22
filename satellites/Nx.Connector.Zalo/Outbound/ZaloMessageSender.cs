@@ -14,6 +14,8 @@ using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Media;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.Media;

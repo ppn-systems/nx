@@ -13,6 +13,7 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;

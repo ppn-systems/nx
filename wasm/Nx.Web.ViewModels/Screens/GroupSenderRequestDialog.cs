@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Identity.DataSubjects;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Socket.Omnichannel;
 
 namespace Nx.Web.ViewModels.Screens;

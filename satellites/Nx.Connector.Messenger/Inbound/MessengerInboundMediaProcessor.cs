@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Internal;
 using Nx.Connector.Messenger.Media;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;

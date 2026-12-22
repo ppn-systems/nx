@@ -15,6 +15,8 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Omnichannel.Inbound;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;

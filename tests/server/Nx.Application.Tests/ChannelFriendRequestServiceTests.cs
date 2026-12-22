@@ -19,6 +19,8 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -439,7 +441,7 @@ public sealed class ChannelFriendRequestServiceTests
             Assert.False(LogPrivacy.ContainsDigitRun(message, 7), message);
             Assert.DoesNotContain("uid-secret-77", message, StringComparison.Ordinal);
             Assert.DoesNotContain("hello-greeting", message, StringComparison.Ordinal);
-            Assert.DoesNotContain("912", message, StringComparison.Ordinal);
+            Assert.DoesNotContain(Phone, message, StringComparison.Ordinal);
         }
     }
 

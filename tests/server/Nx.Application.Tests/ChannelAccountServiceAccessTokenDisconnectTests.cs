@@ -9,6 +9,7 @@ using Nx.Application.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Xunit;

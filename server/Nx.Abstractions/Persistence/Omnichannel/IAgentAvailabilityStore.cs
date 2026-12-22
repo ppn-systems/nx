@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Routing;
 

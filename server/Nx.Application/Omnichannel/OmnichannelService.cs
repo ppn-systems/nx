@@ -9,6 +9,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Omnichannel;
 
 namespace Nx.Application.Omnichannel;

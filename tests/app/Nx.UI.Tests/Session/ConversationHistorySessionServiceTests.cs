@@ -11,6 +11,8 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;

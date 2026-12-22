@@ -4,7 +4,13 @@
 using System;
 using System.Collections.Generic;
 using Nx.Abstractions.Omnichannel;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Contacts;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Messages;
+using Nx.Contracts.Omnichannel.QuickReplies;
+using Nx.Contracts.Omnichannel.Routing;
+using Nx.Contracts.Omnichannel.Tags;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.QuickReplies;
@@ -20,14 +26,14 @@ namespace Nx.Handlers.Internal;
 /// </summary>
 internal static class OmnichannelWireMapper
 {
-    public static SendChannelMessageCommand ToSendChannelMessageCommand(Nx.Contracts.Omnichannel.C2S.SendChannelMessage packet)
+    public static SendChannelMessageCommand ToSendChannelMessageCommand(Nx.Contracts.Omnichannel.Messages.C2S.SendChannelMessage packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
-        Nx.Contracts.Omnichannel.ChannelMentionWire[]? wire = packet.Mentions;
+        Nx.Contracts.Omnichannel.Messages.ChannelMentionWire[]? wire = packet.Mentions;
         List<ChannelMention> mentions = new(wire?.Length ?? 0);
         if (wire is not null)
         {
-            foreach (Nx.Contracts.Omnichannel.ChannelMentionWire mention in wire)
+            foreach (Nx.Contracts.Omnichannel.Messages.ChannelMentionWire mention in wire)
             {
                 if (mention is not null)
                 {

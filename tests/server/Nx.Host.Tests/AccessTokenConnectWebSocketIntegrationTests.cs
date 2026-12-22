@@ -23,8 +23,10 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.C2S;
-using Nx.Contracts.Omnichannel.S2C;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Accounts.C2S;
+using Nx.Contracts.Omnichannel.Accounts.S2C;
+using Nx.Contracts.Omnichannel.Linking.C2S;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Composition;
@@ -96,7 +98,7 @@ public sealed class AccessTokenConnectWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OmnichannelOpCode.ConnectAccessTokenAccount, connected.RequestOpCode);
 
             using ListChannelAccountsReply list = await CallAsync<ListChannelAccounts, ListChannelAccountsReply>(owner, static _ => { }).ConfigureAwait(true);
-            WireOmni.ChannelAccountWire account = Assert.Single(list.Accounts);
+            WireOmni.Accounts.ChannelAccountWire account = Assert.Single(list.Accounts);
             Assert.Equal(ChannelKind.FacebookPage, account.Kind);
             Assert.Equal(ChannelAccountState.Active, account.State);
             Assert.Equal(PageName, account.DisplayName);

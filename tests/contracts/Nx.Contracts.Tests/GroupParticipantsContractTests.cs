@@ -5,8 +5,9 @@ using System;
 using System.Linq;
 using System.Reflection;
 using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.C2S;
-using Nx.Contracts.Omnichannel.S2C;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Conversations.C2S;
+using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Xunit;
 
 namespace Nx.Contracts.Tests;

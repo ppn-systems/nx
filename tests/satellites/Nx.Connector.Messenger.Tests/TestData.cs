@@ -9,6 +9,7 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Configuration;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Security;
@@ -19,7 +20,7 @@ internal static class TestData
 {
     public const string Token = "SECRET-TOKEN-VALUE";
     public const string PageId = "123";
-    public const string Psid = "456";
+    public const string Psid = "7104829365018274";
 
     public static MessengerConnectorOptions Options(Dictionary<string, string>? extra = null)
     {

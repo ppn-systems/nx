@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Nx.Abstractions.Omnichannel;
-using Nx.Contracts.Omnichannel.C2S;
+using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Xunit;
 
 namespace Nx.Architecture.Tests;

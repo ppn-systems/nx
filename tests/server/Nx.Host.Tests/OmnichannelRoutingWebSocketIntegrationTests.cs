@@ -25,8 +25,13 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.C2S;
-using Nx.Contracts.Omnichannel.S2C;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Conversations.C2S;
+using Nx.Contracts.Omnichannel.Conversations.S2C;
+using Nx.Contracts.Omnichannel.Messages.S2C;
+using Nx.Contracts.Omnichannel.Routing;
+using Nx.Contracts.Omnichannel.Routing.C2S;
+using Nx.Contracts.Omnichannel.Routing.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -221,7 +226,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             await ExpectForbiddenAsync<GetRoutingSettings>(plain, OmnichannelOpCode.GetRoutingSettings, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
             await ExpectForbiddenAsync<ListAgentAvailability>(plain, OmnichannelOpCode.ListAgentAvailability, static _ => { }).ConfigureAwait(true);
 
-            await ExpectForbiddenAsync<SetRoutingSettings>(plain, OmnichannelOpCode.SetRoutingSettings, p => p.Settings = new WireOmni.RoutingSettingsWire { ChannelAccountId = _accountId }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<SetRoutingSettings>(plain, OmnichannelOpCode.SetRoutingSettings, p => p.Settings = new WireOmni.Routing.RoutingSettingsWire { ChannelAccountId = _accountId }).ConfigureAwait(true);
             await ExpectForbiddenAsync<SetAgentAvailability>(plain, OmnichannelOpCode.SetAgentAvailability, p => p.Availability = AgentAvailability.Away).ConfigureAwait(true);
             await ExpectForbiddenAsync<ResetRoutingCycle>(plain, OmnichannelOpCode.ResetRoutingCycle, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
         }
@@ -240,7 +245,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             await SignInAsync(agent, "route-a", "agent1@route-a.vn").ConfigureAwait(true);
 
             await ExpectForbiddenAsync<GetRoutingSettings>(agent, OmnichannelOpCode.GetRoutingSettings, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
-            await ExpectForbiddenAsync<SetRoutingSettings>(agent, OmnichannelOpCode.SetRoutingSettings, p => p.Settings = new WireOmni.RoutingSettingsWire { ChannelAccountId = _accountId }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<SetRoutingSettings>(agent, OmnichannelOpCode.SetRoutingSettings, p => p.Settings = new WireOmni.Routing.RoutingSettingsWire { ChannelAccountId = _accountId }).ConfigureAwait(true);
             await ExpectForbiddenAsync<ResetRoutingCycle>(agent, OmnichannelOpCode.ResetRoutingCycle, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
 
             using ListAgentAvailabilityReply list = await CallAsync<ListAgentAvailability, ListAgentAvailabilityReply>(agent, static _ => { }).ConfigureAwait(true);
@@ -272,7 +277,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             await SignInAsync(agent1, "route-a", "agent1@route-a.vn").ConfigureAwait(true);
             await SignInAsync(agent2, "route-a", "agent2@route-a.vn").ConfigureAwait(true);
 
-            WireOmni.RoutingSettingsWire settings = new()
+            WireOmni.Routing.RoutingSettingsWire settings = new()
             {
                 ChannelAccountId = _accountId,
                 Mode = RoutingMode.RoundRobin,
@@ -282,7 +287,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                 KeepReturningCustomerAgent = true,
                 Agents =
                 [
-                    new WireOmni.RoutingAgentWire { MemberId = _agent1.Value, Weight = 1, SortOrder = 0 },
+                    new WireOmni.Routing.RoutingAgentWire { MemberId = _agent1.Value, Weight = 1, SortOrder = 0 },
                 ],
             };
             using MutationResult saved = await CallAsync<SetRoutingSettings, MutationResult>(owner, p => p.Settings = settings).ConfigureAwait(true);
@@ -355,7 +360,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             await SignInAsync(owner, "route-a", "owner@route-a.vn").ConfigureAwait(true);
             await SignInAsync(agent2, "route-a", "agent2@route-a.vn").ConfigureAwait(true);
 
-            WireOmni.RoutingSettingsWire settings = new()
+            WireOmni.Routing.RoutingSettingsWire settings = new()
             {
                 ChannelAccountId = _accountId,
                 Mode = RoutingMode.Manual,

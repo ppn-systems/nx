@@ -4,7 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 

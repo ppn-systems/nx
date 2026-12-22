@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;

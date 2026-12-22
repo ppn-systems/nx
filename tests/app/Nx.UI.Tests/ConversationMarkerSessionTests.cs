@@ -11,6 +11,7 @@ using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Shell.Services;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;

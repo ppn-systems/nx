@@ -3,6 +3,7 @@
 
 using System.Collections.Generic;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Capabilities;
 
 namespace Nx.Web.ViewModels.Screens;
 

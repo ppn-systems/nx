@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Contracts.Omnichannel;
+namespace Nx.Contracts.Omnichannel.Capabilities.Platforms;
 
 /// <summary>The capability row of Zalo personal accounts and the limits it carries.</summary>
 internal static class ZaloPersonalCapabilities

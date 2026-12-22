@@ -3,7 +3,7 @@
 
 using Nalix.Abstractions.Serialization;
 
-namespace Nx.Contracts.Omnichannel;
+namespace Nx.Contracts.Omnichannel.Routing;
 
 /// <summary>
 /// Working hours of one weekday.

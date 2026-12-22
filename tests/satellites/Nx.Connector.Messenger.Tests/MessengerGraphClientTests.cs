@@ -35,7 +35,7 @@ public sealed class MessengerGraphClientTests : IDisposable
     {
         _handler.EnqueueSuccess();
 
-        _ = await _client.SendTextAsync("123", TestData.Token, "456", "hi", Guid.CreateVersion7(), default).ConfigureAwait(true);
+        _ = await _client.SendTextAsync("123", TestData.Token, TestData.Psid, "hi", Guid.CreateVersion7(), default).ConfigureAwait(true);
 
         RecordedRequest request = Assert.Single(_handler.Requests);
         Assert.Equal(HttpMethod.Post, request.Method);
@@ -50,12 +50,12 @@ public sealed class MessengerGraphClientTests : IDisposable
         _handler.EnqueueSuccess();
         Guid jobId = Guid.CreateVersion7();
 
-        _ = await _client.SendTextAsync("123", TestData.Token, "456", "xin chào", jobId, default).ConfigureAwait(true);
+        _ = await _client.SendTextAsync("123", TestData.Token, TestData.Psid, "xin chào", jobId, default).ConfigureAwait(true);
 
         using JsonDocument doc = JsonDocument.Parse(Assert.Single(_handler.Requests).Body);
         JsonElement root = doc.RootElement;
         Assert.Equal("RESPONSE", root.GetProperty("messaging_type").GetString());
-        Assert.Equal("456", root.GetProperty("recipient").GetProperty("id").GetString());
+        Assert.Equal(TestData.Psid, root.GetProperty("recipient").GetProperty("id").GetString());
         Assert.Equal("xin chào", root.GetProperty("message").GetProperty("text").GetString());
         Assert.Equal("nx:" + jobId.ToString("D"), root.GetProperty("message").GetProperty("metadata").GetString());
     }
@@ -65,7 +65,7 @@ public sealed class MessengerGraphClientTests : IDisposable
     {
         _handler.EnqueueSuccess("m_abc");
 
-        GraphSendResult result = await _client.SendTextAsync("123", TestData.Token, "456", "hi", Guid.CreateVersion7(), default).ConfigureAwait(true);
+        GraphSendResult result = await _client.SendTextAsync("123", TestData.Token, TestData.Psid, "hi", Guid.CreateVersion7(), default).ConfigureAwait(true);
 
         Assert.True(result.Delivered);
         Assert.Equal("m_abc", result.MessageId);
@@ -77,7 +77,7 @@ public sealed class MessengerGraphClientTests : IDisposable
     {
         _handler.EnqueueError(HttpStatusCode.BadRequest, 10, 2018278);
 
-        GraphSendResult result = await _client.SendTextAsync("123", TestData.Token, "456", "hi", Guid.CreateVersion7(), default).ConfigureAwait(true);
+        GraphSendResult result = await _client.SendTextAsync("123", TestData.Token, TestData.Psid, "hi", Guid.CreateVersion7(), default).ConfigureAwait(true);
 
         Assert.False(result.Delivered);
         Assert.Equal(400, result.HttpStatus);
@@ -92,7 +92,7 @@ public sealed class MessengerGraphClientTests : IDisposable
     {
         _handler.Enqueue(HttpStatusCode.BadGateway, body);
 
-        GraphSendResult result = await _client.SendTextAsync("123", TestData.Token, "456", "hi", Guid.CreateVersion7(), default).ConfigureAwait(true);
+        GraphSendResult result = await _client.SendTextAsync("123", TestData.Token, TestData.Psid, "hi", Guid.CreateVersion7(), default).ConfigureAwait(true);
 
         Assert.False(result.Delivered);
         Assert.Equal(502, result.HttpStatus);
@@ -105,7 +105,7 @@ public sealed class MessengerGraphClientTests : IDisposable
         _handler.EnqueueThrow(new HttpRequestException("connection refused"));
 
         HttpRequestException ex = await Assert.ThrowsAsync<HttpRequestException>(
-            () => _client.SendTextAsync("123", TestData.Token, "456", "SECRET-BODY-TEXT", Guid.CreateVersion7(), default)).ConfigureAwait(true);
+            () => _client.SendTextAsync("123", TestData.Token, TestData.Psid, "SECRET-BODY-TEXT", Guid.CreateVersion7(), default)).ConfigureAwait(true);
 
         Assert.DoesNotContain(TestData.Token, ex.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("SECRET-BODY-TEXT", ex.ToString(), StringComparison.Ordinal);
@@ -121,7 +121,7 @@ public sealed class MessengerGraphClientTests : IDisposable
     {
         _handler.EnqueueError(HttpStatusCode.BadRequest, 190);
 
-        _ = await _client.SendTextAsync("123", TestData.Token, "456", "SECRET-BODY-TEXT", Guid.CreateVersion7(), default).ConfigureAwait(true);
+        _ = await _client.SendTextAsync("123", TestData.Token, TestData.Psid, "SECRET-BODY-TEXT", Guid.CreateVersion7(), default).ConfigureAwait(true);
 
         string line = Assert.Single(_log.Lines);
         Assert.Contains("190", line, StringComparison.Ordinal);
@@ -136,7 +136,7 @@ public sealed class MessengerGraphClientTests : IDisposable
     public async Task SendText_NonDigitPageId_Throws(string pageId)
     {
         _ = await Assert.ThrowsAsync<ArgumentException>(
-            () => _client.SendTextAsync(pageId, TestData.Token, "456", "hi", Guid.CreateVersion7(), default)).ConfigureAwait(true);
+            () => _client.SendTextAsync(pageId, TestData.Token, TestData.Psid, "hi", Guid.CreateVersion7(), default)).ConfigureAwait(true);
         Assert.Empty(_handler.Requests);
     }
 }

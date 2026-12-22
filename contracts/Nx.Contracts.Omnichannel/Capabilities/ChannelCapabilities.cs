@@ -3,8 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Omnichannel.Conversations;
 
-namespace Nx.Contracts.Omnichannel;
+namespace Nx.Contracts.Omnichannel.Capabilities;
 
 /// <summary>Immutable description of what one channel platform can do; equality is by <see cref="Kind"/> alone.</summary>
 public sealed record ChannelCapabilities

@@ -17,7 +17,7 @@ public interface IMessageActionService
         RequestContext context,
         Guid conversationId,
         Guid messageId,
-        Nx.Contracts.Omnichannel.Reaction reaction,
+        Nx.Contracts.Omnichannel.Messages.Reaction reaction,
         CancellationToken ct = default);
 
     /// <summary>Recalls an agent-sent message on the provider for both sides.</summary>

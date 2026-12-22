@@ -3,7 +3,8 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;

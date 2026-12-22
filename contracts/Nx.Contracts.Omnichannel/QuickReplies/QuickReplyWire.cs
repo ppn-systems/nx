@@ -5,7 +5,7 @@ using System;
 using Nalix.Abstractions.Serialization;
 using Nx.Contracts.Common.Wire;
 
-namespace Nx.Contracts.Omnichannel;
+namespace Nx.Contracts.Omnichannel.QuickReplies;
 
 /// <summary>
 /// A quick reply template.

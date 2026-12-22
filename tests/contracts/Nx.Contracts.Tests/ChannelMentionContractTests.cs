@@ -2,8 +2,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.C2S;
+using Nx.Contracts.Omnichannel.Messages;
+using Nx.Contracts.Omnichannel.Messages.C2S;
 using Xunit;
 
 namespace Nx.Contracts.Tests;

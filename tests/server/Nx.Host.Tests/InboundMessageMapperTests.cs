@@ -3,7 +3,7 @@
 
 using System;
 using Microsoft.Extensions.Time.Testing;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;

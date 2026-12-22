@@ -23,7 +23,7 @@ public sealed class ChannelKindSwitchGuardTests
             .Select(ChannelKindUsageScanner.Relative)
             .Where(static r => !r.EndsWith("Capabilities/ChannelCapabilitiesTable.cs", StringComparison.Ordinal)
                 && !r.Contains("/Capabilities/Platforms/", StringComparison.Ordinal)
-                && !r.EndsWith("Accounts/ChannelKind.cs", StringComparison.Ordinal))];
+                && !r.EndsWith("Nx.Contracts.Omnichannel/ChannelKind.cs", StringComparison.Ordinal))];
 
         Assert.Empty(offenders);
     }
