@@ -1,0 +1,351 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:dock="clr-namespace:Nx.UI.Components.Views.Composer"
+             x:Class="Nx.UI.Components.Views.Composer.ComposerToolbarView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border IsVisible="{Binding !Navigation.IsCompactLayout}"
+            BorderBrush="{DynamicResource Nx.Border}"
+            BorderThickness="0,0,0,1"
+            Padding="10,5">
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2">
+                <!-- 0. Omnichannel Customer Reply vs Internal Note Compact SVG Switcher -->
+                <StackPanel IsVisible="{Binding Room.IsOmnichannelRoom}"
+                            Orientation="Horizontal"
+                            Spacing="2">
+                    <Button Command="{Binding MessageComposer.SetPublicReplyModeCommand}"
+                            ToolTip.Tip="{Binding L.PublicReplyModeTooltip}"
+                            AutomationProperties.Name="{Binding L.PublicReplyModeTooltip}"
+                            Classes.active="{Binding !MessageComposer.IsInternalNoteMode}"
+                            Width="32"
+                            Height="30"
+                            Padding="0"
+                            CornerRadius="6">
+                        <Button.Styles>
+                            <Style Selector="Button">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+                            </Style>
+                            <Style Selector="Button.active">
+                                <Setter Property="Background" Value="{DynamicResource Nx.Accent}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
+                            </Style>
+                        </Button.Styles>
+                        <PathIcon Data="{DynamicResource Nx.Icon.CustomerReply}" Width="17" Height="17" />
+                    </Button>
+
+                    <Button Command="{Binding MessageComposer.SetInternalNoteModeCommand}"
+                            ToolTip.Tip="{Binding L.InternalNoteModeTooltip}"
+                            AutomationProperties.Name="{Binding L.InternalNoteModeTooltip}"
+                            Classes.note="{Binding MessageComposer.IsInternalNoteMode}"
+                            Width="32"
+                            Height="30"
+                            Padding="0"
+                            CornerRadius="6">
+                        <Button.Styles>
+                            <Style Selector="Button">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+                            </Style>
+                            <Style Selector="Button.note">
+                                <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteBorder}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
+                            </Style>
+                        </Button.Styles>
+                        <PathIcon Data="{DynamicResource Nx.Icon.InternalNote}" Width="17" Height="17" />
+                    </Button>
+
+                    <Border Width="1"
+                            Height="18"
+                            Margin="4,0"
+                            VerticalAlignment="Center"
+                            Background="{DynamicResource Nx.BorderStrong}" />
+                </StackPanel>
+
+                    <!-- 1. Sticker / Emoji Picker -->
+                <Button ToolTip.Tip="{Binding L.ComposerStickerTooltip}"
+                        AutomationProperties.Name="{Binding L.ComposerStickerTooltip}"
+                        Width="32"
+                        Height="30"
+                        Padding="0"
+                        CornerRadius="6"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.TextSecondary}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Sticker}" Width="17" Height="17" />
+                    <Button.Flyout>
+                        <Flyout Placement="TopEdgeAlignedLeft"
+                                FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                        <dock:StickerEmojiFlyoutView DataContext="{Binding MessageComposer.StickerEmojiPicker}" />
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+
+                <!-- 2. Pick Photos (Multi-Select) -->
+                <Button Command="{Binding MessageComposer.Attachments.PickAndSendImageCommand}"
+                        ToolTip.Tip="{Binding L.ComposerAttachImageTooltip}"
+                        AutomationProperties.Name="{Binding L.ComposerAttachImageTooltip}"
+                        Width="32"
+                        Height="30"
+                        Padding="0"
+                        CornerRadius="6"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.TextSecondary}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Image}" Width="17" Height="17" />
+                </Button>
+
+                <!-- 3. Paperclip (Choose File / Choose Folder) -->
+                <Button ToolTip.Tip="{Binding L.ComposerAttachFileTooltip}"
+                        AutomationProperties.Name="{Binding L.ComposerAttachFileTooltip}"
+                        Width="32"
+                        Height="30"
+                        Padding="0"
+                        CornerRadius="6"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.TextSecondary}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Paperclip}" Width="17" Height="17" />
+                    <Button.Flyout>
+                        <Flyout Placement="TopEdgeAlignedLeft"
+                                FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                            <Border Width="196"
+                                    Margin="4"
+                                    Background="{DynamicResource Nx.SidebarBg}"
+                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="6"
+                                    BoxShadow="0 12 32 0 #66000000">
+                                <StackPanel Spacing="2">
+                                    <Button Command="{Binding MessageComposer.Attachments.PickAndSendFileCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="10,8"
+                                            CornerRadius="6"
+                                            Background="Transparent">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.File}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            <TextBlock Text="{Binding L.ComposerChooseFileMenu}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding MessageComposer.Attachments.PickAndSendFolderCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="10,8"
+                                            CornerRadius="6"
+                                            Background="Transparent">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.Folder}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            <TextBlock Text="{Binding L.ComposerChooseFolderMenu}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+
+                <!-- 4. Send Contact Card -->
+                <Button Command="{Binding MessageComposer.SendContactModal.OpenCommand}"
+                        ToolTip.Tip="{Binding L.ComposerSendContactTooltip}"
+                        AutomationProperties.Name="{Binding L.ComposerSendContactTooltip}"
+                        Width="32"
+                        Height="30"
+                        Padding="0"
+                        CornerRadius="6"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.TextSecondary}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.ContactCard}" Width="17" Height="17" />
+                </Button>
+
+                <!-- 5. Screenshot Split Button -->
+                <StackPanel Orientation="Horizontal" Spacing="0">
+                    <Button Command="{Binding MessageComposer.Attachments.CapturePreferredScreenCommand}"
+                            ToolTip.Tip="{Binding L.ComposerScreenshotTooltip}"
+                            AutomationProperties.Name="{Binding L.ComposerScreenshotTooltip}"
+                            Width="28"
+                            Height="30"
+                            Padding="0"
+                            CornerRadius="6,0,0,6"
+                            Background="Transparent"
+                            Foreground="{DynamicResource Nx.TextSecondary}">
+                        <PathIcon Data="{DynamicResource Nx.Icon.CropCapture}" Width="16" Height="16" />
+                    </Button>
+                    <Button Width="16"
+                            Height="30"
+                            Padding="0"
+                            CornerRadius="0,6,6,0"
+                            Background="Transparent"
+                            Foreground="{DynamicResource Nx.TextMuted}">
+                        <PathIcon Data="{DynamicResource Nx.Icon.ChevronDown}" Width="9" Height="9" />
+                        <Button.Flyout>
+                            <Flyout Placement="TopEdgeAlignedLeft"
+                                    FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                                <Border Width="310"
+                                        Margin="4"
+                                        Background="{DynamicResource Nx.SidebarBg}"
+                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                        BorderThickness="1"
+                                        CornerRadius="10"
+                                        Padding="6"
+                                        BoxShadow="0 12 32 0 #66000000">
+                                    <StackPanel Spacing="2">
+                                        <Button Command="{Binding MessageComposer.Attachments.SelectAndCaptureScreenCommand}"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Stretch"
+                                                Padding="10,8"
+                                                CornerRadius="6"
+                                                Background="Transparent">
+                                            <Button.CommandParameter><x:Boolean>True</x:Boolean></Button.CommandParameter>
+                                            <Grid ColumnDefinitions="Auto,10,*,Auto">
+                                                <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.CropCapture}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding L.ComposerScreenshotWithWindowMenu}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.Check}" IsVisible="{Binding MessageComposer.Attachments.PreferScreenshotWithWindow}" Width="13" Height="13" Foreground="{DynamicResource Nx.Accent}" />
+                                            </Grid>
+                                        </Button>
+                                        <Button Command="{Binding MessageComposer.Attachments.SelectAndCaptureScreenCommand}"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Stretch"
+                                                Padding="10,8"
+                                                CornerRadius="6"
+                                                Background="Transparent">
+                                            <Button.CommandParameter><x:Boolean>False</x:Boolean></Button.CommandParameter>
+                                            <Grid ColumnDefinitions="Auto,10,*,Auto">
+                                                <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.CropCapture}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding L.ComposerScreenshotWithoutWindowMenu}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.Check}" IsVisible="{Binding !MessageComposer.Attachments.PreferScreenshotWithWindow}" Width="13" Height="13" Foreground="{DynamicResource Nx.Accent}" />
+                                            </Grid>
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+
+                <!-- 6. Text Formatting Toggle (Ctrl+Shift+X) -->
+                <Button Command="{Binding MessageComposer.Formatting.ToggleFormattingToolbarCommand}"
+                        ToolTip.Tip="{Binding L.ComposerFormatTextTooltip}"
+                        AutomationProperties.Name="{Binding L.ComposerFormatTextTooltip}"
+                        Classes.active="{Binding MessageComposer.Formatting.IsFormattingToolbarOpen}"
+                        Width="32"
+                        Height="30"
+                        Padding="0"
+                        CornerRadius="6">
+                    <Button.Styles>
+                        <Style Selector="Button">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+                        </Style>
+                        <Style Selector="Button.active">
+                            <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+                        </Style>
+                    </Button.Styles>
+                    <PathIcon Data="{DynamicResource Nx.Icon.TextFormat}" Width="17" Height="17" />
+                </Button>
+
+                <!-- 7. Quick Replies Manager & Picker Flyout -->
+                <Button ToolTip.Tip="{Binding L.ComposerQuickReplyTooltip}"
+                        AutomationProperties.Name="{Binding L.ComposerQuickReplyTooltip}"
+                        Width="32"
+                        Height="30"
+                        Padding="0"
+                        CornerRadius="6"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.TextSecondary}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.QuickBolt}" Width="16" Height="16" />
+                    <Button.Flyout>
+                        <Flyout Placement="TopEdgeAlignedLeft"
+                                FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                        <dock:QuickReplyFlyoutView />
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+
+                <!-- 8. More Composer Tools (Poll, Reminder, Note) -->
+                <Button ToolTip.Tip="{Binding L.ComposerMoreToolsTooltip}"
+                        AutomationProperties.Name="{Binding L.ComposerMoreToolsTooltip}"
+                        Width="32"
+                        Height="30"
+                        Padding="0"
+                        CornerRadius="6"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.TextSecondary}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="16" Height="16" />
+                    <Button.Flyout>
+                        <Flyout Placement="TopEdgeAlignedLeft"
+                                FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                            <Border Width="200"
+                                    Margin="4"
+                                    Background="{DynamicResource Nx.SidebarBg}"
+                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="6"
+                                    BoxShadow="0 12 32 0 #66000000">
+                                <StackPanel Spacing="2">
+                                    <Button Command="{Binding MessageComposer.OpenCreatePollCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="10,8"
+                                            CornerRadius="6"
+                                            Background="Transparent">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.Poll}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            <TextBlock Text="{Binding L.ComposerCreatePollMenu}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding MessageComposer.QuickBoardModal.OpenReminderCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="10,8"
+                                            CornerRadius="6"
+                                            Background="Transparent">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.Clock}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            <TextBlock Text="{Binding L.ComposerCreateReminderMenu}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding MessageComposer.QuickBoardModal.OpenNoteCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="10,8"
+                                            CornerRadius="6"
+                                            Background="Transparent">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.File}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            <TextBlock Text="{Binding L.ComposerCreateNoteMenu}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+
+            <!-- Compact Amber Indicator Pill when Internal Note Mode is Active -->
+            <Border Grid.Column="1"
+                    IsVisible="{Binding MessageComposer.IsInternalNoteMode}"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource Nx.InternalNoteBackground}"
+                    BorderBrush="{DynamicResource Nx.InternalNoteBorder}"
+                    BorderThickness="1"
+                    CornerRadius="999"
+                    Padding="9,3">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Lock}"
+                              Width="11"
+                              Height="11"
+                              VerticalAlignment="Center"
+                              Foreground="{DynamicResource Nx.InternalNoteAccent}" />
+                    <TextBlock Text="{Binding L.InternalNoteActiveChip}"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Nx.InternalNoteAccent}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

@@ -1,0 +1,138 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
+        xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+        xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline"
+        x:Class="Nx.UI.Components.Views.Timeline.OutgoingMessageRow"
+        x:DataType="timeline:MessageEntryViewModel"
+        Margin="0,2"
+        Padding="6,2"
+        CornerRadius="12"
+        Background="Transparent"
+        Classes="msg-row"
+        Classes.mentioned="{Binding MentionsMe}"
+        Classes.highlighted="{Binding IsHighlighted}"
+        AutomationProperties.Name="{Binding AccessibleSummary}">
+    <StackPanel HorizontalAlignment="Right"
+                MaxWidth="740"
+                Spacing="6">
+        <Grid ColumnDefinitions="Auto,*">
+            <!-- Hover Floating Actions (Quote, Forward, More) -->
+            <parts:MessageActionsBar Grid.Column="0"
+                                     Margin="0,0,8,4"
+                                     MenuPlacement="BottomEdgeAlignedRight" />
+
+            <Grid Grid.Column="1" MaxWidth="620">
+                <Border Background="{DynamicResource Nx.BubbleMine}"
+                        BorderBrush="{DynamicResource Nx.BubbleMineBorder}"
+                        BorderThickness="1"
+                        CornerRadius="12,12,4,12"
+                        Padding="13,9">
+                    <StackPanel Spacing="5">
+                        <controls:QuoteReplyCardControl IsVisible="{Binding HasQuoteReply}" />
+
+                        <controls:RichMessageTextControl Spans="{Binding BodySpans}"
+                                                         IsCopyBlocked="{Binding IsSharingBlocked}"
+                                                         IsOutgoing="True"
+                                                         IsVisible="{Binding HasVisibleBodyText}" />
+
+                        <!-- Attachment Preview Card (Auto-loaded vs On-demand) -->
+                        <controls:AttachmentPreviewControl IsVisible="{Binding HasAttachment}" />
+
+                        <TextBlock Text="{Binding RecalledText}"
+                                   IsVisible="{Binding IsRecalled}"
+                                   FontStyle="Italic"
+                                   FontSize="13.5"
+                                   Foreground="{DynamicResource Nx.BubbleMineMuted}" />
+
+                        <TextBlock Text="{Binding PlaceholderText}"
+                                   IsVisible="{Binding IsPlaceholderBody}"
+                                   FontStyle="Italic"
+                                   FontSize="13.5"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
+
+                        <StackPanel Classes="msg-meta"
+                                    Classes.att-only="{Binding IsAttachmentOnlyBubble}"
+                                    Orientation="Horizontal"
+                                    Spacing="5"
+                                    IsVisible="{Binding ShowTimestamp}">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Pin}"
+                                      IsVisible="{Binding IsPinned}"
+                                      Width="10"
+                                      Height="10"
+                                      Foreground="{DynamicResource Nx.Accent}" />
+                            <PathIcon Data="{DynamicResource Nx.Icon.Star}"
+                                      IsVisible="{Binding IsStarred}"
+                                      Width="10"
+                                      Height="10"
+                                      Foreground="#F59E0B" />
+                            <TextBlock Text="{Binding EditedText}"
+                                       IsVisible="{Binding IsEdited}"
+                                       FontSize="10.5"
+                                       Foreground="{DynamicResource Nx.BubbleMineMuted}" />
+                            <TextBlock Text="{Binding TimestampText}"
+                                       FontSize="10.5"
+                                       Foreground="{DynamicResource Nx.BubbleMineMuted}" />
+                            <controls:DeliveryTickIconControl Kind="{Binding DeliveryTick}"
+                                                              AutomationProperties.Name="{Binding DeliveryTickAccessibleName}"
+                                                                TickSize="12"
+                                                                Foreground="{DynamicResource Nx.BubbleMineMuted}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Hover Quick-Like Badge -->
+                <parts:QuickReactButton />
+
+                <!-- Zalo reaction picker (six reactions) -->
+                <controls:ReactionPickerControl HorizontalAlignment="Right"
+                                                 VerticalAlignment="Bottom"
+                                                 Margin="0,0,6,-9" />
+            </Grid>
+        </Grid>
+
+        <controls:ReactionBarControl IsVisible="{Binding HasReactions}"
+                                     HorizontalAlignment="Right" />
+
+        <StackPanel IsVisible="{Binding HasSendStatus}"
+                    HorizontalAlignment="Right"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Margin="0,2,2,0">
+            <TextBlock Text="{Binding SendStatusText}"
+                       FontSize="11"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource Nx.TextSecondary}" />
+            <Button Content="{Binding SendAgainActionLabel}"
+                    Command="{Binding SendAgainCommand}"
+                    IsVisible="{Binding CanSendAgain}"
+                    FontSize="11"
+                    Padding="10,3"
+                    CornerRadius="999" />
+            <Button Content="{Binding RemoveUnsentActionLabel}"
+                    Command="{Binding RemoveUnsentCommand}"
+                    IsVisible="{Binding HasUnsentActions}"
+                    FontSize="11"
+                    Padding="10,3"
+                    CornerRadius="999" />
+        </StackPanel>
+        <Border IsVisible="{Binding HasBottomDeliveryPill}"
+                HorizontalAlignment="Right"
+                Margin="0,2,2,0"
+                Padding="10,3"
+                CornerRadius="999"
+                Background="{DynamicResource Nx.SurfacePill}">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <controls:DeliveryTickIconControl Kind="{Binding BottomDeliveryTick}"
+                                                    AutomationProperties.Name="{Binding DeliveryTickAccessibleName}"
+                                                    TickSize="14"
+                                                    Foreground="{DynamicResource Nx.TextSecondary}" />
+                <TextBlock Text="{Binding BottomDeliveryPillText}"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource Nx.TextSecondary}" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</Border>
