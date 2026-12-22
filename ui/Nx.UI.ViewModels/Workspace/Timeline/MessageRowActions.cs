@@ -19,6 +19,10 @@ internal sealed class MessageRowActions(
 
     public bool CanOpenSenderProfile => openMemberProfile is not null;
 
+    public bool CanShowInFolder => attachments.CanShowInFolder;
+
+    public bool IsHandoffBlocked(MessageEntryViewModel row) => attachments.IsHandoffBlocked(row.Model.Rights.RoomId);
+
     public Task SendAgainAsync(MessageEntryViewModel row) => timeline.SendAgainAsync(row.Message.ClientMessageId);
 
     public void RemoveUnsent(MessageEntryViewModel row) => timeline.RemoveUnsent(row.Model.Rights.RoomId, row.Message.ClientMessageId);

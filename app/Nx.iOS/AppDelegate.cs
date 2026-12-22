@@ -5,9 +5,11 @@ using System.Diagnostics.CodeAnalysis;
 using Avalonia;
 using Avalonia.iOS;
 using Foundation;
+using Nx.iOS.Files;
 using Nx.iOS.Push;
 using Nx.iOS.Security;
 using Nx.Shell;
+using Nx.Shell.Platform;
 using Nx.Shell.Platform.ContentProtection;
 using Nx.Shell.Push;
 using UIKit;
@@ -42,6 +44,7 @@ public sealed class AppDelegate : AvaloniaAppDelegate<ShellApplication>
         PushRegistrationHost.AppId = NSBundle.MainBundle.BundleIdentifier ?? string.Empty;
         PushRegistrationHost.TokenSource = IosApnsTokenSource.Instance;
         ContentProtectionHost.Service = IosContentProtectionService.Instance;
+        PhoneFileHandoffHost.Handoff = new IosFileHandoff(() => this.Window?.RootViewController);
         RequestNotificationAuthorization(UIApplication.SharedApplication);
 
         return base.CustomizeAppBuilder(builder)

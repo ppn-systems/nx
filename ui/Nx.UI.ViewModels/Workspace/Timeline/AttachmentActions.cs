@@ -28,6 +28,12 @@ internal sealed class AttachmentActions(
     /// <summary>The dialogs and folders attachments are saved through.</summary>
     public IFilePickerService FilePicker => filePicker;
 
+    /// <summary>True where there is a file manager to show a saved file in.</summary>
+    public bool CanShowInFolder => !filePicker.IsHandheld;
+
+    /// <summary>True on a phone while the room blocks sharing: nothing of it goes to another app.</summary>
+    public bool IsHandoffBlocked(Guid roomId) => filePicker.IsHandheld && room.IsRoomSharingBlocked(roomId);
+
     /// <summary>Opens videos in the OS player; <see langword="null"/> where the platform cannot.</summary>
     public IVideoPlaybackService? VideoPlayback => videoPlayback;
 
@@ -92,9 +98,17 @@ internal sealed class AttachmentActions(
         return savedPath;
     }
 
-    /// <summary>Saves to the downloads folder (unless already saved), reveals the file and returns the path.</summary>
+    /// <summary>
+    /// Saves to the downloads folder (unless already saved), reveals the file and returns the path. A phone has no folder
+    /// to show: the file is saved to the device.
+    /// </summary>
     public async Task<string?> RevealAsync(Guid messageId, Guid objectId, string fileName, byte[]? inlineBytes, long sizeBytes, string? existingPath)
     {
+        if (filePicker.IsHandheld)
+        {
+            return await this.SaveAsync(messageId, objectId, fileName, inlineBytes, sizeBytes).ConfigureAwait(true);
+        }
+
         string? path = await this.LocalCopyAsync(messageId, objectId, fileName, inlineBytes, sizeBytes, existingPath).ConfigureAwait(true);
         if (path is not null && !await this.TryLaunchAsync(() => filePicker.RevealInFileManagerAsync(path)).ConfigureAwait(true))
         {
@@ -104,9 +118,18 @@ internal sealed class AttachmentActions(
         return path;
     }
 
-    /// <summary>Saves to the downloads folder (unless already saved), opens the file and returns the path.</summary>
+    /// <summary>
+    /// Saves to the downloads folder (unless already saved), opens the file and returns the path. A phone opens a copy in
+    /// the account's copies folder instead, and there is no path to remember.
+    /// </summary>
     public async Task<string?> OpenAsync(Guid messageId, Guid objectId, string fileName, byte[]? inlineBytes, long sizeBytes, string? existingPath)
     {
+        if (filePicker.IsHandheld)
+        {
+            await this.OpenOnPhoneAsync(objectId, fileName, inlineBytes, sizeBytes).ConfigureAwait(true);
+            return null;
+        }
+
         string? path = await this.LocalCopyAsync(messageId, objectId, fileName, inlineBytes, sizeBytes, existingPath).ConfigureAwait(true);
         if (path is not null && !await this.TryLaunchAsync(() => filePicker.OpenInDefaultAppAsync(path)).ConfigureAwait(true))
         {
@@ -114,6 +137,33 @@ internal sealed class AttachmentActions(
         }
 
         return path;
+    }
+
+    private async Task OpenOnPhoneAsync(Guid objectId, string fileName, byte[]? inlineBytes, long sizeBytes)
+    {
+        Guid roomId = room.ActiveRoomId;
+        if (this.IsBlocked)
+        {
+            return;
+        }
+
+        notice.Show(string.Empty);
+        if (!filePicker.MayOpen(fileName))
+        {
+            notice.Show(loc.AttachmentNeverOpenedNotice);
+            return;
+        }
+
+        byte[]? bytes = await this.PayloadAsync(objectId, inlineBytes, sizeBytes).ConfigureAwait(true);
+        if (bytes is null || this.IsBlockedNow(roomId))
+        {
+            return;
+        }
+
+        if (videoPlayback is null || !await this.TryLaunchAsync(() => videoPlayback.OpenAsync(objectId, fileName, bytes)).ConfigureAwait(true))
+        {
+            notice.Show(loc.AttachmentOpenFailedNotice);
+        }
     }
 
     /// <summary>The remembered file while it is still whole, otherwise a new download; null when there is none.</summary>

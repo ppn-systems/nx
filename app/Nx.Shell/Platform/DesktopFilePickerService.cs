@@ -69,6 +69,12 @@ public sealed class DesktopFilePickerService : IFilePickerService
     }
 
     /// <inheritdoc />
+    public bool IsHandheld => false;
+
+    /// <inheritdoc />
+    public bool MayOpen(string fileName) => true;
+
+    /// <inheritdoc />
     public async Task<PickedMediaFile?> PickImageAsync(CancellationToken ct = default)
     {
         IReadOnlyList<PickedMediaFile> picked = await this.PickImagesCoreAsync(allowMultiple: false, ct).ConfigureAwait(true);

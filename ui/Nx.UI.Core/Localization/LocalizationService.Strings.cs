@@ -1945,6 +1945,9 @@ public sealed partial class LocalizationService
     /// <summary>Gets the <c>AttachmentOpenFailedNotice</c> text.</summary>
     public string AttachmentOpenFailedNotice => this.Get(nameof(this.AttachmentOpenFailedNotice));
 
+    /// <summary>Gets the <c>AttachmentNeverOpenedNotice</c> text.</summary>
+    public string AttachmentNeverOpenedNotice => this.Get(nameof(this.AttachmentNeverOpenedNotice));
+
     /// <summary>Gets the <c>AttachmentRevealFailedNotice</c> text.</summary>
     public string AttachmentRevealFailedNotice => this.Get(nameof(this.AttachmentRevealFailedNotice));
 
