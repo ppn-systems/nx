@@ -106,8 +106,8 @@ public sealed class ZaloGroupDirectoryTests : IDisposable
         TaskCompletionSource<IReadOnlyList<ZaloGroupInfo>> release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _api.GetAllGroupsAsync(Arg.Any<ZaloSession>(), Arg.Any<CancellationToken>()).Returns(release.Task);
 
-        Task<ZaloGroupMeta?>[] lookups = [.. Enumerable.Range(0, 8).Select(_ => Task.Run(() => _directory.GetAsync(_account, GroupId, _session, default)))];
-        await Task.Delay(100).ConfigureAwait(true);
+        // Called directly, each lookup runs up to its first wait, so all eight are in flight before the list arrives.
+        Task<ZaloGroupMeta?>[] lookups = [.. Enumerable.Range(0, 8).Select(_ => _directory.GetAsync(_account, GroupId, _session, default))];
         release.SetResult([new ZaloGroupInfo(GroupId, GroupName, null, 42, "o")]);
         ZaloGroupMeta?[] results = await Task.WhenAll(lookups).ConfigureAwait(true);
 

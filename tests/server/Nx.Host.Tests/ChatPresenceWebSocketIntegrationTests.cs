@@ -213,7 +213,8 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
             Assert.True(room.IsOk);
 
             Assert.Equal(OpStatus.Ok, await alice.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
-            await Task.Delay(500).ConfigureAwait(true);
+            await SocketFence.PassAsync(bob).ConfigureAwait(true);
+            await SocketFence.PassAsync(alice).ConfigureAwait(true);
 
             RoomTypingPush push = Assert.Single(bobTyping);
             Assert.Equal(room.RoomId, push.RoomId);
@@ -247,7 +248,8 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
 
             Assert.Equal(OpStatus.Ok, await alice.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
             Assert.NotEqual(OpStatus.Ok, await carol.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
-            await Task.Delay(500).ConfigureAwait(true);
+            await SocketFence.PassAsync(bob).ConfigureAwait(true);
+            await SocketFence.PassAsync(carol).ConfigureAwait(true);
 
             _ = Assert.Single(bobTyping);
             Assert.Empty(carolTyping);
@@ -277,7 +279,7 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
 
             Assert.Equal(OpStatus.Ok, await alice.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
             Assert.Equal(OpStatus.NotFound, await owner.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
-            await Task.Delay(500).ConfigureAwait(true);
+            await SocketFence.PassAsync(owner).ConfigureAwait(true);
 
             Assert.Empty(ownerTyping);
         }
@@ -314,7 +316,7 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
                     return RequestRejectionMapper.ToStatus(ex);
                 }
             })).ConfigureAwait(true);
-            await Task.Delay(500).ConfigureAwait(true);
+            await SocketFence.PassAsync(bob).ConfigureAwait(true);
 
             Assert.Contains(statuses, static s => s != OpStatus.Ok);
             Assert.True(statuses.Count(static s => s == OpStatus.Ok) < Burst);
@@ -343,7 +345,7 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
             Assert.True(sent.IsOk);
 
             Assert.Equal(OpStatus.Ok, await bob.Messages.MarkRoomReadAsync(room.RoomId, sent.RoomSeq).ConfigureAwait(true));
-            await Task.Delay(500).ConfigureAwait(true);
+            await SocketFence.PassAsync(alice).ConfigureAwait(true);
 
             RoomReadReceiptPush push = Assert.Single(aliceReceipts);
             Assert.Equal(room.RoomId, push.RoomId);
@@ -409,7 +411,8 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
             OverseeHistoryOutcome history = await auditor.Oversee.ReadOverseeRoomHistoryAsync(room.RoomId, 0, 50).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, history.Status);
             Assert.NotEqual(OpStatus.Ok, await auditor.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
-            await Task.Delay(500).ConfigureAwait(true);
+            await SocketFence.PassAsync(alice).ConfigureAwait(true);
+            await SocketFence.PassAsync(bob).ConfigureAwait(true);
 
             Assert.Empty(typing);
             Assert.Empty(receipts);
