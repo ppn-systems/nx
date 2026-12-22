@@ -589,6 +589,23 @@ public sealed class AdminSessionTests : IAsyncLifetime
         Assert.Equal(AdminState.MustChangePassword, admin.State);
     }
 
+    [Fact]
+    public async Task ChangePassword_Conflict_SaysItWasNotSavedAndToSignInAgain()
+    {
+        ISocketSession session = this.QueueSignIn(["*"], mustChange: true);
+        _ = session.DeviceSessions.ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(OpStatus.Conflict);
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        _ = await admin.SignInAsync("acme", "o@acme.vn", "temp", remember: true);
+        ChangePasswordScreen screen = new(admin) { CurrentPassword = "temp", NewPassword = "new-pass", Confirm = "new-pass" };
+
+        bool ok = await screen.SubmitAsync();
+
+        Assert.False(ok);
+        Assert.Equal("ChangePassword_Error_Conflict", screen.ErrorKey);
+    }
+
     [Theory]
     [InlineData(ProtocolReason.UNAUTHENTICATED, true)]
     [InlineData(ProtocolReason.FORBIDDEN, true)]

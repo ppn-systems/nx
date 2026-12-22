@@ -12,7 +12,6 @@ using Nalix.Runtime.Extensions;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Identity.Roles.S2C;
 using Nx.Contracts.Identity.Sessions;
-using Nx.Contracts.Identity.Sessions.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Session;
@@ -41,6 +40,8 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
         SessionRevokeReason reason,
         CancellationToken ct = default)
     {
+        // Recorded before the lookup: a connection that is not bound yet reads this when it binds.
+        _registry.RecordRevocation(organizationId, memberId, sessionId, reason);
         IReadOnlyList<IConnection> connections = _registry.FindConnectionsByDeviceSession(organizationId, memberId, sessionId);
         return this.NotifyAndDisconnectAsync(organizationId, connections, sessionId, reason, ct);
     }
@@ -51,6 +52,7 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
         SessionRevokeReason reason,
         CancellationToken ct = default)
     {
+        _registry.RecordRevocation(organizationId, memberId, DeviceSessionId.Empty, reason);
         IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
         return this.NotifyAndDisconnectAsync(organizationId, connections, DeviceSessionId.Empty, reason, ct);
     }
@@ -68,7 +70,7 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
     {
         ArgumentNullException.ThrowIfNull(permissions);
 
-        _registry.UpdateMemberPermissions(organizationId, memberId, permissions);
+        _registry.UpdateMemberPermissions(organizationId, memberId, permissions, permissionEpoch);
         IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
         string[] roleSlugs = [.. permissions.RoleSlugs];
         string[] effectivePermissions = [.. permissions.FlattenedPermissions];
@@ -123,17 +125,14 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
 
             try
             {
-                using PacketScope<SessionRevokedEvent> lease = PacketFactory<SessionRevokedEvent>.Acquire();
-                lease.Value.DeviceSessionId = sessionId.Value;
-                lease.Value.Reason = reason;
-                await connection.SendAsync(lease.Value, true, ct).ConfigureAwait(false);
+                await SessionRevokedNotice.SendAsync(connection, sessionId, reason, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 _failures.Report(RealtimeOperation.SessionRevoked, organizationId, ex);
             }
 
-            connection.Disconnect("session revoked");
+            connection.Disconnect(SessionRevokedNotice.CloseReason);
         }
     }
 }

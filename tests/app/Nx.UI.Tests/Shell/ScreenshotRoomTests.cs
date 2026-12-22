@@ -38,10 +38,10 @@ public sealed class ScreenshotRoomTests
         capture.Finish();
         await capturing.ConfigureAwait(true);
 
-        Assert.Empty(workspace.MessageComposer.PendingAttachments);
+        Assert.Empty(workspace.MessageComposer.Attachments.PendingAttachments);
         Assert.True(shell.Toast.IsVisible);
         await workspace.SelectRoomAsync(first).ConfigureAwait(true);
-        _ = Assert.Single(workspace.MessageComposer.PendingAttachments);
+        _ = Assert.Single(workspace.MessageComposer.Attachments.PendingAttachments);
     });
 
     [Fact]
@@ -56,8 +56,8 @@ public sealed class ScreenshotRoomTests
         capture.Finish();
         await capturing.ConfigureAwait(true);
 
-        Assert.Empty(second.MessageComposer.PendingAttachments);
-        _ = Assert.Single(first.MessageComposer.PendingAttachments);
+        Assert.Empty(second.MessageComposer.Attachments.PendingAttachments);
+        _ = Assert.Single(first.MessageComposer.Attachments.PendingAttachments);
     });
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class ScreenshotRoomTests
         capture.Finish();
         await capturing.ConfigureAwait(true);
 
-        Assert.Empty(closed.MessageComposer.PendingAttachments);
+        Assert.Empty(closed.MessageComposer.Attachments.PendingAttachments);
         Assert.False(shell.Toast.IsVisible);
     });
 

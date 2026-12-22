@@ -148,8 +148,8 @@ public sealed class UndecodableImageTests
             try
             {
                 picker.NextImages.Add(Picked("hong.png", Junk()));
-                await vm.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                PendingAttachmentItemViewModel item = Assert.Single(vm.MessageComposer.PendingAttachments);
+                await vm.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                PendingAttachmentItemViewModel item = Assert.Single(vm.MessageComposer.Attachments.PendingAttachments);
 
                 await WaitAsync(() => Texts(view).Contains("hong.png")).ConfigureAwait(true);
 
@@ -168,7 +168,7 @@ public sealed class UndecodableImageTests
         => WithWorkspaceAsync(async (vm, picker) =>
         {
             picker.NextImages.Add(Picked("hong.png", Junk()));
-            await vm.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
             await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
             ConversationDetailsView view = new() { DataContext = vm, Width = DetailsPaneWidths.Panel };
             Window window = Show(view);

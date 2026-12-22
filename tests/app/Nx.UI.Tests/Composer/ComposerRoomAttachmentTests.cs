@@ -52,7 +52,7 @@ public sealed class ComposerRoomAttachmentTests
         await h.OpenAsync(s_customer).ConfigureAwait(true);
 
         Assert.Empty(h.Tray);
-        Assert.False(h.Vm.MessageComposer.HasPendingAttachment);
+        Assert.False(h.Vm.MessageComposer.Attachments.HasPendingAttachment);
         Assert.False(h.Vm.MessageComposer.CanSendMessage);
 
         await h.OpenAsync(s_internal).ConfigureAwait(true);
@@ -417,7 +417,7 @@ public sealed class ComposerRoomAttachmentTests
 
         public ConversationRoomItem CustomerRoom { get; }
 
-        public IEnumerable<string> Tray => this.Vm.MessageComposer.PendingAttachments.Select(a => a.FileName);
+        public IEnumerable<string> Tray => this.Vm.MessageComposer.Attachments.PendingAttachments.Select(a => a.FileName);
 
         public Task OpenAsync(Guid roomId) => this.Vm.SelectRoomAsync(roomId);
 
@@ -425,7 +425,7 @@ public sealed class ComposerRoomAttachmentTests
         {
             _picker.NextFiles.Clear();
             _picker.NextFiles.Add(Media(name, "application/pdf"));
-            await this.Vm.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await this.Vm.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
         }
 
         public Task Start(Source source, string name, string contentType)
@@ -440,11 +440,11 @@ public sealed class ComposerRoomAttachmentTests
             _captured = file;
             return source switch
             {
-                Source.Image => this.Vm.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null),
-                Source.File => this.Vm.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null),
-                Source.Folder => this.Vm.MessageComposer.PickAndSendFolderCommand.ExecuteAsync(null),
-                Source.Paste => this.Vm.MessageComposer.TryPasteMediaFromClipboardAsync(),
-                Source.Capture => this.Vm.MessageComposer.SelectAndCaptureScreenCommand.ExecuteAsync(true),
+                Source.Image => this.Vm.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null),
+                Source.File => this.Vm.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null),
+                Source.Folder => this.Vm.MessageComposer.Attachments.PickAndSendFolderCommand.ExecuteAsync(null),
+                Source.Paste => this.Vm.MessageComposer.Attachments.TryPasteMediaFromClipboardAsync(),
+                Source.Capture => this.Vm.MessageComposer.Attachments.SelectAndCaptureScreenCommand.ExecuteAsync(true),
                 _ => throw new ArgumentOutOfRangeException(nameof(source)),
             };
         }
@@ -484,7 +484,7 @@ public sealed class ComposerRoomAttachmentTests
 
         private async Task CaptureAsync(bool includeWindow)
         {
-            Func<ChatAttachmentPreview, PickedMediaFile?, bool> attach = this.Vm.MessageComposer.PrepareScreenshotAttachment();
+            Func<ChatAttachmentPreview, PickedMediaFile?, bool> attach = this.Vm.MessageComposer.Attachments.PrepareScreenshotAttachment();
             await _gate.Task.ConfigureAwait(true);
             PickedMediaFile file = _captured!;
             _ = attach(

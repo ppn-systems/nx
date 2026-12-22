@@ -262,7 +262,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
 
             this.HasError = true;
             this.ErrorTitle = _loc.Get("ErrorSignInTitle");
-            this.ErrorMessage = ConnectionErrorLocalizer.DescribeSignInFailure(_loc, outcome.Failure);
+            this.ErrorMessage = ConnectionErrorLocalizer.DescribeSignInFailure(_loc, outcome);
         }
         finally
         {

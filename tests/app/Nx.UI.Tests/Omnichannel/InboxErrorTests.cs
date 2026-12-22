@@ -274,14 +274,14 @@ public sealed class InboxErrorTests
 
             if (paste)
             {
-                _ = await vm.MessageComposer.TryPasteMediaFromClipboardAsync().ConfigureAwait(true);
+                _ = await vm.MessageComposer.Attachments.TryPasteMediaFromClipboardAsync().ConfigureAwait(true);
             }
             else
             {
-                await vm.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await vm.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
             }
 
-            _ = Assert.Single(vm.MessageComposer.PendingAttachments);
+            _ = Assert.Single(vm.MessageComposer.Attachments.PendingAttachments);
             Assert.Equal(vm.L.Get("ComposerAttachmentKindNotAccepted"), vm.CustomerInfo.OmnichannelErrorText);
         }
     }
@@ -499,7 +499,7 @@ public sealed class InboxErrorTests
                 case Writer.Unread:
                 case Writer.Load:
                 default:
-                    return this.AttachLateAsync(this.Vm.MessageComposer.PrepareScreenshotAttachment());
+                    return this.AttachLateAsync(this.Vm.MessageComposer.Attachments.PrepareScreenshotAttachment());
             }
         }
 
@@ -541,7 +541,7 @@ public sealed class InboxErrorTests
             switch (writer)
             {
                 case Writer.Attachment:
-                    Attach(this.Vm.MessageComposer.PrepareScreenshotAttachment(), status == OpStatus.Ok ? "image/png" : "image/webp");
+                    Attach(this.Vm.MessageComposer.Attachments.PrepareScreenshotAttachment(), status == OpStatus.Ok ? "image/png" : "image/webp");
                     break;
                 case Writer.QuickReplySave:
                     _ = this.Session.UpsertQuickReplyAsync(Arg.Any<Guid>(), Arg.Any<QuickReplyScope>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())

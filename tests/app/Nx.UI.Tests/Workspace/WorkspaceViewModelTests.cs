@@ -77,10 +77,10 @@ public sealed class WorkspaceViewModelTests
                 Assert.True(vm.MessageComposer.IsComposerVisible);
 
                 vm.MessageComposer.ComposerText = "/chaomung";
-                Assert.True(vm.MessageComposer.HasSuggestions);
-                ComposerSuggestionItemViewModel firstSuggestion = vm.MessageComposer.Suggestions[0];
-                vm.MessageComposer.ApplySuggestionCommand.Execute(firstSuggestion);
-                Assert.False(vm.MessageComposer.HasSuggestions);
+                Assert.True(vm.MessageComposer.Autocomplete.HasSuggestions);
+                ComposerSuggestionItemViewModel firstSuggestion = vm.MessageComposer.Autocomplete.Suggestions[0];
+                vm.MessageComposer.Autocomplete.ApplySuggestionCommand.Execute(firstSuggestion);
+                Assert.False(vm.MessageComposer.Autocomplete.HasSuggestions);
                 Assert.Contains("PPN Systems", vm.MessageComposer.ComposerText, StringComparison.Ordinal);
 
                 vm.MessageComposer.SetInternalNoteModeCommand.Execute(null);

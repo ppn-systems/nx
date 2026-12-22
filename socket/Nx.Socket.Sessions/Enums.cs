@@ -56,12 +56,12 @@ public enum SessionSignInStatus
     /// <summary>Protocol version mismatch.</summary>
     UpdateRequired = 3,
 
-    /// <summary>Rate limited or temporarily unavailable.</summary>
+    /// <summary>Rate limited or temporarily unavailable; a rate limit is named by <see cref="SessionSignInResult.Failure"/>.</summary>
     ServerBusy = 4,
 }
 
 /// <summary>Result of <see cref="SessionLifecycle.SignInAsync"/>.</summary>
 /// <param name="Status">Outcome class.</param>
-/// <param name="Failure">Failure detail when rejected.</param>
+/// <param name="Failure">Failure detail when rejected, or <see cref="IdentityAuthFailure.RateLimited"/>.</param>
 /// <param name="MustChangePassword">Whether the member must change the password.</param>
 public readonly record struct SessionSignInResult(SessionSignInStatus Status, IdentityAuthFailure Failure, bool MustChangePassword);

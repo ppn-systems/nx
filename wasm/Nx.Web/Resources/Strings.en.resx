@@ -46,6 +46,7 @@
   <data name="ChangePassword_Confirm" xml:space="preserve"><value>Repeat new password</value></data>
   <data name="ChangePassword_Submit" xml:space="preserve"><value>Change password</value></data>
   <data name="ChangePassword_Error_Mismatch" xml:space="preserve"><value>The passwords do not match.</value></data>
+  <data name="ChangePassword_Error_Conflict" xml:space="preserve"><value>Your password was not saved because the account has just changed. Please sign in again.</value></data>
   <data name="Error_Network" xml:space="preserve"><value>Connection lost or the server did not answer.</value></data>
   <data name="Error_Unauthorized" xml:space="preserve"><value>The session is no longer valid.</value></data>
   <data name="Error_Forbidden" xml:space="preserve"><value>You do not have permission to do this.</value></data>

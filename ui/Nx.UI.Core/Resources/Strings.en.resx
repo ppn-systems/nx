@@ -249,6 +249,18 @@
   <data name="ErrorOrganizationSuspendedMessage" xml:space="preserve">
     <value>This organization is currently suspended.</value>
   </data>
+  <data name="ErrorSignInRateLimitedMessage" xml:space="preserve">
+    <value>Too many attempts. Please wait a while, then try again.</value>
+  </data>
+  <data name="ErrorSignInServerBusyMessage" xml:space="preserve">
+    <value>The server is busy. Please try again in a few minutes.</value>
+  </data>
+  <data name="ErrorSignInUpdateRequiredMessage" xml:space="preserve">
+    <value>This app is out of date. Please update it, then sign in again.</value>
+  </data>
+  <data name="ErrorSignInFailedMessage" xml:space="preserve">
+    <value>Could not sign you in. Please try again.</value>
+  </data>
   <data name="RailAddServerTooltip" xml:space="preserve">
     <value>Add server</value>
   </data>

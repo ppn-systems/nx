@@ -29,6 +29,7 @@ namespace Nx.Shell.Services.Connection;
 /// </summary>
 public sealed class ServerConnectionGateway : IServerConnectionGateway, ISessionRestoreGateway, IPrivacyNoticeClientSource
 {
+    private static readonly TimeSpan s_discardTimeout = TimeSpan.FromSeconds(5);
     private readonly ConcurrentDictionary<string, (IWorkspaceSession Session, SocketPrivacyNoticeClient Client)> _privacyClients = new(StringComparer.Ordinal);
     private readonly IKnownHostStore _knownHosts;
     private readonly LocalizationService _loc;
@@ -197,7 +198,14 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
             SessionPrincipal? principal = lifecycle.Principal;
             if (result.Status != SessionSignInStatus.SignedIn || principal is null)
             {
-                return new PasswordSignInOutcome(false, IdentityAuthFailure.InvalidRequest, null);
+                return new PasswordSignInOutcome(
+                    false,
+                    result.Failure,
+                    null,
+                    Connection: result.Status == SessionSignInStatus.Unreachable ? ServerProbeStatus.NetworkError
+                        : result.Status == SessionSignInStatus.UpdateRequired ? ServerProbeStatus.ProtocolVersionMismatch
+                        : null,
+                    ServerBusy: result.Status == SessionSignInStatus.ServerBusy);
             }
 
             ServerAccountDescriptor descriptor = new()
@@ -234,6 +242,8 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         }
         finally
         {
+            // Still ours here: no workspace opened, so a sign-in the server accepted must not be left behind.
+            await this.DiscardSignInAsync(lifecycle).ConfigureAwait(false);
             await DisposeAllAsync(lifecycle, session, localStore).ConfigureAwait(false);
         }
     }
@@ -336,6 +346,25 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
             && ReferenceEquals(entry.Session, session))
         {
             _ = _privacyClients.TryRemove(new KeyValuePair<string, (IWorkspaceSession Session, SocketPrivacyNoticeClient Client)>(scopeKey, entry));
+        }
+    }
+
+    // Removes the stored token and ends the server session. Does nothing when the lifecycle never signed in.
+    private async Task DiscardSignInAsync(SessionLifecycle? lifecycle)
+    {
+        if (lifecycle is null)
+        {
+            return;
+        }
+
+        using CancellationTokenSource timeout = new(s_discardTimeout, _time);
+        try
+        {
+            await lifecycle.SignOutAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // The token is already removed; the server did not answer in time.
         }
     }
 

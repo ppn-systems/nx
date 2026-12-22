@@ -220,9 +220,9 @@ public sealed class MobileZaloLayoutTests
                         Assert.NotNull(composerInput);
                         Assert.NotNull(composerInput.FindDescendantOfType<TextPresenter>());
 
-                        workspace.MessageComposer.ToggleMobileToolsCommand.Execute(null);
+                        workspace.MessageComposer.Panels.ToggleMobileToolsCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.MessageComposer.IsMobileToolsPanelVisible);
+                        Assert.True(workspace.MessageComposer.Panels.IsMobileToolsPanelVisible);
 
                         workspace.ToggleDetailsPaneCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();

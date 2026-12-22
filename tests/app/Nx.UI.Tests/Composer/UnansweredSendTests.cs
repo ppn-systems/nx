@@ -807,7 +807,7 @@ public sealed class UnansweredSendTests
                 bool picture = name.EndsWith(".png", StringComparison.Ordinal);
                 _picker.NextFiles.Clear();
                 _picker.NextFiles.Add(new PickedMediaFile { FileName = name, ContentType = picture ? "image/png" : "application/pdf", Data = new byte[bytes] });
-                await this.Vm.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await this.Vm.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
             }
         }
 
@@ -817,7 +817,7 @@ public sealed class UnansweredSendTests
             {
                 _picker.NextFiles.Clear();
                 _picker.NextFiles.Add(new PickedMediaFile { FileName = name, ContentType = "application/pdf", Data = new byte[16] });
-                await this.Vm.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await this.Vm.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
             }
         }
     }

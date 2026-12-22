@@ -148,7 +148,7 @@ public sealed class ConnectionRegistryMemberIndexTests
             0));
         EffectivePermissionSet granted = RealtimeTestKit.Permissions(organizationA, "organization.member.read");
 
-        _kit.Registry.UpdateMemberPermissions(organizationA, memberM, granted);
+        _kit.Registry.UpdateMemberPermissions(organizationA, memberM, granted, 1);
 
         Assert.Empty(_kit.Registry.FindConnectionsByMember(organizationA, memberM));
         Assert.Equal(new HashSet<ulong> { connection.Id }, Ids(_kit.Registry.FindConnectionsByMember(organizationB, memberB)));
@@ -183,7 +183,7 @@ public sealed class ConnectionRegistryMemberIndexTests
         TestConnection foreign = _kit.Connect(RealtimeIds.NewOrganization(), member);
         EffectivePermissionSet granted = RealtimeTestKit.Permissions(organization, "organization.member.read");
 
-        _kit.Registry.UpdateMemberPermissions(organization, member, granted);
+        _kit.Registry.UpdateMemberPermissions(organization, member, granted, 1);
 
         foreach (TestConnection updated in new[] { first, second })
         {

@@ -47,7 +47,7 @@ public sealed class WorkspaceFactoryTests
         WorkspaceViewModel workspace = factory.Create(session, new UserPreferences(), isCompactLayout: true);
         await using (workspace.ConfigureAwait(true))
         {
-            await workspace.MessageComposer.SelectAndCaptureScreenCommand.ExecuteAsync(false).ConfigureAwait(true);
+            await workspace.MessageComposer.Attachments.SelectAndCaptureScreenCommand.ExecuteAsync(false).ConfigureAwait(true);
 
             Assert.Same(session, workspace.Session);
             Assert.True(workspace.Navigation.IsCompactLayout);
