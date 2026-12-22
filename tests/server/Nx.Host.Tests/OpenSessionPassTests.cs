@@ -185,6 +185,44 @@ public sealed class OpenSessionPassTests
     }
 
     [Fact]
+    public async Task ConnectionSigningInWhileThePassWaitsForItsGate_IsNotClosed()
+    {
+        TestConnection connection = _kit.Connect(RealtimeIds.NewOrganization(), RealtimeIds.NewMember());
+        Assert.True(_kit.Registry.TryGetPrincipal(connection.Id, out AuthenticatedPrincipal? old));
+        Assert.True(_kit.Registry.TryGetAuthGate(connection.Id, out SemaphoreSlim? gate));
+        DeviceSessionId next = DeviceSessionId.NewVersion7();
+        IDeviceSessionStore store = Substitute.For<IDeviceSessionStore>();
+        _ = store.RenewOpenSessionsAsync(default, null!, default, default, default, default)
+            .ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<DeviceSessionId>>([]));
+
+        // A sign-in holds the gate while it replaces the principal.
+        await gate!.WaitAsync().ConfigureAwait(true);
+        Task run = this.Pass(store).RunOnceAsync();
+        Assert.False(run.IsCompleted);
+        Assert.Empty(connection.Disconnects);
+        _kit.Registry.ClearPrincipal(connection.Id);
+        _kit.Registry.BindPrincipal(connection.Connection, old! with { DeviceSessionId = next });
+        _ = gate.Release();
+        await run.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        Assert.Empty(connection.Disconnects);
+        Assert.True(_kit.Registry.TryGetPrincipal(connection.Id, out AuthenticatedPrincipal? current));
+        Assert.Equal(next, current!.DeviceSessionId);
+    }
+
+    [Fact]
+    public void ClearingThePrincipalOfAnEndedSession_LeavesAConnectionSignedInToAnother()
+    {
+        TestConnection connection = _kit.Connect(RealtimeIds.NewOrganization(), RealtimeIds.NewMember());
+        Assert.True(_kit.Registry.TryGetPrincipal(connection.Id, out AuthenticatedPrincipal? principal));
+
+        Assert.False(_kit.Registry.TryClearPrincipal(connection.Id, DeviceSessionId.NewVersion7()));
+        Assert.True(_kit.Registry.TryGetPrincipal(connection.Id, out _));
+        Assert.True(_kit.Registry.TryClearPrincipal(connection.Id, principal!.DeviceSessionId));
+        Assert.False(_kit.Registry.TryGetPrincipal(connection.Id, out _));
+    }
+
+    [Fact]
     public async Task Worker_RunsThePassOncePerInterval()
     {
         DeviceSessionRecord session = await this.SignInAsync(RealtimeIds.NewOrganization()).ConfigureAwait(true);

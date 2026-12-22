@@ -23,6 +23,7 @@ Owner decision D18: no compose or deployment file at the repository root. D8: se
 - The `Nx.Host` AOT publish job first runs `bash tests/deploy/aot-guard.test.sh`, which proves that a publish still fails on a method that can only throw. It needs clang, so `tests/deploy/run.sh` does not include it.
 - Linux test shards run integration tests (Docker is present). The Windows job runs every test project without them.
 - Each shard counts the projects that reported success and compares with its `expected` number.
+- A change to a satellite, its image, its part of the compose file, or anything that changes the Host image runs `bash tests/deploy/satellite-smoke.sh <service>`, one job per satellite: the service starts on a database migrated by `migrate-init`, stays up and stops with exit code 0, also behind an init process. A new satellite goes into the script's list, from which CI builds the matrix.
 - Two PRs that are each green can break `master` together (one adds an interface member, the other an implementer). Merge `origin/master` into the branch before the PR is opened and again before it is merged.
 
 ## Adding a project

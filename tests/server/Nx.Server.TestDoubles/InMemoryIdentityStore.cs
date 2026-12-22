@@ -479,7 +479,10 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
 
                 live.Add(sessionId);
                 DateTimeOffset renewBefore = renewIfExpiringBefore < existing.AbsoluteExpiresAt ? renewIfExpiringBefore : existing.AbsoluteExpiresAt;
-                if (existing.IdleExpiresAt < renewBefore)
+                // Once clamped to the absolute expiry only last_seen_at moves, after the same time as before.
+                bool clampedDue = existing.IdleExpiresAt >= existing.AbsoluteExpiresAt
+                    && existing.LastSeenAt < nowUtc - (newIdleExpiresAt - renewIfExpiringBefore);
+                if (existing.IdleExpiresAt < renewBefore || clampedDue)
                 {
                     _sessions[(organizationId, sessionId)] = existing with
                     {

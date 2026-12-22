@@ -108,15 +108,25 @@ internal static class DeviceSessionSql
         WHERE organization_id = $1 AND id = $2 AND revoked_at IS NULL;
         """;
 
-    // The update re-checks each row after waiting for its lock, so a revocation or resume that commits first wins.
+    // Every statement that changes several device_session rows first locks them in id order, so two of them cannot deadlock.
+    // The lock re-checks each row after waiting for it, so a revocation or resume that commits first wins.
+    // $4 - $5 is the time between two writes; it also paces last_seen_at once the idle expiry can move no further.
     public const string RenewOpenSessions =
         """
-        WITH renewed AS (
-            UPDATE device_session
-            SET last_seen_at = $3, idle_expires_at = LEAST($4::timestamptz, absolute_expires_at)
+        WITH due AS MATERIALIZED (
+            SELECT id
+            FROM device_session
             WHERE organization_id = $1 AND id = ANY($2::uuid[])
               AND revoked_at IS NULL AND idle_expires_at > $3 AND absolute_expires_at > $3
-              AND idle_expires_at < LEAST($5::timestamptz, absolute_expires_at)
+              AND (idle_expires_at < LEAST($5::timestamptz, absolute_expires_at)
+                   OR (idle_expires_at >= absolute_expires_at AND last_seen_at < $3::timestamptz - ($4::timestamptz - $5::timestamptz)))
+            ORDER BY id
+            FOR NO KEY UPDATE
+        ),
+        renewed AS (
+            UPDATE device_session
+            SET last_seen_at = $3, idle_expires_at = LEAST($4::timestamptz, absolute_expires_at)
+            WHERE organization_id = $1 AND id IN (SELECT id FROM due)
         )
         SELECT id
         FROM device_session
@@ -140,17 +150,31 @@ internal static class DeviceSessionSql
 
     public const string RevokeAllMemberSessions =
         """
+        WITH locked AS MATERIALIZED (
+            SELECT id
+            FROM device_session
+            WHERE organization_id = $1 AND member_id = $2 AND revoked_at IS NULL
+            ORDER BY id
+            FOR NO KEY UPDATE
+        )
         UPDATE device_session
         SET revoked_at = $4, revoke_reason = $3, revocation_epoch = revocation_epoch + 1
-        WHERE organization_id = $1 AND member_id = $2 AND revoked_at IS NULL
+        WHERE organization_id = $1 AND id IN (SELECT id FROM locked)
         RETURNING id;
         """;
 
     public const string RevokeOtherMemberSessions =
         """
+        WITH locked AS MATERIALIZED (
+            SELECT id
+            FROM device_session
+            WHERE organization_id = $1 AND member_id = $2 AND id <> $3 AND revoked_at IS NULL
+            ORDER BY id
+            FOR NO KEY UPDATE
+        )
         UPDATE device_session
         SET revoked_at = $5, revoke_reason = $4, revocation_epoch = revocation_epoch + 1
-        WHERE organization_id = $1 AND member_id = $2 AND id <> $3 AND revoked_at IS NULL
+        WHERE organization_id = $1 AND id IN (SELECT id FROM locked)
         RETURNING id;
         """;
 

@@ -51,7 +51,7 @@ Unused private members, unused parameters and production declarations that nothi
   dotnet publish server/Nx.Host/Nx.Host.csproj -c Release -r linux-x64 --no-restore -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
   ```
 
-  A method the AOT compiler cannot compile (an endless generic expansion through an interface, a type that cannot be loaded) fails the publish with `IL1005` naming it: `Directory.Build.props` sets `IlcResilient` to `false`, because ILC's default replaces the method with a throw and succeeds. Fix the method; never turn the setting back on.
+  A method the AOT compiler cannot compile (an endless generic expansion through an interface, a type that cannot be loaded) fails the publish with `IL1005` naming it: `Directory.Build.props` sets `IlcResilient` to `false`, because ILC's default replaces the method with a throw and succeeds. Fix the method; never turn the setting back on. `IL1005` also fires when a method calls into a missing assembly or member, for example after a package version mismatch; fix the package reference or version there, not the method.
 
   CI publishes `Nx.Host`, `Nx.Sidecar`, `Nx.Connector.Zalo`, `Nx.Connector.Messenger` and `Nx.FCM`. Nothing publishes the desktop or mobile heads; say so when your change could affect their trimming.
 
