@@ -50,7 +50,7 @@ public sealed class CreateGroupModalViewModelTests
                     new ConversationMemberItem { MemberId = s_tung, DisplayName = "Nguyễn Văn Tùng" },
                 ]);
             _ = this.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
-                .Returns(_ => Task.FromResult(NewCreated()));
+                .Returns(_ => Task.FromResult<ConversationRoomItem?>(NewCreated()));
             _ = this.Session.UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, s_avatar));
             _ = this.Session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -69,7 +69,8 @@ public sealed class CreateGroupModalViewModelTests
                 {
                     this.Events.Add(this.Vm!.IsOpen ? "open-while-still-open" : "open");
                     return Task.CompletedTask;
-                });
+                },
+                static _ => Task.CompletedTask);
             this.Vm.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(CreateGroupModalViewModel.IsOpen) && !this.Vm.IsOpen)

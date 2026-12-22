@@ -375,7 +375,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<ConversationRoomItem> CreateChannelAsync(
+    public Task<ConversationRoomItem?> CreateChannelAsync(
         string name,
         string topic,
         bool isPrivate = true,
@@ -450,7 +450,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
         ];
         _members[roomId] = groupMembers;
 
-        return Task.FromResult(room);
+        return Task.FromResult<ConversationRoomItem?>(room);
     }
 
     private ConversationMemberItem? FindDirectoryMember(Guid memberId)

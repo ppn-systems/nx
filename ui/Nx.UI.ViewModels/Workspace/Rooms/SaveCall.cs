@@ -43,7 +43,7 @@ internal static class SaveCall
 
     // A cancellation and a process that can no longer be trusted go on to the fault boundary; a timed-out request that
     // surfaces as a cancellation is a failure.
-    private static bool IsFailure(Exception exception)
+    internal static bool IsFailure(Exception exception)
         => exception switch
         {
             OperationCanceledException => exception.InnerException is TimeoutException or SocketException,

@@ -2385,4 +2385,7 @@
   <data name="ToastUnexpectedFailureSubtitle" xml:space="preserve">
     <value>The action was not completed.</value>
   </data>
+  <data name="GroupMayExistNotice" xml:space="preserve">
+    <value>The server did not answer. The group may already exist; check the list before trying again.</value>
+  </data>
 </root>

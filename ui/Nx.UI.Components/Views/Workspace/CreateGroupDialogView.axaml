@@ -144,6 +144,7 @@
 
                 <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
                     <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" VerticalAlignment="Center" MaxWidth="220" />
+                    <TextBlock Text="{Binding L.GroupMayExistNotice}" IsVisible="{Binding MayAlreadyExist}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" VerticalAlignment="Center" MaxWidth="220" />
                     <TextBlock Text="{Binding SelectionLimitText}"
                                IsVisible="{Binding IsSelectionOverLimit}"
                                VerticalAlignment="Center"

@@ -14,6 +14,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
+using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -231,7 +232,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.ManagementSaved += this.ApplyRoomManagementSaved;
         this.Room.HistoryCleared += this.ApplyRoomHistoryCleared;
         this.Room.RoomLeft += this.RemoveActiveRoomFromListAsync;
-        this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync);
+        this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync, _ => this.ReloadRoomsAndContactsFromPushAsync());
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
         this.AttachSessionEvents();
     }
@@ -271,6 +272,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Intra-organization Contacts, Joined Groups, Friend Requests &amp; Group Invitations controller.</summary>
     public ContactsViewModel Contacts { get; }
+
+    /// <summary>"Messages from strangers" of this account.</summary>
+    internal StrangerMessagesSetting StrangerMessages => field ??= new StrangerMessagesSetting(_session);
 
     /// <summary>Signed-in account and server descriptor for this scope.</summary>
     public ServerAccountDescriptor Account => _session.Account;
@@ -622,6 +626,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         _cache.ClearMessages(this.Room.ActiveRoomId);
         await this.InitializeAsync(ct).ConfigureAwait(true);
+        await this.StrangerMessages.LoadAsync().ConfigureAwait(true);
 
         // Asked for by the member, unlike a reconnect: the drawer and the search of the room start over.
         this.Room.DetailsDrawer.SubPane = DetailsSubPane.Overview;
@@ -1217,6 +1222,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         IReadOnlyList<ConversationRoomItem> rooms = await _session.LoadRoomsAsync().ConfigureAwait(true);
         _cache.ReplaceMetadata(this.WithOverseenRoom(_cache.Reconcile(rooms, revision)), _cache.QuickReplies);
         await this.Contacts.RefreshAsync().ConfigureAwait(true);
+        await this.StrangerMessages.LoadAsync().ConfigureAwait(true);
     }
 
     [RelayCommand]

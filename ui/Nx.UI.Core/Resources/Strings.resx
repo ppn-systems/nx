@@ -2385,4 +2385,7 @@
   <data name="ToastUnexpectedFailureSubtitle" xml:space="preserve">
     <value>Thao tác chưa hoàn tất.</value>
   </data>
+  <data name="GroupMayExistNotice" xml:space="preserve">
+    <value>Máy chủ không phản hồi. Nhóm có thể đã được tạo, hãy kiểm tra danh sách trước khi thử lại.</value>
+  </data>
 </root>

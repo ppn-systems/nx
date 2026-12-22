@@ -56,6 +56,7 @@
                     </StackPanel>
                     <ToggleSwitch Grid.Column="2"
                                   IsChecked="{Binding AllowStrangerMessages, Mode=TwoWay}"
+                                  IsEnabled="{Binding IsStrangerMessagesKnown}"
                                   OnContent=""
                                   OffContent="" />
                 </Grid>

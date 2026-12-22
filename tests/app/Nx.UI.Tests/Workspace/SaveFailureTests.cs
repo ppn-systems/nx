@@ -11,6 +11,9 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Shell.Services.Rooms;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Chat;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -79,7 +82,7 @@ public sealed class SaveFailureTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void PermissionSwitch_ThatIsNotSaved_GoesBackAndIsSentOnce(bool timesOut)
+    public async Task PermissionSwitch_ThatIsNotSaved_GoesBackAndIsSentOnce(bool timesOut)
     {
         IWorkspaceSession session = FailingSession(timesOut);
         List<ConversationRoomItem> applied = [];
@@ -87,6 +90,7 @@ public sealed class SaveFailureTests
         vm.Load(NewRoom());
 
         vm.AllowPinMessages = true;
+        await UntilAsync(() => vm.SaveFailed).ConfigureAwait(true);
 
         Assert.False(vm.AllowPinMessages);
         Assert.True(vm.AllowSendMessages);
@@ -253,7 +257,7 @@ public sealed class SaveFailureTests
     {
         GroupHarness h = new();
         _ = h.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(NewRoom() with { RoomId = Guid.Empty }));
+            .Returns(_ => Task.FromResult<ConversationRoomItem?>(NewRoom() with { RoomId = Guid.Empty }));
         await h.FillAsync().ConfigureAwait(true);
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -311,13 +315,15 @@ public sealed class SaveFailureTests
 
         public List<ConversationRoomItem> Opened { get; } = [];
 
+        public int Reloads { get; private set; }
+
         public CreateGroupModalViewModel Vm { get; }
 
         public GroupHarness()
         {
             _ = this.Session.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).Returns([]);
             _ = this.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
-                .Returns(_ => Task.FromResult(NewRoom()));
+                .Returns(_ => Task.FromResult<ConversationRoomItem?>(NewRoom()));
             this.Vm = new CreateGroupModalViewModel(
                 this.Session,
                 new LocalizationService(),
@@ -327,6 +333,11 @@ public sealed class SaveFailureTests
                 (room, _) =>
                 {
                     this.Opened.Add(room);
+                    return Task.CompletedTask;
+                },
+                _ =>
+                {
+                    this.Reloads++;
                     return Task.CompletedTask;
                 });
         }
@@ -363,22 +374,82 @@ public sealed class SaveFailureTests
         _ = h.Session.ReceivedWithAnyArgs(1).CreateChannelAsync(default!, default!, default, default, default);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task NewGroup_ThatIsNotCreated_KeepsTheDialogOpen(bool timesOut)
+    [Fact]
+    public async Task NewGroup_ThatGetsNoAnswer_SaysItMayExistAndReloadsTheList()
     {
         GroupHarness h = new();
-        Exception failure = timesOut ? new TimeoutException() : new InvalidOperationException("refused");
         _ = h.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromException<ConversationRoomItem>(failure));
+            .Returns(_ => Task.FromException<ConversationRoomItem?>(new TimeoutException()));
         await h.FillAsync().ConfigureAwait(true);
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.True(h.Vm.IsOpen);
-        Assert.True(h.Vm.SaveFailed);
+        Assert.True(h.Vm.MayAlreadyExist);
+        Assert.False(h.Vm.SaveFailed);
+        Assert.Equal(1, h.Reloads);
         Assert.Empty(h.Opened);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NewGroup_AnsweredAfterTheDialogWasReopened_LeavesTheNewDialog(bool created)
+    {
+        GroupHarness h = new();
+        TaskCompletionSource<ConversationRoomItem?> answer = new();
+        _ = h.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
+            .Returns(answer.Task);
+        await h.FillAsync().ConfigureAwait(true);
+        Task confirm = h.Vm.ConfirmCommand.ExecuteAsync(null);
+
+        h.Vm.CloseCommand.Execute(null);
+        await h.Vm.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+        answer.SetResult(created ? NewRoom() : null);
+        await confirm.ConfigureAwait(true);
+
+        Assert.True(h.Vm.IsOpen);
+        Assert.False(h.Vm.SaveFailed);
+        Assert.Empty(h.Opened);
+        Assert.Equal(!created, h.Vm.IsLateFailureVisible);
+    }
+
+    [Fact]
+    public async Task Disappearing_AndGroupProfile_FailingAfterTheDialogClosed_StillSaySo()
+    {
+        TaskCompletionSource<bool> commit = new();
+        RoomDisappearingViewModel timer = new(new LocalizationService(), NewContext(), _ => commit.Task);
+        timer.OpenCommand.Execute(null);
+        timer.SelectCommand.Execute(86400);
+        Task first = timer.ConfirmCommand.ExecuteAsync(null);
+        timer.CloseCommand.Execute(null);
+        commit.SetResult(false);
+        await first.ConfigureAwait(true);
+
+        TaskCompletionSource<OpStatus> answer = new();
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        _ = session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(answer.Task);
+        EditRoomProfileModalViewModel profile = new(session, new LocalizationService(), NewContext(), static _ => Task.FromResult<PickedMediaFile?>(null), static (_, _) => { });
+        profile.Open(NewRoom(), null, "T", 0);
+        Task second = profile.SaveCommand.ExecuteAsync(null);
+        profile.CloseCommand.Execute(null);
+        answer.SetResult(OpStatus.Forbidden);
+        await second.ConfigureAwait(true);
+
+        Assert.True(timer.IsLateFailureVisible);
+        Assert.True(profile.IsLateFailureVisible);
+    }
+
+    [Fact]
+    public async Task RefusedGroup_IsAnsweredAsAFailureByTheSessionService()
+    {
+        IRoomSocketClient rooms = Substitute.For<IRoomSocketClient>();
+        _ = rooms.CreateChannelAsync(default, default!, default!).ReturnsForAnyArgs(
+            Task.FromResult(new OpenRoomOutcome(OpStatus.Forbidden, Guid.Empty, RoomKind.PrivateChannel, 0)));
+        RoomSyncSessionService service = new(rooms, null!, null!, null!, TimeProvider.System, null!, null!, null!);
+
+        Assert.Null(await service.CreateChannelAsync("Team", string.Empty, isPrivate: true, null, CancellationToken.None).ConfigureAwait(true));
     }
 
     [Fact]
@@ -405,6 +476,41 @@ public sealed class SaveFailureTests
             Assert.Equal(0, vm.ConversationList.Conversations.Single(c => c.RoomId == marked.RoomId).UnreadCount);
             Assert.Equal(2, vm.ConversationList.Conversations.Single(c => c.RoomId == failing.RoomId).UnreadCount);
         }
+    }
+
+    [Fact]
+    public async Task MarkAllRead_AfterNoAnswer_DoesNotWaitForEachRoomInTurn()
+    {
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        ConversationRoomItem[] rooms = [.. Enumerable.Range(1, 3).Select(_ => NewRoom() with { RoomId = Guid.CreateVersion7(), UnreadCount = 1, LastSeq = 1 })];
+        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
+        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), static () => { });
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.InitializeAsync().ConfigureAwait(true);
+            TaskCompletionSource silent = new();
+            int calls = 0;
+            _ = session.MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+                .Returns(_ => ++calls == 1 ? Task.FromException(new TimeoutException()) : silent.Task);
+
+            Task all = vm.ConversationList.MarkAllConversationsReadCommand.ExecuteAsync(null);
+            await UntilAsync(() => calls == 3).ConfigureAwait(true);
+
+            Assert.True(vm.ConversationList.MarkAllFailed);
+            silent.SetResult();
+            await all.ConfigureAwait(true);
+        }
+    }
+
+    private static async Task UntilAsync(Func<bool> condition)
+    {
+        for (int i = 0; i < 500 && !condition(); i++)
+        {
+            await Task.Delay(10).ConfigureAwait(true);
+        }
+
+        Assert.True(condition());
     }
 
     private static async Task<ProfileModalViewModel> OpenProfileAsync(Func<Guid, Task> startChat, Func<Guid, Task> addFriend)
@@ -456,27 +562,104 @@ public sealed class SaveFailureTests
         Assert.True(vm.ActionFailed);
     }
 
+    private static IWorkspaceSession StrangerSession(bool allowed, string name)
+    {
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        ServerAccountDescriptor account = session.Account with { MemberId = Guid.CreateVersion7(), OrganizationId = Guid.CreateVersion7(), ScopeKey = name };
+        _ = session.Account.Returns(account);
+        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot { AllowStrangerMessages = allowed }));
+        return session;
+    }
+
+    private static AppShellViewModel Shell()
+        => ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: new InMemoryUserPreferencesStore());
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task StrangerMessages_ThatIsNotSaved_GoesBackIsStoredAndIsSentOnce(bool timesOut)
+    public async Task StrangerMessages_ThatIsNotSaved_GoesBackAndIsSentOnce(bool timesOut)
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = StrangerSession(allowed: true, "a");
         _ = session.SetStrangerMessagingPrivacyAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(_ => Answer(timesOut));
-        InMemoryUserPreferencesStore store = new();
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: store);
+        AppShellViewModel shell = Shell();
         await using (shell.ConfigureAwait(true))
         {
             await shell.AttachSessionAsync(session).ConfigureAwait(true);
-            Assert.NotNull(shell.ActiveWorkspace);
-            Assert.True(shell.Settings.AllowStrangerMessages);
+            Assert.True(shell.Settings.IsStrangerMessagesKnown);
 
             shell.Settings.AllowStrangerMessages = false;
+            await UntilAsync(() => shell.Settings.StrangerSaveFailed).ConfigureAwait(true);
 
             Assert.True(shell.Settings.AllowStrangerMessages);
-            Assert.True(shell.Settings.StrangerSaveFailed);
-            Assert.True((await store.LoadAsync().ConfigureAwait(true)).AllowStrangerMessages);
             _ = session.ReceivedWithAnyArgs(1).SetStrangerMessagingPrivacyAsync(default, default);
+        }
+    }
+
+    [Fact]
+    public async Task StrangerMessages_FlippedTwice_SendsOneCallAtATimeAndKeepsTheLastChoice()
+    {
+        IWorkspaceSession session = StrangerSession(allowed: true, "a");
+        TaskCompletionSource<OpStatus> first = new();
+        _ = session.SetStrangerMessagingPrivacyAsync(false, Arg.Any<CancellationToken>()).Returns(first.Task);
+        _ = session.SetStrangerMessagingPrivacyAsync(true, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        AppShellViewModel shell = Shell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(session).ConfigureAwait(true);
+
+            shell.Settings.AllowStrangerMessages = false;
+            shell.Settings.AllowStrangerMessages = true;
+            _ = session.ReceivedWithAnyArgs(1).SetStrangerMessagingPrivacyAsync(default, default);
+            first.SetResult(OpStatus.Ok);
+            await UntilAsync(() => session.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == "SetStrangerMessagingPrivacyAsync") == 2).ConfigureAwait(true);
+
+            Assert.True(shell.Settings.AllowStrangerMessages);
+            Assert.False(shell.Settings.StrangerSaveFailed);
+        }
+    }
+
+    [Fact]
+    public async Task StrangerMessages_ShowTheActiveAccountAndSendOnlyToTheOneThatWasFlipped()
+    {
+        IWorkspaceSession a = StrangerSession(allowed: true, "a");
+        IWorkspaceSession b = StrangerSession(allowed: false, "b");
+        TaskCompletionSource<OpStatus> slow = new();
+        _ = a.SetStrangerMessagingPrivacyAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(slow.Task);
+        _ = b.SetStrangerMessagingPrivacyAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        AppShellViewModel shell = Shell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(a).ConfigureAwait(true);
+            shell.Settings.AllowStrangerMessages = false;
+
+            await shell.AttachSessionAsync(b).ConfigureAwait(true);
+            Assert.False(shell.Settings.AllowStrangerMessages);
+            _ = b.DidNotReceiveWithAnyArgs().SetStrangerMessagingPrivacyAsync(default, default);
+            shell.Settings.AllowStrangerMessages = true;
+            slow.SetResult(OpStatus.Forbidden);
+            await Task.Delay(50).ConfigureAwait(true);
+
+            // The refusal of A's choice never touches the switch while B is on screen.
+            Assert.True(shell.Settings.AllowStrangerMessages);
+            Assert.False(shell.Settings.StrangerSaveFailed);
+            _ = a.Received(1).SetStrangerMessagingPrivacyAsync(false, Arg.Any<CancellationToken>());
+            _ = a.DidNotReceive().SetStrangerMessagingPrivacyAsync(true, Arg.Any<CancellationToken>());
+            _ = b.Received(1).SetStrangerMessagingPrivacyAsync(true, Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Fact]
+    public async Task StrangerMessages_WhoseValueIsNotKnown_ClaimsNoneAndIsDisabled()
+    {
+        IWorkspaceSession session = StrangerSession(allowed: true, "a");
+        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+        AppShellViewModel shell = Shell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(session).ConfigureAwait(true);
+
+            Assert.False(shell.Settings.IsStrangerMessagesKnown);
+            Assert.False(shell.Settings.AllowStrangerMessages);
         }
     }
 }

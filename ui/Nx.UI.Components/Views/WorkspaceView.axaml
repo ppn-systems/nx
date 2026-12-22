@@ -170,5 +170,74 @@
                 </Button>
             </StackPanel>
         </Border>
+
+        <!-- A save failed after its dialog was closed. -->
+        <Border x:Name="GroupNotCreatedBanner"
+                IsVisible="{Binding ActiveWorkspace.CreateGroupModal.IsLateFailureVisible, FallbackValue=False}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="0,156,0,0"
+                Padding="12,6"
+                CornerRadius="12"
+                Background="{DynamicResource Nx.SurfacePill}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{Binding ActiveWorkspace.CreateGroupModal.LateFailureText}"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           MaxWidth="280"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                <Button Command="{Binding ActiveWorkspace.CreateGroupModal.DismissLateFailureCommand}"
+                        Width="24" Height="24" Padding="0" Background="Transparent">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <!-- A save failed after its dialog was closed. -->
+        <Border x:Name="GroupProfileNotSavedBanner"
+                IsVisible="{Binding ActiveWorkspace.Room.EditRoomProfileModal.IsLateFailureVisible, FallbackValue=False}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="0,196,0,0"
+                Padding="12,6"
+                CornerRadius="12"
+                Background="{DynamicResource Nx.SurfacePill}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{Binding L.SaveFailedNotice}"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           MaxWidth="280"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                <Button Command="{Binding ActiveWorkspace.Room.EditRoomProfileModal.DismissLateFailureCommand}"
+                        Width="24" Height="24" Padding="0" Background="Transparent">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <!-- A save failed after its dialog was closed. -->
+        <Border x:Name="DisappearingNotSavedBanner"
+                IsVisible="{Binding ActiveWorkspace.Room.RoomActions.Disappearing.IsLateFailureVisible, FallbackValue=False}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="0,236,0,0"
+                Padding="12,6"
+                CornerRadius="12"
+                Background="{DynamicResource Nx.SurfacePill}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{Binding L.SaveFailedNotice}"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           MaxWidth="280"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                <Button Command="{Binding ActiveWorkspace.Room.RoomActions.Disappearing.DismissLateFailureCommand}"
+                        Width="24" Height="24" Padding="0" Background="Transparent">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </Button>
+            </StackPanel>
+        </Border>
     </Grid>
 </UserControl>

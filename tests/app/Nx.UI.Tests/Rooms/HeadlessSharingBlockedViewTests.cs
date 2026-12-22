@@ -18,6 +18,8 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.Contracts.Chat.Rooms;
+using Nx.UI.ViewModels.Settings;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
@@ -26,6 +28,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms;
@@ -114,6 +117,67 @@ public sealed class HeadlessSharingBlockedViewTests
 
                 Assert.False(toggle.IsChecked);
                 Assert.True(vm.SaveFailed);
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TwoWaySwitch_WhoseCallFailsAtOnce_ShowsTheSavedValue(bool stranger)
+    {
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
+        _ = await headless.Dispatch(
+            () =>
+            {
+                object vm;
+                AppShellViewModel? shell = null;
+                string property;
+                bool saved;
+                if (stranger)
+                {
+                    IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+                    _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot { AllowStrangerMessages = true }));
+                    _ = session.SetStrangerMessagingPrivacyAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                        .Returns(Task.FromException<OpStatus>(new ObjectDisposedException("session")));
+                    shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
+                    _ = shell.AttachSessionAsync(session);
+                    Dispatcher.UIThread.RunJobs();
+                    (vm, property, saved) = (shell.Settings, nameof(SettingsViewModel.AllowStrangerMessages), true);
+                }
+                else
+                {
+                    IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+                    _ = session.UpdateRoomManagementAsync(Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+                        .Returns(Task.FromException<OpStatus>(new ObjectDisposedException("session")));
+                    FakeActiveRoomContext context = new() { ActiveRoomId = Guid.CreateVersion7() };
+                    context.ActiveRoom = new ConversationRoomItem
+                    {
+                        RoomId = context.ActiveRoomId,
+                        Section = WorkspaceSection.InternalChat,
+                        Kind = ConversationKind.PublicChannel,
+                        Title = "Team",
+                        MemberPermissions = RoomMemberPermissions.SendMessages,
+                    };
+                    RoomManagementViewModel management = new(session, context, static () => true, static _ => { }, new LocalizationService());
+                    management.Load(context.ActiveRoom);
+                    (vm, property, saved) = (management, nameof(RoomManagementViewModel.AllowPinMessages), false);
+                }
+
+                ToggleSwitch toggle = new();
+                _ = toggle.Bind(ToggleSwitch.IsCheckedProperty, new Binding(property) { Source = vm, Mode = BindingMode.TwoWay });
+                Window window = HeadlessWindows.Track(new Window { Width = 200, Height = 100, Content = toggle });
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+
+                Point centre = toggle.TranslatePoint(new Point(10, toggle.Bounds.Height / 2), window)!.Value;
+                window.MouseDown(centre, MouseButton.Left);
+                window.MouseUp(centre, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal(saved, toggle.IsChecked);
+                _ = shell?.DisposeAsync().AsTask();
                 return true;
             },
             CancellationToken.None).ConfigureAwait(true);

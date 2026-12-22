@@ -164,40 +164,55 @@ public sealed partial class ConversationListViewModel : ObservableObject
     private async Task MarkAllConversationsReadAsync(CancellationToken ct)
     {
         this.MarkAllFailed = false;
-        bool failed = false;
+        List<ConversationRoomItem> unread = [];
         for (int i = 0; i < _cache.Rooms.Count; i++)
         {
             ConversationRoomItem room = _cache.Rooms[i];
-            if (room.Section != _navigation.ActiveSection || (room.UnreadCount <= 0 && room.MentionCount <= 0))
+            if (room.Section == _navigation.ActiveSection && (room.UnreadCount > 0 || room.MentionCount > 0))
             {
-                continue;
+                unread.Add(room);
             }
-
-            if (room.LastSeq > room.LastReadSeq)
-            {
-                bool marked = await SaveCall
-                    .RunAsync(
-                        async () =>
-                        {
-                            await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true);
-                            return true;
-                        },
-                        false)
-                    .ConfigureAwait(true);
-                if (!marked)
-                {
-                    failed = true;
-                    continue;
-                }
-            }
-
-            _ = _cache.UpdateRoomReadState(
-                room.RoomId,
-                Math.Max(room.LastReadSeq, room.LastSeq),
-                0);
         }
 
-        this.MarkAllFailed = failed;
+        // After one call got no answer the rest run together, so a silent server costs one more time limit, not one per room.
+        List<Task> together = [];
+        for (int i = 0; i < unread.Count; i++)
+        {
+            if (this.MarkAllFailed)
+            {
+                together.Add(this.MarkRoomReadAsync(unread[i], ct));
+            }
+            else
+            {
+                await this.MarkRoomReadAsync(unread[i], ct).ConfigureAwait(true);
+            }
+        }
+
+        await Task.WhenAll(together).ConfigureAwait(true);
+        this.RefreshConversationList();
+    }
+
+    private async Task MarkRoomReadAsync(ConversationRoomItem room, CancellationToken ct)
+    {
+        if (room.LastSeq > room.LastReadSeq)
+        {
+            bool marked = await SaveCall
+                .RunAsync(
+                    async () =>
+                    {
+                        await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true);
+                        return true;
+                    },
+                    false)
+                .ConfigureAwait(true);
+            if (!marked)
+            {
+                this.MarkAllFailed = true;
+                return;
+            }
+        }
+
+        _ = _cache.UpdateRoomReadState(room.RoomId, Math.Max(room.LastReadSeq, room.LastSeq), 0);
         this.RefreshConversationList();
     }
 

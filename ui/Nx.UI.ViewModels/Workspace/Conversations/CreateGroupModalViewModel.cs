@@ -28,7 +28,11 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
     private readonly Action<ConversationRoomItem> _insertRoom;
     private readonly Func<ConversationRoomItem, CancellationToken, Task> _openCreatedRoom;
     private readonly List<AddMemberCandidateViewModel> _allCandidates = [];
+    private readonly Func<CancellationToken, Task> _reloadRooms;
     private PickedMediaFile? _avatarFile;
+
+    // Changes on every open and close, so a late answer never closes or edits a later dialog.
+    private int _dialog;
 
     /// <summary>Initializes a new <see cref="CreateGroupModalViewModel"/>.</summary>
     /// <param name="session">Workspace session used for the directory, group creation and avatar upload.</param>
@@ -37,14 +41,18 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
     /// <param name="pickImage">Opens the platform image picker.</param>
     /// <param name="insertRoom">Inserts the created room at the top of the room list.</param>
     /// <param name="openCreatedRoom">Navigates into the created room.</param>
+    /// <param name="reloadRooms">Reads the room list again after a creation that got no answer.</param>
     public CreateGroupModalViewModel(
         IWorkspaceSession session,
         LocalizationService localization,
         Func<Guid> selfMemberId,
         Func<CancellationToken, Task<PickedMediaFile?>> pickImage,
         Action<ConversationRoomItem> insertRoom,
-        Func<ConversationRoomItem, CancellationToken, Task> openCreatedRoom)
+        Func<ConversationRoomItem, CancellationToken, Task> openCreatedRoom,
+        Func<CancellationToken, Task> reloadRooms)
     {
+        ArgumentNullException.ThrowIfNull(reloadRooms);
+        _reloadRooms = reloadRooms;
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(selfMemberId);
@@ -69,6 +77,18 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
     /// <summary>True after the group was not created.</summary>
     [ObservableProperty]
     public partial bool SaveFailed { get; set; }
+
+    /// <summary>True after a creation got no answer: the group may exist.</summary>
+    [ObservableProperty]
+    public partial bool MayAlreadyExist { get; set; }
+
+    /// <summary>Text shown after the dialog was closed before the server said the group was not created.</summary>
+    [ObservableProperty]
+    public partial string LateFailureText { get; set; } = string.Empty;
+
+    /// <summary>True when <see cref="LateFailureText"/> has something to show.</summary>
+    [ObservableProperty]
+    public partial bool IsLateFailureVisible { get; set; }
 
     /// <summary>True after a group was created whose picture was not set; stays until dismissed.</summary>
     [ObservableProperty]
@@ -124,7 +144,10 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
         _avatarFile = null;
         this.MemberSearchQuery = string.Empty;
         this.SaveFailed = false;
+        this.MayAlreadyExist = false;
+        this.IsLateFailureVisible = false;
         this.IsAvatarNotSetNoticeVisible = false;
+        _dialog++;
         this.IsOpen = true;
 
         List<AddMemberCandidateViewModel> loaded = await MemberDirectoryPicker
@@ -189,8 +212,12 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
     private void Close()
     {
         _avatarFile = null;
+        _dialog++;
         this.IsOpen = false;
     }
+
+    [RelayCommand]
+    private void DismissLateFailure() => this.IsLateFailureVisible = false;
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ConfirmAsync(CancellationToken ct)
@@ -212,31 +239,57 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
         }
 
         this.SaveFailed = false;
-        ConversationRoomItem? created = await SaveCall
-            .RunAsync<ConversationRoomItem?>(
-                async () => await _session
-                    .CreateChannelAsync(trimmedName, trimmedTopic, isPrivate: true, initialMemberIds, ct)
-                    .ConfigureAwait(true),
-                null)
-            .ConfigureAwait(true);
-        // The session answers a refusal with a room without an id.
+        this.MayAlreadyExist = false;
+        this.IsLateFailureVisible = false;
+        int dialog = _dialog;
+        PickedMediaFile? avatar = _avatarFile;
+        ConversationRoomItem? created;
+        try
+        {
+            created = await _session
+                .CreateChannelAsync(trimmedName, trimmedTopic, isPrivate: true, initialMemberIds, ct)
+                .ConfigureAwait(true);
+        }
+        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        {
+            // No answer: the server may have created the group, and a second try would create another.
+            SaveCall.Record(ex);
+            _ = await SaveCall
+                .RunAsync(
+                    async () =>
+                    {
+                        await _reloadRooms(ct).ConfigureAwait(true);
+                        return true;
+                    },
+                    false)
+                .ConfigureAwait(true);
+            this.ReportNotCreated(dialog, mayExist: true);
+            return;
+        }
+
         if (created is null || created.RoomId == Guid.Empty)
         {
-            this.SaveFailed = true;
+            this.ReportNotCreated(dialog, mayExist: false);
             return;
         }
 
         // The group exists from here on: whatever fails next, the dialog closes so it is not created twice.
         bool avatarNotSet = false;
-        if (_avatarFile is { } avatarFile)
+        if (avatar is { } avatarFile)
         {
-            _avatarFile = null;
             (created, avatarNotSet) = await this.SetAvatarAsync(created, trimmedName, trimmedTopic, avatarFile, ct).ConfigureAwait(true);
         }
 
         _insertRoom(created);
-        this.IsOpen = false;
         this.IsAvatarNotSetNoticeVisible = avatarNotSet;
+        if (dialog != _dialog)
+        {
+            // The member moved on: the group is listed, and whatever they opened since stays.
+            return;
+        }
+
+        _avatarFile = null;
+        this.IsOpen = false;
         _ = await SaveCall
             .RunAsync(
                 async () =>
@@ -246,6 +299,19 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
                 },
                 false)
             .ConfigureAwait(true);
+    }
+
+    private void ReportNotCreated(int dialog, bool mayExist)
+    {
+        if (dialog == _dialog)
+        {
+            this.SaveFailed = !mayExist;
+            this.MayAlreadyExist = mayExist;
+            return;
+        }
+
+        this.LateFailureText = mayExist ? _loc.GroupMayExistNotice : _loc.SaveFailedNotice;
+        this.IsLateFailureVisible = true;
     }
 
     [RelayCommand]

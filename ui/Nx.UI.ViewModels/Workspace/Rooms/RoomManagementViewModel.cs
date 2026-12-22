@@ -163,41 +163,51 @@ public sealed partial class RoomManagementViewModel : ObservableObject
         Switches saved = Switches.Of(room);
         ConversationRoomItem latest = room;
         bool failed = false;
-        while (_pending[roomId] is var wanted && wanted != saved)
+        try
         {
-            int disappearingSeconds = this.ActiveOr(latest).DisappearingSeconds;
-            OpStatus status = await SaveCall.RunAsync(
-                () => _session.UpdateRoomManagementAsync(
-                    roomId,
-                    wanted.Permissions,
-                    wanted.HighlightAdminMessages,
-                    wanted.AllowNewMemberHistory,
-                    disappearingSeconds),
-                OpStatus.Unavailable).ConfigureAwait(true);
+            while (_pending[roomId] is var wanted && wanted != saved)
+            {
+                int disappearingSeconds = this.ActiveOr(latest).DisappearingSeconds;
+                OpStatus status = await SaveCall.RunAsync(
+                    () => _session.UpdateRoomManagementAsync(
+                        roomId,
+                        wanted.Permissions,
+                        wanted.HighlightAdminMessages,
+                        wanted.AllowNewMemberHistory,
+                        disappearingSeconds),
+                    OpStatus.Unavailable).ConfigureAwait(true);
 
-            if (status == OpStatus.Ok)
-            {
-                saved = wanted;
-                latest = this.ActiveOr(latest) with
+                if (status == OpStatus.Ok)
                 {
-                    MemberPermissions = wanted.Permissions,
-                    HighlightAdminMessages = wanted.HighlightAdminMessages,
-                    AllowNewMemberHistory = wanted.AllowNewMemberHistory,
-                };
-                _applyRoom(latest);
-            }
-            else if (_pending[roomId] == wanted)
-            {
-                failed = true;
-                break;
+                    saved = wanted;
+                    latest = this.ActiveOr(latest) with
+                    {
+                        MemberPermissions = wanted.Permissions,
+                        HighlightAdminMessages = wanted.HighlightAdminMessages,
+                        AllowNewMemberHistory = wanted.AllowNewMemberHistory,
+                    };
+                    _applyRoom(latest);
+                }
+                else
+                {
+                    // A call that failed at once must not put the switch back while the binding is still writing it.
+                    await Task.Yield();
+                    if (_pending[roomId] == wanted)
+                    {
+                        failed = true;
+                        break;
+                    }
+                }
             }
         }
-
-        _ = _pending.Remove(roomId);
-        if (_room.ActiveRoom?.RoomId == roomId)
+        finally
         {
-            this.Show(saved);
-            this.SaveFailed = failed;
+            _ = _pending.Remove(roomId);
+            if (_room.ActiveRoom?.RoomId == roomId)
+            {
+                this.Show(saved);
+                this.SaveFailed = failed;
+            }
         }
     }
 

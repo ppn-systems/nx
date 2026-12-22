@@ -74,6 +74,13 @@ public sealed partial class RoomDisappearingViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
 
+    /// <summary>True after a save failed although the dialog had been closed.</summary>
+    [ObservableProperty]
+    public partial bool IsLateFailureVisible { get; set; }
+
+    [RelayCommand]
+    private void DismissLateFailure() => this.IsLateFailureVisible = false;
+
     /// <summary>True after the last choice was not saved.</summary>
     [ObservableProperty]
     public partial bool SaveFailed { get; set; }
@@ -92,6 +99,7 @@ public sealed partial class RoomDisappearingViewModel : ObservableObject
         }
 
         this.SaveFailed = false;
+        this.IsLateFailureVisible = false;
         this.ApplySelection(room.DisappearingSeconds);
         _dialog++;
         this.IsOpen = true;
@@ -123,6 +131,7 @@ public sealed partial class RoomDisappearingViewModel : ObservableObject
         bool saved = await SaveCall.RunAsync(() => _commit(seconds), false).ConfigureAwait(true);
         if (dialog != _dialog)
         {
+            this.IsLateFailureVisible = !saved;
             return;
         }
 

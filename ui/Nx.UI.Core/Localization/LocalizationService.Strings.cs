@@ -1932,4 +1932,7 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized text shown when a new group has no picture because it could not be set.</summary>
     public string GroupAvatarNotSetNotice => this.Get(nameof(this.GroupAvatarNotSetNotice));
+
+    /// <summary>Gets the notice for a group creation that got no answer.</summary>
+    public string GroupMayExistNotice => this.Get(nameof(this.GroupMayExistNotice));
 }
