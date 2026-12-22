@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -30,6 +31,15 @@ internal sealed class MemberDirectoryService
     private readonly Lock _lock = new();
     private readonly HashSet<Guid> _erased = [];
 
+    // Profiles asked per refresh. The server allows 30 per 10 seconds and the profile dialog shares that limit.
+    private const int LookupsPerRefresh = 5;
+
+    // Every sender a message asked for, kept across refreshes; with the known names, what the lookups go through.
+    private readonly HashSet<Guid> _wanted = [];
+
+    // When each profile was last asked: the one that waited longest goes first.
+    private readonly Dictionary<Guid, (int Refresh, long Order)> _lookedUp = [];
+
     // Ids a listing did not have: they cause no further request until the directory is refreshed.
     private readonly HashSet<Guid> _unlisted = [];
 
@@ -42,7 +52,13 @@ internal sealed class MemberDirectoryService
 
     // A refused or failed listing is not asked again for messages until the directory is refreshed.
     private bool _failed;
-    private int _refreshes;
+    private int _refresh;
+    private int _connection;
+    private int _fetchConnection;
+    private int _lookupsLeft = LookupsPerRefresh;
+    private long _lookupOrder;
+    private HashSet<Guid>? _listed;
+    private Task _lookups = Task.CompletedTask;
     private Task _saves = Task.CompletedTask;
 
     public MemberDirectoryService(IMemberSocketClient socket, IWorkspaceSessionState state, ILocalWorkspaceStore? store = null)
@@ -132,7 +148,13 @@ internal sealed class MemberDirectoryService
     {
         lock (_lock)
         {
-            if (!_failed && this.IsUnknownLocked(memberId) && _asked.Add(memberId))
+            if (!this.IsUnknownLocked(memberId))
+            {
+                return;
+            }
+
+            _ = _wanted.Add(memberId);
+            if (!_failed && _asked.Add(memberId))
             {
                 _ = this.FetchLocked();
             }
@@ -140,7 +162,7 @@ internal sealed class MemberDirectoryService
     }
 
     /// <summary>
-    /// Wants each sender, and returns the request that may still name one of them; completed when there is none.
+    /// Wants each sender, and returns the requests that may still name one of them; completed when there are none.
     /// </summary>
     internal Task WantAll(IReadOnlyList<Guid> memberIds)
     {
@@ -153,11 +175,19 @@ internal sealed class MemberDirectoryService
                 unknown |= this.IsUnknownLocked(memberIds[i]);
             }
 
-            return unknown && _fetch is { IsCompleted: false } running ? running : Task.CompletedTask;
+            if (!unknown)
+            {
+                return Task.CompletedTask;
+            }
+
+            return _fetch is { IsCompleted: false } running ? this.SettleAsync(running) : _lookups;
         }
     }
 
-    /// <summary>Lists the directory again, in the background: names may have changed, and unknown ids get a new chance.</summary>
+    /// <summary>
+    /// Lists the directory again, in the background: names may have changed, and unknown ids get a new chance. A request
+    /// already running on this connection is joined.
+    /// </summary>
     internal void Refresh()
     {
         lock (_lock)
@@ -165,10 +195,27 @@ internal sealed class MemberDirectoryService
             _asked.Clear();
             _unlisted.Clear();
             _failed = false;
-            // A request still in flight may belong to the lost connection, so it is not joined.
-            _refreshes++;
-            _fetch = null;
+            _refresh++;
+            _lookupsLeft = LookupsPerRefresh;
             _ = this.FetchLocked();
+        }
+    }
+
+    /// <summary>The connection dropped: answers still to come from it are not used, and are not joined.</summary>
+    internal void ConnectionLost()
+    {
+        lock (_lock)
+        {
+            _connection++;
+        }
+    }
+
+    /// <summary>Completes when the requests now running are answered.</summary>
+    internal Task IdleAsync()
+    {
+        lock (_lock)
+        {
+            return _fetch is { } running ? this.SettleAsync(running) : _lookups;
         }
     }
 
@@ -231,25 +278,37 @@ internal sealed class MemberDirectoryService
     // Every caller shares the request in flight.
     private Task<bool> FetchLocked()
     {
-        if (_fetch is null or { IsCompleted: true })
+        if (_fetch is null or { IsCompleted: true } || _fetchConnection != _connection)
         {
-            _fetch = this.FetchAsync(_refreshes);
+            _fetchConnection = _connection;
+            _fetch = this.FetchAsync(_connection);
         }
 
         return _fetch;
     }
 
     // Shared by many callers, so no caller's token cancels it.
-    private async Task<bool> FetchAsync(int refreshes)
+    private async Task<bool> FetchAsync(int connection)
     {
         // Leaves the caller's lock before the socket is touched.
         await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try
         {
             (bool listed, IReadOnlyList<ConversationMemberItem> members) = await this.ListAsync(CancellationToken.None).ConfigureAwait(false);
+
+            // A remembered erasure has to be known before anything is merged or written.
+            await this.HydrateAsync().ConfigureAwait(false);
+            lock (_lock)
+            {
+                if (connection != _connection)
+                {
+                    return false;
+                }
+            }
+
             if (!listed)
             {
-                this.NoteFailure(refreshes);
+                this.NoteFailure(connection);
                 return false;
             }
 
@@ -261,14 +320,6 @@ internal sealed class MemberDirectoryService
 
             lock (_lock)
             {
-                foreach (Guid asked in _asked)
-                {
-                    if (!found.Exists(f => f.MemberId == asked))
-                    {
-                        this.NoteUnlistedLocked(asked);
-                    }
-                }
-
                 _failed = false;
 
                 // Even a directory with nobody else in it is a loaded one.
@@ -276,21 +327,124 @@ internal sealed class MemberDirectoryService
             }
 
             this.Merge(found, onlyMissing: false, persist: true);
+            lock (_lock)
+            {
+                _listed = [.. found.Select(static f => f.MemberId)];
+                if (_lookups.IsCompleted)
+                {
+                    _lookups = this.LookUpAsync(connection);
+                }
+            }
+
             return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            this.NoteFailure(refreshes);
+            this.NoteFailure(connection);
             return false;
         }
     }
 
-    // A failure from before the last refresh says nothing about the connection now.
-    private void NoteFailure(int refreshes)
+    private async Task SettleAsync(Task<bool> fetch)
+    {
+        _ = await fetch.ConfigureAwait(false);
+        Task lookups;
+        lock (_lock)
+        {
+            lookups = _lookups;
+        }
+
+        await lookups.ConfigureAwait(false);
+    }
+
+    // A listing holds active members only, and only so many: the profile says what became of the others. An erased
+    // member's profile has a blank name; anything but an answer proves nothing and ends the lookups of this refresh.
+    private async Task LookUpAsync(int connection)
+    {
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        while (true)
+        {
+            Guid memberId;
+            lock (_lock)
+            {
+                if (connection != _connection || _lookupsLeft == 0 || this.NextLookupLocked() is not { } next)
+                {
+                    return;
+                }
+
+                memberId = next;
+                _lookupsLeft--;
+                _lookedUp[memberId] = (_refresh, ++_lookupOrder);
+            }
+
+            OpStatus status;
+            MemberProfileSnapshot? profile;
+            try
+            {
+                (status, profile) = await _socket.GetMemberProfileAsync(memberId, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                status = OpStatus.Unavailable;
+                profile = null;
+            }
+
+            bool answered = status == OpStatus.NotFound || (status == OpStatus.Ok && profile is not null);
+            lock (_lock)
+            {
+                if (connection != _connection)
+                {
+                    return;
+                }
+
+                if (!answered)
+                {
+                    _lookupsLeft = 0;
+                    return;
+                }
+
+                _ = _unlisted.Add(memberId);
+            }
+
+            if (status == OpStatus.NotFound || string.IsNullOrWhiteSpace(profile!.DisplayName))
+            {
+                this.Erase(memberId);
+            }
+            else
+            {
+                this.Merge([new MemberNameEntry(memberId, profile.DisplayName, IsErased: false)], onlyMissing: false, persist: true);
+            }
+        }
+    }
+
+    private Guid? NextLookupLocked()
+    {
+        Guid? next = null;
+        long oldest = long.MaxValue;
+        foreach (Guid id in _wanted.Concat(_names?.Keys ?? []))
+        {
+            if (id == _state.Account.MemberId || _erased.Contains(id) || (_listed?.Contains(id) ?? true))
+            {
+                continue;
+            }
+
+            (int Refresh, long Order) asked = _lookedUp.GetValueOrDefault(id, (-1, 0));
+            if (asked.Refresh != _refresh && asked.Order < oldest)
+            {
+                next = id;
+                oldest = asked.Order;
+            }
+        }
+
+        return next;
+    }
+
+    // A failure of a lost connection says nothing about this one.
+    private void NoteFailure(int connection)
     {
         lock (_lock)
         {
-            _failed |= refreshes == _refreshes;
+            _failed |= connection == _connection;
         }
     }
 

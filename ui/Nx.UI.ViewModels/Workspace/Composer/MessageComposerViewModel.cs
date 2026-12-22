@@ -805,6 +805,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             this.ActiveComposerMode = ComposerMode.PublicReply;
         }
 
+        this.RefreshQuoteAuthor();
         this.ComposerPreeditText = string.Empty;
         this.ComposerSelection = null;
         this.Autocomplete.Reset(this.ComposerText);

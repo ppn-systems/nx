@@ -22,9 +22,17 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
     public ChatMessageItem WithMemberName(ChatMessageItem message)
     {
         ArgumentNullException.ThrowIfNull(message);
-        if (message.IsSystem || _channelRoomStore.Contains(message.RoomId))
+        if (message.IsSystem)
         {
             return message;
+        }
+
+        // A customer conversation keeps the names it came with, except of a colleague who was erased.
+        if (_channelRoomStore.Contains(message.RoomId))
+        {
+            return !message.IsMine && _memberDirectory.Find(message.SenderId).IsErased
+                ? message with { SenderName = _loc.Get("ErasedMemberName") }
+                : message;
         }
 
         string? name = this.Account.DisplayName;
@@ -49,6 +57,14 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
     public ConversationRoomItem WithMemberName(ConversationRoomItem room)
     {
         ArgumentNullException.ThrowIfNull(room);
+        if (room.Kind == ConversationKind.Direct
+            && room.PeerMemberId != Guid.Empty
+            && _memberDirectory.Find(room.PeerMemberId).IsErased
+            && room.Title != _loc.Get("ErasedMemberName"))
+        {
+            room = room with { Title = _loc.Get("ErasedMemberName") };
+        }
+
         Guid sender = room.LastMessageSenderId;
 
         // No sender or no prefix is a withdrawn preview: a name must not bring it back.
@@ -79,6 +95,18 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
 
         string prefix = RoomPreviewText.SenderPrefix(isMine: false, name, _loc);
         return prefix == room.LastMessageSenderPrefix ? room : room with { LastMessageSenderPrefix = prefix };
+    }
+
+    /// <inheritdoc />
+    public ConversationMemberItem WithMemberName(ConversationMemberItem member)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+
+        // A blank name is what an erasure leaves in the store.
+        bool erased = _memberDirectory.Find(member.MemberId).IsErased || string.IsNullOrWhiteSpace(member.DisplayName);
+        return erased && member.DisplayName != _loc.Get("ErasedMemberName")
+            ? member with { DisplayName = _loc.Get("ErasedMemberName") }
+            : member;
     }
 
     private void RaiseMemberNamesChanged() => this.MemberNamesChanged?.Invoke();

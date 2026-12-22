@@ -44,7 +44,8 @@ public sealed partial class SqliteLocalWorkspaceStore
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
             using SqliteCommand upsert = this.Command(
                 "INSERT INTO member_names(member_id, display_name, is_erased) VALUES($member, $name, $erased) " +
-                "ON CONFLICT(member_id) DO UPDATE SET display_name = excluded.display_name, is_erased = excluded.is_erased",
+                "ON CONFLICT(member_id) DO UPDATE SET display_name = excluded.display_name, is_erased = excluded.is_erased " +
+                "WHERE member_names.is_erased = 0 OR excluded.is_erased = 1",
                 tx);
             SqliteParameter member = upsert.Parameters.Add("$member", SqliteType.Text);
             SqliteParameter name = upsert.Parameters.Add("$name", SqliteType.Text);
@@ -55,9 +56,32 @@ public sealed partial class SqliteLocalWorkspaceStore
                 name.Value = entry.DisplayName;
                 erased.Value = entry.IsErased ? 1 : 0;
                 _ = await upsert.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+                if (entry.IsErased)
+                {
+                    await this.ScrubNameAsync(entry.MemberId, tx, workerCt).ConfigureAwait(false);
+                }
             }
 
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
         }, ct);
+    }
+
+    // Every other stored place that holds a member's name, in the transaction that records the erasure.
+    private async Task ScrubNameAsync(Guid memberId, SqliteTransaction tx, CancellationToken ct)
+    {
+        string[] statements =
+        [
+            "UPDATE members SET payload = json_set(payload, '$.DisplayName', '') WHERE member_id = $member",
+            "UPDATE messages SET payload = json_set(payload, '$.SenderName', '') WHERE json_extract(payload, '$.SenderId') = $member",
+            "UPDATE rooms SET payload = json_set(payload, '$.AssigneeName', '') " +
+            "WHERE EXISTS (SELECT 1 FROM json_each(rooms.payload, '$.AssigneeMemberIds') WHERE value = $member)",
+            "UPDATE rooms SET payload = json_set(payload, '$.Title', '') WHERE json_extract(payload, '$.PeerMemberId') = $member",
+        ];
+        foreach (string statement in statements)
+        {
+            using SqliteCommand scrub = this.Command(statement, tx);
+            _ = scrub.Parameters.AddWithValue("$member", Id(memberId));
+            _ = await scrub.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
     }
 }

@@ -50,14 +50,17 @@ public sealed class AttachmentSessionServiceTests
                 Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new SendMessageOutcome(OpStatus.Ok, s_room, clientId, Guid.CreateVersion7(), 7, 1_700_000_000_000));
 
-        ChatMessageItem sent = await f.Service.SendAsync(s_room, clientId, ContactAndManagementBehaviourTests.File("a.txt", "text/plain"), " cap ", null, default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.SendAsync(s_room, clientId, ContactAndManagementBehaviourTests.File("a.txt", "text/plain"), " cap ", new QuoteReplyPreview(Guid.CreateVersion7(), "Lan", "noi dung"), default).ConfigureAwait(true);
 
         Assert.Equal(objectId, sent.Attachment!.ObjectId);
         Assert.Equal("cap", sent.Body);
         Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
         _ = await f.Socket.Storage.Received(1).RequestObjectUploadAsync(StorageObjectPurpose.ChatAttachment, s_room, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await f.Socket.Messages.Received(1).SendMessageAsync(s_room, clientId, "cap", null, null, false, objectId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Messages.Received(1).SendMessageAsync(s_room, clientId, "cap", Arg.Any<Guid?>(), null, false, objectId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await f.Socket.ChannelMessages.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default).ConfigureAwait(true);
+
+        // Sending into an internal room writes no row, so no quoted name reaches the store.
+        Assert.Empty(await f.Store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true));
     }
 
     [Fact]

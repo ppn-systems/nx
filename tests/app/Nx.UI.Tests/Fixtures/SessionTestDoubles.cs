@@ -76,6 +76,8 @@ internal sealed class CountingSynchronizationContext : SynchronizationContext
 /// <summary>Mutable stand-in for the session state the collaborators read live.</summary>
 internal sealed class FakeWorkspaceSessionState : IWorkspaceSessionState
 {
+    public string QuoteAuthorFallback => "quoted";
+
     public ServerAccountDescriptor Account { get; set; } = SessionHarness.NewAccount();
 
     public OmnichannelPermissionSet OmnichannelPermissions { get; set; } = OmnichannelPermissionSet.Empty;

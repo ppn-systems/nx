@@ -52,6 +52,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly RoomMuteCoordinator _muteCoordinator;
     private readonly RoomDraftStore _draftStore = new();
     private bool _disposed;
+    private readonly Func<ConversationMemberItem, ConversationMemberItem>? _memberName;
 
     /// <summary>Initializes a new <see cref="WorkspaceViewModel"/>.</summary>
     public WorkspaceViewModel(
@@ -91,6 +92,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         {
             _cache.Name = names.WithMemberName;
             _cache.RoomList.Name = names.WithMemberName;
+            _memberName = names.WithMemberName;
             names.MemberNamesChanged += this.OnSessionMemberNamesChanged;
         }
 
@@ -779,6 +781,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         this.MessageTimeline.RebuildTimeline(room);
         this.MessageTimeline.RequestScrollToBottom();
+        this.MessageComposer.RefreshQuoteAuthor();
         await this.RefreshRoomDetailsAsync(room, members, reload: false, ct).ConfigureAwait(true);
 
         await this.MessageTimeline.MarkRoomReadIfNeededAsync(room, ct).ConfigureAwait(true);
@@ -1624,6 +1627,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 return;
             }
 
+            this.ApplyNamesToOpenMembers();
             IReadOnlyList<Guid> changed = _cache.ApplyMemberNames();
             if (changed.Count == 0)
             {
@@ -1639,6 +1643,23 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
             this.RefreshConversationList();
         });
+
+    // The member list that is open follows an erasure.
+    private void ApplyNamesToOpenMembers()
+    {
+        if (_memberName is not { } name)
+        {
+            return;
+        }
+
+        IReadOnlyList<ConversationMemberItem> held = _cache.ActiveMembers;
+        ConversationMemberItem[] named = [.. held.Select(name)];
+        if (named.Where((member, i) => !ReferenceEquals(member, held[i])).Any())
+        {
+            _cache.SetActiveMembers(named);
+            this.Room.RoomMembers.Rebuild(named, this.Room.CanManageActiveRoom);
+        }
+    }
 
     private void OnSessionMessageReceived(ChatMessageItem message)
         => _dispatcher.Post(() =>

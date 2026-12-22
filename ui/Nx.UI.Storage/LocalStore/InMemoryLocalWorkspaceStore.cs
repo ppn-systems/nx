@@ -332,7 +332,8 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
         ArgumentNullException.ThrowIfNull(members);
         lock (_lock)
         {
-            _members[roomId] = [.. LastOccurrenceWins.Collapse(members, static m => m.MemberId).Select(static m => m with { AvatarBytes = null })];
+            _members[roomId] = [.. LastOccurrenceWins.Collapse(members, static m => m.MemberId)
+                .Select(m => m with { AvatarBytes = null, DisplayName = this.IsErasedCore(m.MemberId) ? string.Empty : m.DisplayName })];
         }
 
         return Task.CompletedTask;
@@ -355,7 +356,15 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
         {
             foreach (MemberNameEntry entry in names)
             {
-                _memberNames[entry.MemberId] = entry;
+                if (entry.IsErased || !this.IsErasedCore(entry.MemberId))
+                {
+                    _memberNames[entry.MemberId] = entry;
+                }
+
+                if (entry.IsErased)
+                {
+                    this.ScrubNameCore(entry.MemberId);
+                }
             }
         }
 
@@ -489,6 +498,41 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
         _ = _members.Remove(roomId);
         _ = _modSeq.Remove(roomId);
         _ = _drafts.Remove(roomId);
+    }
+
+    private bool IsErasedCore(Guid memberId) => _memberNames.TryGetValue(memberId, out MemberNameEntry? entry) && entry.IsErased;
+
+    // Every other stored place that holds a member's name.
+    private void ScrubNameCore(Guid memberId)
+    {
+        foreach (List<ConversationMemberItem> list in _members.Values)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].MemberId == memberId)
+                {
+                    list[i] = list[i] with { DisplayName = string.Empty };
+                }
+            }
+        }
+
+        foreach (Dictionary<Guid, StoredMessage> rows in _messages.Values)
+        {
+            foreach ((Guid id, StoredMessage row) in rows.Where(r => r.Value.Message.SenderId == memberId).ToList())
+            {
+                rows[id] = row with { Message = row.Message with { SenderName = string.Empty } };
+            }
+        }
+
+        foreach ((Guid id, ConversationRoomItem room) in _rooms.ToList())
+        {
+            ConversationRoomItem next = room.AssigneeMemberIds.Contains(memberId) ? room with { AssigneeName = string.Empty } : room;
+            next = next.PeerMemberId == memberId ? next with { Title = string.Empty } : next;
+            if (!ReferenceEquals(next, room))
+            {
+                _rooms[id] = next;
+            }
+        }
     }
 
     private void UpsertCore(Guid roomId, IReadOnlyList<StoredMessage> messages)

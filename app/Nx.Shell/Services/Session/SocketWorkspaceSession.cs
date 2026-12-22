@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -201,6 +202,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     public bool IsRoomKindKnown(Guid roomId)
         => _channelRoomStore.Contains(roomId) || _roomSync.IsInternalRoom(roomId);
 
+    string IWorkspaceSessionState.QuoteAuthorFallback => this.QuoteAuthorFallback;
+
+    private string QuoteAuthorFallback => _loc.Get("QuoteOriginalAuthorFallback");
+
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
     {
@@ -240,7 +245,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     {
         IReadOnlyList<ConversationMemberItem> members = await _roomSync.LoadMembersAsync(roomId, ct).ConfigureAwait(false);
         _memberDirectory.Learn(members, onlyMissing: true);
-        return members;
+        return [.. members.Select(this.WithMemberName)];
     }
 
     /// <inheritdoc />

@@ -24,4 +24,8 @@ public interface IMemberNameWorkspaceSession
     /// </summary>
     /// <param name="room">The room.</param>
     ConversationRoomItem WithMemberName(ConversationRoomItem room);
+
+    /// <summary><paramref name="member"/>, under the erased label when the member was erased.</summary>
+    /// <param name="member">The member of a room.</param>
+    ConversationMemberItem WithMemberName(ConversationMemberItem member);
 }

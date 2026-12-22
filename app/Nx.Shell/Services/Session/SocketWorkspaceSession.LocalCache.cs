@@ -3,8 +3,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Shell.Services.Composer;
 using Nx.Shell.Services.Rooms;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
@@ -35,7 +37,8 @@ public sealed partial class SocketWorkspaceSession : ILocalCacheWorkspaceSession
     {
         IReadOnlyList<ConversationMemberItem> members = await _store.LoadMembersAsync(roomId, ct).ConfigureAwait(false);
         _memberDirectory.Learn(members, onlyMissing: true);
-        return members;
+        await _memberDirectory.HydrateAsync().WaitAsync(ct).ConfigureAwait(false);
+        return [.. members.Select(this.WithMemberName)];
     }
 
     /// <inheritdoc />
@@ -48,7 +51,10 @@ public sealed partial class SocketWorkspaceSession : ILocalCacheWorkspaceSession
 
     /// <inheritdoc />
     public Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default)
-        => _store.SaveDraftAsync(roomId, draft, ct);
+        => _store.SaveDraftAsync(
+            roomId,
+            draft is null || _channelRoomStore.Contains(roomId) ? draft : draft with { QuoteReply = StoredQuote.Neutral(draft.QuoteReply, this.QuoteAuthorFallback) },
+            ct);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<KeptMessage>> LoadKeptMessagesAsync(CancellationToken ct = default)
@@ -56,7 +62,18 @@ public sealed partial class SocketWorkspaceSession : ILocalCacheWorkspaceSession
 
     /// <inheritdoc />
     public Task SaveKeptMessageAsync(KeptMessage kept, CancellationToken ct = default)
-        => _store.SaveKeptMessageAsync(kept, ct);
+    {
+        ArgumentNullException.ThrowIfNull(kept);
+        return _store.SaveKeptMessageAsync(
+            _channelRoomStore.Contains(kept.Message.RoomId)
+                ? kept
+                : kept with
+                {
+                    Message = kept.Message with { Quote = StoredQuote.Neutral(kept.Message.Quote, this.QuoteAuthorFallback) },
+                    Row = kept.Row with { QuoteReply = StoredQuote.Neutral(kept.Row.QuoteReply, this.QuoteAuthorFallback) },
+                },
+            ct);
+    }
 
     /// <inheritdoc />
     public Task RemoveKeptMessageAsync(Guid roomId, Guid clientMessageId, CancellationToken ct = default)
