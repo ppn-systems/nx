@@ -1,0 +1,199 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
+             x:Class="Nx.UI.Components.Views.Details.AssigneeSectionView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border Background="{DynamicResource Nx.SidebarBg}">
+        <StackPanel>
+            <details:SectionHeaderButton Command="{Binding Room.DetailsDrawer.ToggleAssigneeCommand}"
+                                         Title="{Binding L.DetailsAssigneeHeader}"
+                                         IsExpanded="{Binding Room.DetailsDrawer.IsAssigneeExpanded}" />
+
+            <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsAssigneeExpanded}" Margin="14,0,14,12" Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding L.OmnichannelUnassignedLabel}"
+                               IsVisible="{Binding !CustomerInfo.OmnichannelAssignment.HasAssignee}"
+                               FontSize="12"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <Button Grid.Column="1"
+                            Command="{Binding CustomerInfo.OmnichannelAssignment.AssignToMeCommand}"
+                            IsVisible="{Binding CustomerInfo.OmnichannelAssignment.CanAssignToSelf}"
+                            Padding="6,3"
+                            Margin="0,0,6,0"
+                            CornerRadius="6"
+                            Background="Transparent">
+                        <TextBlock Text="{Binding L.OmnichannelAssignToMeButton}"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Nx.Accent}" />
+                    </Button>
+                    <Button Grid.Column="2"
+                            IsVisible="{Binding CustomerInfo.OmnichannelAssignment.CanAssignActiveRoom}"
+                            Padding="9,4"
+                            CornerRadius="6"
+                            Background="{DynamicResource Nx.SurfacePill}">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="11" Height="11" Foreground="{DynamicResource Nx.Accent}" />
+                            <TextBlock Text="{Binding L.OmnichannelAssignButton}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight"
+                                    FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                                <Border Width="264"
+                                        Margin="4"
+                                        Background="{DynamicResource Nx.SidebarBg}"
+                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                        BorderThickness="1"
+                                        CornerRadius="12"
+                                        Padding="8"
+                                        BoxShadow="0 12 32 0 #66000000">
+                                    <StackPanel Spacing="6">
+                                        <Border Background="{DynamicResource Nx.Surface}"
+                                                BorderBrush="{DynamicResource Nx.Border}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="8,4">
+                                            <Grid ColumnDefinitions="Auto,6,*">
+                                                <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Search}" Width="12" Height="12" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                <TextBox Grid.Column="2"
+                                                         Text="{Binding CustomerInfo.OmnichannelAssignment.SearchQuery, Mode=TwoWay}"
+                                                         PlaceholderText="{Binding L.OmnichannelAssigneeSearchPlaceholder}"
+                                                         Background="Transparent"
+                                                         BorderThickness="0"
+                                                         FontSize="12"
+                                                         Padding="0,3"
+                                                         Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            </Grid>
+                                        </Border>
+
+                                        <ScrollViewer MaxHeight="220">
+                                            <ItemsControl ItemsSource="{Binding CustomerInfo.OmnichannelAssignment.Candidates}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="omnichannel:OmnichannelAssigneeOptionViewModel">
+                                                        <Button Command="{Binding SelectCommand}"
+                                                                HorizontalAlignment="Stretch"
+                                                                HorizontalContentAlignment="Stretch"
+                                                                Padding="8,6"
+                                                                Margin="0,1"
+                                                                CornerRadius="8"
+                                                                Background="Transparent">
+                                                            <Grid ColumnDefinitions="Auto,8,*,Auto">
+                                                                <controls:AvatarBadgeControl Grid.Column="0"
+                                                                                             Initials="{Binding Initials}"
+                                                                                             ColorIndex="{Binding ColorIndex}"
+                                                                                             IsOnline="{Binding IsOnline}"
+                                                                                             AvatarSize="28"
+                                                                                             InitialsFontSize="10" />
+                                                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                                                                    <TextBlock Text="{Binding DisplayName}"
+                                                                               FontSize="12.5"
+                                                                               FontWeight="SemiBold"
+                                                                               TextTrimming="CharacterEllipsis"
+                                                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                                    <TextBlock Text="{Binding RoleLabel}"
+                                                                               FontSize="10.5"
+                                                                               TextTrimming="CharacterEllipsis"
+                                                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                </StackPanel>
+                                                                <PathIcon Grid.Column="3"
+                                                                          Data="{DynamicResource Nx.Icon.Check}"
+                                                                          IsVisible="{Binding IsSelected}"
+                                                                          Width="13"
+                                                                          Height="13"
+                                                                          VerticalAlignment="Center"
+                                                                          Foreground="{DynamicResource Nx.Accent}" />
+                                                            </Grid>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+
+                                        <Border BorderBrush="{DynamicResource Nx.Border}"
+                                                BorderThickness="0,1,0,0"
+                                                Padding="0,4,0,0">
+                                            <Border.IsVisible>
+                                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                    <Binding Path="CustomerInfo.OmnichannelAssignment.HasAssignee" />
+                                                    <Binding Path="CustomerInfo.OmnichannelAssignment.CanAssignActiveRoom" />
+                                                </MultiBinding>
+                                            </Border.IsVisible>
+                                            <Button Command="{Binding CustomerInfo.OmnichannelAssignment.UnassignAllCommand}"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Left"
+                                                    Padding="8,6"
+                                                    CornerRadius="7"
+                                                    Background="Transparent">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.Danger}" />
+                                                    <TextBlock Text="{Binding L.OmnichannelUnassignAllButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Danger}" />
+                                                </StackPanel>
+                                            </Button>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </Grid>
+
+                <!-- Compact layout: this pane covers the conversation and its error line -->
+                <TextBlock Text="{Binding CustomerInfo.CompactAssignmentErrorText}"
+                           IsVisible="{Binding CustomerInfo.HasCompactAssignmentError}"
+                           AutomationProperties.LiveSetting="Polite"
+                           TextWrapping="Wrap"
+                           FontSize="11.5"
+                           Foreground="{DynamicResource Nx.Danger}" />
+
+                <ItemsControl ItemsSource="{Binding CustomerInfo.OmnichannelAssignment.AssignedAgents}"
+                              IsVisible="{Binding CustomerInfo.OmnichannelAssignment.HasAssignee}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="omnichannel:OmnichannelAssignedAgentItemViewModel">
+                            <Border Background="{DynamicResource Nx.Surface}"
+                                    BorderBrush="{DynamicResource Nx.Border}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="10,7"
+                                    Margin="0,0,0,5">
+                                <Grid ColumnDefinitions="Auto,10,*,Auto">
+                                    <controls:AvatarBadgeControl Grid.Column="0"
+                                                                 Initials="{Binding Initials}"
+                                                                 ColorIndex="{Binding ColorIndex}"
+                                                                 IsOnline="{Binding IsOnline}"
+                                                                 AvatarSize="30"
+                                                                 InitialsFontSize="11" />
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                                        <TextBlock Text="{Binding DisplayName}"
+                                                   FontSize="12.5"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <TextBlock Text="{Binding StatusOrRoleText}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="3"
+                                            Command="{Binding RemoveCommand}"
+                                            ToolTip.Tip="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.OmnichannelRemoveAssigneeTooltip}"
+                                            Width="24"
+                                            Height="24"
+                                            Padding="0"
+                                            CornerRadius="999"
+                                            VerticalAlignment="Center"
+                                            Background="Transparent">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="10" Height="10" Foreground="{DynamicResource Nx.TextMuted}" />
+                                    </Button>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

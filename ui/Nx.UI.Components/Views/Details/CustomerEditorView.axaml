@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Details.CustomerEditorView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border Background="{DynamicResource Nx.Surface}"
+            BorderBrush="{DynamicResource Nx.BorderStrong}"
+            BorderThickness="1"
+            CornerRadius="10"
+            Padding="10"
+            Margin="0,4,0,0">
+        <StackPanel Spacing="8">
+            <TextBox Text="{Binding CustomerInfo.EditCustomerNameInput, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.ContactDisplayName}"
+                     PlaceholderText="{Binding L.OmnichannelCustomerNamePlaceholder}"
+                     FontSize="12.5"
+                     Padding="8,6" />
+            <TextBox Text="{Binding CustomerInfo.EditCustomerHandleInput, Mode=TwoWay}"
+                     PlaceholderText="{Binding L.OmnichannelCustomerHandlePlaceholder}"
+                     AutomationProperties.Name="{Binding L.OmnichannelCustomerHandlePlaceholder}"
+                     FontSize="12.5"
+                     Padding="8,6" />
+            <TextBlock Text="{Binding CustomerInfo.ContactErrorText}"
+                       IsVisible="{Binding CustomerInfo.HasContactError}"
+                       AutomationProperties.LiveSetting="Polite"
+                       TextWrapping="Wrap"
+                       FontSize="11.5"
+                       Foreground="{DynamicResource Nx.Danger}" />
+            <Grid ColumnDefinitions="*,6,*">
+                <Button Grid.Column="0"
+                        Command="{Binding CustomerInfo.CancelEditCustomerInfoCommand}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Padding="8,6"
+                        CornerRadius="6"
+                        Background="{DynamicResource Nx.SurfacePill}">
+                    <TextBlock Text="{Binding L.CancelButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </Button>
+                <Button Grid.Column="2"
+                        Command="{Binding CustomerInfo.SaveCustomerInfoCommand}"
+                        IsEnabled="{Binding CustomerInfo.CanSaveCustomerInfo}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Padding="8,6"
+                        CornerRadius="6"
+                        Background="{DynamicResource Nx.Accent}">
+                    <TextBlock Text="{Binding L.SaveLabelButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                </Button>
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

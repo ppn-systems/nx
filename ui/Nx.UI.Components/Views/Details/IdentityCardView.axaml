@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
+             x:Class="Nx.UI.Components.Views.Details.IdentityCardView"
+             x:DataType="vm:WorkspaceViewModel">
+    <!-- Identity Header + Quick Actions (+ Omnichannel section) -->
+    <Border Background="{DynamicResource Nx.SidebarBg}" Padding="14,14,14,12">
+        <StackPanel Spacing="14">
+            <!-- Identity Header -->
+            <StackPanel HorizontalAlignment="Center" Spacing="8">
+                <controls:AvatarBadgeControl Initials="{Binding Room.ActiveRoomInitials}"
+                                             ColorIndex="{Binding Room.ActiveRoomColorIndex}"
+                                             ImageBytes="{Binding Room.ActiveRoomAvatarBytes}"
+                                             IsOnline="{Binding Room.ActiveRoomIsOnline}"
+                                             ChannelBadgeText="{Binding Room.ActiveRoomChannelBadge}"
+                                             AvatarSize="64"
+                                             InitialsFontSize="21"
+                                             HorizontalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
+                    <TextBlock Text="{Binding Room.ActiveRoomTitle}"
+                               FontSize="15.5"
+                               FontWeight="Bold"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <Button Command="{Binding HeaderEditOrProfileCommand}"
+                            IsVisible="{Binding Room.CanEditActiveRoomInfo}"
+                            Width="24"
+                            Height="24"
+                            Padding="0"
+                            CornerRadius="6"
+                            Background="Transparent">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Edit}"
+                                  Width="12"
+                                  Height="12"
+                                  Foreground="{DynamicResource Nx.TextMuted}" />
+                    </Button>
+                </StackPanel>
+
+                <!-- Inline Customer Name & Handle Editor (Omnichannel) -->
+                <details:CustomerEditorView IsVisible="{Binding CustomerInfo.IsEditingCustomerInfo}" />
+
+                <!-- Merge customers (Omnichannel): the open customer is the survivor -->
+                <details:CustomerMergeView IsVisible="{Binding Room.IsOmnichannelRoom}" />
+            </StackPanel>
+
+            <!-- Omnichannel Quick Actions Bar (Mute, Pin, Search) -->
+            <details:OmnichannelQuickActionsView IsVisible="{Binding Room.IsOmnichannelRoom}" />
+            <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.MuteModal.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
+            <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
+
+            <!-- Time left to reply, on a platform with a reply window -->
+            <details:ReplyWindowView IsVisible="{Binding CustomerInfo.ReplyWindow.HasTimeLeft}" />
+
+            <!-- Quick Actions Bar (Search, View Profile on 1-1, Mute, Pin, Add/Manage/Create) -->
+            <details:RoomQuickActionsView IsVisible="{Binding !Room.IsOmnichannelRoom}" />
+            <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.MuteModal.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
+            <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
+        </StackPanel>
+    </Border>
+</UserControl>
