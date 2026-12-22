@@ -47,6 +47,9 @@ public sealed class MediaDiskCache
 
     /// <summary>What <see cref="Contains"/> answers from. An id that is not listed is looked up on disk once.</summary>
     private readonly ConcurrentDictionary<Guid, bool> _present = new();
+
+    /// <summary>Orders recording "present" against dropping an entry after a delete, so a deleted file is not recorded.</summary>
+    private readonly Lock _presentLock = new();
     private long _approxBytes;
     private int _startupSweepStarted;
     private volatile Task _startupSweep = Task.CompletedTask;
@@ -126,6 +129,9 @@ public sealed class MediaDiskCache
     /// <summary>Test seam: runs after a read has looked at the disk and before it records what it saw.</summary>
     internal Action? ReadLookedAtDisk { get; set; }
 
+    /// <summary>Test seam: runs after a sweep has listed the files and before it evicts by size and ends.</summary>
+    internal Action? SweepListedFiles { get; set; }
+
     /// <summary>Reads cached bytes, or <c>null</c> when absent, empty, unreadable or failing authentication.</summary>
     public async Task<byte[]?> TryReadAsync(Guid objectId, CancellationToken ct = default)
     {
@@ -150,7 +156,7 @@ public sealed class MediaDiskCache
             return null;
         }
 
-        _present[objectId] = true;
+        this.RecordIfOnDisk(objectId);
 
         string path = this.GetPath(objectId);
         byte[]? key = await this.TryGetKeyAsync(ct).ConfigureAwait(false);
@@ -197,7 +203,7 @@ public sealed class MediaDiskCache
         if (corrupt)
         {
             _ = TryDelete(path);
-            _ = _present.TryRemove(objectId, out _);
+            this.DropAfterDelete(objectId);
             return null;
         }
 
@@ -268,7 +274,7 @@ public sealed class MediaDiskCache
                 }
 
                 File.Move(tmp, path, overwrite: true);
-                _present[objectId] = true;
+                this.RecordIfOnDisk(objectId);
             }
             catch
             {
@@ -309,10 +315,12 @@ public sealed class MediaDiskCache
 
     private void SweepCore(CancellationToken ct)
     {
+        // What writes add from here on is not in the listing below, so it stays on top of the sweep's total.
+        long before = Interlocked.Read(ref _approxBytes);
         if (!Directory.Exists(_directory))
         {
             _present.Clear();
-            _ = Interlocked.Exchange(ref _approxBytes, 0);
+            _ = Interlocked.Add(ref _approxBytes, -before);
             return;
         }
 
@@ -335,11 +343,11 @@ public sealed class MediaDiskCache
 
                 if (!IsObjectFileName(file.Name) || IsLegacyPlaintext(file.FullName))
                 {
-                    _ = TryDelete(file.FullName);
+                    _ = this.TryEvict(file);
                     continue;
                 }
 
-                if (now - file.LastWriteTimeUtc > _maxAge && TryDelete(file.FullName))
+                if (now - file.LastWriteTimeUtc > _maxAge && this.TryEvict(file))
                 {
                     continue;
                 }
@@ -350,9 +358,11 @@ public sealed class MediaDiskCache
         catch (DirectoryNotFoundException)
         {
             _present.Clear();
-            _ = Interlocked.Exchange(ref _approxBytes, 0);
+            _ = Interlocked.Add(ref _approxBytes, -before);
             return;
         }
+
+        this.SweepListedFiles?.Invoke();
 
         long total = 0;
         foreach (FileInfo f in kept)
@@ -373,7 +383,7 @@ public sealed class MediaDiskCache
                 }
 
                 long len = f.Length;
-                if (TryDelete(f.FullName))
+                if (this.TryEvict(f))
                 {
                     total -= len;
                     kept.RemoveAt(i--);
@@ -382,33 +392,70 @@ public sealed class MediaDiskCache
         }
 
         this.Remember(kept);
-        _ = Interlocked.Exchange(ref _approxBytes, total);
+        _ = Interlocked.Add(ref _approxBytes, total - before);
     }
 
-    /// <summary>Takes over what a sweep saw. An id it did not see is forgotten, so the next question looks at the disk again.</summary>
+    /// <summary>
+    /// Forgets every id a sweep did not see, so the next question looks at the disk again. A sweep never records an answer:
+    /// its listing may be older than what a read or a write has found since.
+    /// </summary>
     private void Remember(List<FileInfo> files)
     {
-        Dictionary<Guid, bool> seen = new(files.Count);
+        HashSet<Guid> seen = new(files.Count);
         foreach (FileInfo file in files)
         {
             if (Guid.TryParseExact(file.Name, "N", out Guid objectId))
             {
-                seen[objectId] = IsLargeEnough(file.Length);
+                _ = seen.Add(objectId);
             }
         }
 
         foreach (KeyValuePair<Guid, bool> entry in _present)
         {
-            if (!seen.ContainsKey(entry.Key))
+            if (!seen.Contains(entry.Key))
             {
                 _ = _present.TryRemove(entry.Key, out _);
             }
         }
+    }
 
-        foreach (KeyValuePair<Guid, bool> entry in seen)
+    /// <summary>Records "present" only while the file is still there: an eviction may have come since it was found or moved in.</summary>
+    private void RecordIfOnDisk(Guid objectId)
+    {
+        lock (_presentLock)
         {
-            _present[entry.Key] = entry.Value;
+            if (this.ExistsOnDisk(objectId))
+            {
+                _present[objectId] = true;
+            }
+            else
+            {
+                _ = _present.TryRemove(objectId, out _);
+            }
         }
+    }
+
+    private void DropAfterDelete(Guid objectId)
+    {
+        lock (_presentLock)
+        {
+            _ = _present.TryRemove(objectId, out _);
+        }
+    }
+
+    private bool TryEvict(FileInfo file)
+    {
+        if (!TryDelete(file.FullName))
+        {
+            return false;
+        }
+
+        if (Guid.TryParseExact(file.Name, "N", out Guid objectId))
+        {
+            this.DropAfterDelete(objectId);
+        }
+
+        return true;
     }
 
     private bool ExistsOnDisk(Guid objectId)
