@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nalix.Codec.Security.Primitives;
+using Nalix.Environment.Random;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Application.Internal;
@@ -19,6 +20,12 @@ namespace Nx.Application.Identity;
 /// <summary>Session-token resume: overlap acceptance, rotation, and retired token-reuse theft revocation.</summary>
 internal sealed class SessionResumeFlow
 {
+    private const int RotationKeyByteLength = 32;
+
+    // Derives each replacement token from the token it replaces. Lives only in this process's memory: never stored,
+    // logged or configured. After a restart, an overlap resume answers with an empty token.
+    private readonly byte[] _rotationKey = new byte[RotationKeyByteLength];
+
     private readonly IOrganizationStore _organizationStore;
     private readonly IDeviceSessionStore _sessionStore;
     private readonly SessionRevoker _revoker;
@@ -37,6 +44,7 @@ internal sealed class SessionResumeFlow
         _revoker = revoker;
         _timeProvider = timeProvider;
         _logger = logger;
+        Csprng.Fill(_rotationKey);
     }
 
     public async Task<AuthenticateSessionOutcome> ResumeAsync(string sessionToken, Guid deviceId, CancellationToken ct)
@@ -133,10 +141,15 @@ internal sealed class SessionResumeFlow
         if (isValidOverlap)
         {
             await _sessionStore.TouchDeviceSessionAsync(organizationId, session.Id, now, newIdleExpiresAt, ct).ConfigureAwait(false);
-            return Succeeded(organizationId, member, session, permissions, rotatedSessionToken: string.Empty);
+
+            // The reply that carried the replacement may be lost. It is derived again, never rotated again, and given
+            // out only while it is still the current token.
+            (string replacement, byte[] replacementHash) = SessionToken.Derive(_rotationKey, session.Id, sessionToken);
+            bool isCurrentReplacement = BitwiseOperations.FixedTimeEquals(replacementHash, session.TokenHash);
+            return Succeeded(organizationId, member, session, permissions, isCurrentReplacement ? replacement : string.Empty);
         }
 
-        (string newToken, byte[] newTokenHash) = SessionToken.Mint();
+        (string newToken, byte[] newTokenHash) = SessionToken.Derive(_rotationKey, session.Id, sessionToken);
         DeviceSessionRecord? rotated = await _sessionStore.RotateDeviceSessionTokenAsync(
             organizationId,
             session.Id,

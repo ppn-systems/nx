@@ -7,11 +7,12 @@ using System.Text;
 using Nalix.Codec.Security.Hashing;
 using Nalix.Codec.Security.Primitives;
 using Nalix.Environment.Random;
+using Nx.Domain.Identifiers;
 
 namespace Nx.Application.Identity;
 
 /// <summary>
-/// Mints and hashes (Keccak-256) opaque <c>nxs_</c> device session tokens using Nalix cryptography.
+/// Mints, derives and hashes (Keccak-256) opaque <c>nxs_</c> device session tokens using Nalix cryptography.
 /// </summary>
 public static class SessionToken
 {
@@ -29,16 +30,49 @@ public static class SessionToken
         try
         {
             Csprng.Fill(random);
-
-            string encoded = Base64Url.EncodeToString(random);
-
-            string token = TokenPrefix + encoded;
-            byte[] hash = Keccak256.HashData(Encoding.ASCII.GetBytes(token));
-            return (token, hash);
+            return Encode(random);
         }
         finally
         {
             MemorySecurity.ZeroMemory(random);
+        }
+    }
+
+    /// <summary>
+    /// Derives the token that replaces <paramref name="previousToken"/> in the session <paramref name="sessionId"/>,
+    /// <c>HmacKeccak256(key, session id || previous token)</c>, so that the same request can be answered again
+    /// while only hashes are stored. <paramref name="previousToken"/> must have passed <see cref="TryHash"/>.
+    /// </summary>
+    internal static (string Token, byte[] TokenHash) Derive(byte[] key, DeviceSessionId sessionId, string previousToken)
+    {
+        const int SessionIdByteLength = 16;
+        Span<byte> message = stackalloc byte[SessionIdByteLength + MaxTokenLength];
+        Span<byte> mac = stackalloc byte[TokenByteLength];
+        try
+        {
+            _ = sessionId.Value.TryWriteBytes(message);
+            int tokenLength = Encoding.ASCII.GetBytes(previousToken.AsSpan().Trim(), message[SessionIdByteLength..]);
+            HmacKeccak256.Compute(key, message[..(SessionIdByteLength + tokenLength)], mac);
+            return Encode(mac);
+        }
+        finally
+        {
+            MemorySecurity.ZeroMemory(message);
+            MemorySecurity.ZeroMemory(mac);
+        }
+    }
+
+    private static (string Token, byte[] TokenHash) Encode(ReadOnlySpan<byte> secret)
+    {
+        string token = TokenPrefix + Base64Url.EncodeToString(secret);
+        byte[] tokenBytes = Encoding.ASCII.GetBytes(token);
+        try
+        {
+            return (token, Keccak256.HashData(tokenBytes));
+        }
+        finally
+        {
+            MemorySecurity.ZeroMemory(tokenBytes);
         }
     }
 

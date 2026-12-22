@@ -92,12 +92,33 @@ public sealed class UnjudgedResumeTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, status);
         Assert.True(_kit.Registry.TryGetPrincipal(connection.Id, out _));
         Assert.Equal(2, _attempts.Count);
-        Assert.Equal(token, Assert.Single(_attempts, a => a.RotatedSessionToken.Length > 0).RotatedSessionToken);
+        Assert.All(_attempts, a => Assert.Equal(token, a.RotatedSessionToken));
 
         _time.Advance(DeviceSessionRecord.RotationOverlapWindow + TimeSpan.FromSeconds(1));
         AuthenticateSessionOutcome later = await _real.AuthenticateSessionAsync(token, _deviceId);
         Assert.True(later.Succeeded);
         Assert.NotEmpty(later.RotatedSessionToken);
+    }
+
+    [Fact]
+    public async Task UnjudgedResumeAfterALostReply_IsAnsweredWithTheCurrentToken()
+    {
+        AuthenticateSessionOutcome lost = await _real.AuthenticateSessionAsync(_signIn.SessionToken, _deviceId);
+        _time.Advance(TimeSpan.FromSeconds(10));
+
+        (_, OpStatus status, string token) = await this.ResumeAsync(attempt =>
+        {
+            if (attempt == 1)
+            {
+                this.FillTheJournal();
+            }
+
+            return Task.CompletedTask;
+        });
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.Equal(2, _attempts.Count);
+        Assert.Equal(lost.RotatedSessionToken, token);
     }
 
     [Fact]
