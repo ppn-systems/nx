@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Copyright (c) 2026 PPN Systems. All rights reserved.
-# Licensed under the Apache License, Version 2.0.
+# Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 # nx-db-backup: encrypted logical PostgreSQL backups (pg_dump | age -> S3). A shell tool, not .NET (no AOT).
 # Build context = repository root.
 # The base major version MUST equal the `postgres` image major in deploy/docker-compose.yml:

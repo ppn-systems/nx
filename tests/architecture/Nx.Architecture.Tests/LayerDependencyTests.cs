@@ -1,5 +1,5 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
-// Licensed under the Apache License, Version 2.0.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
 using System.Collections.Generic;
@@ -330,10 +330,10 @@ public sealed partial class LayerDependencyTests
     }
 
     [Fact]
-    public void AllCSharpSourceFiles_StartWithRequiredApacheLicenseHeader()
+    public void AllCSharpSourceFiles_StartWithRequiredLicenseHeader()
     {
         const string line1 = "// Copyright (c) 2026 PPN Systems. All rights reserved.";
-        const string line2 = "// Licensed under the Apache License, Version 2.0.";
+        const string line2 = "// Licensed under the Business Source License 1.1. See LICENSE in the repository root.";
 
         string[] roots = ["contracts", "server", "satellites", "socket", "ui", "app", "wasm", "tests"];
         List<string> violations = [];
@@ -369,7 +369,7 @@ public sealed partial class LayerDependencyTests
 
         Assert.True(
             violations.Count == 0,
-            $"Missing required 2-line PPN Systems Apache-2.0 header in:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+            $"Missing required 2-line PPN Systems license header in:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
 
     [Fact]

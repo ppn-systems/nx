@@ -1,6 +1,6 @@
 #!/bin/sh
 # Copyright (c) 2026 PPN Systems. All rights reserved.
-# Licensed under the Apache License, Version 2.0.
+# Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 # Validates the db-backup configuration. Reads ONLY environment variables (nothing on the command line):
 #   TARGET (staging|production), NX_BACKUP_* and the app's NX_S3_* (compared by value, never printed).
 # Backups are all-or-nothing on every target: none of the five required keys set = backups disabled

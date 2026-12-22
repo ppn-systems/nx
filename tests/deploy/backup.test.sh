@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 PPN Systems. All rights reserved.
-# Licensed under the Apache License, Version 2.0.
+# Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 # Tests for deploy/backup/backup.sh. Usage: bash tests/deploy/backup.test.sh
 set -uo pipefail
 # shellcheck source=lib.sh

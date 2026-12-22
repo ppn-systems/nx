@@ -21,7 +21,7 @@ The build is the judge: `TreatWarningsAsErrors`, code style and analyzers all ru
   // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
   ```
 
-  Nx is licensed under BSL 1.1 (`LICENSE`). The second line is being changed tree-wide by its own prompt; until that has landed, the test is the truth, so copy the header of a neighbouring file. Migration scripts keep the header they were committed with, because their checksum is stored.
+  Nx is licensed under BSL 1.1 (`LICENSE`). Migration scripts keep the header they were committed with, because their checksum is stored.
 
 - Explicit types, never `var`. The build does not catch `var`, but the tree has none; keep it so.
 - Explicit `using` directives (implicit usings are off); an unused one is an error.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 PPN Systems. All rights reserved.
-# Licensed under the Apache License, Version 2.0.
+# Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 # Runs the backup shell tests (bash + coreutils + tar only; no Docker, no network).
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

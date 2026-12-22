@@ -1,6 +1,6 @@
 #!/bin/sh
 # Copyright (c) 2026 PPN Systems. All rights reserved.
-# Licensed under the Apache License, Version 2.0.
+# Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 # A missing optional value switches only its own feature off. Reads ONLY environment variables.
 # stdout: one NAME=VALUE override per line (an empty value, or the filtered connector list; never a secret).
 # stderr: one ::warning:: line per switched-off feature, naming only the feature and variable NAMES.
