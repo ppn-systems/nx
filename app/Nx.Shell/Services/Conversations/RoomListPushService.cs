@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
@@ -15,8 +16,8 @@ using Nx.UI.Core.Models;
 namespace Nx.Shell.Services.Conversations;
 
 /// <summary>
-/// Handles room-list pushes: read state goes straight to the callback, and a burst of metadata hints becomes one
-/// coalesced room sync whose result is raised so other devices converge on the caller's room preferences.
+/// Handles room-list pushes: read state goes straight to the callback, a removal is raised at once, and a burst of
+/// joins and metadata hints becomes one coalesced room sync whose result is raised so the room list converges.
 /// </summary>
 internal sealed class RoomListPushService : IDisposable
 {
@@ -29,6 +30,12 @@ internal sealed class RoomListPushService : IDisposable
     private readonly Action<Guid, long, int> _onReadState;
     private readonly CancellationTokenSource _cts = new();
     private readonly Lock _gate = new();
+
+    // Rooms removed since the running sync was sent: its reply may predate the removal.
+    private readonly HashSet<Guid> _removed = [];
+
+    // Rooms this device is leaving or deleting itself.
+    private readonly HashSet<Guid> _leaving = [];
     private bool _dirty;
     private bool _running;
     private bool _disposed;
@@ -46,13 +53,57 @@ internal sealed class RoomListPushService : IDisposable
         _onReadState = onReadState;
     }
 
+    /// <summary>
+    /// Raised when a room is left or deleted; the flag is true when this device asked for it. Raised inside the
+    /// same lock as <see cref="PreferencesChanged"/>, so a subscriber never sees an older list after a removal.
+    /// </summary>
+    public event Action<Guid, bool>? RoomRemoved;
+
     /// <summary>Raised once per completed sync with the freshly mapped internal rooms.</summary>
     public event Action<IReadOnlyList<ConversationRoomItem>>? PreferencesChanged;
 
     /// <summary>Raised each time the refresh loop goes idle (nothing pending); lets tests wait on a signal instead of a clock.</summary>
     public event Action? Idle;
 
-    /// <summary>Handles one room-list push; every kind other than read state and metadata is ignored.</summary>
+    /// <summary>
+    /// Starts a leave or delete of this device, so that the push it causes is marked as its own. Returns the task
+    /// of <paramref name="removal"/> itself.
+    /// </summary>
+    public Task<OpStatus> RunOwnRemovalAsync(Guid roomId, Func<Task<OpStatus>> removal)
+    {
+        ArgumentNullException.ThrowIfNull(removal);
+        lock (_gate)
+        {
+            _ = _leaving.Add(roomId);
+        }
+
+        Task<OpStatus> task = removal();
+        _ = this.UnmarkUnlessRemovedAsync(roomId, task);
+        return task;
+    }
+
+    private async Task UnmarkUnlessRemovedAsync(Guid roomId, Task<OpStatus> removal)
+    {
+        try
+        {
+            if (await removal.ConfigureAwait(false) == OpStatus.Ok)
+            {
+                return;
+            }
+        }
+#pragma warning disable CA1031 // The caller of the removal gets the failure; here it only means nothing was removed.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+        }
+
+        lock (_gate)
+        {
+            _ = _leaving.Remove(roomId);
+        }
+    }
+
+    /// <summary>Handles one room-list push.</summary>
     public void OnPush(ChatRoomListPush push)
     {
         ArgumentNullException.ThrowIfNull(push);
@@ -62,7 +113,21 @@ internal sealed class RoomListPushService : IDisposable
             return;
         }
 
-        if (push.ChangeKind != RoomListChangeKind.MetadataUpdated)
+        if (push.ChangeKind is RoomListChangeKind.Left or RoomListChangeKind.RoomDeleted)
+        {
+            lock (_gate)
+            {
+                if (!_disposed)
+                {
+                    _ = _removed.Add(push.RoomId);
+                    this.RoomRemoved?.Invoke(push.RoomId, _leaving.Remove(push.RoomId));
+                }
+            }
+
+            return;
+        }
+
+        if (push.ChangeKind is not (RoomListChangeKind.Joined or RoomListChangeKind.MetadataUpdated))
         {
             return;
         }
@@ -70,6 +135,12 @@ internal sealed class RoomListPushService : IDisposable
         CancellationToken ct;
         lock (_gate)
         {
+            if (push.ChangeKind == RoomListChangeKind.Joined)
+            {
+                _ = _removed.Remove(push.RoomId);
+                _ = _leaving.Remove(push.RoomId);
+            }
+
             _dirty = true;
             if (_running || _disposed)
             {
@@ -113,6 +184,7 @@ internal sealed class RoomListPushService : IDisposable
                     lock (_gate)
                     {
                         _dirty = false;
+                        _removed.Clear();
                     }
 
                     SyncRoomsOutcome outcome = await _socket.SyncRoomsAsync(ct).ConfigureAwait(false);
@@ -125,7 +197,14 @@ internal sealed class RoomListPushService : IDisposable
                             rooms.Add(WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], _loc, now));
                         }
 
-                        this.PreferencesChanged?.Invoke(rooms);
+                        lock (_gate)
+                        {
+                            if (!_disposed)
+                            {
+                                _ = rooms.RemoveAll(room => _removed.Contains(room.RoomId));
+                                this.PreferencesChanged?.Invoke(rooms);
+                            }
+                        }
                     }
                 }
 #pragma warning disable CA1031 // Best effort: any failure, including a cancellation that is not ours, must not stop the loop.
