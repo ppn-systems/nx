@@ -63,7 +63,7 @@ internal static class PostgresHost
             DataSubjectSettings dataSubjectSettings = options.DataSubjects.ToSettings();
             ConnectionAuthThrottle authThrottle = new();
 
-            await IdentityComposition.BootstrapAsync(options, stores, cts.Token).ConfigureAwait(false);
+            await IdentityComposition.BootstrapAsync(options, stores, logger, cts.Token).ConfigureAwait(false);
 
             ChatReceiptsSettingCache receiptsCache = new(stores.Identity.Organizations, TimeProvider.System, ChatReceiptsSettingCache.DefaultTimeToLive);
 

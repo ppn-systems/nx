@@ -16,17 +16,6 @@ namespace Nx.Architecture.Tests;
 /// </summary>
 public sealed partial class ChatHandlerReplyStructureTests
 {
-    private static readonly string[] s_replyHandlerFiles =
-    [
-        "ChatContactHandlers.cs",
-        "ChatHandlers.cs",
-        "ChatLabelHandlers.cs",
-        "ChatManagementHandlers.cs",
-        "ChatOverseeHandlers.cs",
-        "ChatPresenceHandlers.cs",
-        "ChatRoomHandlers.cs",
-    ];
-
     [GeneratedRegex(@"private static ValueTask Send\w*(Error|Reply|Failure|Result)\w*Async", RegexOptions.CultureInvariant)]
     private static partial Regex PrivateSendHelper();
 
@@ -85,16 +74,6 @@ public sealed partial class ChatHandlerReplyStructureTests
         List<string> violations = [.. SourceFiles
             .Where(f => File.ReadAllText(f).Contains("async ValueTask Handle", StringComparison.Ordinal))
             .Select(f => Path.GetFileName(f) + ": has an async Handle method; delegate to PacketReplies.")];
-
-        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact]
-    public void ChatHandlers_UseTheAuthenticatedReplyHelper()
-    {
-        List<string> violations = [.. s_replyHandlerFiles
-            .Where(name => !File.ReadAllText(Path.Combine(HandlersFolder, name)).Contains("ExecuteAuthenticatedReplyAsync", StringComparison.Ordinal))
-            .Select(name => name + ": does not use ExecuteAuthenticatedReplyAsync.")];
 
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
     }

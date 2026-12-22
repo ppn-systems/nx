@@ -82,4 +82,10 @@ internal static partial class Logging
         Level = LogLevel.Warning,
         Message = "NX_SIDECAR_INTERNAL_URL (or NX_STORAGE_TICKET_SECRET) is not configured: object uploads cannot be completed and abandoned uploads are not swept until it is set.")]
     public static partial void StorageVerificationUnconfigured(this ILogger logger);
+
+    [LoggerMessage(
+        EventId = 13,
+        Level = LogLevel.Warning,
+        Message = "No organization exists and the first-organization bootstrap was skipped, so nobody can sign in. Missing variables: {VariableNames}.")]
+    public static partial void BootstrapSkippedWithoutOrganization(this ILogger logger, string variableNames);
 }

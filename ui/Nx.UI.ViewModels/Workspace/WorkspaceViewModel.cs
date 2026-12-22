@@ -9,10 +9,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Localization;
 using Nx.UI.Core.Channels;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
@@ -581,14 +580,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [ObservableProperty]
     public partial string ActiveRoomChannelBadge { get; set; } = string.Empty;
 
-    /// <summary>True when the active omnichannel customer conversation has a linked Zalo identity.</summary>
-    [ObservableProperty]
-    public partial bool ActiveRoomHasZaloIdentity { get; set; }
-
-    /// <summary>True when the active omnichannel customer conversation has a linked Facebook Messenger identity.</summary>
-    [ObservableProperty]
-    public partial bool ActiveRoomHasFacebookIdentity { get; set; }
-
     /// <summary>True when the active room is in audited read-only Oversee mode.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsComposerVisible))]
@@ -722,7 +713,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [ObservableProperty]
     public partial string DetailsCustomerHandle { get; set; } = string.Empty;
 
-    /// <summary>Linked Zalo/Messenger summary for the omnichannel details drawer.</summary>
+    /// <summary>Localized channel name of the active room for the omnichannel details drawer; empty for internal rooms.</summary>
     [ObservableProperty]
     public partial string DetailsLinkedChannels { get; set; } = string.Empty;
 
@@ -1141,11 +1132,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.History.SetRoom(room);
         this.RefreshActiveRoomMarkerState(room);
         this.ActiveRoomChannelBadge = ChannelPresentationTable.For(room.ExternalChannel).BadgeText;
-        this.ActiveRoomHasZaloIdentity = room.ExternalChannel == ChannelKind.ZaloPersonal
-            || room.LinkedChannelsSummary.Contains("Zalo", StringComparison.OrdinalIgnoreCase);
-        this.ActiveRoomHasFacebookIdentity = room.ExternalChannel == ChannelKind.FacebookPage
-            || room.LinkedChannelsSummary.Contains("Facebook", StringComparison.OrdinalIgnoreCase)
-            || room.LinkedChannelsSummary.Contains("Messenger", StringComparison.OrdinalIgnoreCase);
         this.IsOverseeReadOnly = room.IsOverseeReadOnly;
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.ActiveRoomRefusesSend = !GroupConversationPolicy.AllowsSend(room);
@@ -1157,7 +1143,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         this.OmnichannelAssignment.Summary = room.AssigneeName;
         this.DetailsCustomerHandle = room.CustomerHandle;
-        this.DetailsLinkedChannels = room.LinkedChannelsSummary;
+        this.DetailsLinkedChannels = this.ChannelDisplayName(room);
         this.DetailsMessengerWindow = room.MessengerWindowStatus;
         this.IsEditingCustomerInfo = false;
         this.IsCustomerHandleCopied = false;
@@ -1366,7 +1352,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         if (room is not null)
         {
             this.ActiveRoomSubtitle = ConversationSidebarFilter.FormatRoomSubtitle(room, _loc);
+            this.DetailsLinkedChannels = this.ChannelDisplayName(room);
             this.RebuildTimeline(room);
         }
+    }
+
+    private string ChannelDisplayName(ConversationRoomItem room)
+    {
+        string nameKey = ChannelPresentationTable.For(room.ExternalChannel).NameKey;
+        return nameKey.Length == 0 ? string.Empty : _loc.Get(nameKey);
     }
 }

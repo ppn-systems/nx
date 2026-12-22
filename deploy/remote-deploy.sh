@@ -65,9 +65,23 @@ all_connectors=(zalo messenger)
 profile_args=()
 selected_connectors=()
 backup_enabled=0
+push_enabled=0
+tunnel_enabled=0
 
 # env_value <KEY>: last value of KEY in .env without the single quotes (empty when absent).
 env_value() { grep "^${1}=" .env | tail -n1 | cut -d= -f2- | tr -d "'" || true; }
+
+# all_set <KEY...>: true when every key holds something other than whitespace in .env (the same rule
+# as is_set in resolve-features.sh).
+all_set() {
+  local key
+  for key in "$@"; do
+    case "$(env_value "$key")" in
+      *[![:space:]]*) ;;
+      *) return 1 ;;
+    esac
+  done
+}
 
 # (Re)build the compose profile selection from the CURRENT .env. Called at start and again
 # after a rollback restores .env.previous, so the rollback never reuses the failed selection.
@@ -84,6 +98,20 @@ resolve_profiles() {
   done
   if [ "$backup_enabled" -eq 1 ]; then
     profile_args+=(--profile backup)
+  fi
+  # Public access: the tunnel runs only with a token.
+  tunnel_enabled=0
+  if all_set CLOUDFLARE_TUNNEL_TOKEN; then
+    tunnel_enabled=1
+    profile_args+=(--profile tunnel)
+  fi
+  # Push satellite: runs when at least one provider has its complete key group.
+  push_enabled=0
+  if all_set FCM_PROJECT_ID FCM_SERVICE_ACCOUNT_JSON_B64 \
+     || all_set APNS_AUTH_KEY_P8_B64 APNS_KEY_ID APNS_TEAM_ID APNS_BUNDLE_ID \
+     || all_set WNS_CLIENT_ID WNS_CLIENT_SECRET; then
+    push_enabled=1
+    profile_args+=(--profile push)
   fi
   # Optional self-host object storage (SeaweedFS): NX_SELF_HOST_STORAGE=true in .env.
   if grep -Eq "^NX_SELF_HOST_STORAGE='?true'?$" .env; then
@@ -113,6 +141,13 @@ stop_deselected_connectors() {
   # a running db-backup container must not keep running with the old settings.
   if [ "$backup_enabled" -ne 1 ]; then
     "${compose_base[@]}" --profile backup rm -sf db-backup || return 1
+  fi
+  # Likewise for the tunnel and the push satellite when their profile is off.
+  if [ "$tunnel_enabled" -ne 1 ]; then
+    "${compose_base[@]}" --profile tunnel rm -sf cloudflared || return 1
+  fi
+  if [ "$push_enabled" -ne 1 ]; then
+    "${compose_base[@]}" --profile push rm -sf fcm || return 1
   fi
   for name in "${all_connectors[@]}"; do
     selected=0
