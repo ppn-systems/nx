@@ -8,6 +8,7 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 using Nalix.Hosting;
 using Nalix.Network.Options;
 
@@ -25,6 +26,10 @@ internal sealed class ClientAddressOptions
     internal const int MaxTrustedProxies = 64;
     internal const int MinIPv4Prefix = 8;
     internal const int MinIPv6Prefix = 16;
+
+    // About two seconds in all: far longer than one read of this small file, short enough not to hide a lasting fault.
+    private const int MaxReplaceAttempts = 20;
+    private const int ReplaceRetryDelayMilliseconds = 100;
 
     public IReadOnlyList<IPNetwork> TrustedProxies { get; init; } = [];
 
@@ -137,12 +142,44 @@ internal sealed class ClientAddressOptions
         try
         {
             File.WriteAllBytes(temp, bytes);
-            File.Move(temp, target, overwrite: true);
+            Replace(temp, target);
         }
-        finally
+        catch
         {
-            // Gone after a successful move; left over only when the replacement failed, which still propagates.
-            File.Delete(temp);
+            DeleteLeftover(temp);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Moves over the target. On Windows that is refused while Nalix reads the old file (it shares no delete access),
+    /// so a refusal is retried a few times; the last one propagates and the start fails.
+    /// </summary>
+    private static void Replace(string source, string target)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(source, target, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (attempt < MaxReplaceAttempts && ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(ReplaceRetryDelayMilliseconds);
+            }
+        }
+    }
+
+    private static void DeleteLeftover(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The caller is already throwing the reason the replacement failed; a leftover file must not replace it.
         }
     }
 

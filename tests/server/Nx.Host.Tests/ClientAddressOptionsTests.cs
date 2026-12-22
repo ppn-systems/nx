@@ -4,6 +4,8 @@
 using System;
 using System.IO;
 using System.Net;
+using System.Threading;
+using System.Threading.Tasks;
 using Nalix.Hosting;
 using Nalix.Network.Options;
 using Nx.Host.Configuration;
@@ -167,6 +169,27 @@ public sealed class ClientAddressOptionsTests : IDisposable
         Assert.True(error is IOException or UnauthorizedAccessException, error?.GetType().Name ?? "no exception");
         Assert.Empty(Directory.GetFiles(_dir));
         Assert.True(Directory.Exists(path));
+    }
+
+    [Fact]
+    public async Task WriteTrustedProxiesFile_RefusalThatEnds_IsRetriedUntilTheListIsReplaced()
+    {
+        // A directory at the target path refuses the move on every platform until it is removed.
+        string path = Path.Combine(_dir, ClientAddressOptions.TrustedProxiesFileName);
+        _ = Directory.CreateDirectory(path);
+        ClientAddressOptions options = ClientAddressOptions.Parse("203.0.113.1", null);
+
+        Task write = Task.Run(() => options.WriteTrustedProxiesFile(_dir));
+        Assert.True(SpinWait.SpinUntil(() => write.IsCompleted || Directory.GetFiles(_dir).Length > 0, TimeSpan.FromSeconds(10)));
+
+        // Nothing observable marks a refused move, so give the first attempts time to happen before the refusal ends.
+        await Task.Delay(250).ConfigureAwait(true);
+        Assert.False(write.IsCompleted);
+        Directory.Delete(path);
+        await write.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        Assert.Equal("203.0.113.1/32\n", await File.ReadAllTextAsync(path).ConfigureAwait(true));
+        _ = Assert.Single(Directory.GetFiles(_dir));
     }
 
     [Theory]
