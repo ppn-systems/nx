@@ -28,6 +28,7 @@ public sealed class ChannelManagerPicker : IDisposable
     private string[] _foldedNames = [];
     private string[] _foldedEmails = [];
     private bool _loaded;
+    private ScreenCommand _command = new();
 
     /// <summary>Initializes the picker; <paramref name="reload"/> refreshes the account list after a successful change.</summary>
     public ChannelManagerPicker(Func<IChannelAccountSocketClient?> omni, Func<IMemberSocketClient?> identity, Func<Task> reload)
@@ -60,7 +61,7 @@ public sealed class ChannelManagerPicker : IDisposable
     public bool MembersUnavailable { get; private set; }
 
     /// <summary>Gets a value indicating whether a command is in flight.</summary>
-    public bool IsBusy { get; private set; }
+    public bool IsBusy => _command.IsBusy;
 
     /// <summary>Gets the resource key of the last error, or <see langword="null"/>.</summary>
     public string? ErrorKey { get; private set; }
@@ -126,7 +127,7 @@ public sealed class ChannelManagerPicker : IDisposable
                 _memberById[member.MemberId] = member;
             }
         }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
             this.MembersUnavailable = true;
         }
@@ -147,7 +148,8 @@ public sealed class ChannelManagerPicker : IDisposable
         ArgumentNullException.ThrowIfNull(account);
         this.Target = account;
         this.IsOpen = true;
-        this.IsBusy = false;
+        // A new dialog is not blocked by a command of a closed one.
+        _command = new ScreenCommand();
         this.Query = string.Empty;
         this.ErrorKey = null;
         this.SelectedMemberId = account.ManagerMemberId;
@@ -210,26 +212,13 @@ public sealed class ChannelManagerPicker : IDisposable
             return false;
         }
 
-        this.IsBusy = true;
-        this.ErrorKey = null;
-        this.RaiseChanged();
-        OpStatus status;
-        try
+        bool saved = await _command.RunAsync(
+            () => omni.SetChannelAccountManagerAsync(target.ChannelAccountId, managerMemberId),
+            k => this.ErrorKey = k,
+            CancellationToken.None,
+            started: this.RaiseChanged).ConfigureAwait(false);
+        if (!saved)
         {
-            status = await omni.SetChannelAccountManagerAsync(target.ChannelAccountId, managerMemberId).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            this.IsBusy = false;
-            this.ErrorKey = ScreenErrors.Network;
-            this.RaiseChanged();
-            return false;
-        }
-
-        this.IsBusy = false;
-        if (status != OpStatus.Ok)
-        {
-            this.ErrorKey = ScreenErrors.ForStatus(status);
             this.RaiseChanged();
             return false;
         }
