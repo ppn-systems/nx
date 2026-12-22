@@ -561,40 +561,6 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
-    public Task<IReadOnlyList<DeviceSessionId>> RevokeOtherMemberSessionsAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        DeviceSessionId keepSessionId,
-        SessionRevokeReason reason,
-        DateTimeOffset nowUtc,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        lock (_gate)
-        {
-            List<DeviceSessionId> revoked = [];
-            foreach (KeyValuePair<(OrganizationId Organization, DeviceSessionId Session), DeviceSessionRecord> kv in _sessions.ToArray())
-            {
-                if (kv.Key.Organization == organizationId
-                    && kv.Value.MemberId == memberId
-                    && kv.Key.Session != keepSessionId
-                    && kv.Value.RevokedAt is null)
-                {
-                    _sessions[kv.Key] = kv.Value with
-                    {
-                        RevokedAt = nowUtc,
-                        RevokeReason = reason,
-                        RevocationEpoch = kv.Value.RevocationEpoch + 1,
-                    };
-                    _ = _tokenLookup.RemoveAll(t => t.Organization == organizationId && t.Session == kv.Key.Session);
-                    revoked.Add(kv.Key.Session);
-                }
-            }
-
-            return Task.FromResult<IReadOnlyList<DeviceSessionId>>(revoked);
-        }
-    }
-
     public Task UpsertOrganizationAsync(OrganizationRecord organization, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(organization);
@@ -778,29 +744,58 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
-    public Task UpdateMemberPasswordAsync(
+    public Task<IReadOnlyList<DeviceSessionId>?> ChangeOwnPasswordAsync(
         OrganizationId organizationId,
-        MemberId memberId,
+        MemberRecord verifiedMember,
         string newPasswordHash,
-        bool mustChangePassword,
+        DeviceSessionId? keptSessionId,
+        SessionRevokeReason reason,
+        DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(verifiedMember);
         ArgumentNullException.ThrowIfNull(auditEntry);
 
         lock (_gate)
         {
-            if (_members.TryGetValue((organizationId, memberId), out MemberRecord? member))
+            if (!_members.TryGetValue((organizationId, verifiedMember.Id), out MemberRecord? member)
+                || member.Status != MemberStatus.Active
+                || !string.Equals(member.PasswordHash, verifiedMember.PasswordHash, StringComparison.Ordinal))
             {
-                _members[(organizationId, memberId)] = member with
+                return Task.FromResult<IReadOnlyList<DeviceSessionId>?>(null);
+            }
+
+            _members[(organizationId, member.Id)] = member with
+            {
+                PasswordHash = newPasswordHash,
+                MustChangePassword = false,
+            };
+
+            List<DeviceSessionId> revoked = [];
+            if (keptSessionId is { } kept)
+            {
+                foreach (KeyValuePair<(OrganizationId Organization, DeviceSessionId Session), DeviceSessionRecord> kv in _sessions.ToArray())
                 {
-                    PasswordHash = newPasswordHash,
-                    MustChangePassword = mustChangePassword,
-                };
+                    if (kv.Key.Organization == organizationId
+                        && kv.Value.MemberId == member.Id
+                        && kv.Key.Session != kept
+                        && kv.Value.RevokedAt is null)
+                    {
+                        _sessions[kv.Key] = kv.Value with
+                        {
+                            RevokedAt = nowUtc,
+                            RevokeReason = reason,
+                            RevocationEpoch = kv.Value.RevocationEpoch + 1,
+                        };
+                        _ = _tokenLookup.RemoveAll(t => t.Organization == organizationId && t.Session == kv.Key.Session);
+                        revoked.Add(kv.Key.Session);
+                    }
+                }
             }
 
             _audits.Add(auditEntry);
-            return Task.CompletedTask;
+            return Task.FromResult<IReadOnlyList<DeviceSessionId>?>(revoked);
         }
     }
 

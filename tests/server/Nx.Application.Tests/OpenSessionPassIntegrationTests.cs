@@ -12,6 +12,7 @@ using Npgsql;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
 using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -148,6 +149,9 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
         Assert.Empty(connections.Closed);
     }
 
+    private static async Task<IReadOnlyList<DeviceSessionId>?> AsOptional(Task<IReadOnlyList<DeviceSessionId>> revocation)
+        => await revocation.ConfigureAwait(false);
+
     // The pass reads the rows in the order they lie in the table and the revocation or erasure through the index in device_id order, and
     // the devices are numbered against that. The row in the middle is held until both statements wait.
     [Theory]
@@ -169,8 +173,11 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
             PostgresDeviceSessionStore passStore = new(inTableOrder);
             PostgresDeviceSessionStore store = new(inDeviceOrder);
             DateTimeOffset now = _time.GetUtcNow();
+            // Only an active member may change the password; the seeded one is still invited.
+            await this.ExecAsync($"UPDATE member SET status = {(int)MemberStatus.Active} WHERE organization_id = '{first.OrganizationId.Value}' AND id = '{first.MemberId.Value}';").ConfigureAwait(true);
+            MemberRecord member = (await new PostgresIdentityStores(inDeviceOrder).Members.GetMemberAsync(first.OrganizationId, first.MemberId).ConfigureAwait(true))!;
             Task<IReadOnlyList<DeviceSessionId>> pass;
-            Task<IReadOnlyList<DeviceSessionId>> revocation;
+            Task<IReadOnlyList<DeviceSessionId>?> revocation;
             NpgsqlConnection other = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
             await using (other.ConfigureAwait(true))
             {
@@ -188,16 +195,22 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
                     await this.WaitForLockWaiterAsync(1).ConfigureAwait(true);
                     revocation = kind switch
                     {
-                        "all" => store.RevokeAllMemberSessionsAsync(
+                        "all" => AsOptional(store.RevokeAllMemberSessionsAsync(
                             first.OrganizationId,
                             first.MemberId,
                             SessionRevokeReason.AdminRevoked,
                             now,
-                            AuditLogEntry.Create(first.OrganizationId, first.MemberId, AuditAction.SessionRevoked, now, targetMemberId: first.MemberId)),
-                        "others" => store.RevokeOtherMemberSessionsAsync(
-                            first.OrganizationId, first.MemberId, kept.SessionId, SessionRevokeReason.UserSignOut, now),
-                        _ => new PostgresDataSubjectErasureStore(inDeviceOrder).ScrubMemberAsync(
-                            first.OrganizationId, first.MemberId, now, (byte)SessionRevokeReason.MemberErased),
+                            AuditLogEntry.Create(first.OrganizationId, first.MemberId, AuditAction.SessionRevoked, now, targetMemberId: first.MemberId))),
+                        "others" => store.ChangeOwnPasswordAsync(
+                            first.OrganizationId,
+                            member,
+                            "changed",
+                            kept.SessionId,
+                            SessionRevokeReason.UserSignOut,
+                            now,
+                            AuditLogEntry.Create(first.OrganizationId, first.MemberId, AuditAction.PasswordChanged, now, targetMemberId: first.MemberId)),
+                        _ => AsOptional(new PostgresDataSubjectErasureStore(inDeviceOrder).ScrubMemberAsync(
+                            first.OrganizationId, first.MemberId, now, (byte)SessionRevokeReason.MemberErased)),
                     };
                     await this.WaitForLockWaiterAsync(2).ConfigureAwait(true);
                     await transaction.CommitAsync().ConfigureAwait(true);
@@ -205,7 +218,7 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
             }
 
             _ = await pass.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-            IReadOnlyList<DeviceSessionId> revoked = await revocation.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+            IReadOnlyList<DeviceSessionId> revoked = (await revocation.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true))!;
 
             DeviceSessionId[] expected = keepOne
                 ? [first.SessionId, second.SessionId, third.SessionId]
