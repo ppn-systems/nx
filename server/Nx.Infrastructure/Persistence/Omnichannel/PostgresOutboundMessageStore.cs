@@ -71,7 +71,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand find = new(OmnichannelSql.FindMessageByClientId, session.Connection, session.Transaction);
+            using NpgsqlCommand find = new(OutboundMessageSql.FindMessageByClientId, session.Connection, session.Transaction);
             Add(find, organizationId.Value);
             Add(find, conversationId);
             Add(find, clientMessageId);
@@ -133,7 +133,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
 
             Guid channelAccountId;
             long lastSeq;
-            using (NpgsqlCommand lockCmd = new(OmnichannelSql.LockConversationById, session.Connection, session.Transaction))
+            using (NpgsqlCommand lockCmd = new(OutboundMessageSql.LockConversationById, session.Connection, session.Transaction))
             {
                 Add(lockCmd, organizationId.Value);
                 Add(lockCmd, conversationId);
@@ -154,7 +154,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
             long seq = lastSeq + 1;
             Guid messageId = Guid.CreateVersion7();
             bool created;
-            using (NpgsqlCommand insert = new(OmnichannelSql.InsertAuthoredMessage, session.Connection, session.Transaction))
+            using (NpgsqlCommand insert = new(OutboundMessageSql.InsertAuthoredMessage, session.Connection, session.Transaction))
             {
                 Add(insert, organizationId.Value);
                 Add(insert, conversationId);
@@ -176,7 +176,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
 
             if (!created)
             {
-                using NpgsqlCommand find = new(OmnichannelSql.FindMessageByClientId, session.Connection, session.Transaction);
+                using NpgsqlCommand find = new(OutboundMessageSql.FindMessageByClientId, session.Connection, session.Transaction);
                 Add(find, organizationId.Value);
                 Add(find, conversationId);
                 Add(find, clientMessageId);
@@ -194,7 +194,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
                 Guid? existingJob = null;
                 if (isOutbound)
                 {
-                    using NpgsqlCommand jobCmd = new(OmnichannelSql.FindJobIdForMessage, session.Connection, session.Transaction);
+                    using NpgsqlCommand jobCmd = new(OutboundMessageSql.FindJobIdForMessage, session.Connection, session.Transaction);
                     Add(jobCmd, organizationId.Value);
                     Add(jobCmd, existingId);
                     object? scalar = await jobCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
@@ -207,7 +207,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
             for (int ordinal = 0; ordinal < mentions.Count; ordinal++)
             {
                 ChannelMention mention = mentions[ordinal];
-                using NpgsqlCommand mentionCmd = new(OmnichannelSql.InsertOutboundMention, session.Connection, session.Transaction);
+                using NpgsqlCommand mentionCmd = new(OutboundMessageSql.InsertOutboundMention, session.Connection, session.Transaction);
                 Add(mentionCmd, organizationId.Value);
                 Add(mentionCmd, conversationId);
                 Add(mentionCmd, seq);
@@ -232,7 +232,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
                 }
             }
 
-            using (NpgsqlCommand update = new(OmnichannelSql.UpdateConversationAfterMessage, session.Connection, session.Transaction))
+            using (NpgsqlCommand update = new(MessageAppendSql.UpdateConversationAfterMessage, session.Connection, session.Transaction))
             {
                 Add(update, organizationId.Value);
                 Add(update, conversationId);
@@ -259,7 +259,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
         OutboundPart part,
         CancellationToken ct)
     {
-        using NpgsqlCommand job = new(OmnichannelSql.InsertOutboundJob, session.Connection, session.Transaction);
+        using NpgsqlCommand job = new(OutboundMessageSql.InsertOutboundJob, session.Connection, session.Transaction);
         Add(job, organizationId.Value);
         Add(job, jobId);
         Add(job, channelAccountId);

@@ -45,7 +45,7 @@ public sealed class PostgresInboundEventStore : IInboundEventStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.TryEnqueueInboundEvent);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(InboundEventSql.TryEnqueueInboundEvent);
             Add(first, organizationId.Value);
             Add(first, Guid.CreateVersion7());
             Add(first, channelAccountId);
@@ -72,7 +72,7 @@ public sealed class PostgresInboundEventStore : IInboundEventStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.ClaimInboundEvents, session.Connection, session.Transaction);
+            using NpgsqlCommand cmd = new(InboundEventSql.ClaimInboundEvents, session.Connection, session.Transaction);
             Add(cmd, organizationId.Value);
             Add(cmd, limit);
 
@@ -102,7 +102,7 @@ public sealed class PostgresInboundEventStore : IInboundEventStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.MarkInboundEventProcessed);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(InboundEventSql.MarkInboundEventProcessed);
             Add(first, organizationId.Value);
             Add(first, eventId);
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
@@ -124,7 +124,7 @@ public sealed class PostgresInboundEventStore : IInboundEventStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.RedactProcessedInboundEventPayloads);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(InboundEventSql.RedactProcessedInboundEventPayloads);
             Add(first, organizationId.Value);
             Add(first, processedBefore.ToUniversalTime());
             Add(first, limit);
@@ -150,7 +150,7 @@ public sealed class PostgresInboundEventStore : IInboundEventStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ReleaseInboundEvent);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(InboundEventSql.ReleaseInboundEvent);
             Add(first, organizationId.Value);
             Add(first, eventId);
             Add(first, errorCode);
@@ -174,7 +174,7 @@ public sealed class PostgresInboundEventStore : IInboundEventStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.DeadLetterInboundEvent);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(InboundEventSql.DeadLetterInboundEvent);
             Add(first, organizationId.Value);
             Add(first, eventId);
             Add(first, errorCode);
@@ -191,7 +191,7 @@ public sealed class PostgresInboundEventStore : IInboundEventStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.CountDeadLetteredInboundEvents, session.Connection, session.Transaction);
+            using NpgsqlCommand cmd = new(InboundEventSql.CountDeadLetteredInboundEvents, session.Connection, session.Transaction);
             Add(cmd, organizationId.Value);
             object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
@@ -235,7 +235,7 @@ public sealed class PostgresInboundMediaStore : IInboundMediaStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.ClaimMediaEvents, session.Connection, session.Transaction);
+            using NpgsqlCommand cmd = new(InboundEventSql.ClaimMediaEvents, session.Connection, session.Transaction);
             Add(cmd, organizationId.Value);
             Add(cmd, channelAccountId);
             Add(cmd, limit);
@@ -271,7 +271,7 @@ public sealed class PostgresInboundMediaStore : IInboundMediaStore
         await using (session.ConfigureAwait(false))
         {
             int rows;
-            using (NpgsqlCommand update = new(OmnichannelSql.CompleteMedia, session.Connection, session.Transaction))
+            using (NpgsqlCommand update = new(InboundEventSql.CompleteMedia, session.Connection, session.Transaction))
             {
                 Add(update, organizationId.Value);
                 Add(update, eventId);
@@ -283,7 +283,7 @@ public sealed class PostgresInboundMediaStore : IInboundMediaStore
             if (rows > 0)
             {
                 // Wake the Host worker at once; an UPDATE does not fire the insert trigger.
-                using NpgsqlCommand notify = new(OmnichannelSql.NotifyInboundEvent, session.Connection, session.Transaction);
+                using NpgsqlCommand notify = new(InboundEventSql.NotifyInboundEvent, session.Connection, session.Transaction);
                 Add(notify, organizationId.Value);
                 Add(notify, eventId);
                 _ = await notify.ExecuteScalarAsync(ct).ConfigureAwait(false);
@@ -310,7 +310,7 @@ public sealed class PostgresInboundMediaStore : IInboundMediaStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ReleaseMedia);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(InboundEventSql.ReleaseMedia);
             Add(first, organizationId.Value);
             Add(first, eventId);
             Add(first, errorCode);

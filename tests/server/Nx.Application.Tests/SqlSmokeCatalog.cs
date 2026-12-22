@@ -39,7 +39,7 @@ internal static class SqlSmokeCatalog
         ["FriendshipSql.AreFriends"] = ["uuid", "uuid", "uuid"],
         ["FriendshipSql.InsertFriendship"] = ["uuid", "uuid", "uuid", "timestamptz"],
         ["FriendshipSql.DeleteFriendship"] = ["uuid", "uuid", "uuid"],
-        ["OmnichannelSql.SetChannelAccountState"] = ["uuid", "uuid", "smallint", "text"],
+        ["ChannelAccountSql.SetChannelAccountState"] = ["uuid", "uuid", "smallint", "text"],
         ["RoutingSql.ListEscalationCandidates"] = ["uuid", "timestamptz", "integer"],
     };
 

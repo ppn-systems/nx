@@ -4,7 +4,7 @@
 namespace Nx.Infrastructure.Persistence.Chat;
 
 /// <summary>Appending a message under the room lock, with its fan-out.</summary>
-internal static class MessageAppendSql
+internal static class RoomMessageAppendSql
 {
     internal const string LockRoomRowForSend = """
         SELECT kind, last_seq, post_policy, archived_at, member_permissions, disappearing_seconds

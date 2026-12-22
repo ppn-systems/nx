@@ -35,7 +35,7 @@ public sealed class PostgresChannelRegistryStore : IChannelRegistryStore
         NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
         await using (connection.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.ListRegisteredChannelAccounts, connection);
+            using NpgsqlCommand cmd = new(ChannelRegistrySql.ListRegisteredChannelAccounts, connection);
             Add(cmd, (short)kind);
 
             List<(OrganizationId OrganizationId, Guid ChannelAccountId)> rows = [];
@@ -58,7 +58,7 @@ public sealed class PostgresChannelRegistryStore : IChannelRegistryStore
         NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
         await using (connection.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.ListOrganizationIds, connection);
+            using NpgsqlCommand cmd = new(ChannelRegistrySql.ListOrganizationIds, connection);
 
             List<OrganizationId> ids = [];
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
