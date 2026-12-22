@@ -8,7 +8,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Realtime;
@@ -33,7 +32,7 @@ public sealed class DataSubjectWorkerTests
 
     private static readonly DateTimeOffset s_now = new(2026, 12, 19, 9, 0, 0, TimeSpan.Zero);
 
-    private readonly FakeTimeProvider _time = new(s_now);
+    private readonly RecordingTimeProvider _time = new(s_now);
     private readonly InMemoryDataSubjectStore _store = new();
     private readonly InMemoryStoredObjectWriter _writer = new();
     private readonly CapturingLogger _logger = new();
@@ -123,18 +122,25 @@ public sealed class DataSubjectWorkerTests
         OrganizationId organization = OrganizationId.NewVersion7();
         this.SetOrganizations(organization);
         _ = await this.QueueExportAsync(organization).ConfigureAwait(true);
+        using SemaphoreSlim tickStarted = new(0);
+        _ = _organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            _ = tickStarted.Release();
+            return Task.FromResult<IReadOnlyList<OrganizationId>>([organization]);
+        });
         using CancellationTokenSource cts = new();
         Task run = this.Worker(this.Runner(_writer)).RunAsync(cts.Token);
 
+        Assert.Equal(TimeSpan.FromSeconds(10), Assert.Single(_time.TimerPeriods));
         _time.Advance(TimeSpan.FromSeconds(9));
-        await Task.Delay(50, CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(0, this.Count(organization, DataSubjectRequestStatus.Completed));
 
-        for (int i = 0; i < 100 && this.Count(organization, DataSubjectRequestStatus.Completed) == 0; i++)
-        {
-            _time.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(20, CancellationToken.None).ConfigureAwait(true);
-        }
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(await tickStarted.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true), "Timed out waiting for the first tick.");
+
+        // Ticks are sequential, so the start of the second one means the first one has finished.
+        _time.Advance(TimeSpan.FromSeconds(10));
+        Assert.True(await tickStarted.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true), "Timed out waiting for the second tick.");
 
         Assert.Equal(1, this.Count(organization, DataSubjectRequestStatus.Completed));
         await cts.CancelAsync().ConfigureAwait(true);

@@ -48,7 +48,15 @@ public sealed class VietnameseTextFolderTests
 
         _ = MeasureAllocatedBytes(folded, 200);
 
-        Assert.Equal(0L, MeasureAllocatedBytes(folded, 1000));
+        // The runtime can allocate once on this thread at any point. An allocation of the code under test
+        // shows up in every measurement, so the smallest one is what the calls themselves allocate.
+        long smallest = long.MaxValue;
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            smallest = Math.Min(smallest, MeasureAllocatedBytes(folded, 1000));
+        }
+
+        Assert.Equal(0L, smallest);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]

@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Messages.C2S;
 using Xunit;
@@ -10,24 +9,6 @@ namespace Nx.Contracts.Tests;
 
 public sealed class ChannelMentionContractTests
 {
-    [Fact]
-    public void ChannelMentionWire_RoundTripsThroughTheFormatter()
-    {
-        using SendChannelMessage original = new()
-        {
-            ConversationId = Guid.CreateVersion7(),
-            Body = "@An hi",
-            Mentions = [new ChannelMentionWire { ProviderUserId = "u-1", Offset = 0, Length = 3 }],
-        };
-
-        using SendChannelMessage copy = SendChannelMessage.Deserialize(original.Serialize());
-
-        ChannelMentionWire mention = Assert.Single(copy.Mentions);
-        Assert.Equal("u-1", mention.ProviderUserId);
-        Assert.Equal(0, mention.Offset);
-        Assert.Equal(3, mention.Length);
-    }
-
     [Fact]
     public void SendChannelMessage_Mentions_RoundTripsAndEmptyByDefault()
     {
